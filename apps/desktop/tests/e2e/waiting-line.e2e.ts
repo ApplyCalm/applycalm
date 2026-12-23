@@ -18,7 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -275,6 +275,63 @@ for (const [language, appearance] of looks)
         );
       } finally {
         await again.close();
+      }
+    },
+  );
+
+// A page the agent handed over waits for the person as a filled form does, and is quicker to get to.
+const TABS = ["alder", "birch", "cedar", "dune", "elm", "fir"];
+
+for (const [language, appearance] of looks)
+  void test(
+    `in ${language}, the line says what makes room once six pages wait, and goes on once one is done with`,
+    LIMIT,
+    async () => {
+      const waits = {
+        calls: [...firstTurnCalls(OTHER_FORM).slice(0, 2), handoff("login_required", "Sign in.")],
+      };
+      const turns = [...TABS.map(() => waits), firstTurn("Gorse Tea", "Buyer")];
+      const app = await appWith(`line-room-${language}`, language, turns, appearance);
+      const { page } = app;
+      const say = messagesOf(language);
+      const over = (count: number) =>
+        until(`${count} pages that wait`, async () => {
+          const { running } = await page.evaluate(() => window.applycalm.getLine());
+          return running === null && toldTasks(app.userData).length === count ? true : undefined;
+        });
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await send(page, say, linkOf("alder"));
+        await over(1);
+        const first = shownId(page);
+        for (const [at, name] of TABS.entries()) {
+          if (at === 0) continue;
+          await sendNew(page, say, linkOf(name));
+          await over(at + 1);
+        }
+        await sendNew(page, say, linkOf("gorse"));
+        await untilLine(page, [shortOf("gorse")]);
+        assert.deepEqual(await reasons(page), [say("line.waitsForForm")]);
+        await shown(lineOf(page).getByText(say("line.noRoom")));
+        await shown(notice(page).getByText(say("line.noRoom")));
+        const start = notice(page).getByRole("button", { name: say("line.start") });
+        assert.equal(await start.isDisabled(), true);
+        assert.equal(toldTasks(app.userData).length, TABS.length);
+        await attachmentShot(page, join(shots, `room-${language}-${appearance}.png`));
+        // A deleted one's page is emptied before the next takes its tab.
+        await page.evaluate(
+          async ({ application, deletes }) => {
+            if (deletes) await window.applycalm.deleteApplication(application);
+            else await window.applycalm.moveApplication({ application, status: "applied" });
+          },
+          { application: first, deletes: language === "ar" },
+        );
+        await siteCard(page, say, OTHER_FORM);
+        assert.ok(tabPage(app, linkOf("gorse")));
+        assert.equal(await lineOf(page).count(), 0);
+        assert.equal(toldTasks(app.userData).length, TABS.length + 1);
+      } finally {
+        await app.close();
       }
     },
   );
