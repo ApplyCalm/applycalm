@@ -51,6 +51,8 @@ const FakeTurnSchema = Schema.Struct({
   says: Schema.optionalKey(Schema.String),
   waits: Schema.optionalKey(Schema.Boolean),
   endsWhen: Schema.optionalKey(Schema.String),
+  /** The turn takes words while it works, and its agent has them once this file exists. */
+  readsWhen: Schema.optionalKey(Schema.String),
   startsWhen: Schema.optionalKey(Schema.String),
   startAsked: Schema.optionalKey(Schema.String),
   stopsWhen: Schema.optionalKey(Schema.String),
@@ -307,7 +309,12 @@ function codexOf(
 
 /** How a scripted turn starts and ends: on the files it names, or failed with the words it gives. */
 function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefined) {
-  const { endsWhen, startsWhen, startAsked, stopsWhen, stopAsked, failsWith, ...end } = script;
+  const { endsWhen, readsWhen, startsWhen, startAsked, stopsWhen, stopAsked, failsWith, ...end } =
+    script;
+  const taking =
+    readsWhen === undefined
+      ? {}
+      : { reads: (signal: AbortSignal) => fileAppears(readsWhen, signal) };
   const cue =
     endsWhen === undefined
       ? {}
@@ -324,7 +331,7 @@ function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefi
   const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
   const failed =
     failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
-  return { ...end, ...cue, ...late, ...hold, ...failed };
+  return { ...end, ...cue, ...taking, ...late, ...hold, ...failed };
 }
 
 /**

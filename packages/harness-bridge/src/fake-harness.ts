@@ -5,6 +5,7 @@ import { Effect, Option, Schema } from "effect";
 import { PicturesUnsupported } from "./codex/traits.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
+import { steersOf } from "./steer.ts";
 
 const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
 type OneCall = typeof OneCall.Type;
@@ -26,7 +27,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * says `says` to the turn, as Codex hands on the agent's answer. A search turn makes no call: it
  * hands on the addresses of `finds`, one list for each web search, then says `says`. A turn that
  * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
- * waits for it before it starts, as a harness still starting.
+ * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
+ * works, and its agent has them once `reads` resolves, unless the turn ended first.
  */
 export interface FakeEnd {
   readonly textOnly?: boolean;
@@ -39,6 +41,7 @@ export interface FakeEnd {
   readonly released?: (signal: AbortSignal) => Promise<void>;
   readonly halted?: () => Promise<void>;
   readonly starts?: (signal: AbortSignal) => Promise<void>;
+  readonly reads?: (signal: AbortSignal) => Promise<void>;
 }
 
 // An act whose element, or a move whose link, the script names by role and name, since a ref is
@@ -133,6 +136,27 @@ export interface FakeReply {
   readonly reply: McpReply;
 }
 
+/** The words sent into a fake turn at work, which it reads as `reads` says and hands to `told`. */
+function takesOf(
+  reads: FakeEnd["reads"],
+  takesWords: HarnessTurn["takesWords"],
+  told: ((task: string) => Promise<void>) | undefined,
+) {
+  const over = new AbortController();
+  const steers = steersOf(reads && takesWords, async (id, words) => {
+    await reads?.(over.signal);
+    // Reads that end after the turn, as a file written on, reach no agent.
+    over.signal.throwIfAborted();
+    await told?.(words);
+    steers.read(id);
+  });
+  const end = () => {
+    steers.end();
+    over.abort();
+  };
+  return { open: steers.open, end };
+}
+
 /**
  * A harness whose every turn makes `calls`, in order, then ends as `end` says. Each turn first
  * hands its task to `told`, and each call's reply to `heard`, when given, so an end-to-end test
@@ -148,11 +172,12 @@ export function fakeHarness(
   const { halted, starts } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
-    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started">,
+    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords">,
     work: () => Promise<void>,
   ) => {
     if (fails !== undefined) return Effect.fail(fails);
     if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
+    const steers = takesOf(end.reads, turn.takesWords, told);
     const made = Effect.tryPromise({
       try: async (signal) => {
         await starts?.(signal);
@@ -160,6 +185,7 @@ export function fakeHarness(
         signal.throwIfAborted();
         turn.started?.();
         await told?.(turn.task);
+        steers.open();
         await work();
         if (says !== undefined) await turn.said?.(says);
         if (stops !== undefined) throw stops;
@@ -168,7 +194,9 @@ export function fakeHarness(
       },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     });
-    const turned = waits ? Effect.andThen(made, Effect.never) : made;
+    const turned = (waits ? Effect.andThen(made, Effect.never) : made).pipe(
+      Effect.ensuring(Effect.sync(steers.end)),
+    );
     return halted === undefined ? turned : Effect.onInterrupt(turned, () => Effect.promise(halted));
   };
   return {

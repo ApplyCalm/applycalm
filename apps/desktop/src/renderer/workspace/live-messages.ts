@@ -34,8 +34,12 @@ export function placesOf(
 }
 
 /** A message as the feed draws it. */
-export function personItem(message: Sent): Extract<FeedItem, { kind: "person" }> {
-  const { text, sentAt, pictures, documents, otherFiles, queued } = message;
+export function personItem(
+  message: Sent,
+  steering: readonly number[] = [],
+): Extract<FeedItem, { kind: "person" }> {
+  const { text, sentAt, pictures, documents, otherFiles, queued, steeredAt } = message;
+  const onItsWay = queued !== undefined && steering.includes(queued);
   return {
     kind: "person",
     at: new Date(sentAt),
@@ -43,13 +47,21 @@ export function personItem(message: Sent): Extract<FeedItem, { kind: "person" }>
     ...(pictures.length === 0 ? {} : { pictures }),
     ...(documents === undefined ? {} : { documents }),
     ...(otherFiles === undefined ? {} : { otherFiles }),
-    ...(queued === undefined ? {} : { queued: { message: queued, sentAt } }),
+    ...(queued === undefined
+      ? {}
+      : { queued: { message: queued, sentAt, ...(onItsWay ? { steering: true } : {}) } }),
+    ...(steeredAt === undefined ? {} : { steered: true }),
   };
 }
 
 /** The messages no run has taken yet, which the feed ends with. */
-export const queuedItems = ({ messages }: Pick<JobView, "messages">): FeedItem[] =>
-  messages.filter(({ queued }) => queued !== undefined).map(personItem);
+export const queuedItems = ({
+  messages,
+  steering,
+}: Pick<JobView, "messages" | "steering">): FeedItem[] =>
+  messages
+    .filter(({ queued }) => queued !== undefined)
+    .map((message) => personItem(message, steering));
 
 /**
  * `placed` with the messages of `places` it does not show yet that stand before `before`, or, as a

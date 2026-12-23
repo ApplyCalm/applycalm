@@ -44,6 +44,7 @@ import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import { type Going, withGoing } from "./job-going.ts";
+import { type Steering, steeringOf } from "./job-steer.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
@@ -209,7 +210,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings, TabUsers, Going {
+export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -270,7 +271,6 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going {
   readonly skip: (application: number) => Promise<void>;
   /** A button names its fill. Browser navigation takes the tab from its current driver. */
   readonly takeControl: (fill?: typeof FillTurnSchema.Type) => Promise<void>;
-  readonly activity: (application: number) => ReturnType<typeof activityOf>;
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
@@ -533,7 +533,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
     skip: (application) => kept(application, skipFit(application)),
     takeControl: (fill) => takeControl(runs, fill),
-    activity: (application) => activityOf(runs, application),
+    ...steeringOf(runs),
     browserActivity: () => {
       options.checkActivity?.();
       return browserActivityOf(runs);

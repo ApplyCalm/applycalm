@@ -590,7 +590,8 @@
     "nothingInProgress": "Nothing in progress",
     "withShortcut": "{{name}} ({{shortcut}})",
     "keyCtrl": "Ctrl",
-    "keyShift": "Shift"
+    "keyShift": "Shift",
+    "keyEnter": "Enter"
   },
   "applications": {
     "addJob": "Add job",
@@ -796,6 +797,10 @@
     "otherFilesNote": "The agent can’t read this format.",
     "yourMessage": "Your message",
     "unread": "The agent hasn’t read this yet",
+    "steering": "Sent to the agent, waiting to be read",
+    "steered": "Read while the agent worked",
+    "steerQueued": "Send to the agent now",
+    "steerFailed": "Couldn’t send the message. Try again",
     "editQueued": "Edit message",
     "removeQueued": "Remove from queue",
     "removeFailed": "Couldn’t remove the message. Try again",
@@ -1144,6 +1149,8 @@
     "editLabel": "Change to your queued message",
     "send": "Send",
     "queue": "Queue message",
+    "steer": "Send to the agent now",
+    "bothWays": "Send to the agent now. {{mod}}-click or {{enter}} queues the message",
     "stop": "Stop",
     "stopping": "Stopping…",
     "sending": "Sending message",

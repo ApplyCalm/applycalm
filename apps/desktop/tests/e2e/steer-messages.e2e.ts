@@ -1,0 +1,220 @@
+// A message sent into the turn at work (docs/T3_FEATURES.md §3), through the real app with the
+// scripted stand-in for the agent, in English and in Arabic: the button that sends it now, the one
+// that queues it, Send now on a queued message, and a turn that ends before its agent has the
+// message. It keeps pictures in apps/desktop/dist/e2e/steer-messages.
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts steer-messages
+import assert from "node:assert/strict";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
+import type { Page } from "playwright-core";
+import { startFormServer } from "../forms/server.ts";
+import {
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { firstTurnCalls, send, siteCard, toldData } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const here = dirname(fileURLToPath(import.meta.url));
+const shots = join(here, "..", "..", "dist", "e2e", "steer-messages");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+// Made-up data only (AGENTS.md, rule 8).
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const WORDS = {
+  en: {
+    now: "Lead with the map work.",
+    waits: "I can start in March.",
+    later: "Keep the letter short.",
+  },
+  ar: {
+    now: "ابدأ بعمل الخرائط.",
+    waits: "أستطيع البدء في مارس.",
+    later: "اجعل الرسالة قصيرة.",
+  },
+} as const;
+
+const Told = Schema.Struct({ newMessages: Schema.Array(Schema.String) });
+const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
+/** The new messages of each turn's task and of each word sent into a turn, the first first. */
+const told = (userData: string) => toldData(userData).map((data) => readData(data).newMessages);
+
+const box = (page: Page) => page.locator("#composer");
+/** The message box's button, as the queued messages have one of the same name. */
+const button = (page: Page, name: string) =>
+  page
+    .locator("form")
+    .filter({ has: box(page) })
+    .getByRole("button", { name, exact: true });
+/** The feed's entry of the message `text`. */
+const entry = (page: Page, text: string) =>
+  page
+    .locator("[data-part=feed] li")
+    .filter({ has: page.locator('[data-from="person"]').getByText(text, { exact: true }) });
+/** Waits until the message `text` stands over the mark `mark`. */
+const marked = (page: Page, text: string, mark: string) =>
+  shown(entry(page, text).getByText(mark, { exact: true }), { timeout: STEP_MS });
+
+/** An app whose first turn takes words, reads them once `read` is made and ends once `end` is. */
+async function working(name: string, look: Parameters<typeof startApp>[1]) {
+  const userData = freshFolder(name);
+  const cues = freshFolder(`${name}-cues`);
+  const [read, end] = [join(cues, "read"), join(cues, "end")];
+  const first = { calls: firstTurnCalls(FORM), readsWhen: read, endsWhen: end };
+  const turns = [first, { calls: firstTurnCalls(FORM) }];
+  writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
+  const app = await startApp(userData, look);
+  return { app, userData, read: () => writeFileSync(read, ""), end: () => writeFileSync(end, "") };
+}
+
+/** Refuses the site the first turn asked about, so the next turn reads what is queued. */
+async function nextTurn(page: Page, say: Say): Promise<void> {
+  const card = await siteCard(page, say, FORM);
+  await card.getByRole("button", { name: say("site.reject") }).click();
+  await shown(page.getByText(say("site.refused"), { exact: true }), { timeout: STEP_MS });
+  await shown(page.locator("[data-part=queued]"), { state: "detached", timeout: STEP_MS });
+}
+
+for (const language of ["en", "ar"] as const)
+  for (const appearance of ["light", "dark"] as const) {
+    const at = `${language}-${appearance}`;
+    const words = WORDS[language];
+    const say = messagesOf(language);
+
+    void test(
+      `in ${at}, a message goes into the turn at work or waits for the next one, as the person chooses`,
+      LIMIT,
+      async () => {
+        const { app, userData, read, end } = await working(`steer-messages-${at}`, {
+          language,
+          appearance,
+        });
+        try {
+          const { page } = app;
+          await send(page, say, LINK);
+          await box(page).fill(words.waits);
+          const now = button(page, say("composer.steer"));
+          await shown(now, { timeout: STEP_MS });
+          assert.match((await now.getAttribute("title")) ?? "", /Enter/);
+          // With the shortcut's key, the same button queues.
+          await now.click({ modifiers: ["ControlOrMeta"] });
+          await marked(page, words.waits, say("feed.unread"));
+          await box(page).fill(words.later);
+          await box(page).press("ControlOrMeta+Enter");
+          await marked(page, words.later, say("feed.unread"));
+          await box(page).fill(words.now);
+          await shown(now);
+          await page.screenshot({ path: join(shots, `${at}-choice.png`) });
+          await now.click();
+          await marked(page, words.now, say("feed.steering"));
+          // Nothing changes a message that is on its way.
+          assert.equal(await entry(page, words.now).getByRole("button").count(), 0);
+          await page.screenshot({ path: join(shots, `${at}-waiting.png`) });
+          read();
+          await marked(page, words.now, say("feed.steered"));
+          await entry(page, words.waits)
+            .getByRole("button", { name: say("feed.steerQueued") })
+            .click();
+          await marked(page, words.waits, say("feed.steered"));
+          await marked(page, words.later, say("feed.unread"));
+          await page.screenshot({ path: join(shots, `${at}-read.png`) });
+          assert.deepEqual(told(userData), [[], [words.now], [words.waits]]);
+          end();
+          await nextTurn(page, say);
+          await siteCard(page, say, FORM);
+          assert.deepEqual(told(userData).slice(3), [[words.later]]);
+          await marked(page, words.now, say("feed.steered"));
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  }
+
+void test(
+  "a message sent as the turn ends stays queued, and the next turn is told it once",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const words = WORDS.en;
+    const { app, userData, end } = await working("steer-messages-late", {
+      language: "en",
+      appearance: "light",
+    });
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await box(page).fill(words.now);
+      const now = button(page, say("composer.steer"));
+      await shown(now, { timeout: STEP_MS });
+      await box(page).press("Enter");
+      await marked(page, words.now, say("feed.steering"));
+      end();
+      await marked(page, words.now, say("feed.unread"));
+      assert.deepEqual(told(userData), [[]]);
+      await nextTurn(page, say);
+      await siteCard(page, say, FORM);
+      assert.deepEqual(told(userData), [[], [words.now]]);
+      assert.equal(await page.locator("[data-part=steered]").count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a message sent into a turn that is stopped waits, unread, for the next one over a restart",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const words = WORDS.en;
+    const look = { language: "en", appearance: "light" } as const;
+    const { app, userData } = await working("steer-messages-quit", look);
+    let route = "";
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await box(page).fill(words.now);
+      await shown(button(page, say("composer.steer")), { timeout: STEP_MS });
+      await box(page).press("Enter");
+      await marked(page, words.now, say("feed.steering"));
+      route = page.url().slice(page.url().indexOf("#"));
+    } finally {
+      await app.close();
+    }
+    const again = await startApp(userData, look);
+    try {
+      const { page } = again;
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, route);
+      await shown(entry(page, words.now), { timeout: STEP_MS });
+      assert.equal(await page.locator("[data-part=steered]").count(), 0);
+      assert.equal(
+        told(userData)
+          .flat()
+          .filter((text) => text === words.now).length <= 1,
+        true,
+      );
+    } finally {
+      await again.close();
+    }
+  },
+);
+
+void test("the app never came to the front while the tests ran", neverInFront);

@@ -16,14 +16,20 @@ function refusalOf(answer: PicturesAnswer): PictureRefusal | undefined {
   return picture === undefined ? { reason } : { reason, picture };
 }
 
+interface Message {
+  readonly text: string;
+  /** Whether it goes into the turn at work. One with files waits for the next turn. */
+  readonly steer: boolean;
+}
+
 /** Sends the box's message, and fails when the main process did not keep it. */
 export async function sentMessage(
   application: string,
-  text: string,
+  { text, steer }: Message,
   files: readonly DraftAttachment[],
 ): Promise<PictureRefusal | undefined> {
   if (files.length === 0) {
-    await window.applycalm.sendJobMessage({ application, text });
+    await window.applycalm.sendJobMessage({ application, text, steer });
     return undefined;
   }
   const message = { application, text, pictures: sentFiles(files) };

@@ -6,6 +6,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
+import { lastQueued } from "@applycalm/core/message-steer";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
@@ -180,13 +181,16 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
  */
 async function messaged(
   services: JobServices,
-  { application, text }: AgentMessage,
+  { application, text, steer }: AgentMessage,
   current: Current,
 ) {
   const id = Number(application);
   const starts = await services.workspace(keepMessageStarts(id, text));
   services.changed(id);
   if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
+  if (steer !== true) return;
+  const queued = await services.workspace(lastQueued(id, text));
+  if (queued !== undefined) services.runs.steer(id, queued);
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
@@ -204,6 +208,9 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
   handle(window, CHANNELS.editJobMessage, QueuedEditSchema, (edit) => editQueued(services, edit));
   handle(window, CHANNELS.removeJobMessage, QueuedMessageSchema, (of) =>
     removeQueued(services, of),
+  );
+  handle(window, CHANNELS.steerJobMessage, QueuedMessageSchema, ({ application, ...of }) =>
+    services.runs.steer(Number(application), of),
   );
   handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
     jobDocument(services.workspace, services.files.folder, ask, (text) =>

@@ -15,7 +15,7 @@ void test("a queued message is changed or removed, and one a turn took is left a
     const { application } = await setup(workspace, folder, () => assert.fail("no turn runs"));
     const heard: number[] = [];
     const changed = (id: number) => heard.push(id);
-    const services = { workspace, changed, files: { folder } };
+    const services = { workspace, changed, files: { folder }, runs: { onItsWay: () => false } };
     await workspace(keepMessage(application, "Lead with the map work."));
     await workspace(keepMessage(application, "I can start in March."));
     const queued = await workspace(shownMessages(application));

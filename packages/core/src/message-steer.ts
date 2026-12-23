@@ -1,0 +1,52 @@
+// A queued message sent into the run at work, as T3 Code steers one (docs/T3_FEATURES.md §3). It
+// stays queued until its agent shows that it has the words, so the next turn tells it otherwise.
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import type { QueuedMessage } from "./messages.ts";
+
+/** The message of `application` queued last with the words `text`, by its name. */
+export const lastQueued = (application: number, text: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [last] = yield* sql<QueuedMessage>`
+      SELECT id AS message, sent_at AS sentAt FROM messages
+      WHERE application_id = ${application} AND text = ${text} AND read_run IS NULL
+      ORDER BY id DESC LIMIT 1
+    `;
+    return last && { message: last.message, sentAt: last.sentAt };
+  });
+
+/** The words of a queued message that can go into a run at work. One with files waits its turn. */
+export const wordsToSteer = (application: number, of: QueuedMessage) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [queued] = yield* sql<{ text: string }>`
+      SELECT text FROM messages WHERE id = ${of.message} AND application_id = ${application}
+        AND sent_at = ${of.sentAt} AND read_run IS NULL
+        AND NOT EXISTS (SELECT 1 FROM attachments WHERE message_id = messages.id)
+    `;
+    return queued?.text;
+  });
+
+/** The words an agent has, the run it has them in, and when it got them, in milliseconds. */
+export interface Steered extends QueuedMessage {
+  readonly text: string;
+  readonly run: number;
+  readonly at: number;
+}
+
+/**
+ * Keeps that the run at work read a queued message, and says whether it did. One whose words
+ * changed on the way stays queued, as the agent has the old ones.
+ */
+export const keepSteered = (application: number, of: Steered) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const read = yield* sql`
+      UPDATE messages SET read_run = ${of.run}, steered_at = ${new Date(of.at).toISOString()}
+      WHERE id = ${of.message} AND application_id = ${application} AND sent_at = ${of.sentAt}
+        AND text = ${of.text} AND read_run IS NULL
+      RETURNING id
+    `;
+    return read.length > 0;
+  });

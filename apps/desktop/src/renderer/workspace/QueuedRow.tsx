@@ -1,7 +1,7 @@
 // What stands under a message no turn has read yet, as T3 Code's queue has it
-// (QueuedRunsControl.tsx): the mark that says so, Edit, which puts its words in the message box,
-// and Remove, which takes it back.
-import { Pencil, X } from "lucide-react";
+// (QueuedRunsControl.tsx): the mark that says so, Send now, which sends it into the turn at work,
+// Edit, which puts its words in the message box, and Remove, which takes it back.
+import { ArrowUp, Pencil, X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
@@ -50,14 +50,17 @@ function EditedRow({ application }: { readonly application: string }) {
   );
 }
 
-/** Takes the message back. A remove that failed says so, and the failure rises. */
-function useRemove({ message, sentAt }: QueuedName) {
-  const actions = useRunActions();
-  const [state, setState] = useState<"removing" | "failed">();
-  const remove = async () => {
-    setState("removing");
+/** Sends the message into the turn, or takes it back. One that failed says so, and the failure rises. */
+function useOnQueued(
+  { message, sentAt }: QueuedName,
+  act: ((of: QueuedName) => Promise<boolean>) | undefined,
+) {
+  const [state, setState] = useState<"working" | "failed">();
+  const run = async () => {
+    setState("working");
     try {
-      await actions?.removeQueued?.({ message, sentAt });
+      await act?.({ message, sentAt });
+      setState(undefined);
     } catch (error) {
       setState("failed");
       throw error;
@@ -65,40 +68,61 @@ function useRemove({ message, sentAt }: QueuedName) {
   };
   // The next message moves under the pointer, so the second press of a double press is left out.
   const press = ({ detail }: MouseEvent) => {
-    if (detail > 1 || state === "removing") return;
+    if (detail > 1 || state === "working") return;
     toBox();
-    void remove();
+    void run();
   };
   return { press, failed: state === "failed" };
 }
 
-function WaitingRow({ of, application }: { readonly of: Editing; readonly application: string }) {
+interface WaitingProps extends QueuedRowProps {
+  readonly application: string;
+}
+
+function WaitingRow({ of, application, steering, filed }: WaitingProps) {
   const { t } = useTranslation();
-  const { press, failed } = useRemove(of);
+  const { steerQueued, removeQueued } = useRunActions() ?? {};
+  const remove = useOnQueued(of, removeQueued);
+  const steer = useOnQueued(of, steerQueued);
   // The box's draft is read so that the row draws again as the person writes.
   useKept(boxes, editBox(application));
   const blocked = isChanged(application);
+  const mark = steering ? t("feed.steering") : t("feed.unread");
+  const failed = remove.failed ? t("feed.removeFailed") : steer.failed && t("feed.steerFailed");
   return (
     <>
       <span role="status" className={failed ? "text-danger" : ""}>
-        {failed ? t("feed.removeFailed") : t("feed.unread")}
+        {failed || mark}
       </span>
-      <span className="flex">
-        <IconButton
-          icon={Pencil}
-          name={t("feed.editQueued")}
-          title={blocked ? t("feed.finishEdit") : t("feed.editQueued")}
-          disabled={blocked}
-          onClick={() => startEdit(application, of)}
-        />
-        <IconButton icon={X} name={t("feed.removeQueued")} onClick={press} />
-      </span>
+      {steering ? null : (
+        <span className="flex">
+          {steerQueued === undefined || filed ? null : (
+            <IconButton icon={ArrowUp} name={t("feed.steerQueued")} onClick={steer.press} />
+          )}
+          <IconButton
+            icon={Pencil}
+            name={t("feed.editQueued")}
+            title={blocked ? t("feed.finishEdit") : t("feed.editQueued")}
+            disabled={blocked}
+            onClick={() => startEdit(application, of)}
+          />
+          <IconButton icon={X} name={t("feed.removeQueued")} onClick={remove.press} />
+        </span>
+      )}
     </>
   );
 }
 
+interface QueuedRowProps {
+  readonly of: Editing;
+  /** The message is on its way into the turn at work, so nothing changes it any more. */
+  readonly steering: boolean;
+  /** It holds files, which only the next turn reads. */
+  readonly filed: boolean;
+}
+
 /** The mark and the buttons of a queued message, or the way out of its edit. */
-export function QueuedRow({ of }: { readonly of: Editing }) {
+export function QueuedRow({ of, ...row }: QueuedRowProps) {
   const application = useDraftKey();
   const edited = useIsEdited(of);
   return (
@@ -109,7 +133,7 @@ export function QueuedRow({ of }: { readonly of: Editing }) {
       {edited ? (
         <EditedRow application={application} />
       ) : (
-        <WaitingRow of={of} application={application} />
+        <WaitingRow of={of} application={application} {...row} />
       )}
     </div>
   );

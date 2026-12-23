@@ -590,7 +590,8 @@
     "nothingInProgress": "لا شيء قيد العمل",
     "withShortcut": "{{name}} ({{shortcut}})",
     "keyCtrl": "Ctrl",
-    "keyShift": "Shift"
+    "keyShift": "Shift",
+    "keyEnter": "Enter"
   },
   "applications": {
     "addJob": "إضافة وظيفة",
@@ -796,6 +797,10 @@
     "otherFilesNote": "لا يستطيع الوكيل قراءة هذا التنسيق.",
     "yourMessage": "رسالتك",
     "unread": "لم يقرأها الوكيل بعد",
+    "steering": "أُرسلت إلى الوكيل، ولم يقرأها بعد",
+    "steered": "قرأها الوكيل أثناء عمله",
+    "steerQueued": "إرسال إلى الوكيل الآن",
+    "steerFailed": "تعذّر إرسال الرسالة. حاول مرة أخرى",
     "editQueued": "تعديل الرسالة",
     "removeQueued": "إزالة من الانتظار",
     "removeFailed": "تعذّرت إزالة الرسالة. حاول مرة أخرى",
@@ -1144,6 +1149,8 @@
     "editLabel": "تعديل رسالتك المنتظرة",
     "send": "إرسال",
     "queue": "إدراج في الانتظار",
+    "steer": "إرسال إلى الوكيل الآن",
+    "bothWays": "إرسال إلى الوكيل الآن. النقر مع {{mod}} أو ضغط {{enter}} يدرج الرسالة في الانتظار",
     "stop": "إيقاف",
     "stopping": "جارٍ الإيقاف…",
     "sending": "جارٍ إرسال الرسالة",

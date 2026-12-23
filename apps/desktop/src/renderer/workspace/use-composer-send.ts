@@ -12,11 +12,12 @@ type Refusal = PictureRefusal | AgentChanged;
 
 /**
  * Sends the box's words with its pictures. An answer that comes later says whether the message was
- * kept: undefined when it was, or why not.
+ * kept: undefined when it was, or why not. With `steer`, the turn at work takes it when it can.
  */
 export type Send = (
   text: string,
   pictures: readonly DraftAttachment[],
+  steer: boolean,
 ) => Promise<Refusal | undefined> | undefined;
 
 interface Box {
@@ -52,12 +53,12 @@ export function useComposerSend({ key, send, draft, change }: Box) {
       setSending(key, false);
     }
   };
-  const submit = (text: string): void => {
+  const submit = (text: string, steer = false): void => {
     // The file can disappear before the button has redrawn.
     if (send === undefined || boxes.get(key).sending || draft.blocked()) return;
     const pictures = draft.take();
     change((now) => ({ ...now, text: "", unsent: false }));
-    const answer = send(text, pictures);
+    const answer = send(text, pictures, steer);
     if (answer === undefined) return;
     setSending(key, true);
     void settle(answer, (why) => {

@@ -77,6 +77,15 @@ const asked = (data: object, lines: readonly string[]) =>
   [...lines, "The data is one object:", JSON.stringify(data)].join("\n");
 
 /**
+ * What a turn at work is told of a message the person sent into it: the words as data, under the
+ * name its prompt's rule for the person's messages gives those that came since the last turn.
+ */
+export const steerTask = (text: string) =>
+  asked({ newMessages: [text] }, [
+    "The person sent you this message while you work. Go on with your task, and follow the message as your rules for newMessages say.",
+  ]);
+
+/**
  * The task of a turn that reads the person's pictures, and those pictures for the turn's input.
  * The data names each one, in the order they follow the text, and holds none of their bytes.
  */
