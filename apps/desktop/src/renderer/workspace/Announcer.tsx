@@ -10,7 +10,7 @@ import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
 import { helperEnd } from "./helper-words.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
-import { shortened, type Voice, voiceOn } from "./voice.ts";
+import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
 
 /**
  * What each new entry says. One the person made, or that asks nothing of them, says nothing, and
@@ -49,10 +49,6 @@ function useEntryWords() {
     item.kind === "helper" ? helperEnd(t, item, brief) : undefined;
   return { calls, tells, ends };
 }
-
-/** One text of several, each ending as a sentence, so a reader pauses between them. */
-const joined = (texts: readonly string[]) =>
-  texts.map((text) => (/[.!?:…؟]$/u.test(text) ? text : `${text}.`)).join(" ");
 
 /** A row of the run as it stands in the feed, with the reason of a call that did not go apart. */
 function rowText(t: TFunction, row: RunRow): string {
@@ -96,12 +92,9 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
     if (news === undefined) return;
     const everything = announcements === "everything";
     const said = news.entries.flatMap(
-      (item) =>
-        calls(item) ??
-        (announcements === "status" ? undefined : tells(item)) ??
-        (everything ? ends(item) : undefined) ??
-        [],
+      (item) => calls(item) ?? (announcements === "status" ? undefined : tells(item)) ?? [],
     );
+    const helpers = everything ? news.entries.flatMap((item) => ends(item) ?? []) : [];
     const last = everything ? news.lastStep : undefined;
     const texts = [
       ...(last === undefined ? [] : [rowText(t, last)]),
@@ -110,6 +103,7 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
       ...(news.done ? [endWords(t, waiting)] : []),
     ];
     if (texts.length > 0) voice.current?.say(joined(texts));
+    if (helpers.length > 0) voice.current?.also(joined(helpers));
     if (everything && news.step !== undefined) voice.current?.step(rowText(t, news.step));
   });
   // No role="status": T3 Code found that Orca drops the updates of one.

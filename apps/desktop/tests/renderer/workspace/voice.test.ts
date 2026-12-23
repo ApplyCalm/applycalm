@@ -43,6 +43,26 @@ void test("words that come while a step waits take its place", (t) => {
   assert.deepEqual(said, ["The agent is working", "The agent is done"]);
 });
 
+// The council found a helper's end dropped the main agent's step that still waited (2026-12-23).
+void test("words said besides the steps come after the step that waits, and drop none", (t) => {
+  const { said, voice, wait } = listen(t);
+  const long = "a".repeat(100);
+  voice.say(long);
+  voice.step("Opened the form");
+  voice.also("A helper finished.");
+  voice.step("Filled the form");
+  wait(2000);
+  assert.deepEqual(said, [long, "Opened the form. A helper finished."]);
+  wait(10_000);
+  assert.deepEqual(said, [long, "Opened the form. A helper finished.", "Filled the form"]);
+});
+
+void test("words said besides the steps go at once when nothing waits", (t) => {
+  const { said, voice } = listen(t);
+  voice.also("A helper finished.");
+  assert.deepEqual(said, ["A helper finished."]);
+});
+
 void test("the same words said twice are two texts, and the region empties after them", (t) => {
   const { said, voice, wait } = listen(t);
   voice.say("Done");

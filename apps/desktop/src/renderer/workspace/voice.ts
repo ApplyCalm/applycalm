@@ -25,9 +25,15 @@ export function shortened(text: string): string | undefined {
   return kept.replace(/\s\S*$/u, "").trimEnd();
 }
 
+/** One text of several, each ending as a sentence, so a reader pauses between them. */
+export const joined = (texts: readonly string[]): string =>
+  texts.map((text) => (/[.!?:…؟]$/u.test(text) ? text : `${text}.`)).join(" ");
+
 export interface Voice {
   /** Says `text` as soon as the text before it was noticed. None is lost. */
   readonly say: (text: string) => void;
+  /** Says `text` as `say` does, after the step that waits, which it does not make old. */
+  readonly also: (text: string) => void;
   /** Says a step once it is quiet. A newer step takes its place while it waits. */
   readonly step: (text: string) => void;
   readonly stop: () => void;
@@ -76,6 +82,11 @@ export function voiceOn(write: (text: string) => void): Voice {
     say: (text) => {
       waiting.push(text);
       // The step that waited is older than these words.
+      next = undefined;
+      go();
+    },
+    also: (text) => {
+      waiting.push(joined(next === undefined ? [text] : [next, text]));
       next = undefined;
       go();
     },
