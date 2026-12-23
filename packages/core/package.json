@@ -41,6 +41,7 @@
     "./active-time": "./src/active-time.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
+    "./searches": "./src/searches.ts",
     "./settle": "./src/settle.ts",
     "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
