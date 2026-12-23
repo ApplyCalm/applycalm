@@ -125,9 +125,11 @@ interface PersonTextProps {
 
 // A message no turn has read has the dashed edge and no ground, as a queued one in T3 Code. One on
 // its way into the turn at work looks as one the agent read, over the mark that says it waits.
-const READ = "border-transparent bg-sunken";
-const QUEUED = "border-dashed border-line-strong text-ink-muted";
-const EDITED = "border-dashed border-accent";
+const READ = "bg-sunken px-3 py-2";
+// The padding is one step less, since the edge adds to the bubble's size.
+const EDGE = "border border-dashed px-2.5 py-1.5";
+const QUEUED = `${EDGE} border-line-strong text-ink-muted`;
+const EDITED = `${EDGE} border-accent`;
 
 /** What the person wrote, at the end side. Its end corners flatten toward a message it joins. */
 export function PersonText({ item, join }: PersonTextProps) {
@@ -142,10 +144,7 @@ export function PersonText({ item, join }: PersonTextProps) {
     <div className="flex justify-end ps-12">
       <div className="flex min-w-0 flex-col items-end gap-2">
         <SentFiles {...item} />
-        <div
-          data-from="person"
-          className={`rounded-card border px-3 py-2 ${ground} ${before} ${after}`}
-        >
+        <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words item={item} />
         </div>
