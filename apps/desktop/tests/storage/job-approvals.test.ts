@@ -65,9 +65,9 @@ async function asking(workspace: Workspace, folder: string) {
     failures,
     live,
     /** Asks for `wanted` and resolves once the page can show it, with the agent's own wait. */
-    ask: async (wanted: HarnessAsk, gone: AbortSignal = never) => {
+    ask: async (wanted: HarnessAsk, gone: AbortSignal = never, stands = () => true) => {
       shown = Promise.withResolvers();
-      const heard = live.asking(turn)(wanted, gone, () => true);
+      const heard = live.asking(turn)(wanted, gone, stands);
       await Promise.race([shown.promise, heard]);
       return { heard };
     },
@@ -106,6 +106,24 @@ void test("what a change writes is there for its card alone, and never in the wo
     await heard;
     const saved = JSON.stringify(await workspace(runsOf(application)));
     for (const word of ["plum", "Orchard"]) assert.ok(!saved.includes(word), word);
+  }));
+
+void test("a yes that no longer stands reaches the agent as a no, and the run says why", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, kept, status } = await asking(workspace, folder);
+    const way = { free: true };
+    const change = { change: "add", path: "/stand-in/plum.md", diff: "+Orchard" } as const;
+    const { heard } = await ask({ kind: "files", changes: [change] }, never, () => way.free);
+    way.free = false;
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["overtaken"]);
+    assert.equal(await status(), "in_progress");
+    // A no stays the person's own, whatever stands there.
+    const second = await ask({ kind: "files", changes: [change] }, never, () => false);
+    live.answerApproval(application, { run, number: 2, allowed: false });
+    await second.heard;
+    assert.deepEqual(await kept(), ["overtaken", "refused"]);
   }));
 
 void test("the first press counts, and a press after it changes nothing", () =>

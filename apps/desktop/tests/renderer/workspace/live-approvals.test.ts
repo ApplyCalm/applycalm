@@ -16,7 +16,7 @@ const asked = (number: number, second: number): FeedEvent => ({
 });
 const ended = (
   number: number,
-  answer: "allowed" | "refused" | "unanswered",
+  answer: "allowed" | "refused" | "unanswered" | "overtaken",
   second: number,
 ): FeedEvent => ({ kind: "approvalAnswer", number, answer, at: at(second) });
 const waits = (id: number, number: number): WaitingApproval => ({

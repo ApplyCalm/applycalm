@@ -123,6 +123,7 @@ void test("a request's mark asks while its card waits, and then says what came o
       { ...asked, asks: "questions", answer: "allowed" },
       { ...asked, asks: "server", server: "notes\u202E", answer: "unanswered" },
       { ...asked, asks: "files" },
+      { ...asked, asks: "files", answer: "overtaken" },
     ]),
     [
       "The agent wants to run a command",
@@ -130,6 +131,7 @@ void test("a request's mark asks while its card waits, and then says what came o
       "The agent asked you a question. You answered",
       "\u2068notesU+202E\u2069 asked for your permission. Not answered, so it was not allowed",
       "The agent asked to change files",
+      "The agent asked to change files. You allowed it, but a file had appeared where it would write, so ApplyCalm refused it",
     ],
   );
 });

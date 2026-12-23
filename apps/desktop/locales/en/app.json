@@ -1237,7 +1237,7 @@
     "message": "What it asks, in its own words",
     "toolGets": "Details it gives about the action",
     "sends": "What is sent back if you allow it",
-    "reason": "Why, in the agent's words",
+    "reason": "Why, in the agent’s words",
     "read": "Read",
     "write": "Read and change",
     "block": "No access to",
@@ -1251,8 +1251,8 @@
     "lasts": "If you allow it, the agent keeps this access until it finishes its current work.",
     "allow": "Allow once",
     "allowWork": "Allow until this work ends",
-    "refuse": "Don't allow",
-    "noAnswer": "Don't answer",
+    "refuse": "Don’t allow",
+    "noAnswer": "Don’t answer",
     "cut": "Characters left out here: {{number}}. The text ends with:",
     "cutShort": "(characters left out: {{number}})",
     "end": "End of the text",
@@ -1272,7 +1272,8 @@
     "refused": "You did not allow it",
     "answered": "You answered",
     "notAnswered": "You did not answer",
-    "unanswered": "Not answered, so it was not allowed"
+    "unanswered": "Not answered, so it was not allowed",
+    "overtaken": "You allowed it, but a file had appeared where it would write, so ApplyCalm refused it"
   },
   "ready": {
     "filled": "Fields filled",
