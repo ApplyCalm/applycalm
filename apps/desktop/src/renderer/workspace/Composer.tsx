@@ -12,9 +12,10 @@ import type { Preview } from "./attachment-preview.ts";
 import { DraftFiles } from "./DraftFiles.tsx";
 import { isLockedFile } from "./locked-pdf.ts";
 import {
-  asksOther,
   COMPOSER_FIELD,
+  enterAsksOther,
   enterDoes,
+  needsMod,
   type OffWith,
   offReasonOf,
   sendStateOf,
@@ -62,10 +63,15 @@ interface ComposerProps {
 }
 
 // Enter sends, and with Shift it starts a new line, as in T3 Code. A held Enter writes no line
-// into the box the first press emptied.
-function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, sendKey: Choices["sendKey"]): void {
-  const { key, shiftKey, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
+// into the box the first press emptied. A Shift that asks for the `other` way writes none either.
+function sendOnEnter(
+  event: KeyboardEvent<HTMLTextAreaElement>,
+  sendKey: Choices["sendKey"],
+  other: boolean,
+): void {
+  const { key, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
   const { isComposing } = event.nativeEvent;
+  const shiftKey = event.shiftKey && !other;
   const press = { key, shiftKey, altKey, metaKey, ctrlKey, repeat, isComposing, keyCode };
   const does = enterDoes(press, sendKey, event.currentTarget.value, onMac());
   if (does === "leave") return;
@@ -131,22 +137,25 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   };
 }
 
+type PasteKey = ReturnType<typeof useDraftFiles>["onKeyDown"];
+
 /**
- * Which way the message goes: into the turn at work with `steers`, unless the press asks to queue it.
- * A paste's shortcut hears each key first.
+ * Which way the message `text` goes: into the turn at work with `steers`, unless the press asks to
+ * queue it. A paste's shortcut hears each key first.
  */
-function useWay(steers: boolean, pasteKey: ReturnType<typeof useDraftFiles>["onKeyDown"]) {
+function useWay(steers: boolean, pasteKey: PasteKey, text: string) {
   const { sendKey } = use(ChoicesContext);
   // Each press on the button or a key says which way it asks for, before the form submits.
   const other = useRef(false);
+  const modSends = needsMod(sendKey, text);
   return {
     steersNow: () => steers && !other.current,
     onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
       pasteKey?.(event);
-      other.current = asksOther(event, onMac());
-      sendOnEnter(event, sendKey);
+      other.current = steers && enterAsksOther(event, modSends, onMac());
+      sendOnEnter(event, sendKey, other.current);
     },
-    button: { steers, onOther: (asked: boolean) => (other.current = asked) },
+    button: { steers, modSends, onOther: (asked: boolean) => (other.current = asked) },
   };
 }
 
@@ -161,7 +170,7 @@ export function Composer(props: ComposerProps) {
   // A message with files needs words, and the empty field says so.
   const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : props.placeholder;
   const submit = useComposerSend({ key, send: onSend, draft, change });
-  const way = useWay(props.takesWords === true && !attached, files.onKeyDown);
+  const way = useWay(props.takesWords === true && !attached, files.onKeyDown, text);
   const { ready, ...shows } = { ...sendingOf(props, { text, busy, draft }), ...way.button };
   const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);

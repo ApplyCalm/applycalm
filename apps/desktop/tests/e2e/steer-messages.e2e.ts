@@ -192,6 +192,40 @@ for (const language of ["en", "ar"] as const)
     },
   );
 
+void test("where Cmd or Ctrl with Enter sends, Shift with them queues", LIMIT, async () => {
+  const say = messagesOf("en");
+  const words = WORDS.en;
+  const look = { language: "en", appearance: "light", sendKey: "modEnterForLines" } as const;
+  const { app, userData, read } = await working("steer-messages-keys", look);
+  try {
+    const { page } = app;
+    await send(page, say, LINK);
+    const now = button(page, say("composer.steer"));
+    const names = async () => (await now.getAttribute("title")) ?? "";
+    await box(page).fill(words.waits);
+    await shown(now, { timeout: STEP_MS });
+    assert.doesNotMatch(await names(), /⇧|Shift/u);
+    // Shift with Enter alone still writes a line, and from the second line on Enter does too.
+    await box(page).press("Shift+Enter");
+    await box(page).pressSequentially(words.later);
+    const lines = `${words.waits}\n${words.later}`;
+    assert.equal(await box(page).inputValue(), lines);
+    assert.match(await names(), /⇧|Shift/u);
+    await box(page).press("ControlOrMeta+Shift+Enter");
+    await marked(page, lines, say("feed.notSent"));
+    assert.equal(await box(page).inputValue(), "");
+    const both = `${words.now}\n${words.later}`;
+    await box(page).fill(both);
+    await box(page).press("ControlOrMeta+Enter");
+    await marked(page, both, say("feed.steering"));
+    read();
+    await marked(page, both, say("feed.steered"));
+    assert.deepEqual(told(userData), [[], [both]]);
+  } finally {
+    await app.close();
+  }
+});
+
 void test(
   "a message sent as the turn ends stays queued, and the next turn is told it once",
   LIMIT,

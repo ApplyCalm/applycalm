@@ -111,13 +111,27 @@ export function slipped(detail: number, began: "submit" | "stop" | undefined): b
 }
 
 /**
- * Whether a press on the button or a key asks for the other of the two ways a message goes to an
+ * Whether a press on the button asks for the other of the two ways a message goes to an
  * agent at work, as T3 Code's `mod` does: Cmd on a Mac, and Ctrl elsewhere.
  */
 export const asksOther = (
   press: { readonly metaKey: boolean; readonly ctrlKey: boolean },
   mac: boolean,
 ): boolean => (mac ? press.metaKey : press.ctrlKey);
+
+/** Whether only `mod` with Enter sends `text`, as the person chose in Settings. */
+export const needsMod = (sendKey: Choices["sendKey"], text: string): boolean =>
+  sendKey === "modEnter" || (sendKey === "modEnterForLines" && text.includes("\n"));
+
+/**
+ * Whether Enter asks for the other of the two ways, by T3 Code's rule
+ * (`resolveShortcutForComposerModifier`): with `mod`, and with Shift too where `mod` sends.
+ */
+export const enterAsksOther = (
+  press: Pick<KeyPress, "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
+  modSends: boolean,
+  mac: boolean,
+): boolean => modHeld(press, mac) && press.shiftKey === modSends;
 
 /** What the field's key handler reads from a key press. */
 export interface KeyPress {
@@ -146,8 +160,6 @@ export function enterDoes(
 ): "send" | "leave" | "nothing" {
   const { key, shiftKey, altKey, repeat, isComposing, keyCode } = press;
   if (key !== "Enter" || shiftKey || altKey || isComposing || keyCode === 229) return "leave";
-  const needsMod =
-    sendKey === "modEnter" || (sendKey === "modEnterForLines" && text.includes("\n"));
-  if (needsMod && !modHeld(press, mac)) return "leave";
+  if (needsMod(sendKey, text) && !modHeld(press, mac)) return "leave";
   return repeat ? "nothing" : "send";
 }
