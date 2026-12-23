@@ -3,6 +3,7 @@ import { setImmediate } from "node:timers/promises";
 import { test } from "node:test";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
+import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
 import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
 
 void test("a quit waits for work that began while it waited, and a failure ends its own caller", async () => {
@@ -35,6 +36,12 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.saveSetupFacts,
     CHANNELS.deleteApplication,
     FOLLOW_UP_CHANNELS.set,
+    SCOUT_CHANNELS.follow,
+    SCOUT_CHANNELS.followFrom,
+    SCOUT_CHANNELS.changeWords,
+    SCOUT_CHANNELS.stop,
+    SCOUT_CHANNELS.start,
+    SCOUT_CHANNELS.dismiss,
   ])
     assert.equal(workOf(channel), pageWork);
   for (const channel of [CHANNELS.getJob, CHANNELS.chooseCvFiles, CHANNELS.sendHeldForm])

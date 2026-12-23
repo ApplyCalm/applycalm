@@ -54,7 +54,9 @@ void test("an employer is followed once, whoever asks twice, and is due at once"
     assert.equal(await atTime(folder, NOW + HOUR, followEmployer(ORCHARD)), id);
     await atTime(folder, NOW, followEmployer(MILLPOND));
     assert.deepEqual(await due(folder, NOW), ["orchardlane", "millpond"]);
-    const [first] = await inStore(folder, listEmployers);
+    // The page shows the employer followed last first, so the person sees that it was added.
+    const [last, first] = await inStore(folder, listEmployers);
+    assert.equal(last?.board, "millpond");
     assert.deepEqual(first, {
       ...ORCHARD,
       words: "planner",

@@ -10,8 +10,10 @@ import {
   hideSystem,
   noticesByFile,
   signInLimit,
+  systemsStandIn,
   testRun,
 } from "../../src/main/test-run.ts";
+import { requestable } from "../../src/main/posting-request.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
 const LOCAL = " http://127.0.0.1:4173  http://localhost:4173 ";
@@ -103,6 +105,14 @@ void test("a test build lets the agent open the sites of its own form servers, e
     "http://127.0.0.1:4173",
     "http://localhost:4173",
   ]);
+});
+
+void test("a test build never asks a live system for a job list, and a person's build does", () => {
+  const env = { APPLYCALM_JOB_SYSTEMS: "http://127.0.0.1:4173" };
+  assert.equal(systemsStandIn(env, true), "http://127.0.0.1:4173");
+  assert.equal(systemsStandIn({}, true), "http://127.0.0.1:1");
+  assert.equal(requestable("http://127.0.0.1:1/boards-api.greenhouse.io/"), undefined);
+  assert.equal(systemsStandIn(env, false), undefined);
 });
 
 void test("a hidden run writes what a box says, and answers it as the test does", async () => {

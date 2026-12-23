@@ -2,6 +2,7 @@
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
+import { SCOUT_CHANNELS } from "../shared/scout.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -51,6 +52,12 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.setSettled,
   FOLLOW_UP_CHANNELS.set,
   CHANNELS.renameApplication,
+  SCOUT_CHANNELS.follow,
+  SCOUT_CHANNELS.followFrom,
+  SCOUT_CHANNELS.changeWords,
+  SCOUT_CHANNELS.stop,
+  SCOUT_CHANNELS.start,
+  SCOUT_CHANNELS.dismiss,
   CHANNELS.deleteApplication,
   CHANNELS.addSearch,
   CHANNELS.renameSearch,

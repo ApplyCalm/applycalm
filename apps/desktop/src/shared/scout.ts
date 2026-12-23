@@ -5,7 +5,7 @@ import { Schema } from "effect";
 import { ApplicationIdSchema } from "./job.ts";
 
 export const WORDS_MAX = 120;
-const ADDRESS_MAX = 2000;
+export const ADDRESS_MAX = 2000;
 
 const RowId = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 export const EmployerIdSchema = RowId;

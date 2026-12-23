@@ -18,6 +18,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import type { Kept, Listed, Route, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
+import { EmployersButton } from "../employers/EmployerLinks.tsx";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { TINTS } from "../account-colour.tsx";
 import { companyColour } from "./company-colour.ts";
@@ -297,6 +298,8 @@ export function Applications(props: ApplicationsProps) {
     >
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={shown?.name ?? parent.name} {...(shown ? { parent } : {})}>
+          {/* The preview pages have no main process to ask, and a job search is about its own jobs. */}
+          {props.controls === undefined || shown ? null : <EmployersButton />}
           <Button
             kind="main"
             icon={Plus}

@@ -14,6 +14,7 @@ import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
+import { FollowEmployer } from "../employers/EmployerLinks.tsx";
 import { FollowUp, type FollowUpActions } from "./FollowUp.tsx";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
@@ -329,6 +330,7 @@ function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: 
         <SnoozePicker onSnooze={onSnooze} />
       )}
       {actions.search === undefined ? null : <JobSearchPicker moves={actions.search} />}
+      <FollowEmployer application={job.id} />
       <DeleteButton job={job} />
     </div>
   );

@@ -13,6 +13,13 @@ import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv
 import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
 import { FOLLOW_UP_CHANNELS, type FollowUpBridge } from "../shared/follow-ups.ts";
+import {
+  parseFollowed,
+  parseFollowState,
+  parseStartFound,
+  SCOUT_CHANNELS,
+  type ScoutBridge,
+} from "../shared/scout.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
@@ -72,7 +79,7 @@ async function done(channel: string, input?: unknown): Promise<void> {
   await ipcRenderer.invoke(channel, input);
 }
 
-const bridge: ApplyCalmBridge & FollowUpBridge = {
+const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
@@ -165,6 +172,21 @@ const bridge: ApplyCalmBridge & FollowUpBridge = {
     const receive = () => listener();
     ipcRenderer.on(CHANNELS.searchesChanged, receive);
     return () => ipcRenderer.off(CHANNELS.searchesChanged, receive);
+  },
+  listFollowed: async () => parseFollowed(await ipcRenderer.invoke(SCOUT_CHANNELS.list)),
+  followEmployer: (follow) => answeredTrue(SCOUT_CHANNELS.follow, follow),
+  followState: async (application) =>
+    parseFollowState(await ipcRenderer.invoke(SCOUT_CHANNELS.followState, application)),
+  followFrom: (application) => done(SCOUT_CHANNELS.followFrom, application),
+  changeFollowedWords: (change) => done(SCOUT_CHANNELS.changeWords, change),
+  stopFollowing: (employer) => done(SCOUT_CHANNELS.stop, employer),
+  startFoundJob: async (job) =>
+    parseStartFound(await ipcRenderer.invoke(SCOUT_CHANNELS.start, job)),
+  dismissFoundJob: (job) => done(SCOUT_CHANNELS.dismiss, job),
+  onFollowedChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(SCOUT_CHANNELS.changed, receive);
+    return () => ipcRenderer.off(SCOUT_CHANNELS.changed, receive);
   },
   startJob: async (sent, to, search = null) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),
