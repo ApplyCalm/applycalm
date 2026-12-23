@@ -39,3 +39,5 @@ mammoth: reads the text of a CV the person imports as a DOCX, on their computer 
 @applycalm/resume-engine: the app's own CV engine in packages/resume-engine (ARCHITECTURE §7). The desktop app prints its CV template. The owner approved it on 2026-12-02.
 heic-to: decodes HEIC and HEIF photos locally for the message box. The owner approved it on 2026-12-17 (owner answers, Next 155). LGPL-3.0 or later. See docs/DEVELOPERS.md for redistribution terms.
 uqr: draws the code a phone scans in Settings, Phones as a QR picture (ARCHITECTURE §8). It has no dependencies. The owner approved it on 2026-12-23.
+@noble/curves: X25519 for the phone link, as a phone's JavaScript has none.
+@noble/hashes: SHA-256 and HMAC for the phone link, as a phone's JavaScript has none.

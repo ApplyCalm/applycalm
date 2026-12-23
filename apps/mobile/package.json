@@ -1,0 +1,13 @@
+{
+  "name": "@applycalm/mobile",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The phone app: it links to the desktop app and shows what needs the person.",
+  "type": "module",
+  "dependencies": {
+    "@applycalm/core": "workspace:*",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "effect": "4.2.1"
+  }
+}
