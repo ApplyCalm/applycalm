@@ -1,7 +1,7 @@
 /** The row menu's size: tall enough for all its choices, and a longer list scrolls. */
-export const MENU_SIZE = "w-64 max-h-100";
+export const MENU_SIZE = "w-64 max-h-110";
 // The furthest from an edge it may start and still show whole: its height and a gap.
-const FURTHEST = "100% - 102 * var(--spacing)";
+const FURTHEST = "100% - 112 * var(--spacing)";
 
 /** Where the menu of the row around `anchor` opens: under the row or over it, whole in the window. */
 export function menuPlace(anchor: HTMLElement) {

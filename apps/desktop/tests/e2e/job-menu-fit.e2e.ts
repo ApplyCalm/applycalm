@@ -47,6 +47,9 @@ async function deleteInSight(page: Page, say: Say) {
     const choice = option(page, say("commands.deleteAsk"));
     await shown(choice);
     assert.ok(await pressable(choice), `Delete is cut in the menu of row ${place + 1}`);
+    const list = page.getByRole("dialog").getByRole("listbox");
+    const scrolls = await list.evaluate((one) => one.scrollHeight > one.clientHeight);
+    assert.ok(!scrolls, `The menu of row ${place + 1} hides some of its choices`);
     assert.notEqual(await colour(choice), await colour(option(page, say("commands.archive"))));
     await page.keyboard.press("Escape");
     await shown(page.getByRole("dialog"), { state: "hidden" });

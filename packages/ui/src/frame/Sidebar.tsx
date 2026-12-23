@@ -83,13 +83,17 @@ function Row({ row }: { readonly row: WorkingRow }) {
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-small">
       <span className="flex items-center gap-1">
         {row.unread === undefined ? null : (
-          <span data-unread="" className="me-0.5 size-1.5 shrink-0 rounded-full bg-accent">
-            <span className="sr-only">{row.unread}</span>
-          </span>
+          <span
+            data-unread=""
+            aria-hidden="true"
+            title={row.unread}
+            className="me-0.5 size-1.5 shrink-0 rounded-full bg-accent"
+          />
         )}
         {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
         {row.snoozed ? <Icon icon={Clock} className="text-ink-muted" /> : null}
         <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
+        {row.unread === undefined ? null : <span className="sr-only">{row.unread}</span>}
         <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
           {row.when}
         </span>
