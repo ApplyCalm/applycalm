@@ -1,7 +1,7 @@
 // A stand-in tool's sign-in and sign-out. It prints what the tool prints, then waits for the file
 // "let-in", as the tool waits for the person to finish in the browser. It opens no page.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, rmSync, watch, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const say = (words: string) => process.stdout.write(`${words}\n`);
@@ -16,29 +16,34 @@ const PAGES: Record<string, string> = {
 };
 
 /** Claude Code hands the page's link to the browser program, and prints another that gives a code. */
-function openClaudePage() {
+function openClaudePage(folder: string) {
   const page = "https://claude.com/cai/oauth/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1";
   say("Opening browser to sign in…");
   spawnSync(process.env["BROWSER"] ?? "true", [page]);
+  if (existsSync(join(folder, "strange-page")))
+    spawnSync(process.env["BROWSER"] ?? "true", ["https://sample.example/welcome"]);
   say("If the browser didn't open, visit: https://claude.com/cai/oauth/authorize?code=true");
 }
 
-function showPage(tool: string) {
-  if (tool === "claude") return openClaudePage();
+function showPage(folder: string, tool: string) {
+  if (tool === "claude") return openClaudePage(folder);
   say(`To sign in, open this URL in your browser:\n\n  ${BOLD}${PAGES[tool]}${PLAIN}\n`);
   if (tool === "grok")
     say(`Then enter this code:\n\n  ${BOLD}ABCD-1234${PLAIN}\n\nWaiting for authorization...`);
+  // A tool that draws a spinner while it waits prints far more than its link and code.
+  if (existsSync(join(folder, "spinner"))) say("still waiting\n".repeat(8_000));
 }
 
 function until(folder: string, name: string) {
   return new Promise<void>((resolve) => {
+    const file = join(folder, name);
+    // A watch of the folder can miss a file made as it starts.
     const look = () => {
-      if (!existsSync(join(folder, name))) return;
-      watching.close();
+      if (!existsSync(file)) return;
+      clearInterval(looking);
       resolve();
     };
-    const watching = watch(folder, look);
-    look();
+    const looking = setInterval(look, 50);
   });
 }
 
@@ -55,7 +60,7 @@ export async function signIn(folder: string, tool: string) {
     helper.kill();
     process.exit(1);
   }
-  showPage(tool);
+  showPage(folder, tool);
   await until(folder, "let-in");
   rmSync(join(folder, "let-in"));
   // "half-in" stands in for a tool that says it finished and still has no account.
@@ -67,7 +72,9 @@ export async function signIn(folder: string, tool: string) {
   process.exit(0);
 }
 
-export function signOut(folder: string, tool: string) {
+export async function signOut(folder: string, tool: string) {
+  writeFileSync(join(folder, "sign-out-pid"), String(process.pid));
+  if (existsSync(join(folder, "slow-sign-out"))) await until(folder, "sign-out-now");
   if (!existsSync(join(folder, "keep-account")))
     writeFileSync(join(folder, `${tool}-signed-out`), "");
   say("Signed out.");

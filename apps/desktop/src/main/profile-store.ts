@@ -21,6 +21,7 @@ import type {
   JobInput,
   JobWorkInput,
   Profile,
+  SetupFacts,
   StudyInput,
 } from "../shared/profile.ts";
 import {
@@ -35,6 +36,7 @@ import {
   roleEntry,
   rowOf,
   storedProfile,
+  storedSetupFacts,
   studyEntry,
   workEntry,
 } from "./profile-view.ts";
@@ -42,6 +44,9 @@ import type { Workspace } from "./workspace.ts";
 
 /** The page named a job or an entry that is not in the profile. */
 export class NotInProfile extends Data.TaggedError("NotInProfile")<{ readonly id: string }> {}
+
+/** The set-up's Preferences came without a name, and no profile holds one. */
+export class NoProfileName extends Data.TaggedError("NoProfileName") {}
 
 export const readProfile = Effect.gen(function* () {
   return profileView(yield* loadProfile, yield* listEntries, yield* listCvs);
@@ -63,6 +68,15 @@ const atomically = <A, E>(change: Effect.Effect<A, E, SqlClient.SqlClient>) =>
  */
 const thenRead = <E>(change: Effect.Effect<unknown, E, SqlClient.SqlClient>) =>
   atomically(Effect.andThen(change, readProfile));
+
+export const saveSetupFacts = (input: SetupFacts) =>
+  thenRead(
+    Effect.gen(function* () {
+      const profile = storedSetupFacts(input, yield* loadProfile);
+      if (profile === undefined) return yield* new NoProfileName();
+      return yield* saveProfile(profile);
+    }),
+  );
 
 export const saveEntry = (input: EntryInput) =>
   thenRead(
@@ -152,6 +166,7 @@ export interface ProfileStore {
   readonly read: () => Promise<Profile>;
   readonly saveContact: (input: ContactInput) => Promise<Profile>;
   readonly savePreferences: (input: Preferences) => Promise<Profile>;
+  readonly saveSetupFacts: (input: SetupFacts) => Promise<Profile>;
   /** Adds or changes the job, and answers with its id, so the page can add its entries. */
   readonly saveJob: (input: JobInput) => Promise<string>;
   readonly saveEntry: (input: EntryInput) => Promise<Profile>;
@@ -174,6 +189,7 @@ export function openProfileStore(workspace: Workspace): ProfileStore {
         ),
       ),
     savePreferences: (input) => workspace(savePreferences(input)),
+    saveSetupFacts: (input) => workspace(saveSetupFacts(input)),
     saveJob: (input) => workspace(saveJob(input)),
     saveEntry: (input) => workspace(saveEntry(input)),
     saveJobWork: (input) => workspace(saveJobWork(input)),

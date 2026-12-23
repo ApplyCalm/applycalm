@@ -19,6 +19,7 @@ import type {
   JobWorkInput,
   OtherEntry,
   Profile,
+  SetupFacts,
   Study,
   StudyInput,
 } from "../shared/profile.ts";
@@ -139,6 +140,23 @@ export function storedProfile(input: ContactInput, before: StoredProfile | undef
     links: input.links,
     workAuthorization: input.rightToWork,
     preferences: before?.preferences ?? {},
+  };
+}
+
+/** The profile with the set-up's Preferences in it, or none when nothing gives a name. */
+export function storedSetupFacts(
+  input: SetupFacts,
+  before: StoredProfile | undefined,
+): Stored | undefined {
+  const fullName = before?.fullName ?? input.name;
+  if (fullName === undefined) return undefined;
+  return {
+    ...(before ?? { headline: null, email: null, phone: null, links: [], preferences: {} }),
+    fullName,
+    location: orNull(input.place),
+    notice: orNull(input.notice),
+    workAuthorization: input.rightToWork,
+    languages: input.languages,
   };
 }
 

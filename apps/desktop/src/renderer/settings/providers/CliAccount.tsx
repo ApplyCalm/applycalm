@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import type { CliView } from "./cli-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
-import { type ProviderSignInView, useProviderSignIn } from "./provider-sign-in.ts";
+import { asksSignIn, type ProviderSignInView, useProviderSignIn } from "./provider-sign-in.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { SignInEndLine, SignInWords, ToolSignInButtons } from "./ToolSignIn.tsx";
@@ -26,7 +26,9 @@ export function CliAccount({ provider, view, signOut = true }: AccountProps) {
   const { words, part } = useKeptFocus();
   const [method, pick] = useState<SignInMethod>();
   const running = signIn.state.kind !== "idle";
-  const answer = running ? "signedOut" : view === "loading" ? "loading" : view.state;
+  // A tool that finished and still lists no models does not say that it is signed out.
+  const unconfirmed = view !== "loading" && view.state === "failed" && asksSignIn(signIn.state);
+  const answer = running || unconfirmed ? "signedOut" : view === "loading" ? "loading" : view.state;
   const signedOut = answer === "signedOut";
   if (!signedOut && answer !== "loading" && answer !== "models") return null;
   return (
@@ -36,7 +38,9 @@ export function CliAccount({ provider, view, signOut = true }: AccountProps) {
         part="cli-account"
         description={
           <div ref={words} tabIndex={-1} className="flex flex-col gap-1 outline-none">
-            {signedOut ? <SignInWords provider={provider} view={signIn} /> : null}
+            {signedOut ? (
+              <SignInWords provider={provider} view={signIn} told={unconfirmed} />
+            ) : null}
             {answer === "loading" ? <p>{t("settings.providers.checking")}</p> : null}
             {answer === "models" ? <SignedInWords provider={provider} signIn={signIn} /> : null}
           </div>

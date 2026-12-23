@@ -1,14 +1,14 @@
 import { AppWindow } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Contact, ContactInput } from "../../shared/profile.ts";
+import type { Contact, SetupFacts } from "../../shared/profile.ts";
 import { Button, TextField } from "@applycalm/ui";
 import { fieldsOf, type Problem } from "../profile/form-values.ts";
 import { useProblemText } from "../profile/use-submit.tsx";
 import { AppearanceRow, LanguageRow, SaveFailed } from "../settings/GeneralSettings.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { PreferencesFields } from "./PreferencesFields.tsx";
-import { readPreferences } from "./preferences.ts";
+import { readSetupFacts } from "./preferences.ts";
 import { StepActions, StepHeading } from "./Step.tsx";
 
 type Loaded = { readonly contact: Contact | undefined } | "loading" | "failed";
@@ -80,10 +80,10 @@ function WorkForm({
   const [name, setName] = useState<Problem>();
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const save = async (input: ContactInput) => {
+  const save = async (input: SetupFacts) => {
     setSaving(true);
     try {
-      await window.applycalm.saveContact(input);
+      await window.applycalm.saveSetupFacts(input);
       onDone();
     } catch (error) {
       // The form says nothing was saved. The cause goes to the developer console.
@@ -96,7 +96,7 @@ function WorkForm({
     event.preventDefault();
     if (saving) return;
     setFailed(false);
-    const read = readPreferences(fieldsOf(event.currentTarget), contact);
+    const read = readSetupFacts(fieldsOf(event.currentTarget), contact);
     setName("problems" in read ? read.problems.name : undefined);
     if ("nothing" in read) onDone();
     else if ("input" in read) void save(read.input);

@@ -121,6 +121,17 @@ export const ContactInputSchema = Schema.Struct({
 });
 export type ContactInput = typeof ContactInputSchema.Type;
 
+/** The facts the set-up's Preferences show. The profile keeps every other one as it is. */
+export const SetupFactsSchema = Schema.Struct({
+  /** Asked for only while there is no profile. */
+  name: Schema.optionalKey(Named),
+  place: Line,
+  notice: Line,
+  rightToWork: Lines,
+  languages: Lines,
+});
+export type SetupFacts = typeof SetupFactsSchema.Type;
+
 const jobFields = {
   company: Named,
   role: Named,

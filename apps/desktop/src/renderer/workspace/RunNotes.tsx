@@ -63,9 +63,10 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
 }
 
 /** The sign-in an end asks for, before its Try again. */
-function SignInHere({ item: { reason, cli } }: { readonly item: Item<"ended"> }) {
+function SignInHere({ item: { reason, cli, account } }: { readonly item: Item<"ended"> }) {
   if (reason === "cliSignedOut" && cli) return <ToolSignIn provider={cli} told />;
-  return reason === "signedOut" || reason === "signInLocked" ? <CodexSignInLink /> : null;
+  if (reason !== "signedOut" && reason !== "signInLocked") return null;
+  return <CodexSignInLink account={account} />;
 }
 
 /** The mark of an end: the person's Take control, Send it or Stop, or a fault. */

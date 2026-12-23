@@ -3,6 +3,7 @@ import { Button } from "@applycalm/ui";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
+import { asksSignIn, useProviderSignIn } from "../settings/providers/provider-sign-in.ts";
 import { ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
 
@@ -23,6 +24,9 @@ export function CliStatusLine({
 }) {
   const { t } = useTranslation();
   const words = cliWords(t, provider);
+  // Where the line stands under the account's own row, that row has the sign-in.
+  const again = asksSignIn(useProviderSignIn(provider).state) && !empty;
+  if (state === "failed" && again) return <ToolSignIn provider={provider} told />;
   if (state === "signedOut") return <ToolSignIn provider={provider} />;
   if (state === "failed") return <p>{t("settings.providers.cli.failed", words)}</p>;
   if (state === "missing") return <p>{t("settings.providers.cli.missing", words)}</p>;

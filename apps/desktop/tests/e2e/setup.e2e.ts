@@ -189,4 +189,58 @@ void test("each step can be skipped, left and opened again from Settings", LIMIT
   }
 });
 
+/** Starts on the AI step with Claude Code signed in, does `leave` and starts again. */
+async function leftFromAi(name: string, leave: (page: Page, say: Say) => Promise<void>) {
+  const say = messagesOf("en");
+  const folder = newPerson(name, "en");
+  hasTool(folder, "claude", true);
+  const app = await startApp(folder, { language: "en", appearance: "light", setup: "ai" });
+  try {
+    await setPageSize(app.page, { width: 1280, height: 800 });
+    const use = button(app.page, say("setup.ai.use", { name: "Claude Code" }));
+    await shown(use, { timeout: STEP_MS });
+    await leave(app.page, say);
+    // The app writes its settings before it answers, in the order it was asked.
+    await app.page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.equal(Object.hasOwn(Object(settingsOf(folder)), "setup"), false);
+  } finally {
+    await app.close();
+  }
+  const again = await startApp(folder);
+  try {
+    await shown(again.page.locator('[data-screen^="workspace"]'), { timeout: STEP_MS });
+  } finally {
+    await again.close();
+  }
+}
+
+void test("Skip set-up holds while the AI a person took is still being saved", LIMIT, () =>
+  leftFromAi("setup-skip-late", async (page, say) => {
+    const names = [say("setup.ai.use", { name: "Claude Code" }), say("setup.leave")];
+    // Both presses come before the page can answer the first.
+    await page.evaluate((wanted) => {
+      const all = [...document.querySelectorAll("button")];
+      for (const name of wanted) all.find((one) => one.textContent.trim() === name)?.click();
+    }, names);
+    await shown(page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
+    const settings = await page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.match(settings.cliModel ?? "", /^claude\//u);
+    await shown(page.locator('[data-screen="workspace"]'));
+  }),
+);
+
+void test("the set-up a person leaves by the sidebar does not come back", LIMIT, () =>
+  leftFromAi("setup-sidebar", async (page, say) => {
+    // Settings opens over the set-up and leaves it where it is.
+    await page.getByRole("link", { name: say("frame.settings"), exact: true }).click();
+    await shown(page.getByRole("dialog", { name: say("frame.settings") }));
+    const during = await page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.equal(during.setup, "ai");
+    await page.keyboard.press("Escape");
+    await onStep(page, "setup/ai", say("setup.ai.title"));
+    await page.getByRole("link", { name: say("frame.profile"), exact: true }).click();
+    await shown(page.locator('[data-screen="profile"]'), { timeout: STEP_MS });
+  }),
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

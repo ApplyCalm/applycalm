@@ -41,6 +41,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.setSnoozed,
   CHANNELS.saveCvImport,
   CHANNELS.saveContact,
+  CHANNELS.saveSetupFacts,
   CHANNELS.saveJob,
   CHANNELS.saveEntry,
   CHANNELS.saveJobWork,

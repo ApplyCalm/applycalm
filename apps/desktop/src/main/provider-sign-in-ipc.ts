@@ -12,10 +12,11 @@ import { providerSignIns } from "./provider-sign-ins.ts";
 import { signInLimit } from "./test-run.ts";
 import { CLOSED } from "./vendor-sign-in.ts";
 
+/** Serves them, and answers how the app's quit ends those still running. */
 export function serveProviderSignIns(
   window: BrowserWindow,
   services: CliServices & { readonly cliCatalog: CliCatalogs },
-): void {
+): () => Promise<void> {
   const closed = new AbortController();
   window.once("closed", () => closed.abort(CLOSED));
   const signIns = providerSignIns({
@@ -42,4 +43,8 @@ export function serveProviderSignIns(
     if (link === undefined) return "ended" satisfies CodexSignInLinkResult;
     return (await copied(link)) ? "copied" : ("notCopied" satisfies CodexSignInLinkResult);
   });
+  return () => {
+    closed.abort(CLOSED);
+    return signIns.quit();
+  };
 }

@@ -246,6 +246,8 @@ export type FeedItem =
       readonly retryOff?: true;
       /** The provider the words name, for a run of one with its own command line tool. */
       readonly cli?: CliProvider;
+      /** The added Codex account that ran it, if one did. */
+      readonly account?: string;
     }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the

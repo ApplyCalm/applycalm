@@ -11,6 +11,8 @@ export interface EndingRun {
   readonly ranPi: boolean;
   /** The provider with its own command line tool that ran it, if one did. */
   readonly ranCli: CliProvider | undefined;
+  /** The added Codex account that ran it, or null for any other agent. */
+  readonly ranAccount: string | null;
   readonly last: FeedEvent | undefined;
   /** The application is at work and its posting open, so a fix or an answer still has a use. */
   readonly workOn: boolean;
@@ -43,5 +45,6 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   if (reason === "tinyfishKey" && run.view.agent.openCode === true)
     return [{ kind: "ended", at, reason, retryOff: true }];
   const said = event.said === undefined ? {} : { said: event.said };
-  return [{ kind: "ended", at, reason, ...said, ...ran }];
+  const account = run.ranAccount === null ? {} : { account: run.ranAccount };
+  return [{ kind: "ended", at, reason, ...said, ...ran, ...account }];
 }

@@ -368,6 +368,7 @@ function feedOf(
       retryRefusal,
       ranPi: used?.pi === true,
       ranCli: used?.cli,
+      ranAccount: used?.account ?? null,
       workOn,
     };
     const before = withMessages(view, kept, upTo(run.startedAt));

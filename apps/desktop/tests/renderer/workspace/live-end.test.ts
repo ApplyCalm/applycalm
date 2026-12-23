@@ -7,10 +7,10 @@ import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const SITE = "apply.workable.example";
-const used = (pi: boolean): FeedEvent => ({
+const used = (pi: boolean, account: string | null = null): FeedEvent => ({
   kind: "agentUsed",
   ...(pi ? { pi: true } : {}),
-  account: null,
+  account,
   accountName: null,
   model: pi ? "openai/sample" : null,
   effort: null,
@@ -118,4 +118,16 @@ void test("a provider's own tool that ended a run is named, whatever is picked s
   // A run that names no tool with such an end came from a later build.
   const unnamed: FeedEvent = { kind: "ended", reason: "cliFailed", at: at(5) };
   assert.deepEqual(endsOf(view([run([used(false), unnamed], "failed")])), ["laterBuild"]);
+});
+
+void test("an end that asks for a sign-in names the added Codex account that ran", () => {
+  const signedOut: FeedEvent = { kind: "ended", reason: "signedOut", at: at(5) };
+  const accountsOf = (account: string | null) =>
+    applicationOf(
+      view([run([used(false, account), signedOut], "failed")]),
+      WORDS,
+      NOW,
+    ).feed.flatMap((item) => (item.kind === "ended" ? [item.account] : []));
+  assert.deepEqual(accountsOf("codex-1a2b3c4d"), ["codex-1a2b3c4d"]);
+  assert.deepEqual(accountsOf(null), [undefined]);
 });

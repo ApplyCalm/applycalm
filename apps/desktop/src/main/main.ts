@@ -1,5 +1,5 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
-import { mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,7 @@ import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
 import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
+import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
@@ -202,8 +203,7 @@ async function runSetup(
   { current: currentSettings, recipientRevision }: ReturnType<typeof settingsKeeper>,
 ) {
   const data = app.getPath("userData");
-  const runs = join(data, "runs");
-  await mkdir(runs, { recursive: true });
+  const runs = await runsFolder(data);
   const env = desktopCodexEnv(process.env);
   const userHome = env["HOME"] ?? homedir();
   const roots = environmentRoots(env, process.platform, userHome, providerRoot);
@@ -416,7 +416,7 @@ async function start(): Promise<void> {
   serveApplications(window, workspace, folder);
   serveAnswers(window, workspace);
   await settleLastQuit({ workspace, folder, journal, failed: caught.actionFailed });
-  serveSettingsInfo(window, {
+  const endVendors = serveSettingsInfo(window, {
     workspace,
     folder,
     runsDir: setup.runs,
@@ -426,7 +426,7 @@ async function start(): Promise<void> {
     signIns,
   });
   runs = serveJobRuns(window, workspace, setup, { messages: text, faces });
-  stops.push(imports.quit, runs.quit);
+  stops.push(imports.quit, runs.quit, endVendors);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
 }

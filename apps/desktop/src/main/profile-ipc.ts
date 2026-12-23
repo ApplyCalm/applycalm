@@ -10,6 +10,7 @@ import {
   JobInputSchema,
   JobWorkInputSchema,
   RemoveInputSchema,
+  SetupFactsSchema,
   StudyInputSchema,
 } from "../shared/profile.ts";
 import { handle } from "./ipc.ts";
@@ -22,6 +23,7 @@ export function serveProfile(window: BrowserWindow, workspace: Workspace): void 
   handle(window, CHANNELS.getProfile, Schema.Undefined, store.read);
   handle(window, CHANNELS.saveContact, ContactInputSchema, store.saveContact);
   handle(window, CHANNELS.savePreferences, Preferences, store.savePreferences);
+  handle(window, CHANNELS.saveSetupFacts, SetupFactsSchema, store.saveSetupFacts);
   handle(window, CHANNELS.saveJob, JobInputSchema, store.saveJob);
   handle(window, CHANNELS.saveEntry, EntryInputSchema, store.saveEntry);
   handle(window, CHANNELS.saveJobWork, JobWorkInputSchema, store.saveJobWork);

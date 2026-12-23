@@ -17,6 +17,7 @@ import {
   type AiTool,
   chosenAgent,
   cliState,
+  codexInUse,
   codexState,
   OFFERED,
   toolsHere,
@@ -36,7 +37,8 @@ function useTools(state: SettingsState) {
     selectedAccount: undefined,
   });
   const readOf = (tool: AiTool) => live.installations?.(tool)?.read ?? live.read;
-  const here = toolsHere(readOf, live.codex);
+  const codex = codexInUse(live);
+  const here = toolsHere(readOf, codex.view);
   // A program the person installs in its card stays in that card.
   const [first, keepFirst] = useState<readonly AiTool[]>();
   if (first === undefined && here !== undefined) keepFirst(here);
@@ -57,8 +59,10 @@ function useTools(state: SettingsState) {
       live.actions.onRefresh();
     },
     stateOf: (tool: AiTool): AiState =>
-      tool === "codex" ? codexState(live.codex) : cliState(readOf(tool), tool, viewOf(tool)),
+      tool === "codex" ? codexState(codex.view) : cliState(readOf(tool), tool, viewOf(tool)),
     modelOf,
+    /** The account the Codex card shows and signs in, which is the one its button saves. */
+    codexAccount: codex.account?.id ?? null,
     setupOf: (tool: AiTool): ReactNode =>
       tool === "codex" ? (
         <CodexSetup live={live} />
@@ -205,7 +209,7 @@ function Next({ state, tools, open, chosen, onNext }: NextProps) {
     const cliModel = isCli(tool) ? tools.modelOf(tool) : undefined;
     const kept = await state.saveWith(() =>
       cliModel === undefined
-        ? window.applycalm.chooseCodexAccount(state.settings.codexAccount ?? null)
+        ? window.applycalm.chooseCodexAccount(tools.codexAccount)
         : window.applycalm.changeSettings({ cliModel }),
     );
     if (kept) onNext();

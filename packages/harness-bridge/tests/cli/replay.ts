@@ -180,7 +180,7 @@ async function agent() {
 
 if (args[0] === "--version") process.stdout.write("1.2.3\n");
 else if (args.includes("login")) await signIn(folder, tool);
-else if (args.includes("logout")) signOut(folder, tool);
+else if (args.includes("logout")) await signOut(folder, tool);
 else if (tool === "claude") await claude();
 else if (tool === "grok") await grok();
 else await agent();
