@@ -6,6 +6,7 @@ import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
+import { JobBookmark } from "./JobBookmark.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
@@ -112,7 +113,10 @@ interface BrowserSettingsProps {
   readonly sites: ReactNode;
 }
 
-/** Settings' Browser: the look of the pages in ApplyCalm's browser, and the confirmed sites. */
+/**
+ * Settings' Browser: the look of the pages in ApplyCalm's browser, the bookmark for the person's
+ * usual one, and the confirmed sites.
+ */
 export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
   const { t } = useTranslation();
   return (
@@ -137,6 +141,7 @@ export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
           }
         />
       </SettingsSection>
+      <JobBookmark />
       {sites}
     </>
   );

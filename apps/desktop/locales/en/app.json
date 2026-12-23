@@ -102,6 +102,16 @@
       "label": "Pages in the browser",
       "description": "A site that has a light and a dark look shows the one you pick."
     },
+    "jobBookmark": {
+      "title": "Open in ApplyCalm",
+      "label": "Bookmark for your usual browser",
+      "add": "Drag “Open in ApplyCalm” to your browser’s bookmarks bar. Or press Copy, and paste it there as the address of a new bookmark.",
+      "use": "Press the bookmark on a job’s page. It sends that page’s address, which appears here in a new application. Nothing starts until you press Send.",
+      "name": "Open in ApplyCalm",
+      "copy": "Copy",
+      "copied": "Copied. In your browser, add a bookmark and paste this as its address.",
+      "copyFailed": "Could not copy the bookmark. Try again."
+    },
     "saveFailed": "Your choice was not saved. Try again.",
     "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
     "menuModels": {

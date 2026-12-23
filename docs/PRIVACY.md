@@ -50,6 +50,12 @@ Your AI tool has its own folder and may keep a record of its own. ApplyCalm asks
 
 An advanced setting runs Codex with your own setup, tools and skills. Those tools can then read and send whatever you let them.
 
+## What your usual browser can send
+
+**Settings**, then **Browser**, has a bookmark for the browser you usually use. When you press it, it hands the address of the page you are on to ApplyCalm on this computer, and nothing else of the page. ApplyCalm puts the address in the message box of a new application. Your AI provider and the site get nothing until you press Send.
+
+A web page can open ApplyCalm in the same way, after your browser asks you. All it can do is put an address in that box.
+
 ## What goes to websites
 
 The built-in browser loads pages as any browser does, and an employer's site gets what is typed into its form. Some sites save a form before you press Submit.
@@ -69,7 +75,7 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 3. Delete the folder above. This removes your applications, your settings and the browser's sign-ins, and cannot be undone.
 4. Remove the app. On a Mac, move it to the Trash. On Windows, uninstall it in Settings. On Linux, run `sudo apt remove applycalm` or delete the AppImage.
 
-Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, which you can delete.
+Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, which you can delete. On Windows, a registry entry stays that names ApplyCalm as the program for its bookmark. It is the key `applycalm-job` under `HKEY_CURRENT_USER\Software\Classes`, and you can delete it.
 
 A copy you made with **Export workspace** stays where you saved it. What reached your AI provider or an employer is theirs to delete, so ask them.
 
