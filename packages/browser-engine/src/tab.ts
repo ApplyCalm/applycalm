@@ -19,7 +19,7 @@ import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.t
 import { watchBoxes } from "./boxes.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
-import { place, placing } from "./downloads.ts";
+import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { openAddress, pageName, preparing } from "./first-page.ts";
@@ -104,29 +104,6 @@ export interface BrowserTab {
   /** A picture of the page on show, a PNG in base64, or none when it has no page to draw. */
   readonly picture: () => Promise<string | undefined>;
 }
-
-/** A download a page on `tabId` starts, of the file it names `name`. */
-export interface ComingDownload {
-  readonly name: string;
-  readonly tabId: number;
-  /** The bytes its answer declared, or 0 when it declared none. */
-  readonly total: number;
-  /** Cancels it, and its place's `ended` follows. */
-  readonly stop: () => void;
-}
-
-/** Where the tab saves a file a page downloads while it comes, and what follows once it ends. */
-export interface DownloadPlace {
-  /** A path of the download's own, outside every folder an upload may read. */
-  readonly path: string;
-  /** Called with the bytes that came so far, each time more came. */
-  readonly came: (bytes: number) => void;
-  /** Called once the download ended, with whether the whole file came, and its bytes. */
-  readonly ended: (completed: boolean, bytes: number) => void;
-}
-
-/** The place for a download, or undefined to cancel it. */
-export type PlaceDownload = (download: ComingDownload) => DownloadPlace | undefined;
 
 export interface TabOptions {
   /** Called with the tabs' state after each change. The titles set while one waits share it. */

@@ -3,10 +3,11 @@
 // application's, moves nothing, and its line in the feed offers Mark as applied.
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
-import { AT_WORK, statusOf } from "@applycalm/core/applications";
+import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { confirmedSite } from "@applycalm/core/runs";
 import { appliedByItself, lastMoveOf, noteMaybeSent } from "@applycalm/core/sent-forms";
 import type { JobRuns } from "./job-run.ts";
+import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface SentOptions {
@@ -16,6 +17,8 @@ export interface SentOptions {
   readonly changed: (application: number) => void;
   /** Reports a move that could not be kept, as the error log and the page's notice do. */
   readonly failed: (error: unknown) => void;
+  /** What a quit waits for beside the turns: here, a form's end being kept. */
+  readonly underWay?: UnderWay;
 }
 
 // A posting's own number, or its long id, in the address of its pages.
@@ -85,7 +88,11 @@ export const sentForms = (options: SentOptions): SendWatch => ({
       return undefined;
     });
     return (end) => {
-      since.then((last) => settle(options, application, end, last)).catch(options.failed);
+      const settling = since.then((last) => settle(options, application, end, last));
+      void untilOver(options.underWay, settling).catch((error: unknown) => {
+        // The person deleted the application meanwhile, so there is none to move or to ask about.
+        if (!(error instanceof ApplicationNotFound)) options.failed(error);
+      });
     };
   },
 });

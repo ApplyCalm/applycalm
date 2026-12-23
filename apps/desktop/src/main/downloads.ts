@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, renameSync, rmdirSync, statfsSync } from "node:fs";
 import { lstat, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/tab";
+import type { ComingDownload, PlaceDownload } from "@applycalm/browser-engine/downloads";
 import { applicationFolder, listApplications } from "@applycalm/core/applications";
 import {
   type Download,

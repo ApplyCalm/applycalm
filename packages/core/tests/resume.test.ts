@@ -26,6 +26,7 @@ import {
   runsOf,
   startRun,
 } from "../src/runs.ts";
+import { noteMaybeSent } from "../src/sent-forms.ts";
 import { setSnoozed } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -102,6 +103,14 @@ void test("a fill the app left at work goes on, and one that handed the form ove
       handOff(fill, { reason: "login_required", message: "Sign in, then hand back." }),
     );
     assert.deepEqual(await goingOn(folder, NOW + 30 * MINUTE), []);
+  }));
+
+void test("a fill the app left after the person sent a form that may have arrived waits for Continue", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + MINUTE, noteMaybeSent(application, "apply.workable.example"));
+    assert.deepEqual(await goingOn(folder), []);
   }));
 
 void test("a fill whose tab was the person's at the quit waits for Continue", () =>

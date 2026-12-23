@@ -40,7 +40,10 @@ function goesOnAlone(due: DueTurn, runs: readonly StoredRun[]): boolean {
   if (cutOff(last) !== "agent" || keepsClosing(runs)) return false;
   if (due !== "fill") return true;
   // A form ready to submit needs no Hand back, and is the person's all the same.
-  const given = last?.events.some(({ kind }) => kind === "handoff" || kind.startsWith("held"));
+  // So is one they sent themselves that may have arrived.
+  const given = last?.events.some(
+    ({ kind }) => kind === "handoff" || kind === "maybeSent" || kind.startsWith("held"),
+  );
   return !needsHandBack(last) && given !== true;
 }
 

@@ -20,6 +20,7 @@ const deleteRows = (id: number) =>
     yield* sql`DELETE FROM agent_runs WHERE application_id = ${id}`;
     yield* sql`DELETE FROM confirmed_sites WHERE application_id = ${id}`;
     yield* sql`DELETE FROM status_moves WHERE application_id = ${id}`;
+    yield* sql`DELETE FROM active_time WHERE application_id = ${id}`;
     yield* sql`DELETE FROM agent_choices WHERE application_id = ${id}`;
     yield* sql`DELETE FROM thread_state WHERE application_id = ${id}`;
     yield* sql`DELETE FROM applications WHERE id = ${id}`;

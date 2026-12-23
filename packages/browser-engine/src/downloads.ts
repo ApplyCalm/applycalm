@@ -1,6 +1,28 @@
 // Where a file that a page of a tab downloads goes (ARCHITECTURE §4.5).
 import type { DownloadItem, Event, WebContents } from "electron";
-import type { DownloadPlace, PlaceDownload } from "./tab.ts";
+
+/** A download a page on `tabId` starts, of the file it names `name`. */
+export interface ComingDownload {
+  readonly name: string;
+  readonly tabId: number;
+  /** The bytes its answer declared, or 0 when it declared none. */
+  readonly total: number;
+  /** Cancels it, and its place's `ended` follows. */
+  readonly stop: () => void;
+}
+
+/** Where the tab saves a file a page downloads while it comes, and what follows once it ends. */
+export interface DownloadPlace {
+  /** A path of the download's own, outside every folder an upload may read. */
+  readonly path: string;
+  /** Called with the bytes that came so far, each time more came. */
+  readonly came: (bytes: number) => void;
+  /** Called once the download ended, with whether the whole file came, and its bytes. */
+  readonly ended: (completed: boolean, bytes: number) => void;
+}
+
+/** The place for a download, or undefined to cancel it. */
+export type PlaceDownload = (download: ComingDownload) => DownloadPlace | undefined;
 
 /** Where the pages of each tab have their downloads saved. */
 export const placing = new WeakMap<WebContents, PlaceDownload>();
