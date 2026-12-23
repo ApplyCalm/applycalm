@@ -18,13 +18,17 @@ export const stoppedBefore = (cause: unknown): boolean =>
 const whereLogged = (text: i18n, log: StartLog): string =>
   `${log.written ? text.t("errors.logged") : text.t("errors.startLost")}\n${log.file}`;
 
-/** The box of a start on a workspace that is damaged, or that a newer build of ApplyCalm wrote. */
+/**
+ * The box of a start on a workspace that is damaged, or that a newer build of ApplyCalm wrote. The
+ * second advises the newest version, so its default button quits and restores nothing.
+ */
 export function workspaceTroubleWords(trouble: "damaged" | "newer", text: i18n, log: StartLog) {
   const damaged = trouble === "damaged";
   const detail = damaged ? text.t("errors.startDamagedDetail") : text.t("errors.startNewerDetail");
   return {
     message: damaged ? text.t("errors.startDamaged") : text.t("errors.startNewer"),
     detail: `${detail}\n\n${whereLogged(text, log)}`,
+    quitFirst: !damaged,
   };
 }
 

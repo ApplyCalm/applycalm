@@ -161,7 +161,7 @@ function AddressField() {
 
 interface NoPageProps {
   readonly text?: string;
-  /** What follows the text: more words, or what the person can do. */
+  /** What follows the text, which is then its heading: more words, or what the person can do. */
   readonly children?: ReactNode;
 }
 
@@ -175,7 +175,9 @@ export function NoPage({ text, children }: NoPageProps) {
       className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 bg-paper text-ink-muted"
     >
       <Icon icon={Globe} />
-      <p className="text-small">{text ?? t("browser.noPage")}</p>
+      <p className={children ? "text-heading font-medium text-ink" : "text-small"}>
+        {text ?? t("browser.noPage")}
+      </p>
       {children}
     </div>
   );

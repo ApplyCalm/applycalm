@@ -29,6 +29,7 @@ import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
+import { fillsAgain } from "./live-fill.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { QueuedComposer } from "./QueuedComposer.tsx";
@@ -370,7 +371,10 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane handBack={handBack ? id : undefined} />
+              <LiveBrowserPane
+                handBack={handBack ? id : undefined}
+                refills={application !== undefined && fillsAgain(application)}
+              />
             </AppFrame>
           </CoveredContext>
           <AttachmentPreview preview={preview.shown} onClose={preview.close} />

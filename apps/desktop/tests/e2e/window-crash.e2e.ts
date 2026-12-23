@@ -48,6 +48,7 @@ for (const language of ["en", "ar"] as const) {
         const { page, close } = await windowAgain(userData);
         try {
           await shown(notice(page).getByText(say("errors.windowBack")), { timeout: STEP_MS });
+          await shown(notice(page).getByText(say("errors.windowBackDetail"), { exact: true }));
           assert.equal(page.url(), place);
           await fitCard(page, say);
           for (const appearance of ["light", "dark"] as const) {

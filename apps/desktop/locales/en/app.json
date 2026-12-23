@@ -1244,6 +1244,7 @@
     "notOpened": "This page did not open",
     "crashed": "This page stopped working",
     "crashedDetail": "Reload opens it again and sends nothing. What was filled in on it may be gone.",
+    "crashedRefill": "Check the form before you send it. To have the agent fill it again, press Hand back.",
     "noMoreBoxes": "Stop all further messages from this site"
   },
   "announce": {
@@ -1627,7 +1628,8 @@
     "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database.",
     "openCodeModelCleanup": "OpenCode couldn’t confirm that it deleted the empty session used to check available models.",
     "restoreUndone": "ApplyCalm could not finish opening the workspace you restored, so it went back to the one you had before. The restored one is kept.",
-    "windowBack": "ApplyCalm’s window stopped working, so ApplyCalm opened it again. What you saved is still here. Text you typed and had not saved or sent may be gone.",
+    "windowBack": "ApplyCalm’s window stopped working, so ApplyCalm opened it again.",
+    "windowBackDetail": "What you saved is still here. Text you typed and had not saved or sent may be gone.",
     "windowKeepsTitle": "ApplyCalm’s window keeps stopping",
     "windowKeepsDetail": "It stopped again and again in the last minute. What you saved is still on this computer. Open the window again, or quit ApplyCalm and open it later. If the agent is working, quitting stops it until then.",
     "windowOpen": "Open the window again",
@@ -1647,7 +1649,7 @@
     "startNoSandbox": "Linux is set up here so that ApplyCalm’s AppImage cannot keep web pages apart from your files. ApplyCalm opens no page that way, so it stopped. On Debian or Ubuntu, install the .deb package from ApplyCalm’s Releases page on GitHub instead.",
     "startRestored": "ApplyCalm could not open the workspace you restored. Open ApplyCalm again to go back to the workspace you had before.",
     "startDamaged": "ApplyCalm cannot read your saved work",
-    "startDamagedDetail": "The file with your profile, CVs, answers and applications is damaged, so ApplyCalm could not start. Nothing was deleted.\n\nIf you exported your workspace before, you can restore that copy now. ApplyCalm keeps the damaged one too.",
+    "startDamagedDetail": "The file with your profile, CVs, answers and applications is damaged, so ApplyCalm could not start. Nothing was deleted.\n\nIf you exported your workspace before, you can restore that copy now. ApplyCalm keeps the damaged one too.\n\nIf you have no copy, ApplyCalm cannot open this work. Quit, leave its files where they are, and ask for help on ApplyCalm’s page on GitHub.",
     "startNewer": "A newer version of ApplyCalm saved your work",
     "startNewerDetail": "This version cannot read it, so ApplyCalm stopped and changed nothing.\n\nGet the newest version from ApplyCalm’s Releases page on GitHub, and your work opens in it. If you exported your workspace from this version before, you can restore that copy here instead.",
     "startKept": "The workspace you have now is kept in this folder:",

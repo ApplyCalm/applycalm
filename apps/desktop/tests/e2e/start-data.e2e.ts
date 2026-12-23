@@ -64,7 +64,7 @@ for (const language of ["en", "ar"] as const)
       try {
         // A folder that is no copy changes nothing, and the person may pick another.
         writeFileSync(join(userData, "chosen-folder"), freshFolder(`start-data-empty-${language}`));
-        await pressInBox(userData, say("errors.startDamaged"), 0);
+        await pressInBox(userData, say("errors.startDamaged"), "return");
         await pressInBox(userData, say("settings.data.restoreRefused.notWorkspace"), 0);
         assert.deepEqual(readFileSync(database), damaged);
         writeFileSync(join(userData, "chosen-folder"), copy);
@@ -103,7 +103,8 @@ for (const language of ["en", "ar"] as const)
       database.close();
       const before = readFileSync(file);
       const ended = exitCodeOf(userData);
-      await pressInBox(userData, messagesOf(language)("errors.startNewer"), 1);
+      // The box advises the newest version, so Return quits and opens no chooser.
+      await pressInBox(userData, messagesOf(language)("errors.startNewer"), "return");
       assert.equal(await ended, 1);
       assert.deepEqual(readFileSync(file), before);
       assert.deepEqual(asideIn(userData), []);

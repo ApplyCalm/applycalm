@@ -132,6 +132,20 @@ export function drivingOf(view: JobView): Driving {
 }
 
 /**
+ * Whether Hand back would fill the form of `application` again: not at a sign-in, and not once a
+ * form of it was sent, as filling it again could send the application twice.
+ */
+export function fillsAgain({ handBack, waiting, feed }: Application): boolean {
+  if (handBack !== true || waiting === "page") return false;
+  return !feed.some(
+    (item) =>
+      item.kind === "applied" ||
+      item.kind === "maybeSent" ||
+      (item.kind === "held" && (item.sent !== undefined || item.noAnswer !== undefined)),
+  );
+}
+
+/**
  * `application` with its last ready card marked as the one the form waits on, while it waits as
  * ready, so the screen holds one main action (council on #209). One that was sent has none.
  */
