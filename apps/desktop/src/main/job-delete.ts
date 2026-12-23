@@ -16,7 +16,7 @@ import type { JobRuns } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface DeleteServices {
-  readonly runs: Pick<JobRuns, "remove">;
+  readonly runs: Pick<JobRuns, "remove" | "line">;
   readonly workspace: Workspace;
   /** The workspace's folder, which holds each application's folder. */
   readonly folder: string;
@@ -55,18 +55,24 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
     let own: readonly string[] = [];
     // The next start empties this folder too, and an export of the workspace leaves it out.
     const aside = deletedIn(downloadingIn(folder), id);
-    // A form dropped with the application writes its end first, while its run is still there.
-    await runs.remove(id, async () => {
-      own = await workspace(ownAddresses(id));
-      await fileWriters.erase(id, () =>
-        held.betweenNotes(() => workspace(deleteApplication(folder, id, aside))),
-      );
-    });
-    changed(id);
-    await rm(aside, { recursive: true, force: true }).catch(failed);
-    await workspace(wipeDeleted).catch(failed);
-    // A CV the person removed before goes with the last application that used it, and so its file.
-    await workspace(sweepOriginals(folder)).catch(failed);
-    await closePages(pagesOf(services), id, own).catch(failed);
+    // The next in the line may take its tab, so it waits until its pages are gone from there.
+    const over = runs.line?.holds(id);
+    try {
+      // A form dropped with the application writes its end first, while its run is still there.
+      await runs.remove(id, async () => {
+        own = await workspace(ownAddresses(id));
+        await fileWriters.erase(id, () =>
+          held.betweenNotes(() => workspace(deleteApplication(folder, id, aside))),
+        );
+      });
+      changed(id);
+      await rm(aside, { recursive: true, force: true }).catch(failed);
+      await workspace(wipeDeleted).catch(failed);
+      // A CV the person removed before goes with the last application that used it, and so its file.
+      await workspace(sweepOriginals(folder)).catch(failed);
+      await closePages(pagesOf(services), id, own).catch(failed);
+    } finally {
+      over?.();
+    }
   });
 }
