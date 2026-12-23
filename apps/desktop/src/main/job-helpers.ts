@@ -286,6 +286,8 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
   const live = new Map<number, { person: AbortController; session: Promise<void> }>();
   /** The helpers whose run may be kept, and so on the page, before `live` holds them. */
   const starting = new Set<Promise<DelegateReply>>();
+  /** The helpers the person stopped before `live` held them, which start no work. */
+  const stoppedEarly = new Set<number>();
   const closing = new AbortController();
   const close = () => closing.abort();
   options.ended.addEventListener("abort", close, { once: true });
@@ -299,7 +301,11 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
 
   const stopOne = async (taskId: number): Promise<void> => {
     // A helper already in `live` hears of it at once, whatever others are starting.
-    if (!live.has(taskId)) await Promise.allSettled(starting);
+    if (!live.has(taskId)) {
+      stoppedEarly.add(taskId);
+      await Promise.allSettled(starting);
+      stoppedEarly.delete(taskId);
+    }
     const helper = live.get(taskId);
     helper?.person.abort();
     await helper?.session;
@@ -315,6 +321,7 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
     if ("refused" in kept) return { ok: false, message: kept.refused };
     const { childId } = kept;
     const person = new AbortController();
+    if (stoppedEarly.has(childId)) person.abort();
     const signals = { byPerson: person.signal, closing: closing.signal };
     const session = runHelperSession({ options, ...signals, ...kept, task });
     live.set(childId, { person, session });
