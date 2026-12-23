@@ -133,17 +133,21 @@ void test("each template has its own sizes, and Modern its own colour, in Word's
   for (const style of styles) assert.match(style, /w:styleId="Heading1"><w:name w:val="heading 1"/);
 });
 
-void test("a Latin name in an Arabic line keeps a run of its own, left to right", async () => {
-  const title = "مطوّرة React Native";
-  const docx = cvDocx({ ...ARABIC, title });
-  const document = partOf(docx, "word/document.xml");
-  const runOf = (text: string) =>
-    document.split("<w:r>").find((run) => run.includes(`>${text}</w:t>`)) ?? "";
-  assert.match(runOf("مطوّرة "), /<w:rtl\/>/);
-  assert.notEqual(runOf("React Native"), "");
-  assert.doesNotMatch(runOf("React Native"), /<w:rtl\/>/);
-  assertInOrder(await textOf({ kind: "docx", bytes: docx }), [title]);
-});
+for (const [language, word] of [
+  ["Arabic", "مطوّرة "],
+  ["Hebrew", "מהנדסת "],
+] as const)
+  void test(`a Latin name in ${language} keeps a run of its own, left to right`, async () => {
+    const title = `${word}React Native`;
+    const docx = cvDocx({ ...ARABIC, title });
+    const document = partOf(docx, "word/document.xml");
+    const runOf = (text: string) =>
+      document.split("<w:r>").find((run) => run.includes(`>${text}</w:t>`)) ?? "";
+    assert.match(runOf(word), /<w:rtl\/>/);
+    assert.notEqual(runOf("React Native"), "");
+    assert.doesNotMatch(runOf("React Native"), /<w:rtl\/>/);
+    assertInOrder(await textOf({ kind: "docx", bytes: docx }), [title]);
+  });
 
 void test("an Arabic CV's paragraphs run right to left, and an English CV's do not", () => {
   const arabic = partOf(cvDocx(ARABIC), "word/document.xml");

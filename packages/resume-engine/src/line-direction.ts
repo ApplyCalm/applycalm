@@ -6,7 +6,7 @@ type Direction = "ltr" | "rtl";
 const LETTER = /\p{L}/gu;
 // The blocks Unicode gives right-to-left letters: Hebrew to Arabic's extensions, which hold Syriac
 // and Thaana too, their presentation forms, and the older scripts past the first plane.
-const RIGHT_TO_LEFT =
+export const RIGHT_TO_LEFT =
   /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
 
 /**

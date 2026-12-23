@@ -151,6 +151,24 @@ void test("a CV tagged with its country's Arabic gets the Word file too", async 
   assert.ok((await readdir(at)).includes("resume.docx"));
 });
 
+/** The files Approve CV leaves for a CV in `language`. */
+async function approvedFiles(language: string): Promise<string[]> {
+  const { folder, workspace, application, messages } = await waiting(language);
+  const approval = await workspace(toApprove(application, [], messages));
+  await workspace(saveApproval(folder, messages, approval, await readFile(sample)));
+  return readdir(await workspace(folderOf(folder, application)));
+}
+
+void test("a CV whose letters a PDF gives back wrong gets the Word file too", async () => {
+  for (const language of ["he", "fa", "ur-PK", "hi", "bn", "ta", "km", "ja", "zh-CN"])
+    assert.ok((await approvedFiles(language)).includes("resume.docx"), language);
+});
+
+void test("a CV whose PDF reads back whole gets no Word file", async () => {
+  for (const language of ["de", "zh-TW", "ko", "th", "el", "uk", "am"])
+    assert.ok(!(await approvedFiles(language)).includes("resume.docx"), language);
+});
+
 void test("rollback leaves a replacement file alone", async () => {
   const { folder, workspace, application } = await waiting();
   const { prepare, undo } = approvalFiles(folder);

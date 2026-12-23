@@ -9,6 +9,7 @@ import { templateOf } from "@applycalm/resume-engine/templates";
 import type { i18n } from "i18next";
 import { languageOfTag, SOURCE_LANGUAGE } from "../shared/languages.ts";
 import { directionOf } from "../shared/settings.ts";
+import { sheetIn } from "./cv-sheet-words.ts";
 
 /** The words a printed CV carries, in the CV's own language. */
 export interface CvWords {
@@ -24,9 +25,22 @@ export interface CvWords {
   readonly toNow: (from: string) => string;
 }
 
-/** The CV's words from its language's message file, or English's for a language with none yet. */
+/**
+ * The CV's words from its language's message file, from the table of the languages the app itself is
+ * not in, or English's for a language in neither.
+ */
 export function cvWords(messages: i18n, language: string): CvWords {
-  const t = messages.getFixedT(languageOfTag(language) ?? SOURCE_LANGUAGE);
+  const own = languageOfTag(language);
+  const sheet = own === undefined ? sheetIn(language) : undefined;
+  if (sheet !== undefined) {
+    const { years, toNow, ...headings } = sheet;
+    return {
+      ...headings,
+      years: (from, to) => years.replace("{{from}}", from).replace("{{to}}", to),
+      toNow: (from) => toNow.replace("{{from}}", from),
+    };
+  }
+  const t = messages.getFixedT(own ?? SOURCE_LANGUAGE);
   return {
     summary: t("cvSheet.summary"),
     experience: t("cvSheet.experience"),

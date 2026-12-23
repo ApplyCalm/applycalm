@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StoredCv } from "@applycalm/core/cvs";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
+import sheets from "../../locales/cv-sheet.json" with { type: "json" };
 import { cvWords, type CvWords, printableCv } from "../../src/main/cv-printable.ts";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { parsePrintableCv } from "../../src/shared/cv-sheet.ts";
@@ -215,18 +216,60 @@ void test("a CV that lists an entry the profile no longer holds fails, naming it
   assert.throws(() => printableCv(cv([1, 99]), PROFILE, ENTRIES, WORDS), /99/);
 });
 
-void test("a CV's words come from its language's message file, and English's for a language with none", async () => {
+void test("a CV's words are in its own language, and English's for a language with none", async () => {
   const messages = await startMainI18n("en");
   const arabic = cvWords(messages, "ar");
   assert.deepEqual(
     [arabic.experience, arabic.skills, arabic.years("2019", "2022"), arabic.toNow("2022")],
     ["الخبرة", "المهارات", "2019 إلى 2022", "2022 حتى الآن"],
   );
-  const french = cvWords(messages, "fr");
-  assert.deepEqual(
-    [french.experience, french.years("2019", "2022")],
-    ["Experience", "2019 to 2022"],
-  );
+  const read = [
+    ["fr-CA", "Expérience professionnelle", "2019 à 2022", "2022 à aujourd’hui"],
+    ["pt-BR", "Experiência profissional", "2019 a 2022", "2022 até o momento"],
+    ["pt-PT", "Experiência profissional", "2019 a 2022", "2022 até ao presente"],
+    ["nb-NO", "Arbeidserfaring", "2019 til 2022", "2022 til nå"],
+    ["sr", "Радно искуство", "од 2019 до 2022", "од 2022 до данас"],
+    ["sr-Latn-RS", "Radno iskustvo", "od 2019 do 2022", "od 2022 do danas"],
+    ["ja", "職歴", "2019年から2022年", "2022年から現在"],
+    ["zh-CN", "工作经历", "2019年至2022年", "2022年至今"],
+    ["zh-TW", "工作經歷", "2019年至2022年", "2022年至今"],
+    ["eu", "Experience", "2019 to 2022", "2022 to now"],
+    ["Basque or English", "Experience", "2019 to 2022", "2022 to now"],
+  ];
+  for (const [language = "", ...expected] of read) {
+    const words = cvWords(messages, language);
+    const said = [words.experience, words.years("2019", "2022"), words.toNow("2022")];
+    assert.deepEqual(said, expected, language);
+  }
+});
+
+// A script Unicode names by the letters it writes with. Some engines give Urdu's as Aran.
+const LETTERS = new Map([
+  ["Jpan", "Han"],
+  ["Hans", "Han"],
+  ["Hant", "Han"],
+  ["Kore", "Hang"],
+  ["Aran", "Arab"],
+]);
+
+void test("a CV in each language of the table has all its words, in that language's letters", async () => {
+  const messages = await startMainI18n("en");
+  const english = cvWords(messages, "en");
+  const languages = Object.keys(sheets);
+  assert.equal(languages.length, 37);
+  for (const language of languages) {
+    const { years, toNow, ...headings } = cvWords(messages, language);
+    const said = Object.values(headings);
+    assert.equal(new Set(said).size, said.length, `${language} says two headings alike`);
+    assert.notEqual(headings.experience, english.experience, language);
+    for (const line of [years("2019", "2022"), toNow("2022")]) assert.doesNotMatch(line, /[{}]/);
+    assert.match(years("2019", "2022"), /2019.*2022/, language);
+    const { script = "" } = new Intl.Locale(language).maximize();
+    const written = new RegExp(`\\p{Script=${LETTERS.get(script) ?? script}}`, "u");
+    // Japanese writes some headings in kana alone.
+    const plain = said.filter((one) => !written.test(one) && !/^\p{Script=Kana}/u.test(one));
+    assert.deepEqual(plain, [], language);
+  }
 });
 
 void test("the CVs page reads a CV with any line and any links the profile's forms save", () => {
