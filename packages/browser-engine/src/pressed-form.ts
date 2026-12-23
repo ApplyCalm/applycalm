@@ -1,7 +1,8 @@
 // Reads, before the agent presses a button or picks in a list, what a form sent for it can carry in
 // its address (ARCHITECTURE §4.4, layer 3). A change here is the owner's to read line by line (rule 28).
+import { setTimeout } from "node:timers/promises";
 import { Schema } from "effect";
-import type { ElementHandle } from "playwright-core";
+import type { ElementHandle, Frame } from "playwright-core";
 import type { PressedForm } from "./agent-press.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
@@ -126,8 +127,8 @@ function answersOnPage(
   return state.unread ? null : answers;
 }
 
-/** What the page of `field` asks and holds, or null when it keeps that from being read. */
-export async function answersOf(field: ElementHandle): Promise<FormAnswers | null> {
+/** What the document of `field` asks and holds, or null when it keeps that from being read. */
+async function answersOf(field: ElementHandle): Promise<FormAnswers | null> {
   const kit = await field.evaluateHandle(kitOnPage);
   try {
     const asked = { kit, worded: WORDED, least: LEAST_CHARS };
@@ -135,4 +136,34 @@ export async function answersOf(field: ElementHandle): Promise<FormAnswers | nul
   } finally {
     await kit.dispose();
   }
+}
+
+// A frame that answers no read by now, as one still on its way, is unread.
+const FRAME_MS = 1000;
+
+// A frame that goes away or fails as it is read may have held any of the answers.
+const unread = (): null => null;
+
+/** What the fields of `frame` ask and hold, or null when it was not read. */
+async function answersInFrame(frame: Frame): Promise<FormAnswers | null> {
+  const read = async () => {
+    const root = await frame.$(":root");
+    return root === null ? { names: [], values: [] } : answersOf(root);
+  };
+  return Promise.race([read().catch(unread), setTimeout(FRAME_MS, null)]);
+}
+
+/**
+ * What the page of `field` asks and holds, in each of its frames, as one can hold the file field
+ * and another the names. Null when any of them keeps that from being read.
+ */
+export async function answersIn(field: ElementHandle): Promise<FormAnswers | null> {
+  const frames = (await field.ownerFrame())?.page().frames() ?? [];
+  const all = await Promise.all(frames.map(answersInFrame));
+  const read = all.filter((one) => one !== null);
+  if (frames.length === 0 || read.length < all.length) return null;
+  return {
+    names: [...new Set(read.flatMap(({ names }) => names))],
+    values: [...new Set(read.flatMap(({ values }) => values))],
+  };
 }

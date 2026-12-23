@@ -128,13 +128,18 @@ async function submitsOnce(tab: Tab) {
   };
 }
 
-/** The person's own press of Submit once its page does `submits`, and what is left on the line. */
+/**
+ * The person's own press of Submit once its page does `submits`, which gives when the site answered,
+ * and what is left on the line.
+ */
 async function submitsAs(tab: Tab, submits: string) {
   const asks = (script: string) => tab.page.mainFrame.executeJavaScript(script);
-  await asks(`window.submits = ${submits}; null`);
+  await asks(
+    `window.answered = new Promise((done) => { window.submits = () => done((${submits})()); }); null`,
+  );
   const ended = nextEnd(tab);
   await personSubmits(tab.page);
-  await asks('fetch("/links").then(() => null)');
+  await asks("window.answered.then(() => null)");
   // Nothing is left to send, and a line that still waits ends here.
   const again = sendForm(tab.held.at(-1)?.id ?? "");
   await ended;
@@ -146,7 +151,7 @@ async function submitsAs(tab: Tab, submits: string) {
 /** The browser's own form on the person's Submit, while a script's try of the same waits. */
 async function submitsForm(tab: Tab) {
   await actOn(tab, { kind: "click", name: "Next room" });
-  return submitsAs(tab, '() => document.querySelector("form").requestSubmit()');
+  return submitsAs(tab, "window.sendsForm");
 }
 
 /** A script's form on the person's Submit, while the browser's own one of the same waits. */

@@ -23,7 +23,6 @@ import {
 import { refusePost, refuseWorkers } from "./posts.ts";
 import { mayPost } from "./presses.ts";
 import { openPages, watchReach } from "./reach.ts";
-import { holdsForm, sendsForm } from "./given.ts";
 
 const watching = new WeakMap<WebContents, FormWatch>();
 // The origins the frames of each tab have shown, whose workers may still send for it.
@@ -63,9 +62,6 @@ function weighWorkers(details: OnBeforeRequestListenerDetails, sent: Sent, at: n
   // The person just pressed in a page the worker may send for, so what it sends is theirs, though
   // the agent's press may still count in another tab of its site.
   if (pages.some((page) => mayPost(page, at) || letGoJust(page, at))) return true;
-  // A worker that passes on what its page asks sends the form the page sends for an answer.
-  const forms = pages.filter((page) => sendsForm(page, details, at));
-  for (const page of forms) holdsForm(page, details, at);
   const fate = weighNobodys(sent, at, of);
   if (fate === "hold") for (const page of pressedPages(at).filter(of)) refuseWorkers(page);
   return fate === "pass";
@@ -105,19 +101,45 @@ export function letGo(
  */
 export function weighOther(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   const [page, at] = [details.webContents, Date.now()];
-  const { id, method, url, resourceType: type } = details;
-  const sent: Sent = { id, method, url, type };
+  const { id, method, url, resourceType: type, uploadData: body } = details;
+  const sent: Sent = { id, method, url, type, body };
   // Electron tells of no socket a worker opens, so only a page's own are known.
   if (type === "webSocket" && page !== undefined) noteSocket(page, url);
   if (page === undefined) return answer({ cancel: !weighWorkers(details, sent, at) });
   const pressed = mayPost(page, at);
   const another = sends(sent) && forAnother(page, url);
-  const form = !pressed && sendsForm(page, details, at);
-  if (form) holdsForm(page, details, at);
-  const weighed = weighSent(page, { ...sent, pressed }, at);
-  const fate = another || (form && weighed === "pass") ? "hold" : weighed;
+  const fate = another ? "hold" : weighSent(page, { ...sent, pressed }, at);
   if (fate === "pass" && pressed) return letGo(page, details, answer);
   if (fate !== "hold") return answer({ cancel: fate === "drop" });
   refusePost(page);
   refuse(page, details, answer);
+}
+
+/**
+ * `weigh`, which holds a request it fails on, or stops it when that fails too: a request with no
+ * answer would wait where the person sees nothing of it. The failure rises, for the error log.
+ */
+export function holdsOnFailure<P, D extends { readonly webContents?: P }>(
+  weigh: (details: D, answer: Answer) => void,
+  hold: (page: P, details: D, answer: Answer) => void,
+) {
+  return (details: D, answer: Answer): void => {
+    let answered = false;
+    const once: Answer = (response) => {
+      if (!answered) answer(response);
+      answered = true;
+    };
+    try {
+      weigh(details, once);
+    } catch (error) {
+      const page = details.webContents;
+      try {
+        if (page === undefined) once({ cancel: true });
+        else if (!answered) hold(page, details, once);
+      } catch {
+        once({ cancel: true });
+      }
+      throw error;
+    }
+  };
 }

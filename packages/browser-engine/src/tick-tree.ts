@@ -76,12 +76,12 @@ function kitOnPage(): Kit {
 }
 
 /**
- * What around `node`, a box or a radio button named `name`, takes its click too, across open shadow
- * roots: `other` is a button, a link, a summary or another field, and `label` only the label of
- * another field. Chromium's label leaves a click on a native box to that box, though the page may
- * listen on the label, and passes one on a drawn box to its own field.
+ * Whether something around `node`, a box or a radio button named `name`, takes its click too, across
+ * open shadow roots: a button, a link, a summary or another field. Chromium's label leaves a click
+ * on a native box to that box, though the page may listen on the label, and passes one on a drawn
+ * box to its own field.
  */
-function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "other" {
+function metAround(node: unknown, { kit, name }: Asked): boolean {
   const { run, isHtml, sameName } = kit;
   const native = "input[type=checkbox i], input[type=radio i]";
   const isNative = run("Element.matches", node, native) === true;
@@ -93,10 +93,9 @@ function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "oth
     passed.add(run("ShadowRoot.host", root));
     return run("ShadowRoot.host", root);
   };
-  let met: "none" | "label" = "none";
   let at = stepUp(node);
   for (let steps = 0; at; steps += 1, at = stepUp(at)) {
-    if (steps > 1000) return "other";
+    if (steps > 1000) return true;
     const isLabel = isHtml(at, "label");
     const field = isLabel ? run("HTMLLabelElement.control", at) : null;
     // A box's own label may be drawn as a button.
@@ -108,15 +107,12 @@ function metAround(node: unknown, { kit, name }: Asked): "none" | "label" | "oth
         'button, a, area, summary, [role~="button" i], [role~="link" i]',
       ) === true
     )
-      return "other";
-    if (!isLabel) continue;
-    met = "label";
-    if (isNative || passed.has(field)) continue;
+      return true;
+    if (!isLabel || isNative || passed.has(field)) continue;
     // A field with no name to compare may be any, so it is another one.
-    if (run("Element.matches", field, native) !== true || !sameName(field, node, name))
-      return "other";
+    if (run("Element.matches", field, native) !== true || !sameName(field, node, name)) return true;
   }
-  return met;
+  return false;
 }
 
 /**
@@ -156,19 +152,14 @@ function metInside(node: unknown, { kit, name }: Asked): boolean {
   return labelled.some((field) => !alike.has(field));
 }
 
-/**
- * Whether a tick on `element`, a box or a radio button named `name`, reaches something else too, and
- * whether it stands in the label of another field, whose page may send on the click.
- */
-export async function tickReaches(
-  element: ElementHandle,
-  name: string,
-): Promise<{ readonly other: boolean; readonly label: boolean }> {
+/** Whether a tick on `element`, a box or a radio button named `name`, reaches something else too. */
+export async function tickReaches(element: ElementHandle, name: string): Promise<boolean> {
   const kit = await element.evaluateHandle(kitOnPage);
   try {
-    const around = await element.evaluate(metAround, { kit, name });
-    const other = around === "other" || (await element.evaluate(metInside, { kit, name }));
-    return { other, label: around === "label" };
+    return (
+      (await element.evaluate(metAround, { kit, name })) ||
+      (await element.evaluate(metInside, { kit, name }))
+    );
   } finally {
     await kit.dispose();
   }

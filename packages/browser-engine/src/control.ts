@@ -298,12 +298,11 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
   const checkClickTree = !baseElsewhere && !isFileInput && isButton;
   // A tick is a click too, which a button, a link, a summary or a label around the box hears.
   const ticks = !baseElsewhere && !isButton && TICKED_ROLES.has(seen.role);
-  const reaches = ticks ? await tickReaches(element, seen.name) : undefined;
   const clickInterferes =
     (checkClickTree &&
       ((await element.evaluate(hasInteractiveAncestor)) ||
         (await element.evaluate(hasInteractiveDescendant)))) ||
-    reaches?.other === true;
+    (ticks && (await tickReaches(element, seen.name)));
   const listed = await element.evaluate(listedOnPage);
   const written = await writtenOf(element, seen.role);
   return {
@@ -312,7 +311,6 @@ export async function controlOf(element: ElementHandle, seen: Seen): Promise<Con
     tag,
     inForm,
     actsElsewhere: baseElsewhere || clickInterferes,
-    ...(reaches?.label === true ? { inOthersLabel: true } : {}),
     written,
     ...(await answerOf(element, seen)),
     ...((await opensList(element, seen.role)) ? { opensList: true } : {}),

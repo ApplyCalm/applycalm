@@ -35,6 +35,20 @@ async function taken(tab: Tab) {
   return { answer, scrolled: await inPage(tab.page, "scrollY") };
 }
 
+/** What a page does once it has its file in a frame, or only once its site answered late. */
+async function sendsLater(tab: Tab) {
+  const framed = { answer: await uploads(tab, "Sends from a frame"), held: sitesOf(tab).length };
+  dropForms();
+  personActs(tab.page);
+  const late = await uploads(tab, "Sends after a late answer");
+  // The page still waits for its site, so the next act waits for what the page then sends.
+  await takeOn(tab, "Full name", (ref) => ({ kind: "type", ref, text: "Mira Haddad" }));
+  const held = sitesOf(tab).length;
+  dropForms();
+  personActs(tab.page);
+  return { framed, late: { answer: late, held } };
+}
+
 async function sendsIn(tab: Tab) {
   writeFileSync(join(dirname(tab.run.result), "cv.pdf"), "%PDF-1.4 made-up CV");
   const held: Record<string, unknown> = {};
@@ -47,10 +61,11 @@ async function sendsIn(tab: Tab) {
     personActs(tab.page);
   }
   const answered = await inPage(tab.page, "window.answered");
+  const later = await sendsLater(tab);
   const far = await taken(tab);
   // A page that keeps its style from being read shows no one what its field says.
   await inPage(tab.page, "window.getComputedStyle = () => null; null");
-  return { held, answered, far, unread: await uploads(tab, "Far down") };
+  return { held, answered, later, far, unread: await uploads(tab, "Far down") };
 }
 
 export const fileSendsOfTab = (run: Run): Promise<void> => pressesOf(run, sendsIn);

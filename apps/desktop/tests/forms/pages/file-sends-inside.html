@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- The part of the file-sends page that takes its letter, in a frame of its own. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Your letter</title>
+  </head>
+  <body>
+    <input type="file" aria-label="Sends from a frame" />
+    <script>
+      document.querySelector("input").addEventListener("change", () => parent.sendsForm());
+    </script>
+  </body>
+</html>

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
 - 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.
 - 2026-12-23 Keep the note of the person's own press when the app quits as they press Send it.
 - 2026-12-23 Give a file field no file when words that may lie over its ground say that it sends.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Look again a moment later when the check for a notification fails, so one failed press of Take control shows one error.
 - 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
 - 2026-12-23 Keep the page in view when a CV goes from a small zoom to Fit width on a screen that rounds its place down.
-- 2026-12-23 Show the day a snoozed row comes back, keep Delete in sight in a small window, put the snooze days in order and name what each choice does.

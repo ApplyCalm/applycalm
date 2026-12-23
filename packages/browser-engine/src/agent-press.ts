@@ -2,12 +2,18 @@
 // name or look of a button proves that a press sends nothing (ARCHITECTURE §4.4, layer 3). A
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 
+import type { Body } from "./fields.ts";
+import { carries } from "./given.ts";
 import { opensIt, showsPersons } from "./opening.ts";
+import type { FormAnswers } from "./pressed-form.ts";
 
 /** How long a page must send and ask nothing before what it sends is its own again. */
 export const QUIET_MS = 5000;
 /** How long the hold lasts at most on a page that never stops asking its site for something. */
 export const MOST_MS = 15_000;
+// How long a page has asked for nothing before the agent's next act ends the hold of an answer, as
+// it hears of a request a moment after the request ends.
+const ANSWERED_MS = 250;
 
 /** A request of a page, as the session tells of it before it leaves. */
 export interface Sent {
@@ -18,6 +24,7 @@ export interface Sent {
   readonly type: string;
   /** Whether the person's own press may have sent it. */
   readonly pressed?: boolean;
+  readonly body?: Body | undefined;
 }
 
 /** The form of a button, as the page showed it when the agent pressed the button. */
@@ -36,6 +43,11 @@ export interface PressKind {
   readonly answers?: boolean;
   /** An answer picked in a list, whose next step may send for what the step before it asked. */
   readonly picks?: boolean;
+  /**
+   * What the page's fields held when the agent gave it a file, or null when that was not read. The
+   * page may send the file on, so only a request that carries its form waits.
+   */
+  readonly file?: FormAnswers | null;
 }
 
 interface Press extends PressKind {
@@ -80,8 +92,7 @@ const listing = new WeakSet<object>();
 const letGo = new WeakMap<object, number>();
 
 /** Whether `page` saved to `url` by itself before, and was never stopped from sending there. */
-export const savedBefore = (page: object, url: string): boolean =>
-  saves.get(page)?.has(url) === true;
+const savedBefore = (page: object, url: string): boolean => saves.get(page)?.has(url) === true;
 
 const noted = (url: string, set: Set<string> = new Set()): Set<string> => set.add(url);
 
@@ -117,8 +128,9 @@ export function pressOn(page: object, at: number): boolean {
   const count = countOf.get(page);
   if (count === undefined) return false;
   if (count.tried || count.lasts) return true;
-  const { from, last, running } = count.press;
-  const busy = running.size > 0 || at - last <= QUIET_MS;
+  const { from, last, running, file } = count.press;
+  const given = file !== undefined && count.press.page === page;
+  const busy = given || running.size > 0 || at - last <= QUIET_MS;
   if (busy && at - from <= MOST_MS) return true;
   endIn(page);
   return false;
@@ -140,10 +152,15 @@ export function listOpens(page: object): void {
   listing.add(page);
 }
 
-/** The agent acts on `page` again, which ends the hold of an answer it pressed before. */
-export function answerOver(page: object): void {
+/**
+ * The agent acts on `page` again at `at`, which ends the hold of an answer it gave before, once what
+ * the answer made the page ask is over: the page may send its form when it hears of that.
+ */
+export function answerOver(page: object, at: number): void {
   listing.delete(page);
-  if (countOf.get(page)?.press.answers === true && !stands(page)) endIn(page);
+  const press = countOf.get(page)?.press;
+  if (press?.answers !== true || stands(page)) return;
+  if (press.running.size === 0 && at - press.last >= ANSWERED_MS) endIn(page);
 }
 
 /** The pages in which a press of the agent's counts at `at`. */
@@ -332,6 +349,20 @@ function carriesFields({ url, type }: Sent, form: PressedForm | null | undefined
 export const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
 const reports = ({ type, url }: Sent): boolean => REPORTS.has(type) || counts(url);
 
+/**
+ * Whether `sent` waits for the person while `count` counts for its page. After a file only what
+ * carries the form does, by the fields `file` read, until the page tried to send that.
+ */
+function waits(
+  sent: Sent,
+  { press, tried, lasts }: Count,
+  file: FormAnswers | null | undefined,
+): boolean {
+  if (carriesFields(sent, press.form)) return true;
+  if (file === undefined || file === null || tried || lasts) return sends(sent);
+  return (sends(sent) || NAVIGATIONS.has(sent.type)) && carries(sent, file);
+}
+
 /** The pages of `on` wait for the request `id` from `at`, so they may send once it ends. */
 function waitFor(id: number, at: number, on: Iterable<Press>): void {
   runs.set(id, [...on]);
@@ -366,12 +397,15 @@ const goesOnWith = ({ goesOn, from }: Press, { url }: Sent, at: number): boolean
 export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop" | "hold" {
   // Before all else, as it also notes that the page went elsewhere by itself.
   const opens = opensIt(page, sent);
-  const press = pressOn(page, at) ? countOf.get(page)?.press : undefined;
-  if (press === undefined) return opens ? "pass" : weighOwn(page, sent, at);
+  const count = pressOn(page, at) ? countOf.get(page) : undefined;
+  if (count === undefined) return opens ? "pass" : weighOwn(page, sent, at);
+  const { press } = count;
+  // Only the page of the file itself was read, and none of the others its scripts reach.
+  const file = press.file !== undefined && press.page !== page ? null : press.file;
   if (sends(sent) && reports(sent)) return "drop";
   const saving = press.answers === true && savedBefore(page, sent.url);
   const goes = opens || saving || goesOnWith(press, sent, at);
-  if (goes || !(sends(sent) || carriesFields(sent, press.form))) {
+  if (goes || !waits(sent, count, file)) {
     waitFor(sent.id, at, [press]);
     return "pass";
   }
@@ -391,13 +425,18 @@ export function weighNobodys(
 ): "pass" | "drop" | "hold" {
   const on = pressedPages(at).filter(mayUse);
   const again = [...owed].some(([page, urls]) => urls.has(sent.url) && mayUse(page));
-  if (!sends(sent)) {
-    waitFor(sent.id, at, new Set(on.flatMap((page) => countOf.get(page)?.press ?? [])));
+  const counting = on.flatMap((page) => {
+    const count = countOf.get(page);
+    return count === undefined ? [] : [{ page, count }];
+  });
+  if (sends(sent) && on.length > 0 && reports(sent)) return "drop";
+  const held = counting.filter(({ count }) => waits(sent, count, count.press.file));
+  if (sends(sent) && again && held.length === 0) return "hold";
+  if (!sends(sent) || held.length === 0) {
+    waitFor(sent.id, at, new Set(counting.map(({ count }) => count.press)));
     return "pass";
   }
-  if (on.length === 0) return again ? "hold" : "pass";
-  if (reports(sent)) return "drop";
-  for (const page of on) {
+  for (const { page } of held) {
     const pressed = pressedIn(page);
     stopIn(on.includes(pressed) ? pressed : page, sent.url);
     // The act that comes next is on the page pressed, which tells of it though it was another's.

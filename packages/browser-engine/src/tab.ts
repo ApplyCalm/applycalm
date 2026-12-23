@@ -41,7 +41,7 @@ import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { watchKeys } from "./keys.ts";
 import { sendersOf, unhashed } from "./senders.ts";
-import { letGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
+import { holdsOnFailure, letGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
@@ -203,7 +203,7 @@ function lockSession(profile: Session): void {
   profile.setPermissionRequestHandler((_page, _permission, answer) => answer(false));
   profile.setPermissionCheckHandler(() => false);
   profile.on("will-download", place);
-  profile.webRequest.onBeforeRequest(weigh);
+  profile.webRequest.onBeforeRequest(holdsOnFailure(weigh, refuse));
   sendHints(profile);
   followForms(profile);
 }
