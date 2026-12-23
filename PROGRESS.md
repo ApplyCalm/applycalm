@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Show a refused call's mark while the turn goes on, and check the Codex folder after the old yes to an email is taken back.
 - 2026-12-23 Name the button that stops asking Codex for what it does, and make each account's initial easy to read in the agent's menu.
 - 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
 - 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let the person comment on a proposed CV change, which asks the agent for its changes again.
 - 2026-12-23 Let the tailoring turn read the person's comments on the changes it proposed before.
 - 2026-12-23 Drop a proposed summary or order of skills once the person changed that part of the CV, and say in My profile that no saved CV shows an entry.
-- 2026-12-23 Measure the form of a saved CV and its removal dialog in the visual pass.
