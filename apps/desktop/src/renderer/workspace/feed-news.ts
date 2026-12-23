@@ -47,6 +47,7 @@ function speaks(item: FeedItem): boolean {
   if (item.kind === "fit") return !item.chosen && item.skipped === undefined;
   if (item.kind === "cv") return item.approvedAt === undefined;
   if (item.kind === "question") return item.sentAt === undefined;
+  if (item.kind === "approval") return item.waiting !== undefined;
   return !BESIDE.includes(item.kind);
 }
 

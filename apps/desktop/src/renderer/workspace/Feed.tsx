@@ -23,6 +23,7 @@ import { useLanguage, useLocale } from "../i18n.ts";
 import { type Application, type FeedItem, wordsIn } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { Announcer } from "./Announcer.tsx";
+import { ApprovalCard } from "./ApprovalCard.tsx";
 import { AgentChanged } from "./AgentChanged.tsx";
 import { Cleared } from "./Cleared.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
@@ -152,6 +153,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "fit") return <FitCard item={item} />;
   if (item.kind === "cv") return <CvChanges item={item} />;
   if (item.kind === "question") return <QuestionCard item={item} />;
+  if (item.kind === "approval") return <ApprovalCard item={item} />;
   if (item.kind === "closed") return <Closed item={item} />;
   if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
@@ -340,6 +342,9 @@ export function Feed({ application }: { readonly application: Application }) {
     if (entry !== undefined) followed.current?.goTo(entry);
   };
   const { asked, finding, closeFind } = useFind(application.id, scroller, followed);
+  // After find's own effect: this reads the layout, and a feed find is about to hold needs
+  // Chromium's anchoring on before that.
+  useLayoutEffect(() => followed.current?.settle());
   // Keep the space while the person reads the results. Resizing when Scroll to end disappears
   // interrupts its smooth move, and keeping the space on another run can hide its heading.
   const room =

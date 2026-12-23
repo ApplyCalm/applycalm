@@ -19,6 +19,7 @@ const MARKS = {
   fit: true,
   cv: true,
   question: true,
+  approval: true,
   ready: true,
   held: true,
   provider: true,

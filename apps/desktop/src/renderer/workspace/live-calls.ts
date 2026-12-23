@@ -2,7 +2,8 @@
 // steps, each call the agent made of one of ApplyCalm's tools, with what came of it.
 import type { CallDid } from "@applycalm/core/run-calls";
 import type { FeedEvent } from "../../shared/job.ts";
-import type { CallRow, RunRow, Step } from "../preview/model.ts";
+import type { CallRow } from "./call-row.ts";
+import type { RunRow, Step } from "../preview/model.ts";
 
 type Called = Extract<FeedEvent, { kind: "call" }>;
 

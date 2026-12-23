@@ -23,6 +23,8 @@ export interface Followed {
    */
   readonly keep: (followLive: boolean) => void;
   readonly revealStep: (step: HTMLElement) => void;
+  /** Told after each change of the entries, before the next change can come. */
+  readonly settle: () => void;
   readonly stop: () => void;
 }
 
@@ -96,6 +98,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     placed = undefined;
     read();
   };
+  // An answered card folds, and Chromium pulls the feed up to its new end. The scroll event for
+  // that can come after the next entry, and would then look like a person who read back.
+  const settle = () => {
+    if (placed === undefined || now.going || now.held) return;
+    if (endOf(feed) - feed.scrollTop < 1) placed = feed.scrollTop;
+  };
   const revealStep = (step: HTMLElement) => {
     if (!now.following || now.held) return step.scrollIntoView({ block: "nearest" });
     const top = step.getBoundingClientRect().top - feed.getBoundingClientRect().top;
@@ -107,7 +115,7 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     const limit = feed.scrollHeight - feed.clientHeight - FOLLOW_PX - 1;
     if (feed.scrollTop > limit) feed.scrollTop = Math.max(0, limit);
   };
-  return { now, anchor, follow, toEnd, read, keep, revealStep };
+  return { now, anchor, follow, toEnd, read, keep, settle, revealStep };
 }
 
 /**
@@ -299,6 +307,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
       if (!now.going) read();
     },
     keep: sizes.keep,
+    settle: place.settle,
     stop: () => {
       sizes.stop();
       stopListening();

@@ -1,5 +1,6 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
+import type { ApprovalGiven } from "../../shared/approval-answer.ts";
 import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
@@ -43,6 +44,8 @@ export interface RunActions {
   readonly openPreview?: (file: Preview) => void;
   /** The person's Yes or No on held question card `number` (Question 79). */
   readonly answerChoice: (number: number, choice: "yes" | "no", save: boolean) => Promise<void>;
+  /** The person's answer to what the agent asks before it acts. It fails when it was not taken. */
+  readonly answerApproval?: (given: ApprovalGiven) => Promise<void>;
   /** The person's Mark as applied or "Move to". */
   readonly move: (status: Status) => void;
   /**

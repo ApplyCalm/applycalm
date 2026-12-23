@@ -161,3 +161,16 @@ void test("a helper's end leaves the end of its run to be told", () => {
   );
   assert.equal(ended?.done, true);
 });
+
+void test("a request that waits says the run ended on it, and one that is over does not", () => {
+  const asked = { kind: "approval", at: at(2), number: 1, asks: "command" } as const;
+  const ask = { kind: "command", command: "pwd", access: [] } as const;
+  const waiting = { ...asked, waiting: { run: 1, number: 1, ask } };
+  const [, onIt] = readings([run(1, true)], [run(1, false), waiting]);
+  assert.deepEqual(onIt, { ...QUIET, entries: [waiting] });
+  const [, over] = readings(
+    [run(1, true), waiting],
+    [run(1, false), { ...asked, answer: "allowed" }],
+  );
+  assert.deepEqual(over, { ...QUIET, done: true });
+});

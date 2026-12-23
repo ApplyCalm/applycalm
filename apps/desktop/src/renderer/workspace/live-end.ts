@@ -10,6 +10,8 @@ export const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted"];
 
 /** The run an end closes: whether it ran Pi, with the view's latest event. */
 export interface EndingRun {
+  /** The run's id. */
+  readonly run: number;
   readonly view: JobView;
   readonly ranPi: boolean;
   /** The provider with its own command line tool that ran it, if one did. */

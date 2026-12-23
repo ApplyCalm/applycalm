@@ -112,3 +112,24 @@ void test("a mark's words stop at 1,500 characters, as T3 Code's, and split no c
     ["a".repeat(1500), undefined, "a".repeat(1499)],
   );
 });
+
+void test("a request's mark asks while its card waits, and then says what came of it", async () => {
+  const asked = { kind: "approval", at, number: 1 } as const;
+  const ask = { kind: "command", command: "pwd", access: [] } as const;
+  assert.deepEqual(
+    await titlesOf([
+      { ...asked, asks: "command", waiting: { run: 1, number: 1, ask } },
+      { ...asked, asks: "command", answer: "refused" },
+      { ...asked, asks: "questions", answer: "allowed" },
+      { ...asked, asks: "server", server: "notes\u202E", answer: "unanswered" },
+      { ...asked, asks: "files" },
+    ]),
+    [
+      "The agent wants to run a command",
+      "The agent asked to run a command. You did not allow it",
+      "The agent asked you a question. You answered",
+      "\u2068notesU+202E\u2069 asked for your permission. Not answered, so it was not allowed",
+      "The agent asked to change files",
+    ],
+  );
+});

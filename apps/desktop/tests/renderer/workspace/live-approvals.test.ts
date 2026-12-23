@@ -1,0 +1,62 @@
+// The card of what the agent asks before it acts, in a run with the person's own setup
+// (ARCHITECTURE §3.3): it asks only while the request waits, and then says how that ended.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { WaitingApproval } from "../../../src/shared/approvals.ts";
+import type { FeedEvent } from "../../../src/shared/job.ts";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { at, NOW, run, view, WORDS } from "./fill-view.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const asked = (number: number, second: number): FeedEvent => ({
+  kind: "approval",
+  number,
+  asks: "command",
+  at: at(second),
+});
+const ended = (
+  number: number,
+  answer: "allowed" | "refused" | "unanswered",
+  second: number,
+): FeedEvent => ({ kind: "approvalAnswer", number, answer, at: at(second) });
+const waits = (id: number, number: number): WaitingApproval => ({
+  run: id,
+  number,
+  ask: { kind: "command", command: "pwd", access: [] },
+});
+const shown = (runs: readonly (readonly FeedEvent[])[], approvals: readonly WaitingApproval[]) => {
+  const saved = runs.map((events, index) => ({ ...run(events), id: index + 1 }));
+  return applicationOf({ ...view(saved), approvals }, WORDS, NOW);
+};
+const cards = (application: ReturnType<typeof shown>) =>
+  application.feed.filter((item) => item.kind === "approval");
+
+void test("a request that waits shows what it asks for, and the application waits on it", () => {
+  const application = shown([[asked(1, 12)]], [waits(1, 1)]);
+  assert.equal(application.waiting, "approval");
+  assert.deepEqual(cards(application), [
+    { kind: "approval", at: new Date(at(12)), number: 1, asks: "command", waiting: waits(1, 1) },
+  ]);
+});
+
+void test("each answer ends its own request, in the run that asked", () => {
+  const first = [asked(1, 10), ended(1, "refused", 11)];
+  const second = [asked(1, 12), asked(2, 13), ended(1, "allowed", 14)];
+  const application = shown([first, second], [waits(2, 2)]);
+  assert.deepEqual(
+    cards(application).map(({ number, answer, waiting }) => [number, answer, waiting?.run]),
+    [
+      [1, "refused", undefined],
+      [1, "allowed", undefined],
+      [2, undefined, 2],
+    ],
+  );
+});
+
+void test("a request no longer waiting, with no end kept, asks for nothing", () => {
+  const application = shown([[asked(1, 12)]], []);
+  assert.notEqual(application.waiting, "approval");
+  assert.deepEqual(cards(application), [
+    { kind: "approval", at: new Date(at(12)), number: 1, asks: "command" },
+  ]);
+});

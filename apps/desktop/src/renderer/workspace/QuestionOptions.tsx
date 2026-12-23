@@ -4,6 +4,8 @@ interface QuestionOptionsProps {
   /** The id of the question's words, which name the group. */
   readonly labelledBy: string;
   readonly options: readonly string[];
+  /** What an option means, by the option, shown under it. */
+  readonly details?: ReadonlyMap<string, string>;
   /** The option the agent drafted or the person's kept answer names, if any. */
   readonly chosen: string;
   readonly disabled: boolean;
@@ -15,7 +17,7 @@ interface QuestionOptionsProps {
  * (ComposerPendingUserInputPanel.tsx): a press picks the option and sends it.
  */
 export function QuestionOptions(props: QuestionOptionsProps) {
-  const { labelledBy, options, chosen, disabled, onPick } = props;
+  const { labelledBy, options, details, chosen, disabled, onPick } = props;
   return (
     <div role="group" aria-labelledby={labelledBy} className="-mx-2 flex flex-col">
       {options.map((option) => (
@@ -41,6 +43,9 @@ export function QuestionOptions(props: QuestionOptionsProps) {
             className="min-w-0 flex-1 wrap-anywhere [text-align:-webkit-match-parent]"
           >
             {option}
+            {details?.get(option) ? (
+              <span className="block text-small text-ink-muted">{details.get(option)}</span>
+            ) : null}
           </span>
         </button>
       ))}
