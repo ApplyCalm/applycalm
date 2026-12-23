@@ -27,8 +27,8 @@ const CODE = { state: "code", text: MADE_UP_CODE, until: at(11, 25).getTime() } 
 const VIEWS: Readonly<Record<string, PhonesView>> = {
   none: { ...ON, phones: [] },
   "no-address": { ...ON, access: { state: "noAddress" }, phones: AWAY },
-  "port-taken": { ...ON, access: { state: "portTaken", port: 24_817 }, phones: AWAY },
-  "port-taken-partly": { ...ON, access: { state: "on", taken: 24_817 } },
+  "port-taken": { ...ON, access: { state: "portTaken" }, phones: AWAY },
+  "port-taken-partly": { ...ON, access: { state: "on", taken: true } },
   "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },
   code: { ...ON, pairing: CODE },

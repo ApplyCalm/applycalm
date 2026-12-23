@@ -35,7 +35,7 @@ const OFF: Listening = { state: "off" };
 export class PhoneAccess {
   readonly #options: PhoneAccessOptions;
   readonly #guests: PhoneGuests;
-  readonly #listener: PhoneListener;
+  #listener: PhoneListener;
   readonly #turns = oneAtATime();
   #key: KeyPair | undefined;
   #listening: Listening = OFF;
@@ -50,10 +50,7 @@ export class PhoneAccess {
       failed,
       place: () => this.#listener.place,
     });
-    this.#listener = new PhoneListener({
-      failed,
-      meet: (caller) => this.#guests.meet(this.#ownKey(), caller),
-    });
+    this.#listener = this.#newListener();
   }
 
   /** Listens again as the app starts, when the person had Phone access on. */
@@ -74,7 +71,8 @@ export class PhoneAccess {
   }
 
   async #turnOn(): Promise<void> {
-    await this.#save({ ...this.#saved(), on: true });
+    // After an Off that could not be saved, the file says On already.
+    if (this.#saved()?.on !== true) await this.#save({ ...this.#saved(), on: true });
     await this.#begin();
   }
 
@@ -96,13 +94,27 @@ export class PhoneAccess {
     }
   }
 
-  /** Leaves a port another program holds. The phones have to read a new code to find this one. */
+  /**
+   * Leaves a port another program holds. The phones have to read a new code to find this one, so
+   * the old port stays until the new one is open and saved.
+   */
   otherPort(): Promise<void> {
     return this.#turns.inTurn(async () => {
       const listening = this.#listening;
       if (listening.state !== "portTaken" && !("taken" in listening)) return;
-      await this.#save({ on: true });
-      await this.#look();
+      const next = this.#newListener();
+      try {
+        const opened = await this.#firstPort(next, this.#options.addresses());
+        // The network went meanwhile, which the next look sees.
+        if (opened.state !== "on") return;
+        this.#listening = opened;
+      } catch (error) {
+        next.close();
+        throw error;
+      }
+      this.#listener.close();
+      this.#listener = next;
+      this.#options.changed();
     });
   }
 
@@ -141,6 +153,13 @@ export class PhoneAccess {
 
   quit(): Promise<void> {
     return this.#turns.inTurn(() => this.#stopListening());
+  }
+
+  #newListener(): PhoneListener {
+    return new PhoneListener({
+      failed: this.#options.failed,
+      meet: (caller) => this.#guests.meet(this.#ownKey(), caller),
+    });
   }
 
   #saved(): Settings["phones"] {
@@ -199,19 +218,19 @@ export class PhoneAccess {
       return { state: "noAddress" };
     }
     const kept = this.#saved()?.port;
-    if (kept === undefined) return this.#firstPort(addresses);
+    if (kept === undefined) return this.#firstPort(this.#listener, addresses);
     const opened = await this.#listener.listen(addresses, kept);
-    return listeningOf(opened, kept);
+    return listeningOf(opened);
   }
 
   /** Finds a port no program uses on any of the addresses, and keeps it. */
-  async #firstPort(addresses: readonly string[]): Promise<Listening> {
+  async #firstPort(listener: PhoneListener, addresses: readonly string[]): Promise<Listening> {
     for (let tried = 0; tried < PORTS_TRIED; tried += 1) {
       const port = randomInt(FIRST_PORT, LAST_PORT);
-      const opened = await this.#listener.listen(addresses, port);
+      const opened = await listener.listen(addresses, port);
       if (opened.taken.length > 0) continue;
       if (opened.hosts.length > 0) await this.#save({ on: true, port });
-      return listeningOf(opened, port);
+      return listeningOf(opened);
     }
     throw new Error("Every port tried for phones is taken.");
   }
@@ -235,7 +254,7 @@ export class PhoneAccess {
   }
 }
 
-function listeningOf({ hosts, taken }: Opened, port: number): Listening {
-  if (hosts.length > 0) return taken.length > 0 ? { state: "on", taken: port } : { state: "on" };
-  return taken.length > 0 ? { state: "portTaken", port } : { state: "noAddress" };
+function listeningOf({ hosts, taken }: Opened): Listening {
+  if (hosts.length > 0) return taken.length > 0 ? { state: "on", taken: true } : { state: "on" };
+  return { state: taken.length > 0 ? "portTaken" : "noAddress" };
 }

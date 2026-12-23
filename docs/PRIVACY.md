@@ -73,7 +73,7 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 
 ## When you connect a phone
 
-Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server.
+Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
 
 A phone needs the code you show in Settings and your **Allow**. You can remove it there at any time, which cuts it off at once. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
