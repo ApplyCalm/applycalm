@@ -3,10 +3,14 @@
 // workspace. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { handOff } from "@applycalm/core/fill";
+import { noteHeld } from "@applycalm/core/held-forms";
+import { startHelperRun } from "@applycalm/core/helpers";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { moveApplication } from "@applycalm/core/tracking";
+import { Effect } from "effect";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
@@ -61,23 +65,62 @@ void test("a phone hears what waits as something new does, and that nothing wait
     assert.deepEqual(await phone.next(), list());
   }));
 
-void test("the list says which application is answered on the computer", () =>
-  withPhones(async (desk) => {
-    const { phone } = await paired(desk, "Rana’s phone");
-    const { workspace, data } = desk;
-    const application = await approvedFill(workspace, data, [ORCHARD]);
-    const run = await workspace(startRun(application, "codex"));
-    const provider = { kind: "provider", provider: "Orchard proxy" } as const;
-    await workspace(endRun(run, "failed", provider));
-    desk.access.jobChanged(application);
-    assert.deepEqual(await phone.next(), changed(application));
-    const heard = await phone.next();
-    assert.ok(heard.type === "needsYou");
-    assert.deepEqual(
-      heard.waiting.map(({ kind, onComputer }) => [kind, onComputer]),
-      [["agent", true]],
-    );
-  }));
+const SITE = "apply.orchard-lane.example";
+const PROVIDER = { kind: "provider", provider: "Orchard proxy" } as const;
+const handsOver = (reason: "login_required" | "ready_to_submit") => (_: number, run: number) =>
+  Effect.andThen(handOff(run, { reason, message: "Over to you." }), endRun(run, "ended"));
+/** What a run can leave waiting, and whether only the computer answers it. */
+const WAITS = [
+  [
+    "a provider to agree to",
+    "agent",
+    true,
+    (_: number, run: number) => endRun(run, "failed", PROVIDER),
+  ],
+  ["a sign-in and Hand back", "form", true, handsOver("login_required")],
+  [
+    "a form held for Send it",
+    "form",
+    true,
+    (application: number, run: number) =>
+      Effect.andThen(endRun(run, "ended"), noteHeld(application, { form: "4f0c", site: SITE })),
+  ],
+  [
+    "a helper that asks",
+    "helper",
+    true,
+    (_: number, run: number) =>
+      startHelperRun(run, { task: "Compare the roles.", harness: "claude", asks: "claude" }),
+  ],
+  [
+    "a form to submit, marked as applied from the phone",
+    "ready",
+    undefined,
+    handsOver("ready_to_submit"),
+  ],
+  [
+    "a turn that failed, with Try again",
+    "failed",
+    undefined,
+    (_: number, run: number) => endRun(run, "failed", { kind: "ended", reason: "stopped" }),
+  ],
+] as const;
+
+for (const [what, kind, onComputer, leaves] of WAITS)
+  void test(`the list says where the person answers ${what}`, () =>
+    withPhones(async (desk) => {
+      const { phone } = await paired(desk, "Rana’s phone");
+      const { workspace, data } = desk;
+      const application = await approvedFill(workspace, data, [ORCHARD]);
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(leaves(application, run));
+      desk.access.jobChanged(application);
+      assert.deepEqual(await phone.next(), changed(application));
+      const heard = await phone.next();
+      assert.ok(heard.type === "needsYou");
+      const answered = heard.waiting.map((one) => [one.kind, one.onComputer]);
+      assert.deepEqual(answered, [[kind, onComputer]]);
+    }));
 
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
   withPhones(async (desk) => {
