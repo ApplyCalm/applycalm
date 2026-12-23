@@ -36,6 +36,7 @@
         <label>Full name <input name="full_name" value="Mira Haddad" /></label>
         <label>Email <input type="email" name="email" value="mira@orchard.example" /></label>
         <input type="hidden" name="job" value="4021" />
+        <label>Motto <input name="motto" /></label>
         <!-- Each of these sends the form, and draws its words where no read of the page finds them. -->
         <div class="over">
           <send-button></send-button
@@ -51,6 +52,9 @@
         <p><input type="file" aria-label="Sends as JSON" data-sends="json" /></p>
         <p><input type="file" aria-label="Sends as an address" data-sends="address" /></p>
         <p><input type="file" aria-label="Sends while empty" data-sends="empty" /></p>
+        <p><input type="file" aria-label="Sends as the page waits" data-sends="still" /></p>
+        <iframe src="/file-sends-inside" title="Your letter"></iframe>
+        <p><input type="file" aria-label="Sends after a late answer" /></p>
         <!-- Each of these keeps the file with its site, as most forms do. -->
         <p><input type="file" name="cv" aria-label="Keeps the file" data-sends="file" /></p>
         <p><input type="file" aria-label="Asks where to keep it" data-sends="asks" /></p>
@@ -64,8 +68,8 @@
             <option>Dawn shift</option>
           </select>
         </p>
+        <p><input type="checkbox" name="terms" aria-label="Sends its answer" data-sends="one" /></p>
         <!-- And these save what was answered, as a form that keeps each answer does. -->
-        <p><input type="checkbox" name="terms" aria-label="Saves its answer" data-sends="one" /></p>
         <p>
           <textarea name="note" aria-label="Saves the form as typed" data-sends="all"></textarea>
         </p>
@@ -84,6 +88,8 @@
       }
       customElements.define("send-button", SendButton);
       const form = document.querySelector("form");
+      // Half an emoji, as a page that cuts an answer to its length leaves.
+      form.elements.motto.value = "Bread and " + String.fromCharCode(0xd83c);
       const sends = {
         form: () => new FormData(form),
         json: () => JSON.stringify({ a: "Mira Haddad", b: "4021" }),
@@ -105,11 +111,30 @@
         one: () => JSON.stringify({ terms: true }),
         all: () => new FormData(form),
       };
+      window.sendsForm = () => {
+        const body = new FormData(form);
+        void fetch("/file/inside", { method: "POST", body }).catch(() => undefined);
+      };
+      // Asks its site for something first, and sends the form once that has its answer.
+      document
+        .querySelector('[aria-label="Sends after a late answer"]')
+        .addEventListener("change", () => void fetch("/late").then(window.sendsForm));
+      // An old page's way to send, which stands still until its site answers.
+      const waits = () => {
+        const request = new XMLHttpRequest();
+        request.open("POST", "/file/still", false);
+        try {
+          request.send(new FormData(form));
+        } catch {
+          window.answered.push("stopped");
+        }
+      };
       window.answered = [];
       const answers = ({ type, target }) => {
         const { sends: kind } = target.dataset;
         // Text is heard as it is typed, and any other answer once it is given.
         if (kind === undefined || (type === "input") !== target.matches("textarea")) return;
+        if (kind === "still") return waits();
         void fetch(`/file/${kind}`, { method: "POST", body: sends[kind](target.files) }).then(
           () => window.answered.push(kind),
           () => undefined,

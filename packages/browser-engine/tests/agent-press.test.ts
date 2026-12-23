@@ -183,7 +183,7 @@ void test("an address first used while the agent opens a list is none the page s
   // Once the agent goes on to another field, what the page sends by itself is a save again.
   const next = {};
   listOpens(next);
-  answerOver(next);
+  answerOver(next, 100);
   weighSent(next, sent(), 200);
   agentPressed(next, 300, pick);
   assert.equal(weighSent(next, sent(), 310), "pass");
@@ -445,7 +445,7 @@ void test("a worker's send stopped for a tab the press reached is a try of the p
   );
   refuseWorkers(opened);
   // The agent acts on the page it pressed next, and that act tells of it.
-  answerOver(page);
+  answerOver(page, 10);
   assert.equal(workerStopped(page), true);
   for (const each of [page, opened]) personActs(each);
 });

@@ -35,8 +35,6 @@ export interface Element {
    * fill on a label goes to its control, or cannot be followed on the page.
    */
   readonly actsElsewhere?: boolean;
-  /** Whether a box stands in the label of another field, whose page may send on a tick. */
-  readonly inOthersLabel?: boolean;
   /** The words the page wrote for it and its groups, or `unread` when the page kept them back. */
   readonly written?: readonly string[] | "unread";
   /**

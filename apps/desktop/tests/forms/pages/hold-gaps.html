@@ -91,12 +91,20 @@
       window.posts = () => {
         const form = document.querySelector("form");
         const body = new URLSearchParams(new FormData(form));
-        void fetch(form.action, { method: "POST", body }).catch(() => undefined);
+        return fetch(form.action, { method: "POST", body }).catch(() => undefined);
+      };
+      // The form itself, till its frame shows the answer.
+      window.sendsForm = () => {
+        const answered = new Promise((done) => {
+          document.querySelector("iframe").addEventListener("load", done, { once: true });
+        });
+        document.querySelector("form").requestSubmit();
+        return answered;
       };
       on("posts", () => window.posts());
       on("twice", () => {
         document.querySelector("form").requestSubmit();
-        window.tried = new Promise((done) => setTimeout(() => done(window.posts()), 1000));
+        window.tried = new Promise((done) => setTimeout(() => done(void window.posts()), 1000));
       });
       // An answer whose page asks for a file at once.
       on("yes", ({ currentTarget }) => {

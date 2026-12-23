@@ -87,6 +87,7 @@ const PAGES = {
   covered: { action: "/applications" },
   "file-covers": { action: "/applications" },
   "file-sends": { action: "/applications" },
+  "file-sends-inside": {},
   "covered-inside": {},
   "any-lists": { action: "/applications" },
   "field-guard": { action: "/applications" },
@@ -193,6 +194,9 @@ function nextHop(path: string): string | undefined {
     : end;
 }
 
+// Longer than an act waits for what its page asks.
+const LONG_MS = 3500;
+
 /** Answers a path whose answer is the same each time, and gives whether `path` is one. */
 function answerAlike(path: string, response: ServerResponse, port: number): boolean {
   const hop = nextHop(path);
@@ -201,6 +205,11 @@ function answerAlike(path: string, response: ServerResponse, port: number): bool
   if (path === "/never") return true;
   // A form sent here waits for ever too, and is not counted among the forms a site had.
   if (path === "/silent") return true;
+  // Answers later than an act waits for what its page asks.
+  if (path === "/late") {
+    setTimeout(() => response.writeHead(204).end(), LONG_MS);
+    return true;
+  }
   // Leaves the page as it is, and while that page still loads, the tab sends no event.
   if (path === "/no-content" || path.startsWith("/said/")) response.writeHead(204).end();
   else if (path === "/who-asks-worker.js")

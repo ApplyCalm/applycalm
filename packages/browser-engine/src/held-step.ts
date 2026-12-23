@@ -4,17 +4,17 @@
 import { setTimeout } from "node:timers/promises";
 import type { WebContents } from "electron";
 import type { ElementHandle } from "playwright-core";
-import { agentPressed, type PressedForm, pressSettled } from "./agent-press.ts";
+import { agentPressed, type PressedForm, type PressKind, pressSettled } from "./agent-press.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { loadHeld } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
-import { formOf } from "./pressed-form.ts";
+import { answersIn, formOf } from "./pressed-form.ts";
 import { asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
 
 // A request reaches the hold a moment after the press, and the agent's next act ends the hold.
-export const HEARD_MS = 250;
+const HEARD_MS = 250;
 const MOST_HEARD_MS = 3000;
 const POLL_MS = 50;
 
@@ -24,6 +24,8 @@ type Working = Pick<WaitState, "ended" | "stillAtWork">;
 export interface HeldOn {
   readonly page: WebContents;
   readonly form: PressedForm | null;
+  /** What the page's fields held, when the step gives it a file (agent-press.ts). */
+  readonly file?: PressKind["file"];
 }
 
 /** Starts the hold on `page` before the page is read for it, then reads the form of `field`. */
@@ -32,12 +34,23 @@ export async function holdOn(page: WebContents, field: ElementHandle): Promise<H
   return { page, form: await formOf(field, false) };
 }
 
+/** Starts the hold on `page` as `holdOn` does, for a file that `field` gets. */
+export async function holdOnFile(page: WebContents, field: ElementHandle): Promise<HeldOn> {
+  agentPressed(page, Date.now(), { answers: true, form: null, file: null }, reachedFrom(page));
+  const file = await answersIn(field);
+  return { page, form: file && { names: file.names }, file };
+}
+
 /**
  * Runs `step`, holding from its start what the page sends. Each step of a pick starts the hold
  * again, as it ends on a page that was quiet for long, such as one that keeps an option covered.
  */
-export async function heldStep<A>({ page, form }: HeldOn, step: () => Promise<A>): Promise<A> {
-  agentPressed(page, Date.now(), { answers: true, picks: true, form }, reachedFrom(page));
+export async function heldStep<A>(
+  { page, form, file }: HeldOn,
+  step: () => Promise<A>,
+): Promise<A> {
+  const kind = file === undefined ? { picks: true, form } : { form, file };
+  agentPressed(page, Date.now(), { answers: true, ...kind }, reachedFrom(page));
   // Playwright waits for the load a step led to, whose form takes the draft its page sent with it.
   return pressEnded(page, step(), (from) => loadHeld(page, from));
 }
@@ -80,14 +93,15 @@ export async function stepHeard(page: WebContents, state: Working): Promise<void
 /**
  * Runs `change`, the agent's own input that sets what `field` answers, and waits for what the page
  * sends for it, also when the change fails halfway. A press of the person's during that wait still
- * takes the tab.
+ * takes the tab. `hold` starts it.
  */
 export async function heldChange<A>(
   field: ElementHandle,
   { page, ...state }: Working & { readonly page: WebContents },
   change: () => Promise<A>,
+  hold = holdOn,
 ): Promise<A> {
-  const on = await holdOn(page, field);
+  const on = await hold(page, field);
   state.stillAtWork();
   try {
     return await heldStep(on, () => asAgent(page, change));

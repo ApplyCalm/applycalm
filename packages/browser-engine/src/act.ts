@@ -10,14 +10,13 @@ import { listOpens } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import { boxCame } from "./boxes.ts";
 import { chooseCombobox, type FocusNode } from "./combobox.ts";
-import { type Offered, waitNodeSlice } from "./combobox-probe.ts";
+import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
 import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
-import { answerGiven } from "./given.ts";
-import { HEARD_MS, heldChange } from "./held-step.ts";
+import { heldChange, holdOnFile } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -250,18 +249,6 @@ async function pressKey(
   return ACTED;
 }
 
-/** Runs `give`, which gives `field` a file or a tick, and waits for what its page then sends. */
-async function giveAnswer(field: ElementHandle, state: PerformState, give: () => Promise<void>) {
-  const working = workingOf(state);
-  await answerGiven(state.page, field);
-  working.stillAtWork();
-  await asAgent(state.page, give);
-  agentUses(state.page);
-  // The agent's next act ends the wait for it.
-  await waitNodeSlice(HEARD_MS, state.ended);
-  return ACTED;
-}
-
 /** The act the guard allowed. Text is filled with no key, so no key can press a button. */
 async function perform(
   element: ElementHandle,
@@ -285,17 +272,15 @@ async function perform(
       ? heldChange(element, working, press)
       : asAgent(state.page, press);
   }
-  if (act.kind === "upload")
-    return giveAnswer(element, state, () => element.setInputFiles(act.path, timeout));
-  // The page hears a click on that label too, and may send its form for it.
-  if (act.kind === "check" && control.inOthersLabel !== true)
-    return giveAnswer(element, state, () => element.setChecked(act.checked, timeout));
   const change = async () => {
     if (act.kind === "type") await element.fill(act.text, timeout);
-    else await element.setChecked(act.checked, timeout);
+    else if (act.kind === "check") await element.setChecked(act.checked, timeout);
+    else await element.setInputFiles(act.path, timeout);
     agentUses(state.page);
   };
+  // The page hears a tick, and its label's click, and may send its form for either.
   if (act.kind === "check") await heldChange(element, working, change);
+  else if (act.kind === "upload") await heldChange(element, working, change, holdOnFile);
   else await asAgent(state.page, change);
   return ACTED;
 }
