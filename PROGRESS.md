@@ -54,6 +54,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
 - 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
 - 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
 - 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
 - 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
 - 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
@@ -83,4 +84,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
 - 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
 - 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
-- 2026-12-23 Fixed: the note that a turn did not start could wipe out the note that a form waits for Send it, when both were saved at the same moment.

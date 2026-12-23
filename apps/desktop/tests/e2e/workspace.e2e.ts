@@ -384,7 +384,7 @@ void test(
         () => getComputedStyle(document.documentElement).backgroundColor,
       );
       assert.notEqual(page, frame, "the page took the app's dark colour");
-      assert.equal(page, "rgb(255, 253, 248)");
+      assert.equal(page, "rgb(255, 254, 251)");
     } finally {
       await app.close();
     }
