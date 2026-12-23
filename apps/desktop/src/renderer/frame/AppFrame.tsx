@@ -44,6 +44,7 @@ import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
+import { JobLinkNotice } from "./JobLinkNotice.tsx";
 import { PaneDragContext } from "./pane-drag.ts";
 import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
@@ -275,11 +276,12 @@ function useWorkingList(
 }
 
 function FrameNotices({ saves }: { readonly saves: ReactNode }) {
-  const { errors } = useFrameData();
+  const { errors, jobLink } = useFrameData();
   return (
     <>
       {saves}
       {errors && <ErrorNotice {...errors} />}
+      {jobLink && <JobLinkNotice {...jobLink} />}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon, IconButton, NavigationList, PageWindow } from "@applycalm/ui";
 import { ErrorNotice } from "../frame/ErrorNotice.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
+import { JobLinkNotice } from "../frame/JobLinkNotice.tsx";
 import { type Section, sectionItems } from "./sections.ts";
 
 interface SettingsWindowProps {
@@ -32,12 +33,13 @@ function SetAsideNotice({ file }: { readonly file: string }) {
 /**
  * Settings as T3 Code draws them: a window over the dimmed app, with the list of sections at the
  * start, and the section's name, its Close and its content beside it (DESIGN.md, Settings). An
- * error nothing caught shows above them, where the frame shows it beside its sidebar.
+ * error nothing caught and a job's link that waits show above them, where the frame shows them
+ * beside its sidebar.
  */
 export function SettingsWindow(props: SettingsWindowProps) {
   const { route, section, setAside, onClose, children } = props;
   const { t } = useTranslation();
-  const { base, errors } = useFrameData();
+  const { base, errors, jobLink } = useFrameData();
   const items = sectionItems(t, base);
   const name = items.find((item) => item.id === section)?.name ?? "";
   return (
@@ -48,6 +50,7 @@ export function SettingsWindow(props: SettingsWindowProps) {
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           {errors === undefined ? null : <ErrorNotice {...errors} />}
+          {jobLink === undefined ? null : <JobLinkNotice {...jobLink} />}
           <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line ps-6 pe-2">
             <p className="flex min-w-0 flex-1 items-center gap-1.5 text-body">
               <span className="text-ink-muted">{t("frame.settings")}</span>

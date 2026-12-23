@@ -19,6 +19,7 @@ import { UndoVoice } from "./frame/UndoVoice.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
+import { useJobLink } from "./frame/use-job-link.ts";
 import { usePerson } from "./frame/use-person.ts";
 import { useSidebarSearch } from "./frame/use-sidebar-search.ts";
 import { useWorkingOn } from "./frame/use-working-on.ts";
@@ -140,16 +141,24 @@ function useOpenedFromOutside(): void {
   );
 }
 
+interface LiveFrameProps {
+  readonly page: string;
+  /** Settings is open over the page. */
+  readonly covered: boolean;
+  readonly children: ReactNode;
+}
+
 /**
  * The frame's data from the person's own files, their name, the applications at work and the
- * sidebar's search, and the errors nothing caught in the main process.
+ * sidebar's search, the errors nothing caught in the main process, and a job's link that waits.
  */
-function LiveFrame({ children }: { readonly children: ReactNode }) {
+function LiveFrame({ page, covered, children }: LiveFrameProps) {
   useOpenedFromOutside();
   const person = usePerson();
   const workingOn = useWorkingOn();
   const errors = useErrors();
   const search = useSidebarSearch();
+  const jobLink = useJobLink(page, covered);
   const [failedJob, setFailedJob] = useState<string>();
   const [failedSearch, setFailedSearch] = useState<string>();
   const failures = {
@@ -157,7 +166,9 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
     searchFailure: { name: failedSearch, setName: setFailedSearch },
   };
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors, ...failures }}>
+    <FrameDataContext
+      value={{ ...FIRST_RUN, person, ...workingOn, search, errors, jobLink, ...failures }}
+    >
       {children}
       <UndoVoice />
     </FrameDataContext>
@@ -240,7 +251,7 @@ export function Root({ initial, setAside }: RootProps) {
         {preview ? (
           <Preview route={route.slice(PREVIEW.length - 1)} state={state} />
         ) : (
-          <LiveFrame>
+          <LiveFrame page={page} covered={settings}>
             <CommandDismissed value={cover.dismissed}>
               <CoveredContext value={settings || cover.held}>
                 <PageAddressContext value={address}>

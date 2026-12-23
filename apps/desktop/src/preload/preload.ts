@@ -20,6 +20,7 @@ import {
   SCOUT_CHANNELS,
   type ScoutBridge,
 } from "../shared/scout.ts";
+import { LINK_CHANNELS, parseJobLink } from "../shared/job-link.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
@@ -348,6 +349,12 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
       listener(raw === null ? null : parseApplicationId(raw));
     ipcRenderer.on(FOLLOW_UP_CHANNELS.open, receive);
     return () => ipcRenderer.off(FOLLOW_UP_CHANNELS.open, receive);
+  },
+  takeJobLink: async () => parseJobLink(await ipcRenderer.invoke(LINK_CHANNELS.take)) ?? undefined,
+  onJobLink: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(LINK_CHANNELS.came, receive);
+    return () => ipcRenderer.off(LINK_CHANNELS.came, receive);
   },
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),

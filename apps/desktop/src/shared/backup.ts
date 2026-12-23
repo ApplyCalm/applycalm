@@ -27,3 +27,11 @@ export const BackupChoiceSchema = Schema.Union([
 ]);
 export type BackupChoice = typeof BackupChoiceSchema.Type;
 export const parseBackupChoice = Schema.decodeUnknownSync(BackupChoiceSchema);
+
+/** What the page asks of the main process to use a copy of a workspace. */
+export interface BackupBridge {
+  /** Prompts for a folder an export made, and tells what it holds. Nothing changes yet. */
+  readonly chooseBackup: () => Promise<BackupChoice>;
+  /** Uses the copy chosen last: the app closes and starts again on it. */
+  readonly restoreBackup: () => Promise<void>;
+}

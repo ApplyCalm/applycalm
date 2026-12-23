@@ -1,0 +1,57 @@
+// The job's link a page outside the app sent ("Open in ApplyCalm", ARCHITECTURE §9), until it is in
+// the box of a new application or the person dismisses it. The page keeps it, as it keeps drafts.
+import type { JobLink } from "../../shared/job-link.ts";
+import { isSetup } from "../setup/steps.ts";
+import { boxes } from "./box-draft.ts";
+import { keptStore } from "./kept.ts";
+import { isNewWorkspaceHash } from "./new-start.ts";
+
+/** The key of a new application's box, which NewWorkspace names its draft by. */
+export const NEW_BOX = "new";
+
+export const arrivedLink = keptStore<JobLink | undefined>(undefined, (link) => link === undefined);
+
+/**
+ * Whether the box of a new application holds words of the person's. It takes no files, and a message
+ * on its way can come back to it.
+ */
+export function draftInBox(): boolean {
+  const { text, sending } = boxes.get(NEW_BOX);
+  return text.trim() !== "" || sending === true;
+}
+
+// The pages with fields the app keeps nowhere until they are saved: leaving one drops its words.
+const FORMS = /^(?:profile\/|answers\/|cv\/import$|cv\/[^/]+\/edit$)/;
+
+/** What the notice of a waiting link says of the page and the box: what is in the link's way. */
+export type InTheWay = "setup" | "form" | "words";
+
+export function waitsFor(route: string, draft: boolean): readonly InTheWay[] {
+  if (isSetup(route)) return ["setup"];
+  return [...(FORMS.test(route) ? ["form" as const] : []), ...(draft ? ["words" as const] : [])];
+}
+
+interface Moment {
+  readonly route: string;
+  /** A dialog, a menu or Settings is open. */
+  readonly popup: boolean;
+  readonly draft: boolean;
+  /** The link comes now. Otherwise it waited, and the person went to another page. */
+  readonly came: boolean;
+}
+
+/**
+ * What the app does with a link by itself: put it in the box shown, open the box with it, or wait
+ * for the person. A link that waited moves no page, as the person is at something else by then.
+ */
+export function moveFor({ route, popup, draft, came }: Moment): "fill" | "open" | "wait" {
+  if (popup || waitsFor(route, draft).length > 0) return "wait";
+  if (isNewWorkspaceHash(route)) return "fill";
+  return came ? "open" : "wait";
+}
+
+/** Puts `address` in the box in place of its words. */
+export function fillBox(address: string): void {
+  boxes.change(NEW_BOX, (box) => ({ ...box, text: address, unsent: false }));
+  arrivedLink.change(NEW_BOX, () => undefined);
+}

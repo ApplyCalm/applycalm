@@ -6,6 +6,7 @@ import type { Configuration } from "electron-builder";
 import { buildTarget } from "../../scripts/build-target.ts";
 import { ABOUT, packConfig } from "../../scripts/pack-config.ts";
 import type { Signing } from "../../scripts/signing.ts";
+import { LINK_SCHEME } from "../../src/shared/job-link.ts";
 
 const packed = (args: readonly string[], signing: Signing) =>
   packConfig(buildTarget(args), {
@@ -141,4 +142,18 @@ void test("every build refuses to run as plain Node or to open an inspector", ()
     assert.equal(fuses.enableNodeOptionsEnvironmentVariable, false);
     assert.equal(fuses.enableNodeCliInspectArguments, false);
   }
+});
+
+// electron-builder writes the scheme into the Mac app and into the Linux package's menu entry. Its
+// NSIS target writes none, so the app registers itself on Windows (job-links.ts).
+void test("an app a person installs tells the system which links are for it", () => {
+  for (const system of ["--mac", "--linux"])
+    assert.deepEqual(configOf(system).protocols, [
+      { name: "Open in ApplyCalm", schemes: [LINK_SCHEME], role: "Viewer" },
+    ]);
+});
+
+void test("a development or a test build tells the system of no link", () => {
+  for (const args of [[], ["--test"]])
+    assert.deepEqual(configOf(...args).protocols, [], args.join(" "));
 });
