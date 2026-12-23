@@ -52,6 +52,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.dropSearchAgent,
   CHANNELS.saveCvImport,
   CHANNELS.saveCv,
+  CHANNELS.chooseCvTemplate,
   CHANNELS.removeCv,
   CHANNELS.saveContact,
   CHANNELS.saveSetupFacts,

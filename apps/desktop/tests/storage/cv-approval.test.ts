@@ -16,7 +16,8 @@ import {
   toApprove,
   waitingCard,
 } from "../../src/main/cv-approval.ts";
-import { folderOf } from "../../src/main/cv-saved.ts";
+import { saveCvTemplate } from "../../src/main/cv-edit.ts";
+import { folderOf, savedPrint } from "../../src/main/cv-saved.ts";
 import { tailoredCard } from "../../src/main/cv-tailored.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { before, hidden, shared, waiting } from "./approval-setup.ts";
@@ -249,5 +250,33 @@ void test("approval refuses a link in place of the application folder", async ()
   const pdf = await readFile(sample);
   await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)));
   assert.deepEqual(await readdir(elsewhere), []);
+  assert.ok(await workspace(waitingTailoring(application)));
+});
+
+void test("a tailored CV takes its CV's template, and one approved keeps the files it has", async () => {
+  const { folder, workspace, application, messages, cv } = await waiting("ar");
+  const choose = (template: "compact" | "modern") =>
+    workspace(saveCvTemplate({ id: String(cv), template }));
+  await choose("modern");
+  const approval = await workspace(toApprove(application, [], messages));
+  assert.equal(approval.printed.template, "modern");
+  await workspace(saveApproval(folder, messages, approval, await readFile(sample)));
+  const at = await workspace(folderOf(folder, application));
+  const files = () =>
+    Promise.all(
+      ["resume.pdf", "resume.docx", "resume.json"].map((name) => readFile(join(at, name))),
+    );
+  const saved = await files();
+  assert.equal((await savedPrint(workspace, folder, application)).template, "modern");
+  await choose("compact");
+  assert.deepEqual(await files(), saved);
+});
+
+void test("a template chosen while the CV prints leaves the approval waiting", async () => {
+  const { folder, workspace, application, messages, cv } = await waiting();
+  const approval = await workspace(toApprove(application, [], messages));
+  await workspace(saveCvTemplate({ id: String(cv), template: "compact" }));
+  const pdf = await readFile(sample);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, pdf)), /CV changed/);
   assert.ok(await workspace(waitingTailoring(application)));
 });

@@ -1,4 +1,5 @@
 // The person's CVs as the main process lists them for the CVs page (PRD, Screens).
+import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
 import { Schema } from "effect";
 import { PrintableCvSchema } from "./cv-sheet.ts";
 
@@ -25,6 +26,8 @@ export const CV_SUMMARY_MAX = 2000;
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
 const Id = Text(20).check(Schema.isPattern(/^\d+$/));
 
+const Template = Schema.Literals(CV_TEMPLATES);
+
 /** What the person saves on a CV's form. */
 export const CvEditInputSchema = Schema.Struct({
   id: Id,
@@ -37,8 +40,13 @@ export const CvEditInputSchema = Schema.Struct({
   entries: Schema.Array(Id).check(Schema.isMaxLength(500)),
   /** The person's own order of its skills, or empty while they follow its entries. */
   skillOrder: Schema.Array(Text(200)).check(Schema.isMaxLength(1000)),
+  template: Template,
 });
 export type CvEditInput = typeof CvEditInputSchema.Type;
+
+/** The template the person chose for one CV on the CVs page. */
+export const CvTemplateInputSchema = Schema.Struct({ id: Id, template: Template });
+export type CvTemplateInput = typeof CvTemplateInputSchema.Type;
 
 /** A CV as its form opens, with every entry of My profile a CV may show. */
 const CvToEditSchema = Schema.Struct({

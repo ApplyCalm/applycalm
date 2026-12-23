@@ -3,9 +3,10 @@
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CvNotFound, listCvs, updateCv } from "@applycalm/core/cvs";
 import { listEntries, type StoredEntry } from "@applycalm/core/profile";
+import { templateOf } from "@applycalm/resume-engine/templates";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import type { CvEditInput, CvToEdit } from "../shared/cvs.ts";
+import type { CvEditInput, CvTemplateInput, CvToEdit } from "../shared/cvs.ts";
 
 /** The entries with `ids` in that order, those My profile lets CVs use. */
 const shownOf = (ids: readonly number[], entries: readonly StoredEntry[]) =>
@@ -28,6 +29,7 @@ export const cvToEdit = (id: string) =>
       summary: cv.summary,
       entries: shown.map((entry) => String(entry.id)),
       skillOrder: cv.skillOrder,
+      template: templateOf(cv.template),
       choices: entries
         .filter((entry) => entry.useInCvs)
         .map((entry) => ({
@@ -67,8 +69,21 @@ export const saveCvEdit = (input: CvEditInput) =>
         skillOrder: sameOrder(skills, cvSkills([], shown))
           ? []
           : skills.filter((skill) => ordered.has(skill)),
-        template: cv.template,
+        template: input.template,
       });
+    });
+    yield* sql.withTransaction(saving);
+  });
+
+/** Saves the template the person chose for a CV on its page, and changes nothing else of it. */
+export const saveCvTemplate = ({ id, template }: CvTemplateInput) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const saving = Effect.gen(function* () {
+      const cv = yield* savedCv(id);
+      if (cv === undefined) return yield* new CvNotFound({ id: Number(id) });
+      const { id: row, lastUsedAt: _used, updatedAt: _updated, ...rest } = cv;
+      return yield* updateCv(row, { ...rest, template });
     });
     yield* sql.withTransaction(saving);
   });

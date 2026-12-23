@@ -3,7 +3,7 @@ import { CV_SUMMARY_MAX, type CvEditInput } from "../../shared/cvs.ts";
 import type { Fields, Problem, Read } from "../profile/form-values.ts";
 
 /** What the form holds beside its text fields. */
-export type CvPicks = Pick<CvEditInput, "id" | "language" | "entries" | "skillOrder">;
+export type CvPicks = Pick<CvEditInput, "id" | "language" | "entries" | "skillOrder" | "template">;
 
 export function readCv(get: Fields, picks: CvPicks): Read<CvEditInput, "name" | "summary"> {
   const [name, title, summary] = [get("name").trim(), get("title").trim(), get("summary").trim()];
