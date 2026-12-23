@@ -41,3 +41,9 @@ void test("a word keeps the signs that are part of its name", () => {
   assert.ok(matchesWords(job, "c++"));
   assert.ok(!matchesWords({ title: "C# Engineer", place: "" }, "c++"));
 });
+
+void test("a word after a hyphen is found without its Arabic article too", () => {
+  const job = { title: "تصميم-المنتجات", place: "" };
+  assert.equal(matchesWords(job, "منتجات"), true);
+  assert.equal(matchesWords(job, "المنتجات"), true);
+});

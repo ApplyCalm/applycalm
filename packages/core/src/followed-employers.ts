@@ -242,8 +242,8 @@ const TakenJob = Schema.Struct({
 });
 
 /**
- * Takes a new job off the list to start an application on it. A job already taken or dismissed
- * gives undefined, so two presses start one application.
+ * Takes a new job off the list to start an application on it. A job already taken or dismissed, or
+ * that its employer took down, gives undefined, so two presses start one application.
  */
 export const takeJob = (id: number) =>
   Effect.gen(function* () {
@@ -254,7 +254,7 @@ export const takeJob = (id: number) =>
       execute: (key) => sql`
         SELECT e.system, e.board, j.job, j.title
         FROM employer_jobs j JOIN followed_employers e ON e.id = j.employer_id
-        WHERE j.id = ${key} AND j.state = 'new'
+        WHERE j.id = ${key} AND j.state = 'new' AND j.listed = 1
       `,
     });
     const taking = Effect.gen(function* () {

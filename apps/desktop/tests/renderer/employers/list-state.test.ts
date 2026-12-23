@@ -32,7 +32,7 @@ void test("a list that could not be read says why and until when the app waits",
   const t = await words();
   const told = (["gone", "refused", "noAnswer", "unreadable", "tooLong"] as const).map(
     (problem) =>
-      listState(t, { system: "ashby", readAt: null, dueAt: DUE, problem }, "en-u-hc-h23", NOW)
+      listState(t, { system: "ashby", readAt: READ, dueAt: DUE, problem }, "en-u-hc-h23", NOW)
         .problem,
   );
   assert.equal(
@@ -40,6 +40,15 @@ void test("a list that could not be read says why and until when the app waits",
     `Ashby refused to show ApplyCalm this job list. ApplyCalm waits until ${isolated("Dec 25, 2026, 14:00")} before it tries again.`,
   );
   assert.equal(new Set(told).size, told.length);
+});
+
+void test("a list never read yet says that the jobs added before its first read are not new", async () => {
+  const t = await words();
+  const told = { system: "ashby", readAt: null, dueAt: DUE, problem: "noAnswer" } as const;
+  assert.equal(
+    listState(t, told, "en-u-hc-h23", NOW).problem,
+    `Ashby did not answer. Your computer may have been offline. ApplyCalm waits until ${isolated("Dec 25, 2026, 14:00")} before it tries again. Jobs added after its first reading are new.`,
+  );
 });
 
 void test("a list not read yet says when it will be, unless that is now or a problem says it", async () => {
