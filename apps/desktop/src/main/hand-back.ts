@@ -15,7 +15,7 @@ type Ready = Parameters<JobRuns["handBack"]>[1];
 /** What Hand back starts its turn with, and the line it joins while another turn is at work. */
 export interface HandsBack {
   readonly unlessAtWork: (current: Current, driven: Driven) => NextTurns;
-  readonly line?: Pick<JobLine, "full" | "up">;
+  readonly line?: Pick<JobLine, "full" | "up" | "unusedSince">;
   /** Starts the turn of an application whose page the person gave back before. */
   readonly start?: (application: number) => Promise<void>;
 }
@@ -51,21 +51,27 @@ export async function watchHandBack(
     return;
   }
   givenBack(runs, application, runs.options.kept?.pageOf(application));
+  const unused = line.unusedSince(application);
   const request = await ready();
-  if (!request?.current()) return;
-  const asks = { front: true, handedBack: true, stands: request.current };
-  await line.up(application, asks, () => start(application));
+  if (!request) return;
+  const stands = currentWhile(request.current, unused);
+  if (!stands()) return;
+  const asks = { front: true, handedBack: true, stands };
+  await line.up(application, asks, async () => {
+    if (stands()) await start(application);
+  });
 }
 
 /**
  * Watches the tab for input from Hand back until the turn it starts takes over or falls through,
- * and answers with its turns, once they are asked for.
+ * and answers with its turns, once they are asked for. With `gaveBack`, the Hand back came before,
+ * for the page of then, and the tab may show another page now that nobody gave the agent.
  */
 export async function handedBackTurns(
   runs: Runs,
   application: number,
   ready: Ready,
-  { unlessAtWork }: Pick<HandsBack, "unlessAtWork">,
+  { unlessAtWork, gaveBack = false }: Pick<HandsBack, "unlessAtWork"> & { gaveBack?: boolean },
 ): Promise<{ readonly turns: Promise<void> } | undefined> {
   if (othersDrive(runs)) return undefined;
   const driven = watchFill(runs, application);
@@ -76,7 +82,7 @@ export async function handedBackTurns(
   };
   let queuedFill = false;
   try {
-    givenBack(runs, application, runs.options.tab());
+    givenBack(runs, application, gaveBack ? undefined : runs.options.tab());
     const request = await ready();
     if (!request || driven.stopped) return undefined;
     const current = currentWhile(request.current, () => runs.driven.get(application) === driven);

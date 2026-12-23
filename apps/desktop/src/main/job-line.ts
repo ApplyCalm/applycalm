@@ -23,8 +23,11 @@ export interface LineOptions {
   readonly changed: (application: number) => void;
   readonly failed: (error: unknown) => void;
   readonly quitting: { readonly now: boolean };
-  /** Runs the turns an entry is due. One still at work gives way to it. */
-  readonly start: (one: Waiting, asks: Asks) => Promise<void>;
+  /**
+   * Runs the turns an entry is due. One still at work gives way to it. `unused` tells whether the
+   * person left alone, since it began, the page such a turn takes.
+   */
+  readonly start: (one: Waiting, asks: Asks, unused: () => boolean) => Promise<void>;
 }
 
 /** What the person does with the line, each a plain call for any page that shows it. */
@@ -50,29 +53,60 @@ export interface JobLine extends LineCalls {
   readonly placeOf: (application: number) => Promise<"waits" | "out" | undefined>;
   /** The person used the page of `application`, so the agent takes it only on their Hand back. */
   readonly used: (application: number) => Promise<void>;
+  /** Whether the person used no page of `application` since this was asked. */
+  readonly unusedSince: (application: number) => () => boolean;
   /** A page may have come free, so the next entry may start. */
   readonly next: () => Promise<void>;
   readonly forget: (application: number) => void;
 }
 
-/** Who is at work and who waits: the line as kept, and what this start of the app knows of it. */
-function lineEntries({ workspace, kept, changed }: LineOptions) {
+/** The person's presses in the pages of each application, counted as each arrives. */
+function pageUses() {
+  const uses = new Map<number, number>();
+  const of = (application: number) => uses.get(application) ?? 0;
+  return {
+    add: (application: number) => void uses.set(application, of(application) + 1),
+    unusedSince: (application: number) => {
+      const before = of(application);
+      return () => of(application) === before;
+    },
+  };
+}
+
+/** What this start of the app knows of the applications at work and in the line. */
+const lineKnown = () => ({
   // How many chains of turns of each application are not over yet.
-  const chains = new Map<number, number>();
+  chains: new Map<number, number>(),
   // What each entry asked for since the app started. An entry of an earlier run of the app has none.
-  const asked = new Map<number, Asks>();
+  asked: new Map<number, Asks>(),
   // Those that left the line with no turn, so nothing else says their turn is still due.
-  const left = new Set<number>();
+  left: new Set<number>(),
+  // Those whose turn takes a page the person may be using. Any other opens a page of its own.
+  takesPage: new Map<number, boolean>(),
+  uses: pageUses(),
+});
+
+/** Notes what an application asked for, once its entry is kept. */
+const wakes =
+  (workspace: Workspace, { asked, left, takesPage }: ReturnType<typeof lineKnown>) =>
+  async ({ application, handedBack }: Pick<Waiting, "application" | "handedBack">, asks: Asks) => {
+    const due = await workspace(dueTurn(application));
+    takesPage.set(application, handedBack || due === "fill");
+    asked.set(application, { ...asked.get(application), ...asks });
+    left.delete(application);
+  };
+
+/** Who is at work and who waits: the line as kept, and what is known of it. */
+function lineEntries({ workspace, kept, changed }: LineOptions) {
+  const known = lineKnown();
+  const { chains, asked, left, takesPage } = known;
   /** The line as kept. An application the person moved, settled or snoozed left it since. */
   const line = async () => {
-    const known = [...asked.keys()];
+    const before = [...asked.keys()];
     const entries = await workspace(waitingLine);
-    for (const application of known) {
-      if (!asked.has(application)) continue;
-      if (entries.some((one) => one.application === application)) continue;
-      asked.delete(application);
-      left.add(application);
-    }
+    const waiting = new Set(entries.map((one) => one.application));
+    for (const application of before)
+      if (!waiting.has(application) && asked.delete(application)) left.add(application);
     return entries;
   };
   const drop = async (application: number, noted = true) => {
@@ -82,6 +116,9 @@ function lineEntries({ workspace, kept, changed }: LineOptions) {
     if (noted) left.add(application);
     changed(application);
   };
+  const wake = wakes(workspace, known);
+  const entry = async (application: number) =>
+    (await line()).find((one) => one.application === application);
   const join = async (application: number, asks: Asks) => {
     const { front, handedBack, chosen, confirmed } = asks;
     const recipient = confirmed?.recipient;
@@ -93,28 +130,27 @@ function lineEntries({ workspace, kept, changed }: LineOptions) {
         ...(typeof recipient === "object" ? { searchModel: recipient.searchModel } : {}),
       }),
     );
-    asked.set(application, { ...asked.get(application), ...asks });
-    left.delete(application);
+    const one = await entry(application);
+    if (one !== undefined) await wake(one, asks);
     changed(application);
   };
   const free = (application: number) => chains.size === 0 && kept.room(application);
   return {
-    chains,
-    asked,
-    left,
+    ...known,
     line,
     drop,
+    wake,
     /** Puts `application` in the line, or answers that its turns may run now. */
-    joins: async (application: number, asks: Asks): Promise<boolean> => {
+    joins: async (application: number, asks: Asks, unused: () => boolean): Promise<boolean> => {
       if (asks.atOnce === true || free(application)) return false;
       const due = await workspace(dueTurn(application));
       if (due === "none" || due === "noCv") return false;
       // One the person stopped or moved since joins nothing.
       if (asks.stands?.() !== false) await join(application, asks);
+      if (takesPage.get(application) === true && !unused()) await drop(application, false);
       return true;
     },
-    entry: async (application: number) =>
-      (await line()).find((one) => one.application === application),
+    entry,
     /** Whether a turn of `application` may start: no other is at work, and its form has a tab. */
     free,
   };
@@ -124,7 +160,7 @@ type Entries = ReturnType<typeof lineEntries>;
 /** Starts the turns of the entries, one chain of turns at a time. */
 function lineTurns(options: LineOptions, entries: Entries) {
   const { kept, changed, quitting } = options;
-  const { chains, asked, left } = entries;
+  const { chains, asked, left, takesPage, uses } = entries;
   const steps = oneAtATime();
   const enter = (application: number) => {
     asked.delete(application);
@@ -141,10 +177,11 @@ function lineTurns(options: LineOptions, entries: Entries) {
   const begin = (one: Waiting) => {
     const { application } = one;
     const asks = asked.get(application) ?? {};
+    const unused = takesPage.get(application) === true ? uses.unusedSince(application) : () => true;
     enter(application);
     const turns = async () => {
       try {
-        await options.start(one, asks);
+        await options.start(one, asks, unused);
       } finally {
         // A run takes the entry out as it begins. One that never began has nothing to wait for.
         if (!quitting.now && (await entries.entry(application)) !== undefined)
@@ -163,8 +200,9 @@ function lineTurns(options: LineOptions, entries: Entries) {
       else if (line[0] !== undefined) changed(line[0].application);
     });
   const up: LineUp = async (application, asks, turns) => {
+    const unused = uses.unusedSince(application);
     const waits = async () => {
-      if (!chains.has(application) && (await entries.joins(application, asks))) return true;
+      if (!chains.has(application) && (await entries.joins(application, asks, unused))) return true;
       enter(application);
       return false;
     };
@@ -215,16 +253,21 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         if (chains.has(application)) return;
         if ((await entries.entry(application)) !== undefined) await entries.drop(application);
       }),
-    startNow: (application) =>
-      steps.inTurn(async () => {
+    startNow: (application) => {
+      const known = asked.has(application);
+      return steps.inTurn(async () => {
         const one = await entries.entry(application);
+        // The person used its page since, so it leaves the line and nothing is said of its tab.
+        if (known && !asked.has(application)) return true;
         if (one === undefined || chains.has(application) || !kept.room(application)) return false;
         begin(one);
         return true;
-      }),
+      });
+    },
     goOn: async () => {
-      for (const { application } of await entries.line())
-        if (!asked.has(application) && !chains.has(application)) asked.set(application, {});
+      for (const one of await entries.line())
+        if (!asked.has(one.application) && !chains.has(one.application))
+          await entries.wake(one, {});
       await next();
     },
   };
@@ -233,7 +276,7 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
 
 export function jobLine(options: LineOptions): JobLine {
   const entries = lineEntries(options);
-  const { chains, asked, left } = entries;
+  const { chains, asked, left, takesPage, uses } = entries;
   const turns = lineTurns(options, entries);
   return {
     ...lineCalls(options, entries, turns),
@@ -247,17 +290,15 @@ export function jobLine(options: LineOptions): JobLine {
       return left.has(application) ? "out" : undefined;
     },
     used: async (application) => {
+      uses.add(application);
       // Asked at every press in a page, and few are of one that waits.
-      if (!asked.has(application) || chains.has(application)) return;
-      await turns.steps.inTurn(async () => {
-        if (chains.has(application)) return;
-        const one = await entries.entry(application);
-        if (one === undefined) return;
-        if (!one.handedBack && (await options.workspace(dueTurn(application))) !== "fill") return;
-        // The browser's bar offers Hand back for it.
-        await entries.drop(application, false);
-      });
+      if (!asked.has(application) || takesPage.get(application) !== true) return;
+      // Forgotten at once, so a step that picks the next to start cannot pick it.
+      asked.delete(application);
+      // The browser's bar offers Hand back for it.
+      await turns.steps.inTurn(() => entries.drop(application, false));
     },
+    unusedSince: uses.unusedSince,
     forget: (application) => {
       asked.delete(application);
       left.delete(application);
