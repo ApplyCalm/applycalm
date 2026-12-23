@@ -1755,17 +1755,17 @@
   },
   "jobLink": {
     "title": "A job’s page came from your browser",
-    "application": "You have an application open. Opening the job in a new one closes the pages you opened from its search results, and anything you typed there is lost.",
-    "form": "You have a form open. Save it first, because opening the job leaves the form.",
+    "application": "Opening it closes this application’s search pages. What you typed there is lost.",
+    "form": "You have a form open. Save it first, or what you typed in it is lost when you open the job.",
     "words": "The message box of your new application has words in it. They stay there unless you replace them.",
     "setup": "You can open it when you leave the set-up.",
     "settings": "You can open it when you close Settings.",
     "sending": "ApplyCalm is still sending your last message. You can open the job after that.",
-    "later": "Another link came after this one, and ApplyCalm did not use it. When you are done with this one, press the bookmark on the other page again.",
+    "later": "Another link came and was not used. Press the bookmark on that page again later.",
     "open": "Open in a new application",
-    "replace": "Replace my words",
+    "replace": "Open and replace my words",
     "refused": "ApplyCalm did not use a link from your browser",
-    "refusedHelp": "A link can hold the address of one web page. It has to start with https or http, have no user name or password in it, and be no longer than {{max}} characters."
+    "refusedHelp": "Press the bookmark on the job’s own page. Its address has to start with https or http, have no user name or password in it, and be no longer than {{max}} characters."
   },
   "errors": {
     "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database.",

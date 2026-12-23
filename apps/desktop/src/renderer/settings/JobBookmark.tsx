@@ -1,5 +1,5 @@
 import { Button, FOCUS, Icon } from "@applycalm/ui";
-import { BookmarkPlus } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { JOB_BOOKMARK } from "../../shared/job-link.ts";
@@ -26,7 +26,7 @@ function BookmarkLink({ onPress }: { readonly onPress: () => void }) {
       }}
       className={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-lit ${FOCUS}`}
     >
-      <Icon icon={BookmarkPlus} />
+      <Icon icon={GripVertical} />
       {t("settings.jobBookmark.name")}
     </a>
   );
