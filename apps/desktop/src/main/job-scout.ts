@@ -1,0 +1,197 @@
+// The job scout (ROADMAP, Phase 5; ARCHITECTURE §6.4). While the app runs, it asks for the public
+// job list of each employer the person follows about once a day, one at a time, and keeps the new
+// jobs for the page. With no AI, no tab and nothing started by itself.
+import { listApplications } from "@applycalm/core/applications";
+import { ownAddresses } from "@applycalm/core/delete";
+import {
+  type Employer,
+  employersDue,
+  followEmployer,
+  type FoundJob,
+  type JobSystem,
+  keepAsked,
+  keepJobs,
+  keepProblem,
+  listEmployers,
+  type ListProblem,
+  putJobBack,
+  stopFollowing,
+  type StoredEmployer,
+  takeJob,
+} from "@applycalm/core/followed-employers";
+import type { FollowState, StartFoundResult } from "../shared/scout.ts";
+import { type Board, boardAt, feedOf, jobPage, jobsIn, nameOf } from "./job-systems.ts";
+import type { StartResult, StartsAs } from "./job-start.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
+import { pageAt } from "./posting-request.ts";
+import type { Workspace } from "./workspace.ts";
+
+// The most of a feed that is read, and the most jobs one may hold. Lever's and Ashby's feeds carry
+// every job's description, so a few hundred jobs take a few million characters.
+const LONGEST_FEED = 10_000_000;
+export const MOST_JOBS = 2000;
+
+// The scout looks for a list due each hour, so each is asked for about once a day.
+const SWEEP_MS = 60 * 60 * 1000;
+
+export interface JobScoutOptions {
+  readonly workspace: Workspace;
+  /** Starts an application on a job's page, as a pasted link does. */
+  readonly start: (address: string, as: StartsAs) => Promise<StartResult>;
+  /** Tells the page that the followed employers or their jobs changed. */
+  readonly changed: () => void;
+  /** In a test build, the server of this computer that answers in place of every system. */
+  readonly standIn?: string | undefined;
+}
+
+export interface JobScout {
+  /** Asks for each list due now, one at a time. */
+  readonly sweep: () => Promise<void>;
+  /** Follows the employer at `address`, or answers false when it is on no system the scout reads. */
+  readonly follow: (address: string, words: string) => Promise<boolean>;
+  /** Whether the employer of `application` can be followed, or is. */
+  readonly followState: (application: number) => Promise<FollowState>;
+  readonly followFrom: (application: number) => Promise<void>;
+  readonly stop: (employer: number) => Promise<void>;
+  readonly start: (job: number) => Promise<StartFoundResult>;
+}
+
+/** One employer's list, however its address writes the letters. */
+const listKey = (board: Board) => feedOf(board).toLowerCase();
+
+/** Where a test build's own server answers for a system: at the system's host, as a folder. */
+const standsAt = (standIn: string | undefined) => ({
+  to: (address: string) =>
+    standIn === undefined ? address : address.replace(/^https:\/\//, `${standIn}/`),
+  from: (address: string) =>
+    standIn !== undefined && address.startsWith(`${standIn}/`)
+      ? address.slice(standIn.length + 1)
+      : address,
+});
+
+type Read = { readonly jobs: readonly FoundJob[] } | { readonly problem: ListProblem };
+
+/** What the answer's status alone says is wrong, if anything. */
+function wrongIn(status: number): ListProblem | undefined {
+  if (status === 200) return undefined;
+  if (status === 404 || status === 410) return "gone";
+  if (status >= 500 && status < 600) return "noAnswer";
+  return status >= 400 ? "refused" : "unreadable";
+}
+
+/** Asks for the list of `board` once, at `address`, and reads the answer. */
+async function listAt(board: Board, address: string): Promise<Read> {
+  const answer = await pageAt(address, LONGEST_FEED);
+  if (answer === undefined) return { problem: "noAnswer" };
+  const problem = wrongIn(answer.status);
+  if (problem !== undefined) return { problem };
+  if (answer.page.length > LONGEST_FEED) return { problem: "tooLong" };
+  const jobs = jobsIn(board, answer.page);
+  if (jobs === undefined) return { problem: "unreadable" };
+  return jobs.length > MOST_JOBS ? { problem: "tooLong" } : { jobs };
+}
+
+/** Asks for each list due now, one after the other, and keeps what each said. */
+async function readDue(
+  { workspace, changed }: JobScoutOptions,
+  at: (board: Board) => string,
+): Promise<void> {
+  const asked = new Set<number>();
+  // A system that refused one list is not asked for another in the same round.
+  const refused = new Set<JobSystem>();
+  // Looked up before each request, so an employer the person just stopped following is not asked.
+  const next = async () =>
+    (await workspace(employersDue)).find(
+      ({ id, system }) => !asked.has(id) && !refused.has(system),
+    );
+  const read = async (employer: StoredEmployer) => {
+    const { id, system } = employer;
+    asked.add(id);
+    // If the app cannot record what it asked, this throws and it stops contacting the systems.
+    await workspace(keepAsked(id));
+    const list = await listAt(employer, at(employer));
+    if ("problem" in list && list.problem === "refused") refused.add(system);
+    const kept = await workspace(
+      "jobs" in list ? keepJobs(id, list.jobs) : keepProblem(id, list.problem),
+    );
+    if (kept) changed();
+  };
+  for (let employer = await next(); employer !== undefined; employer = await next())
+    await read(employer);
+}
+
+/** The employer an application is with, by its job link or its form, and whether it is followed. */
+const employerIn =
+  (workspace: Workspace, stands: ReturnType<typeof standsAt>) => async (application: number) => {
+    const addresses = await workspace(ownAddresses(application));
+    const board = addresses.map((each) => boardAt(stands.from(each))).find((each) => each);
+    if (board === undefined) return undefined;
+    const all = await workspace(listEmployers);
+    return { board, followed: all.some((each) => listKey(each) === listKey(board)) };
+  };
+
+export function jobScout(options: JobScoutOptions): JobScout {
+  const { workspace, changed } = options;
+  const stands = standsAt(options.standIn);
+  const employerOf = employerIn(workspace, stands);
+  const rounds = oneAtATime();
+  const at = (board: Board) => stands.to(feedOf(board));
+  // When each list of an employer no longer followed may be asked for again, so following it once
+  // more does not ask twice in a day.
+  const notBefore = new Map<string, number>();
+  const sweep = () => rounds.inTurn(() => readDue(options, at));
+  const follow = async (employer: Employer) => {
+    await workspace(followEmployer(employer, notBefore.get(listKey(employer))));
+    changed();
+    void sweep();
+  };
+  return {
+    sweep,
+    follow: async (address, words) => {
+      const board = boardAt(stands.from(address.trim()));
+      if (board === undefined) return false;
+      await follow({ ...board, name: nameOf(board), words });
+      return true;
+    },
+    followState: async (application) => {
+      const employer = await employerOf(application);
+      if (employer === undefined) return "none";
+      return employer.followed ? "followed" : "open";
+    },
+    followFrom: async (application) => {
+      const employer = await employerOf(application);
+      if (employer === undefined) return;
+      const { board } = employer;
+      const row = (await workspace(listApplications)).find(({ id }) => id === application);
+      await follow({ ...board, name: row?.company?.trim() || nameOf(board), words: "" });
+    },
+    stop: async (id) => {
+      const employer = (await workspace(listEmployers)).find((each) => each.id === id);
+      await workspace(stopFollowing(id));
+      if (employer !== undefined) notBefore.set(listKey(employer), Date.parse(employer.dueAt));
+      changed();
+    },
+    start: async (id) => {
+      const job = await workspace(takeJob(id));
+      if (job === undefined) return { kind: "gone" };
+      try {
+        const started = await options.start(stands.to(jobPage(job, job.job)), {
+          roleTitle: job.title,
+        });
+        if (started.kind !== "started") throw new Error("A found job's address is no link");
+        return { kind: "started", application: String(started.application) };
+      } catch (error) {
+        await workspace(putJobBack(id));
+        throw error;
+      } finally {
+        changed();
+      }
+    },
+  };
+}
+
+/** Asks for each list due now, then looks again each hour while the app runs. */
+export function scoutHourly(scout: JobScout): void {
+  void scout.sweep();
+  setInterval(() => void scout.sweep(), SWEEP_MS);
+}

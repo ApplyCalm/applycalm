@@ -1,0 +1,156 @@
+// The systems whose public job feed the scout reads (ARCHITECTURE §6.4): which address names which
+// employer, where its feed is, and which jobs of a feed count. The feeds are made up in the shape
+// each system documents (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { boardAt, feedOf, jobPage, jobsIn, nameOf } from "../../src/main/job-systems.ts";
+
+const ORCHARD = { system: "greenhouse", board: "orchardlane" } as const;
+const MILLPOND = { system: "lever", board: "millpond" } as const;
+const KESTREL = { system: "ashby", board: "Kestrel Maps" } as const;
+
+void test("an employer's list, a job and an application form name the employer", () => {
+  const named = [
+    ["https://boards.greenhouse.io/orchardlane", ORCHARD],
+    ["job-boards.greenhouse.io/orchardlane/jobs/4011?gh_src=x#app", ORCHARD],
+    ["https://boards.greenhouse.io/embed/job_board?for=orchardlane", ORCHARD],
+    ["https://boards.greenhouse.io/embed/job_app?for=orchardlane&token=4011", ORCHARD],
+    ["http://jobs.lever.co/millpond/", MILLPOND],
+    ["https://jobs.lever.co/millpond/0f3a-1/apply", MILLPOND],
+    ["https://jobs.eu.lever.co/millpond", { system: "lever-eu", board: "millpond" }],
+    ["https://jobs.ashbyhq.com/Kestrel%20Maps/8c1d-2/application", KESTREL],
+  ] as const;
+  for (const [address, board] of named) assert.deepEqual(boardAt(address), board, address);
+});
+
+void test("no other address names one: a board, a lookalike or a page with no employer", () => {
+  for (const address of [
+    "",
+    "orchard lane",
+    "https://www.linkedin.com/company/orchardlane/jobs",
+    "https://uk.indeed.com/cmp/orchardlane",
+    "https://careers.orchardlane.example/jobs",
+    "https://boards.greenhouse.io.example.com/orchardlane",
+    "https://boards.greenhouse.io:8443/orchardlane",
+    "https://user:secret@boards.greenhouse.io/orchardlane",
+    "https://boards.greenhouse.io/",
+    "https://boards.greenhouse.io/embed/job_board",
+    "https://boards.greenhouse.io/orchard%2Flane",
+    "https://jobs.ashbyhq.com/%2e%2e%2Fv1",
+    "https://jobs.ashbyhq.com/%E0%A4%A",
+    "file:///boards.greenhouse.io/orchardlane",
+  ])
+    assert.equal(boardAt(address), undefined, address);
+});
+
+void test("each feed is the public one its system documents, with the employer's name encoded", () => {
+  assert.equal(feedOf(ORCHARD), "https://boards-api.greenhouse.io/v1/boards/orchardlane/jobs");
+  assert.equal(feedOf(MILLPOND), "https://api.lever.co/v0/postings/millpond?mode=json");
+  assert.equal(
+    feedOf({ system: "lever-eu", board: "millpond" }),
+    "https://api.eu.lever.co/v0/postings/millpond?mode=json",
+  );
+  assert.equal(feedOf(KESTREL), "https://api.ashbyhq.com/posting-api/job-board/Kestrel%20Maps");
+});
+
+void test("a job opens on its employer's page of the system, which the app builds itself", () => {
+  assert.equal(jobPage(ORCHARD, "4011"), "https://boards.greenhouse.io/orchardlane/jobs/4011");
+  assert.equal(jobPage(MILLPOND, "0f3a-1"), "https://jobs.lever.co/millpond/0f3a-1");
+  assert.equal(jobPage(KESTREL, "8c1d-2"), "https://jobs.ashbyhq.com/Kestrel%20Maps/8c1d-2");
+});
+
+const greenhouse = (job: { readonly id?: number | string; readonly [key: string]: unknown }) => ({
+  id: 4011,
+  internal_job_id: 90,
+  title: "Garden Planner",
+  location: { name: "Leeds" },
+  absolute_url: `https://boards.greenhouse.io/orchardlane/jobs/${String(job.id ?? 4011)}`,
+  ...job,
+});
+
+void test("Greenhouse's jobs keep their number, though the employer shows them on its own site", () => {
+  const feed = {
+    jobs: [
+      greenhouse({}),
+      greenhouse({ id: 4012, absolute_url: "http://orchardlane.example/careers?gh_jid=4012" }),
+      greenhouse({ id: 4013, location: null }),
+      // A way to leave a CV with no job behind it.
+      greenhouse({ id: 4014, internal_job_id: null }),
+      // Addresses of another employer's job, and of another job.
+      greenhouse({ id: 4015, absolute_url: "https://boards.greenhouse.io/other/jobs/4015" }),
+      greenhouse({ id: 4016, absolute_url: "https://boards.greenhouse.io/orchardlane/jobs/1" }),
+      greenhouse({ id: "4017" }),
+      greenhouse({ id: 4018, title: " " }),
+    ],
+  };
+  assert.deepEqual(jobsIn(ORCHARD, JSON.stringify(feed)), [
+    { job: "4011", title: "Garden Planner", place: "Leeds" },
+    { job: "4012", title: "Garden Planner", place: "Leeds" },
+    { job: "4013", title: "Garden Planner", place: "" },
+  ]);
+});
+
+const leverJob = (id: string, hostedUrl: string) => ({
+  id,
+  text: "Orchard Keeper",
+  categories: { location: "York", team: "Trees" },
+  hostedUrl,
+});
+
+void test("Lever's jobs must be on the employer's own page of Lever", () => {
+  const feed = [
+    leverJob("0f3a-1", "https://jobs.lever.co/millpond/0f3a-1"),
+    leverJob("0f3a-1", "https://jobs.lever.co/millpond/0f3a-1"),
+    leverJob("0f3a-2", "https://jobs.lever.co.example.com/millpond/0f3a-2"),
+    leverJob("0f3a-3", "https://jobs.lever.co/other/0f3a-3"),
+    leverJob("0f3a-4", "javascript:alert(1)"),
+  ];
+  assert.deepEqual(jobsIn(MILLPOND, JSON.stringify(feed)), [
+    { job: "0f3a-1", title: "Orchard Keeper", place: "York" },
+  ]);
+});
+
+const ashbyJob = (id: string, more: object = {}) => ({
+  title: "Map Editor",
+  location: "Remote",
+  isListed: true,
+  jobUrl: `https://jobs.ashbyhq.com/kestrel%20maps/${id}`,
+  ...more,
+});
+
+void test("Ashby's jobs take their id from their page, and one kept off the list stays off", () => {
+  const feed = {
+    apiVersion: "1",
+    jobs: [
+      ashbyJob("8c1d-1"),
+      ashbyJob("8c1d-2", { isListed: false }),
+      ashbyJob("8c1d-3", { location: null }),
+    ],
+  };
+  assert.deepEqual(jobsIn(KESTREL, JSON.stringify(feed)), [
+    { job: "8c1d-1", title: "Map Editor", place: "Remote" },
+    { job: "8c1d-3", title: "Map Editor", place: "" },
+  ]);
+});
+
+void test("a title loses what could hide or turn round the words beside it, and a long one is cut", () => {
+  const turned = String.fromCodePoint(0x202e);
+  const feed = { jobs: [greenhouse({ title: ` Garden${turned}\n\tPlanner ` })] };
+  assert.equal(jobsIn(ORCHARD, JSON.stringify(feed))?.[0]?.title, "Garden Planner");
+  const long = { jobs: [greenhouse({ title: "م".repeat(5000) })] };
+  assert.equal(jobsIn(ORCHARD, JSON.stringify(long))?.[0]?.title.length, 200);
+});
+
+void test("an empty list is a list, and an answer in another shape is none", () => {
+  assert.deepEqual(jobsIn(ORCHARD, '{"jobs":[]}'), []);
+  assert.deepEqual(jobsIn(MILLPOND, "[]"), []);
+  for (const answer of ["", "<!doctype html>", "{}", "[]", '{"jobs":{}}', '{"jobs":[{"id":1}]}'])
+    assert.equal(jobsIn(ORCHARD, answer), undefined, answer);
+});
+
+void test("an employer reads by its board's name until the person has a better one", () => {
+  assert.equal(nameOf(ORCHARD), "Orchardlane");
+  assert.equal(nameOf({ system: "lever", board: "mill-pond_group" }), "Mill Pond Group");
+  assert.equal(nameOf(KESTREL), "Kestrel Maps");
+  assert.equal(nameOf({ system: "ashby", board: "UI labs" }), "UI labs");
+});
