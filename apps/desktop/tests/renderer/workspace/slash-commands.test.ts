@@ -43,15 +43,20 @@ void test("a path is no command, wherever its second slash stands", () => {
 const taken = (text: string, caret: number) => {
   const slash = slashAt(text, caret);
   assert.ok(slash);
-  return withoutSlash(text, slash, "clear");
+  return withoutSlash(text, slash);
 };
 
 void test("the pick takes its own word out of the box and leaves the rest", () => {
   assert.equal(taken("/", 1), "");
   assert.equal(taken("/Lead with maps", 1), "Lead with maps");
-  // The caret stands inside the command's own name.
-  assert.equal(taken("/clear", 3), "");
   assert.equal(taken("/clear Lead", 6), "Lead");
+});
+
+void test("the pick takes nothing past the caret, though the draft goes on as the command's name", () => {
+  const draft = "Clearly label the salary as annual.";
+  assert.equal(taken(`/${draft}`, 1), draft);
+  assert.equal(taken(`/${draft}`, 3), draft.slice(2));
+  assert.equal(taken("/clear the salary field", 1), "clear the salary field");
 });
 
 void test("a command is found by its name, or by the words that say what it does", () => {

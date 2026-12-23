@@ -44,6 +44,7 @@ const WORDS = {
   ar: { before: "ابدأ بعمل الخرائط.", after: "أستطيع البدء في مارس.", path: "/خرائط/لومن" },
 } as const;
 
+const DRAFT = "Clearly label the salary as annual.";
 const NAMED = { en: "Orchard Lane, garden planner engineer", ar: "أورتشارد لين، مهندس حدائق" };
 const AGAIN = { en: "Birch Mill, support engineer", ar: "بيرش ميل، مهندس دعم" };
 
@@ -158,15 +159,16 @@ for (const language of ["en", "ar"] as const)
           await shown(line(page, say), { timeout: STEP_MS });
           assert.equal(await follows(page, words.before, say("feed.cleared")), true);
           assert.equal(await follows(page, say("feed.cleared"), words.after), true);
-          // The mouse picks it too, and the words written after the slash stay in the box.
-          await box(page).fill(words.after);
+          // The mouse picks it too, and the draft written after the slash stays in the box whole,
+          // though it starts as the command's name does.
+          await box(page).fill(DRAFT);
           await box(page).evaluate((field) => {
             if (field instanceof HTMLTextAreaElement) field.setSelectionRange(0, 0);
           });
           await box(page).press("/");
           await clearOption(page, say).click();
           await shown(line(page, say).nth(1), { timeout: STEP_MS });
-          assert.equal(await box(page).inputValue(), words.after);
+          assert.equal(await box(page).inputValue(), DRAFT);
         } finally {
           await again.close();
         }

@@ -35,6 +35,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
 - 2026-12-23 Let a scripted call in a test wait for the person to act.
 - 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
+- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
 - 2026-12-23 Open a workspace whose last migration has a higher number than the count of them.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
