@@ -13,7 +13,7 @@ testLanguage(PORTUGUESE, {
     "tax or social security number: NIF | Número de contribuinte | Contribuinte | Número de identificação fiscal | Número da Segurança Social | NISS",
     "bank account: Conta bancária | Conta corrente | Conta poupança | Número da conta | Dados bancários | Titular da conta | Nome do banco | Agência bancária | NIB | Chave Pix | Banco",
     "bank card: Cartão de crédito | Cartão de débito | Cartão bancário | Número do cartão | Titular do cartão",
-    "passport number: Número do passaporte | Passaporte nº | Núm. do passaporte | Número < Passaporte",
+    "passport number: Número do passaporte | Nro. do passaporte | Passaporte nº | Núm. do passaporte | Número < Passaporte",
     "driving licence number: Número da carteira de motorista | Número da carteira de habilitação | Número da CNH | Número da carta de condução",
     "ID card or residence number: Número da carteira de identidade | Número da carteira de trabalho | Número da autorização de residência | Número do título de residência | Número do documento de viagem",
   ],

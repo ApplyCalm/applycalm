@@ -13,6 +13,7 @@ export const DUTCH: LanguageWords = {
   ],
   documents:
     "paspoort*, identiteitskaart*, identiteitsbewijs*, id kaart, rijbewijs*, verblijfsvergunning*, verblijfsdocument*, reisdocument*, legitimatie*",
+  accounts: "rekening, rek, kaart",
   numbers: "nummer*, nr",
   parts: "dag, maand, jaar, datum, nummer, nr, dd, jjjj, vervaldatum, geldig tot",
   asking: "uw, je, jouw, de, het, een, van, vul, voer, in, a.u.b, aub",

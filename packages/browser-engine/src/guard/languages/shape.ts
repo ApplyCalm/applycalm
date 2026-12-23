@@ -12,9 +12,11 @@ export interface LanguageWords {
   readonly personal: readonly string[];
   /** Short names of a country's own numbers, which count only in capitals, as "DNI" does. */
   readonly capitals?: string;
-  /** Documents and accounts whose number is private, though the word alone is not. */
+  /** Documents whose number is private, though the word alone is not. */
   readonly documents: string;
-  /** Words for a number, as they stand beside a document. */
+  /** An account and a card, in the forms that stand beside a word for a number. */
+  readonly accounts: string;
+  /** Words for a number, as they stand beside a document or an account. */
   readonly numbers: string;
   /** Words that name one part of an answer, as "day" and "year" do. */
   readonly parts: string;

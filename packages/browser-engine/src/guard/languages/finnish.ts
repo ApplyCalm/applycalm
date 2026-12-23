@@ -13,6 +13,7 @@ export const FINNISH: LanguageWords = {
   ],
   documents:
     "=passi, passin, henkilökort*, henkilöllisyystodistu*, ajokort*, oleskeluluva*, oleskelulupa*, matkustusasiakirja*",
+  accounts: "tili, tilin, tilisi, kortti, kortin, korttisi",
   numbers: "numero*, nro",
   parts: "päivä, kuukausi, vuosi, päivämäärä, numero, nro, pp, kk, vvvv, voimassa",
   asking: "anna, syötä, kirjoita, sinun, oma, ole, hyvä",

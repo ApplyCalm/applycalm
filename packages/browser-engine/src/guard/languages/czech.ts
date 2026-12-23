@@ -12,7 +12,8 @@ export const CZECH: LanguageWords = {
   ],
   documents:
     "=pas, pasu, cestovní pas, občanský průkaz, občanského průkazu, řidičský průkaz, řidičského průkazu, povolení k pobytu, průkaz totožnosti, průkazu totožnosti, doklad totožnosti, dokladu totožnosti, cestovní doklad, cestovního dokladu",
-  numbers: "číslo, čísla, č",
+  accounts: "účet, účtu, karta, karty",
+  numbers: "číslo, čísla, č, čís",
   parts: "den, měsíc, rok, datum, číslo, č, dd, rrrr, platnost do",
   asking: "vaše, váš, zadejte, prosím, vyplňte, uveďte",
   answering: "vyberte, vyberte možnost, vaše odpověď, odpověď, povinné, nepovinné",

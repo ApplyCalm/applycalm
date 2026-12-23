@@ -14,7 +14,8 @@ export const ITALIAN: LanguageWords = {
   capitals: "CIN, SPID, CF",
   documents:
     "passaporto*, carta d'identità, carta di identità, documento d'identità, documento di identità, =patente, patente di guida, permesso di soggiorno, carta di soggiorno, documento di viaggio",
-  numbers: "numero, num, nr",
+  accounts: "conto, carta",
+  numbers: "numero, num, nro, nr",
   parts: "giorno, mese, anno, data, numero, nr, gg, aaaa, data di scadenza, scadenza",
   asking:
     "il, tuo, la, tua, suo, sua, del, della, di, inserisci, inserire, inserisca, indicare, indica, per, favore",

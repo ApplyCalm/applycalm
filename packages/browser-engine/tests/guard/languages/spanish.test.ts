@@ -13,7 +13,7 @@ testLanguage(SPANISH, {
     "tax or social security number: Número de identificación fiscal | Número fiscal | Número de la Seguridad Social",
     "bank account: Cuenta bancaria | Cuenta corriente | Número de cuenta | Datos bancarios | Titular de la cuenta | Nombre del banco | Entidad bancaria | CLABE | CBU | Banco",
     "bank card: Tarjeta de crédito | Tarjeta de débito | Tarjeta bancaria | Número de tarjeta | Número de la tarjeta | Titular de la tarjeta",
-    "passport number: Número de pasaporte | Pasaporte n.º | Núm. de pasaporte | Número < Pasaporte",
+    "passport number: Número de pasaporte | Nro. de pasaporte | Pasaporte n.º | Núm. de pasaporte | Número < Pasaporte",
     "driving licence number: Número del carnet de conducir | Número de carné de conducir | Número del permiso de conducir | Número de licencia de conducir",
     "ID card or residence number: Número de carnet de identidad | Número de permiso de residencia | Número de tarjeta de residencia | Número del documento de viaje",
   ],

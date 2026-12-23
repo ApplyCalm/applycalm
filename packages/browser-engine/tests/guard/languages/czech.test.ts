@@ -11,7 +11,7 @@ testLanguage(CZECH, {
     "tax or social security number: DIČ | Daňové identifikační číslo | Číslo pojištěnce | Číslo sociálního zabezpečení",
     "bank account: Číslo účtu | Bankovní účet | Číslo bankovního účtu | Bankovní spojení | Název banky | Majitel účtu | Kód banky",
     "bank card: Kreditní karta | Číslo kreditní karty | Platební karta | Číslo platební karty | Debetní karta | Platnost debetní karty | Číslo karty | Držitel karty",
-    "passport number: Číslo pasu | Číslo < Cestovní pas | Číslo < Pas",
+    "passport number: Číslo pasu | Čís. pasu | Číslo < Cestovní pas | Číslo < Pas",
     "ID card number: Číslo občanského průkazu | Číslo < Občanský průkaz | Číslo OP | Č. OP | Číslo průkazu totožnosti | Číslo < Průkaz totožnosti | Číslo dokladu totožnosti | Číslo < Doklad totožnosti",
     "driving licence number: Číslo řidičského průkazu | Číslo < Řidičský průkaz | Zadání čísla řidičského průkazu",
     "residence permit number: Číslo povolení k pobytu | Číslo cestovního dokladu | Číslo < Cestovní doklad",

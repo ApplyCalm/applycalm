@@ -32,8 +32,21 @@ const LETTERS: ReadonlyMap<string, string> = new Map([
 const LETTER = new RegExp(`[${[...LETTERS.keys()].join("")}]`, "g");
 // "No" with a raised "o" or a degree sign, as "Nº" and "N.°" are, and the sign that is both.
 const NUMBER_SIGN = /(?<!\p{L})n\.? ?[º°]|№/giu;
+// "No." and "N." as Spanish, French, Italian and Indonesian forms write it, and "#". "No" is also an
+// answer, so it counts only before "of", as the one word before a short name, or as the last word.
+const NUMBER_WORDS = [
+  /^\s*no?\.?(?=\s+(?:de|del|della|dello|di|do|da|du|des|dela)\s)/iu,
+  /^\s*no\.(?!\s*no\s)(?=\s*\p{L}+(?:\s+\p{L}+)?[\s:*]*$)/iu,
+  /(?<=\p{L}\s+)no\.(?=[\s:*]*$)/iu,
+  /(?<![\p{L}\p{N}.]\s*)n\.(?=\s*\p{L}{3})/iu,
+  /#(?=\s*\p{L})|(?<=\p{L}\s+)#(?=[\s:*]*$)/u,
+];
 /** `text` with each such sign as "nr". */
-export const numberSigns = (text: string): string => text.replaceAll(NUMBER_SIGN, " nr ");
+export const numberSigns = (text: string): string =>
+  NUMBER_WORDS.reduce(
+    (read, word) => read.replace(word, " nr "),
+    text.replaceAll(NUMBER_SIGN, " nr "),
+  );
 
 const DIGIT = /(?![0-9])\p{Nd}/gu;
 

@@ -12,6 +12,7 @@ export const MALAY: LanguageWords = {
     "no pasport",
   ],
   documents: "pasport*, lesen memandu, permit pemastautin, pas pekerjaan",
+  accounts: "akaun, kad",
   numbers: "nombor",
   parts: "hari, bulan, tahun, tarikh, nombor, tarikh luput",
   asking: "anda, masukkan, sila, isi",

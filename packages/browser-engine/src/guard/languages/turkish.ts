@@ -13,6 +13,7 @@ export const TURKISH: LanguageWords = {
   ],
   documents:
     "pasaport*, nüfus cüzdan*, kimlik kart*, kimlik belge*, sürücü belge*, ehliyet*, ikamet izni*, oturum izni*, oturma izni*, seyahat belge*",
+  accounts: "hesap, hesab*, kart, kartın*",
   numbers: "numara*, seri no",
   parts: "gün, ay, yıl, tarih, numara, gg, aa, yyyy, geçerlilik tarihi",
   asking: "lütfen, giriniz, girin, yazınız, yazın, sizin, bir",

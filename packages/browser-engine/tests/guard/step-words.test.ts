@@ -67,3 +67,17 @@ void test("a control that takes a file and also sends is told from one that only
   for (const words of ["Lebenslauf hochladen", "Joindre un CV", "履歴書を選択"])
     assert.equal(alsoSends(words), false, words);
 });
+
+void test("a box or a choice that names a sending counts in every script", () => {
+  const names =
+    "Υποβολή αίτησης | Αποστολή | הגש מועמדות | שליחת טופס המועמדות | आवेदन जमा करें | आवेदन भेजें | আবেদন জমা দিন | ارسال درخواست | ارسال فرم درخواست | درخواست جمع کروائیں | ส่งใบสมัคร | 応募する | 応募書類を送信する | 提交申请 | 지원서 제출 | Отправить заявку";
+  for (const name of names.split(" | "))
+    for (const role of ["checkbox", "radio", "switch"])
+      assert.equal(namesSending(name, role), true, `${role} ${name}`);
+});
+
+void test("a sentence that agrees to a sending is still an answer in every script", () => {
+  const names =
+    "Συμφωνώ να μου στείλετε νέα για άλλες θέσεις | אני מסכים לקבל עדכונים על משרות נוספות | मैं अन्य नौकरियों की जानकारी पाने के लिए सहमत हूँ | با دریافت ایمیل درباره شغل های دیگر موافقم | 応募資格を満たしていることを確認しました | 我同意接收其他职位的信息 | 다른 채용 정보를 받는 데 동의합니다 | ฉันยินยอมรับข่าวสารเกี่ยวกับตำแหน่งงานอื่น";
+  for (const name of names.split(" | ")) assert.equal(namesSending(name, "checkbox"), false, name);
+});

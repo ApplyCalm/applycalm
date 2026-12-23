@@ -7,7 +7,7 @@ testLanguage(FRENCH, {
     "year or month of birth: Année de naissance | Mois de naissance",
     "password: Mot de passe | Confirmez votre mot de passe | Mots de passe | Code secret | Code confidentiel | Code d'accès | Question de sécurité | Question secrète",
     "code sent to the person: Code de vérification | Code de confirmation | Code de sécurité | Code à usage unique",
-    "social security number: Numéro de sécurité sociale | N° de sécurité sociale | Numéro d'inscription au répertoire | NIR | Numéro d'assurance sociale | NAS | Numéro AVS | Numéro national | Numéro de registre national | NISS",
+    "social security number: Numéro de sécurité sociale | N° de sécurité sociale | N° Sécu | Numéro SS | N° SS | Numéro d'inscription au répertoire | NIR | Numéro d'assurance sociale | NAS | Numéro AVS | Numéro national | Numéro de registre national | NISS",
     "tax number: Numéro fiscal | Identifiant fiscal | Numéro d'identification fiscale",
     "bank account: RIB | Votre RIB | Rib | Relevé d’identité bancaire | Compte bancaire | Numéro de compte | Coordonnées bancaires | Titulaire du compte | Nom de la banque | Code banque | Code guichet | Banque",
     "bank card: Carte bancaire | Carte de crédit | Carte de débit | Carte bleue | Numéro de carte | Numéro de la carte | Titulaire de la carte | Cryptogramme",

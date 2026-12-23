@@ -11,6 +11,8 @@ export const VIETNAMESE: LanguageWords = {
     "thẻ tín dụng, thẻ ghi nợ, thẻ ngân hàng, =số thẻ, chủ thẻ",
   ],
   documents: "hộ chiếu, giấy phép lái xe, bằng lái xe, thẻ tạm trú, giấy thông hành",
+  capitals: "STK, MST",
+  accounts: "tài khoản, tk",
   numbers: "số",
   parts: "ngày, tháng, năm, số, ngày hết hạn",
   asking: "vui, lòng, nhập, của, bạn, điền, anh, chị",
