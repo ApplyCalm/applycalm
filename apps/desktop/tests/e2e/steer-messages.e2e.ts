@@ -4,7 +4,7 @@
 // message. It keeps pictures in apps/desktop/dist/e2e/steer-messages.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts steer-messages
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -15,13 +15,16 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
+  setPageSize,
   shown,
   startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, send, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { longWords, swapWords } from "./pseudo-words.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -113,10 +116,10 @@ for (const language of ["en", "ar"] as const)
           assert.match((await now.getAttribute("title")) ?? "", /Enter/);
           // With the shortcut's key, the same button queues.
           await now.click({ modifiers: ["ControlOrMeta"] });
-          await marked(page, words.waits, say("feed.unread"));
+          await marked(page, words.waits, say("feed.notSent"));
           await box(page).fill(words.later);
           await box(page).press("ControlOrMeta+Enter");
-          await marked(page, words.later, say("feed.unread"));
+          await marked(page, words.later, say("feed.notSent"));
           await box(page).fill(words.now);
           await shown(now);
           await page.screenshot({ path: join(shots, `${at}-choice.png`) });
@@ -131,10 +134,12 @@ for (const language of ["en", "ar"] as const)
             .getByRole("button", { name: say("feed.steerQueued") })
             .click();
           await marked(page, words.waits, say("feed.steered"));
-          await marked(page, words.later, say("feed.unread"));
+          await marked(page, words.later, say("feed.notSent"));
           await page.screenshot({ path: join(shots, `${at}-read.png`) });
           assert.deepEqual(told(userData), [[], [words.now], [words.waits]]);
           end();
+          // With no turn to send it into, the message waits for the next one.
+          await marked(page, words.later, say("feed.unread"));
           await nextTurn(page, say);
           await siteCard(page, say, FORM);
           assert.deepEqual(told(userData).slice(3), [[words.later]]);
@@ -145,6 +150,47 @@ for (const language of ["en", "ar"] as const)
       },
     );
   }
+
+/** The height of the queued row, then of each of its buttons, and whether any cuts its words off. */
+const rowFacts = (page: Page) =>
+  page.locator("[data-part=queued], [data-part=queued] button").evaluateAll((parts) => ({
+    heights: parts.map((part) => part.getBoundingClientRect().height),
+    cut: parts.some(
+      (part) =>
+        part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1,
+    ),
+  }));
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, the row under a waiting message stays on one line in the narrowest pane, and Send now does with longer words`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const look = { language, appearance: "light" } as const;
+      const { app } = await working(`steer-messages-narrow-${language}`, look);
+      try {
+        const { page } = app;
+        await setPageSize(page, { width: 960, height: 640 });
+        await send(page, say, LINK);
+        await box(page).fill(WORDS[language].waits);
+        await shown(button(page, say("composer.steer")), { timeout: STEP_MS });
+        await box(page).press("ControlOrMeta+Enter");
+        await marked(page, WORDS[language].waits, say("feed.notSent"));
+        assert.deepEqual(await rowFacts(page), { heights: [32, 32, 32, 32], cut: false });
+        await attachmentShot(page, join(shots, `${language}-narrow.png`));
+        const file = new URL(`../../locales/${language}/app.json`, import.meta.url);
+        await swapWords(page, longWords(JSON.parse(readFileSync(file, "utf8"))));
+        const long = await rowFacts(page);
+        assert.deepEqual([long.heights.slice(1), long.cut], [[32, 32, 32], false]);
+        await attachmentShot(page, join(shots, `${language}-narrow-long.png`));
+        const pane = await page.locator("[data-part=agent]").boundingBox();
+        assert.equal(pane?.width, 360);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test(
   "a message sent as the turn ends stays queued, and the next turn is told it once",

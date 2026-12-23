@@ -1,5 +1,5 @@
 // What stands under a message no turn has read yet, as T3 Code's queue has it
-// (QueuedRunsControl.tsx): the mark that says so, Send now, which sends it into the turn at work,
+// (QueuedRunsControl.tsx): the mark that says what it waits for, Send now, which sends it into the turn at work,
 // Edit, which puts its words in the message box, and Remove, which takes it back.
 import { ArrowUp, Pencil, X } from "lucide-react";
 import { type MouseEvent, useState } from "react";
@@ -87,7 +87,9 @@ function WaitingRow({ of, application, steering, filed }: WaitingProps) {
   // The box's draft is read so that the row draws again as the person writes.
   useKept(boxes, editBox(application));
   const blocked = isChanged(application);
-  const mark = steering ? t("feed.steering") : t("feed.unread");
+  const sends = steerQueued !== undefined && !filed;
+  const waits = sends ? t("feed.notSent") : t("feed.unread");
+  const mark = steering ? t("feed.steering") : waits;
   const failed = remove.failed ? t("feed.removeFailed") : steer.failed && t("feed.steerFailed");
   return (
     <>
@@ -96,9 +98,17 @@ function WaitingRow({ of, application, steering, filed }: WaitingProps) {
       </span>
       {steering ? null : (
         <span className="flex">
-          {steerQueued === undefined || filed ? null : (
-            <IconButton icon={ArrowUp} name={t("feed.steerQueued")} onClick={steer.press} />
-          )}
+          {sends ? (
+            <Button
+              size="small"
+              kind="plain"
+              icon={ArrowUp}
+              className="whitespace-nowrap"
+              onClick={steer.press}
+            >
+              {t("feed.steerQueued")}
+            </Button>
+          ) : null}
           <IconButton
             icon={Pencil}
             name={t("feed.editQueued")}
