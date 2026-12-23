@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Tell the agent to leave a list with two levels to the person once it shows its first options again.
 - 2026-12-23 Tell the agent when a pick that opens a second list also made its page send the form.
 - 2026-12-23 Quit in the same page task as Approve CV, and listen before the click on a picture preview, so both tests pass on a slow Mac.
 - 2026-12-23 Draft playbooks for Workday, iCIMS, Taleo and SuccessFactors, written from public guides and checked on made-up copies alone.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
 - 2026-12-23 Ask while a form of the page still waits for the person, though the page gives thanks for another.
-- 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script, know more Arabic buttons and receipts, leave a status the person chose meanwhile and take one form from one press.
