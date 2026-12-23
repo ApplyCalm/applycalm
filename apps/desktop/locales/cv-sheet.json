@@ -1,0 +1,372 @@
+{
+  "de": {
+    "summary": "Profil",
+    "experience": "Berufserfahrung",
+    "education": "Ausbildung",
+    "certifications": "Zertifikate",
+    "otherEntries": "Weitere Erfahrung",
+    "skills": "Kenntnisse",
+    "years": "{{from}} bis {{to}}",
+    "toNow": "{{from}} bis heute"
+  },
+  "fr": {
+    "summary": "Profil",
+    "experience": "Expérience professionnelle",
+    "education": "Formation",
+    "certifications": "Certifications",
+    "otherEntries": "Autres expériences",
+    "skills": "Compétences",
+    "years": "{{from}} à {{to}}",
+    "toNow": "{{from}} à aujourd’hui"
+  },
+  "es": {
+    "summary": "Perfil",
+    "experience": "Experiencia laboral",
+    "education": "Formación",
+    "certifications": "Certificaciones",
+    "otherEntries": "Otra experiencia",
+    "skills": "Habilidades",
+    "years": "{{from}} a {{to}}",
+    "toNow": "{{from}} a la actualidad"
+  },
+  "pt": {
+    "summary": "Resumo",
+    "experience": "Experiência profissional",
+    "education": "Formação acadêmica",
+    "certifications": "Certificações",
+    "otherEntries": "Outras experiências",
+    "skills": "Habilidades",
+    "years": "{{from}} a {{to}}",
+    "toNow": "{{from}} até o momento"
+  },
+  "pt-PT": {
+    "summary": "Resumo",
+    "experience": "Experiência profissional",
+    "education": "Formação académica",
+    "certifications": "Certificações",
+    "otherEntries": "Outras experiências",
+    "skills": "Competências",
+    "years": "{{from}} a {{to}}",
+    "toNow": "{{from}} até ao presente"
+  },
+  "it": {
+    "summary": "Profilo",
+    "experience": "Esperienza professionale",
+    "education": "Istruzione e formazione",
+    "certifications": "Certificazioni",
+    "otherEntries": "Altre esperienze",
+    "skills": "Competenze",
+    "years": "dal {{from}} al {{to}}",
+    "toNow": "dal {{from}} a oggi"
+  },
+  "nl": {
+    "summary": "Profiel",
+    "experience": "Werkervaring",
+    "education": "Opleiding",
+    "certifications": "Certificaten",
+    "otherEntries": "Overige ervaring",
+    "skills": "Vaardigheden",
+    "years": "{{from}} tot {{to}}",
+    "toNow": "{{from}} tot heden"
+  },
+  "sv": {
+    "summary": "Profil",
+    "experience": "Arbetslivserfarenhet",
+    "education": "Utbildning",
+    "certifications": "Certifieringar",
+    "otherEntries": "Övrig erfarenhet",
+    "skills": "Kompetenser",
+    "years": "{{from}} till {{to}}",
+    "toNow": "{{from}} till nu"
+  },
+  "no": {
+    "summary": "Sammendrag",
+    "experience": "Arbeidserfaring",
+    "education": "Utdanning",
+    "certifications": "Sertifiseringer",
+    "otherEntries": "Annen erfaring",
+    "skills": "Ferdigheter",
+    "years": "{{from}} til {{to}}",
+    "toNow": "{{from}} til nå"
+  },
+  "da": {
+    "summary": "Profil",
+    "experience": "Erhvervserfaring",
+    "education": "Uddannelse",
+    "certifications": "Certificeringer",
+    "otherEntries": "Anden erfaring",
+    "skills": "Kompetencer",
+    "years": "{{from}} til {{to}}",
+    "toNow": "{{from}} til nu"
+  },
+  "fi": {
+    "summary": "Profiili",
+    "experience": "Työkokemus",
+    "education": "Koulutus",
+    "certifications": "Sertifikaatit",
+    "otherEntries": "Muu kokemus",
+    "skills": "Osaaminen",
+    "years": "{{from}}–{{to}}",
+    "toNow": "{{from}} alkaen"
+  },
+  "pl": {
+    "summary": "Podsumowanie",
+    "experience": "Doświadczenie zawodowe",
+    "education": "Wykształcenie",
+    "certifications": "Certyfikaty",
+    "otherEntries": "Inne doświadczenie",
+    "skills": "Umiejętności",
+    "years": "od {{from}} do {{to}}",
+    "toNow": "od {{from}} do dziś"
+  },
+  "cs": {
+    "summary": "Profil",
+    "experience": "Pracovní zkušenosti",
+    "education": "Vzdělání",
+    "certifications": "Certifikáty",
+    "otherEntries": "Další zkušenosti",
+    "skills": "Dovednosti",
+    "years": "{{from}} až {{to}}",
+    "toNow": "od {{from}} dosud"
+  },
+  "sk": {
+    "summary": "Profil",
+    "experience": "Pracovné skúsenosti",
+    "education": "Vzdelanie",
+    "certifications": "Certifikáty",
+    "otherEntries": "Ďalšie skúsenosti",
+    "skills": "Zručnosti",
+    "years": "{{from}} až {{to}}",
+    "toNow": "od {{from}} doteraz"
+  },
+  "hu": {
+    "summary": "Összefoglaló",
+    "experience": "Szakmai tapasztalat",
+    "education": "Tanulmányok",
+    "certifications": "Tanúsítványok",
+    "otherEntries": "Egyéb tapasztalat",
+    "skills": "Készségek",
+    "years": "{{from}}–{{to}}",
+    "toNow": "{{from}} óta"
+  },
+  "ro": {
+    "summary": "Profil",
+    "experience": "Experiență profesională",
+    "education": "Educație",
+    "certifications": "Certificări",
+    "otherEntries": "Altă experiență",
+    "skills": "Competențe",
+    "years": "din {{from}} până în {{to}}",
+    "toNow": "din {{from}} până în prezent"
+  },
+  "bg": {
+    "summary": "Профил",
+    "experience": "Професионален опит",
+    "education": "Образование",
+    "certifications": "Сертификати",
+    "otherEntries": "Друг опит",
+    "skills": "Умения",
+    "years": "от {{from}} до {{to}}",
+    "toNow": "от {{from}} досега"
+  },
+  "el": {
+    "summary": "Προφίλ",
+    "experience": "Επαγγελματική εμπειρία",
+    "education": "Εκπαίδευση",
+    "certifications": "Πιστοποιήσεις",
+    "otherEntries": "Άλλη εμπειρία",
+    "skills": "Δεξιότητες",
+    "years": "{{from}} έως {{to}}",
+    "toNow": "{{from}} έως σήμερα"
+  },
+  "tr": {
+    "summary": "Özet",
+    "experience": "İş Deneyimi",
+    "education": "Eğitim",
+    "certifications": "Sertifikalar",
+    "otherEntries": "Diğer Deneyimler",
+    "skills": "Beceriler",
+    "years": "{{from}}–{{to}}",
+    "toNow": "{{from}}–günümüz"
+  },
+  "ru": {
+    "summary": "О себе",
+    "experience": "Опыт работы",
+    "education": "Образование",
+    "certifications": "Сертификаты",
+    "otherEntries": "Другой опыт",
+    "skills": "Навыки",
+    "years": "с {{from}} по {{to}}",
+    "toNow": "с {{from}} по настоящее время"
+  },
+  "uk": {
+    "summary": "Про себе",
+    "experience": "Досвід роботи",
+    "education": "Освіта",
+    "certifications": "Сертифікати",
+    "otherEntries": "Інший досвід",
+    "skills": "Навички",
+    "years": "з {{from}} до {{to}}",
+    "toNow": "з {{from}} дотепер"
+  },
+  "hr": {
+    "summary": "Sažetak",
+    "experience": "Radno iskustvo",
+    "education": "Obrazovanje",
+    "certifications": "Certifikati",
+    "otherEntries": "Ostalo iskustvo",
+    "skills": "Vještine",
+    "years": "od {{from}} do {{to}}",
+    "toNow": "od {{from}} do danas"
+  },
+  "sr": {
+    "summary": "Резиме",
+    "experience": "Радно искуство",
+    "education": "Образовање",
+    "certifications": "Сертификати",
+    "otherEntries": "Остало искуство",
+    "skills": "Вештине",
+    "years": "од {{from}} до {{to}}",
+    "toNow": "од {{from}} до данас"
+  },
+  "sr-Latn": {
+    "summary": "Rezime",
+    "experience": "Radno iskustvo",
+    "education": "Obrazovanje",
+    "certifications": "Sertifikati",
+    "otherEntries": "Ostalo iskustvo",
+    "skills": "Veštine",
+    "years": "od {{from}} do {{to}}",
+    "toNow": "od {{from}} do danas"
+  },
+  "he": {
+    "summary": "תקציר",
+    "experience": "ניסיון תעסוקתי",
+    "education": "השכלה",
+    "certifications": "הסמכות",
+    "otherEntries": "ניסיון נוסף",
+    "skills": "מיומנויות",
+    "years": "{{from}} עד {{to}}",
+    "toNow": "{{from}} עד היום"
+  },
+  "fa": {
+    "summary": "خلاصه",
+    "experience": "سوابق شغلی",
+    "education": "تحصیلات",
+    "certifications": "گواهینامه\u200cها",
+    "otherEntries": "سایر سوابق",
+    "skills": "مهارت\u200cها",
+    "years": "{{from}} تا {{to}}",
+    "toNow": "{{from}} تا کنون"
+  },
+  "ur": {
+    "summary": "خلاصہ",
+    "experience": "پیشہ ورانہ تجربہ",
+    "education": "تعلیم",
+    "certifications": "سرٹیفکیٹس",
+    "otherEntries": "دیگر تجربہ",
+    "skills": "مہارتیں",
+    "years": "{{from}} تا {{to}}",
+    "toNow": "{{from}} تا حال"
+  },
+  "hi": {
+    "summary": "सारांश",
+    "experience": "कार्य अनुभव",
+    "education": "शिक्षा",
+    "certifications": "प्रमाणपत्र",
+    "otherEntries": "अन्य अनुभव",
+    "skills": "कौशल",
+    "years": "{{from}} से {{to}}",
+    "toNow": "{{from}} से अब तक"
+  },
+  "bn": {
+    "summary": "সারসংক্ষেপ",
+    "experience": "কাজের অভিজ্ঞতা",
+    "education": "শিক্ষাগত যোগ্যতা",
+    "certifications": "সার্টিফিকেট",
+    "otherEntries": "অন্যান্য অভিজ্ঞতা",
+    "skills": "দক্ষতা",
+    "years": "{{from}} থেকে {{to}}",
+    "toNow": "{{from}} থেকে বর্তমান"
+  },
+  "id": {
+    "summary": "Ringkasan",
+    "experience": "Pengalaman Kerja",
+    "education": "Pendidikan",
+    "certifications": "Sertifikasi",
+    "otherEntries": "Pengalaman Lain",
+    "skills": "Keahlian",
+    "years": "{{from}} sampai {{to}}",
+    "toNow": "{{from}} sampai sekarang"
+  },
+  "ms": {
+    "summary": "Ringkasan",
+    "experience": "Pengalaman Kerja",
+    "education": "Pendidikan",
+    "certifications": "Pensijilan",
+    "otherEntries": "Pengalaman Lain",
+    "skills": "Kemahiran",
+    "years": "{{from}} hingga {{to}}",
+    "toNow": "{{from}} hingga kini"
+  },
+  "vi": {
+    "summary": "Tóm tắt",
+    "experience": "Kinh nghiệm làm việc",
+    "education": "Học vấn",
+    "certifications": "Chứng chỉ",
+    "otherEntries": "Kinh nghiệm khác",
+    "skills": "Kỹ năng",
+    "years": "{{from}} đến {{to}}",
+    "toNow": "{{from}} đến nay"
+  },
+  "th": {
+    "summary": "ประวัติโดยย่อ",
+    "experience": "ประสบการณ์ทำงาน",
+    "education": "การศึกษา",
+    "certifications": "ใบรับรอง",
+    "otherEntries": "ประสบการณ์อื่น",
+    "skills": "ทักษะ",
+    "years": "{{from}} ถึง {{to}}",
+    "toNow": "{{from}} ถึงปัจจุบัน"
+  },
+  "ja": {
+    "summary": "職務要約",
+    "experience": "職歴",
+    "education": "学歴",
+    "certifications": "資格",
+    "otherEntries": "その他の経験",
+    "skills": "スキル",
+    "years": "{{from}}年から{{to}}年",
+    "toNow": "{{from}}年から現在"
+  },
+  "ko": {
+    "summary": "요약",
+    "experience": "경력",
+    "education": "학력",
+    "certifications": "자격증",
+    "otherEntries": "기타 경험",
+    "skills": "보유 기술",
+    "years": "{{from}}년부터 {{to}}년까지",
+    "toNow": "{{from}}년부터 현재까지"
+  },
+  "zh": {
+    "summary": "个人简介",
+    "experience": "工作经历",
+    "education": "教育背景",
+    "certifications": "证书",
+    "otherEntries": "其他经历",
+    "skills": "技能",
+    "years": "{{from}}年至{{to}}年",
+    "toNow": "{{from}}年至今"
+  },
+  "zh-Hant": {
+    "summary": "個人簡介",
+    "experience": "工作經歷",
+    "education": "學歷",
+    "certifications": "證照",
+    "otherEntries": "其他經歷",
+    "skills": "技能",
+    "years": "{{from}}年至{{to}}年",
+    "toNow": "{{from}}年至今"
+  }
+}

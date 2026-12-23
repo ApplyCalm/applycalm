@@ -1,5 +1,5 @@
 // Approve CV (ARCHITECTURE §7, steps 3 and 4): the chosen CV with the changes kept, as resume.pdf
-// in the application's folder, beside resume.json and an Arabic CV's resume.docx (§12.4). The JSON
+// in the application's folder, beside resume.json and, where a PDF loses letters, resume.docx (§12.4). The JSON
 // keeps the card as approved, so a later edit of My profile leaves that record (Questions 13).
 import type { RunEvent } from "@applycalm/core/run-events";
 import type { FontFile } from "@applycalm/resume-engine/print";

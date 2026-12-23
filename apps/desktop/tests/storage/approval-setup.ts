@@ -17,7 +17,7 @@ export const shared = "Measured distances";
 export const before = "Drew train routes";
 export const hidden = "Confidential railway survey";
 
-async function profile(workspace: Workspace, language: "en" | "ar" | "ar-EG") {
+async function profile(workspace: Workspace, language: string) {
   const common = { org: "Sample Geo", startDate: null, endDate: null, skills: [], useInCvs: true };
   const role = await workspace(
     addEntry({
@@ -62,7 +62,7 @@ async function profile(workspace: Workspace, language: "en" | "ar" | "ar-EG") {
   return { cv, role, exclude };
 }
 
-export async function waiting(language: "en" | "ar" | "ar-EG" = "en") {
+export async function waiting(language = "en") {
   const folder = testFolder("cv-approval");
   const workspace = openWorkspace(folder);
   const { cv, role, exclude } = await profile(workspace, language);

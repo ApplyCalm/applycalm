@@ -1,5 +1,5 @@
 // A CV as a DOCX, which stores the letters themselves in reading order, so every application
-// system reads an Arabic CV as written (spikes/arabic-pdf). It holds the PDF's lines in its order.
+// system reads an Arabic or a Hindi CV as written (spikes/arabic-pdf). It holds the PDF's lines in its order.
 import { DOCX_LOOKS, type DocxLook } from "./docx-looks.ts";
 import {
   BULLET_LIST,
@@ -12,7 +12,7 @@ import {
   SETTINGS,
   stylesXml,
 } from "./docx-parts.ts";
-import { lineDirection } from "./line-direction.ts";
+import { lineDirection, RIGHT_TO_LEFT } from "./line-direction.ts";
 import { directionOf, type PrintableCv, type PrintableEntry } from "./print.ts";
 import { zip } from "./zip.ts";
 
@@ -42,13 +42,12 @@ interface Run {
   readonly grey?: boolean;
 }
 
-// A Latin phrase inside an Arabic line, such as "React Native": Word's w:rtl must not cover it.
+// A Latin phrase inside an Arabic or Hebrew line, such as "React Native": Word's w:rtl must not cover it.
 const LATIN_PHRASE = /[A-Za-z\u00C0-\u024F](?:[\w\u00C0-\u024F .,'&+#/-]*[\w\u00C0-\u024F+#])?/g;
-const ARABIC_LETTER = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
 /** The text cut where it changes script, so each run has one direction. */
 function byScript(text: string): string[] {
-  if (!ARABIC_LETTER.test(text)) return [text];
+  if (!RIGHT_TO_LEFT.test(text)) return [text];
   const parts: string[] = [];
   let from = 0;
   for (const latin of text.matchAll(LATIN_PHRASE)) {
@@ -60,7 +59,7 @@ function byScript(text: string): string[] {
   return parts;
 }
 
-/** The runs of one piece of text, each right to left when its first letter is Arabic. */
+/** The runs of one piece of text, each right to left when its first letter is written so. */
 function runXml(run: Run): string {
   // Three spaces make the PDF's 8 pt gap. The tab after them, to a stop 1 mm on, ends the segment.
   if (run.text === GAP) return '<w:r><w:t xml:space="preserve">   </w:t><w:tab/></w:r>';

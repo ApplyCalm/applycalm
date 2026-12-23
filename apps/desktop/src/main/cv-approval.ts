@@ -27,7 +27,7 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import type { i18n } from "i18next";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
-import { languageOfTag } from "../shared/languages.ts";
+import { needsWordCopy } from "./word-copy.ts";
 import { cvWords, printableCv } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { type CvSource, tailoredCard, tailoredPrint } from "./cv-tailored.ts";
@@ -201,7 +201,7 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const { application, kept, printed, card } = approval;
-    const docx = languageOfTag(printed.language) === "ar" ? cvDocx(printed) : undefined;
+    const docx = needsWordCopy(printed.language) ? cvDocx(printed) : undefined;
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.
     const files = approvalFiles(folder);
