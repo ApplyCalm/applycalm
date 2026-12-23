@@ -9,6 +9,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     motion: "system",
     timeFormat: "language",
     sendKey: "enter",
+    announcements: "status",
     askBeforeArchive: true,
     askBeforeForget: true,
   });

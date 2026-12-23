@@ -75,6 +75,13 @@
       "enter": "Enter",
       "forLines": "{{keys}} for several lines"
     },
+    "announcements": {
+      "label": "Read out by itself",
+      "description": "What your screen reader says about the open application while you do something else.",
+      "status": "When it needs you or ends",
+      "messages": "Also the agent's messages",
+      "everything": "Also each step"
+    },
     "askBefore": {
       "archive": "Before archiving an application",
       "archiveNote": "Archiving stops a run. You can reopen the application from its record.",
@@ -449,6 +456,7 @@
       "title": "General",
       "section": "Language and appearance",
       "messages": "Messages",
+      "screenReader": "Screen reader",
       "asks": "Ask first",
       "asksNote": "ApplyCalm always asks before your details go to a new site, before an entry leaves your profile, before an application is deleted and before you sign out."
     },
@@ -1179,6 +1187,13 @@
     "trouble": "The browser did not answer",
     "notOpened": "This page did not open",
     "noMoreBoxes": "Stop all further messages from this site"
+  },
+  "announce": {
+    "working": "The agent is working",
+    "done": "The agent is done",
+    "question": "Question waiting: {{question}}",
+    "stopped": "The agent stopped",
+    "why": "The agent stopped. The activity says why"
   },
   "waiting": {
     "site": "Site to confirm",

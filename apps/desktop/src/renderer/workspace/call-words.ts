@@ -2,7 +2,8 @@
 // to do, and what came of it. Each key is written out, so the message check can find it (rule 23).
 import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { TFunction } from "i18next";
-import type { CallRow } from "../preview/model.ts";
+import type { CallRow, RunRow } from "../preview/model.ts";
+import { stepWords } from "./words.ts";
 
 const didWords = (t: TFunction): Record<CallDid, string> => ({
   readPage: t("feed.did.readPage"),
@@ -86,7 +87,7 @@ const cameWords = (t: TFunction): Record<Exclude<CallCame, "done">, string> => (
 });
 
 /** What a call's row says: what the agent did, with the field it filled, or why it did not. */
-export function callWords(t: TFunction, { did, came, detail }: CallRow) {
+function callWords(t: TFunction, { did, came, detail }: CallRow) {
   if (came === "done") return { label: didWords(t)[did], detail };
   const reason = cameWords(t)[came];
   // The act itself happened before the page tried to send its form, so its field has a line too.
@@ -97,3 +98,7 @@ export function callWords(t: TFunction, { did, came, detail }: CallRow) {
     };
   return { label: triedWords(t)[did], detail: reason };
 }
+
+/** What a row of a run says, in the simple view and the detailed one. */
+export const rowWords = (t: TFunction, row: RunRow) =>
+  "did" in row ? callWords(t, row) : { label: stepWords(t, row.step), detail: row.detail };
