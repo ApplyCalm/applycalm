@@ -7,7 +7,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { searchWords } from "@applycalm/core/message-reads";
-import { queuedMessages, takeSearchWords, toldMessages } from "@applycalm/core/messages";
+import { queuedMessages, takeSearchWords, toldMessages, whole } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
@@ -133,7 +133,10 @@ const keeps = (application: number, made: "pack" | "emailDraft") =>
     runs.some((run) => run.events.some((event) => event.kind === made)),
   );
 
-/** Notes on the last run why a due turn never started or left it undone, unless a note on it does. */
+/**
+ * Notes on the last run why a due turn never started or left it undone, unless a note on it does.
+ * It reads and writes the whole feed, so run it in a transaction, or a form held meanwhile is lost.
+ */
 const noteIncomplete = (application: number, reason: "stopped" | "otherApplication") =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
@@ -144,12 +147,14 @@ const noteIncomplete = (application: number, reason: "stopped" | "otherApplicati
 
 // The employer form has Hand back, and a missing CV its own note. Every other turn needs Try again.
 export const noteNotStarted = (application: number, otherJob: boolean) =>
-  Effect.gen(function* () {
-    const due = yield* dueTurn(application);
-    yield* markAsked(application, "needs_you");
-    if (due !== "none" && due !== "fill" && due !== "noCv")
-      yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
-  });
+  whole(
+    Effect.gen(function* () {
+      const due = yield* dueTurn(application);
+      yield* markAsked(application, "needs_you");
+      if (due !== "none" && due !== "fill" && due !== "noCv")
+        yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
+    }),
+  );
 
 /** Notes comments of the person's on the CV changes that no turn took up, so Try again shows. */
 export const noteUnanswered = (application: number, otherJob: boolean) =>

@@ -8,16 +8,18 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { handOff } from "@applycalm/core/fill";
+import { noteHeld } from "@applycalm/core/held-forms";
 import { clearWords } from "@applycalm/core/message-clear";
 import { keepMessage, startFromWords } from "@applycalm/core/messages";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
-import { Schema } from "effect";
+import { Clock, Effect, Scheduler, Schema } from "effect";
 import {
   confirmedTurns,
   goOn,
   jobTurnOf,
   type NextTurns,
+  noteNotStarted,
   searchThenJob,
   turnThenFit,
 } from "../../src/main/job-next.ts";
@@ -65,6 +67,65 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
 });
 
 // ApplyCalm cannot tell the address, so a run that goes on by itself asks again.
+/** The clock of the app, which tells `dated` each time a date is asked of it. */
+const telling = (clock: Clock.Clock, dated: () => void): Clock.Clock => ({
+  currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
+  currentTimeMillis: Effect.suspend(() => {
+    dated();
+    return clock.currentTimeMillis;
+  }),
+  currentTimeNanosUnsafe: () => clock.currentTimeNanosUnsafe(),
+  currentTimeNanos: clock.currentTimeNanos,
+  monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
+  monotonicTimeNanos: clock.monotonicTimeNanos,
+  sleep: (duration) => clock.sleep(duration),
+});
+
+/**
+ * Notes a turn of `application` as not started while a form is held, `steps` steps after the note
+ * was dated, as each gives way to the other at every step. Answers whether the note was over by then.
+ */
+const heldDuringNote = (application: number, steps: number) => {
+  const note = { dated: false, over: false };
+  const noting = Effect.gen(function* () {
+    const clock = telling(yield* Clock.Clock, () => {
+      note.dated = true;
+    });
+    yield* Effect.provideService(noteNotStarted(application, false), Clock.Clock, clock);
+    note.over = true;
+  });
+  const holding = Effect.gen(function* () {
+    while (!note.dated) yield* Effect.yieldNow;
+    for (let step = 0; step < steps; step += 1) yield* Effect.yieldNow;
+    const { over } = note;
+    yield* noteHeld(application, { form: "4f0c", site: "apply.workable.example" });
+    return over;
+  });
+  return Effect.all([holding, noting], { concurrency: "unbounded" }).pipe(
+    Effect.map(([over]) => over),
+    Effect.provideService(Scheduler.MaxOpsBeforeYield, 1),
+  );
+};
+
+void test("a form held while a turn is noted as not started keeps its own note", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const job = { company: null, roleTitle: "Staff Engineer", location: null };
+    const sourceUrl = "https://orchard-lane.example/jobs/1";
+    for (let steps = 0, over = false; !over; steps += 1) {
+      const added = addApplication({ ...job, sourceUrl, status: "in_progress" });
+      const application = await workspace(added);
+      await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+      over = await workspace(heldDuringNote(application, steps));
+      const kinds = (await workspace(runsOf(application))).at(-1)?.events.map(({ kind }) => kind);
+      assert.deepEqual(kinds?.toSorted(), ["ended", "held"], `held after ${String(steps)} steps`);
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 void test("a yes for one run goes to the first turn alone", async () => {
   const once = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
   const heard: unknown[] = [];
