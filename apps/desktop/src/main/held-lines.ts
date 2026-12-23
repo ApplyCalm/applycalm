@@ -225,11 +225,15 @@ interface Press {
 /** An end or replacement can settle the form before the correction gets its turn. */
 async function correctRelease(sending: Sending, press: Press) {
   const { application, form, pressed } = press;
-  const { notes, letGo, owners } = sending;
+  const { notes, letGo, owners, sent } = sending;
   const record = { kind: "backTaken", ...press } as const;
   const dependsOnForm = (item: NoteTarget) =>
     item.application === application && (item.form === form || item.replaced === form);
-  const undo = () => takeBackLetGo(application, form, pressed);
+  // A press in the page may have sent the form meanwhile, so its note stays.
+  const undo = () => (sent.has(form) ? Effect.void : takeBackLetGo(application, form, pressed));
+  const settled = () => {
+    if (!sent.has(form)) letGo.delete(form);
+  };
   try {
     await notes.writes.inTurn(async () => {
       if (owners.has(form) || [...notes.pending].some(dependsOnForm))
@@ -241,12 +245,11 @@ async function correctRelease(sending: Sending, press: Press) {
     const closeHeld = {
       attempted: false,
       write: () => noteHeldEnded(application, { form, sent: false }),
-      held: () => owners.has(form),
+      held: () => owners.has(form) && !sent.has(form),
       saved: () => owners.delete(form),
     };
-    const correction = keepNote(notes, { application, form, record, closeHeld }, undo, () =>
-      letGo.delete(form),
-    );
+    const target = { application, form, record, closeHeld };
+    const correction = keepNote(notes, target, undo, settled);
     // The caller reports this error. The retry must not repeat the notice.
     correction.reported.add(String(error));
     // The correction already had its turn. Keep it ahead of its dependants and later writes.
@@ -259,7 +262,7 @@ async function correctRelease(sending: Sending, press: Press) {
     journal(notes);
     throw error;
   }
-  letGo.delete(form);
+  settled();
 }
 
 /**
