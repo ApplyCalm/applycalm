@@ -8,11 +8,11 @@ import { agentPressed, type PressedForm, type PressKind, pressSettled } from "./
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import { loadHeld } from "./held.ts";
 import { PersonsTab } from "./owner.ts";
-import { answersIn, formOf } from "./pressed-form.ts";
+import { answersIn, type FormAnswers, formOf } from "./pressed-form.ts";
 import { asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded } from "./step.ts";
-import { wholeOnce } from "./whole-form.ts";
+import { wholeForm } from "./whole-form.ts";
 
 // A request reaches the hold a moment after the press, and the agent's next act ends the hold.
 const HEARD_MS = 250;
@@ -27,6 +27,8 @@ export interface HeldOn {
   readonly form: PressedForm | null;
   /** What the page's fields held, when the step gives it a file (agent-press.ts). */
   readonly file?: PressKind["file"];
+  /** Whether `file` is what the form the agent types in holds, and no file was given. */
+  readonly typed?: boolean;
 }
 
 /** Starts the hold on `page` before the page is read for it, then reads the form of `field`. */
@@ -36,10 +38,10 @@ export async function holdOn(page: WebContents, field: ElementHandle): Promise<H
 }
 
 /**
- * Starts the hold on `page` as `holdOn` does, for a file that `field` gets or for the last answer
- * its form requires: only what carries the form then waits.
+ * Starts the hold on `page` as `holdOn` does, for a file that `field` gets: only what carries the
+ * form then waits.
  */
-export async function holdOnForm(page: WebContents, field: ElementHandle): Promise<HeldOn> {
+export async function holdOnFile(page: WebContents, field: ElementHandle): Promise<HeldOn> {
   agentPressed(page, Date.now(), { answers: true, form: null, file: null }, reachedFrom(page));
   const file = await answersIn(field);
   return { page, form: file && { names: file.names }, file };
@@ -50,10 +52,10 @@ export async function holdOnForm(page: WebContents, field: ElementHandle): Promi
  * again, as it ends on a page that was quiet for long, such as one that keeps an option covered.
  */
 export async function heldStep<A>(
-  { page, form, file }: HeldOn,
+  { page, form, file, typed = false }: HeldOn,
   step: () => Promise<A>,
 ): Promise<A> {
-  const kind = file === undefined ? { picks: true, form } : { form, file };
+  const kind = file === undefined ? { picks: true, form } : { form, file, typed };
   agentPressed(page, Date.now(), { answers: true, ...kind }, reachedFrom(page));
   // Playwright waits for the load a step led to, whose form takes the draft its page sent with it.
   return pressEnded(page, step(), (from) => loadHeld(page, from));
@@ -114,16 +116,89 @@ export async function heldChange<A>(
   }
 }
 
+// The field the agent typed in last on each page. Its page may hear of the answer only once the
+// focus leaves the field, which a later act does.
+const typedLast = new WeakMap<WebContents, ElementHandle>();
+
+/** Keeps `field` as the one typed in last on `page`, beyond the act that types in it. */
+async function keepTyped(page: WebContents, field: ElementHandle): Promise<void> {
+  const before = typedLast.get(page);
+  const kept = (await field.evaluateHandle((node) => node)).asElement();
+  if (kept !== null) typedLast.set(page, kept);
+  await before?.dispose();
+}
+
+// A field answers no read once its document is gone, which then hears of no answer either.
+const isGone = (): undefined => undefined;
+
 /**
- * Runs `change`, the agent's typing in `field`. A page may send its form by itself once it has all
- * it requires, so the form then waits as after a file. Until then the page may save as it likes.
+ * What the form typed in last on `page` holds, once it has all it requires (whole-form.ts), when an
+ * act on `next` can take the focus from its field.
+ */
+async function wholeLast(
+  page: WebContents,
+  next?: ElementHandle,
+): Promise<FormAnswers | null | undefined> {
+  const field = typedLast.get(page);
+  if (field === undefined) return undefined;
+  const same = await field.evaluate((node, other) => node === other, next ?? null).catch(isGone);
+  return same === true ? undefined : wholeForm(field, null).catch(isGone);
+}
+
+/** The hold of a form with all it requires, whose `file` was read. */
+const wholeOn = (page: WebContents, file: FormAnswers | null): HeldOn => ({
+  page,
+  form: file && { names: file.names },
+  file,
+  typed: true,
+});
+
+/** What two forms hold together, or null when one of them was not read. */
+const both = (one: FormAnswers | null, other: FormAnswers | null): FormAnswers | null =>
+  one &&
+  other && {
+    names: [...new Set([...one.names, ...other.names])],
+    values: [...one.values, ...other.values],
+  };
+
+/**
+ * Runs `change`, the agent's typing of `text` in `field`. A page may send its form by itself once
+ * it has all it requires, so a request that carries the form then waits. Until then the page may
+ * save as it likes.
  */
 export async function typedChange<A>(
   field: ElementHandle,
+  text: string,
   working: Working & { readonly page: WebContents },
   change: () => Promise<A>,
 ): Promise<A> {
-  if (await wholeOnce(field)) return heldChange(field, working, change, holdOnForm);
+  const { page } = working;
+  const [left, own] = [await wholeLast(page, field), await wholeForm(field, text)];
+  await keepTyped(page, field);
+  const file = left === undefined ? own : own === undefined ? left : both(left, own);
+  if (file !== undefined)
+    return heldChange(field, working, change, async () => wholeOn(page, file));
   working.stillAtWork();
-  return asAgent(working.page, change);
+  return asAgent(page, change);
+}
+
+/**
+ * Runs `act`, which may take the focus from the field the agent typed in last, while what carries
+ * the form of that field waits once the form has all it requires.
+ */
+export async function leftChange<A>(
+  working: Working & { readonly page: WebContents },
+  act: () => Promise<A>,
+): Promise<A> {
+  const { page } = working;
+  const file = await wholeLast(page);
+  working.stillAtWork();
+  if (file === undefined) return act();
+  const { form } = wholeOn(page, file);
+  agentPressed(page, Date.now(), { answers: true, form, file, typed: true }, reachedFrom(page));
+  try {
+    return await act();
+  } finally {
+    await stepHeard(page, working);
+  }
 }

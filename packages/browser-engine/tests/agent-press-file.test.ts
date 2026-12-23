@@ -6,6 +6,7 @@ import {
   agentPressed,
   answerOver,
   MOST_MS,
+  noteSaved,
   personActs,
   personLetsGo,
   pressedPages,
@@ -120,6 +121,21 @@ void test("a visit report that names the person goes nowhere, and holds nothing 
   assert.equal(weighNobodys(report, 20), "drop");
   assert.equal(stands(page), false);
   assert.equal(weighSent(page, saying('{"file":"cv.pdf"}'), 30), "pass");
+});
+
+void test("a page whose worker saves each answer goes on, and one that sends elsewhere waits", () => {
+  const page = {};
+  const save = { url: `${SITE}/api/draft` };
+  noteSaved(page, sent(save), 0);
+  agentPressed(page, 100, { answers: true, form: { names: ANSWERS.names }, file: ANSWERS });
+  assert.equal(weighNobodys(saying(FORM, save), 110), "pass");
+  assert.equal(weighNobodys(saying(FORM), 120), "hold");
+  personActs(page);
+  // A step's button may send the whole form to the address that saved each answer.
+  const stepped = {};
+  noteSaved(stepped, sent(save), 0);
+  agentPressed(stepped, 100);
+  assert.equal(weighNobodys(sent(save), 110), "hold");
 });
 
 void test("a worker takes the file of a page on, and its form waits", () => {

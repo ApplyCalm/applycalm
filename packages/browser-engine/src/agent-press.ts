@@ -48,6 +48,11 @@ export interface PressKind {
    * page may send the file on, so only a request that carries its form waits.
    */
   readonly file?: FormAnswers | null;
+  /**
+   * `file` is what the one form the agent types in holds, and the page got no file. What another
+   * page its scripts reach sends then waits only when it carries that form.
+   */
+  readonly typed?: boolean;
 }
 
 interface Press extends PressKind {
@@ -378,10 +383,19 @@ function waitFor(id: number, at: number, on: Iterable<Press>): void {
 function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
   const again = owed.get(page)?.has(sent.url) === true;
   if (again && (sends(sent) || NAVIGATIONS.has(sent.type))) return "hold";
+  noteSaved(page, sent, at);
+  return "pass";
+}
+
+/**
+ * `page` or its own worker sent `sent`, which is a save of the page when no press led to it. What
+ * passed after the agent typed carries none of the form then held, so it may be a save too.
+ */
+export function noteSaved(page: object, sent: Sent, at: number): void {
+  if (pressOn(page, at) && countOf.get(page)?.press.typed !== true) return;
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
   const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
   if (sends(sent) && own) saves.set(page, noted(sent.url, saves.get(page)));
-  return "pass";
 }
 
 /** Whether `sent` goes on with what the person let go at the start of `press`. */
@@ -400,11 +414,13 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   if (count === undefined) return opens ? "pass" : weighOwn(page, sent, at);
   const { press } = count;
   // Only the page of the file itself was read, and none of the others its scripts reach.
-  const file = press.file !== undefined && press.page !== page ? null : press.file;
+  const unread = press.file !== undefined && press.page !== page && press.typed !== true;
+  const file = unread ? null : press.file;
   if (sends(sent) && reports(sent)) return "drop";
   const saving = press.answers === true && savedBefore(page, sent.url);
   const goes = opens || saving || goesOnWith(press, sent, at);
   if (goes || !waits(sent, count, file)) {
+    if (!goes) noteSaved(page, sent, at);
     waitFor(sent.id, at, [press]);
     return "pass";
   }
@@ -429,7 +445,10 @@ export function weighNobodys(
     return count === undefined ? [] : [{ page, count }];
   });
   if (sends(sent) && on.length > 0 && reports(sent)) return "drop";
-  const held = counting.filter(({ count }) => waits(sent, count, count.press.file));
+  const held = counting.filter(({ page, count }) => {
+    const saving = count.press.answers === true && savedBefore(page, sent.url);
+    return !saving && waits(sent, count, count.press.file);
+  });
   if (sends(sent) && again && held.length === 0) return "hold";
   if (!sends(sent) || held.length === 0) {
     waitFor(sent.id, at, new Set(counting.map(({ count }) => count.press)));
