@@ -32,6 +32,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
 - 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
 - 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
+- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
 - 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
 - 2026-12-23 Start the app again without the job's link after a restore.
 - 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
@@ -61,4 +62,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
-- 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
