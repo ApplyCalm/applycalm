@@ -1,11 +1,28 @@
 // Who has the keyboard while a page is on show: the app takes its own shortcuts from the page, and
-// gives the page the keys when the person asks for it.
-import type { BrowserWindow, Input, WebContents } from "electron";
+// gives the page the keys when the person asks for it. It takes the mouse while they point.
+import type { BrowserWindow, Input, MouseInputEvent, Rectangle, WebContents } from "electron";
 import { agentPresses, personTakes } from "./presses.ts";
 
 export interface KeyOptions {
   /** Whether the app takes this press of the person's, so the page never sees it. */
   readonly takesKey?: (press: Input) => boolean;
+  /**
+   * Whether the app takes this move or press of the person's mouse in `page`, so the page never
+   * sees it, as while they point at a field. A wheel is not among them and scrolls the page.
+   */
+  readonly takesMouse?: (page: WebContents, mouse: Mouse) => boolean;
+}
+
+/** What the person's mouse does in a page, and where in the page's view. */
+export interface Mouse extends Pick<MouseInputEvent, "type"> {
+  readonly at: { readonly x: number; readonly y: number };
+}
+
+/** What shows a page: the window, and where in it the page's view is. */
+interface Shows {
+  readonly window: BrowserWindow;
+  readonly bounds: Rectangle | undefined;
+  readonly options: KeyOptions;
 }
 
 export interface KeyTab {
@@ -23,6 +40,18 @@ export function keepKeys(page: WebContents, takes: KeyOptions["takesKey"]): void
     // The page never sees it, so it counts for no form the page sends. It names no watch, so
     // the tab stays whose it is.
     personTakes(page, press, press);
+  });
+}
+
+/** Keeps from `page` what the person's mouse does that the app takes. It then counts for nothing. */
+export function keepMouse(page: WebContents, shows: Shows): void {
+  page.on("before-mouse-event", (event, { type, globalX = 0, globalY = 0 }) => {
+    if (agentPresses(page) || shows.window.isDestroyed()) return;
+    // A frame of another site gives its own x and y, so the place comes from the screen's.
+    const { x, y } = shows.window.getContentBounds();
+    const view = shows.bounds ?? { x: 0, y: 0 };
+    const at = { x: globalX - x - view.x, y: globalY - y - view.y };
+    if (shows.options.takesMouse?.(page, { type, at }) === true) event.preventDefault();
   });
 }
 

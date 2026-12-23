@@ -38,6 +38,7 @@ type HostRun =
   | "send-keys"
   | "settles"
   | "find"
+  | "point"
   | "labelled"
   | "labelled-cases"
   | "covered"
@@ -142,6 +143,9 @@ export const settlesInHost = (folder: string, address: string) =>
 
 /** Runs tab-host.ts's searches of the page at `address` while the agent has the tab. */
 export const findInHost = (folder: string, address: string) => runHost(folder, address, "find");
+
+/** Runs tab-host.ts's pointing at the fields of the page at `address`, by mouse and by keys. */
+export const pointInHost = (folder: string, address: string) => runHost(folder, address, "point");
 
 /** Runs tab-host.ts's answers on a form that hides its choices and file fields, on `address`. */
 export const labelledInHost = (folder: string, address: string) =>

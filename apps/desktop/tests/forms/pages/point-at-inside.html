@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- The frame of point-at.html, which another site serves. It notes each input it hears. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Start</title>
+    <script>
+      window.heard = [];
+      const inputs =
+        "mousemove mouseover mousedown mouseup click pointermove pointerdown pointerup focusin input change keydown contextmenu submit";
+      for (const type of inputs.split(" "))
+        addEventListener(type, () => window.heard.push(type), true);
+    </script>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 10px;
+        color: #222;
+        background: #fff;
+      }
+      label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        height: 38px;
+        padding: 6px 10px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <label for="start">When can you start?</label>
+    <input id="start" name="start" />
+  </body>
+</html>

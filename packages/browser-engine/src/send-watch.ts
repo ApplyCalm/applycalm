@@ -116,9 +116,9 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     const sending = sendings.get(page);
     if (sending !== undefined) void endAs(sending, "goesOn");
   };
-  page.on("before-mouse-event", (_event, { type, clickCount = 1 }) => {
-    // The second press of a double click is the first one's.
-    if (type !== "mouseDown" || clickCount > 1) return;
+  page.on("before-mouse-event", ({ defaultPrevented }, { type, clickCount = 1 }) => {
+    // The second press of a double click is the first one's. One the app takes is none.
+    if (defaultPrevented || type !== "mouseDown" || clickCount > 1) return;
     goesOn();
     if (!agentActing()) lookBefore(page, "pointer");
   });

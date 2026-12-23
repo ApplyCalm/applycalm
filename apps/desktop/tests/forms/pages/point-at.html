@@ -1,0 +1,143 @@
+<!doctype html>
+<!-- A made-up form a person points at: a plain field, a drawn list, drawn choices, a field only they
+  fill, a frame of another site and a button that would send it. It notes each input it hears. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Bakery</title>
+    <script>
+      window.heard = [];
+      const inputs =
+        "mousemove mouseover mousedown mouseup click pointermove pointerdown pointerup focusin input change keydown contextmenu submit";
+      for (const type of inputs.split(" "))
+        addEventListener(type, () => window.heard.push(type), true);
+    </script>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 24px;
+        max-width: 420px;
+        color: #222;
+        background: #fff;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      .field {
+        margin: 0 0 18px;
+      }
+      .field > label,
+      legend {
+        display: block;
+        padding: 0;
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      .box,
+      .control {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 38px;
+        padding: 6px 10px;
+        border: 1px solid #888;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .control {
+        display: flex;
+        align-items: center;
+      }
+      .control span {
+        flex: 1;
+      }
+      .control input {
+        width: 2px;
+        border: 0;
+        padding: 0;
+        outline: none;
+      }
+      .control button {
+        border: 0;
+        background: none;
+      }
+      .control svg {
+        display: block;
+      }
+      fieldset {
+        border: 0;
+        margin: 0 0 18px;
+        padding: 0;
+      }
+      .choice {
+        display: inline-block;
+        margin-right: 8px;
+        padding: 6px 18px;
+        border: 1px solid #888;
+        border-radius: 18px;
+      }
+      .choice input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      iframe {
+        width: 100%;
+        height: 96px;
+        border: 3px solid #ddd;
+        margin-bottom: 18px;
+      }
+      .send {
+        padding: 8px 18px;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Orchard Bakery: head baker</h1>
+    <form action="/applications" method="post">
+      <div class="field" id="city-field">
+        <label for="city">City you live in</label>
+        <input class="box" id="city" name="city" value="Lisbon" />
+      </div>
+      <div class="field">
+        <label id="country-label" for="country">Country</label>
+        <div class="control" id="country-control">
+          <span>Portugal</span>
+          <input
+            id="country"
+            role="combobox"
+            aria-expanded="false"
+            aria-labelledby="country-label"
+          />
+          <button type="button" aria-label="Toggle list" id="arrow">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 6l5 5 5-5" fill="none" stroke="#444" stroke-width="2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <fieldset>
+        <legend id="legend">May you work in Portugal?</legend>
+        <label class="choice" id="yes"
+          ><input type="radio" name="work" value="yes" checked />Yes</label
+        >
+        <label class="choice" id="no"><input type="radio" name="work" value="no" />No</label>
+      </fieldset>
+      <div class="field">
+        <label for="birth">Date of birth</label>
+        <input class="box" id="birth" name="birth" value="4 May 1990" />
+      </div>
+      <iframe id="board" title="Start"></iframe>
+      <button class="send" id="send">Submit application</button>
+    </form>
+    <script>
+      // The same server by its other name is another site.
+      const inside = new URL("/point-at-inside", location.href);
+      inside.hostname = "localhost";
+      document.getElementById("board").src = inside.href;
+    </script>
+  </body>
+</html>
