@@ -6,6 +6,7 @@ import type { Bounds, Look, PageAsk, PageFindEvent, TabState } from "./browser.t
 import type { KeyPress } from "./chords.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
+import type { SheetInput } from "./cv-sheet.ts";
 import type { CvEditInput, CvRow, CvTemplateInput, CvToEdit } from "./cvs.ts";
 import type { ErrorsSeen } from "./errors.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
@@ -334,8 +335,8 @@ export interface ApplyCalmBridge {
   readonly chooseCvTemplate: (input: CvTemplateInput) => Promise<void>;
   /** Removes the CV with this id. An application that uses it keeps it (core's remove-cv.ts). */
   readonly removeCv: (id: string) => Promise<void>;
-  /** A picture of the CV's printed page, drawn from the print template, as a data address. */
-  readonly cvSheet: (cv: PrintableCv) => Promise<string>;
+  /** A picture of the CV's printed page at a scale, from the print template, as a data address. */
+  readonly cvSheet: (input: SheetInput) => Promise<string>;
   /** Every application, the one changed last first. */
   readonly listApplications: () => Promise<readonly ListedApplication[]>;
   /** Application ids matching `query` across fields, messages, job.md, and answers.json. */

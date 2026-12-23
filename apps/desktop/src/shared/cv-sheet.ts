@@ -52,6 +52,17 @@ export const PrintableCvSchema = Schema.Struct({
   ).check(Schema.isMaxLength(10)),
 });
 
+/**
+ * How many of the picture's pixels stand for one of the page's: the preview's, and two smaller for
+ * a template's card. Chromium draws each line at least a pixel thick at every one of them.
+ */
+const SheetScaleSchema = Schema.Literals([2, 1, 0.5]);
+export type SheetScale = typeof SheetScaleSchema.Type;
+
+/** What the page sends to have a CV drawn. */
+export const SheetInputSchema = Schema.Struct({ cv: PrintableCvSchema, scale: SheetScaleSchema });
+export type SheetInput = typeof SheetInputSchema.Type;
+
 /** A PNG picture of the printed page, as a data address the page's policy lets an image load. */
 const SheetPictureSchema = Schema.String.check(
   Schema.isPattern(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/),

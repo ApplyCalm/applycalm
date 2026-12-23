@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { inflateSync } from "node:zlib";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { freshFolder, LIMIT, type RunningApp, startApp, watchFront } from "./app.ts";
+import type { SheetScale } from "../../src/shared/cv-sheet.ts";
 import { PRINT_CVS } from "./print-cvs.ts";
 
 const neverInFront = watchFront();
@@ -77,8 +78,12 @@ function inkBetween(picture: Picture, from: number, to: number): boolean {
   return false;
 }
 
-const sheetOf = async (app: RunningApp, cv: PrintableCv): Promise<Picture> =>
-  pictureOf(await app.page.evaluate((sent) => window.applycalm.cvSheet(sent), cv));
+const sheetOf = async (
+  app: RunningApp,
+  cv: PrintableCv,
+  scale: SheetScale = SCALE,
+): Promise<Picture> =>
+  pictureOf(await app.page.evaluate((sent) => window.applycalm.cvSheet(sent), { cv, scale }));
 
 void test(
   "a CV's sheet is a picture of its printed page, as wide as A4 and as long as the CV",
@@ -150,6 +155,35 @@ void test("a long CV's sheet holds all of it, down to its last line", LIMIT, asy
     // The last line, the skills, sits just above the bottom margin of 16 mm, 60 CSS pixels.
     const bottom = sheet.height - 60 * SCALE;
     assert.ok(inkOnRows(sheet, bottom - 40 * SCALE, bottom), "no ink above the bottom margin");
+  } finally {
+    await app.close();
+  }
+});
+
+/** How many lines cross the page from margin to margin, each at least `least` opaque throughout. */
+function linesAcross(picture: Picture, margin: number, least: number): number {
+  const columns = Array.from({ length: picture.width - 2 * margin }, (_, at) => margin + at);
+  const rows = Array.from({ length: picture.height }, (_, y) =>
+    columns.every((x) => picture.alpha(x, y) >= least),
+  );
+  return rows.filter((line, y) => line && rows[y - 1] !== true).length;
+}
+
+void test("a sheet keeps its thinnest lines at every scale it is drawn at", LIMIT, async () => {
+  const app = await startApp(freshFolder("cv-sheet-scales"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const cv: PrintableCv = { ...PRINT_CVS.english, template: "compact" };
+    const scales: readonly SheetScale[] = [2, 1, 0.5];
+    for (const scale of scales) {
+      const sheet = await sheetOf(app, cv, scale);
+      assert.equal(sheet.width, A4.width * scale);
+      // Compact's side margin is 14 mm, 53 CSS pixels. Every heading has a line under it.
+      const lines = linesAcross(sheet, Math.ceil(54 * scale), 250);
+      assert.equal(lines, cv.sections.length + 1, `lines at scale ${scale}`);
+    }
   } finally {
     await app.close();
   }

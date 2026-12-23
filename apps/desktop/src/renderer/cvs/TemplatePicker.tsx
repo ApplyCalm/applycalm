@@ -1,7 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CV_TEMPLATES, type CvTemplate } from "@applycalm/resume-engine/templates";
@@ -12,6 +12,21 @@ import { useCorner } from "./use-picture.ts";
 /** Parts a card's name from its note where the two are read as one text. */
 const SPACE = " ";
 
+/** The width of the element it watches in the screen's own pixels, which its density changes too. */
+function useScreenWidth(): readonly [number | undefined, (of: HTMLElement | null) => () => void] {
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  const watch = useCallback((of: HTMLElement | null) => {
+    const sizes = new ResizeObserver(([entry]) => {
+      const inline = entry?.contentBoxSize[0]?.inlineSize ?? 0;
+      if (inline > 0) setWidth(Math.round(inline * devicePixelRatio));
+    });
+    // This box also changes when the window moves to a screen of another density.
+    if (of !== null) sizes.observe(of, { box: "device-pixel-content-box" });
+    return () => sizes.disconnect();
+  }, []);
+  return [width, watch];
+}
+
 /**
  * The top corner of the CV's first page, on the same paper as its sheet. Half the page's width
  * fills the card, so its lines show. Its card names the template.
@@ -19,21 +34,20 @@ const SPACE = " ";
 function Head({ printable }: { readonly printable: PrintableCv }) {
   const { t } = useTranslation();
   const [decoded, setDecoded] = useState<PrintableCv | undefined>(undefined);
-  const drawn = useCorner(printable);
+  const [width, watch] = useScreenWidth();
+  const drawn = useCorner(printable, width);
   const shown = drawn?.of === printable ? drawn : undefined;
   const busy = shown === undefined || ("picture" in shown && decoded !== printable);
   return (
     <span
+      ref={watch}
       data-paper=""
       aria-busy={busy}
       className="block aspect-square overflow-hidden rounded-chip bg-paper shadow-sheet"
     >
       {shown === undefined ? null : "picture" in shown ? (
         <img
-          srcSet={shown.picture}
-          // The browser takes the size nearest the card's own only for a lazy image.
-          sizes="auto"
-          loading="lazy"
+          src={shown.picture}
           alt=""
           onLoad={() => setDecoded(printable)}
           className="block size-full"

@@ -140,7 +140,7 @@ const bridge: ApplyCalmBridge = {
   saveCv: (input) => done(CHANNELS.saveCv, input),
   chooseCvTemplate: (input) => done(CHANNELS.chooseCvTemplate, input),
   removeCv: (id) => done(CHANNELS.removeCv, id),
-  cvSheet: async (cv) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, cv)),
+  cvSheet: async (input) => parseSheetPicture(await ipcRenderer.invoke(CHANNELS.cvSheet, input)),
   listApplications: async () =>
     parseListedApplications(await ipcRenderer.invoke(CHANNELS.listApplications)),
   searchApplications: async (query) =>

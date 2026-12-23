@@ -8,12 +8,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { inflateSync } from "node:zlib";
-import type { Locator, Page } from "playwright-core";
+import type { CDPSession, Locator, Page } from "playwright-core";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import {
   fakeHarnessFile,
+  freshFolder,
   LIMIT,
   setPageSize,
   shown,
@@ -249,71 +250,82 @@ const SCREENS = [
   [960, 640, 1],
 ] as const;
 
-/** How many lines run off the end side of the card's picture, as the screen shows it. */
-async function linesOn(page: Page, card: Locator): Promise<number> {
+/**
+ * How many lines run off the end side of the card's picture, as the screen shows it. `screen` is the
+ * session that set the screen's size: a picture taken through another has this Mac's own scale.
+ */
+async function linesOn(page: Page, card: Locator, screen: CDPSession): Promise<number> {
   const box = await card.locator("[data-paper]").boundingBox();
   assert.ok(box !== null);
-  const session = await page.context().newCDPSession(page);
-  try {
-    const { data } = await session.send("Page.captureScreenshot", { format: "png" });
-    return await page.evaluate(
-      async ({ png, column, from, to }) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${png}`;
-        await image.decode();
-        const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
-        if (pen === null) throw new Error("The page has no canvas");
-        pen.drawImage(image, 0, 0);
-        // The picture has the window's own scale, whatever scale the page is shown at.
-        const scale = image.width / window.innerWidth;
-        const height = Math.floor((to - from) * scale);
-        const { data: bytes } = pen.getImageData(column * scale, from * scale, 1, height);
-        const light = Array.from({ length: height }, (_, at) => bytes[at * 4] ?? 0);
-        // The paper is 255. The faintest line, Compact's grey, must still be seen on it.
-        const ink = light.map((red) => red < 245);
-        return ink.filter((dark, at) => dark && ink[at - 1] !== true).length;
-      },
-      {
-        png: data,
-        column: box.x + box.width - 4,
-        from: box.y + 4,
-        to: box.y + box.height - 4,
-      },
-    );
-  } finally {
-    await session.detach();
-  }
+  const { data } = await screen.send("Page.captureScreenshot", { format: "png" });
+  const read = await page.evaluate(
+    async ({ png, column, from, to }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+      if (pen === null) throw new Error("The page has no canvas");
+      pen.drawImage(image, 0, 0);
+      const scale = image.width / window.innerWidth;
+      const height = Math.floor((to - from) * scale);
+      const { data: bytes } = pen.getImageData(column * scale, from * scale, 1, height);
+      const light = Array.from({ length: height }, (_, at) => bytes[at * 4] ?? 0);
+      // The paper is 255. The faintest line, Compact's grey, must still be seen on it.
+      const ink = light.map((red) => red < 245);
+      const lines = ink.filter((dark, at) => dark && ink[at - 1] !== true).length;
+      return { lines, scale, asked: window.devicePixelRatio };
+    },
+    {
+      png: data,
+      column: box.x + box.width - 4,
+      from: box.y + 4,
+      to: box.y + box.height - 4,
+    },
+  );
+  assert.equal(read.scale, read.asked, "The picture is not of the screen the test asked for");
+  return read.lines;
 }
 
-void test(
-  "every card shows the lines its template prints, on a dense screen and an ordinary one",
-  LIMIT,
-  async () => {
-    const app = await appWith("cv-template-lines", "en", [importTurn("en")]);
-    const say = messagesOf("en");
-    try {
-      const { page } = app;
-      await importCvs(page);
-      const session = await page.context().newCDPSession(page);
-      for (const [width, height, deviceScaleFactor] of SCREENS) {
-        const size = { width, height, deviceScaleFactor, mobile: false };
-        await session.send("Emulation.setDeviceMetricsOverride", size);
-        // A page opened on the screen, so no picture was taken for another.
-        await page.reload();
-        await page.goto("applycalm://app/index.html#cv/2");
-        await marked(page, say, "cvs.classic");
-        for (const name of TEMPLATES) {
-          await cardOf(page, say, name).scrollIntoViewIfNeeded();
-          await shown(cardOf(page, say, name).locator(DRAWN), { timeout: STEP_MS });
-          const where = `${name} at ${width} on a ${deviceScaleFactor}x screen`;
-          // The CV has two headings, Experience and Skills.
-          assert.equal(await linesOn(page, cardOf(page, say, name)), 2, where);
+// Chromium shrinks a picture one way on a graphics card and another way without one.
+for (const [withoutGpu, drawn] of [
+  [false, "with"],
+  [true, "without"],
+] as const) {
+  void test(
+    `every card shows the lines its template prints, on a dense screen and an ordinary one, ${drawn} a graphics card`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`cv-template-lines-${drawn}`);
+      writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns: [importTurn("en")] })}\n`);
+      const app = await startApp(folder, { language: "en", appearance: "light" }, { withoutGpu });
+      const say = messagesOf("en");
+      try {
+        const { page } = app;
+        await importCvs(page);
+        const session = await page.context().newCDPSession(page);
+        const seen: Record<string, number> = {};
+        for (const [width, height, deviceScaleFactor] of SCREENS) {
+          const size = { width, height, deviceScaleFactor, mobile: false };
+          await session.send("Emulation.setDeviceMetricsOverride", size);
+          // A page opened on the screen, so no picture was taken for another.
+          await page.reload();
+          await page.goto("applycalm://app/index.html#cv/2");
+          await marked(page, say, "cvs.classic");
+          for (const name of TEMPLATES) {
+            await cardOf(page, say, name).scrollIntoViewIfNeeded();
+            await shown(cardOf(page, say, name).locator(DRAWN), { timeout: STEP_MS });
+            const where = `${name} at ${width} on a ${deviceScaleFactor}x screen`;
+            seen[where] = await linesOn(page, cardOf(page, say, name), session);
+          }
         }
+        // The CV has two headings, Experience and Skills.
+        const missing = Object.entries(seen).filter(([, lines]) => lines !== 2);
+        assert.deepEqual(missing, [], "These cards do not show two lines");
+      } finally {
+        await app.close();
       }
-    } finally {
-      await app.close();
-    }
-  },
-);
+    },
+  );
+}
 
 void test("the app never came to the front while the tests ran", neverInFront);

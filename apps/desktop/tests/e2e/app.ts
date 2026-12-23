@@ -23,7 +23,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
-import { resolverRules, type StartOptions } from "./start-options.ts";
+import { type StartOptions, switchesOf } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -442,14 +442,14 @@ export async function startApp(
   options: Cues & StartOptions = {},
   shaderCache: "default" | "off" = "off",
 ): Promise<RunningApp> {
-  const { preserveTabScheme = false, siteHere, main, ...cues } = options;
+  const { preserveTabScheme = false, siteHere, withoutGpu, main, ...cues } = options;
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
   const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
-  const sites = siteHere === undefined ? [] : [resolverRules(siteHere)];
+  const switches = switchesOf(siteHere, withoutGpu);
   const from = main === undefined ? [] : [main];
-  const child = spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...sites], {
+  const child = spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...switches], {
     stdio: ["ignore", "ignore", "pipe"],
     env: backgroundEnv(userData, cues),
   });

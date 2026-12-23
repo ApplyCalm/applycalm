@@ -1,16 +1,15 @@
-import { BrowserWindow, session, type Session } from "electron";
+import { BrowserWindow, session, type Session, type WebPreferences } from "electron";
 import { Schema } from "effect";
 import { cvHtml, type FontFile, type PrintableCv } from "@applycalm/resume-engine/print";
 import { marginsOf } from "@applycalm/resume-engine/print-looks";
+import type { SheetScale } from "../shared/cv-sheet.ts";
 
 // No "persist:" prefix, so the print session keeps nothing on disk.
 const PRINT_SESSION = "cv-print";
 
-// An A4 page is 210 mm by 297 mm, which is 794 by 1123 CSS pixels. The sheet's picture is drawn
-// at twice that, so its text stays sharp on a dense screen.
+// An A4 page is 210 mm by 297 mm, which is 794 by 1123 CSS pixels.
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
-const SHEET_SCALE = 2;
 
 const parseLayout = Schema.decodeUnknownSync(
   Schema.Struct({ cssContentSize: Schema.Struct({ height: Schema.Number }) }),
@@ -36,12 +35,17 @@ function closed(window: BrowserWindow): Promise<void> {
 }
 
 /** A hidden window with no script, in the print session, showing the CV's page and its fonts. */
-async function cvWindow(cv: PrintableCv, fonts: readonly FontFile[]): Promise<BrowserWindow> {
+async function cvWindow(
+  cv: PrintableCv,
+  fonts: readonly FontFile[],
+  drawing: Pick<WebPreferences, "offscreen"> = {},
+): Promise<BrowserWindow> {
   const window = new BrowserWindow({
     show: false,
     width: A4_WIDTH,
     useContentSize: true,
     webPreferences: {
+      ...drawing,
       javascript: false,
       sandbox: true,
       session: printSession(),
@@ -73,12 +77,18 @@ export async function printCv(cv: PrintableCv, fonts: readonly FontFile[]): Prom
 }
 
 /**
- * A PNG picture of the CV's whole page, as a data address, drawn in the same hidden window. Its
- * ground is clear, so the sheet's paper colour shows behind the text. The page runs no script, so
- * DevTools measures it and takes the picture.
+ * A PNG picture of the CV's whole page at `scale`, as a data address, drawn in the same hidden
+ * window. Its ground is clear, so the sheet's paper colour shows behind the text. The page runs no
+ * script, so DevTools measures it and takes the picture.
  */
-export async function sheetPicture(cv: PrintableCv, fonts: readonly FontFile[]): Promise<string> {
-  const window = await cvWindow(cv, fonts);
+export async function sheetPicture(
+  cv: PrintableCv,
+  fonts: readonly FontFile[],
+  scale: SheetScale,
+): Promise<string> {
+  // Chromium rounds a line to whole pixels of its window's own density, whatever density DevTools
+  // sets after. An offscreen window has the picture's, so no line comes out paler than its colour.
+  const window = await cvWindow(cv, fonts, { offscreen: { deviceScaleFactor: scale } });
   try {
     // On screen the page has no @page margins, so the picture takes the print margins as padding.
     await window.webContents.insertCSS(`body { padding: ${marginsOf(cv.template)}; }`);
@@ -88,13 +98,12 @@ export async function sheetPicture(cv: PrintableCv, fonts: readonly FontFile[]):
       await devtools.sendCommand("Emulation.setDefaultBackgroundColorOverride", {
         color: { r: 0, g: 0, b: 0, a: 0 },
       });
-      // The screen's own pixel ratio would scale the picture again, so every screen draws it alike.
       // A clip beyond the window shifts a right-to-left page, so the window takes the CV's height.
       const viewport = (height: number) =>
         devtools.sendCommand("Emulation.setDeviceMetricsOverride", {
           width: A4_WIDTH,
           height,
-          deviceScaleFactor: SHEET_SCALE,
+          deviceScaleFactor: scale,
           mobile: false,
         });
       await viewport(A4_HEIGHT);
