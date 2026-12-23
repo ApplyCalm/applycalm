@@ -22,6 +22,8 @@ export interface NoticeOptions {
   /** Tells the page that `application` came back from its snooze or from Settled. */
   readonly woke: (application: number) => void;
   readonly failed: (error: unknown) => void;
+  /** Runs `then` a moment later. */
+  readonly later: (then: () => Promise<void>) => void;
 }
 
 /** What a banner says: about which application, what it waits on, and whether it makes a sound. */
@@ -40,8 +42,27 @@ export interface Notices {
   readonly changed: (application: number) => Promise<void>;
 }
 
+type Check = (application: number, stopped: (error: unknown) => void) => Promise<void>;
+
+/**
+ * Runs `check`, and a failed one once more in a moment. The person learns of a failure only when it
+ * lasts: what failed with it, as their press, says so itself.
+ */
+function twice({ later, failed }: NoticeOptions, check: Check): Notices["changed"] {
+  const again = new Set<number>();
+  return (application) =>
+    check(application, () => {
+      if (again.has(application)) return;
+      again.add(application);
+      later(() => {
+        again.delete(application);
+        return check(application, failed);
+      });
+    });
+}
+
 export function notices(options: NoticeOptions): Notices {
-  const { workspace, failed } = options;
+  const { workspace } = options;
   const told = new Map<number, Set<string>>();
   const banners = new Map<number, Banner>();
   // Reads are answered in the order of the changes, so an older one never tells of a card answered since.
@@ -50,12 +71,8 @@ export function notices(options: NoticeOptions): Notices {
     banners.get(application)?.close();
     banners.delete(application);
   };
-  const isNew = (application: number, key: string): boolean => {
-    const keys = told.get(application) ?? new Set<string>();
-    if (keys.has(key)) return false;
-    told.set(application, keys.add(key));
-    return true;
-  };
+  const count = (application: number, key: string) =>
+    told.set(application, (told.get(application) ?? new Set<string>()).add(key));
   const tell = async (application: number, kind: Attention["kind"]) => {
     const mode = options.mode();
     const sound = mode === "sound" || mode === "both";
@@ -79,21 +96,24 @@ export function notices(options: NoticeOptions): Notices {
       close(application);
       return;
     }
-    if (!isNew(application, waits.key)) return;
+    if (told.get(application)?.has(waits.key) === true) return;
     // What it waited on before it was put aside never wakes it, as T3 Code's sidebar has it.
     if (await workspace(wake(application))) options.woke(application);
     await tell(application, waits.kind);
+    // Counted last, so a check that failed on the way tells of it the next time.
+    count(application, waits.key);
+  };
+  const check: Check = (application, stopped) => {
+    last = last.then(() => look(application)).catch(stopped);
+    return last;
   };
   return {
     prime: async (applications) => {
       for (const application of applications) {
         const waits = await workspace(attentionOf(application));
-        if (waits !== undefined) isNew(application, waits.key);
+        if (waits !== undefined) count(application, waits.key);
       }
     },
-    changed: (application) => {
-      last = last.then(() => look(application)).catch(failed);
-      return last;
-    },
+    changed: twice(options, check),
   };
 }

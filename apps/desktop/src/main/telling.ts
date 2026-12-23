@@ -10,6 +10,9 @@ import { type Banner, type NoticeOptions, notices, type Told } from "./notices.t
 import { noticeWords } from "./notice-words.ts";
 import type { Workspace } from "./workspace.ts";
 
+// How long after a failed check for a notification it runs once more.
+const AGAIN_MS = 5000;
+
 /** Draws a notification with these words, and calls `press` when the person presses it. */
 export type DrawBanner = (
   notice: { readonly title: string; readonly body: string; readonly application: number },
@@ -81,6 +84,8 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     },
     woke: (application) => send(CHANNELS.jobChanged, application),
     failed: options.failed,
+    // By then the app may have closed, with the workspace.
+    later: (then) => setTimeout(() => void (window.isDestroyed() || then()), AGAIN_MS),
   });
   return {
     changed: (application) => {

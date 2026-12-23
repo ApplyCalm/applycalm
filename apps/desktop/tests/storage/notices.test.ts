@@ -49,10 +49,22 @@ function deskOf(workspace: Workspace) {
     opened: [] as number[],
     woken: [] as number[],
     failures: [] as unknown[],
+    /** How many reads of the workspace go well before the next `broken` ones fail. */
+    fine: 0,
+    broken: 0,
+    waiting: [] as (() => Promise<void>)[],
   };
   const presses = new Map<number, () => void>();
   const kept = notices({
-    workspace,
+    workspace: async (effect) => {
+      if (state.broken === 0) return workspace(effect);
+      if (state.fine > 0) {
+        state.fine -= 1;
+        return workspace(effect);
+      }
+      state.broken -= 1;
+      throw new Error("The workspace is busy");
+    },
     mode: () => state.mode,
     inFront: () => state.inFront,
     banner: (told, press) => {
@@ -66,8 +78,11 @@ function deskOf(workspace: Workspace) {
     open: (application) => state.opened.push(application),
     woke: (application) => state.woken.push(application),
     failed: (error) => state.failures.push(error),
+    later: (then) => state.waiting.push(then),
   });
-  return { state, kept, workspace, press: (id: number) => presses.get(id)?.() };
+  /** The moment a failed check waits has passed. */
+  const again = () => Promise.all(state.waiting.splice(0).map((then) => then()));
+  return { state, kept, workspace, again, press: (id: number) => presses.get(id)?.() };
 }
 
 /** An application whose site card waits on the person. */
@@ -114,6 +129,36 @@ void test("what waited as the app started is not told of, and what fails later i
       at.state.told.map(({ kind }) => kind),
       ["failed"],
     );
+  }));
+
+// The reads of one check: what waits, whether it wakes the application, and its name.
+for (const before of [0, 1, 2])
+  void test(`a check that fails after ${String(before)} reads tells of the card a moment later`, () =>
+    desk(`again-${String(before)}`, async (at) => {
+      const { application } = await asksSite(at, "one");
+      Object.assign(at.state, { fine: before, broken: 1 });
+      await at.kept.changed(application);
+      assert.deepEqual([at.state.told, at.state.failures], [[], []]);
+      await at.again();
+      assert.deepEqual(
+        at.state.told.map(({ kind }) => kind),
+        ["site"],
+      );
+      assert.deepEqual(at.state.failures, []);
+    }));
+
+void test("checks that keep failing are reported once, and the next change is looked at", () =>
+  desk("broken", async (at) => {
+    const { application } = await asksSite(at, "one");
+    at.state.broken = 3;
+    await at.kept.changed(application);
+    await at.kept.changed(application);
+    assert.deepEqual(at.state.failures, []);
+    await at.again();
+    assert.equal(at.state.failures.length, 1);
+    await at.kept.changed(application);
+    assert.equal(at.state.told.length, 1);
+    assert.deepEqual([at.state.failures.length, at.state.waiting.length], [1, 0]);
   }));
 
 const REST = {
