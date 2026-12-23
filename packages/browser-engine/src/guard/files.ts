@@ -1,8 +1,9 @@
 // The words of a button or a link that takes a file of this computer, and of the file field it may
 // open, in English and Arabic, by which a read finds what stands for a file field its page hides
 // (labelled.ts). They allow nothing: the guard judges the hidden field itself, and refuses one drawn
-// as a button that also sends (ARCHITECTURE §4.4).
+// as a button that also sends, in every language that has a table too (ARCHITECTURE §4.4).
 import { leadsIn } from "./sends.ts";
+import { sendsAsWell } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 // Words that ask for a file by themselves.
@@ -64,7 +65,11 @@ const PARTS = /[;؛/|]/;
 export const alsoSends = (words: string): boolean =>
   words
     .split(PARTS)
-    .some((part) => saidIn(part).some((word, at, each) => isOne(word, SENDS) && isDone(each, at)));
+    .some(
+      (part) =>
+        sendsAsWell(part) ||
+        saidIn(part).some((word, at, each) => isOne(word, SENDS) && isDone(each, at)),
+    );
 
 /** Whether a control that says `words` takes a file of this computer, and does nothing else. */
 export function takesFile(words: string): boolean {

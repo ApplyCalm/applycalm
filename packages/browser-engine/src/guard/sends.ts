@@ -1,7 +1,9 @@
-// The names of buttons that send an application or move it on, in English and Arabic. A page may
-// say of any button that it is on or off, and a script's request shows as no form, so a button
-// with such a name never counts as an answer (ARCHITECTURE §4.4).
+// The names of buttons that send an application or move it on, in English and Arabic here, and in
+// every language that has a table in step-words.ts. A page may say of any button that it is on or
+// off, and a script's request shows as no form, so a button with such a name never counts as an
+// answer (ARCHITECTURE §4.4).
 
+import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
 const SENDS = setOf("submit apply send ارسال ارسل تقديم قدم تقدم");
@@ -39,6 +41,7 @@ const stops = (word: string | undefined) => word === undefined || isOne(word, AF
  * switch or a radio button may agree to sending in a sentence, so only its first words count.
  */
 export function namesSending(name: string, role: string): boolean {
+  if (sendsOrMoves(name, role)) return true;
   const words = wordsOf(name).filter((word) => !isOne(word, WHOSE));
   const after = (at: number) => words[at + 1];
   const from = words.findIndex((word) => !isOne(word, BEFORE));
