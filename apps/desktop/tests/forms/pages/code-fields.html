@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- A made-up page that asks for the code sent by email before an application goes on. It draws the
+     code as one field, as boxes that move on once they hold a digit, and as boxes that move on when
+     a key comes up. Its search looks when a key comes up. All data is invented. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Check your email - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Check your email</h1>
+      <p>We sent a code of four digits to mira@example.com.</p>
+      <label for="whole">Code</label>
+      <input id="whole" inputmode="numeric" autocomplete="one-time-code" maxlength="4" />
+      <fieldset id="by-input">
+        <legend>Code, one digit in each box</legend>
+      </fieldset>
+      <fieldset id="by-key">
+        <legend>Code, for a keyboard</legend>
+      </fieldset>
+      <label for="branch">Branch</label>
+      <input id="branch" role="combobox" aria-controls="branch-list" aria-expanded="false" />
+      <div id="branch-list" role="listbox" hidden></div>
+      <button id="help" type="button">Send another code</button>
+    </main>
+    <script>
+      const boxesIn = (id, on, moves) => {
+        const boxes = [1, 2, 3, 4].map((place) => {
+          const box = document.createElement("input");
+          box.maxLength = 1;
+          box.setAttribute("aria-label", `Digit ${place}`);
+          return box;
+        });
+        for (const [at, box] of boxes.entries())
+          box.addEventListener(on, (event) => moves(event, box) && boxes[at + 1]?.focus());
+        document.getElementById(id).append(...boxes);
+      };
+      boxesIn("by-input", "input", (_event, box) => box.value !== "");
+      boxesIn("by-key", "keyup", ({ key }) => /^\d$/.test(key));
+
+      const branch = document.getElementById("branch");
+      const list = document.getElementById("branch-list");
+      branch.addEventListener("keyup", () => {
+        const typed = branch.value.trim().toLowerCase();
+        const found = ["Harbour", "Hill"].filter((one) => one.toLowerCase().includes(typed));
+        list.replaceChildren(
+          ...found.map((words) => {
+            const option = document.createElement("div");
+            option.setAttribute("role", "option");
+            option.textContent = words;
+            option.addEventListener("click", () => {
+              branch.value = words;
+              list.hidden = true;
+            });
+            return option;
+          }),
+        );
+        list.hidden = found.length === 0;
+      });
+    </script>
+  </body>
+</html>

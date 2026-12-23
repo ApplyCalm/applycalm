@@ -71,6 +71,16 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
       if (run === "labelled-cases")
         return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
+      if (run === "phone-input")
+        return (await import("./tab-phone-input.ts")).phoneInputOfTab({ page, result });
+      if (run === "phone-text")
+        return (await import("./tab-phone-text.ts")).phoneTextOfTab({ page, result });
+      if (run === "phone-sends")
+        return (await import("./tab-phone-sends.ts")).phoneSendsOfTab({ page, result });
+      if (run === "phone-pictures")
+        return (await import("./tab-phone-pictures.ts")).phonePicturesOfTab({ page, result });
+      if (run === "phone-share")
+        return (await import("./tab-phone-pictures.ts")).phoneShareOfTab({ page, result });
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
       if (run === "file-sends")
