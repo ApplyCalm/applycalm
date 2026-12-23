@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { addApplication, type NewApplication } from "../src/applications.ts";
 import { handOff } from "../src/fill.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
@@ -222,6 +223,23 @@ void test("a run of a backup to be restored waits for Continue, and one cut off 
     assert.deepEqual(await goingOn(folder), []);
     await atTime(folder, LATER, startRun(application, "codex"));
     assert.deepEqual(await goingOn(folder, LATER + MINUTE), [{ application, link: LINK }]);
+  }));
+
+void test("a run of a backup written with other spaces waits for Continue too", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication({ ...WORDS, sourceUrl: LINK }));
+    await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, LATER, endWorkingRuns);
+    await inStore(
+      folder,
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE agent_runs SET events_json = replace(events_json, '":"', '" : "')`,
+      ),
+    );
+    await inStore(folder, waitForContinue);
+    assert.deepEqual(await goingOn(folder), []);
+    assert.equal(cutOff((await inStore(folder, runsOf(application))).at(-1)), "person");
   }));
 
 void test("at start, a run the app left at work ends as cut off, and a run that ended stays", () =>

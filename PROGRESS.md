@@ -25,6 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
+- 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
 - 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
 - 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.
 - 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
@@ -54,4 +55,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Hold what a page sends when a tick lands in another field's label, and refuse a drawn box unless the box its click reaches has the same name.
 - 2026-12-23 Tick a box or a radio button in any label again, and refuse a drawn box that holds another.
 - 2026-12-23 Stop the agent in a held tab the person moves or sends from, and count a move made right after an answer.
-- 2026-12-23 Take a press during the agent's wait as the person's, and stop only a page the agent opened.
