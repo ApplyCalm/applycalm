@@ -3,7 +3,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
-import { cliEnv, CliFailure, type CliModel, type CliSetup, instructions } from "./provider.ts";
+import {
+  cliEnv,
+  CliFailure,
+  type CliModel,
+  type CliPick,
+  type CliSetup,
+  instructions,
+  takesEffort,
+} from "./provider.ts";
 import type { HarnessTurn } from "../harness.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "grok", step });
@@ -43,7 +51,7 @@ function envOf(setup: CliSetup, home: string, cwd: string) {
 
 const quoted = (value: string) => JSON.stringify(value);
 
-async function commandOf(setup: CliSetup, turn: HarnessTurn, model: string): Promise<CliCommand> {
+async function commandOf(setup: CliSetup, turn: HarnessTurn, pick: CliPick): Promise<CliCommand> {
   const home = join(turn.cwd, "home");
   await mkdir(home, { mode: 0o700 });
   await mkdir(join(turn.cwd, ".grok"), { mode: 0o700 });
@@ -76,7 +84,8 @@ async function commandOf(setup: CliSetup, turn: HarnessTurn, model: string): Pro
       "--output-format",
       "stream-json",
       "--model",
-      model,
+      pick.model,
+      ...(pick.effort === undefined ? [] : ["--reasoning-effort", pick.effort]),
       ...locks,
     ],
     cwd: turn.cwd,
@@ -141,8 +150,64 @@ export function grokReader(line: string): readonly Heard[] {
   return words.trim() === "" ? [] : [{ kind: "said", words }];
 }
 
+const hello = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      result: Schema.Struct({
+        _meta: Schema.Struct({
+          modelState: Schema.Struct({
+            availableModels: Schema.Array(
+              Schema.Struct({
+                modelId: Schema.String,
+                _meta: Schema.Struct({
+                  supportsReasoningEffort: Schema.Boolean,
+                  reasoningEfforts: Schema.optionalKey(
+                    Schema.Array(Schema.Struct({ value: Schema.String })),
+                  ),
+                }),
+              }),
+            ),
+          }),
+        }),
+      }),
+    }),
+  ),
+);
+
+/**
+ * The levels of each model, which Grok names as it greets a client of its agent, and only there. No
+ * session starts. A version that greets in another way names none.
+ */
+const grokLevels = (setup: CliSetup, cwd: string) =>
+  readTool("grok", {
+    program: setup.program,
+    args: ["agent", "stdio"],
+    cwd,
+    env: envOf(setup, cwd, cwd),
+    input:
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: 1, clientCapabilities: {} },
+      }) + "\n",
+  }).pipe(
+    Effect.map((lines) => {
+      const greeting = lines.flatMap((line) => Option.toArray(hello(line)))[0];
+      if (!greeting) return new Map<string, readonly string[]>();
+      const { _meta: meta } = greeting.result;
+      return new Map(
+        meta.modelState.availableModels.map((model) => {
+          const { _meta: of } = model;
+          const values = (of.reasoningEfforts ?? []).map(({ value }) => value);
+          return [model.modelId, of.supportsReasoningEffort ? values : []];
+        }),
+      );
+    }),
+  );
+
 /** The models `grok models` lists, which also says when nobody is signed in. */
-export const grokModels = (setup: CliSetup, cwd: string) =>
+const listedModels = (setup: CliSetup, cwd: string) =>
   readTool("grok", {
     program: setup.program,
     args: ["models"],
@@ -160,12 +225,24 @@ export const grokModels = (setup: CliSetup, cwd: string) =>
     }),
   );
 
-export const runGrok = (setup: CliSetup, turn: HarnessTurn, model: string) =>
+export const grokModels = (setup: CliSetup, cwd: string) =>
+  Effect.gen(function* () {
+    const models = yield* listedModels(setup, cwd);
+    const levels = yield* grokLevels(setup, cwd);
+    return models.map((model): CliModel => {
+      const reasoningEfforts = levels.get(model.id);
+      return { ...model, ...(reasoningEfforts ? { reasoningEfforts } : {}) };
+    });
+  });
+
+export const runGrok = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
   Effect.gen(function* () {
     if (turn.pictures?.length) return yield* Effect.fail(fail("pictures"));
-    yield* grokModels(setup, turn.cwd);
+    if (pick.effort === undefined) yield* listedModels(setup, turn.cwd);
+    else if (!takesEffort(yield* grokModels(setup, turn.cwd), pick))
+      return yield* Effect.fail(fail("effort"));
     const command = yield* Effect.tryPromise({
-      try: () => commandOf(setup, turn, model),
+      try: () => commandOf(setup, turn, pick),
       catch: () => fail("config"),
     });
     return yield* runLines("grok", command, turn, grokReader);

@@ -5,7 +5,7 @@ import { Effect, Option, Schema } from "effect";
 import { type AcpCommand, type AcpFailure, acpModels, runAcp } from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
 import { readTool } from "./lines.ts";
-import { cliEnv, CliFailure, type CliSetup, instructions } from "./provider.ts";
+import { cliEnv, CliFailure, type CliPick, type CliSetup, instructions } from "./provider.ts";
 
 type AcpProvider = "antigravity" | "kiro";
 
@@ -114,6 +114,7 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     // The tools' schemas go in the prompt, as the agent may not read the folder they are saved in.
     session: sessionOf(turn, turn && { antigravity: { forceAllToolsEager: true } }),
     allows: antigravityAllows(results),
+    levels: "thought_level",
     steers: steersFrom,
   } satisfies AcpCommand;
 }
@@ -152,6 +153,7 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     // The v3 engine refuses `--agent` and takes the session's first agent here.
     session: sessionOf(turn, { kiro: { modeId: AGENT } }),
     allows: kiroAllows,
+    levels: "effortLevel",
     steers: () => "kiro",
   } satisfies AcpCommand;
 }
@@ -209,7 +211,7 @@ export const runAcpCli = (
   provider: AcpProvider,
   setup: CliSetup,
   turn: HarnessTurn,
-  model: string,
+  { model, effort }: CliPick,
 ) =>
   Effect.gen(function* () {
     yield* signedIn(provider, setup, turn.cwd);
@@ -219,7 +221,7 @@ export const runAcpCli = (
       ["model", model] as const,
     ];
     const shown = provider === "kiro" ? withoutNotes(turn) : turn;
-    const end = yield* runAcp({ ...command, select }, shown, model);
+    const end = yield* runAcp({ ...command, select, effort }, shown, model);
     if (end !== "completed")
       return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));
     return end;

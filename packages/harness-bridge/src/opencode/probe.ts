@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { Effect } from "effect";
 import { acpModels, AcpFailure } from "../acp/client.ts";
-import { windowsPolicy, openCodeEnvironment, type OpenCodeLaunch } from "./lockdown.ts";
+import {
+  OPENCODE_LEVELS,
+  openCodeEnvironment,
+  type OpenCodeLaunch,
+  windowsPolicy,
+} from "./lockdown.ts";
 import { directProviders, eligibleModels, keylessSearch, type ModelSource } from "./models.ts";
 
 const exec = promisify(execFile);
@@ -74,22 +79,15 @@ export const inspectOpenCode = (
       yield* Effect.promise(() => mkdir(launch.configDir, { mode: 0o700 }));
       const keys = source === "free" ? [] : (yield* connections(launch, cwd)).keys;
       if (source === "direct" && !keys.length) return [];
-      const catalog = yield* acpModels(
+      return yield* acpModels(
         {
           program: launch.program,
           cwd,
           args: ["acp"],
           env: openCodeEnvironment(launch),
+          levels: OPENCODE_LEVELS,
         },
-        deletionFailed,
+        { deletionFailed, offered: (models) => eligibleModels(source, models, keys) },
       );
-      const allowed = new Set(
-        eligibleModels(
-          source,
-          catalog.map((item) => item.id),
-          keys,
-        ),
-      );
-      return catalog.filter((item) => allowed.has(item.id));
     }),
   );

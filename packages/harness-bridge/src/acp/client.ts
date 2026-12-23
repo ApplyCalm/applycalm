@@ -3,9 +3,10 @@ import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 import { Data, Effect, Exit, Option } from "effect";
+import { choices, levelsOf, listOf, type Options } from "./options.ts";
 import { searchResults } from "./search.ts";
 import { acpSteers, type Asks, type SteersBy } from "./steer.ts";
-import type { HarnessTurn, SearchTurn } from "../harness.ts";
+import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
 
 export interface AcpCommand {
   readonly searchReady?: string;
@@ -22,6 +23,10 @@ export interface AcpCommand {
    * say which tool it is. Any other call ends the turn.
    */
   readonly allows?: (call: acp.SessionUpdate) => boolean | undefined;
+  /** The option that holds the reasoning levels of the model in use. A model with none leaves it out. */
+  readonly levels?: string;
+  /** The level the turn runs at, or undefined for the agent's own. */
+  readonly effort?: string | undefined;
   /** How the agent of this version takes words while it works, when it does. */
   readonly steers?: (version: string | undefined) => SteersBy | undefined;
 }
@@ -115,6 +120,32 @@ function start(command: AcpCommand, hears: Hears) {
 
 const LOCKDOWN = "lockdown";
 const bounded = { stopWaitingOnCancel: true };
+const within = (timeout: AbortSignal) => (signal: AbortSignal) => ({
+  ...bounded,
+  cancellationSignal: AbortSignal.any([signal, timeout]),
+});
+
+/** Sets options of an open session one after another, within one time limit. */
+const settingOf =
+  (agent: acp.ClientContext, sessionId: string, limits: ReturnType<typeof within>) =>
+  (step: string, [configId, value]: Selection) =>
+    call(step, (signal) =>
+      agent.request(session.setConfigOption, { sessionId, configId, value }, limits(signal)),
+    ).pipe(Effect.map(({ configOptions }) => configOptions));
+
+/** Sets the turn's level, which no agent may answer with another. */
+const atLevel = (command: AcpCommand, options: Options, set: ReturnType<typeof settingOf>) =>
+  Effect.gen(function* () {
+    const { effort, levels } = command;
+    if (effort === undefined) return options;
+    const refused = new AcpFailure({ step: "effort" });
+    if (levels === undefined || !levelsOf(options, levels).includes(effort))
+      return yield* Effect.fail(refused);
+    const applied = yield* set("effort", [levels, effort]);
+    if (listOf(applied, levels)?.currentValue !== effort) return yield* Effect.fail(refused);
+    return applied;
+  });
+
 const open = (agent: acp.ClientContext, command: AcpCommand) =>
   Effect.gen(function* () {
     const timeout = AbortSignal.timeout(20000);
@@ -135,28 +166,18 @@ const open = (agent: acp.ClientContext, command: AcpCommand) =>
     const can = hello.agentCapabilities?.sessionCapabilities;
     if (hello.protocolVersion !== 1 || (!command.session && !can?.delete))
       return yield* Effect.fail(new AcpFailure({ step: "capabilities" }));
-    const limits = (signal: AbortSignal) => ({
-      ...bounded,
-      cancellationSignal: AbortSignal.any([signal, timeout]),
-    });
+    const limits = within(timeout);
     const { cwd, session: begins = { mcpServers: [] }, select = [] } = command;
-    let opened = yield* call("new", (signal) =>
+    const begun = yield* call("new", (signal) =>
       agent.request(session.new, { cwd, ...begins }, limits(signal)),
     );
-    for (const [configId, value] of select) {
-      const { sessionId } = opened;
-      const { configOptions } = yield* call("selection", (signal) =>
-        agent.request(session.setConfigOption, { sessionId, configId, value }, limits(signal)),
-      );
-      opened = { ...opened, configOptions };
-    }
+    const set = settingOf(agent, begun.sessionId, limits);
+    let configOptions = begun.configOptions ?? null;
+    for (const selection of select) configOptions = yield* set("selection", selection);
+    configOptions = (yield* atLevel(command, configOptions, set)) ?? null;
     const remove = can?.delete ? session.delete : can?.close ? session.close : undefined;
-    return { opened, remove, version: hello.agentInfo?.version };
+    return { opened: { ...begun, configOptions }, remove, version: hello.agentInfo?.version };
   });
-
-function choices(options: acp.SessionConfigSelectOptions) {
-  return options.flatMap((item) => ("value" in item ? [item] : item.options));
-}
 
 export function acceptsSelection(
   response: acp.NewSessionResponse,
@@ -237,15 +258,41 @@ function withSession<A>(
   );
 }
 
-export const acpModels = (command: AcpCommand, deletionFailed?: () => void) =>
+interface Offers {
+  readonly deletionFailed?: (() => void) | undefined;
+  /** The models the person may pick, of the ids the agent lists. Every one when left out. */
+  readonly offered?: (models: readonly string[]) => readonly string[];
+}
+
+/**
+ * The models an agent lists, each with its levels, which it names only for the model in use. One it
+ * will not switch to has none that are known.
+ */
+export const acpModels = (command: AcpCommand, { deletionFailed, offered }: Offers = {}) =>
   withSession(
     command,
     () => true,
-    ({ opened }) =>
+    ({ agent, opened }) =>
       Effect.gen(function* () {
-        const model = opened.configOptions?.find((o) => o.id === "model");
-        if (model?.type !== "select") return yield* Effect.fail(new AcpFailure({ step: "models" }));
-        return choices(model.options).map((item) => ({ id: item.value, name: item.name }));
+        const model = listOf(opened.configOptions, "model");
+        if (!model) return yield* Effect.fail(new AcpFailure({ step: "models" }));
+        const listed = choices(model.options);
+        const ids = listed.map((item) => item.value);
+        const kept = new Set(offered ? offered(ids) : ids);
+        const set = settingOf(agent, opened.sessionId, within(AbortSignal.timeout(20000)));
+        const readLevels = ({ value: id, name }: (typeof listed)[number]) =>
+          set("levels", ["model", id]).pipe(
+            Effect.map((options) => ({
+              id,
+              name,
+              reasoningEfforts: levelsOf(options, command.levels),
+            })),
+            Effect.catch(() => Effect.succeed<ListedModel>({ id, name })),
+          );
+        return yield* Effect.forEach(
+          listed.filter((item) => kept.has(item.value)),
+          readLevels,
+        );
       }),
     deletionFailed,
   );

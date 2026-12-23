@@ -18,6 +18,9 @@ export function windowsPolicy(list: string) {
     );
 }
 
+/** The session option that holds the levels of the model OpenCode runs. */
+export const OPENCODE_LEVELS = "effort";
+
 const deny = { action: "*", resource: "*", effect: "deny" };
 const disabled = { disabled: true };
 
@@ -114,6 +117,7 @@ export async function openCodeCommand(
       : { APPLYCALM_SEARCH_INSTRUCTIONS: turn.prompt };
   return {
     ...("server" in turn ? {} : { searchReady: await searchPlugin(launch.configDir) }),
+    levels: OPENCODE_LEVELS,
     program: launch.program,
     args: ["acp"],
     cwd: turn.cwd,
