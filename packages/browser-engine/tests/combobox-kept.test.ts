@@ -172,15 +172,20 @@ void test("a list that writes its options in wide marks or with no spaces shows 
     "東京都・大阪府",
     "中国 +86",
     "Kenya(+254)",
+    "台湾＋８８６",
+    "香港･九龍",
   ];
   const picks: readonly (readonly [string, string])[] = [
     ["日本（+81）", "+81"],
     ["日本（+81）", "日本"],
     ["日本（+81）", "日本(+81)"],
     ["韓国(+82)", "+82"],
-    ["東京都／関東", "東京都"],
+    ["東京都／関東", "関東"],
     ["Kenya(+254)", "+254"],
     ["中国 +86", "＋８６"],
+    ["台湾＋８８６", "+886"],
+    ["台湾＋８８６", "台湾"],
+    ["香港･九龍", "九龍"],
   ];
   for (const [words, text] of picks)
     assert.equal(
@@ -191,10 +196,37 @@ void test("a list that writes its options in wide marks or with no spaces shows 
   // One list of several picks, in one line.
   const both = { ...EMPTY, texts: ["日本（+81）、韓国(+82)"] };
   assert.equal(showsPick("韓国(+82)", { was: EMPTY, now: both }, offered), true);
-  for (const text of ["+8", "本", "東京", "韓国"])
+  for (const text of ["+8", "本", "東京", "東京都", "韓国"])
     assert.equal(
       showsPick("日本（+81）", { was: EMPTY, now: { ...SHUT, texts: [text] } }, offered),
       false,
       text,
     );
+});
+
+void test("a short form that fits two options proves neither, however each writes it", () => {
+  const offered = [
+    "Canada（+1）",
+    "United States（+1）",
+    "Kazakhstan (+7)",
+    "Russia +7",
+    "Canada, west",
+    "Egypt（+20）",
+    "Area 10²",
+    "Area 102",
+  ];
+  const shown = (words: string, one: Partial<Answer>) =>
+    showsPick(words, { was: EMPTY, now: { ...SHUT, ...one } }, offered);
+  for (const one of [{ value: "+1" }, { texts: ["+1"] }, { texts: ["＋１"] }, { named: ["+1"] }])
+    for (const words of ["Canada（+1）", "United States（+1）"])
+      assert.equal(shown(words, one), false);
+  assert.equal(shown("Kazakhstan (+7)", { value: "+7" }), false);
+  assert.equal(shown("Russia +7", { value: "+7" }), false);
+  assert.equal(shown("Canada（+1）", { value: "Canada" }), false);
+  assert.equal(shown("Area 10²", { value: "Area 102" }), false);
+  assert.equal(shown("Area 10²", { value: "102" }), false);
+  assert.equal(shown("Area 10²", { value: "10²" }), true);
+  assert.equal(shown("Canada（+1）", { value: "Canada (+1)" }), true);
+  assert.equal(shown("United States（+1）", { texts: ["United States"] }), true);
+  assert.equal(shown("Egypt（+20）", { value: "+20" }), true);
 });
