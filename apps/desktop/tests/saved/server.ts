@@ -123,15 +123,15 @@ function madeUpCertificate() {
   const folder = mkdtempSync(join(tmpdir(), "applycalm-certificate-"));
   const [key, cert] = [join(folder, "key.pem"), join(folder, "cert.pem")];
   try {
+    // A curve's key takes no search for primes, which a busy machine can take seconds over. Its name
+    // has to be in the certificate, as Chromium refuses a curve given by its numbers.
+    const curve = ["ec_paramgen_curve:prime256v1", "ec_param_enc:named_curve"];
+    const made = ["-newkey", "ec", ...curve.flatMap((option) => ["-pkeyopt", option])];
     const subject = ["-subj", "/CN=saved-forms.example", "-days", "2"];
     const files = ["-keyout", key, "-out", cert];
-    execFileSync(
-      "openssl",
-      ["req", "-x509", "-newkey", "rsa:2048", "-nodes", ...subject, ...files],
-      {
-        stdio: "pipe",
-      },
-    );
+    execFileSync("openssl", ["req", "-x509", ...made, "-nodes", ...subject, ...files], {
+      stdio: "pipe",
+    });
     return { key: readFileSync(key), cert: readFileSync(cert) };
   } finally {
     rmSync(folder, { recursive: true, force: true });
