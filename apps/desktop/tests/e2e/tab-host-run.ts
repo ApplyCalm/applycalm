@@ -147,6 +147,10 @@ export const findInHost = (folder: string, address: string) => runHost(folder, a
 /** Runs tab-host.ts's pointing at the fields of the page at `address`, by mouse and by keys. */
 export const pointInHost = (folder: string, address: string) => runHost(folder, address, "point");
 
+/** Runs tab-host.ts's presses of a person who points at a form while the agent types in it. */
+export const pointBusyInHost = (folder: string, address: string) =>
+  runHost(folder, `${address}#busy`, "point");
+
 /** Runs tab-host.ts's look at what the fields of the page at `address` are named by. */
 export const pointNamesInHost = (folder: string, address: string) =>
   runHost(folder, `${address}#names`, "point");

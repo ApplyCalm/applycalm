@@ -107,7 +107,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   },
   focusPage: () => answeredTrue(CHANNELS.focusPage),
   pointAtPage: (ask) => answeredTrue(CHANNELS.pointAtPage, ask),
-  stopPointing: () => done(CHANNELS.stopPointing),
+  stopPointing: (which) => done(CHANNELS.stopPointing, which),
   stepPoint: (by) => done(CHANNELS.stepPoint, by),
   pickPoint: () => done(CHANNELS.pickPoint),
   onPagePoint: (listener) => {

@@ -2,42 +2,40 @@
 // it on, each field picked joins the message being written, and Escape ends it. The main process
 // outlines the field and takes the page's mouse and keys meanwhile (main/page-point.ts).
 import type { PointedField } from "@applycalm/core/message-fields";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { PagePointEvent, PointStep } from "../../shared/page-point.ts";
+import { useCallback, useEffect, useState } from "react";
+import type { PageAskToPoint, PointStep } from "../../shared/page-point.ts";
 import { popupOpen } from "../shortcuts.ts";
 import { boxes } from "./box-draft.ts";
 import { draftField } from "./draft-field.ts";
 import { withField } from "./field-draft.ts";
 import { useKept } from "./kept.ts";
+import { newAsk, startsPointing } from "./pointing-session.ts";
 import { edits } from "./queued-edit.ts";
 
 interface Points {
-  /** The application whose form the person points at, or undefined while they do not. */
+  /** The application whose form this is about. */
   readonly at?: string | undefined;
+  /** What was asked of the main process, while the person points. */
+  readonly ask?: PageAskToPoint;
   readonly over?: PointedField | undefined;
-  /** The last field picked, until the person points at another. */
-  readonly added?: PointedField | undefined;
   readonly picked?: boolean;
   /** A key began it, so the row takes the focus. */
   readonly byKeys?: boolean;
+  /** The main process points, so the row's buttons work. */
+  readonly began?: boolean;
   /** Why it did not begin, or ended: the page is not the agent's to fill, or could not be read. */
-  readonly trouble?: "notYet" | "unread" | undefined;
+  readonly trouble?: "notYet" | "unread";
 }
 
 const OFF: Points = {};
 
-/** What an event of the main process makes of the pointing. */
-export function heard(now: Points, event: PagePointEvent): Points {
-  if (event.kind === "over") return { ...now, over: event.field, added: undefined };
-  if (event.kind === "picked") return { ...now, added: event.field, picked: true };
-  return event.why === "unread" ? { trouble: "unread" } : OFF;
-}
-
 const accentNow = () =>
   getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
 
-export interface Pointing extends Omit<Points, "at" | "picked"> {
+export interface Pointing extends Pick<Points, "over" | "trouble"> {
   readonly on: boolean;
+  /** The row takes the focus now, as a key began the pointing. */
+  readonly takesFocus: boolean;
   /** A change to a queued message holds words alone, so no field can join it. */
   readonly blocked: boolean;
   /** The fields the message names already. */
@@ -49,8 +47,8 @@ export interface Pointing extends Omit<Points, "at" | "picked"> {
   readonly pick: () => void;
 }
 
-/** Escape anywhere in the app ends it, and the main process hears each end, the pane's too. */
-function useEnds(on: boolean, end: () => void, onTrouble: () => void) {
+/** Escape anywhere in the app ends it. */
+function useEscape(on: boolean, end: () => void) {
   useEffect(() => {
     if (!on) return undefined;
     const escape = (event: KeyboardEvent) => {
@@ -62,10 +60,6 @@ function useEnds(on: boolean, end: () => void, onTrouble: () => void) {
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [on, end]);
-  useEffect(() => {
-    if (!on) return undefined;
-    return () => void window.applycalm.stopPointing().catch(onTrouble);
-  }, [on, onTrouble]);
 }
 
 /** The keys go to the message once it names a field, and else back to the button. */
@@ -77,6 +71,38 @@ function giveKeys(application: string, picked: boolean) {
 /** Whether a field can join the message to `application` now. */
 const takesFields = (application: string) =>
   boxes.get(application).sending !== true && edits.get(application) === undefined;
+
+/** Has the main process point while `ask` stands, and keeps each field picked in the message. */
+function useSession(
+  ask: PageAskToPoint | undefined,
+  setPoints: (next: (now: Points) => Points) => void,
+  onTrouble: () => void,
+) {
+  useEffect(() => {
+    if (ask === undefined) return undefined;
+    const at = ask.application;
+    let picked = false;
+    // Only what the ask on show still is about may change it.
+    const change = (next: (now: Points) => Points) =>
+      setPoints((now) => (now.ask === ask ? next(now) : now));
+    return startsPointing(window.applycalm, ask, {
+      answered: (began) => change((now) => (began ? { ...now, began } : { at, trouble: "notYet" })),
+      over: (over) => change((now) => ({ ...now, over })),
+      picked: (field) => {
+        // The message may have been sent a moment before, and the next one names nothing yet.
+        if (!takesFields(at)) return;
+        picked = true;
+        boxes.change(at, (box) => withField(box, field));
+        change((now) => ({ ...now, over: field, picked }));
+      },
+      ended: (why) => {
+        change(() => (why === "unread" ? { at, trouble: why } : OFF));
+        if (why === "person") giveKeys(at, picked);
+      },
+      trouble: onTrouble,
+    });
+  }, [ask, setPoints, onTrouble]);
+}
 
 /**
  * Pointing at the page's fields for the message to `application`. `placed` says that a page shows.
@@ -92,53 +118,29 @@ export function usePointing(
   const [edit] = useKept(edits, application ?? "");
   const blocked = edit !== undefined;
   // The outline would be on the pictures the agent takes of the page once it has the message.
-  const on = points.at !== undefined && points.at === application && placed && !sending && !blocked;
-  if (points.at !== undefined && !on) setPoints(OFF);
-  // Counts the presses, so one that waited for the page's reader knows whether it is the last.
-  const presses = useRef(0);
-  const open = useRef<string>(undefined);
-  useEffect(() => {
-    open.current = application;
-    return () => {
-      open.current = undefined;
-    };
-  }, [application]);
-  const picked = points.picked === true;
+  const allowed = placed && !sending && !blocked;
+  const left = points.at !== application || (points.ask !== undefined && !allowed);
+  if (left && points !== OFF) setPoints(OFF);
+  const { ask, over, trouble, picked = false, byKeys, began } = left ? OFF : points;
+  const on = ask !== undefined;
   const end = useCallback(() => {
-    presses.current += 1;
     setPoints(OFF);
     if (application !== undefined) giveKeys(application, picked);
   }, [application, picked]);
-  useEnds(on, end, onTrouble);
-  useEffect(
-    () =>
-      window.applycalm.onPagePoint((event) => {
-        if (event.kind === "picked" && application !== undefined)
-          boxes.change(application, (box) => withField(box, event.field));
-        if (event.kind === "ended" && event.why === "person") end();
-        else setPoints((now) => heard(now, event));
-      }),
-    [application, end],
-  );
-  const begin = async (byKeys: boolean) => {
-    if (application === undefined) return undefined;
-    presses.current += 1;
-    const mine = presses.current;
-    setPoints(OFF);
-    const began = await window.applycalm.pointAtPage({ application, accent: accentNow() });
-    if (mine !== presses.current) return undefined;
-    if (!began) return setPoints({ trouble: "notYet" });
-    // The person left, or sent the message, while the page's reader opened.
-    if (open.current !== application || !takesFields(application))
-      return window.applycalm.stopPointing();
-    return setPoints((now) => ({ ...now, at: application, byKeys }));
-  };
+  useEscape(on, end);
+  useSession(ask, setPoints, onTrouble);
   return {
-    ...points,
+    ...(over === undefined ? {} : { over }),
+    ...(trouble === undefined ? {} : { trouble }),
     on,
+    takesFocus: byKeys === true && began === true,
     blocked,
     fields,
-    toggle: (byKeys) => (on ? end() : void begin(byKeys).catch(onTrouble)),
+    toggle: (keys) => {
+      if (on) end();
+      else if (application !== undefined)
+        setPoints({ at: application, ask: newAsk(application, accentNow()), byKeys: keys });
+    },
     end,
     step: (by) => void window.applycalm.stepPoint(by).catch(onTrouble),
     pick: () => void window.applycalm.pickPoint().catch(onTrouble),

@@ -19,10 +19,11 @@ const field = {
 void test("the colour of the outline is read from the app's accent, and nothing else passes for one", () => {
   assert.deepEqual(coloursOf("#c84200"), { r: 200, g: 66, b: 0 });
   const takes = Schema.is(PageAskToPointSchema);
-  assert.equal(takes({ application: "7", accent: "#F8b07a" }), true);
+  assert.equal(takes({ application: "7", session: 1, accent: "#F8b07a" }), true);
   for (const accent of ["", "c84200", "#fff", "#c84200;", "red"])
-    assert.equal(takes({ application: "7", accent }), false, accent);
-  assert.equal(takes({ application: "seven", accent: "#c84200" }), false);
+    assert.equal(takes({ application: "7", session: 1, accent }), false, accent);
+  assert.equal(takes({ application: "seven", session: 1, accent: "#c84200" }), false);
+  assert.equal(takes({ application: "7", accent: "#c84200" }), false, "it names its pointing");
 });
 
 /** How well `colour` shows on white and on black, as WCAG counts contrast. */
@@ -46,11 +47,23 @@ void test("a step goes one field on or back", () => {
 });
 
 void test("the page hears a field by its question and kind, and nothing it holds", () => {
-  assert.deepEqual(parsePagePointEvent({ kind: "picked", field: { ...field, value: "Hamburg" } }), {
-    kind: "picked",
-    field,
-  });
-  assert.deepEqual(parsePagePointEvent({ kind: "over" }), { kind: "over" });
-  assert.throws(() => parsePagePointEvent({ kind: "picked" }));
-  assert.throws(() => parsePagePointEvent({ kind: "ended", why: "bored" }));
+  const named = { application: "7", session: 2 };
+  assert.deepEqual(
+    parsePagePointEvent({ ...named, kind: "picked", field: { ...field, value: "Hamburg" } }),
+    { ...named, kind: "picked", field },
+  );
+  assert.deepEqual(parsePagePointEvent({ ...named, kind: "over" }), { ...named, kind: "over" });
+  assert.throws(() => parsePagePointEvent({ ...named, kind: "picked" }));
+  assert.throws(() => parsePagePointEvent({ ...named, kind: "ended", why: "bored" }));
+});
+
+void test("what the page hears says whose form it is about, and which pointing", () => {
+  for (const kind of [
+    { kind: "over" },
+    { kind: "picked", field },
+    { kind: "ended", why: "moved" },
+  ]) {
+    assert.throws(() => parsePagePointEvent({ ...kind, application: "7" }), kind.kind);
+    assert.throws(() => parsePagePointEvent({ ...kind, session: 2 }), kind.kind);
+  }
 });
