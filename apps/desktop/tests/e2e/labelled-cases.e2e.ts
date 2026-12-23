@@ -37,7 +37,7 @@ const EXPECTED = {
     { before: [DRIVE], tick: ACTED, after: [] },
   ],
   files: ['button "Upload resume here":', 'button "تحميل نموذج السيرة إرفاق السيرة الذاتية"'],
-  // A field the page hides and one it shows say the types they take, and no other words of theirs.
+  // A field the page hides and one it shows say the types they take.
   fileTypes: [
     'button "Upload resume here": - /accept: .pdf, image/*',
     'button "Cover letter": - /accept: .docx',

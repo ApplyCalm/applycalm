@@ -3,7 +3,7 @@
 import type { ElementHandle, Page } from "playwright-core";
 import { elementLinesOf } from "./elements.ts";
 import { opened } from "./labelled-tree.ts";
-import { BATCH, withElement } from "./links.ts";
+import { BATCH, type Lookup, withElement } from "./links.ts";
 
 const LIMITED = 'input[type="file" i][accept]';
 // The endings and the kinds of file `accept` may list. Any other words are the page's own, also
@@ -29,15 +29,15 @@ const TYPES_MAX = 20;
 const isType = (word: string) =>
   ENDING.test(word) || ANY.test(word) || PICTURE.test(word) || DOCUMENTS.has(word);
 
-/** The types `accept` names, or "" when it names none. */
-export const typesIn = (accept: string | null): string =>
-  (accept ?? "")
-    .toLowerCase()
-    .split(",")
-    .map((type) => type.trim())
-    .filter(isType)
-    .slice(0, TYPES_MAX)
-    .join(", ");
+/**
+ * The types `accept` names, or "" when it names none, or any the read cannot give. A part of the
+ * list would read as all of it, and the agent would keep back a file the field takes.
+ */
+export function typesIn(accept: string | null): string {
+  const words = (accept ?? "").toLowerCase().split(",");
+  const types = [...new Set(words.map((type) => type.trim()).filter((type) => type !== ""))];
+  return types.length <= TYPES_MAX && types.every(isType) ? types.join(", ") : "";
+}
 
 /** `tree` with the types of each file field of `types`, by its ref, on a line under it. */
 export function withTypes(tree: string, types: ReadonlyMap<string, string>): string {
@@ -61,24 +61,29 @@ const takenBy = async (element: ElementHandle): Promise<string> => {
   return type?.toLowerCase() === "file" ? typesIn(await element.getAttribute("accept")) : "";
 };
 
+/** The types each element of `refs` takes, less those that take any or went since the read. */
+export async function typesByRef(
+  refs: readonly string[],
+  lookUp: (ref: string) => Promise<Lookup<string>>,
+): Promise<ReadonlyMap<string, string>> {
+  const types = new Map<string, string>();
+  for (let start = 0; start < refs.length; start += BATCH) {
+    const batch = refs.slice(start, start + BATCH);
+    const found = await Promise.all(batch.map(async (ref) => ({ ref, seen: await lookUp(ref) })));
+    for (const { ref, seen } of found) if (!seen.gone && seen.value) types.set(ref, seen.value);
+  }
+  return types;
+}
+
 /**
- * `tree`, read from `tab`, with the types each file field takes when the page limits them, or
- * nothing when an element went while it was read. Playwright shows a file field as a button.
+ * `tree`, read from `tab`, with the types each file field takes when the page limits them.
+ * Playwright shows a file field as a button.
  */
-export async function withFileTypes(tab: Page, tree: string): Promise<string | undefined> {
+export async function withFileTypes(tab: Page, tree: string): Promise<string> {
   const limited = await Promise.all(tab.frames().map((frame) => frame.locator(LIMITED).count()));
   if (limited.every((count) => count === 0)) return tree;
   const refs = elementLinesOf(tree).flatMap(({ ref, seen }) =>
     ref !== undefined && seen.role === "button" ? [ref] : [],
   );
-  const types = new Map<string, string>();
-  for (let start = 0; start < refs.length; start += BATCH) {
-    const batch = refs.slice(start, start + BATCH);
-    const found = await Promise.all(batch.map((ref) => withElement(tab, ref, takenBy)));
-    for (const [index, lookup] of found.entries()) {
-      if (lookup.gone) return undefined;
-      if (lookup.value !== "") types.set(batch[index] ?? "", lookup.value);
-    }
-  }
-  return withTypes(tree, types);
+  return withTypes(tree, await typesByRef(refs, (ref) => withElement(tab, ref, takenBy)));
 }
