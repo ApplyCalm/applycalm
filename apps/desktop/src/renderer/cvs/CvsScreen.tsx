@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useState } from "react";
 import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import type { CvRow } from "../../shared/cvs.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Cvs } from "./Cvs.tsx";
+import { templateChoices } from "./template-choice.ts";
 import { inEachTemplate } from "./templates.ts";
 import type { CvItem, CvsView } from "./view.ts";
 
@@ -44,6 +45,30 @@ async function readCvs(): Promise<Loaded> {
   }
 }
 
+const rowsOf = (loaded: Loaded | undefined) =>
+  loaded !== undefined && "rows" in loaded ? loaded.rows : undefined;
+
+/** Chooses templates on the page whose CVs `setLoaded` holds. */
+function choicesOn(setLoaded: Dispatch<SetStateAction<Loaded | undefined>>) {
+  const change = (cv: string, to: (row: CvRow) => CvRow) =>
+    setLoaded((shown) => {
+      const rows = rowsOf(shown);
+      return rows === undefined
+        ? shown
+        : { rows: rows.map((row) => (row.id === cv ? to(row) : row)) };
+    });
+  return templateChoices({
+    save: (id, template) => window.applycalm.chooseCvTemplate({ id, template }),
+    show: (cv, template) => change(cv, (row) => inTemplate(row, template)),
+    async saved(cv) {
+      const read = await readCvs();
+      const kept = rowsOf(read)?.find((row) => row.id === cv);
+      return () => (kept === undefined ? setLoaded(read) : change(cv, () => kept));
+    },
+    replaced: (error) => console.error(error),
+  });
+}
+
 /** The CVs page on the workspace's own CVs, read once each time the page opens. */
 export function CvsScreen({
   route,
@@ -65,26 +90,13 @@ export function CvsScreen({
       current = false;
     };
   }, []);
-  const choose = useCallback(async (cv: string, template: CvTemplate) => {
-    // The page shows the choice at once, and the CVs as they are saved when it was not kept.
-    setLoaded((shown) =>
-      shown !== undefined && "rows" in shown
-        ? { rows: shown.rows.map((row) => (row.id === cv ? inTemplate(row, template) : row)) }
-        : shown,
-    );
-    try {
-      await window.applycalm.chooseCvTemplate({ id: cv, template });
-    } catch (error) {
-      setLoaded(await readCvs());
-      throw error;
-    }
-  }, []);
+  const [choose] = useState(() => choicesOn(setLoaded));
   const id = route.split("/")[1];
   // The view stays the same object while the CVs and the address do, so a sheet draws once.
-  const view = useMemo(
-    () => (loaded !== undefined && "rows" in loaded ? viewOf(loaded.rows, id) : undefined),
-    [loaded, id],
-  );
+  const view = useMemo(() => {
+    const rows = rowsOf(loaded);
+    return rows === undefined ? undefined : viewOf(rows, id);
+  }, [loaded, id]);
   return (
     <Cvs
       route={route}
