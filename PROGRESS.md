@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
 - 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
 - 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
 - 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
 - 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
-- 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
