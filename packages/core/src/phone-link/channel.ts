@@ -1,4 +1,4 @@
-// Whole messages over Noise's transport messages (§7.3). A message longer than one of those goes
+// Whole messages over Noise's transport messages (§3). A message longer than one of those goes
 // in parts, one straight after another. Noise counts them and never sends the count, so a part
 // that was changed, repeated, left out, moved or recorded earlier does not open.
 import { join, NOISE_MESSAGE_MAX, NOTHING, type Session, TAG_BYTES } from "./noise.ts";

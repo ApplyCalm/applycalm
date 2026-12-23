@@ -72,6 +72,7 @@ const Waiting = Schema.Struct({
 const Refused = Schema.Struct({ ...pair, state: Schema.Literal("refused") });
 /** Sent on each connection of a phone the person allowed, so it learns a new address in time. */
 const Allowed = Schema.Struct({ ...pair, state: Schema.Literal("allowed"), ...Place.fields });
+export type NotAllowed = typeof Waiting.Type | typeof Refused.Type;
 
 /** An application, as the desktop's own calls name it (`ApplicationIdSchema`). */
 const Application = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));

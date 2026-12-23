@@ -5,7 +5,7 @@ import { Data } from "effect";
  * did not open, it was longer than this side takes, or it made no sense once open, one key sealed
  * as much as it may, or one of the two apps is too old for the other.
  */
-type LinkEnding =
+export type LinkEnding =
   | "handshake"
   | "damaged"
   | "tooLarge"
