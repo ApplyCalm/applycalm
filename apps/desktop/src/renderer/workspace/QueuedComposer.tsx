@@ -24,9 +24,12 @@ function useFocusOnEdit(application: string, edit: Editing | undefined): void {
 interface QueuedComposerProps extends ComponentProps<typeof Composer> {
   readonly application: string;
   readonly messages: JobView["messages"] | undefined;
+  /** Whether /clear has anything to clear, once the application is read. */
+  readonly canClear: boolean | undefined;
 }
 
-export function QueuedComposer({ application, messages, ...box }: QueuedComposerProps) {
+export function QueuedComposer(props: QueuedComposerProps) {
+  const { application, messages, canClear, ...box } = props;
   const [edit] = useKept(edits, application);
   const [{ sending = false }] = useKept(boxes, editBox(application));
   useFocusOnEdit(application, edit);
@@ -42,11 +45,15 @@ export function QueuedComposer({ application, messages, ...box }: QueuedComposer
     await saveEdit(application, text, window.applycalm.editJobMessage);
     return undefined;
   };
+  const clearing =
+    canClear === undefined || edit !== undefined || box.off !== undefined
+      ? undefined
+      : { can: canClear, clear: () => window.applycalm.clearJobMessages(application) };
   // Files go with a new message alone, so the box takes none for a change of words.
   const editing = edit && { editing: true, onSend: save, attach: undefined, dropsOf: undefined };
   return (
     <DraftOwnerContext value={edit === undefined ? application : editBox(application)}>
-      <Composer {...box} {...editing} />
+      <Composer {...box} {...editing} clearing={clearing} />
     </DraftOwnerContext>
   );
 }

@@ -354,6 +354,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 <QueuedComposer
                   application={id}
                   messages={view?.messages}
+                  canClear={view && view.canClear === true}
                   working={working}
                   takesWords={turn?.takesWords === true}
                   off={off}
