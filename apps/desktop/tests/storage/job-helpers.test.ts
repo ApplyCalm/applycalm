@@ -1,6 +1,6 @@
 // End-to-end storage + fake-harness tests for helper runner lifecycle (ARCHITECTURE §3.7).
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,6 +13,8 @@ import {
 } from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { createHelperRunner } from "../../src/main/job-helpers.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 
@@ -252,5 +254,92 @@ void test("the person's stop ends one helper alone, and the agent that asked hea
         over.map(({ state }) => state),
         ["byPerson", "turnEnded", "turnEnded"],
       );
+    },
+  ));
+
+const refuseStop = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TRIGGER refuse_stop BEFORE UPDATE ON agent_runs
+              BEGIN SELECT RAISE(ABORT, 'Cannot save the stop'); END`;
+});
+const allowStop = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DROP TRIGGER refuse_stop`;
+});
+const statesIn = async (workspace: ReturnType<typeof openWorkspace>, app: number) =>
+  (await workspace(helpersOf(app))).map(({ state }) => state);
+
+void test("a Stop the app could not save fails for the person, ends the helper, and a second one saves it", () =>
+  withHelperWorkspace(
+    "applycalm-job-helpers-unsaved-stop",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      let changes = 0;
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harnessId: "codex",
+        harness: () => fakeHarness([], { waits: true }),
+        providers: NO_PROVIDERS,
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+        onChanged: () => {
+          changes += 1;
+        },
+      });
+      try {
+        const helper = await runner.delegate({ task: "Check the gaps." });
+        assert.ok(helper.ok);
+        await workspace(refuseStop);
+        await assert.rejects(runner.stopOne(helper.taskId));
+        assert.deepEqual(readdirSync(runsDir), [], "the helper ended and left no folder");
+        assert.equal(changes, 1);
+        await assert.rejects(runner.stopOne(helper.taskId), "it is still not saved");
+        assert.deepEqual(await statesIn(workspace, app), ["working"]);
+
+        await workspace(allowStop);
+        await runner.stopOne(helper.taskId);
+        assert.deepEqual(await statesIn(workspace, app), ["byPerson"]);
+        assert.equal(changes, 2, "the page hears that it is stopped");
+      } finally {
+        await runner.stop();
+      }
+    },
+  ));
+
+void test("a Stop pressed while a helper is still starting holds, and the helper does no work", () =>
+  withHelperWorkspace(
+    "applycalm-job-helpers-early-stop",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      let worked = 0;
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harnessId: "codex",
+        harness: () =>
+          fakeHarness([], { waits: true }, async () => {
+            worked += 1;
+          }),
+        providers: NO_PROVIDERS,
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+      });
+      try {
+        const starting = runner.delegate({ task: "Check the gaps." });
+        // The parent is the only run, so the helper's is the next one.
+        await runner.stopOne(parentRun + 1);
+        assert.deepEqual(await statesIn(workspace, app), ["byPerson"]);
+        const started = await starting;
+        assert.ok(started.ok);
+        const heard = await runner.status(started.taskId);
+        assert.ok(heard.ok);
+        assert.match(heard.result ?? "", /The person stopped this helper/);
+        assert.equal(worked, 0);
+      } finally {
+        await runner.stop();
+      }
     },
   ));
