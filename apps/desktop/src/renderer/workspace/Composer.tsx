@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, use, useRef } from "react";
+import { type ComponentProps, type KeyboardEvent, type ReactNode, use, useRef } from "react";
 import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
@@ -20,10 +20,12 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
+import { CommandMenu } from "./CommandMenu.tsx";
 import { type AttachmentBlock, pastRoom } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { useDraftFiles } from "./use-draft-files.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
+import { type Clearing, type SlashMenu, useSlashMenu } from "./use-slash-menu.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
@@ -56,6 +58,8 @@ interface ComposerProps {
   readonly editing?: boolean;
   /** The turn at work takes words, so a message with no files goes into it (job-steer.ts). */
   readonly takesWords?: boolean;
+  /** The box takes /clear, by its "/" menu or written as the whole message. */
+  readonly clearing?: Clearing | undefined;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
@@ -83,6 +87,7 @@ function UnsentNote({ unsent, editing }: Pick<BoxDraft, "unsent"> & { readonly e
   const says = () => {
     if (unsent === "agentChanged") return t("composer.agentChanged");
     if (unsent === "alreadyRead") return t("composer.alreadyRead");
+    if (unsent === "notCleared") return t("composer.notCleared");
     return editing ? t("composer.notSaved") : t("composer.notSent");
   };
   // The region is there before its words, so a screen reader says them when they come.
@@ -155,6 +160,41 @@ function useWay({ steers, working, text }: WayOf, pasteKey: PasteKey) {
   };
 }
 
+interface FieldProps extends ComponentProps<"textarea"> {
+  readonly text: string;
+  readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
+  readonly menu: SlashMenu;
+  readonly editing: boolean;
+}
+
+/** The box's field, whose keys go to the "/" menu first while it is open. */
+function Field({ text, change, menu, editing, onKeyDown, placeholder, ...rest }: FieldProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <label htmlFor={COMPOSER_FIELD} className="sr-only">
+        {editing ? t("composer.editLabel") : t("composer.label")}
+      </label>
+      <textarea
+        {...rest}
+        {...menu.field}
+        id={COMPOSER_FIELD}
+        dir={inputDirection(text)}
+        placeholder={placeholder ?? t("composer.placeholder")}
+        value={text}
+        onChange={(event) => {
+          const { value } = event.target;
+          menu.onSelect(event);
+          change((now) => ({ ...now, text: value }));
+        }}
+        onKeyDown={(event) => {
+          if (!menu.takesKey(event)) onKeyDown?.(event);
+        }}
+      />
+    </>
+  );
+}
+
 export function Composer(props: ComposerProps) {
   const { working, onSend, onStop, tools, run, max, picker, editing = false } = props;
   const { t } = useTranslation();
@@ -169,6 +209,7 @@ export function Composer(props: ComposerProps) {
   const steers = props.takesWords === true && !attached;
   const way = useWay({ steers, working, text }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { text, busy, draft }), ...way.button };
+  const menu = useSlashMenu({ text, change, clearing: props.clearing });
   const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);
   return (
@@ -179,37 +220,35 @@ export function Composer(props: ComposerProps) {
       <DraftFiles files={files} warning={warning} />
       <UnsentNote unsent={unsent} editing={editing} />
       <DraftFilesNote id="draft-files-note" attached={attached} />
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (ready) submit(text.trim(), way.steersNow());
-        }}
-        data-draft={key}
-        data-over={over ? "" : undefined}
-        className={`${BOX} ${over ? BOX_UNDER_FILES : BOX_AT_REST}`}
-      >
-        <label htmlFor={COMPOSER_FIELD} className="sr-only">
-          {editing ? t("composer.editLabel") : t("composer.label")}
-        </label>
-        <textarea
-          ref={field}
-          id={COMPOSER_FIELD}
-          dir={inputDirection(text)}
-          aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
-          placeholder={asks ?? t("composer.placeholder")}
-          value={text}
-          readOnly={editing && busy}
-          onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
-          onKeyDown={way.onKeyDown}
-          onPaste={files.onPaste}
-          className={`${FIELD} ${height}`}
-        />
-        <div className="flex items-center gap-2 px-2 pb-2">
-          {takes ? <AttachButton {...files.chooser} /> : null}
-          <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">{tools}</div>
-          <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing }} />
-        </div>
-      </form>
+      <div className="relative">
+        <CommandMenu menu={menu} />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            // A command is no message, so what holds a message back does not hold it.
+            if (menu.takesSend()) field.current?.focus();
+            else if (ready) submit(text.trim(), way.steersNow());
+          }}
+          data-draft={key}
+          data-over={over ? "" : undefined}
+          className={`${BOX} ${over ? BOX_UNDER_FILES : BOX_AT_REST}`}
+        >
+          <Field
+            {...{ ref: field, text, change, menu, editing }}
+            placeholder={asks}
+            aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
+            readOnly={editing && busy}
+            onKeyDown={way.onKeyDown}
+            onPaste={files.onPaste}
+            className={`${FIELD} ${height}`}
+          />
+          <div className="flex items-center gap-2 px-2 pb-2">
+            {takes ? <AttachButton {...files.chooser} /> : null}
+            <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">{tools}</div>
+            <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing }} />
+          </div>
+        </form>
+      </div>
       <p id="composer-note" className="text-small text-ink-muted">
         {takes ? t("composer.toProviderWithPictures") : t("composer.toProvider")}
       </p>

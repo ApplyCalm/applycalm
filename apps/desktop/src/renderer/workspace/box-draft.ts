@@ -27,9 +27,9 @@ export interface BoxDraft {
   readonly folded?: string | undefined;
   /**
    * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
-   * message that came after a turn read it.
+   * message that came after a turn read it, and "notCleared" a /clear the app did not keep.
    */
-  readonly unsent: boolean | "agentChanged" | "alreadyRead";
+  readonly unsent: boolean | "agentChanged" | "alreadyRead" | "notCleared";
 }
 
 const EMPTY: BoxDraft = {

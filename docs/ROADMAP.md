@@ -104,7 +104,7 @@ Built in three steps, each usable on its own.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
 - [x] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents, in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). Not started. It needs the owner's API keys.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: Sign in with ChatGPT, preparing several applications one after another, queue or steer, `/clear` and `/compact`, slash commands, `@model`, a link to an application, related threads, force stop, undo, rename and Send and go to next, files in answers, long pastes and locked PDFs, **Ask before each step**, helpers on another provider and their cards, pointing at a field, Claude's compaction settings and the command line tool.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: Sign in with ChatGPT, preparing several applications one after another, queue or steer, `@model`, a link to an application, related threads, force stop, undo, rename and Send and go to next, files in answers, long pastes and locked PDFs, **Ask before each step**, helpers on another provider and their cards, pointing at a field, Claude's compaction settings and the command line tool.
 
 ### Exit test
 

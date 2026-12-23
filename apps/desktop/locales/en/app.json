@@ -1161,6 +1161,11 @@
       "readFailed": "Couldn’t read “{{name}}”. Check that you can open it, then attach it again."
     },
     "notSent": "Your message was not sent. Send it again",
+    "commands": "Commands",
+    "clearAbout": "Start fresh with the agent. The job, your answers, your CV and the form stay.",
+    "noCommand": "No matching command.",
+    "nothingToClear": "There is nothing to clear now.",
+    "notCleared": "ApplyCalm couldn’t start fresh, so the agent still reads your earlier messages. Try again.",
     "agentChanged": "The AI you send to has changed, so nothing was sent. Check it above and send again.",
     "notSaved": "Your change was not saved. Try again",
     "alreadyRead": "The agent had already read the old message. Your new words are in the box below, after anything you were writing. Check the box before you send",
