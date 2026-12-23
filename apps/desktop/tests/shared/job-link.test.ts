@@ -11,6 +11,7 @@ import {
   LINK_SCHEME,
   parseJobLink,
   readJobLink,
+  withoutJobLinks,
 } from "../../src/shared/job-link.ts";
 import { SENT_MAX } from "../../src/shared/sent-job.ts";
 
@@ -137,6 +138,18 @@ void test("a refused link holds no address, so the next link takes its place", (
   assert.deepEqual(keepLink(undefined, REFUSED), REFUSED);
   assert.deepEqual(keepLink(REFUSED, REFUSED), REFUSED);
   assert.deepEqual(keepLink(REFUSED, first), first);
+});
+
+void test("the app starts itself again with its own words and without the link", () => {
+  const words = ["/opt/ApplyCalm/main.js", "--remote-debugging-port=0", linkTo(JOB), "--lang=ar"];
+  const own = words.filter((word) => word !== linkTo(JOB));
+  assert.deepEqual(withoutJobLinks(words), own);
+  assert.deepEqual(withoutJobLinks([...own, `${LINK_SCHEME.toUpperCase()}:x`]), own);
+  // Only the link goes. The app's own address and a bare one are no link of this kind.
+  assert.deepEqual(withoutJobLinks([JOB, "applycalm://app/index.html"]), [
+    JOB,
+    "applycalm://app/index.html",
+  ]);
 });
 
 void test("the page takes a link only as the main process reads one", () => {

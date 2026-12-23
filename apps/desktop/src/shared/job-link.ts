@@ -82,6 +82,10 @@ export function keepLink(held: JobLink | undefined, came: JobLink): JobLink {
   return same ? held : { ...held, later: true };
 }
 
+/** The words to start the app again with. The link among them did its work in the first start. */
+export const withoutJobLinks = (words: readonly string[]): string[] =>
+  words.filter((word) => !isJobLink(word));
+
 /** The bookmark's address: a press opens the link with the address of the page it is pressed on. */
 export const JOB_BOOKMARK = `javascript:void(location.href='${START}'+encodeURIComponent(location.href))`;
 
