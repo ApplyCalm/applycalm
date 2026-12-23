@@ -17,7 +17,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { startRun } from "@applycalm/core/runs";
+import { addSearch, listSearches, putInSearch } from "@applycalm/core/searches";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
+import { listThreadStates } from "@applycalm/core/threads";
 import { heldJournal } from "../../src/main/held-journal.ts";
 import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
@@ -79,6 +81,21 @@ void test("a restore brings the exported workspace back, and keeps the present o
     "https://jobs.example.com/since",
   ]);
   assert.deepEqual(readdirSync(data).toSorted(), ["workspace", `workspace-before-restore-${TIME}`]);
+});
+
+void test("a restore brings the searches back, each with its applications", async () => {
+  const { data, folder, workspace } = await exported();
+  const search = await workspace(addSearch("Support roles, remote"));
+  await workspace(putInSearch(1, search));
+  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
+    backupDb: (target) => workspace(backupDatabase(target)),
+  });
+  await workspace(putInSearch(1, null));
+  await stageBackup(data, copy, TIME);
+  await starts(data);
+  const restored = openWorkspace(folder);
+  assert.deepEqual(await restored(listSearches), [{ id: search, name: "Support roles, remote" }]);
+  assert.equal((await restored(listThreadStates))[0]?.searchId, search);
 });
 
 void test("a start cut off after the workspace moved aside ends the restore at the next one", async () => {

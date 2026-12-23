@@ -30,6 +30,7 @@ const StoredThreadRow = Schema.Struct({
   pinned: Schema.Int,
   snoozedUntil: Schema.NullOr(Schema.String),
   settledAt: Schema.NullOr(Schema.String),
+  searchId: Schema.NullOr(Schema.Int),
 });
 
 export interface ThreadState {
@@ -38,6 +39,8 @@ export interface ThreadState {
   readonly snoozedUntil: string | null;
   /** When the person or days without activity settled it, or null while it is active. */
   readonly settledAt: string | null;
+  /** The saved search it is in, or null while it is in none. */
+  readonly searchId: number | null;
 }
 
 export const ensureApplication = (applicationId: number) =>
@@ -61,7 +64,7 @@ export const listThreadStates = Effect.gen(function* () {
     Result: StoredThreadRow,
     execute: () => sql`
       SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil,
-        settled_at AS settledAt
+        settled_at AS settledAt, search_id AS searchId
       FROM thread_state
       ORDER BY application_id
     `,
@@ -72,6 +75,7 @@ export const listThreadStates = Effect.gen(function* () {
     pinned: row.pinned !== 0,
     snoozedUntil: row.snoozedUntil,
     settledAt: row.settledAt,
+    searchId: row.searchId,
   }));
 });
 
