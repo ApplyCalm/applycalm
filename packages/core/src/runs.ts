@@ -394,8 +394,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * person's own hands (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as
  * the person's last word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5). A no to a frame inside the form's page keeps the route, as only that frame is
- * left out, and an answer about one works on once no question and no Hand back waits, unless the
- * form still stands as ready to submit.
+ * left out. An answer about one works on once no question and no Hand back waits, unless the form
+ * still stands as ready to submit, also in a tab the person took.
  */
 export const answerSite = (
   application: number,
@@ -419,11 +419,12 @@ export const answerSite = (
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
       if (open.ask.framed === true) {
         const runs = yield* runsOf(application);
-        if (questionWaits(runs) || needsHandBack(runs.at(-1))) return;
+        if (questionWaits(runs)) return;
         if (readyStands(runs)) {
           yield* changeStatus(application, "ready");
           return;
         }
+        if (needsHandBack(runs.at(-1))) return;
       } else if (!confirmed) {
         const left = open.ask.board === true ? "board_only" : null;
         yield* changeApplication(application, routeColumns(left));

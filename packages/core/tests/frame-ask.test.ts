@@ -129,6 +129,17 @@ void test("a no to the frame's card leaves a form handed over as ready to the pe
     assert.equal(await inStore(folder, dueTurn(application)), "none");
   }));
 
+void test("a no after a takeover of a form handed over as ready leaves it ready", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await met(folder);
+    await atTime(folder, LATER, handOff(run, READY));
+    await atTime(folder, LATER, endRun(run, "ended"));
+    await inStore(folder, pauseQuestions(application, run));
+    await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: false }));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
 void test("a card asked after an earlier turn's ready form goes on with the fill at any answer", () =>
   inFolder(async (folder) => {
     for (const confirmed of [true, false]) {
