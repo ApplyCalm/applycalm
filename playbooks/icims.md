@@ -1,0 +1,48 @@
+---
+id: icims
+name: iCIMS
+version: 1
+status: draft
+url_patterns:
+  - "*.icims.com/jobs/*"
+tier: community
+requires_login: true
+form_shape: multi_step
+allowed_buttons: []
+submit_request_patterns: []
+posting_closed: []
+---
+
+> **Draft.** Checked on 2026-12-23 on a made-up copy of the form's shape only, with nothing sent. The copy follows iCIMS's guide for candidates and one university's guide ([sources](../docs/research/application-systems.md)). Nobody has checked it on a real iCIMS form. `allowed_buttons` and `submit_request_patterns` are empty until someone does.
+
+## Overview
+
+iCIMS asks for an email address first. A new person then fills a profile with a CV, a login and a password. The employer's questions follow on pages of their own. The form may stand in a frame of the employer's page. ApplyCalm reads the frame with the rest of the page.
+
+## Reading the job description
+
+- The posting shows the full description, with a button such as "Apply for this job online".
+- That press is the person's. Hand over with `ac_handoff(reason: "button_needs_human")` when the description is read.
+
+## Form quirks
+
+- **Submit at every step.** The buttons that end a step are named "Submit Profile" and "Submit". You cannot press them, and none of them says whether more steps follow. Fill the page and hand over. In the summary, say that this may be a step and not the end, and ask the person to hand the tab back if another page shows.
+- **No way back.** The person cannot return to an earlier step. Check every field of the page before you hand over.
+- **Login and password.** The profile page can hold these among the other fields. Leave the password to the person and name it in the summary. Fill the rest.
+- **CV upload.** The CV stands at the top of the profile page. Upload the approved `resume.pdf` from this application's folder first. iCIMS can fill fields from it, so read the page again and check each one against `ac_profile_get`.
+- **Equal opportunity questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
+
+## Always hand over when
+
+- The page asks for a password, a code from an email, or to sign in.
+- A CAPTCHA or an anti-bot challenge appears.
+- A field asks for a government ID number, date of birth or bank details.
+- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+
+## Before handing over for submission
+
+1. Every required field of the page is filled, apart from the ones left to the person, and no validation error is showing.
+2. The last step is the page with the employer's questions, after the profile. Nothing tells it from the others for sure, so treat every Submit as one that may send the application.
+3. On the last step, call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check. On an earlier step, use `ac_handoff(reason: "button_needs_human")`.
+
+The agent does not click any of these buttons. The user does.
