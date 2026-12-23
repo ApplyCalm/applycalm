@@ -1,6 +1,6 @@
 // The one list of what a phone the person allowed may ask of this computer (ARCHITECTURE §8). Each
 // call runs what the app's own page runs, with the same schema on its input. None of them submits
-// an application, sends a form a page held back, presses in the tab, deletes anything or changes
+// an application, sends a form a page held back, presses in the tab, deletes one or changes
 // the profile, the providers or the settings.
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { CallName } from "@applycalm/core/phone-link/messages";

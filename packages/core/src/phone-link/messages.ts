@@ -85,6 +85,8 @@ const NeedsYou = Schema.Struct({
       kind: NeedKind,
       /** The same for as long as the same thing waits. */
       key: Schema.String,
+      /** No call of a phone answers it, so the person does that on the computer. */
+      onComputer: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
 });

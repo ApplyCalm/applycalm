@@ -53,28 +53,27 @@ const Fit = Schema.Struct({
   cvs: Schema.Array(Cv),
 });
 
-const CvLine = Schema.Struct({
+const ChangedLine = Schema.Struct({
   text: Schema.String,
   /** The line a rewriting change replaced. */
   was: Schema.optionalKey(Schema.String),
-  change: Schema.optionalKey(
-    Schema.Struct({
-      kind: Schema.optionalKey(Schema.Literals(["added", "removed", "rewritten"])),
-      /** The change's place in the list, by which the person keeps it or turns it off. */
-      index: Schema.Int,
-      /** The names of the profile entries the change draws on. */
-      sources: Texts,
-    }),
-  ),
+  change: Schema.Struct({
+    kind: Schema.optionalKey(Schema.Literals(["added", "removed", "rewritten"])),
+    /** The change's place in the list, by which the person keeps it or turns it off. */
+    index: Schema.Int,
+    /** The names of the profile entries the change draws on. */
+    sources: Texts,
+  }),
 });
 
 const CvChanges = Schema.Struct({
   /** What the person read, which an approval names, so a CV that changed since is not approved. */
   revision: Schema.String,
   language: Schema.String,
-  name: Schema.String,
-  headline: Schema.String,
-  sections: Schema.Array(Schema.Struct({ heading: Schema.String, lines: Schema.Array(CvLine) })),
+  /** The lines that change, under the headings they have in the CV. None when no line does. */
+  sections: Schema.Array(
+    Schema.Struct({ heading: Schema.String, lines: Schema.Array(ChangedLine) }),
+  ),
   /** The places of the changes that are off. */
   off: Schema.Array(Schema.Int),
 });
@@ -84,16 +83,6 @@ export const PhoneJob = Schema.Struct({
   /** Null until the agent reads the job. */
   company: Schema.NullOr(Schema.String),
   role: Schema.NullOr(Schema.String),
-  status: Schema.Literals([
-    "inbox",
-    "inProgress",
-    "needsYou",
-    "ready",
-    "applied",
-    "interview",
-    "offer",
-    "archived",
-  ]),
   /** What it waits on the person for, as the "Needs you" list names it. */
   waits: Schema.NullOr(NeedKind),
   /** Whether the agent works on it now, or is about to. */

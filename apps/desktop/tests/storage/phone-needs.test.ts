@@ -61,6 +61,24 @@ void test("a phone hears what waits as something new does, and that nothing wait
     assert.deepEqual(await phone.next(), list());
   }));
 
+void test("the list says which application is answered on the computer", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data } = desk;
+    const application = await approvedFill(workspace, data, [ORCHARD]);
+    const run = await workspace(startRun(application, "codex"));
+    const provider = { kind: "provider", provider: "Orchard proxy" } as const;
+    await workspace(endRun(run, "failed", provider));
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+    const heard = await phone.next();
+    assert.ok(heard.type === "needsYou");
+    assert.deepEqual(
+      heard.waiting.map(({ kind, onComputer }) => [kind, onComputer]),
+      [["agent", true]],
+    );
+  }));
+
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
   withPhones(async (desk) => {
     const { phone } = await paired(desk, "Rana’s phone");
