@@ -3,6 +3,7 @@
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
+import { saysChoose } from "./answer-words.ts";
 import { asksNothing, type Seen, tellsHow } from "./elements.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
@@ -199,7 +200,8 @@ export function aroundIn(
   };
   const asks = () => tell((text) => !asksNothing(text));
   // The question itself may stand further out than words that say what to choose.
-  const settles = () => tell((text) => !asksNothing(text) && !CHOOSE.test(text));
+  const settles = () =>
+    tell((text) => !asksNothing(text) && !CHOOSE.test(text) && !saysChoose(text));
   const ends = ({ button, alike }: Control): boolean => {
     // A button such as "?" for help stands in a question, or after the words of the one before.
     if (!alike) return !button || settles();
