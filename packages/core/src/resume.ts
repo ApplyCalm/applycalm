@@ -77,6 +77,13 @@ export const goesOn = Effect.gen(function* () {
   return going;
 });
 
+interface WorkingRow {
+  readonly id: number;
+  readonly application: number;
+  readonly parent: number | null;
+  readonly tab: "agent" | "person";
+}
+
 /**
  * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
  * a run the app left at work, as when it crashed mid-turn, has no turn any more. A handoff or a
@@ -85,13 +92,15 @@ export const goesOn = Effect.gen(function* () {
  */
 export const endWorkingRuns = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ id: number; application: number; tab: "agent" | "person" }>`
-    SELECT id, application_id AS application, CASE pause_reason WHEN 'person' THEN 'person' ELSE 'agent' END AS tab
+  const rows = yield* sql<WorkingRow>`
+    SELECT id, application_id AS application, parent_run_id AS parent,
+      CASE pause_reason WHEN 'person' THEN 'person' ELSE 'agent' END AS tab
     FROM agent_runs WHERE state = 'working'
   `;
-  for (const { id, application, tab } of rows) {
+  for (const { id, application, parent, tab } of rows) {
     yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: tab });
-    yield* markAsked(application, "needs_you");
+    // A helper read none of them, and the person's own can be at work with no turn.
+    if (parent === null) yield* markAsked(application, "needs_you");
   }
 });
 

@@ -30,7 +30,6 @@ import {
   RetrySchema,
   type SiteAnswer,
   SiteAnswerSchema,
-  StopHelperSchema,
   StopJobSchema,
 } from "../shared/job.ts";
 import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
@@ -50,6 +49,7 @@ import { recordOf } from "./applications-view.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
+import { serveHelpers } from "./helper-ipc.ts";
 import { handle } from "./ipc.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveTailored } from "./job-cv-ipc.ts";
@@ -417,13 +417,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
-  handle(window, CHANNELS.stopHelper, StopHelperSchema, ({ application, helper }) =>
-    runs.stopHelper(Number(application), helper).catch((error: unknown) => {
-      services.actionFailed(error);
-      // The row takes its Stop button back at once.
-      throw error;
-    }),
-  );
+  serveHelpers(window, services);
   serveJobActions(window, services, ordered);
   serveTailored(window, services, ordered, (id, current) =>
     againUnlessAtWork(services, id, current),

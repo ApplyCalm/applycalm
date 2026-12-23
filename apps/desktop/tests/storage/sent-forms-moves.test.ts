@@ -22,6 +22,7 @@ import type { Status } from "../../src/shared/applications.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
@@ -51,6 +52,7 @@ async function atWork(tab: number) {
     folder,
     runs: folder,
     harness: () => fakeHarness([], { waits: true, released: async () => working.resolve() }),
+    targets: ownCodexOnly,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => assert.fail("This turn has no browser tools"),
     changed: () => undefined,

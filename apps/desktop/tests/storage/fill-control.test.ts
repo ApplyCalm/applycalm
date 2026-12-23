@@ -22,6 +22,7 @@ import {
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 const unexpected = () => assert.fail("Nothing here opens the tab or fails");
 
@@ -45,6 +46,7 @@ const options = {
   workspace,
   runs: join(folder, "runs"),
   harness: () => fakeHarness([]),
+  targets: ownCodexOnly,
   agentOf: () => runAgent(folder, { language: "en", appearance: "light" }, undefined),
   tab: unexpected,
   takeFailed: unexpected,

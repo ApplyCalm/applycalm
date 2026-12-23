@@ -1,0 +1,63 @@
+// What each provider of the agent menu offers now, read for a helper that names it (ARCHITECTURE
+// §3.7). Each read is its own, so none moves the lists the agent menu holds.
+import type { BrowserWindow } from "electron";
+import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
+import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
+import { Effect } from "effect";
+import { parsePiModels } from "../shared/settings.ts";
+import { overviewOf } from "./codex-overview.ts";
+import type { HelperModel, TargetSources } from "./helper-targets.ts";
+import { openCodeModels } from "./opencode.ts";
+import { PROVIDERS } from "./provider-catalog.ts";
+import { piInstallation } from "./provider-find.ts";
+import { serveSettingsInfo, type SettingsInfoServices } from "./settings-ipc.ts";
+
+type Services = SettingsInfoServices;
+
+async function codexModels(services: Services, account: string | null): Promise<HelperModel[]> {
+  const { inspecting } = services.signIns;
+  const found = await inspecting.inTurn(() => overviewOf(services, account));
+  if (found.state !== "ready") throw new Error(`Codex is ${found.state}`);
+  return found.models.map(({ id, efforts }) => ({ id, efforts, own: id === found.ownModel }));
+}
+
+async function piModels(services: Services): Promise<HelperModel[]> {
+  const setup = piInstallation(PROVIDERS.pi, services.searchRoots);
+  if (setup === undefined) throw new Error("Pi is missing");
+  const check = inspectPi(setup, services.piKeys, services.runsDir);
+  const models = parsePiModels(await Effect.runPromise(check, { signal: services.quitting }));
+  return models.map(({ id, reasoningEfforts }) => ({ id, efforts: reasoningEfforts }));
+}
+
+/** The levels of a model whose provider need not name any. */
+const levelsOf = ({ id, reasoningEfforts = [] }: LeveledModel): HelperModel => ({
+  id,
+  efforts: reasoningEfforts,
+});
+interface LeveledModel {
+  readonly id: string;
+  readonly reasoningEfforts?: readonly string[] | undefined;
+}
+
+function helperCatalogs(services: Services): Pick<TargetSources, "cliFound" | "models"> {
+  const { cliCatalog, quitting } = services;
+  return {
+    cliFound: () => cliCatalog.found(services),
+    models: async (provider, account) => {
+      if (provider === "codex") return codexModels(services, account);
+      if (provider === "pi") return piModels(services);
+      if (isCliProvider(provider)) {
+        const { state, models } = await cliCatalog.read(services, quitting, { provider });
+        if (state !== "models") throw new Error(`${provider} is ${state}`);
+        return models.map(levelsOf);
+      }
+      return (await openCodeModels(services, "direct", quitting)).map(levelsOf);
+    },
+  };
+}
+
+/** Serves what Settings says of each provider, which a helper's choice of one reads too. */
+export const serveProviders = (window: BrowserWindow, services: Services) => ({
+  endVendors: serveSettingsInfo(window, services),
+  targets: { settings: services.settings, ...helperCatalogs(services) },
+});

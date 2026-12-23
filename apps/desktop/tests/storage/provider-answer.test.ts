@@ -21,6 +21,7 @@ import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { testFolder } from "./folder.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://kestrel-jobs.example/jobs/12";
@@ -61,6 +62,7 @@ function askingRuns(launched: () => void) {
         tasks.push(told(task.slice(task.lastIndexOf("\n") + 1)));
       });
     },
+    targets: ownCodexOnly,
     agentOf: () => agent,
     tab: noTab,
     takeFailed: noTab,

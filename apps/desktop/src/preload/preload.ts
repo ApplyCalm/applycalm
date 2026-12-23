@@ -23,6 +23,7 @@ import {
 import { LINK_CHANNELS, parseJobLink } from "../shared/job-link.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
+import { parseHelperAsked } from "../shared/helper-calls.ts";
 import {
   parseApplicationId,
   parseBrowserActivity,
@@ -212,6 +213,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseJobActivity(await ipcRenderer.invoke(CHANNELS.getJobActivity, application)),
   stopJob: (application, turnId) => done(CHANNELS.stopJob, { application, turnId }),
   stopHelper: (application, helper) => done(CHANNELS.stopHelper, { application, helper }),
+  askHelper: async (ask) => parseHelperAsked(await ipcRenderer.invoke(CHANNELS.askHelper, ask)),
+  answerHelper: (answer) => done(CHANNELS.answerHelper, answer),
   tryJobAgain: (application, searchModel = null) =>
     done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),

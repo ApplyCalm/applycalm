@@ -48,6 +48,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.undoArchive,
   CHANNELS.pickJobAgent,
   CHANNELS.confirmJobProvider,
+  CHANNELS.askHelper,
+  CHANNELS.answerHelper,
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,

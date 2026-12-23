@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { BrowserWindow, type WebContents } from "electron";
 import { dropForms, holdForm } from "@applycalm/browser-engine/held";
 import { startFromWords } from "@applycalm/core/messages";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { listApplications, statusOf } from "@applycalm/core/applications";
 import { moveApplication } from "@applycalm/core/tracking";
 import { needsHandBack } from "@applycalm/core/page-waits";
@@ -18,6 +19,18 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, LINK, ORCHARD } from "../storage/approved-fill.ts";
 import { quitDuringRead } from "./tab-quit-read.ts";
+import { ownCodexOnly } from "../storage/targets.ts";
+
+const plainRuns = (folder: string, page: WebContents) => ({
+  folder,
+  runs: folder,
+  tab: () => page,
+  playbooks: [],
+  heldForms: () => new Set<string>(),
+  appLanguage: () => "en" as const,
+  targets: ownCodexOnly,
+  agentOf: (pick: AgentChoice | undefined) => runAgent(folder, ownCodexOnly.settings(), pick),
+});
 
 const ask = { name: "ac_ask_user", arguments: { question: "Why Orchard Lane?" } };
 
@@ -80,13 +93,7 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
   const failure = new Error("Cannot refresh after the fill ends");
   const failures: unknown[] = [];
   const jobs = jobRuns({
-    folder,
-    runs: folder,
-    tab: () => page,
-    playbooks: [],
-    heldForms: () => new Set(),
-    appLanguage: () => "en",
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    ...plainRuns(folder, page),
     harness: agent.harness,
     workspace: async (effect) => {
       const held = pause.wait(jobs.working(application));
@@ -233,13 +240,7 @@ async function stopSearch(page: WebContents, folder: string) {
   let saving = false;
   let stopped: Promise<void> | undefined;
   const jobs = jobRuns({
-    folder,
-    runs: folder,
-    tab: () => page,
-    playbooks: [],
-    heldForms: () => new Set(),
-    appLanguage: () => "en",
-    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    ...plainRuns(folder, page),
     harness: () => {
       launches += 1;
       return fakeHarness([], {

@@ -29,6 +29,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
+import { JOB_STOP_CHANNELS } from "./job-channels.ts";
 import type { MessageCalls } from "./job-queued.ts";
 import type { ShownAgent } from "./shown-agent.ts";
 import type {
@@ -201,8 +202,7 @@ export const CHANNELS = {
   getJob: "job:get",
   getJobActivity: "job:activity",
   getBrowserActivity: "browser:activity",
-  stopJob: "job:stop",
-  stopHelper: "job:stop-helper",
+  ...JOB_STOP_CHANNELS,
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
   pickJobAgent: "job:agent",

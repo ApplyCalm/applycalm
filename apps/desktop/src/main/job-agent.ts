@@ -1,10 +1,13 @@
 import { type AgentChange, type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
+import type { HelperAsk, HelperAsked } from "../shared/helper-calls.ts";
 import type { AgentPick } from "../shared/job.ts";
 import type { SearchAgentPick } from "../shared/searches.ts";
 import { cliOf } from "../shared/settings.ts";
+import { recipientOf } from "./helper-targets.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { harnessOf } from "./run-agent.ts";
+import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
 
@@ -90,6 +93,24 @@ export const pickSearchAgent = (services: PickServices, { search, ...change }: S
   takesPick(services, change, (next, base) =>
     services.workspace(changeSearchAgent(Number(search), next, base)),
   );
+
+/** Starts the helper the person asked, once its provider is still the one their notice named. */
+export async function askHelper(
+  services: PickServices & { readonly runs: Pick<JobServices["runs"], "askHelper"> },
+  { application, text, agent: part, to }: HelperAsk,
+): Promise<HelperAsked> {
+  const id = Number(application);
+  const { picked } = await services.workspace(storedJob(id));
+  let choice: AgentChoice | undefined;
+  // The rules of a pick for the application's own agent, which this one leaves as it is.
+  const taken = await takesPick(services, part, async (change, base) => {
+    choice = { ...base(picked), ...change };
+  });
+  if (!taken || choice === undefined) return "changed";
+  const agent = services.agentOf(choice);
+  if (recipientOf(agent) !== to) return "changed";
+  return services.runs.askHelper(id, text, agent);
+}
 
 async function takesPick(services: PickServices, change: Picked, keep: Keep): Promise<boolean> {
   try {

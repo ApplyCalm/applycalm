@@ -5,6 +5,7 @@ import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { ClearSchema, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
@@ -32,18 +33,10 @@ export const StopJobSchema = Schema.Struct({
   turnId: Schema.UndefinedOr(Schema.Int),
 });
 
-/** The person's Stop on one helper, which leaves its turn and the other helpers at work. */
-export const StopHelperSchema = Schema.Struct({
-  application: ApplicationIdSchema,
-  helper: Schema.Int.check(Schema.isGreaterThan(0)),
-});
-
 /** What the page calls to stop work on an application. */
-export interface JobStops {
+export interface JobStops extends HelperCalls {
   /** A Stop from the workspace names the turn. A pending send can be cancelled before it starts. */
   readonly stopJob: (application: string, turnId?: number) => Promise<void>;
-  /** The person's Stop on one helper, by its id. It fails when the helper could not be stopped. */
-  readonly stopHelper: (application: string, helper: number) => Promise<void>;
   /** A late press must leave a later fill alone, even on the same job. */
   readonly takeControl: (application: string, turnId: number) => Promise<void>;
 }

@@ -163,6 +163,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   stopCvImport: true,
   stopFind: true,
   stopHelper: true,
+  askHelper: true,
+  answerHelper: true,
   stopJob: true,
   takeControl: true,
   takeJobLink: true,

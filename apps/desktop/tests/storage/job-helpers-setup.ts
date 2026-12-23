@@ -9,11 +9,13 @@ import { helpersOf } from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
+import { helperTarget } from "../../src/main/helper-targets.ts";
 import { createHelperRunner, type HelperRunnerOptions } from "../../src/main/job-helpers.ts";
 import type { RunAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { ownCodexOnly } from "./targets.ts";
 
-const NO_PROVIDERS = { read: async () => undefined, write: async () => undefined };
+const NO_PROVIDERS = { read: async () => undefined };
 const APP = {
   company: "Harbor Grid",
   roleTitle: "Staff UI Engineer",
@@ -52,6 +54,12 @@ export const runnerIn = (
     folder: root,
     runs: runsDir,
     agent: agentWith(),
+    target: (asked) =>
+      helperTarget(
+        { ...ownCodexOnly, agentOf: () => agentWith() },
+        change.agent ?? agentWith(),
+        asked,
+      ),
     harness: () => fakeHarness([], { waits: true }),
     providers: NO_PROVIDERS,
     application: app,

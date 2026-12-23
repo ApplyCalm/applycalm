@@ -34,6 +34,7 @@ async function removeJob(
       cancelWaiting(runs, application, (id) => refresh(runs.options, id));
       return stopTurn(runs, application, "move");
     });
+    await runs.beside.stop(application);
     // Each turn reports its own failure. What it saves as it ends must come before the delete.
     await Promise.allSettled([...ofJob].flatMap(([turn, id]) => (id === application ? turn : [])));
     dropForms(runs.options.heldForms(application));

@@ -48,6 +48,7 @@ import { sentDuringFill } from "./tab-read-after.ts";
 import { sentAfterAsking } from "./tab-sent-asked.ts";
 import { firstTurnHandsOver } from "./tab-first-handoff.ts";
 import { failingServer } from "../failing-server.ts";
+import { ownCodexOnly } from "../storage/targets.ts";
 
 type Turn = Fiber.Fiber<string, unknown>;
 
@@ -100,6 +101,7 @@ async function closedDuringHandBack(page: WebContents, folder: string, archive: 
     playbooks: [],
     heldForms: held.formsOf,
     appLanguage: () => "en",
+    targets: ownCodexOnly,
     agentOf: unexpected,
     harness: unexpected,
     takeFailed: unexpected,
@@ -166,6 +168,7 @@ async function quitAfterFailedStop(page: WebContents, folder: string) {
     folder,
     runs: folder,
     harness: () => fakeHarness([], { waits: true, released: async () => running.resolve() }),
+    targets: ownCodexOnly,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => page,
     changed: (id) => assert.equal(id, application),

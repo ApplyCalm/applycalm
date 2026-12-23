@@ -12,6 +12,7 @@ import { messagesOf, toldMessages } from "../src/messages.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { addEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
+import { startHelperRun } from "../src/helpers.ts";
 import { endWorkingRuns, goesOn, leftOver } from "../src/resume.ts";
 import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -272,6 +273,23 @@ void test("after a crash in the turn on their comments, the card waits on the pe
     assert.deepEqual(await inStore(folder, goesOn), [
       { application, link: "https://jobs.example.com/kestrel-maps/frontend" },
     ]);
+  }));
+
+void test("a crash with only the person's own helper at work moves no application", () =>
+  inFolder(async (folder) => {
+    const { application } = await waiting(folder);
+    const before = await inStore(folder, statusOf(application));
+    await inStore(folder, askForChanges(application, ASK), 3);
+    await inStore(folder, markAsked(application, "in_progress"), 3);
+    const [parent] = await inStore(folder, runsOf(application));
+    assert.ok(parent);
+    const asked = { harness: "claude", task: "Read it again", by: "person" } as const;
+    await inStore(folder, startHelperRun(parent.id, asked), 4);
+    await inStore(folder, endWorkingRuns, 5);
+    assert.deepEqual(
+      [before, await inStore(folder, statusOf(application))],
+      ["needs_you", "in_progress"],
+    );
   }));
 
 void test("comments no turn answered stay with the ones sent after them", () =>

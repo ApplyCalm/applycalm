@@ -24,6 +24,7 @@ import { failingServer } from "../failing-server.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 const link = "https://jobs.example.com/maps";
 const shared = "Drew street maps";
@@ -178,6 +179,7 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
         starts += 1;
         return fakeHarness([call]);
       },
+      targets: ownCodexOnly,
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
       tab: unused,
       takeFailed: unused,

@@ -56,7 +56,7 @@ import { hearJobLinks } from "./job-links.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
-import { type JobRuns, jobRuns } from "./job-run.ts";
+import { type JobRunOptions, type JobRuns, jobRuns } from "./job-run.ts";
 import { postingWatch, watchDaily } from "./posting-watch.ts";
 import { serveScout } from "./scout-ipc.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
@@ -72,7 +72,7 @@ import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { showMenu } from "./show-menu.ts";
-import { serveSettingsInfo } from "./settings-ipc.ts";
+import { serveProviders } from "./helper-catalogs.ts";
 import { serveSettings } from "./settings-change-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
@@ -265,6 +265,7 @@ type RunSetup = Awaited<ReturnType<typeof runSetup>> &
     readonly held: HeldLines;
     readonly changed: Telling["changed"];
     readonly active: ActiveTime;
+    readonly targets: JobRunOptions["targets"];
   };
 
 /** What prints the tailored CV: each CV language's words and the CV faces. */
@@ -392,7 +393,7 @@ async function start(): Promise<void> {
   serveAnswers(window, workspace);
   const endPhones = servePhones(window, { ...last, settings, addresses });
   const going = await settleStart(last, tell, settings.current);
-  const endVendors = serveSettingsInfo(window, {
+  const { endVendors, targets } = serveProviders(window, {
     workspace,
     folder,
     runsDir: setup.runs,
@@ -403,7 +404,7 @@ async function start(): Promise<void> {
     signIns,
   });
   const active = watchActive(window, { ...last, background: inBackground });
-  runs = serveJobRuns(window, workspace, { ...setup, active }, { messages: text, faces });
+  runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, endPhones);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);

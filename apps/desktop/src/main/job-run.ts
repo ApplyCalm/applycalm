@@ -28,6 +28,7 @@ import { Effect, Fiber } from "effect";
 import type { SiteAnswer } from "../shared/job.ts";
 import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
+import { type HelperActs, helperActs, type HelperOptions } from "./helper-runs.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
   closedOn,
@@ -77,7 +78,7 @@ import type { UnderWay } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
-export interface JobRunOptions {
+export interface JobRunOptions extends HelperOptions {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
@@ -213,7 +214,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, Moves {
+export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, HelperActs, Moves {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -233,8 +234,6 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, Mo
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
-  /** The person's Stop on one helper of the turn at work, which goes on without it. */
-  readonly stopHelper: (application: number, helper: number) => Promise<void>;
   /**
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
@@ -521,7 +520,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (id) => stopByPerson(runs, id),
-    stopHelper: async (id, helper) => runs.helpers.get(id)?.stopOne(helper),
+    ...helperActs(runs),
     ...noMoves(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
