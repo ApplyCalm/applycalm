@@ -1,4 +1,4 @@
-// The posting watch's one request (ARCHITECTURE §6.3): a GET of the job's address from Node's own
+// The posting watch's one request (ARCHITECTURE §6.3), and the scout's (§6.4): a GET from Node's own
 // HTTP stack, so no cookie, profile or session of the browser goes with it, and no personal data.
 import { lookup } from "node:dns";
 import { type IncomingMessage, request as plainRequest } from "node:http";
@@ -87,15 +87,15 @@ interface Answered {
   readonly page: string;
 }
 
-/** What `response` says. The status is most often the answer, so its page is read only on `reads`. */
-async function answeredBy(response: IncomingMessage, reads: boolean): Promise<Answered> {
+/** What `response` says, and its page up to just past `most` characters, or none of it for 0. */
+async function answeredBy(response: IncomingMessage, most: number): Promise<Answered> {
   const { statusCode: status = 0, headers } = response;
   let page = "";
   response.setEncoding("utf8");
-  if (reads)
+  if (most > 0)
     for await (const part of response) {
       page += String(part);
-      if (page.length > PAGE_CHARACTERS) break;
+      if (page.length > most) break;
     }
   response.destroy();
   return { status, movedTo: headers.location, page };
@@ -106,7 +106,7 @@ async function answeredBy(response: IncomingMessage, reads: boolean): Promise<An
  * reached, its name is off the public web, or its time ran out. A name is looked up with
  * `publicLookup`, an address written as one was judged already.
  */
-function ask({ url, named }: Asked, reads: boolean): Promise<Answered | undefined> {
+function ask({ url, named }: Asked, most: number): Promise<Answered | undefined> {
   const send = url.protocol === "https:" ? secureRequest : plainRequest;
   return new Promise((resolve) => {
     let answers = false;
@@ -114,7 +114,7 @@ function ask({ url, named }: Asked, reads: boolean): Promise<Answered | undefine
       url,
       {
         // A page that is read comes as plain text.
-        headers: { ...headersOf(url), ...(reads ? { "accept-encoding": "identity" } : {}) },
+        headers: { ...headersOf(url), ...(most > 0 ? { "accept-encoding": "identity" } : {}) },
         // A connection of its own, which no other request shares and which closes after this one,
         // where fetch asked the site to keep it open.
         agent: false,
@@ -124,7 +124,7 @@ function ask({ url, named }: Asked, reads: boolean): Promise<Answered | undefine
       (response) => {
         answers = true;
         // A page cut short gives no answer.
-        answeredBy(response, reads).then(resolve, () => resolve(undefined));
+        answeredBy(response, most).then(resolve, () => resolve(undefined));
       },
     );
     request.on("error", () => resolve(undefined));
@@ -134,6 +134,15 @@ function ask({ url, named }: Asked, reads: boolean): Promise<Answered | undefine
     });
     request.end();
   });
+}
+
+/**
+ * What `address` answers one GET with, sent as the posting watch sends its own, and up to just past
+ * `most` characters of it. No redirect is followed. Undefined means no site answered.
+ */
+export async function pageAt(address: string, most: number): Promise<Answered | undefined> {
+  const asked = askedOf(address);
+  return asked === undefined ? undefined : ask(asked, most);
 }
 
 const NO_SIGNS: ClosedSigns = { url_patterns: [], posting_closed: [] };
@@ -162,11 +171,12 @@ function judge({ status, movedTo, page }: Answered, from: URL, signs: ClosedSign
  * address only on the public web.
  */
 export async function answerOf(address: string, signs = NO_SIGNS): Promise<PostingAnswer> {
-  const reads = signs.posting_closed.some((sign) => "text" in sign);
+  // The status is most often the answer, so a page is read only for its words.
+  const most = signs.posting_closed.some((sign) => "text" in sign) ? PAGE_CHARACTERS : 0;
   const answerAt = async (at: string) => {
     // Judged once, so the address the request goes to is the one judged.
     const asked = askedOf(at);
-    const answered = asked === undefined ? undefined : await ask(asked, reads);
+    const answered = asked === undefined ? undefined : await ask(asked, most);
     return asked === undefined || answered === undefined
       ? "other"
       : judge(answered, asked.url, signs);

@@ -6,7 +6,6 @@ import { mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
@@ -17,6 +16,7 @@ import { TestClock } from "effect/testing";
 import { postingWatch } from "../../src/main/posting-watch.ts";
 import { failingServer } from "../failing-server.ts";
 import { testFolder } from "./folder.ts";
+import { allowLocalSite } from "./local-sites.ts";
 
 // Made-up data only (AGENTS.md, rule 8). 2026-12-03 at 14:00 UTC.
 const NOW = Date.UTC(2026, 11, 3, 14, 0);
@@ -43,7 +43,7 @@ const server = createServer((request, response) => {
 });
 const port = await listen(server);
 // This server is on this computer, so it answers as a test build's own site.
-allowLocalSites([`http://127.0.0.1:${String(port)}`]);
+allowLocalSite(`http://127.0.0.1:${String(port)}`);
 after(() => {
   server.closeAllConnections();
   server.close();
