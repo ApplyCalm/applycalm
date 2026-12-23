@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Take only a message of its own site in a test page.
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
 - 2026-12-23 Ask while a form of the page still waits for the person, though the page gives thanks for another.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.
 - 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
 - 2026-12-23 Stop an end-to-end file that still runs after fifteen minutes, and print what it had said.
-- 2026-12-23 Read a sign-in link's end in one pass, and write a dev test's settings only when new, as CodeQL asked.

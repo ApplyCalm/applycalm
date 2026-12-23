@@ -104,8 +104,8 @@
           }, Number(action)),
         );
       // The page around the form counts the press before the form in the frame leaves.
-      addEventListener("message", async ({ data, source }) => {
-        if (data !== "pressed") return;
+      addEventListener("message", async ({ data, origin, source }) => {
+        if (origin !== location.origin || data !== "pressed") return;
         await post("/sent/json");
         source.postMessage("counted", "*");
       });
