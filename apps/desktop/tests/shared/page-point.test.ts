@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Schema } from "effect";
+import {
+  coloursOf,
+  PageAskToPointSchema,
+  parsePagePointEvent,
+  PointStepSchema,
+} from "../../src/shared/page-point.ts";
+
+const field = {
+  question: "Which city do you live in?",
+  kind: "textbox",
+  nth: 1,
+  of: 1,
+  page: "https://jobs.example.com/apply",
+};
+
+void test("the colour of the outline is read from the app's accent, and nothing else passes for one", () => {
+  assert.deepEqual(coloursOf("#c84200"), { r: 200, g: 66, b: 0 });
+  const takes = Schema.is(PageAskToPointSchema);
+  assert.equal(takes({ application: "7", accent: "#F8b07a" }), true);
+  for (const accent of ["", "c84200", "#fff", "#c84200;", "red"])
+    assert.equal(takes({ application: "7", accent }), false, accent);
+  assert.equal(takes({ application: "seven", accent: "#c84200" }), false);
+});
+
+/** How well `colour` shows on white and on black, as WCAG counts contrast. */
+function showsOn(colour: { readonly r: number; readonly g: number; readonly b: number }) {
+  const [r = 0, g = 0, b = 0] = [colour.r, colour.g, colour.b].map((part) =>
+    part / 255 <= 0.03928 ? part / 255 / 12.92 : ((part / 255 + 0.055) / 1.055) ** 2.4,
+  );
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return Math.min(1.05 / (light + 0.05), (light + 0.05) / 0.05);
+}
+
+void test("the outline shows on a white page and on a black one, whatever the app's accent", () => {
+  // The dark appearance's accents are pale, and those for more contrast are nearly black.
+  for (const accent of ["#ffffff", "#f0b27a", "#c84200", "#05323b", "#000000"])
+    assert.ok(showsOn(coloursOf(accent)) >= 3, accent);
+});
+
+void test("a step goes one field on or back", () => {
+  const takes = Schema.is(PointStepSchema);
+  assert.deepEqual([1, -1, 0, 2, "1"].map(takes), [true, true, false, false, false]);
+});
+
+void test("the page hears a field by its question and kind, and nothing it holds", () => {
+  assert.deepEqual(parsePagePointEvent({ kind: "picked", field: { ...field, value: "Hamburg" } }), {
+    kind: "picked",
+    field,
+  });
+  assert.deepEqual(parsePagePointEvent({ kind: "over" }), { kind: "over" });
+  assert.throws(() => parsePagePointEvent({ kind: "picked" }));
+  assert.throws(() => parsePagePointEvent({ kind: "ended", why: "bored" }));
+});

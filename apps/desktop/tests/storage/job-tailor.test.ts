@@ -213,7 +213,14 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
 
 async function startTools(scope: TurnScope, run: number) {
   assert.ok(scope.tools);
-  return scope.tools({ run, browser: unused, drive: unused, helpers: unused, page: unused });
+  return scope.tools({
+    run,
+    browser: unused,
+    drive: unused,
+    helpers: unused,
+    page: unused,
+    fields: unused,
+  });
 }
 
 const replyOf = Schema.decodeUnknownSync(

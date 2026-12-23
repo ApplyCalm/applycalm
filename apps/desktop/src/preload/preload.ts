@@ -9,6 +9,7 @@ import {
   parsePicture,
   parseTabState,
 } from "../shared/browser.ts";
+import { parsePagePointEvent } from "../shared/page-point.ts";
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
 import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
@@ -105,6 +106,15 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     return () => ipcRenderer.off(CHANNELS.pageFind, receive);
   },
   focusPage: () => answeredTrue(CHANNELS.focusPage),
+  pointAtPage: (ask) => answeredTrue(CHANNELS.pointAtPage, ask),
+  stopPointing: () => done(CHANNELS.stopPointing),
+  stepPoint: (by) => done(CHANNELS.stepPoint, by),
+  pickPoint: () => done(CHANNELS.pickPoint),
+  onPagePoint: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePagePointEvent(raw));
+    ipcRenderer.on(CHANNELS.pagePoint, receive);
+    return () => ipcRenderer.off(CHANNELS.pagePoint, receive);
+  },
   onPageKey: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePageKey(raw));
     ipcRenderer.on(CHANNELS.pageKey, receive);

@@ -1,4 +1,5 @@
 // A message of the person's as the feed shows it: its words, its files, and what became of it.
+import { PointedFields } from "@applycalm/core/message-fields";
 import { Schema } from "effect";
 
 /** Files the person sent, by number and name. A picture's bytes are asked for one by one. */
@@ -10,11 +11,14 @@ export const ShownFilesSchema = Schema.Struct({
   documents: Schema.optionalKey(Schema.Array(DocumentSchema)),
 });
 export type ShownFiles = typeof ShownFilesSchema.Type;
+export type ShownFields = typeof PointedFields.Type;
 
 export const ShownMessageSchema = Schema.Struct({
   text: Schema.String,
   sentAt: Schema.String,
   ...ShownFilesSchema.fields,
+  /** The fields of the page they pointed at for it. */
+  fields: Schema.optionalKey(PointedFields),
   /** The number a queued one is changed or taken back by, while no turn has read it. */
   queued: Schema.optionalKey(Schema.Int),
   /** The run that read it, and when, if it was sent into that run. */

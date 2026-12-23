@@ -23,6 +23,7 @@ import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import { browserCalls } from "./job-calls.ts";
 import type { NextTurns } from "./job-next.ts";
+import { type FieldReads, pointedOn } from "./job-pointed.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -189,6 +190,9 @@ async function keepReadyPicture(next: NextTurns, key: FormPictureKey, page: WebC
   next.changed(application);
 }
 
+/** What a turn whose tools have not started knows of the page. */
+const noFields: FieldReads["fields"] = () => Promise.resolve([]);
+
 /** The fill turn of `application`, whose job link is `link`. */
 export async function fillingTurn(
   next: NextTurns,
@@ -197,7 +201,11 @@ export async function fillingTurn(
 ): Promise<TurnScope> {
   const data = await next.workspace(fillData(next.folder, application));
   // Read once at work, so a message kept while the turn waited to start is in it.
-  const told = () => toldAfterSiteTo(next, application);
+  let fields = noFields;
+  const told = async () => {
+    const { pointed, ...rest } = await toldAfterSiteTo(next, application);
+    return pointed === undefined ? rest : { ...rest, pointed: pointedOn(pointed, await fields()) };
+  };
   return {
     application,
     link,
@@ -205,7 +213,8 @@ export async function fillingTurn(
     // The sites are read afresh for each move, the form is the one the turn was given: a form whose
     // host the person takes back is refused as taken back, not swapped for an older card's (§4.4).
     fillSite: async () => ({ ...(await next.workspace(fillSite(application))), form: data.form }),
-    tools: async ({ run, browser, drive, page }) => {
+    tools: async ({ run, browser, drive, page, fields: shown }) => {
+      fields = shown;
       const owner = drive();
       const scope = { folder: next.folder, application, run };
       // A run's tools start once, so its handoffs are counted here in the order they were kept.

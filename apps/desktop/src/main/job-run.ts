@@ -47,6 +47,7 @@ import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
+import type { FieldReads } from "./job-pointed.ts";
 import { type Going, withGoing } from "./job-going.ts";
 import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
@@ -113,7 +114,7 @@ export interface JobRunOptions extends HelperOptions {
 }
 
 /** What a turn with tools of its own makes them from. */
-export interface TurnTools {
+export interface TurnTools extends FieldReads {
   readonly run: number;
   /** The tab's tools for the turn, which act and record nothing once the turn has ended. */
   readonly browser: () => Promise<BrowserRun>;

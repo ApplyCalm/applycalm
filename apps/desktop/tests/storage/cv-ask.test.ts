@@ -129,6 +129,7 @@ async function revising(held: Waiting) {
     drive: unused,
     helpers: unused,
     page: unused,
+    fields: unused,
   });
   await taskOf(scope);
   return { server, keep };

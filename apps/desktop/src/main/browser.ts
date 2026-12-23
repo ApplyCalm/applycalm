@@ -22,11 +22,12 @@ import {
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
-import { serveFind, type ServedFind } from "./page-find.ts";
+import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
 import { handle } from "./ipc.ts";
 import { leavesPage, takenByApp } from "./page-keys.ts";
+import { type PersonReads, type ServedPointing, servePointing } from "./page-point.ts";
 
 function serveNavigation(
   window: BrowserWindow,
@@ -86,11 +87,22 @@ function appKeys(window: BrowserWindow) {
   };
 }
 
-/** Find on page, and the keys the app takes from a page: find's own, and its other shortcuts. */
-function serveKeys(window: BrowserWindow): ServedFind {
-  const { shows, takesKey } = serveFind(window);
+/**
+ * Find on page and pointing at a field, with what the app takes from a page for them: the keys of
+ * find, its other shortcuts, and the plain keys and the mouse while the person points.
+ */
+function serveKeys(window: BrowserWindow, reads: PersonReads): ServedPointing {
+  const find = serveFind(window);
   const forApp = appKeys(window);
-  return { shows, takesKey: (input) => takesKey(input) || forApp(input) };
+  const pointing = servePointing(window, reads);
+  return {
+    shows: (page) => {
+      find.shows(page);
+      pointing.shows(page);
+    },
+    takesKey: (input) => find.takesKey(input) || forApp(input) || pointing.takesKey(input),
+    takesMouse: pointing.takesMouse,
+  };
 }
 
 export interface BrowserOptions {
@@ -107,6 +119,7 @@ export interface BrowserOptions {
   readonly forms: FormWatch;
   /** Called once the page of tab `tabId` crashed. */
   readonly onCrash: (tabId: number) => void;
+  readonly personReads: PersonReads;
   /** Hears how each form the person sends ended. */
   readonly sends: SendWatch;
   /** The words that let the person stop a page that opens box after box. */
@@ -139,7 +152,7 @@ export function serveBrowser(
   workspace: Workspace,
   served: BrowserOptions,
 ): ServedBrowser {
-  const { look: ofSettings, ...options } = served;
+  const { look: ofSettings, personReads, ...options } = served;
   let tab: BrowserTab | undefined;
   let bounds: Bounds | undefined;
   let latest: TabState | null = null;
@@ -148,7 +161,7 @@ export function serveBrowser(
   // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
   const placed = () =>
     bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
-  const { shows, takesKey } = serveKeys(window);
+  const { shows, ...takes } = serveKeys(window, personReads);
   const send = (state: TabState, shown: WebContents) => {
     if (latest?.shown !== state.shown || latest.address !== state.address) moves += 1;
     latest = state;
@@ -157,7 +170,7 @@ export function serveBrowser(
   };
   const made = () => {
     if (tab !== undefined) return tab;
-    const opened = openTab(window, { onState: send, takesKey, agentHas, ...options });
+    const opened = openTab(window, { onState: send, ...takes, agentHas, ...options });
     followApplication(window, opened);
     opened.place(placed());
     // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The

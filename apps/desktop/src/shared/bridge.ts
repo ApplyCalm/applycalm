@@ -4,6 +4,7 @@ import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
 import type { Bounds, Look, PageAsk, PageFindEvent, TabState } from "./browser.ts";
 import type { KeyPress } from "./chords.ts";
+import { POINT_CHANNELS, type PointCalls } from "./page-point.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { SheetInput } from "./cv-sheet.ts";
@@ -157,6 +158,7 @@ export const CHANNELS = {
   stopFind: "browser:stop-find",
   pageFind: "browser:find-event",
   focusPage: "browser:focus-page",
+  ...POINT_CHANNELS,
   pageKey: "browser:page-key",
   tabState: "browser:state",
   getTabState: "browser:get-state",
@@ -252,6 +254,7 @@ export interface ApplyCalmBridge
     JobStops,
     MessageCalls,
     PhonesBridge,
+    PointCalls,
     ThreadsBridge {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;

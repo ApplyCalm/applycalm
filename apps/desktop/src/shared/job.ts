@@ -1,6 +1,7 @@
 // The run a job link starts, as the page shows it, and what the page sends about it (ARCHITECTURE
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { LanguageCode } from "@applycalm/core/languages";
+import { PointedFields } from "@applycalm/core/message-fields";
 import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
@@ -118,6 +119,8 @@ export const AgentMessageSchema = Schema.Struct({
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
   /** Whether it goes into the turn at work, when that turn takes words. It is queued otherwise. */
   steer: Schema.optionalKey(Schema.Boolean),
+  /** The fields of the page they pointed at for it. One with any waits for the next turn. */
+  fields: Schema.optionalKey(PointedFields),
 });
 export type AgentMessage = typeof AgentMessageSchema.Type;
 
