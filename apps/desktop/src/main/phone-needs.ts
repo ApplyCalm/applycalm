@@ -5,6 +5,9 @@ import { type Attention, attentionOf } from "@applycalm/core/attention";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { Workspace } from "./workspace.ts";
 
+// The provider to use and the first CV, which only the desktop asks for.
+const ON_COMPUTER = { onComputer: true } as const;
+
 /**
  * Keeps what each application at work waits on. A turn at work changes its application many times a
  * minute, so only what changed since the last look is read again.
@@ -33,8 +36,9 @@ export class PhoneNeeds {
     for (const { id, company, roleTitle, status } of await this.#workspace(listApplications)) {
       if (!AT_WORK.includes(status)) continue;
       const waits = await this.#waitsOf(id);
-      if (waits !== undefined)
-        waiting.push({ application: String(id), company, role: roleTitle, ...waits });
+      if (waits === undefined) continue;
+      const named = { application: String(id), company, role: roleTitle };
+      waiting.push({ ...named, ...waits, ...(waits.kind === "agent" ? ON_COMPUTER : {}) });
     }
     return { type: "needsYou", waiting };
   }

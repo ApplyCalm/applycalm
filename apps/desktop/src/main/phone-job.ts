@@ -77,10 +77,15 @@ function fitCard(view: JobView, events: readonly FeedEvent[]): PhoneJob["fit"] {
   };
 }
 
+/** Each change before and after. The lines that stay as they were are left out. */
 function changesCard({ tailored }: JobView, off: readonly number[]): PhoneJob["cvChanges"] {
   if (tailored?.revision === undefined) return null;
-  const { revision, language, name, headline, sections } = tailored;
-  return { revision, language, name, headline, sections, off };
+  const { revision, language } = tailored;
+  const sections = tailored.sections.flatMap(({ heading, lines }) => {
+    const changed = lines.flatMap(({ change, ...line }) => (change ? [{ ...line, change }] : []));
+    return changed.length === 0 ? [] : [{ heading, lines: changed }];
+  });
+  return { revision, language, sections, off };
 }
 
 /**
@@ -120,7 +125,6 @@ export async function phoneJob(workspace: Workspace, view: JobView): Promise<Pho
     application: application.id,
     company: application.company,
     role: application.role,
-    status: application.status,
     waits: cards.waits,
     busy,
     turn: (view.working ? turnId : undefined) ?? null,

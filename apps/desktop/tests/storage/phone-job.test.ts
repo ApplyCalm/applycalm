@@ -17,7 +17,7 @@ import { Schema } from "effect";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { JobView } from "../../src/shared/job.ts";
-import { waiting } from "./approval-setup.ts";
+import { shared, waiting } from "./approval-setup.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 import { viewOf } from "./phone-view.ts";
@@ -52,7 +52,6 @@ void test("a phone sees each question that waits, and nothing of the person's pr
       application: String(application),
       company: "Orchard Lane",
       role: "Support Engineer",
-      status: "needsYou",
       waits: "question",
       busy: false,
       turn: null,
@@ -121,13 +120,15 @@ void test("a phone sees the changes to approve, those the person turned off, and
     phoneViewOf(workspace, await viewOf(workspace, application, {}, messages));
   const first = await seen();
   assert.equal(first.waits, "cvChanges");
-  assert.match(first.cvChanges?.revision ?? "", /^[a-f0-9]{64}$/);
-  assert.deepEqual(first.cvChanges?.off, []);
-  const lines = first.cvChanges?.sections.flatMap((section) => section.lines) ?? [];
-  assert.deepEqual(
-    lines.filter(({ change }) => change?.kind === "rewritten").map((line) => line.text),
-    [text],
-  );
+  const { revision, ...changes } = first.cvChanges ?? {};
+  assert.match(revision ?? "", /^[a-f0-9]{64}$/);
+  // The rest of the CV, with the person's name on it, stays on the computer.
+  const change = { index: 0, kind: "rewritten", sources: ["Sample Geo · Cartographer"] };
+  assert.deepEqual(changes, {
+    language: "en",
+    sections: [{ heading: "Sample Geo · Cartographer", lines: [{ text, was: shared, change }] }],
+    off: [],
+  });
   await workspace(askForChanges(application, { comments: [], dropped: [0] }));
   assert.deepEqual((await seen()).cvChanges?.off, [0]);
   assert.equal(first.cvSaved, false);

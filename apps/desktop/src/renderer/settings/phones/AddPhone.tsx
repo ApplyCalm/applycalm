@@ -173,7 +173,8 @@ function AskStep({
         </>
       }
     >
-      <dl className="flex flex-col gap-3 rounded-control bg-sunken px-3 py-3">
+      {/* Side by side, so a small window with large text still shows how to remove the phone. */}
+      <dl className="flex flex-wrap gap-x-6 gap-y-3 rounded-control bg-sunken px-3 py-3">
         <div className="flex flex-col gap-1">
           <dt className="text-small text-ink-muted">{t("settings.phones.digits")}</dt>
           <dd className="text-title font-medium">
@@ -183,10 +184,11 @@ function AskStep({
             </bdi>
           </dd>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <dt className="text-small text-ink-muted">{t("settings.phones.phoneName")}</dt>
-          <dd className="text-body wrap-anywhere">
-            <bdi>{asks.name}</bdi>
+          {/* The digits' line height, so both stand on one line. */}
+          <dd className="text-title wrap-anywhere">
+            <bdi className="text-body">{asks.name}</bdi>
           </dd>
         </div>
       </dl>

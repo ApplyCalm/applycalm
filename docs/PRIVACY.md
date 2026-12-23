@@ -76,7 +76,16 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 
 Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
 
-A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each. The phone can ask for any application's questions, proposed CV, CV changes and approved PDF. It can answer the agent, confirm an employer's site, choose and approve a CV, skip a job, stop the agent or start it again, and mark an application as applied. An answer can join your saved answers, if you ask for that on the phone. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot submit an application, delete anything, or change your profile or settings.
+A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each and what each one waits for. The phone can ask for any of your applications, and gets:
+
+- the company and role, whether the agent works on it now, and why the agent stopped
+- each question that waits, with the agent's draft, the form's options and the saved answer the draft translates
+- the address of the site you are asked to confirm
+- while you choose a CV, the name, title and language of each of your CVs, why the agent proposes one of them, how you fit the job and what is missing
+- each change to the CV that waits, before and after, with the profile entries it draws on
+- the approved CV as a PDF
+
+The phone can answer the agent, confirm or refuse a site, choose a CV, approve or comment on its changes, skip a job, stop the agent or start it again, and mark an application as applied. If you ask on the phone to save an answer, it joins your saved answers and replaces the one you had saved for the same question. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot submit or delete an application, or change your profile or settings.
 
 You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
