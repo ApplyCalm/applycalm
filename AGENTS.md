@@ -8,7 +8,7 @@ Read `PROGRESS.md`. Its part "Now" names the task in hand and the next action.
 
 ## When the conversation gets long or noisy
 
-Move to a fresh thread at the next natural break when long logs, repeated review updates or several changes of direction make the current task hard to find, when the thread was summarized and details from before it are missing, or when the conversation nears its context limit. You don't need to ask the owner first. A natural break is a merged pull request, a finished step or a wait for CI or a review. Tell the owner in one or two sentences why you moved. The owner chose this on 2026-12-20.
+Move to a fresh thread at the next natural break when long logs, repeated review updates or several changes of direction make the current task hard to find, when the thread was summarized and details from before it are missing, or when the conversation nears its context limit. You don't need to ask the owner first. A natural break is a merged pull request, a finished step or a wait for CI or a review. When the thread has grown so long that you start to forget decisions, results or what the owner asked for, finish the step in hand and move. Don't wait for a merge. Tell the owner in one or two sentences why you moved. The owner chose this on 2026-12-20 and repeated it on 2026-12-23.
 
 To move, whether you decide to or the owner asks, update `PROGRESS.md` and start the new thread in the same checkout. Pass along the goal, decisions, branch and pull request, verified results, pending commands and next action. Confirm the new thread has started, link it for the owner and continue the work there only.
 
