@@ -6,9 +6,12 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { handOff } from "@applycalm/core/fill";
 import { dueTurn } from "@applycalm/core/fit";
+import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
 import { startFromWords } from "@applycalm/core/messages";
-import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { tabWithPerson } from "@applycalm/core/resume";
+import { endRun, leftUndone, runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { Effect } from "effect";
 import { Refused } from "../../src/main/asker.ts";
 import { type Current, jobRuns } from "../../src/main/job-run.ts";
 import { phoneTries } from "../../src/main/phone-retry.ts";
@@ -199,26 +202,95 @@ void test("a tab taken as another turn makes way keeps the turn of a phone's Try
     assert.deepEqual(await workspace(runsOf(application)), []);
   }));
 
-for (const during of ["a form held", "a form handed over"] as const)
+const FORM = "4f0c";
+
+/** What the turn at work leaves on its own run between the last look at the runs and its end. */
+const LEAVES = {
+  "a form handed over": (_: number, run: number) => handOff(run, READY),
+  "a form its page sent": tabWithPerson,
+  "a held form that ended": (application: number) =>
+    Effect.andThen(
+      noteHeld(application, { form: FORM, site: "apply.workable.example" }),
+      noteHeldEnded(application, { form: FORM, sent: false }),
+    ),
+  nothing: () => Effect.void,
+};
+
+for (const [what, starts] of [
+  ["a form handed over", 0],
+  ["a form its page sent", 0],
+  ["a held form that ended", 0],
+  ["nothing", 1],
+] as const)
+  void test(`a phone's Try again starts ${String(starts)} turns after ${what} by the turn that makes way`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const at = Promise.withResolvers<void>();
+      let turns = 0;
+      const released = async (signal: AbortSignal) => {
+        turns += 1;
+        if (turns > 1) return;
+        at.resolve();
+        await once(signal, "abort");
+      };
+      const given = await setup(workspace, folder, () => fakeHarness([], { released }));
+      const { options, link, application: other } = given;
+      const application = await workspace(startFromWords(WORDS));
+      const runs = jobRuns({ ...options, changed: () => undefined });
+      const scope = { application: other, link, turn: words(link), tools: emptyServer };
+      const works = runs.turnThenFit(scope);
+      await at.promise;
+      const { services } = theTab(workspace, other);
+      const view = await viewOf(workspace, application, { turnDue: true });
+      const { ...tries } = await phoneTries(services, view, asked());
+      let looked = false;
+      const stands = async () => {
+        const stood = (await tries.stands?.()) === true;
+        const [run] = await workspace(runsOf(other));
+        assert.ok(run !== undefined);
+        if (!looked) await workspace(LEAVES[what](other, run.id));
+        looked = true;
+        return stood;
+      };
+      await runs.goOn(application, null, TO_CODEX, Object.assign(asked(), tries, { stands }));
+      await works;
+      const [stopped] = await workspace(runsOf(other));
+      const end = stopped?.events.at(-1);
+      assert.equal(end?.kind === "ended" && end.reason, "otherApplication");
+      assert.equal((await workspace(runsOf(application))).length, starts);
+    }));
+
+// The runs are read a moment before the tab is, and a form can be held in between.
+for (const during of [
+  "a form held",
+  "a form held after the last look",
+  "a form handed over",
+] as const)
   void test(`${during} during a phone's search keeps the page it found from opening`, () =>
     inWorkspace(async (workspace, folder) => {
       const application = await workspace(startFromWords(WORDS));
       const other = await readyForm(workspace, folder);
       const { tab, services } = theTab(workspace);
+      const changed: number[] = [];
       const { options } = await setup(workspace, folder, () =>
         fakeHarness([], {
           finds: [[LINK]],
           says: LINK,
           released: async () => {
-            if (during === "a form held") tab.formHeld = true;
-            else tab.user = other;
+            if (during === "a form handed over") tab.user = other;
+            else tab.formHeld = true;
           },
         }),
       );
-      const runs = jobRuns({ ...options, changed: () => undefined });
+      const runs = jobRuns({ ...options, changed: (id) => changed.push(id) });
       const view = await viewOf(workspace, application, { turnDue: true });
-      const current = await phoneTries(services, view, asked());
-      await runs.goOn(application, null, TO_CODEX, current);
+      const { ...tries } = await phoneTries(services, view, asked());
+      const stands = async () =>
+        during === "a form held after the last look" || (await tries.stands?.()) === true;
+      await runs.goOn(application, null, TO_CODEX, Object.assign(asked(), tries, { stands }));
       assert.equal(await workspace(dueTurn(application)), "job");
-      assert.equal((await workspace(runsOf(application))).length, 1);
+      const [search, ...more] = await workspace(runsOf(application));
+      assert.deepEqual(more, []);
+      // The computer's page offers Try again beside this note, once it is told of it.
+      assert.equal(search !== undefined && leftUndone(search), true);
+      assert.equal(changed.at(-1), application);
     }));
