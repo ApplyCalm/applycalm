@@ -43,9 +43,11 @@ export function listState(t: TFunction, employer: Told, locale: Locale, now: num
   const unread = waits
     ? t("employers.notReadUntil", { ...named, when: at(dueAt) })
     : t("employers.notRead");
+  // The jobs of the first list read count as known, so one added while it cannot be read is missed.
+  const again = [t("employers.again", { when: at(dueAt) })];
+  if (readAt === null) again.push(t("employers.newAfterFirst"));
   return {
     read: readAt === null ? unread : t("employers.read", { ...named, when: at(readAt) }),
-    problem:
-      wrong === undefined ? undefined : `${wrong} ${t("employers.again", { when: at(dueAt) })}`,
+    problem: wrong === undefined ? undefined : [wrong, ...again].join(" "),
   };
 }

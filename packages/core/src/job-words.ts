@@ -1,6 +1,8 @@
 // The few words a person limits a followed employer's jobs with, such as a role or a place
 // (ARCHITECTURE §6.4).
 
+const withoutArticle = (word: string): string => word.replace(/^ال(?=\p{L}{2})/u, "");
+
 /** The words of `text` as they compare: no marks, no letter case and no Arabic article. */
 const wordsOf = (text: string): string[] =>
   text
@@ -8,12 +10,12 @@ const wordsOf = (text: string): string[] =>
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .split(/[\s()[\]/|:;,،]+/u)
-    .map((word) => word.replace(/^ال(?=\p{L}{2})/u, ""))
+    .map(withoutArticle)
     .filter((word) => word !== "");
 
 /** Whether `word` begins with `asked`, or a part of it after a hyphen or a dash does. */
 const begins = (word: string, asked: string): boolean =>
-  [word, ...word.split(/\p{Pd}+/u)].some((part) => part.startsWith(asked));
+  [word, ...word.split(/\p{Pd}+/u).map(withoutArticle)].some((part) => part.startsWith(asked));
 
 /**
  * Whether a job is one the person's words ask for. Each word must begin a word of its title or its

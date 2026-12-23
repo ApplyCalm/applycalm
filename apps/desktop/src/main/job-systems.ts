@@ -194,7 +194,7 @@ function parsed(text: string): unknown {
 
 /**
  * The jobs in what the feed of `board` answered, each once, or undefined when it is no feed: it is
- * in another shape, or holds jobs and none of them can be read.
+ * in another shape, or holds jobs and none of them can be read or is the employer's own.
  */
 export function jobsIn(board: Board, answer: string): readonly FoundJob[] | undefined {
   const { list, read } = SYSTEMS[board.system];
@@ -202,10 +202,9 @@ export function jobsIn(board: Board, answer: string): readonly FoundJob[] | unde
   if (all === undefined) return undefined;
   const told = all.map(read).filter((job) => job !== undefined);
   if (all.length > 0 && told.length === 0) return undefined;
-  const jobs = told
-    .filter((job) => job !== "hidden")
-    .map((job) => foundJob(board, job))
-    .filter((job) => job !== undefined);
+  const open = told.filter((job) => job !== "hidden");
+  const jobs = open.map((job) => foundJob(board, job)).filter((job) => job !== undefined);
+  if (open.length > 0 && jobs.length === 0) return undefined;
   return [...new Map(jobs.map((job) => [job.job, job])).values()];
 }
 

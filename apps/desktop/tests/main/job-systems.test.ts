@@ -151,6 +151,9 @@ void test("an empty list is a list, and an answer in another shape is none", () 
   assert.deepEqual(jobsIn(KESTREL, JSON.stringify(unlisted)), []);
   for (const answer of ["", "<!doctype html>", "{}", "[]", '{"jobs":{}}', '{"jobs":[{"id":1}]}'])
     assert.equal(jobsIn(ORCHARD, answer), undefined, answer);
+  // An employer renamed on Lever: none of the jobs is its own any more.
+  const moved = [leverJob("0f3a-1", "https://jobs.lever.co/mill-pond/0f3a-1")];
+  assert.equal(jobsIn(MILLPOND, JSON.stringify(moved)), undefined);
 });
 
 void test("an employer reads by its board's name until the person has a better one", () => {

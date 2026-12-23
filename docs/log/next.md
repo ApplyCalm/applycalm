@@ -469,6 +469,12 @@ The numbers from 443 to 459 are left for other branches.
 494. Follow a change of the computer's time zone while the app is awake. The timer set for nine in the old zone stays until the next change, wake or start, and the main process may keep the old zone until it starts again (`follow-up-watch.ts`).
 495. Keep the order of copies. "Copy text" of a sent document reads the file first, so a message or an ID copied meanwhile is overwritten when that read ends. `jobCopies` orders the document copies alone (council of `sidebar-conveniences`).
 496. Leave the person where they went when they open another application and come back while "Send and go to next" still saves. `next-waiting.ts` looks at the address alone (council of `sidebar-conveniences`).
+497. Say "Reading the list now" of an employer just followed. `keepAsked` puts the list's next turn a day off before the request goes out, so for up to 30 seconds `list-state.ts` can say that the list is read tomorrow. The words are right again once the answer comes.
+498. Show that the other Start buttons on "Employers you follow" are off while one application starts, and put an employer whose list cannot be read higher on a long page.
+499. Follow an employer on Greenhouse's EU boards. The page says today that it cannot. Look at a posting before Start, undo a Dismiss and a notification of new jobs are ideas for the same page.
+500. Start a followed employer's job in one write with its application. Today `takeJob` in `packages/core/src/followed-employers.ts` marks the job as started first, so a crash in the moment between them leaves the job off the list with no application.
+501. Read again whether an application's employer can be followed when its form's address is found. `EmployerLinks.tsx` looks only when the record opens or the followed list changes.
+502. Tell the page when what a followed list answered could not be saved. `readDue` in `apps/desktop/src/main/job-scout.ts` then ends without `changed()`, and the list waits a day.
 
 ## Crash recovery
 

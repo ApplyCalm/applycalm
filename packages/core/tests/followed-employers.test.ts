@@ -94,8 +94,10 @@ void test("a job the employer took down leaves the list, and is not new again wh
   inFolder(async (folder) => {
     const id = await readOnce(folder);
     await atTime(folder, NOW + DAY, keepJobs(id, [PLANNER, KEEPER]));
+    const keeper = (await inStore(folder, listEmployers))[0]?.jobs[0];
     await atTime(folder, NOW + 2 * DAY, keepJobs(id, []));
     assert.deepEqual(await titles(folder), []);
+    assert.equal(await inStore(folder, takeJob(keeper?.id ?? 0)), undefined);
     // The new one is still new, under its new title, and the old one is still old.
     await atTime(folder, NOW + 3 * DAY, keepJobs(id, [PLANNER, { ...KEEPER, title: "Keeper" }]));
     assert.deepEqual(await titles(folder), ["Keeper"]);

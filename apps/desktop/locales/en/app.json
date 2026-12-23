@@ -707,6 +707,7 @@
     "unreadable": "ApplyCalm could not read what {{system}} answered.",
     "tooLong": "This job list is too long for ApplyCalm to read.",
     "again": "ApplyCalm waits until {{when}} before it tries again.",
+    "newAfterFirst": "Jobs added after its first reading are new.",
     "noNew": "No new jobs to show.",
     "noMatch": "No new job has these words.",
     "showAll": "Show all {{number}} jobs",
