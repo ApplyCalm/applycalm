@@ -19,9 +19,10 @@ const state = (applicationId: string, searchId: string | null): ThreadState => (
   settledAt: null,
   searchId,
 });
-const BACKEND = { id: "1", name: "Backend, remote" };
-const DESIGN = { id: "2", name: "وظائف التصميم" };
-const MAPS = { id: "3", name: "Maps in Leeds" };
+const agent = { account: null, model: null, effort: null, serviceTier: null };
+const BACKEND = { id: "1", name: "Backend, remote", agent, ownAgent: false };
+const DESIGN = { id: "2", name: "وظائف التصميم", agent, ownAgent: false };
+const MAPS = { id: "3", name: "Maps in Leeds", agent, ownAgent: false };
 const threads = [state("10", "2"), state("11", null), state("12", "1"), state("14", "1")];
 
 void test("each search holds its rows in the list's order, and the rest stand in none", () => {

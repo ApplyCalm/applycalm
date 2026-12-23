@@ -46,7 +46,8 @@
     "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",
-    "./agent-choices": "./src/agent-choices.ts"
+    "./agent-choices": "./src/agent-choices.ts",
+    "./search-agents": "./src/search-agents.ts"
   },
   "dependencies": {
     "@effect/sql-sqlite-node": "4.2.1",

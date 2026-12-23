@@ -45,6 +45,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A pick that opens a second list, as Workday's question on how you heard of a job can, now tells the agent what that list offers, on any site.
 - 2026-12-23 The form score also covers made-up copies of Workday, iCIMS, Taleo and SuccessFactors: 83 of 84 required questions, with no playbook.
 - 2026-12-23 Desk research on the application systems that jobs outside tech use, with a source for each claim.
+- 2026-12-23 Let a job search pick the agent its new applications start with.
 - 2026-12-23 Name an application's job search over its header, where a press opens that search.
 - 2026-12-23 Group applications by job search in the sidebar, move them between searches, filter the Applications page by one and start a new application inside it.
 - 2026-12-23 Keep saved searches in the workspace, each a name and a place in the order, with an application in one at most.
@@ -74,4 +75,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script, know more Arabic buttons and receipts, leave a status the person chose meanwhile and take one form from one press.
 - 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
 - 2026-12-23 Read a job's view in a file of its own.
-- 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.

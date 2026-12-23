@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
-import { type CodexAccount, colourOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { attachmentDialog } from "./folder-files.ts";
@@ -20,11 +19,9 @@ import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
-import { isSettings } from "../settings/sections.ts";
-import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
-import { AgentPicker } from "./AgentPicker.tsx";
+import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { PicturePreview } from "./ComposerPictures.tsx";
@@ -256,8 +253,6 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-const NO_ACCOUNTS: readonly CodexAccount[] = [];
-
 /** The agent that runs application `id`'s next turn, which the main process keeps. */
 function LiveAgentPicker({
   id,
@@ -269,20 +264,9 @@ function LiveAgentPicker({
   readonly state: SettingsState;
 }) {
   return (
-    <AgentPicker
-      settingsOpen={isSettings(location.hash.slice(1))}
+    <SettingsAgentPicker
       agent={view.agent}
-      piInPicker={state.settings.piInPicker}
-      directInPicker={state.settings.directInPicker}
-      offMenu={state.settings.offMenu}
-      piModel={state.settings.piModel}
-      directModel={
-        state.settings.openCode?.source === "direct" ? state.settings.openCode.model : undefined
-      }
-      cliModel={state.settings.cliModel}
-      accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
-      ownColour={colourOf(state.settings.ownCodex)}
-      readCatalog={readCatalog}
+      settings={state.settings}
       onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
     />
   );

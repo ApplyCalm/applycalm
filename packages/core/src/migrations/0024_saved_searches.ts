@@ -13,5 +13,18 @@ export default Effect.gen(function* () {
       position INTEGER NOT NULL
     )
   `;
+  // The agent a search's new applications start with, in the columns of agent_choices.
+  yield* sql`
+    CREATE TABLE search_agents (
+      search_id INTEGER PRIMARY KEY REFERENCES saved_searches (id),
+      account_id TEXT,
+      model TEXT,
+      effort TEXT,
+      service_tier TEXT,
+      opencode_model TEXT,
+      pi_model TEXT,
+      cli_model TEXT
+    )
+  `;
   yield* sql`ALTER TABLE thread_state ADD COLUMN search_id INTEGER REFERENCES saved_searches (id)`;
 });

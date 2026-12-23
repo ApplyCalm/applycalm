@@ -82,7 +82,13 @@ import type {
   ConfirmedSite,
   ExportResult,
 } from "./settings-info.ts";
-import type { MoveSearch, PutInSearch, RenameSearch, SavedSearch } from "./searches.ts";
+import type {
+  MoveSearch,
+  PutInSearch,
+  RenameSearch,
+  SavedSearch,
+  SearchAgentPick,
+} from "./searches.ts";
 import type { PinInput, SettleInput, SnoozeInput, ThreadState } from "./threads.ts";
 import type { BackupChoice } from "./backup.ts";
 
@@ -180,6 +186,8 @@ export const CHANNELS = {
   moveSearch: "searches:move",
   removeSearch: "searches:remove",
   putInSearch: "searches:put",
+  pickSearchAgent: "searches:agent",
+  dropSearchAgent: "searches:agent-drop",
   searchesChanged: "searches:changed",
   startJob: "job:start",
   saveTabJob: "job:save-tab",
@@ -336,7 +344,14 @@ export interface ApplyCalmBridge {
   readonly removeSearch: (search: string) => Promise<void>;
   /** Puts an application in a job search, or in none. */
   readonly putInSearch: (input: PutInSearch) => Promise<void>;
-  /** Calls `listener` when a job search is made, renamed, moved or removed. */
+  /**
+   * Keeps the part of the agent the person picked for a job search's new applications, or answers
+   * false when the picker showed an earlier one. The applications already there keep theirs.
+   */
+  readonly pickSearchAgent: (pick: SearchAgentPick) => Promise<boolean>;
+  /** Lets a job search follow Settings' agent again. */
+  readonly dropSearchAgent: (search: string) => Promise<void>;
+  /** Calls `listener` when a job search is made, renamed, moved or removed, or its agent changes. */
   readonly onSearchesChanged: (listener: () => void) => () => void;
   /**
    * Starts the run of what the person sent, in a new application, with the AI the page showed. It

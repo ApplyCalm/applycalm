@@ -7,10 +7,11 @@ import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
 import { SearchCrumb } from "../applications/SearchCrumb.tsx";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
+import { useFrameData } from "../frame/frame-data.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
-import { cliOf, type Settings } from "../../shared/settings.ts";
-import { shownAgentOf } from "../../shared/shown-agent.ts";
+import { cliOf } from "../../shared/settings.ts";
+import { shownAgentOf, type StartsWith, startsWith } from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -41,11 +42,11 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
 }
 
 /** Whether the agent new applications start with can't look for a job named in words. */
-const onlyLinks = ({ piModel, cliModel }: Settings) =>
+const onlyLinks = ({ piModel, cliModel }: StartsWith) =>
   piModel !== undefined || linkOnly({ cli: cliOf(cliModel) });
 
 /** Who gets what the person's agent sends, and what a search takes. */
-function AgentNote({ live, settings }: { readonly live: boolean; readonly settings: Settings }) {
+function AgentNote({ live, settings }: { readonly live: boolean; readonly settings: StartsWith }) {
   const { t } = useTranslation();
   const { piModel, openCode } = settings;
   const cli = cliOf(settings.cliModel);
@@ -79,7 +80,7 @@ function AgentNote({ live, settings }: { readonly live: boolean; readonly settin
  * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
  * ChatGPT plan may do with what Codex sends.
  */
-function AddJob({ live, settings }: { readonly live: boolean; readonly settings: Settings }) {
+function AddJob({ live, settings }: { readonly live: boolean; readonly settings: StartsWith }) {
   const { t } = useTranslation();
   return (
     <section
@@ -104,7 +105,12 @@ function AddJob({ live, settings }: { readonly live: boolean; readonly settings:
 export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
   const { t } = useTranslation();
   const search = useKnownSearch()(at.search ?? null);
-  const links = onlyLinks(state.settings);
+  const { searches } = useFrameData();
+  const agent = startsWith(
+    state.settings,
+    searches?.find(({ id }) => id === search),
+  );
+  const links = onlyLinks(agent);
   const starter = useRef<LinkStarter | undefined>(undefined);
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
@@ -131,7 +137,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
             <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
           </div>
         </header>
-        <AddJob live={live} settings={state.settings} />
+        <AddJob live={live} settings={agent} />
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer
@@ -146,8 +152,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
                     return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
-                  onSend: async (text: string) =>
-                    starter.current?.send(text, shownAgentOf(state.settings)),
+                  onSend: async (text: string) => starter.current?.send(text, shownAgentOf(agent)),
                 }
               : {})}
           />

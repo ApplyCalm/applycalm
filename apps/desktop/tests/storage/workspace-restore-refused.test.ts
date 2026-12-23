@@ -186,6 +186,7 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
     copy,
     `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches');
      ALTER TABLE thread_state DROP COLUMN search_id;
+     DROP TABLE search_agents;
      DROP TABLE saved_searches;
      ALTER TABLE agent_choices DROP COLUMN cli_model;
      ALTER TABLE applications DROP COLUMN board_form;

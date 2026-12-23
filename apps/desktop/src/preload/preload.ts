@@ -145,6 +145,8 @@ const bridge: ApplyCalmBridge = {
   moveSearch: (input) => done(CHANNELS.moveSearch, input),
   removeSearch: (search) => done(CHANNELS.removeSearch, search),
   putInSearch: (input) => done(CHANNELS.putInSearch, input),
+  pickSearchAgent: (pick) => answeredTrue(CHANNELS.pickSearchAgent, pick),
+  dropSearchAgent: (search) => done(CHANNELS.dropSearchAgent, search),
   onSearchesChanged: (listener) => {
     const receive = () => listener();
     ipcRenderer.on(CHANNELS.searchesChanged, receive);

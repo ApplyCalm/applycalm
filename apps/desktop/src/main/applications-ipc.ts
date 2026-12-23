@@ -17,7 +17,6 @@ import {
 } from "../shared/threads.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { handle } from "./ipc.ts";
-import { serveSearches } from "./searches-ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6). */
@@ -26,7 +25,6 @@ export function serveApplications(
   workspace: Workspace,
   folder: string,
 ): void {
-  serveSearches(window, workspace);
   handle(window, CHANNELS.listApplications, Schema.Undefined, () =>
     workspace(listListedApplications),
   );

@@ -2,12 +2,13 @@
 // its first turn, a company and role start one and the search for its link, and anything else
 // starts nothing.
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
+import { searchAgents } from "@applycalm/core/search-agents";
 import { addedTo } from "@applycalm/core/searches";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
-import type { Settings } from "../shared/settings.ts";
 import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
@@ -107,19 +108,25 @@ export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAge
 }
 
 interface Starts {
-  readonly settings: () => Settings;
+  readonly workspace: NextTurns["workspace"];
+  readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly runs: {
     readonly send: (sent: string, search: number | null) => Promise<StartResult>;
   };
 }
 
-/** Starts what a new application's box sent, or nothing when Settings names another AI by now. */
+/**
+ * Starts what a new application's box sent, or nothing when it would start with another AI than
+ * the page showed: its job search's own by now, or Settings'.
+ */
 export async function startShown(
-  { settings, runs }: Starts,
+  { workspace, agentOf, runs }: Starts,
   { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
-  if (!sameAgent(to, shownAgentOf(settings()))) return { kind: "agentChanged" };
-  const result = await runs.send(sent, searchNumber(search));
+  const id = searchNumber(search);
+  const own = id === null ? undefined : (await workspace(searchAgents)).get(id);
+  if (!sameAgent(to, shownAgentOf(agentOf(own)))) return { kind: "agentChanged" };
+  const result = await runs.send(sent, id);
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }
     : result;
