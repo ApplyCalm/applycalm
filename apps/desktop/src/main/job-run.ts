@@ -437,8 +437,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
   const { options, working } = runs;
   let latest: { application: number; continuing: boolean } | undefined;
   const stillCurrent = (application: number): Current => {
-    const before = latest;
-    const control = runs.control.get(application);
+    const [before, control] = [latest, runs.control.get(application)];
     const still = () =>
       runs.control.get(application) === control &&
       (latest === before || (latest?.application === application && !latest.continuing));
