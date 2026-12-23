@@ -1,9 +1,13 @@
 // What the feed, the record and a screen reader say of a helper, by how it stands.
 import type { TFunction } from "i18next";
 import { duration, type Locale } from "../format.ts";
-import type { HelperRow } from "../preview/model.ts";
+import type { HelperRow } from "../preview/helper-row.ts";
 
 const NO_BREAK = String.fromCharCode(160);
+
+/** What the line calls the helper, by who asked it. */
+export const askerOf = (t: TFunction, { forPerson }: HelperRow): string =>
+  forPerson ? t("feed.helper.yours") : t("feed.helper.name");
 
 export const taskOf = (t: TFunction, { task }: HelperRow): string =>
   task ?? t("feed.helper.noTask");

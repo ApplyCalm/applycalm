@@ -65,6 +65,17 @@ void test("while the turn at work takes words, the button sends into it, and onl
   assert.equal(buttonsOf(editing).submit, "update");
 });
 
+void test("a message that names a model asks a helper, whether or not the agent works", () => {
+  const asks = { asks: true, steers: true, written: true };
+  assert.equal(buttonsOf({ ...asks, working: false, phase: undefined }).submit, "ask");
+  assert.deepEqual(buttonsOf({ ...asks, working: true, phase: undefined }), {
+    submit: "ask",
+    stop: undefined,
+  });
+  // A model with no words yet leaves Stop in reach.
+  assert.equal(buttonsOf({ ...asks, working: true, written: false, phase: undefined }).stop, "on");
+});
+
 void test("Cmd on a Mac, and Ctrl elsewhere, asks for the other way a message goes", () => {
   const cmd = { metaKey: true, ctrlKey: false };
   const ctrl = { metaKey: false, ctrlKey: true };
@@ -125,6 +136,12 @@ void test("Send waits while the draft holds more files than an application takes
   const past = { ...BOX, pastRoom: true };
   assert.equal(offReasonOf(past, LINE), "room");
   assert.equal(offReasonOf({ ...past, locked: true }, LINE), "locked");
+});
+
+void test("a message to a helper says that it takes no files, before what a file waits for", () => {
+  const filed = { ...BOX, askFiles: true, reading: true, locked: true };
+  assert.equal(offReasonOf(filed, LINE), "askFiles");
+  assert.equal(offReasonOf({ ...filed, busy: true }, LINE), "sending");
 });
 
 void test("Send explains an interrupted attachment even when the message has words", () => {

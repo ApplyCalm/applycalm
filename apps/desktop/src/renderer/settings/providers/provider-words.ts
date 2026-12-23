@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   type LucideIcon,
 } from "lucide-react";
+import type { Told } from "../../../shared/helper-recipient.ts";
 import type { FoundIn, ProviderId } from "../../../shared/providers.ts";
 
 /** What a row of the provider list says about the provider. */
@@ -45,6 +46,16 @@ export function cliWords(t: TFunction, id: CliProvider) {
     kiro: t("settings.providers.cli.vendors.kiro"),
   };
   return { name: providerName(t, id), vendor: vendors[id] };
+}
+
+/** Who gets an application's details through the agent, in the words of the agent menu's notice. */
+export function sharingWords(t: TFunction, { pi, openCode, cli, model }: Told): string {
+  const providers = model?.split("/")[0] ?? "";
+  if (pi) return t("settings.providers.pi.sharing", { providers });
+  if (openCode) return t("settings.providers.openCode.sharing", { providers });
+  return cli
+    ? t("settings.providers.cli.sharing", cliWords(t, cli))
+    : t("settings.providers.codexSharing");
 }
 
 export function statusWord(t: TFunction, status: ProviderStatus): string {

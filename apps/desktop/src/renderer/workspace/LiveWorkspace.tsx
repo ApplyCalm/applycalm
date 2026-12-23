@@ -206,6 +206,7 @@ const actionsFor = (
   },
   reviewForm: () => window.applycalm.reviewForm(application),
   stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
+  answerHelper: (helper, allow) => window.applycalm.answerHelper({ application, helper, allow }),
   openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });
@@ -360,8 +361,8 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                 )}
                 <QueuedComposer
                   application={id}
-                  messages={view?.messages}
-                  canClear={view && view.canClear === true}
+                  view={view}
+                  settings={state.settings}
                   working={working}
                   takesWords={turn?.takesWords === true}
                   off={off}

@@ -44,6 +44,16 @@ void test("a helper stands on the side of a clear it started on", () => {
   );
 });
 
+void test("a helper the person asked says so, and one the agent asked does not", () => {
+  const feed = feedOf([run([said(5)], "ended", 1)], {
+    helpers: [helper(10), helper(20, { asker: "person" })],
+  });
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "helper" ? [item.forPerson] : [])),
+    [undefined, true],
+  );
+});
+
 void test("a helper at work counts its seconds, and one that ended keeps how long it took", () => {
   const working = { state: "working", endedAt: null, result: null } as const;
   const feed = feedOf([run([], "working")], {

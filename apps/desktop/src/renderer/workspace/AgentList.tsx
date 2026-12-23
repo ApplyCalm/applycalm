@@ -12,13 +12,8 @@ import type { PickPart } from "./AgentTraits.tsx";
 import { type Marks, ProviderRail } from "./ProviderRail.tsx";
 import { accountOf } from "./codex-catalogs.ts";
 import { isCodexSource } from "./pending-picks.ts";
-import {
-  favoriteOf,
-  type Item,
-  type ItemGroup,
-  type ModelBrowser,
-  selected,
-} from "./picker-models.ts";
+import { type Item, type ItemGroup, type ModelBrowser, selected } from "./picker-models.ts";
+import { favoriteOf } from "./starred-models.ts";
 
 interface AgentListProps {
   readonly marks: Marks;

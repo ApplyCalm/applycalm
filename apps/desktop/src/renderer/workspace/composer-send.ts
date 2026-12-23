@@ -32,6 +32,7 @@ export type OffReason =
   | "loading"
   | "unavailable"
   | "sending"
+  | "askFiles"
   | "reading"
   | "interrupted"
   | "locked"
@@ -43,6 +44,8 @@ export interface OffWith {
   readonly off: "loading" | "unavailable" | undefined;
   /** A message is on its way. */
   readonly busy: boolean;
+  /** The box holds files and names a model, whose helper reads words alone. */
+  readonly askFiles?: boolean;
   /** A picture is still being read. */
   readonly reading: boolean;
   readonly interrupted?: boolean;
@@ -59,6 +62,7 @@ export interface OffWith {
 export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
   if (box.off) return box.off;
   if (box.busy) return "sending";
+  if (box.askFiles) return "askFiles";
   if (box.reading) return "reading";
   if (box.interrupted) return "interrupted";
   if (box.locked) return "locked";
@@ -82,10 +86,12 @@ export interface ButtonsWith {
   readonly editing?: boolean;
   /** The turn at work takes what is written now. */
   readonly steers?: boolean;
+  /** The message names a model, so it asks a helper on it. */
+  readonly asks?: boolean;
 }
 
 export interface Buttons {
-  readonly submit: "send" | "steer" | "queue" | "update" | undefined;
+  readonly submit: "send" | "steer" | "queue" | "update" | "ask" | undefined;
   /** Stop, and whether it takes a press. */
   readonly stop: "on" | "off" | undefined;
 }
@@ -95,11 +101,14 @@ export interface Buttons {
  * stands alone while the agent works and nothing is written. What is written takes its place with
  * the button that sends it, and a pressed Stop stays after that until its run ends.
  */
-export function buttonsOf({ working, written, phase, editing, steers }: ButtonsWith): Buttons {
+export function buttonsOf(box: ButtonsWith): Buttons {
+  const { working, written, phase, editing, steers, asks } = box;
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
+  const after = phase === undefined ? undefined : stop;
+  if (asks) return { submit: "ask", stop: after };
   const goes = working ? (steers ? "steer" : "queue") : "send";
-  return { submit: editing ? "update" : goes, stop: phase === undefined ? undefined : stop };
+  return { submit: editing ? "update" : goes, stop: after };
 }
 
 /**

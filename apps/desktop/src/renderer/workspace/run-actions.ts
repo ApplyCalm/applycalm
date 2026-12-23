@@ -52,6 +52,8 @@ export interface RunActions {
   readonly reviewForm: () => Promise<boolean>;
   /** Stop on helper `helper` alone. It fails when the helper was not stopped. */
   readonly stopHelper?: (helper: number) => Promise<void>;
+  /** The person's yes or no to a helper that would tell a new provider. It fails when not kept. */
+  readonly answerHelper?: (helper: number, allow: boolean) => Promise<void>;
   readonly openSearchLink?: (link: string) => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;

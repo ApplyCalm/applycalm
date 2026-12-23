@@ -8,7 +8,7 @@ import { useLanguage } from "../i18n.ts";
 import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
 import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
-import { helperEnd } from "./helper-words.ts";
+import { helperEnd, taskOf } from "./helper-words.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
 import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
 
@@ -37,6 +37,8 @@ function useEntryWords() {
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");
+    if (item.kind === "helper" && item.state === "asking")
+      return t("announce.helperAsking", { task: brief(taskOf(t, item)) });
     // The feed says why. A second copy of its words here would be read twice.
     if (item.kind === "ended" && item.reason === "byPerson") return t("announce.stopped");
     return item.kind === "ended" || item.kind === "closed" ? t("announce.why") : undefined;
@@ -46,9 +48,11 @@ function useEntryWords() {
     if (item.kind !== "download") return undefined;
     return `${item.kept ? t("feed.downloaded") : t("feed.notDownloaded")} ${item.file}`;
   };
-  // A helper's end is told once, where the person asked to hear each step.
-  const ends = (item: FeedItem): string | undefined =>
-    item.kind === "helper" ? helperEnd(t, item, brief) : undefined;
+  // A helper's end is told once: always of one the person asked, else where they hear each step.
+  const ends = (item: FeedItem, everything: boolean): string | undefined =>
+    item.kind === "helper" && (everything || item.forPerson)
+      ? helperEnd(t, item, brief)
+      : undefined;
   return { calls, tells, ends };
 }
 
@@ -96,7 +100,7 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
     const said = news.entries.flatMap(
       (item) => calls(item) ?? (announcements === "status" ? undefined : tells(item)) ?? [],
     );
-    const helpers = everything ? news.entries.flatMap((item) => ends(item) ?? []) : [];
+    const helpers = news.entries.flatMap((item) => ends(item, everything) ?? []);
     const last = everything ? news.lastStep : undefined;
     const texts = [
       ...(last === undefined ? [] : [rowText(t, last)]),

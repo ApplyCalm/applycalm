@@ -1,4 +1,4 @@
-// A helper the agent asked, in the feed where it started, as T3 Code's row of a subagent: its task,
+// A helper of the agent's or the person's, in the feed where it started, as T3 Code's row of a subagent: its task,
 // how it stands and for how long, and its answer on one line, which opens to the whole of both.
 import { Collapsible } from "@base-ui/react/collapsible";
 import {
@@ -15,10 +15,12 @@ import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContentText, CutText, Dot, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { useLocale } from "../i18n.ts";
-import type { FeedItem, HelperRow } from "../preview/model.ts";
+import type { HelperRow } from "../preview/helper-row.ts";
+import type { FeedItem } from "../preview/model.ts";
 import { AgentName } from "./AgentName.tsx";
 import { KeepPlace } from "./feed-follow.ts";
-import { answerOf, standingOf, taskOf } from "./helper-words.ts";
+import { answerOf, askerOf, standingOf, taskOf } from "./helper-words.ts";
+import { HelperAsk } from "./HelperAsk.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
 import { When } from "./When.tsx";
@@ -103,7 +105,7 @@ export function HelperStanding({ helper }: { readonly helper: HelperRow }) {
     <span className="block min-w-0 overflow-x-clip text-ink-muted">
       <span className="-ms-5 flex flex-wrap">
         <LinePart>
-          <span>{t("feed.helper.name")}</span>
+          <span>{askerOf(t, helper)}</span>
         </LinePart>
         {helper.agent === undefined ? null : (
           <LinePart>
@@ -179,7 +181,7 @@ function HelperText({ helper }: { readonly helper: HelperRow }) {
         keepPlace("message");
         setOpen(now);
       }}
-      className="min-w-0 flex-1"
+      className="min-w-0"
     >
       {open || task.cut || result.cut ? (
         <Collapsible.Trigger className={`${row} rounded-control ${FOCUS}`}>
@@ -206,7 +208,10 @@ export function HelperNote({ item }: { readonly item: Extract<FeedItem, { kind: 
       <span className="mt-0.5 self-start">
         <StateIcon state={item.state} />
       </span>
-      <HelperText helper={item} />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <HelperText helper={item} />
+        {item.state === "asking" ? <HelperAsk helper={item} /> : null}
+      </div>
       {item.state === "working" ? (
         // The button is taller than the task's line, and stands level with it.
         <span className="-mt-1.5 self-start">
