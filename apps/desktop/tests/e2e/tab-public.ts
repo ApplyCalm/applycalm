@@ -9,10 +9,12 @@
 // move to the public web from a page there still loading, a read of a page that frames a page
 // from there, and a read of a page that frames one from a host only a proxy reaches, and of a page
 // from such a host. The form server's own sites are the local ones allowed, and it is the proxy. A
-// page whose frames reached no host at all is read.
+// page whose frames reached no host at all is read. Last, the tab is emptied while a page loads.
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
+import { emptyPage } from "@applycalm/browser-engine/first-page";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { ownLoad } from "@applycalm/browser-engine/own-load";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
@@ -98,15 +100,15 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   const back = await move(new URL("/greenhouse", page).href);
   const left = [away, still, "opened" in back ? new URL(back.opened.address).pathname : back];
   await loaded(tab);
-  await tab.loadURL(new URL("/employer-inside", page).href);
+  await ownLoad(tab, new URL("/employer-inside", page).href);
   const framed = [new URL(tab.getURL()).pathname, await reader.snapshot()];
   const unchecked: unknown[] = [];
   // The frame's document came, though this computer cannot look up the host it came from.
   await tab.session.setProxy({ proxyRules: `http=${new URL(page).host}` });
   try {
-    await tab.loadURL(new URL("/employer-proxied", page).href);
+    await ownLoad(tab, new URL("/employer-proxied", page).href);
     framed.push(await reader.snapshot());
-    await tab.loadURL(`http://proxied.example:${new URL(page).port}/greenhouse`);
+    await ownLoad(tab, `http://proxied.example:${new URL(page).port}/greenhouse`);
     framed.push(await reader.snapshot());
     // A host this computer cannot look up that answered is one ApplyCalm could not check, so the
     // move ends as one off the public web does (Question 87): with the page opened, by sending the
@@ -128,7 +130,7 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
   } finally {
     await tab.session.setProxy({ mode: "direct" });
   }
-  await tab.loadURL(new URL("/employer-quiet", page).href);
+  await ownLoad(tab, new URL("/employer-quiet", page).href);
   const quiet = await reader.snapshot();
   return {
     ...off,
@@ -145,6 +147,15 @@ async function offPublicWeb(reader: PageReader, tab: WebContents, page: string) 
       (word) => "read" in quiet && quiet.read.tree.includes(word),
     ),
   };
+}
+
+/** The tab's address once it is emptied while a page still loads, as its application was deleted. */
+async function emptiedWhileLoading(tab: WebContents, page: string): Promise<string> {
+  const parsed = once(tab, "dom-ready");
+  void tab.loadURL(new URL("/slow", page).href);
+  await parsed;
+  await emptyPage(tab);
+  return tab.getURL();
 }
 
 /** Has the agent try the above in a tab of its own on the form server's `page`, and writes what each got to `result`. */
@@ -178,5 +189,6 @@ export async function publicOfTab({
   const switched = pageReaderFor(opened.page);
   const afterSwitch = await switched.snapshot();
   await switched.close();
-  writeFileSync(result, `${JSON.stringify({ ...tried, afterSwitch })}\n`);
+  const emptied = await emptiedWhileLoading(opened.page, page);
+  writeFileSync(result, `${JSON.stringify({ ...tried, afterSwitch, emptied })}\n`);
 }

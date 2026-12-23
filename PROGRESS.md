@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Rename an application in the sidebar, from its menu or with F2, and leave the job's employer and role as they are.
 - 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
 - 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
-- 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
