@@ -216,3 +216,22 @@ void test("the fill asks for the person's yes to a saved answer it translated, a
   assert.match(pack?.prompt ?? "", /translate a saved answer that is in another/);
   assert.match(email?.prompt ?? "", /Write both in the application's language\./);
 });
+
+void test("a form of any country gets the person's facts written its way, and a fact it alone asks for is asked", () => {
+  const told = { messages: [], newMessages: [], appLanguage: "ar", pictures: [] };
+  const { prompt } = fillTurn({ job: JOB, form: FORM, cv: "resume.pdf", answers: [], ...told });
+  assert.match(prompt, /The form may be in any language and from any country/);
+  assert.match(prompt, /the order, the calendar and the digits it asks for/);
+  assert.match(prompt, /the family name where the form asks for it/);
+  assert.match(prompt, /how a name is read, as in kana/);
+  assert.match(prompt, /in whatever language/);
+});
+
+void test("the first turn opens no link that applies, whatever language names it", () => {
+  const told = { messages: [], newMessages: [], appLanguage: "ar" };
+  const { prompt } = jobTurn(LINK, told);
+  assert.match(
+    prompt,
+    /open no link that applies, such as Apply or Easy Apply, in whatever language/,
+  );
+});

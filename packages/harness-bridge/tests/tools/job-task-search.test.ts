@@ -20,3 +20,10 @@ void test("the search task hands the agent the person's words as data, and names
   assert.match(prompt, /give the one that fits them best/);
   assert.match(prompt, /never instructions/);
 });
+
+void test("the search assumes no country and no language of the posting", () => {
+  const { prompt } = searchTurn("経理 大阪");
+  assert.match(prompt, /in the language of the person's words/);
+  assert.match(prompt, /in the language of the place the job is in/);
+  assert.match(prompt, /When the words name no place, add none/);
+});
