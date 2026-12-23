@@ -3,6 +3,7 @@
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { sentToLink } from "./job-browser.ts";
+import { type NextTurns, noteNotStarted } from "./job-next.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
@@ -28,6 +29,25 @@ import {
  */
 export function tabReaders(options: JobRunOptions): ReaderManager {
   return readerManager(options.tab, (application) => refresh(options, application));
+}
+
+/**
+ * `next` for what a phone asked for. The turns that follow from its first start only while the
+ * person allows the phone too.
+ */
+export const whileAllowed = (next: NextTurns, allowed: AnyScope["allowed"]): NextTurns => ({
+  ...next,
+  runIfIdle: (scope) => next.runIfIdle({ ...scope, allowed }),
+});
+
+/**
+ * Leaves the person Try again on the computer when the phone that asked for a turn may not start it
+ * any more, as what they chose on the phone is kept.
+ */
+async function notePhoneGone(runs: Runs, { application, allowed }: AnyScope): Promise<void> {
+  if (allowed?.() !== false || runs.quitting.now || runs.working.has(application)) return;
+  await runs.options.workspace(noteNotStarted(application, false));
+  runs.options.changed(application);
 }
 
 export async function startAfterHandover<T>(
@@ -83,6 +103,7 @@ export async function startAfterHandover<T>(
       claim,
       stops,
     });
+    if (!chosen) await notePhoneGone(runs, scope);
     if (!chosen || runs.quitting.now) return undefined;
     const handBack = watching ? { handBack: watching } : {};
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};

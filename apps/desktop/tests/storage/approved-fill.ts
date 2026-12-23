@@ -10,7 +10,7 @@ import type { Workspace } from "../../src/main/workspace.ts";
 // Made-up data only (AGENTS.md, rule 8).
 export const LINK = "https://jobs.example.com/orchard-lane/support";
 export const ORCHARD = "https://apply.orchard-lane.example/jobs/123/apply";
-const JOB = {
+export const JOB = {
   company: "Orchard Lane",
   role: "Support Engineer",
   description: "Orchard Lane answers the questions of the growers who use its planting app.",
@@ -29,7 +29,7 @@ const ENTRY = {
 };
 
 /** A run that proposes the employer's form at `url` and that the person confirms. */
-async function confirm(workspace: Workspace, application: number, url: string) {
+export async function confirm(workspace: Workspace, application: number, url: string) {
   const run = await workspace(startRun(application, "codex"));
   await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "Its careers page." }));
   const domain = new URL(url).hostname;
@@ -38,10 +38,10 @@ async function confirm(workspace: Workspace, application: number, url: string) {
   await workspace(endRun(run, "ended"));
 }
 
-/** The application's CV proposed, chosen, tailored and approved. */
-async function approve(workspace: Workspace, application: number) {
+/** Adds the person's one CV. */
+export async function addSupportCv(workspace: Workspace) {
   const entry = await workspace(addEntry(ENTRY));
-  const cv = await workspace(
+  return workspace(
     addCv({
       name: "Support",
       language: "en",
@@ -51,11 +51,21 @@ async function approve(workspace: Workspace, application: number) {
       template: "clean-classic",
     }),
   );
-  const run = await workspace(startRun(application, "codex"));
+}
+
+/** Proposes `cv` in `run`, and makes the person's choice of it. */
+export async function choose(workspace: Workspace, application: number, run: number, cv: number) {
   await workspace(
     proposeCv(run, { cv, reasons: ["It shows support"], fit: { strengths: [], gaps: [] } }),
   );
   await workspace(chooseCv(application, cv, "en"));
+}
+
+/** The application's CV proposed, chosen, tailored and approved. */
+async function approve(workspace: Workspace, application: number) {
+  const cv = await addSupportCv(workspace);
+  const run = await workspace(startRun(application, "codex"));
+  await choose(workspace, application, run, cv);
   await workspace(keepTailoring(run, []));
   await workspace(approveTailoring(application, [], "resume.pdf"));
   await workspace(endRun(run, "ended"));

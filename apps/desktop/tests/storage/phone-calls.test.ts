@@ -13,7 +13,12 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
-import { ApplicationIdSchema, RetrySchema, WrittenAnswerSchema } from "../../src/shared/job.ts";
+import {
+  ApplicationIdSchema,
+  RetrySchema,
+  StopJobSchema,
+  WrittenAnswerSchema,
+} from "../../src/shared/job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
@@ -130,6 +135,21 @@ void test("a phone marks an application as applied and moves it nowhere else", (
       await assert.rejects(move({ application: "1", status }));
     assert.equal(await move({ application: "1", status: "applied", fromRow: true }), true);
     assert.deepEqual(moves, [{ application: "1", status: "applied" }]);
+  }));
+
+void test("a phone's Stop names the turn at work, and one that names none is refused", () =>
+  withPhones(async ({ workspace }) => {
+    const calls = new PhoneCalls();
+    const stops: unknown[] = [];
+    serve(calls, CHANNELS.stopJob, StopJobSchema, (stop) => {
+      stops.push(stop);
+    });
+    const stop = (input: Schema.Json) =>
+      calls.make({ name: "stopJob", input }, THE_PAGE, workspace);
+    for (const input of [{ application: "1", turnId: null }, { application: "1" }])
+      await assert.rejects(stop(input));
+    await stop({ application: "1", turnId: 7 });
+    assert.deepEqual(stops, [{ application: "1", turnId: 7 }]);
   }));
 
 /** Serves the answer to a question as the app does. */

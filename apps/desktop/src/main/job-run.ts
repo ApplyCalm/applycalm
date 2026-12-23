@@ -49,7 +49,7 @@ import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import { type Going, withGoing } from "./job-going.ts";
 import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
-import { startAfterHandover, tabReaders } from "./job-handover.ts";
+import { startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
@@ -484,7 +484,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
   };
   const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
-    ...next,
+    ...whileAllowed(next, current.allowed),
     runTurn: (scope) => {
       const asked = { ...scope, unsent: current.unsent, allowed: current.allowed };
       const fill = handBack && "fillSite" in scope ? { ...asked, handBack } : asked;
@@ -492,7 +492,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     },
   });
   const retry = (current: Current): NextTurns => ({
-    ...next,
+    ...whileAllowed(next, current.allowed),
     runTurn: (scope) => {
       const free = () => current() && !activityOf(runs, scope.application).working;
       const { unsent, allowed } = current;
@@ -520,7 +520,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       goOn(unlessAtWork(current), application, link),
     ...resumes,
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
-    turnThenFit: (scope) => turnThenFit(next, scope),
+    turnThenFit: (scope) => turnThenFit(whileAllowed(next, scope.allowed), scope),
     stop: (id) => stopByPerson(runs, id),
     ...helperActs(runs),
     ...noMoves(),

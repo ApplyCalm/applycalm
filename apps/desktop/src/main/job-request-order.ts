@@ -56,9 +56,15 @@ export async function moved(
 ): Promise<boolean> {
   const id = Number(given.application);
   const to = storedStatus(given.status);
-  const mine = (moves.get(id) ?? 0) + 1;
-  moves.set(id, mine);
+  // A phone can be removed while its move waits, so its move counts only as it happens. One that
+  // never does must not cancel what the person did on the computer.
+  const counts = () => moves.set(id, (moves.get(id) ?? 0) + 1);
+  const pages = asker === THE_PAGE;
+  if (pages) counts();
+  const mine = moves.get(id) ?? 0;
+  const latest = () => (moves.get(id) ?? 0) === mine && asker.still();
   const move = async () => {
+    if (!pages) counts();
     const day = await services.workspace(firstReminder(services.settings()));
     const moving = Effect.tap(placeOf(id), () => moveApplication(id, to, day));
     const place = await services.workspace(moving);
@@ -68,8 +74,7 @@ export async function moved(
   if (AT_WORK.includes(to)) {
     await move();
     services.runs.returnToWork(id);
-  } else
-    kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine && asker.still());
+  } else kept = await services.runs.leaveWork(id, move, latest);
   // The row menu should name a failed save only when the move itself failed.
   try {
     services.changed(id);
