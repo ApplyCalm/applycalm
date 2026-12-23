@@ -93,6 +93,10 @@ for (const language of ["en", "ar"] as const) {
       await shown(account.getByText(waiting));
       await shown(account.getByText("ABCD-1234", { exact: true }));
       await attachmentShot(page, join(shots, `${language}-waiting.png`));
+      const copyCode = say("settings.providers.tool.copyCode");
+      await account.getByRole("button", { name: copyCode, exact: true }).click();
+      await shown(account.getByRole("button", { name: say("pack.copied"), exact: true }));
+      assert.equal(readFileSync(join(folder, "copied"), "utf8"), "ABCD-1234");
       // Grok Build opened the page itself, so ApplyCalm opens it only on the person's press.
       assert.deepEqual(openedLinks(folder), []);
       await account.getByRole("button", names.open).click();
