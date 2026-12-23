@@ -442,3 +442,6 @@ The numbers from 443 to 459 are left for other branches.
 475. Show the job search picker on the Applications page before there is any application.
 476. Drop the Applications page's job search once the person opens an application from another. The list then shows every application, but opening one of the first search's brings that filter back (`use-search-filter.ts`).
 477. Give the focus back to the sidebar button after "Rename…" and "Agent for new applications…" in a narrow window, as "Remove…" does with `returnToRow`.
+478. Tell Codex accounts apart in "Models in the agent menu". While an application runs on one account's own model, another account's own model reads "In use" and stays locked (`staysIn`). And when a provider lists a new model after the person moved a row, the focus goes back to the arrow they pressed last (`useMoves`).
+479. Keep the site whole in the live browser's address too. At larger text in a narrow window a long site can end early in `LiveBrowser.tsx`. Only the preview Workspace draws the site and the path apart, and the layout test reads that one.
+480. Count no press for a menu's shortcut, such as the zoom's, copy or paste, made in a tab the person has. Each counts as a press of theirs for five seconds, as on `main` before, so a form the page sends by itself in that time can leave (council on `appearance-settings`).

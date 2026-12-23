@@ -7,7 +7,7 @@ import type { Settings } from "../shared/settings.ts";
 
 interface MenuModelsState {
   readonly entries: readonly MenuModels[];
-  /** The model Settings names for new applications, by its provider. */
+  /** The model Settings names for new applications, by its provider. Empty for Codex's own. */
   readonly defaults: ReadonlyMap<string, string>;
   /** Saves what `edit` makes of a provider's entry, as it is saved by then. Answers whether it was kept. */
   readonly change: (
@@ -31,18 +31,18 @@ export const entryOf = (
 ): MenuModels =>
   entries?.find((entry) => entry.source === source) ?? { source, hidden: [], order: [] };
 
+/** A Codex model saved before another agent was chosen is no default, as `runAgent` leaves it out. */
 export function defaultModels(settings: Settings): ReadonlyMap<string, string> {
   const { codexModel, piModel, openCode, cliModel } = settings;
   const cli = cliProviders.find((provider) => cliModel?.startsWith(`${provider}/`));
   const named = [
-    ["codex", codexModel],
     ["pi", piModel],
     ["openCode", openCode?.model],
     [cli ?? "", cliModel],
+    ["codex", codexModel],
   ] as const;
-  return new Map(
-    named.flatMap(([source, model]) => (model === undefined ? [] : [[source, model] as const])),
-  );
+  for (const [source, model] of named) if (model !== undefined) return new Map([[source, model]]);
+  return new Map();
 }
 
 // Settings stands over the application whose menu it changes, and marks the model that one runs.

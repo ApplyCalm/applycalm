@@ -68,3 +68,10 @@ void test("Codex's own model stays while Settings names no other or the applicat
   assert.equal(runsOwn("codex", "sol", true), "inUse");
   assert.equal(runsOwn("codex", "terra", false), undefined);
 });
+
+void test("Codex's own model can be hidden once Settings names another agent for new applications", () => {
+  const claude = staysIn(new Map([["claude", "claude/opus"]]), undefined, []);
+  assert.equal(claude("codex", "sol", true), undefined);
+  assert.equal(claude("claude", "claude/opus"), "default");
+  assert.equal(claude("claude", "claude/sonnet"), undefined);
+});
