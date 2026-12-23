@@ -1242,6 +1242,8 @@
     "noPage": "No page open",
     "trouble": "The browser did not answer",
     "notOpened": "This page did not open",
+    "crashed": "This page stopped working",
+    "crashedDetail": "Reload opens it again and sends nothing. What was filled in on it may be gone.",
     "noMoreBoxes": "Stop all further messages from this site"
   },
   "announce": {
@@ -1536,6 +1538,7 @@
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here. Press Try again to continue. If the job link keeps stopping the agent, start a new application with the public link to the job.",
       "notPublicQuestion": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Answer the remaining questions above to continue.",
       "notPublicSaved": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here.",
+      "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still here. Press Reload in the browser, then press Try again.",
       "savedCvGone": "The saved copy of this CV is missing from this computer, so ApplyCalm can’t show the changes you approved.",
       "noCv": "You have no CV yet, so the agent has none to propose. Add one on the CVs page, then press Try again.",
       "excludedCv": "This CV still includes an entry you excluded. In My profile, save the entry again with CV use turned off, then return to this application.",
@@ -1574,6 +1577,7 @@
       "tookControl": "You took control, so the agent stopped.",
       "excludedCv": "This CV still included an entry you had excluded.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept.",
+      "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still here.",
       "noCv": "You had no CV yet, so the agent had none to propose.",
       "noPage": "The search found no posting for this job.",
       "providerChanged": "You changed providers.",

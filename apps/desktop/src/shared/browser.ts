@@ -36,6 +36,8 @@ export const TabStateSchema = Schema.Struct({
   loading: Schema.Boolean,
   /** Why the last page did not open, as Chromium names it. */
   failed: Schema.optionalKey(Schema.String),
+  /** Set while the page crashed and has not loaded again. */
+  crashed: Schema.optionalKey(Schema.Literal(true)),
   /** Every tab, the agent's first, then those its pages opened (ARCHITECTURE §4.5). */
   tabs: Schema.Array(
     Schema.Struct({ id: TabIdSchema, title: Schema.String, address: Schema.String }),

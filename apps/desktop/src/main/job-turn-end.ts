@@ -65,7 +65,8 @@ function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
  * Who stopped a turn: the person's Stop, their Send it on a held form, which stops a job link's
  * turn, their Take control of the tab it filled in, a turn they started on another application,
  * as one is worked on at a time (PRD §2), the posting watch, which found the job's posting closed
- * (ARCHITECTURE §6.3), or the turn's own tools, at a page off the public web (§4.4, Question 77).
+ * (ARCHITECTURE §6.3), or the turn's own tools, at a page off the public web (§4.4, Question 77)
+ * or as the page they work on crashed (§9).
  */
 export type StoppedBy =
   | "byPerson"
@@ -73,17 +74,22 @@ export type StoppedBy =
   | "tookControl"
   | "otherApplication"
   | "postingClosed"
-  | "notPublic";
+  | "notPublic"
+  | "tabCrashed";
+
+/** Whether `by` ended the turn before its harness did, so nothing that did after is why. */
+const endsFirst = (by?: StoppedBy): by is "notPublic" | "tabCrashed" | "postingClosed" =>
+  by === "notPublic" || by === "tabCrashed" || by === "postingClosed";
 
 /**
  * Who a turn is kept as stopped by when `by` stops it, and `had`, if set, stopped it before. A
  * start on another application only makes it give way, so it keeps the reason it had (council on
- * #215). A turn its tools ended off the public web was over before any later stop, unless its
+ * #215). A turn its tools ended was over before any later stop, unless its
  * posting closed meanwhile, as Try again starts no turn for a closed posting, and one whose
  * posting closed was over before any later stop.
  */
 export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy =>
-  (had === "notPublic" && by !== "postingClosed") ||
+  ((had === "notPublic" || had === "tabCrashed") && by !== "postingClosed") ||
   had === "postingClosed" ||
   (by === "otherApplication" && had !== undefined)
     ? had
@@ -118,13 +124,10 @@ export function turnEnd(
   by?: StoppedBy,
   closedOn?: ClosedOn,
 ): TurnEnd {
-  // The tools ended the turn at a page off the public web, or its posting closed, so neither the
+  // The tools ended the turn, or its posting closed, so neither the
   // harness finishing first nor a call that end cut off failing is why it ended (Question 77). A
   // defect still rises.
-  if (
-    (by === "notPublic" || by === "postingClosed") &&
-    (Exit.isSuccess(exit) || !Cause.hasDies(exit.cause))
-  )
+  if (endsFirst(by) && (Exit.isSuccess(exit) || !Cause.hasDies(exit.cause)))
     return { state: "ended", note: { kind: "ended", reason: by } };
   if (Exit.isSuccess(exit)) {
     return exit.value === "completed" ? { state: "ended" } : stoppedEnd(closedOn);

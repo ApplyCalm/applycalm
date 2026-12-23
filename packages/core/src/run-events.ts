@@ -62,7 +62,7 @@ export type RunEventInput = typeof RunEventInput.Type;
  * words the run keeps as `said` (gap review of 2026-12-13, finding 22), the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), the job's
  * posting closed before the person applied (§6.3), or the tools ended the turn at a page off the
- * public web (§4.4, Question 77). A search turn ends so when it named no page
+ * public web (§4.4, Question 77) or as its page crashed (§9). A search turn ends so when it named no page
  * one of its searches listed, or when its searches listed no page at all (§5).
  */
 export const RunEndReason = Schema.Literals([
@@ -95,6 +95,7 @@ export const RunEndReason = Schema.Literals([
   "otherApplication",
   "postingClosed",
   "notPublic",
+  "tabCrashed",
   "noPage",
   "noResults",
 ]);

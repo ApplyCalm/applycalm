@@ -11,7 +11,7 @@ import {
   RotateCw,
   X,
 } from "lucide-react";
-import { use, useCallback, useState } from "react";
+import { type ReactNode, use, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Application, Tab } from "../preview/model.ts";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
@@ -159,8 +159,14 @@ function AddressField() {
   );
 }
 
+interface NoPageProps {
+  readonly text?: string;
+  /** What follows the text: more words, or what the person can do. */
+  readonly children?: ReactNode;
+}
+
 /** A tab with no page on show. The app draws it, since the native view opens only with a page. */
-export function NoPage({ text }: { readonly text?: string }) {
+export function NoPage({ text, children }: NoPageProps) {
   const { t } = useTranslation();
   const covered = use(CoveredContext);
   return (
@@ -170,6 +176,7 @@ export function NoPage({ text }: { readonly text?: string }) {
     >
       <Icon icon={Globe} />
       <p className="text-small">{text ?? t("browser.noPage")}</p>
+      {children}
     </div>
   );
 }

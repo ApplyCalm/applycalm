@@ -16,5 +16,6 @@ export const askedByBrowser = (
   noMoreBoxes: () => text.t("browser.noMoreBoxes"),
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
+  onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personMoves: async () => runs()?.takeControl().catch(takeFailed),
 });

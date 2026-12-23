@@ -344,7 +344,8 @@ export type FeedItem =
  * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
  * the agent while it filled the form. "otherApplication": the person set the agent to work on
  * another application, as one is worked on at a time. "notPublic": the tools ended the turn at a page
- * off the public web, or on a site ApplyCalm could not check. "noPage": the search for a job named in
+ * off the public web, or on a site ApplyCalm could not check. "tabCrashed": the page the agent
+ * worked on crashed. "noPage": the search for a job named in
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
  * held form stopped a job link's turn. "excludedCvLeftWork": a CV kept an excluded entry, and the
@@ -394,6 +395,7 @@ export type RunEnd =
   | "notPublic"
   | "notPublicQuestion"
   | "notPublicSaved"
+  | "tabCrashed"
   | "noPage"
   | "noResults"
   | "laterBuild";
