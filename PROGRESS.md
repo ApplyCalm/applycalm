@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
 - 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
 - 2026-12-23 Stop an end-to-end file that still runs after fifteen minutes, and print what it had said.
 - 2026-12-23 Read a sign-in link's end in one pass, and write a dev test's settings only when new, as CodeQL asked.
@@ -53,6 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Stop the agent in a held tab the person moves or sends from, and count a move made right after an answer.
 - 2026-12-23 Take a press during the agent's wait as the person's, and stop only a page the agent opened.
 - 2026-12-23 Leave another application's turn at work when the person cancels a queued one.
-- 2026-12-23 Read nothing of another application's page the tab goes back to during a read, and credit a page to a turn only when its own load led there.
-- 2026-12-23 Keep the hidden labels of Settings' choices inside the part that scrolls, which longer words pushed out of the window.
-- 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.

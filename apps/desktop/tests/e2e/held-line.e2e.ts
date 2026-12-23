@@ -378,7 +378,7 @@ void test(
 );
 
 void test(
-  "in en, a new job's turn that reads the tab first drops the held form unsent, and its read answers",
+  "in en, a new job's turn that reads the tab first drops the held form unsent, and its read answers at once",
   LIMIT,
   async () => {
     const other = forms.pageUrl("employer");
@@ -396,7 +396,8 @@ void test(
       await send(app.page, say, other);
       await siteCard(app.page, say, other);
       // A held form holds every read of its tab, so the new job's read, before it opens the job,
-      // would wait out its 10 seconds and give the agent an error.
+      // would wait out its 10 seconds. The page is the other application's, so the read answers
+      // that the tab shows no page (ARCHITECTURE §4.5).
       const failed = heard(app.userData, "ac_browser_snapshot").filter(
         (reply) =>
           typeof reply === "object" &&
@@ -404,7 +405,8 @@ void test(
           "isError" in reply &&
           reply.isError === true,
       );
-      assert.equal(failed.length, 0, "a read gave the agent no page");
+      assert.equal(failed.length, 1);
+      assert.match(JSON.stringify(failed), /The tab shows no page yet/u);
       assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
       assert.equal(sent(), before);
     } finally {
