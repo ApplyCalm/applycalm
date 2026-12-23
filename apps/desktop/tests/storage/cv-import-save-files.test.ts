@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { listOriginals } from "@applycalm/core/cv-originals";
+import { addEntry, type Entry } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
@@ -54,9 +55,17 @@ const GIVEN = [
   { name: EN, kind: "pdf" as const, bytes: bytesOf("%PDF-1.7 Maya's own design"), hasText: true },
   { name: AR, kind: "docx" as const, bytes: bytesOf("PK the Arabic one"), hasText: true },
 ];
-/** Which files go to employers once `input` is saved, by the name the person gave each. */
-const going = async (input: Parameters<typeof saveImport>[1], proposal = PROPOSAL) => {
+/**
+ * Which files go to employers once `input` is saved, by the name the person gave each, when My
+ * profile held `held` before.
+ */
+const going = async (
+  input: Parameters<typeof saveImport>[1],
+  proposal = PROPOSAL,
+  held: readonly Entry[] = [],
+) => {
   const folder = fresh();
+  for (const entry of held) await run(folder, addEntry(entry));
   await run(folder, saveImport(proposal, input, { folder, files: GIVEN }));
   const kept = [...(await run(folder, listOriginals(folder))).values()];
   return Object.fromEntries(kept.map(({ name, goes }) => [name, goes]));
@@ -90,6 +99,49 @@ void test("a CV the person changed in the review goes out as ApplyCalm's PDF, wi
   assert.deepEqual(await going({ ...INPUT, cvs: [{ ...english, name: "Mine" }] }), { [EN]: true });
 });
 
+void test("a file goes out with no entry the person unticked, also when the CV's own list left it out", async () => {
+  const [design] = PROPOSAL.cvs;
+  const [english] = INPUT.cvs;
+  assert.ok(design && english);
+  // The entry names the file, and the file's CV does not name the entry.
+  const unlisted = { ...PROPOSAL, cvs: [{ ...design, entryIds: ["zines"] }] };
+  const one = { ...INPUT, cvs: [english] };
+  assert.deepEqual(await going({ ...one, keep: ["zines"] }, unlisted), { [EN]: false });
+  assert.deepEqual(await going(one, unlisted), { [EN]: true }, "every entry was kept");
+});
+
+void test("a file that says other words than My profile holds of an entry does not go by itself", async () => {
+  const [english] = INPUT.cvs;
+  assert.ok(english);
+  const one = { ...INPUT, cvs: [english], keep: ["handoff"] };
+  const row: Entry = {
+    type: "project",
+    org: "Corvid Studio",
+    title: "Zine archive",
+    startDate: null,
+    endDate: null,
+    bullets: ["Built it."],
+    skills: [],
+    useInCvs: true,
+    roleId: null,
+  };
+  const other: Partial<Entry>[] = [
+    { bullets: ["Built it with two others."] },
+    { endDate: "2024" },
+    { skills: ["Print"] },
+    { title: "Zine Archive" },
+    { org: "corvid studio" },
+    { useInCvs: false },
+  ];
+  assert.deepEqual(await going(one, PROPOSAL, [row]), { [EN]: true }, "the same words");
+  for (const change of other)
+    assert.deepEqual(
+      await going(one, PROPOSAL, [{ ...row, ...change }]),
+      { [EN]: false },
+      JSON.stringify(change),
+    );
+});
+
 /** The proposal and input of one more CV, which gives `contact` beside the name. */
 const another = (contact: { readonly email?: string; readonly phone?: string }) => {
   const read = cv(EN, "en", []);
@@ -118,6 +170,7 @@ void test("a file that says another contact fact than the person chose does not 
   const first = another({ email: now });
   assert.deepEqual(await inTurn([first, keeping(now)]), [true, false], "the profile's was kept");
   assert.deepEqual(await inTurn([first, keeping(old)]), [false, true], "the new file's was taken");
+  assert.deepEqual(await inTurn([first, later]), [true, false], "the profile's stayed unasked");
 });
 
 void test("a refused import keeps no file", async () => {
