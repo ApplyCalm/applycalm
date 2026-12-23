@@ -36,7 +36,7 @@ function Tile({ picture, alone, onOpen }: TileProps) {
         if (event.detail <= 1) onOpen();
       }}
       // The tiles are cut at their card's corners, so the focus line lies inside.
-      className={`block h-full focus-visible:-outline-offset-2! ${alone ? "max-w-full rounded-card" : "w-full"} ${FOCUS}`}
+      className={`block h-full focus-visible:-outline-offset-2! ${alone ? "max-w-full rounded-[inherit]" : "w-full"} ${FOCUS}`}
     >
       <img src={shows.address} alt={picture.name} decoding="async" className={`block ${fit}`} />
     </button>
@@ -57,20 +57,27 @@ function spanOf(count: number, index: number): string {
   return "";
 }
 
+interface FeedPicturesProps {
+  readonly pictures: readonly SentPicture[];
+  readonly inCard?: boolean;
+}
+
 /**
  * The pictures of a message, over its words as T3 Code's `TimelineUserMessageRow` draws them. Each
- * part has its height before its picture comes, so the feed under it does not move.
+ * part has its height before its picture comes, so the feed under it does not move. In a card they
+ * take the smaller corner of a part of it.
  */
-export function FeedPictures({ pictures }: { readonly pictures: readonly SentPicture[] }) {
+export function FeedPictures({ pictures, inCard = false }: FeedPicturesProps) {
   const { t } = useTranslation();
   const openPictures = useRunActions()?.openPictures;
   const [first] = pictures;
   if (first === undefined) return null;
+  const corner = inCard ? "rounded-chip" : "rounded-card";
   if (pictures.length === 1)
     return (
       <div
         data-part="pictures"
-        className="flex h-48 max-w-full min-w-24 justify-end overflow-hidden rounded-card border border-line bg-surface"
+        className={`flex h-48 max-w-full min-w-24 justify-end overflow-hidden border border-line bg-surface ${corner}`}
       >
         <Tile picture={first} alone onOpen={() => openPictures?.(pictures, 0)} />
       </div>
@@ -79,7 +86,7 @@ export function FeedPictures({ pictures }: { readonly pictures: readonly SentPic
     <ul
       data-part="pictures"
       aria-label={t("feed.pictures")}
-      className={`grid w-80 max-w-full gap-0.5 overflow-hidden rounded-card border border-line bg-line ${gridOf(pictures.length)}`}
+      className={`grid w-80 max-w-full gap-0.5 overflow-hidden border border-line bg-line ${corner} ${gridOf(pictures.length)}`}
     >
       {pictures.map((picture, index) => (
         <li

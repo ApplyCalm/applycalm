@@ -3,6 +3,7 @@ import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
+import type { ShownFiles } from "../../shared/job.ts";
 import type { Money } from "../format.ts";
 
 /** Text the agent wrote, in the person's language. */
@@ -213,6 +214,8 @@ export type FeedItem =
       readonly original?: { readonly text: string; readonly language: string };
       /** The form's own options for the field, which the person may pick one of. */
       readonly options?: readonly string[];
+      /** The files the person sent with the answer. */
+      readonly files?: ShownFiles;
     }
   | {
       readonly kind: "ready";

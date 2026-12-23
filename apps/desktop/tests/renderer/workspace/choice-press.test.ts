@@ -40,3 +40,11 @@ void test("a failed send rises, and the buttons take a press again", async () =>
   assert.equal(sends, 1);
   assert.deepEqual(offs, [true, false, true]);
 });
+
+void test("a send that was refused turns the buttons on again without a failure", async () => {
+  const { pressed, offs, setOff } = buttons();
+  await pressOnce(pressed, setOff, () => Promise.resolve("refused"));
+  assert.deepEqual(offs, [true, false]);
+  await pressOnce(pressed, setOff, () => Promise.resolve("kept"));
+  assert.deepEqual(offs, [true, false, true]);
+});

@@ -3,13 +3,11 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
-import { ContentText, FOCUS, Icon } from "@applycalm/ui";
-import { FileQuestionMark } from "lucide-react";
-import { FeedPictures } from "./FeedPictures.tsx";
-import { DocumentList } from "./DocumentList.tsx";
+import { ContentText, FOCUS } from "@applycalm/ui";
 import { KeepPlace } from "./feed-follow.ts";
 import type { Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { SentFiles } from "./SentFiles.tsx";
 
 type Person = Extract<FeedItem, { kind: "person" }>;
 
@@ -131,26 +129,7 @@ export function PersonText({ item, join }: PersonTextProps) {
   return (
     <div className="flex justify-end ps-12">
       <div className="flex min-w-0 flex-col items-end gap-2">
-        <FeedPictures pictures={item.pictures ?? []} />
-        <DocumentList files={item.documents ?? []} />
-        {item.otherFiles?.length ? (
-          <div className="flex w-80 max-w-full flex-col gap-1 px-3 text-small">
-            <ul aria-label={t("feed.otherFiles")} className="flex flex-col gap-2">
-              {item.otherFiles.map(({ id, name }) => (
-                <li key={id} className="flex min-w-0 items-start gap-2">
-                  <Icon icon={FileQuestionMark} className="text-ink-muted" />
-                  <bdi
-                    dir="auto"
-                    className="min-w-0 flex-1 wrap-anywhere [text-align:-webkit-match-parent]"
-                  >
-                    {name}
-                  </bdi>
-                </li>
-              ))}
-            </ul>
-            <p className="text-ink-muted">{t("feed.otherFilesNote")}</p>
-          </div>
-        ) : null}
+        <SentFiles {...item} />
         <div data-from="person" className={`rounded-card bg-sunken px-3 py-2 ${before} ${after}`}>
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words item={item} />

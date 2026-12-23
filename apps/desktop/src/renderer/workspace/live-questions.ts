@@ -28,6 +28,17 @@ export const answeredCard = (items: readonly FeedItem[], event: Answer): FeedIte
       : item,
   );
 
+/** Gives each answered card the files that went with its answer. */
+export const withAnswerFiles = (
+  items: readonly FeedItem[],
+  answers: JobView["answerFiles"] = [],
+): FeedItem[] =>
+  items.map((item) => {
+    if (item.kind !== "question") return item;
+    const files = answers.find(({ question }) => question === item.number);
+    return files === undefined ? item : { ...item, files };
+  });
+
 export function unansweredQuestions(view: JobView): ReadonlySet<number> {
   const events = view.runs.flatMap((run) => run.events);
   const answered = new Set(

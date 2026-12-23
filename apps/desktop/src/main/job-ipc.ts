@@ -8,9 +8,7 @@ import { handBack } from "@applycalm/core/fill";
 import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
-import { answerQuestion } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
-import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
 import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
@@ -27,7 +25,6 @@ import {
   type CvChoice,
   CvChoiceSchema,
   HeldSendSchema,
-  type QuestionAnswer,
   QuestionAnswerSchema,
   RetrySchema,
   type SiteAnswer,
@@ -40,6 +37,7 @@ import {
   DocumentAskSchema,
   FormPictureAskSchema,
   PictureAskSchema,
+  PicturedAnswerSchema,
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
@@ -50,6 +48,7 @@ import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
+import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
@@ -221,21 +220,13 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
 async function answeredQuestion(
   services: JobServices,
   answering: OneAtATime,
-  reply: QuestionAnswer,
+  reply: Reply,
   current: Current,
 ) {
   const id = Number(reply.application);
-  // Answers are kept one at a time, so answers.json is written from the latest of them. An answer
-  // kept when its file is not written shows on its card, as the page reads the card again.
-  try {
-    await answering.inTurn(async () => {
-      await services.workspace(answerQuestion(id, givenAnswer(reply)));
-      await services.workspace(keepAnswersFile(services.files.folder, id));
-    });
-  } finally {
-    services.changed(id);
-  }
-  await goesOnFilling(services, id, current);
+  const kept = await keepAnswer(services, answering, reply);
+  if (kept.kept) await goesOnFilling(services, id, current);
+  return kept;
 }
 
 /**
@@ -409,9 +400,12 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveTailored(window, services, ordered, (id, current) =>
     againUnlessAtWork(services, id, current),
   );
-  handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
-    ordered(given.application, (current) => answeredQuestion(services, answering, given, current)),
+  const answered = (given: Reply) =>
+    ordered(given.application, (current) => answeredQuestion(services, answering, given, current));
+  handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (reply) =>
+    answered({ application: reply.application, ...givenAnswer(reply) }),
   );
+  handle(window, CHANNELS.answerQuestionPictures, PicturedAnswerSchema, answered);
   serveMessages(window, services, ordered);
   serveRecord(window, services);
   serveSearches(window, services);

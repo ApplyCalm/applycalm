@@ -4,6 +4,7 @@
 // while the owner was away (PROGRESS, Questions 14).
 import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { answerFiles, knownKind } from "./answer-files.ts";
 import { applicationLanguage } from "./applications.ts";
 import { languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
@@ -115,13 +116,22 @@ export const waitingQuestions = (application: number) =>
     questions.flatMap((question) => (question.answer === undefined ? [question.asked] : [])),
   );
 
-/** The person's answers for `application`, each with its question, in the order they were asked. */
+/**
+ * The person's answers for `application`, each with its question and the names of the files that
+ * came with it, in the order they were asked. A turn is told the files beside its messages' own.
+ */
 export const givenAnswers = (application: number) =>
-  Effect.map(questionsOf(application), (questions) =>
-    questions.flatMap(({ asked, answer }) =>
-      answer === undefined ? [] : [{ question: asked.question, answer: answer.text }],
-    ),
-  );
+  Effect.gen(function* () {
+    const attached = (yield* answerFiles(application)).filter(({ kind }) => knownKind(kind));
+    return (yield* questionsOf(application)).flatMap(({ asked, answer }) => {
+      if (answer === undefined) return [];
+      const files = attached
+        .filter(({ question }) => question === asked.number)
+        .map(({ name }) => name);
+      const given = { question: asked.question, answer: answer.text };
+      return [files.length === 0 ? given : { ...given, files }];
+    });
+  });
 
 /** Only a question or a frame's card whose answer can resume the latest fill counts (job-next.ts). */
 export const lastRunAsked = (application: number) =>
@@ -255,12 +265,19 @@ const saveAnswer = (question: string, answer: KeptAnswer, at: string) =>
 /** The words a Yes and a No are kept as, in each language a question may be in. */
 export type ChoiceWords = Readonly<Record<"en" | "ar", Readonly<Record<"yes" | "no", string>>>>;
 
+/** The person's own words to question `number`, and whether they asked to save them. */
+export interface WrittenAnswer {
+  readonly number: number;
+  readonly text: string;
+  readonly save: boolean;
+}
+
 /**
  * The person's answer to question `number`: words, or a Yes or a No on a card that takes only
  * those, with the words each is kept as, and whether they asked to save it.
  */
 export type GivenAnswer =
-  | { readonly number: number; readonly text: string; readonly save: boolean }
+  | WrittenAnswer
   | {
       readonly number: number;
       readonly choice: "yes" | "no";

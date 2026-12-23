@@ -34,6 +34,7 @@
     "./languages": "./src/languages.ts",
     "./messages": "./src/messages.ts",
     "./attachments": "./src/attachments.ts",
+    "./answer-files": "./src/answer-files.ts",
     "./picture-kind": "./src/picture-kind.ts",
     "./downloads": "./src/downloads.ts",
     "./held-forms": "./src/held-forms.ts",

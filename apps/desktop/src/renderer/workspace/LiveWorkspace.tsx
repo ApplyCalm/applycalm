@@ -10,7 +10,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
-import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
@@ -32,10 +31,11 @@ import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
-import type { DraftAttachment } from "./picture-draft.ts";
+import type { AttachmentBlock } from "./picture-draft.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
+import { sentAnswer, sentMessage } from "./send-files.ts";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
 
 interface ReadFailure {
@@ -194,8 +194,8 @@ const actionsFor = (
   skip: () => {
     void window.applycalm.skipJob(application);
   },
-  answerQuestion: (number, text, save) =>
-    window.applycalm.answerQuestion({ application, number, text, save }),
+  answerQuestion: (number, text, save, files) =>
+    sentAnswer({ application, number, text, save }, files),
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
   move: (status) => {
@@ -217,30 +217,6 @@ const actionsFor = (
   picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
   formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
 });
-
-/**
- * Sends the box's message, and fails when the main process did not keep it. With pictures, the
- * answer says whether the main process kept them, and why not when it kept none.
- */
-async function sent(
-  application: string,
-  text: string,
-  pictures: readonly DraftAttachment[],
-): Promise<PictureRefusal | undefined> {
-  if (pictures.length === 0) {
-    await window.applycalm.sendJobMessage({ application, text });
-    return undefined;
-  }
-  const sending = pictures.map((file) =>
-    file.kind === "txt"
-      ? { name: file.name, text: file.text, size: file.size }
-      : { name: file.name, bytes: file.bytes },
-  );
-  const answer = await window.applycalm.sendJobPictures({ application, text, pictures: sending });
-  if (answer.kept) return undefined;
-  const { reason, picture } = answer;
-  return picture === undefined ? { reason } : { reason, picture };
-}
 
 /**
  * Keeps the person's move. An application moved out of work opens its record (Questions 16),
@@ -316,8 +292,9 @@ function useRunActionsFor(
   id: string,
   view: JobView | undefined,
   handBack: boolean,
-  open: (preview: Preview) => void,
+  files: { readonly attach: "on" | AttachmentBlock; readonly open: (file: Preview) => void },
 ) {
+  const { attach, open } = files;
   const address = useContext(PageAddressContext);
   const searchModel =
     view?.application.sourceUrl === null && (view.agent.openCode || view.agent.cli)
@@ -332,8 +309,10 @@ function useRunActionsFor(
       agentWanted,
       handBackOff: !handBack,
       openPictures: (pictures, at) => open({ sent: pictures, at }),
+      attach,
+      openPreview: open,
     }),
-    [id, address, searchModel, retryOff, agentWanted, handBack, open],
+    [id, address, searchModel, retryOff, agentWanted, handBack, attach, open],
   );
 }
 
@@ -347,7 +326,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const handBack = activity === undefined && application?.handBack === true;
-  const actions = useRunActionsFor(id, view, handBack, preview.open);
+  const actions = useRunActionsFor(id, view, handBack, { attach, open: preview.open });
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (
@@ -371,7 +350,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={turn?.turnId?.toString()}
-                  onSend={(text, pictures) => sent(id, text, pictures)}
+                  onSend={(text, pictures) => sentMessage(id, text, pictures)}
                   attach={attach}
                   picker={preview.picker}
                   onPreview={preview.open}

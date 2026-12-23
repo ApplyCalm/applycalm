@@ -73,15 +73,20 @@ const answered = {
   save: Schema.Boolean,
 };
 
+/** The longest answer the person may write on a question card. */
+export const ANSWER_MAX = 4000;
+
+export const WrittenAnswerSchema = Schema.Struct({
+  ...answered,
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(ANSWER_MAX)),
+});
+
 /**
  * The person's answer on question card `number`, and whether they asked to save it: their words, or
  * a Yes or No on a held question (Question 79).
  */
 export const QuestionAnswerSchema = Schema.Union([
-  Schema.Struct({
-    ...answered,
-    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
-  }),
+  WrittenAnswerSchema,
   Schema.Struct({ ...answered, choice: Schema.Literals(["yes", "no"]) }),
 ]);
 export type QuestionAnswer = typeof QuestionAnswerSchema.Type;
@@ -403,6 +408,17 @@ const JobActivitySchema = Schema.Struct({
 export type JobActivity = typeof JobActivitySchema.Type;
 export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);
 
+/** Files the person sent, by number and name. A picture's bytes are asked for one by one. */
+const FileSchema = Schema.Struct({ id: Schema.Int, name: Schema.String });
+const DocumentSchema = Schema.Struct({ ...FileSchema.fields, size: Schema.Int });
+const ShownFilesSchema = Schema.Struct({
+  pictures: Schema.Array(FileSchema),
+  otherFiles: Schema.optionalKey(Schema.Array(FileSchema)),
+  documents: Schema.optionalKey(Schema.Array(DocumentSchema)),
+});
+export type ShownFiles = typeof ShownFilesSchema.Type;
+const files = ShownFilesSchema.fields;
+
 /** An application and its runs, the first first, and whether a turn is at work now. */
 export const JobViewSchema = Schema.Struct({
   application: ListedApplicationSchema,
@@ -443,22 +459,12 @@ export const JobViewSchema = Schema.Struct({
   leftOver: Schema.Boolean,
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
-   * pictures they attached to it, by number and name. A picture's bytes are asked for one by one.
+   * files they attached to it.
    */
-  messages: Schema.Array(
-    Schema.Struct({
-      text: Schema.String,
-      sentAt: Schema.String,
-      pictures: Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
-      otherFiles: Schema.optionalKey(
-        Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String })),
-      ),
-      documents: Schema.optionalKey(
-        Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String, size: Schema.Int })),
-      ),
-    }),
-  ),
-  /** Whether a message may hold a picture now: the job, its route and its site are ready. */
+  messages: Schema.Array(Schema.Struct({ text: Schema.String, sentAt: Schema.String, ...files })),
+  /** The files of each question the person answered with any, by the question's number. */
+  answerFiles: Schema.optionalKey(Schema.Array(Schema.Struct({ question: Schema.Int, ...files }))),
+  /** Whether a message or an answer may hold a file now: the job, route and site are ready. */
   takesPictures: Schema.Boolean,
   /**
    * Where each picture the app kept of a form handed over as ready is: its run, and how many

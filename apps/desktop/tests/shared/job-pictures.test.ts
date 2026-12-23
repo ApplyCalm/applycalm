@@ -14,10 +14,12 @@ import {
   parseDocumentText,
   parsePictureAddress,
   PictureAskSchema,
+  PicturedAnswerSchema,
   PicturedMessageSchema,
 } from "../../src/shared/job-pictures.ts";
 
 const isMessage = Schema.is(PicturedMessageSchema);
+const isAnswer = Schema.is(PicturedAnswerSchema);
 const isAsk = Schema.is(PictureAskSchema);
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -52,6 +54,26 @@ void test("a message's pictures stop at the size of one, at their count and at t
   const half = PICTURES_BYTES_MAX / 2;
   assert.ok(isMessage(message([picture(half), picture(half)])));
   assert.ok(!isMessage(message([picture(half), picture(half), picture(1)])));
+});
+
+void test("an answer with files names its question, has words and holds as much as a message", () => {
+  const answer = (change: object = {}) => ({
+    ...message([picture(64)]),
+    number: 1,
+    save: false,
+    ...change,
+  });
+  assert.ok(isAnswer(answer()));
+  assert.ok(!isAnswer(answer({ pictures: [] })), "no file");
+  assert.ok(!isAnswer(answer({ text: "" })), "no words");
+  assert.ok(!isAnswer(answer({ text: "w".repeat(4001) })), "too many words");
+  assert.ok(!isAnswer(answer({ number: 0 })), "no question");
+  assert.ok(!isAnswer(answer({ save: undefined })), "no word on saving it");
+  assert.ok(!isAnswer(answer({ application: "../12" })), "no id");
+  assert.ok(!isAnswer(answer({ text: undefined, choice: "yes" })), "a Yes with a file");
+  const many = Array.from({ length: PICTURES_MAX + 1 }, () => picture(64));
+  assert.ok(!isAnswer(answer({ pictures: many })), "too many files");
+  assert.ok(!isAnswer(answer({ pictures: [picture(PICTURE_BYTES_MAX + 1)] })), "too large a file");
 });
 
 void test("a pasted text comes as words within an attachment's length, with its size", () => {

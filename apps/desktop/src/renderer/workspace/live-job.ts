@@ -22,7 +22,12 @@ import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
-import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
+import {
+  answeredCard,
+  questionCard,
+  unansweredQuestions,
+  withAnswerFiles,
+} from "./live-questions.ts";
 
 /**
  * What the feed takes from the page: the name of a job not read yet, the page's language, and
@@ -431,6 +436,6 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
-    feed: feedOf(view, words, now, unanswered),
+    feed: withAnswerFiles(feedOf(view, words, now, unanswered), view.answerFiles),
   });
 }

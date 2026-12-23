@@ -32,6 +32,7 @@ import type {
   FormPictureAsk,
   PictureAsk,
   PicturedMessage,
+  PicturedAnswer,
   PicturesAnswer,
 } from "./job-pictures.ts";
 import type {
@@ -212,6 +213,7 @@ export const CHANNELS = {
   handBack: "job:hand-back",
   sendHeldForm: "job:send-held-form",
   answerQuestion: "job:answer-question",
+  answerQuestionPictures: "job:answer-question-pictures",
   sendJobMessage: "job:message",
   sendJobPictures: "job:message-pictures",
   jobDocument: "job:document",
@@ -406,6 +408,8 @@ export interface ApplyCalmBridge {
   readonly sendHeldForm: (send: HeldSend) => Promise<void>;
   /** Keeps the person's answer on a question card, and goes on with the fill once none waits. */
   readonly answerQuestion: (answer: QuestionAnswer) => Promise<void>;
+  /** Does so with the files attached to the answer, all or none. Gives why when they are refused. */
+  readonly answerQuestionPictures: (answer: PicturedAnswer) => Promise<PicturesAnswer>;
   /**
    * Keeps what the person wrote to the agent, and runs the turn the application is due, unless one
    * works or a card waits on the person: the next turn reads it then.

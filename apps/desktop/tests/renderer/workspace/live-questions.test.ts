@@ -168,3 +168,24 @@ void test("a draft that translates a saved answer shows that answer with its lan
   const card = shown.feed.at(-1);
   assert.deepEqual(card?.kind === "question" ? card.original : undefined, original);
 });
+
+void test("an answered question's card shows the files that went with the answer, and no other card does", () => {
+  const files = {
+    pictures: [{ id: 4, name: "route-map.png" }],
+    documents: [{ id: 5, name: "notes.pdf", size: 2048 }],
+  };
+  const events = [asked(1, WHY, 20), asked(2, START, 21), answer(1, ANSWER, 30)];
+  const shown = applicationOf(
+    view([run(events)], { answerFiles: [{ question: 1, ...files }] }),
+    WORDS,
+    NOW,
+  );
+  const cards = shown.feed.flatMap((item) => (item.kind === "question" ? [item] : []));
+  assert.deepEqual(
+    cards.map((card) => [card.number, card.files?.pictures, card.files?.documents]),
+    [
+      [1, files.pictures, files.documents],
+      [2, undefined, undefined],
+    ],
+  );
+});

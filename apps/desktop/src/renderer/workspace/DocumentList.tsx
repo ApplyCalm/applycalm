@@ -27,7 +27,7 @@ function DraftFile({ name, size, onOpen }: Omit<ListedFile, "id">) {
   const said = (
     <>
       <Icon icon={FileText} className="text-ink-muted" />
-      <CutText className="min-w-0 flex-1 text-start" text={name} title={name} />
+      <CutText className="min-w-0 flex-1" text={name} title={name} />
       <span className="shrink-0 text-ink-muted">
         {kilobytes(Math.ceil(size / 1024), useLocale())}
       </span>
@@ -43,7 +43,7 @@ function DraftFile({ name, size, onOpen }: Omit<ListedFile, "id">) {
         if (event.detail <= 1) onOpen();
       }}
       // The list scrolls and cuts at its edge, so the focus line lies inside.
-      className={`group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control focus-visible:-outline-offset-2! ${FOCUS}`}
+      className={`group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control text-start focus-visible:-outline-offset-2! ${FOCUS}`}
     >
       {said}
       <Icon icon={Eye} className="text-ink-muted group-hover:text-ink" />

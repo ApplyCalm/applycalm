@@ -189,6 +189,8 @@ const bridge: ApplyCalmBridge = {
   handBack: (application) => done(CHANNELS.handBack, application),
   sendHeldForm: (send) => done(CHANNELS.sendHeldForm, send),
   answerQuestion: (answer) => done(CHANNELS.answerQuestion, answer),
+  answerQuestionPictures: async (answer) =>
+    parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.answerQuestionPictures, answer)),
   sendJobMessage: (message) => done(CHANNELS.sendJobMessage, message),
   sendJobPictures: async (message) =>
     parsePicturesAnswer(await ipcRenderer.invoke(CHANNELS.sendJobPictures, message)),
