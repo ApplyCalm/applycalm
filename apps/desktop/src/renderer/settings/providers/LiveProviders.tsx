@@ -370,7 +370,9 @@ const agentChoices = ({ settings, choose }: SettingsState) => ({
   onPi: (piModel: string, piEffort?: PiEffort) =>
     choose({ piModel, ...(piEffort ? { piEffort } : {}) }),
   cliModel: settings.cliModel,
-  onCli: (cliModel: string) => choose({ cliModel }),
+  cliEffort: settings.cliEffort,
+  onCli: (cliModel: string, cliEffort?: string) =>
+    choose({ cliModel, ...(cliEffort ? { cliEffort } : {}) }),
   openCode: settings.openCode,
   onOpenCode: (openCode: OpenCodeChoice) => choose({ openCode }),
 });

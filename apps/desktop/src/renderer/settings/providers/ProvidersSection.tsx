@@ -207,6 +207,7 @@ const choicesOf = (props: ProvidersSectionProps) => ({
   piEffort: props.piEffort,
   onPi: props.onPi,
   cliModel: props.cliModel,
+  cliEffort: props.cliEffort,
   onCli: props.onCli,
   openCode: props.openCode,
   onOpenCode: props.onOpenCode,

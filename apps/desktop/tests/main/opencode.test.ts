@@ -62,7 +62,7 @@ void test("machine-wide OpenCode settings outrank the run folder, so discovery s
 function setupChecks() {
   const home = mkdtempSync(join(tmpdir(), "oc-list-"));
   plantOpenCode(home);
-  const directModels: { ids?: ReadonlySet<string> } = {};
+  const directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> } = {};
   const stop = new AbortController();
   const checks = openCodeReads(
     {
@@ -114,12 +114,23 @@ void test(
       assert.equal(directModels.ids?.size, 0);
       writeFileSync(join(home, "connected"), "");
       await checks.read("refreshDirect");
-      assert.deepEqual([...(directModels.ids ?? [])], ["openai/sample"]);
+      assert.deepEqual([...(directModels.ids ?? [])], [["openai/sample", ["low", "high"]]]);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
   },
 );
+
+void test("a model whose levels could not be read counts as unread, and not as one with none", async () => {
+  const { home, directModels, checks } = setupChecks();
+  try {
+    for (const cue of ["connected", "levels-fail"]) writeFileSync(join(home, cue), "");
+    await checks.read("direct");
+    assert.deepEqual([...(directModels.ids ?? [])], [["openai/sample", undefined]]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
 
 void test("a scan during a public list check asks the installation again", discovery, async () => {
   const { home, directModels, checks } = setupChecks();

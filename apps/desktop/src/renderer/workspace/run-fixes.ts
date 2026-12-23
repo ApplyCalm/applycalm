@@ -33,6 +33,12 @@ const thatAccount: FixesOf = ({ account }) => [
   AGENT,
 ];
 
+/** Another level: in the agent menu, or on the page of the provider an import runs with. */
+const levelOf =
+  (provider: ProviderId): FixesOf =>
+  ({ menu }) =>
+    menu ? [{ kind: "menu" }] : [{ kind: "open", provider }];
+
 const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   codexMissing: () => [{ kind: "install", provider: "codex" }, AGENT],
   cliMissing: ({ cli }) =>
@@ -45,7 +51,9 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   folderUnusable: ownCodex,
   homeChanged: thatAccount,
   accountFolderChanged: thatAccount,
-  piEffort: ({ menu }) => (menu ? [{ kind: "menu" }] : [{ kind: "open", provider: "pi" }]),
+  piEffort: levelOf("pi"),
+  openCodeEffort: levelOf("opencode"),
+  cliEffort: (ended) => (ended.cli === undefined ? [AGENT] : levelOf(ended.cli)(ended)),
   modelNotListed: onlyMenu,
   piPictures: onlyMenu,
   picturesUnsupported: onlyMenu,

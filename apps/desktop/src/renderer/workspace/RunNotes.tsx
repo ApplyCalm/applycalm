@@ -15,7 +15,7 @@ import { isCliModelId } from "../../shared/settings.ts";
 import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
-import { cliWords } from "../settings/providers/provider-words.ts";
+import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { RunFixes } from "./RunFixes.tsx";
@@ -112,7 +112,9 @@ function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
     cliStopped: t("run.ended.cliStopped", tool),
     piPictures: t("run.ended.piPictures"),
     sentForm: t("run.ended.sentForm"),
-    piEffort: t("run.ended.piEffort"),
+    piEffort: t("run.ended.effort", { name: providerName(t, "pi") }),
+    openCodeEffort: t("run.ended.effort", { name: providerName(t, "opencode") }),
+    cliEffort: t("run.ended.effort", tool),
     piFailed: t("run.ended.piFailed"),
     piLink: t("settings.providers.pi.link"),
     piStopped: t("run.ended.piStopped"),
@@ -187,7 +189,9 @@ function useWhyWords(
     folderUnusable: t("run.endedWhy.folderUnusable"),
     accountFolderChanged: t("run.endedWhy.accountFolderChanged"),
     modelNotListed: t("run.endedWhy.modelNotListed"),
-    piEffort: t("run.endedWhy.piEffort"),
+    piEffort: t("run.endedWhy.effort", { name: providerName(t, "pi") }),
+    openCodeEffort: t("run.endedWhy.effort", { name: providerName(t, "opencode") }),
+    cliEffort: t("run.endedWhy.effort", tool),
     piStopped: t("run.endedWhy.piStopped"),
     picturesUnsupported: t("run.endedWhy.picturesUnsupported"),
     stopped: t("run.endedWhy.stopped"),

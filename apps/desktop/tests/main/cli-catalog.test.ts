@@ -25,7 +25,11 @@ function computer(name: string) {
   return {
     bin,
     services,
-    calls: () => readFileSync(join(bin, "calls"), "utf8").trim().split("\n").length,
+    /** How often the tool was asked for its models. */
+    calls: () =>
+      readFileSync(join(bin, "calls"), "utf8")
+        .split("\n")
+        .filter((line) => line.includes('"models"')).length,
   };
 }
 
@@ -47,6 +51,9 @@ void test("a list of models is asked for once, kept five minutes and asked again
   );
   assert.equal(catalogs.listed("grok/grok-two"), true);
   assert.equal(catalogs.listed("grok/other"), false);
+  assert.deepEqual(catalogs.levels("grok/grok-one"), ["high", "low"]);
+  assert.deepEqual(catalogs.levels("grok/grok-two"), []);
+  assert.equal(catalogs.levels("claude/opus"), undefined);
   time = 4 * 60_000;
   await read();
   assert.equal(calls(), 1);

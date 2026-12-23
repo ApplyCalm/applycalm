@@ -13,7 +13,7 @@ class StalePick extends Error {}
 /** What a pick reads and keeps. */
 export type PickServices = Pick<
   JobServices,
-  "workspace" | "settings" | "agentOf" | "piLevels" | "cliListed" | "directModels"
+  "workspace" | "settings" | "agentOf" | "piLevels" | "cliListed" | "cliLevels" | "directModels"
 >;
 type Picked = Omit<AgentPick, "application">;
 /** Keeps `change` on top of the pick `base` reads, for an application or a job search. */
@@ -48,6 +48,27 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
   if (!levels || (!settings.piInPicker && !settings.piModel && !current.piModel))
     throw new Error("Unknown Pi model.");
   return { ...OWN_CODEX, piModel: model };
+}
+
+interface LevelFrom {
+  readonly model: string;
+  readonly effort: string | null | undefined;
+  /** The model of the same provider the page shows, if it shows one. */
+  readonly current: string | undefined;
+  /** The level Settings saved, when `model` is its model. */
+  readonly saved: string | undefined;
+  /** The levels of `model`, or undefined while nothing has said. */
+  readonly levels: readonly string[] | undefined;
+}
+
+/** The level the picked model runs at: the one picked, the one Settings saved for it, or none. */
+function levelOf({ model, effort, current, saved, levels }: LevelFrom): string | null {
+  // The turn asks the tool once more, so a saved level nobody could check yet stays.
+  if (effort === undefined) return saved && (levels?.includes(saved) ?? true) ? saved : null;
+  // A level clicked in the column of the model before must never switch models.
+  if (current !== model) throw new StalePick();
+  if (effort !== null && !levels?.includes(effort)) throw new Error("Unknown reasoning level.");
+  return effort;
 }
 
 /**
@@ -88,31 +109,34 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
   }
   if (change.cli) {
     const { cli, model, account, effort, serviceTier } = change;
-    if (
-      !model ||
-      cliOf(model) !== cli ||
-      [account, effort, serviceTier].some((part) => part !== undefined)
-    )
+    if (!model || cliOf(model) !== cli || [account, serviceTier].some((part) => part !== undefined))
       throw new Error("Invalid provider choice.");
     await keep({}, (stored) => {
-      const known = [services.settings().cliModel, services.agentOf(stored).cliModel];
-      if (!known.includes(model) && !services.cliListed(model))
+      const { cliModel, cliEffort } = services.settings();
+      const current = services.agentOf(stored).cliModel;
+      if (![cliModel, current].includes(model) && !services.cliListed(model))
         throw new Error("Unknown provider model.");
-      return { ...OWN_CODEX, cliModel: model };
+      const saved = model === cliModel ? cliEffort : undefined;
+      const levels = services.cliLevels(model);
+      const level = levelOf({ model, effort, current, saved, levels });
+      return { ...OWN_CODEX, cliModel: model, effort: level };
     });
     return;
   }
   if (change.openCode) {
     const { model, account, effort, serviceTier } = change;
-    if (!model || account !== undefined || effort !== undefined || serviceTier !== undefined)
+    if (!model || account !== undefined || serviceTier !== undefined)
       throw new Error("Invalid OpenCode choice.");
     await keep({}, (stored) => {
       const { openCode: configured, directInPicker } = services.settings();
-      const current = services.agentOf(stored).openCode;
-      const listed = services.directModels.ids?.has(model);
-      if (!(directInPicker || configured || current) || !listed)
+      const current = services.agentOf(stored).openCode?.model;
+      const { ids } = services.directModels;
+      if (!(directInPicker || configured || current) || !ids?.has(model))
         throw new Error("Unknown OpenCode direct model.");
-      return { ...OWN_CODEX, openCodeModel: model };
+      const levels = ids.get(model);
+      const saved = model === configured?.model ? configured.effort : undefined;
+      const level = levelOf({ model, effort, current, saved, levels });
+      return { ...OWN_CODEX, openCodeModel: model, effort: level };
     });
     return;
   }

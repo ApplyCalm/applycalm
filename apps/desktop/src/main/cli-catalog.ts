@@ -64,6 +64,13 @@ export function cliCatalog(now: () => number = Date.now) {
     return next;
   };
 
+  /** `model` in the last answer of its provider. */
+  const last = (model: string) => {
+    const provider = cliOf(model);
+    const models = provider && kept.get(provider)?.catalog.models;
+    return models?.find(({ id }) => id === model);
+  };
+
   return {
     read,
     /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
@@ -75,11 +82,9 @@ export function cliCatalog(now: () => number = Date.now) {
     found: (services: CliServices) =>
       cliProviders.filter((provider) => cliSetup(provider, services) !== undefined),
     /** Whether the last answer of its provider lists `model`. */
-    listed: (model: string) => {
-      const provider = cliOf(model);
-      const models = provider && kept.get(provider)?.catalog.models;
-      return models?.some(({ id }) => id === model) === true;
-    },
+    listed: (model: string) => last(model) !== undefined,
+    /** The reasoning levels it says `model` takes, or undefined while nothing has said. */
+    levels: (model: string) => last(model)?.reasoningEfforts,
   };
 }
 

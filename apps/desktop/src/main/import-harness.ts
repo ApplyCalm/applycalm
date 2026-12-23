@@ -369,15 +369,18 @@ export function importHarness(
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };
     }
     if (picked?.cliModel) {
-      const cli = cliHarness((id) => callbacks.cli?.(id), picked.cliModel);
+      const cli = cliHarness((id) => callbacks.cli?.(id), picked.cliModel, picked.effort);
       const provider = cliOf(picked.cliModel);
       if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
       return cliRuns.counting(provider, turns ? nextFake(turns) : cli);
     }
-    if (picked?.openCode)
+    if (picked?.openCode) {
+      const { effort } = picked;
+      const choice = { ...picked.openCode, ...(effort === undefined ? {} : { effort }) };
       return turns
         ? nextFake(turns)
-        : openCodeHarness(callbacks.openCode?.(), picked.openCode, callbacks.deletionFailed);
+        : openCodeHarness(callbacks.openCode?.(), choice, callbacks.deletionFailed);
+    }
     const settings = callbacks.codex?.();
     // An application's pick names its own home, undefined for the person's own, and its traits.
     const choice =

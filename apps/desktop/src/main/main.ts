@@ -293,6 +293,7 @@ function serveJobRuns(
     directModels: setup.providers.directModels,
     piLevels: setup.providers.piCatalog.levels,
     cliListed: setup.providers.cliCatalog.listed,
+    cliLevels: setup.providers.cliCatalog.levels,
     held,
     counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,

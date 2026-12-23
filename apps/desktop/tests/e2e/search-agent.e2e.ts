@@ -64,6 +64,14 @@ async function openAgent(page: Page, say: Say) {
   return dialog;
 }
 
+/** Picks the High level in the open picker, which its button then names. */
+async function pickHigh(page: Page, say: Say) {
+  const name = say("settings.providers.effort.high");
+  await page.locator("[data-part=agent-popup]").getByRole("radio", { name, exact: true }).click();
+  const picker = page.getByRole("dialog").locator("[data-part=agent-picker]");
+  await shown(picker.filter({ hasText: name }));
+}
+
 const agentOf = (page: Page, id: string) =>
   page.evaluate(async (job) => (await window.applycalm.getJob(job)).agent, id);
 
@@ -101,6 +109,7 @@ for (const [language, appearance] of [
       await page.screenshot({ path: join(shots, `${language}-pick.png`) });
       await opus.click();
       await shown(picker.filter({ hasText: "Claude Code" }));
+      await pickHigh(page, say);
       await page.keyboard.press("Escape");
       await shown(popup, { state: "hidden" });
       await shown(dialog.getByText(say("searches.agentOwn")));
@@ -119,7 +128,8 @@ for (const [language, appearance] of [
       await send(page, say, "https://sample.example/jobs/7");
       await shown(page.locator("[data-part=agent-picker]").filter({ hasText: "Claude Code" }));
       const added = shownId(page);
-      assert.equal((await agentOf(page, added)).model, "claude/opus");
+      const { model, effort } = await agentOf(page, added);
+      assert.deepEqual([model, effort], ["claude/opus", "high"]);
       assert.equal((await agentOf(page, String(earlier))).cli, undefined);
 
       // Back on the agent from Settings, the application that was started keeps the one it had.

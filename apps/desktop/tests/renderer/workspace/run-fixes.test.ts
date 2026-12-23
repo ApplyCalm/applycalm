@@ -47,6 +47,17 @@ void test("a level Pi refused is changed in the agent menu, or in Settings for a
   assert.deepEqual(fixesOf("piEffort", imported), [{ kind: "open", provider: "pi" }]);
 });
 
+void test("so is a level OpenCode or a command line tool refused, on that provider's own page", () => {
+  for (const [reason, provider] of [
+    ["openCodeEffort", "opencode"],
+    ["cliEffort", "claude"],
+  ] as const) {
+    const cli = "claude";
+    assert.deepEqual(fixesOf(reason, { ...run, cli }), [{ kind: "menu" }]);
+    assert.deepEqual(fixesOf(reason, { ...imported, cli }), [{ kind: "open", provider }]);
+  }
+});
+
 void test("an end that Try again or Sign in settles offers no other way", () => {
   for (const reason of ["stopped", "signedOut", "cliSignedOut", "byPerson"] as const)
     assert.deepEqual(fixesOf(reason, run), []);

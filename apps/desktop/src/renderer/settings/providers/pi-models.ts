@@ -1,15 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PiModels } from "../../../shared/settings.ts";
-import type { EffortRow } from "./codex-traits.ts";
-
-export function piEffortRow(model: PiModels[number], level: string | null | undefined): EffortRow {
-  return {
-    piDefault: true,
-    efforts: ["", ...model.reasoningEfforts],
-    selected: level ?? "",
-    modelDefault: null,
-  };
-}
 
 export function usePiModels(enabled: boolean, model?: string, paused = false, visit = 0) {
   // Settings can replace Pi while the workspace stays mounted behind it.

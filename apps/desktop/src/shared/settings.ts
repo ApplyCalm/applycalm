@@ -81,8 +81,11 @@ export type OpenCodeRead = typeof OpenCodeReadSchema.Type;
 export const OpenCodeModelId = Schema.String.check(
   Schema.isPattern(/^[a-z0-9-]{1,40}\/[a-zA-Z0-9][a-zA-Z0-9._-]{0,160}$/u),
 );
+const Effort = SafeSingleLine(40);
+/** The levels the agent says the model takes, none when empty, or left out when it did not say. */
+const levels = { reasoningEfforts: Schema.optionalKey(Schema.Array(Effort)) };
 export const OpenCodeModels = Schema.Array(
-  Schema.Struct({ id: OpenCodeModelId, name: SafeSingleLine(200) }),
+  Schema.Struct({ id: OpenCodeModelId, name: SafeSingleLine(200), ...levels }),
 );
 export type OpenCodeModels = typeof OpenCodeModels.Type;
 export const parseOpenCodeModels = Schema.decodeUnknownSync(OpenCodeModels);
@@ -108,7 +111,7 @@ export const CliModelId = SafeSingleLine(200).check(
   Schema.makeFilter((id) => cliModelOf(id) !== undefined),
 );
 export const isCliModelId = Schema.is(CliModelId);
-const CliModel = Schema.Struct({ id: CliModelId, name: SafeSingleLine(200) });
+const CliModel = Schema.Struct({ id: CliModelId, name: SafeSingleLine(200), ...levels });
 export const isCliModel = Schema.is(CliModel);
 export const CliModels = Schema.Array(CliModel);
 /** What a provider's own tool answered when asked for its models. */
@@ -130,14 +133,24 @@ export const parseCliFound = Schema.decodeUnknownSync(CliFoundSchema);
 export const cliOf = (id: string | null | undefined): CliProvider | undefined =>
   id ? cliModelOf(id)?.provider : undefined;
 
+interface NamedAgents {
+  readonly piModel?: string;
+  readonly piEffort?: string;
+  readonly openCode?: unknown;
+  readonly cliModel?: string;
+  readonly cliEffort?: string;
+}
 const oneAgent = Schema.makeFilter(
-  (item: { piModel?: string; piEffort?: string; openCode?: unknown; cliModel?: string }) =>
+  (item: NamedAgents) =>
     (item.piModel !== undefined || item.piEffort === undefined) &&
+    (item.cliModel !== undefined || item.cliEffort === undefined) &&
     [item.piModel, item.openCode, item.cliModel].filter((agent) => agent !== undefined).length < 2,
 );
 const OpenCodeChoiceSchema = Schema.Struct({
   source: ModelSourceSchema,
   model: OpenCodeModelId,
+  /** The reasoning level of runs. Omitted, OpenCode uses its own. */
+  effort: Schema.optionalKey(Effort),
 }).check(
   Schema.makeFilter(
     ({ source, model }) => source === "direct" && /^(?:openai|anthropic|mistral)\//u.test(model),
@@ -191,6 +204,8 @@ export const SettingsSchema = Schema.Struct({
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   cliModel: Schema.optionalKey(CliModelId),
+  /** The reasoning level of runs with `cliModel`. Omitted, its tool uses its own. */
+  cliEffort: Schema.optionalKey(Effort),
   /** The step of the set-up the person is at. Left out once they finished or left it. */
   setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,
@@ -253,6 +268,7 @@ export const SettingsChangeSchema = Schema.Struct({
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   cliModel: Schema.optionalKey(CliModelId),
+  cliEffort: Schema.optionalKey(Effort),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   digits: Schema.optionalKey(DigitsSchema),

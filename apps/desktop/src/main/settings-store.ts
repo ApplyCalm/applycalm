@@ -91,6 +91,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const agent = change.piModel || change.openCode || change.cliModel ? change : current;
   const { openCode, piModel, cliModel } = agent;
   const piEffort = change.piModel ? change.piEffort : current.piEffort;
+  const cliEffort = change.cliModel ? change.cliEffort : current.cliEffort;
   const ownSetup = change.ownSetup ?? current.ownSetup;
   const digits = change.digits ?? current.digits;
   const activity = change.activity ?? current.activity;
@@ -125,6 +126,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(piModel && piEffort ? { piEffort } : {}),
     ...(openCode === undefined ? {} : { openCode }),
     ...(cliModel === undefined ? {} : { cliModel }),
+    ...(cliModel && cliEffort ? { cliEffort } : {}),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),

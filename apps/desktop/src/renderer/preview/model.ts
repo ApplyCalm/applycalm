@@ -370,6 +370,8 @@ export type RunEnd =
   | "cliSignedOut"
   | "cliLink"
   | "cliStopped"
+  | "cliEffort"
+  | "openCodeEffort"
   | "codexMissing"
   | "codexVersion"
   | "signedOut"

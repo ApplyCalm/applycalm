@@ -66,9 +66,11 @@ export const parseCvFileRows = Schema.decodeUnknownSync(Schema.Array(CvFileRowSc
 export const RefusedReasonSchema = Schema.Literals([
   "openCodeCleanup",
   "openCodeFailed",
+  "openCodeEffort",
   "piFailed",
   "piEffort",
   "cliFailed",
+  "cliEffort",
   "cliMissing",
   "cliSignedOut",
   "codexMissing",

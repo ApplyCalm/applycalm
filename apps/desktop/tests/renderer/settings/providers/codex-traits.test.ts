@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
-import { traitRows } from "../../../../src/renderer/settings/providers/codex-traits.ts";
+import {
+  offersLevel,
+  toolEffortRow,
+  traitRows,
+} from "../../../../src/renderer/settings/providers/codex-traits.ts";
 
 const SOL = {
   id: "gpt-6.2-sol",
@@ -80,4 +84,32 @@ void test("a model whose catalog names no default effort still offers its effort
   const noDefault = { ...SOL, defaultEffort: null };
   const rows = traitRows({ ...OVERVIEW, models: [noDefault] }, {});
   assert.deepEqual(rows.effort, { efforts: SOL.efforts, selected: null, modelDefault: null });
+});
+
+void test("a tool's own level comes first and is the choice until the person picks one", () => {
+  const row = { ownLevel: true, efforts: ["", "low", "high"], modelDefault: null };
+  assert.deepEqual(toolEffortRow(["low", "high"], null), { ...row, selected: "" });
+  assert.deepEqual(toolEffortRow(["low", "high"], "high"), { ...row, selected: "high" });
+});
+
+void test("a tool that names no level of the model gives no row, and one with none says so", () => {
+  assert.equal(toolEffortRow(undefined, null), undefined);
+  assert.equal(toolEffortRow([], null), null);
+});
+
+void test("only a level the model lists, or none, may become the default", () => {
+  assert.ok(offersLevel(["low"], undefined));
+  assert.ok(offersLevel(undefined, undefined));
+  assert.ok(offersLevel(["low"], "low"));
+  for (const efforts of [undefined, [], ["low"]]) assert.ok(!offersLevel(efforts, "high"));
+});
+
+void test("a level the model lost keeps a row, so the person can go back to the tool's own", () => {
+  for (const efforts of [undefined, []])
+    assert.deepEqual(toolEffortRow(efforts, "high"), {
+      ownLevel: true,
+      efforts: [""],
+      selected: "high",
+      modelDefault: null,
+    });
 });

@@ -153,35 +153,36 @@ void test(
   },
 );
 
-void test("OpenCode rejects free, unlisted and mixed job picks", LIMIT, async () => {
-  const { folder } = connected("opencode-picker-invalid");
-  const app = await startApp(folder, { language: "en", appearance: "light", openCode });
-  const { page } = app;
-  try {
-    await send(page, messagesOf("en"), link);
-    await shown(page.locator("[data-part=agent-picker]"));
-    const agent = await page.evaluate(async (application) => {
-      await window.applycalm.getOpenCodeModels("direct");
-      await window.applycalm.getOpenCodeModels("free");
-      for (const model of ["opencode/hy4-flash-free", "openai/unknown"])
-        await window.applycalm.pickJobAgent({ application, openCode: true, model });
-      await window.applycalm.pickJobAgent({
-        application,
-        openCode: true,
-        model: "openai/sample",
-        effort: "high",
-      });
-      return (await window.applycalm.getJob(application)).agent;
-    }, shownId(page));
-    const log = join(freshFolder("oc-errors"), "expected.log");
-    renameSync(join(folder, "logs", "errors.log"), log);
-    assert.equal(readFileSync(log, "utf8").match(/ jobAction\n/g)?.length, 3);
-    assert.equal(agent.model, openCode.model);
-    assert.equal(agent.effort, null);
-  } finally {
-    await app.close();
-  }
-});
+void test(
+  "OpenCode rejects free, unlisted and mixed job picks, and a level the model lacks",
+  LIMIT,
+  async () => {
+    const { folder } = connected("opencode-picker-invalid");
+    const app = await startApp(folder, { language: "en", appearance: "light", openCode });
+    const { page } = app;
+    try {
+      await send(page, messagesOf("en"), link);
+      await shown(page.locator("[data-part=agent-picker]"));
+      const agent = await page.evaluate(async (application) => {
+        await window.applycalm.getOpenCodeModels("direct");
+        await window.applycalm.getOpenCodeModels("free");
+        for (const model of ["opencode/hy4-flash-free", "openai/unknown"])
+          await window.applycalm.pickJobAgent({ application, openCode: true, model });
+        const sample = { application, openCode: true, model: "openai/sample" } as const;
+        await window.applycalm.pickJobAgent({ ...sample, effort: "max" });
+        await window.applycalm.pickJobAgent({ ...sample, serviceTier: "fast" });
+        return (await window.applycalm.getJob(application)).agent;
+      }, shownId(page));
+      const log = join(freshFolder("oc-errors"), "expected.log");
+      renameSync(join(folder, "logs", "errors.log"), log);
+      assert.equal(readFileSync(log, "utf8").match(/ jobAction\n/g)?.length, 4);
+      assert.equal(agent.model, openCode.model);
+      assert.equal(agent.effort, null);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("returning from OpenCode sign-in refreshes the job picker", LIMIT, async () => {
   const folder = freshFolder("oc-login");

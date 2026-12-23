@@ -57,7 +57,8 @@ interface OpenCodeServices {
   readonly searchRoots: SearchRoots;
   readonly runsDir: string;
   readonly deletionFailed: () => void;
-  readonly directModels: { ids?: ReadonlySet<string> };
+  /** The direct models of the last list, each with its levels, or undefined when none were read. */
+  readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
 }
 
 export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
@@ -65,7 +66,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
   const stale = new Set<ModelSource>();
   let detached = false;
   const invalidate = (reason?: "navigation") => {
-    if (services.directModels.ids) services.directModels.ids = new Set();
+    if (services.directModels.ids) services.directModels.ids = new Map();
     for (const source of pending.keys()) stale.add(source);
     // After reload the old page no longer hears focus events. Only the new page can
     // authorize a job choice, even if the previous page's check finishes successfully.
@@ -83,7 +84,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
   // before showing the list or allowing a job to save a model from it.
   const discover = async (source: ModelSource) => {
     const direct = source === "direct";
-    if (direct) services.directModels.ids = new Set();
+    if (direct) services.directModels.ids = new Map();
     try {
       while (true) {
         stale.delete(source);
@@ -95,7 +96,9 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
         if (stale.has(source)) continue;
         if ("error" in result) throw result.error;
         if (direct && !detached)
-          services.directModels.ids = new Set(result.models.map((model) => model.id));
+          services.directModels.ids = new Map(
+            result.models.map(({ id, reasoningEfforts }) => [id, reasoningEfforts]),
+          );
         return result.models;
       }
     } catch (error) {

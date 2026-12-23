@@ -119,6 +119,7 @@ interface SideProps {
 /** One side of a change inside an account: the parts that changed and no other (live-agent.ts). */
 export function AgentSide({ agent, changed }: SideProps) {
   const { t } = useTranslation();
+  const tool = agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "opencode" : undefined);
   const words: Record<AgentPart, Readonly<Partial<Record<string, string>>>> = {
     model: {},
     effort: useEffortWords(),
@@ -134,7 +135,9 @@ export function AgentSide({ agent, changed }: SideProps) {
           {index === 0 ? null : <FirstLineDot />}
           {part === "default" ? (
             <span>
-              {agent.pi ? t("settings.providers.pi.default") : t("settings.providers.modelDefault")}
+              {tool
+                ? t("settings.providers.effortToolDefault")
+                : t("settings.providers.modelDefault")}
             </span>
           ) : (
             <Part word={wordOf(words[part.part], part.id)} id={part.id} breaks />

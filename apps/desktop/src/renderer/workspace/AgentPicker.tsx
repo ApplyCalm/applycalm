@@ -27,7 +27,8 @@ import type { Marks } from "./ProviderRail.tsx";
 import { PickerNotice } from "./PickerNotice.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
-import { piEffortRow } from "../settings/providers/pi-models.ts";
+import { toolEffortRow } from "../settings/providers/codex-traits.ts";
+import { accountOf } from "./codex-catalogs.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 
 const MARKS: Marks = {
@@ -140,17 +141,16 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
  */
 function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null>) {
   const { model } = agent;
-  const account = agent.pi ? "pi" : agent.account;
+  const account = accountOf(sourceOf(agent));
   const [wanted, setWanted] = useState<{ model: string | null; account: string | null }>();
   useEffect(() => {
-    const codexOrPi = !agent.openCode && !agent.cli;
-    if (wanted?.model !== model || wanted.account !== account || !codexOrPi) return undefined;
+    if (wanted?.model !== model || wanted.account !== account) return undefined;
     const frame = requestAnimationFrame(() => {
       focusLevel(popup.current);
       setWanted(undefined);
     });
     return () => cancelAnimationFrame(frame);
-  }, [wanted, model, account, agent.openCode, agent.cli, popup]);
+  }, [wanted, model, account, popup]);
   return {
     picked: (next: string | null, source: string | null) =>
       setWanted({ model: next, account: source }),
@@ -323,7 +323,7 @@ export function AgentPicker(props: AgentPickerProps) {
     },
     openTyping: () => search.openWith(""),
     popup,
-    catalog: agent.pi ? browser.piStatus : catalog,
+    catalog: browser.tool ? browser.tool.status : catalog,
   });
   const { onOpenChange } = keys;
   return (
@@ -371,24 +371,21 @@ function AgentChoices(input: ChoicesProps) {
   const props = { ...input, onPick };
   const onCodex = isCodexSource(sourceOf(props.agent));
   const overview = onCodex ? ready(props.browser.catalog) : undefined;
-  const pi = props.browser.piModel;
+  const { tool } = props.browser;
+  const used = tool?.model;
   const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
       {/* In a short window each column scrolls, and the foot stays in sight. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
-        {pi ? (
+        {tool && used ? (
           <EffortColumn
-            row={
-              pi.reasoningEfforts.length || props.agent.effort
-                ? piEffortRow(pi, props.agent.effort)
-                : null
-            }
-            model={pi.name}
-            checking={props.browser.piStatus === "loading"}
+            row={toolEffortRow(used.reasoningEfforts, props.agent.effort)}
+            model={used.name}
+            checking={tool.status === "loading"}
             onPick={({ effort }) =>
-              props.onPick({ pi: true, model: pi.id, effort: effort || null })
+              props.onPick({ ...tool.source, model: used.id, effort: effort || null })
             }
           />
         ) : !onCodex ? null : (

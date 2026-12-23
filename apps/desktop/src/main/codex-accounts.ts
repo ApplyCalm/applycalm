@@ -385,6 +385,7 @@ export function chooseAccount(settings: Settings, id: string | null): Settings {
     piModel: _pi,
     cliModel: _cli,
     piEffort: _effort,
+    cliEffort: _level,
     ...rest
   } = settings;
   if (id === null) return rest;
