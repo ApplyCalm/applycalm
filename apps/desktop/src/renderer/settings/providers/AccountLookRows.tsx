@@ -52,6 +52,10 @@ function Details({ codex }: { readonly codex: CodexOverview }) {
   );
 }
 
+/** Whether Codex gave neither, or could not be asked, so there is nothing on the page to hide. */
+const gaveNone = ({ details, state }: CodexOverview): boolean =>
+  details === undefined ? state !== "ready" : details.email === null && details.plan === null;
+
 interface DetailsRowProps {
   readonly codex: CodexView;
   readonly look: AccountLook | undefined;
@@ -67,6 +71,9 @@ export function DetailsRow({ codex, look, onShowDetails, disabled }: DetailsRowP
   const { t } = useTranslation();
   if (typeof codex === "string" || codex.accountKind !== "chatgpt") return null;
   const shows = look?.showDetails === true;
+  const takeBack = gaveNone(codex)
+    ? t("settings.providers.detailsStop")
+    : t("settings.providers.detailsHide");
   return (
     <SettingsRow
       title={t("settings.providers.accountRow")}
@@ -77,7 +84,7 @@ export function DetailsRow({ codex, look, onShowDetails, disabled }: DetailsRowP
       }
       control={
         <Button size="small" disabled={disabled} onClick={() => onShowDetails(!shows)}>
-          {shows ? t("settings.providers.detailsHide") : t("settings.providers.detailsShow")}
+          {shows ? takeBack : t("settings.providers.detailsShow")}
         </Button>
       }
       part="account-details"

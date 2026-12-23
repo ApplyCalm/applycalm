@@ -54,8 +54,9 @@ const ACTIVE = "aria-pressed:bg-accent-soft! aria-pressed:text-accent-ink";
 function AccountMark({ source, marks }: MarkProps) {
   const badge = source.kind === "model" && source.id !== "codex";
   const { colour } = source;
-  // The account's initial stands on its colour, in the text colour made for a filled ground.
-  const ground = colour === undefined ? "bg-raised text-ink" : `${FILLS[colour]} text-on-accent`;
+  // The account's initial stands on its colour, in the text colour made for a filled ground. The
+  // ring is the button's own ground, which keeps the tile off the mark (ProviderInstanceIcon.tsx).
+  const ground = colour === undefined ? "bg-ink-muted" : FILLS[colour];
   return (
     <>
       <ModelMark source={source} marks={marks} />
@@ -63,7 +64,7 @@ function AccountMark({ source, marks }: MarkProps) {
         <span
           aria-hidden="true"
           data-colour={colour}
-          className={`absolute end-0 bottom-0 rounded-chip px-0.5 text-small font-medium leading-none! ${ground}`}
+          className={`absolute end-0 bottom-0 rounded-chip px-0.5 text-small font-medium leading-none! text-on-accent ring-2 ring-sunken group-hover/account:ring-raised group-aria-pressed/account:ring-accent-soft! ${ground}`}
         >
           {initials.segment(source.name.trim()).containing(0)?.segment.toUpperCase()}
         </span>
@@ -140,7 +141,7 @@ export function ProviderRail({ browser, select, close, marks }: RailProps) {
             }
             aria-label={source.name}
             {...button(source.id)}
-            className={`relative grid size-8 shrink-0 place-items-center rounded-control text-ink-muted hover:text-ink ${ACTIVE} ${FOCUS}`}
+            className={`group/account relative grid size-8 shrink-0 place-items-center rounded-control text-ink-muted hover:text-ink ${ACTIVE} ${FOCUS}`}
           >
             <AccountMark source={source} marks={marks} />
           </button>

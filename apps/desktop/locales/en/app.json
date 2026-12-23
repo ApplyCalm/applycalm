@@ -204,6 +204,7 @@
       "detailsAsk": "Codex can say which email and plan this account has. ApplyCalm shows them on this page only and saves neither.",
       "detailsShow": "Show email and plan",
       "detailsHide": "Hide email and plan",
+      "detailsStop": "Stop asking Codex",
       "detailsNone": "Codex gave no email or plan for this account.",
       "detailsFailed": "Could not read the email and plan. Use the refresh button at the top of Providers to try again.",
       "planLine": "Plan: {{plan}}",
