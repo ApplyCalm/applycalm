@@ -16,6 +16,7 @@ import {
   type Bounds,
   type Look,
   LookSchema,
+  pageOnShow,
   PlaceSchema,
   TabIdSchema,
   TabIndexSchema,
@@ -135,6 +136,8 @@ export interface BrowserOptions {
    * one of a page that crashed leaves the question of the turn the crash ended open.
    */
   readonly personMoves: (move?: "reload") => Promise<void>;
+  /** The person moved the first tab of `application` from the browser bar, beside the agent's. */
+  readonly keptTabMoved: (application: number) => void;
   /** Whether the page of `application` waits for the person, so no other's turn may use its tabs. */
   readonly holdsPage: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
@@ -280,7 +283,7 @@ export function serveBrowser(
   let moves = 0;
   const { shows, ...takes } = serveKeys(window, personReads);
   const onShow = tabsOnShow(window, options, takes, (state, page) => {
-    if (latest?.shown !== state.shown || latest.address !== state.address) moves += 1;
+    if (latest === null || pageOnShow(latest) !== pageOnShow(state)) moves += 1;
     latest = state;
     shows(page);
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
@@ -290,10 +293,13 @@ export function serveBrowser(
   // The bar moves the tab on show. The agent drives only its first one, where a move takes the tab
   // from it before the page moves, as a click in the page does.
   const byPerson: ByPerson = async (move, named) => {
-    const first = showsAgents() && (latest === null || latest.shown === 0);
+    const first = latest === null || latest.shown === 0;
+    const agents = first && showsAgents();
     const owner = tabOwners.ownerOf(now()?.page.id ?? -1);
     if (owner !== undefined) options.personUses(owner);
-    await Promise.all([first ? options.personMoves(named) : undefined, move()]);
+    // A fill about to start would take this tab too.
+    if (first && !agents && owner !== undefined) options.keptTabMoved(owner);
+    await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
   };
   watchUses(options.personUses);
   serveNavigation(window, workspace, onShow.made, byPerson);

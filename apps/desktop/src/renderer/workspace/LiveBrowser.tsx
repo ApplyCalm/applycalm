@@ -3,7 +3,7 @@ import { type RefObject, use, useCallback, useEffect, useRef, useState } from "r
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
-import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
+import { AddressTextSchema, pageOnShow, type TabState } from "../../shared/browser.ts";
 import { searchOfNew } from "../applications/search-route.ts";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { CoveredContext } from "../frame/covered.ts";
@@ -396,7 +396,7 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
   const onAnswer = useCallback(() => setTrouble(false), []);
   const tabs = useTabState(onTrouble);
   const state = tabWithPage(tabs);
-  const tab = `${state?.shown ?? 0} ${state?.address ?? ""}`;
+  const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);

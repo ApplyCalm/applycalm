@@ -70,7 +70,6 @@ import {
   sharedRuns,
   stopDriving,
   takeControl,
-  personDrives,
 } from "./job-tools.ts";
 import { type Endings, endings } from "./job-remove.ts";
 import type { Resumed } from "./job-resume.ts";
@@ -271,12 +270,6 @@ export interface JobRuns
   readonly skip: (application: number) => Promise<void>;
   /** A button names its fill. Browser navigation takes the tab from its current driver. */
   readonly takeControl: (move?: Moved) => Promise<void>;
-  /**
-   * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
-   * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
-   * drive the tab still counts, as a first turn moves it without driving it.
-   */
-  readonly personDrives: () => boolean;
   readonly runForHold: (application: number) => { run: number | undefined; working: boolean };
 }
 
@@ -525,7 +518,6 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     ...pagesKept(runs),
     ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
-    personDrives: () => personDrives(runs),
     ...heldTabs(runs, () => readers.currentApplication(), turns.used),
     ...endings(runs, starting, line),
   });

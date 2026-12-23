@@ -48,6 +48,13 @@ export const TabStateSchema = Schema.Struct({
   look: LookSchema,
 });
 
+/**
+ * Names the page on show, so a picture of another is never taken for it. Each application's tabs
+ * begin at the first place, so two of them can show one address at the same place.
+ */
+export const pageOnShow = ({ tabs, shown, address }: typeof TabStateSchema.Type): string =>
+  `${tabs[shown]?.id ?? 0} ${address}`;
+
 /** The longest phrase a find bar takes, as T3 Code's. */
 export const LONGEST_PHRASE = 200;
 

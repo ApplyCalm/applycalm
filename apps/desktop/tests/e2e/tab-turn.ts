@@ -15,7 +15,7 @@ import { Cause, Effect, Exit, Fiber } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
 import { described } from "../../src/main/error-log.ts";
-import { heldFor } from "../../src/main/held-tabs.ts";
+import { heldFor, personDrives } from "../../src/main/held-tabs.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { moved } from "../../src/main/job-request-order.ts";
@@ -29,7 +29,6 @@ import {
   activityOf,
   browserActivityOf,
   type Driven,
-  personDrives,
   stopDriving,
   tookControl,
 } from "../../src/main/job-tools.ts";

@@ -19,6 +19,7 @@ export const askedByBrowser = (
   personDrives: () => runs()?.personDrives() ?? true,
   holdsPage: (application: number) => runs()?.holdsPage(application) ?? false,
   personUses: (application: number) => runs()?.used(application),
+  keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personReads: ((application) =>

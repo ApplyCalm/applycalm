@@ -9,8 +9,8 @@ import { cutOff, endWorkingRuns } from "@applycalm/core/resume";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
-import { fillOwner, runBegan } from "../../src/main/fill-control.ts";
-import { heldTabs } from "../../src/main/held-tabs.ts";
+import { asQueued, fillOwner, runBegan, unsentSince } from "../../src/main/fill-control.ts";
+import { heldTabs, pagesKept } from "../../src/main/held-tabs.ts";
 import { stopByPerson } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import {
@@ -172,6 +172,34 @@ void test("a form the page sent by itself leaves them the tab before its note is
   const { application, runs } = await filling();
   givePersonTab(runs, application);
   assert.equal(await afterCrash(application), "person");
+});
+
+void test("their move of the tab a fill is about to take, by the browser bar, starts no fill", async () => {
+  const { application, runs } = await filling();
+  const { keptTabMoved } = pagesKept(runs);
+  const link = "https://orchard-lane.example/jobs/1";
+  const asked = () => {
+    const unsent = unsentSince(runs, application);
+    const queued = asQueued(runs, {
+      application,
+      link,
+      turn: unexpected,
+      unsent,
+      fillSite: unexpected,
+    });
+    return () => "unsent" in queued && queued.unsent?.();
+  };
+  // Another application's kept tab is not the one this fill takes.
+  const beside = asked();
+  keptTabMoved(application + 1);
+  assert.equal(beside(), true);
+  // Its own waits beside the agent's.
+  keptTabMoved(application);
+  assert.equal(beside(), false);
+  // The agent's tab may be the one it takes.
+  const next = asked();
+  await takeControl(runs);
+  assert.equal(next(), false);
 });
 
 void test("a run that begins once the tab is the person's says so", async () => {
