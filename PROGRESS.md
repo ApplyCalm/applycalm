@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
 - 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
 - 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
-- 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
