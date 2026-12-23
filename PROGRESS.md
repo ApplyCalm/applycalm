@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 An answer, a Hand back or a delete that comes as the line is read keeps its place in it, and the line says what makes room also while another application works.
 - 2026-12-24 The waiting line can be read while the store is busy with a write, and a line that can't be read leaves the applications in the sidebar.
 - 2026-12-24 Stop pressed while a Hand back is saved leaves the application as it was, and tests of an approval beside another job expect the line.
 - 2026-12-24 Start now over the message box looks off while no more filled forms can stay open.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
 - 2026-12-24 The phone's side of the phone link, in `apps/mobile`: it pairs with the computer, finds it again after a lost connection and keeps only the keys, the addresses and the port. No screen yet.
 - 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
-- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.

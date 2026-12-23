@@ -3,6 +3,7 @@
 import { setImmediate } from "node:timers/promises";
 import { addApplication } from "@applycalm/core/applications";
 import { endRun, startRun } from "@applycalm/core/runs";
+import { waitingLine } from "@applycalm/core/waiting-line";
 import { type JobLine, jobLine, type LineOptions } from "../../src/main/job-line.ts";
 import type { Asks } from "../../src/main/job-next.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -60,6 +61,24 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
   };
   return { line, started, failures, full, quitting, ask, nth };
 }
+
+/** What happens right after the line is read next, before its reader hears of it. */
+export interface Then {
+  press?: (() => void | Promise<void>) | undefined;
+}
+
+/** `workspace`, which runs what `then` holds, once, right after the line is read. */
+export const pressing =
+  (workspace: Workspace, then: Then): Workspace =>
+  async (effect) => {
+    const read = await workspace(effect);
+    if (Object.is(effect, waitingLine)) {
+      const { press } = then;
+      then.press = undefined;
+      await press?.();
+    }
+    return read;
+  };
 
 export const order = async (line: JobLine) =>
   (await line.view()).entries.map(({ application }) => Number(application));

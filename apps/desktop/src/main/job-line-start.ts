@@ -13,6 +13,14 @@ import { resumed } from "./job-resume.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { storedJob } from "./stored-job.ts";
 
+/** What the runs do with the line, beside starting its turns. */
+export interface Lined {
+  /** The applications that wait for the one the agent works on. None with one tab for all. */
+  readonly line?: JobLine | undefined;
+  /** The person pressed in a page of `application`, moved it from the browser bar or sent its form. */
+  readonly used: (application: number, sent?: "sent") => void;
+}
+
 /** What the person agreed to as they asked. A yes to a provider covers one run, so no file has it. */
 const agreedTo = (
   confirmed: Confirmed | undefined,

@@ -47,8 +47,7 @@ import type { PersonActs } from "./job-approvals.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import type { LineUp, NextTurns } from "./job-next.ts";
 import { type Confirmed, confirmedTurns, goOn, turnThenFit } from "./job-next.ts";
-import type { JobLine } from "./job-line.ts";
-import { linedTurns } from "./job-line-start.ts";
+import { type Lined, linedTurns } from "./job-line-start.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import type { FieldReads } from "./job-pointed.ts";
 import { type Going, withGoing } from "./job-going.ts";
@@ -207,12 +206,10 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
+interface KeptTabs extends HeldTabs, PagesKept {}
+
 export interface JobRuns
-  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, PagesKept {
-  /** The applications that wait for the one the agent works on. None with one tab for all. */
-  readonly line?: JobLine | undefined;
-  /** The person pressed in a page of `application`, moved it from the browser bar or sent its form. */
-  readonly used: (application: number, sent?: "sent") => void;
+  extends Resumed, Endings, TabUsers, KeptTabs, Going, Steering, PersonActs, Moves, Lined {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
