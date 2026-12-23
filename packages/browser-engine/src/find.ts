@@ -33,46 +33,52 @@ const NONE: PageFound = { at: 0, of: 0 };
  * its whole life, as a second one's search could be ended by the first one's late stop.
  */
 export function findOn(page: WebContents, onFound: (found: PageFound) => void): PageFinder {
-  let waiting: PageAsk | undefined;
+  // The asks an act holds up, in order: new words first when there are any, then each step.
+  let waiting: PageAsk[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let request: number | undefined;
+  // The requests of the words in hand, from the first to the newest.
+  let first: number | undefined;
+  let newest: number | undefined;
   let marked = false;
   let last = NONE;
   const found = (_event: unknown, result: Result) => {
-    if (request === undefined || result.requestId !== request) return;
+    if (first === undefined || result.requestId < first) return;
     // Chromium gives -1 for what an update leaves as it was.
     last = {
       at: result.activeMatchOrdinal < 0 ? last.at : result.activeMatchOrdinal,
       of: result.matches < 0 ? last.of : result.matches,
     };
-    if (result.finalUpdate) onFound(last);
+    if (result.finalUpdate && result.requestId === newest) onFound(last);
   };
-  const run = () => {
-    timer = undefined;
-    if (waiting === undefined || page.isDestroyed()) return;
-    // A match takes the focus off the page's field and scrolls the page, which would spoil an act,
-    // also between two of its inputs.
-    if (agentActing()) {
-      timer = setTimeout(run, WAIT_MS);
-      return;
-    }
-    const { text, forward, fresh } = waiting;
-    waiting = undefined;
+  const search = ({ text, forward, fresh }: PageAsk) => {
     if (text !== "") {
       // Electron's `findNext` begins a new search, and does not mean the next match.
       if (fresh) last = NONE;
-      request = page.findInPage(text, { forward, findNext: fresh });
+      newest = page.findInPage(text, { forward, findNext: fresh });
+      first ??= newest;
       marked = true;
     } else if (marked) {
       marked = false;
       page.stopFindInPage("clearSelection");
     }
   };
+  const run = () => {
+    timer = undefined;
+    if (waiting.length === 0 || page.isDestroyed()) return;
+    // A match takes the focus off the page's field and scrolls the page, which would spoil an act,
+    // also between two of its inputs.
+    if (agentActing()) {
+      timer = setTimeout(run, WAIT_MS);
+      return;
+    }
+    const asks = waiting;
+    waiting = [];
+    asks.forEach(search);
+  };
   const look = (ask: PageAsk) => {
-    // A step asked for while new words wait still has to begin their search.
-    waiting = { ...ask, fresh: ask.fresh || waiting?.fresh === true };
     // What an earlier search still finds is no answer to new words, nor to none.
-    if (waiting.fresh) request = undefined;
+    if (ask.fresh) [waiting, first, newest] = [[], undefined, undefined];
+    waiting.push(ask);
     if (timer === undefined) run();
   };
   page.on("found-in-page", found);

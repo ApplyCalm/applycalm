@@ -80,15 +80,13 @@ void test("a search of the page holds a phrase no longer than the bar takes", ()
 });
 
 void test("the find bar hears a request, whole counts or an end, and nothing else", () => {
-  assert.deepEqual(parsePageFindEvent({ kind: "found", at: 0, of: 0 }), {
-    kind: "found",
-    at: 0,
-    of: 0,
-  });
+  const found = { kind: "found", text: "engineer", at: 0, of: 0 };
+  assert.deepEqual(parsePageFindEvent(found), found);
   for (const bad of [
-    { kind: "found", at: -1, of: 3 },
-    { kind: "found", at: 1.5, of: 3 },
-    { kind: "found" },
+    { ...found, at: -1, of: 3 },
+    { ...found, at: 1.5, of: 3 },
+    { kind: "found", at: 0, of: 0 },
+    { kind: "found", text: "engineer" },
     { kind: "taken" },
   ])
     assert.throws(() => parsePageFindEvent(bad), JSON.stringify(bad));

@@ -90,14 +90,14 @@ interface MoreMenuProps {
   /** The look of the tab's pages, or undefined before a page opens, when no tab is there to change. */
   readonly look: Look | undefined;
   readonly more: More;
-  /** Opens find on page, which takes the keys. */
-  readonly onFind: () => void;
+  /** Opens find on page, which takes the keys. With no page on show there is nothing to search. */
+  readonly onFind: (() => void) | undefined;
   readonly onTrouble: () => void;
 }
 
 /**
- * The toolbar's last button and its menu: Find on page, then Appearance. A chosen look closes it,
- * so the live page shows the look.
+ * The toolbar's last button and its menu: Find on page while a page is on show, then Appearance. A
+ * chosen look closes it, so the live page shows the look.
  */
 export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
   const { t } = useTranslation();
@@ -108,6 +108,13 @@ export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
     value: "find",
     label: t("browser.find"),
     note: chordLabel(FIND, onMac(), keys),
+  };
+  const finding = {
+    choices: [find],
+    selected: null,
+    onPick: () => {
+      finds.current = true;
+    },
   };
   const looks: readonly PickerChoice[] = [
     { value: "system", label: t("browser.lookSystem") },
@@ -128,20 +135,16 @@ export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
       open={more.open}
       onOpenChange={more.setOpen}
       groups={[
-        {
-          choices: [find],
-          selected: null,
-          onPick: () => {
-            finds.current = true;
-          },
-        },
+        ...(onFind === undefined ? [] : [finding]),
         { label: t("browser.appearance"), choices: looks, selected: look ?? null, onPick },
       ]}
       takesFocus={() => {
-        const takes = finds.current;
+        const asked = finds.current;
         finds.current = false;
-        if (takes) onFind();
-        return takes;
+        // The page can fail while the list is open, and More then keeps the keys.
+        if (!asked || onFind === undefined) return false;
+        onFind();
+        return true;
       }}
       words={pickerWords(t)}
       side="bottom"

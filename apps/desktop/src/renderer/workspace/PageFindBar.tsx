@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import type { Found } from "./find-marks.ts";
 import { onMac, popupOpen } from "../shortcuts.ts";
 import { FindField, NONE, useOutcome } from "./FindField.tsx";
-import { asksFind } from "./thread-find.ts";
+import { answers, asksFind } from "./thread-find.ts";
 
 export interface PageFind {
   /** Counts the asks for the bar since it opened. With none it is closed. */
   readonly asked: number;
-  readonly ask: () => void;
+  /** Opens the bar, or undefined while no page is on show to search. */
+  readonly ask: (() => void) | undefined;
   /** Whether the shortcut was pressed in the tab's page, which then gets the keys back. */
   readonly fromPage: () => boolean;
   readonly close: () => void;
@@ -47,7 +48,7 @@ export function usePageFind(placed: boolean): PageFind {
     event.preventDefault();
     ask();
   };
-  return { asked, ask, fromPage, close, onKeyDown };
+  return { asked, ask: placed ? ask : undefined, fromPage, close, onKeyDown };
 }
 
 interface PageFindBarProps {
@@ -75,7 +76,8 @@ function usePageSearch(onTrouble: () => void) {
   );
   useEffect(() => {
     const unheard = window.applycalm.onPageFind((event) => {
-      if (event.kind !== "found") return;
+      // A count on its way as the person typed on is for the words before.
+      if (event.kind !== "found" || !answers(event, phrase.current)) return;
       setWaits(false);
       keep({ at: event.at, of: event.of, asked: last.current });
       last.current = "nothing";

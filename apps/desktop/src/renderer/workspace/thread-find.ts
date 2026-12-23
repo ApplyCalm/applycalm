@@ -38,6 +38,10 @@ export function occurrencesOf(text: string, query: string): number[] {
 /** Whether a key press is T3 Code's find shortcut, `mod+f`: Cmd+F on a Mac, Ctrl+F elsewhere. */
 export const asksFind = (press: KeyPress, mac: boolean): boolean => pressedChord(press, mac, FIND);
 
+/** Whether a count the main process gave is for the words the find bar holds now. */
+export const answers = (count: { readonly text: string }, words: string): boolean =>
+  count.text === words;
+
 /** The match `by` steps from `index` among `total`, around either end. */
 export function stepIndex(index: number, total: number, by: number): number {
   if (total <= 0) return 0;

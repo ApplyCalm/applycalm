@@ -36,11 +36,24 @@ export const takesFind =
     return true;
   };
 
-/** The page the open find bar searches, and the application it belonged to as the bar opened. */
+/** A page's address without the part of it in view, which a page can change as it scrolls. */
+const documentOf = (address: string): string => address.split("#", 1)[0] ?? address;
+
+/** The page the open find bar searches, with its address and its application as the bar opened. */
 interface Searched {
   readonly page: WebContents;
+  readonly address: string;
   readonly owner: number | undefined;
   readonly finder: PageFinder;
+}
+
+/** Calls `left` as `page` goes elsewhere: with no address for a page it loads, and else with it. */
+function followMoves(page: WebContents, left: (address?: string) => void): void {
+  page.on("did-navigate", () => left());
+  // Many job sites change the job on show with no load, as on Back.
+  page.on("did-navigate-in-page", (_event, address, mainFrame) => {
+    if (mainFrame) left(documentOf(address));
+  });
 }
 
 /** Gives the app's own page the keys that a tab's page has. */
@@ -65,6 +78,8 @@ export function serveFind(window: BrowserWindow): ServedFind {
   const finders = new WeakMap<WebContents, PageFinder>();
   let shown: WebContents | undefined;
   let searched: Searched | undefined;
+  // The words asked for last, which each count goes back with, as the bar can hold newer ones.
+  let text = "";
   const tell = teller(window);
   const end = () => {
     searched?.finder.stop();
@@ -84,7 +99,9 @@ export function serveFind(window: BrowserWindow): ServedFind {
     if (shown === undefined || shown.isDestroyed()) return;
     const finder = finders.get(shown);
     if (finder === undefined) return;
-    searched ??= { page: shown, owner: tabOwners.ownerOf(shown.id), finder };
+    const address = documentOf(shown.getURL());
+    searched ??= { page: shown, address, owner: tabOwners.ownerOf(shown.id), finder };
+    text = ask.text;
     searched.finder.look(ask);
   });
   handle(window, CHANNELS.stopFind, Schema.Boolean, (toPage) => {
@@ -109,11 +126,11 @@ export function serveFind(window: BrowserWindow): ServedFind {
       finders.set(
         page,
         findOn(page, (found) => {
-          if (searched?.page === page) tell({ kind: "found", ...found });
+          if (searched?.page === page) tell({ kind: "found", text, ...found });
         }),
       );
-      page.on("did-navigate", () => {
-        if (searched?.page === page) close();
+      followMoves(page, (address) => {
+        if (searched?.page === page && searched.address !== address) close();
       });
     }
     shown = page;
