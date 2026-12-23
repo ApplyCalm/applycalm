@@ -389,15 +389,15 @@ The harness reaches ApplyCalm only through one MCP server, named `applycalm`, st
 
 Tools added in later phases:
 
-| Tool                                  | Purpose                                                           | Phase |
-| :------------------------------------ | :---------------------------------------------------------------- | :---- |
-| `ac_send_to_user(message)`            | Show the user a draft or note in the thread                       | 2     |
-| `ac_delegate(task, harness?, model?)` | Ask a helper agent on another harness or model (see §3.7)         | 2     |
-| `ac_task_status(taskId)`              | Check a helper's progress or result                               | 2     |
-| `ac_thread_list(filter?)`             | List the user's application threads                               | 5     |
-| `ac_thread_read(threadId)`            | Read another application's record, for example to reuse an answer | 5     |
-| `ac_thread_launch(job)`               | Open a new application thread, used by the job scout              | 5     |
-| `ac_schedule_task(when, task)`        | Schedule a follow-up or a scout run                               | 5     |
+| Tool                                           | Purpose                                                                                             | Phase |
+| :--------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :---- |
+| `ac_send_to_user(message)`                     | Show the user a draft or note in the thread                                                         | 2     |
+| `ac_delegate(task, harness?, model?, effort?)` | Ask a helper agent, on the turn's own provider and model or on another of the agent menu (see §3.7) | 2     |
+| `ac_task_status(taskId)`                       | Check a helper's progress or result                                                                 | 2     |
+| `ac_thread_list(filter?)`                      | List the user's application threads                                                                 | 5     |
+| `ac_thread_read(threadId)`                     | Read another application's record, for example to reuse an answer                                   | 5     |
+| `ac_thread_launch(job)`                        | Open a new application thread, used by the job scout                                                | 5     |
+| `ac_schedule_task(when, task)`                 | Schedule a follow-up or a scout run                                                                 | 5     |
 
 **The first turn reads no profile.** A run's first turn opens pages the person has not confirmed. Its tools are the browser tools, `ac_job_record`, `ac_route_propose`, `ac_site_confirm`, `ac_send_to_user` and `ac_handoff`, and none of them reads the profile or a CV. The handoff came on 2026-12-22, since a job board can show a posting only to someone signed in. It takes three reasons there: a sign-in, a verification, or a box only the person can answer. ApplyCalm keeps the host the tab is on with the handoff, and at a sign-in shows it under the agent's words, so the person sees where they sign in whatever the page says. From the handoff on, that turn neither reads nor acts on the tab, and a message the person sends starts no turn. Their Hand back starts the first turn again, which is told of it and goes on from the job link. After a "Not this site", it is told of the site they turned down too. The turn that proposes the CV starts after the person's yes on the site, or after a route with no site to confirm. It has no browser tool, and it is the first turn of a run that reads the profile. Its tools are `ac_profile_get`, `ac_experience_search`, `ac_resume_list`, `ac_resume_propose`, `ac_delegate` and `ac_task_status`. The owner chose this on 2026-12-08 (PROGRESS, Questions 60 and 61). The first turn still reads the person's messages to the agent, as the owner chose the same day, so a fact the person writes in a message can reach a page that turn opens. The first turn and the search turn receive no attachments or attachment names. After site confirmation, or on a route with no site to confirm, the fit, tailoring, fill, pack and email turns receive the pictures after the task text. They receive document names and extracted text in the task data. The app sends no file paths. Claude chose this while the owner was away (PROGRESS, Questions 68). A helper reads the profile, so the app refuses a turn that asks for helpers and for the tab, by its tools, its page or its driving. The first turn runs locked whatever **Run this AI with my own setup** says, so it has none of the harness's own tools either. With the switch on, the turns after the person's yes on the employer's site keep them, and a run with no site to confirm stays locked to its end (§3.3).
 
@@ -407,23 +407,25 @@ There is deliberately no tool that submits, sends, reads files, or handles passw
 
 **Thread state lives in ApplyCalm, not in the harness.** The application record, the approved CV, the answers given, the confirmed site and the event log are all in the workspace. The harness session is replaceable.
 
-**Handing a thread to another provider.** The user can switch harness or model in the middle of an application. T3 Code does this by transferring "a budgeted selection of conversation history to the new provider session". ApplyCalm does the same with less to carry:
+**Handing a thread to another provider.** The person can switch harness, model or level in the middle of an application. T3 Code does this by transferring "a budgeted selection of conversation history to the new provider session". ApplyCalm has nothing to transfer, since every turn starts a new session from the application's record, whichever provider ran the turn before:
 
-1. The current session is stopped and the tab is paused.
-2. ApplyCalm builds a handover brief: the application record, what has been approved, what has been filled, the open question if any, and a short summary of the conversation.
-3. A new session starts on the chosen harness, locked down in the same way, and continues from a fresh snapshot of the page.
+1. The person picks another agent under the message box. A turn at work goes on with the agent it has, and the pick applies from the next turn.
+2. The next turn starts a session on that harness, locked down in the same way. Its task holds what its step needs: the job, the confirmed form, the approved CV, the person's answers and their messages since the last `/clear`, with those no turn has read marked as new.
+3. The agent reads the page again, which shows what was filled.
 
-Reasoning and raw tool-call history are not carried over. Nothing is lost that matters, because the form itself shows what was filled.
+The feed names both agents at the change. Reasoning, raw tool calls and the last agent's own words are not carried over. No written brief is made for a change of agent: `handover_brief_json` is what a helper is told.
 
-**Helper agents.** `ac_delegate` starts a second session on another harness or model and returns its answer to the main agent. The user can also ask for one directly with `@model` in a message. Typical uses: a second opinion on the tailored CV, a cover letter draft from a stronger model, research on the employer.
+**Helper agents.** `ac_delegate` starts a second session, on the turn's own agent or on another harness, model and level, and returns its answer to the main agent. The person can also ask for one directly with `@model` in a message. Typical uses: a second opinion on the tailored CV, a cover letter draft from a stronger model, research on the employer.
 
-- A helper is locked down like any session.
+- A helper is locked down like any session, by the lockdown of the harness it runs on. It never runs with the person's own setup, even when the turn that asked does.
+- An agent may name a provider of the person's agent menu alone, and a model and level that provider offers now. A name outside that starts nothing, and the refusal lists what the agent may use.
+- `@model` picks one model for one message. The person's words go to the helper alone. The application's agent hears neither them nor the answer, and its choice of model stays. This works while a turn works and while none does.
 - A helper is read-only. It receives the task and the parts of the application record it needs, and returns text. It gets no browser tools and cannot change the profile, the CV or saved answers. Anything it suggests goes through the main thread and the user's review.
-- A helper's questions appear in the parent thread.
-- Stopping the parent stops its helpers. The person can also stop one helper. `ac_task_status` then tells the turn that asked that the person stopped it, and the turn goes on. An answer that was ready as they pressed Stop is kept.
+- A helper has no tool that asks the person.
+- Stopping the parent stops its helpers. One the person asked for goes on when the turn ends by itself, and stops with Stop, a quit or the application's removal. At most five helpers of an application work at once. The person can also stop one helper. `ac_task_status` then tells the turn that asked that the person stopped it, and the turn goes on. An answer that was ready as they pressed Stop is kept.
 - The feed shows each helper where it started, with its task, how it stands, how long it worked and its answer. The application's record lists the agents whose AI ran for it, with the helpers each one asked, once there was a helper.
-- Only a turn with no browser tool starts a helper. A helper reads the profile and its answer goes back to the turn that started it, so a turn that opens pages has neither `ac_delegate` nor `ac_task_status`. Today the turn that proposes the CV is the one that has them. The owner chose this on 2026-12-08 (PROGRESS, Questions 61).
-- Each helper sends the user's data to another provider. ApplyCalm shows which provider before the first use of each one.
+- Only a turn with no browser tool, or the person, starts a helper. A helper reads the profile and its answer goes back to the turn that started it, so a turn that opens pages has neither `ac_delegate` nor `ac_task_status`. Today the turn that proposes the CV is the one that has them. The owner chose this on 2026-12-08 (PROGRESS, Questions 61).
+- A helper on a provider the application has not used sends the person's data to a new company, so it waits for their yes. Its row in the feed says who gets the details, in the words the agent menu uses, with Allow and Don't allow. Until then no session starts, and `ac_task_status` answers `waitingForPerson`. A yes holds for that provider in that application, as a pick in the agent menu does. A no holds for the turn that asked. With `@model` the same words stand over the message box from the pick on, and sending is the yes.
 
 **Outside agents (later).** T3 Code lets external agents connect to it over MCP with a sign-in and permission tiers. ApplyCalm can offer the same, so that the user's agent elsewhere can ask ApplyCalm to prepare an application. The same guard applies to every caller.
 
