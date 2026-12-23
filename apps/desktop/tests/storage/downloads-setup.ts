@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/tab";
+import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/downloads";
 import { addApplication, type NewApplication, recordJob } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
 import { runsOf, startRun } from "@applycalm/core/runs";

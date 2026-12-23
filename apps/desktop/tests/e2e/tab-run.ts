@@ -13,7 +13,8 @@ import {
   pageReaderFor,
   type SnapshotResult,
 } from "@applycalm/browser-engine/snapshot";
-import { type ComingDownload, type DownloadPlace, openTab } from "@applycalm/browser-engine/tab";
+import type { ComingDownload, DownloadPlace } from "@applycalm/browser-engine/downloads";
+import { openTab } from "@applycalm/browser-engine/tab";
 import { Schema } from "effect";
 import { BrowserWindow, type WebContents } from "electron";
 import { browserTools, serveTools } from "../../../../packages/harness-bridge/src/tools/server.ts";

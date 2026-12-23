@@ -20,6 +20,7 @@ import { serveAnswers } from "./answers-ipc.ts";
 import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
+import { askedByBrowser } from "./browser-asks.ts";
 import { homeHolds, runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
@@ -335,21 +336,6 @@ function serveSettings(
   });
 }
 
-/**
- * What the browser asks of the settings, the messages and the runs, which are served after it:
- * until then no turn drives the tab.
- */
-const askedByBrowser = (
-  settings: ReturnType<typeof settingsKeeper>,
-  text: i18n,
-  runs: () => JobRuns | undefined,
-) => ({
-  noMoreBoxes: () => text.t("browser.noMoreBoxes"),
-  look: () => settings.current().browserLook ?? "system",
-  personDrives: () => runs()?.personDrives() ?? true,
-  personMoves: async () => runs()?.takeControl().catch(caught.takeFailed),
-});
-
 /** What each change tells the page and the person. A hidden test run draws no notification. */
 const tellingIn = (
   window: BrowserWindow,
@@ -405,7 +391,8 @@ async function start(): Promise<void> {
   });
   const last = { workspace, folder, journal: heldJournal(folder), failed: caught.actionFailed };
   const { held, watches } = formWatches({ ...last, changed }, () => runs);
-  const asked = { downloads, ...watches, ...askedByBrowser(settings, text, () => runs) };
+  const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
+  const asked = { downloads, ...watches, ...asks };
   const browser = serveBrowser(window, workspace, asked);
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);

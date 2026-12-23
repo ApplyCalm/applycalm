@@ -19,6 +19,7 @@ import {
   ApplicationNotFound,
   listApplications,
 } from "../src/applications.ts";
+import { addActiveTime } from "../src/active-time.ts";
 import { chooseAgent } from "../src/agent-choices.ts";
 import { keepPictures } from "../src/attachments.ts";
 import {
@@ -48,6 +49,7 @@ async function full(folder: string): Promise<number> {
   await atTime(folder, NOW, keepPictures(folder, id, "The form asks this.", sent));
   await atTime(folder, NOW, setPinned(id, true));
   await atTime(folder, NOW, chooseAgent(id, NO_PICK));
+  await atTime(folder, NOW, addActiveTime(id, 60_000));
   const run = await atTime(folder, NOW, startRun(id, "codex"));
   await atTime(folder, NOW, startHelperRun(run, { harness: "codex" }));
   await atTime(folder, NOW, moveApplication(id, "applied"));

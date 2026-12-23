@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
 - 2026-12-23 Read a job's view in a file of its own.
 - 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fix what the screen critique of the set-up found: its buttons stay in view, its cards say what to do, and the CV step has plainer words.
 - 2026-12-23 Fix what the second review of the set-up found, in its installs, its checks and its stopped sign-ins.
 - 2026-12-23 Name the set-up's journeys, and end every program of a stopped sign-in on Windows.
-- 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.

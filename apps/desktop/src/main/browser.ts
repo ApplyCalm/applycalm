@@ -1,14 +1,10 @@
 // The main process's side of the built-in browser: one tab for the open application.
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import type { PlaceDownload } from "@applycalm/browser-engine/downloads";
 import type { FormWatch } from "@applycalm/browser-engine/held";
 import type { SendWatch } from "@applycalm/browser-engine/send-watch";
 import { setLook } from "@applycalm/browser-engine/look";
-import {
-  type BrowserTab,
-  openTab,
-  type PlaceDownload,
-  type TabState,
-} from "@applycalm/browser-engine/tab";
+import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserWindow, WebContents } from "electron";
 import { Schema } from "effect";
