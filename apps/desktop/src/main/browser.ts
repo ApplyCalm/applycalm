@@ -188,6 +188,18 @@ interface OnShow {
   readonly follow: () => void;
 }
 
+/** Gives a new tab its look, and the size of the pane at `place`, hidden until it comes on show. */
+function startsTab(tab: BrowserTab, look: Parameters<typeof setLook>[1], place?: Bounds) {
+  // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
+  // tabs report nothing for it: no page has opened, and the pane says so until one does.
+  void setLook(tab.page, look);
+  // The agent may work here while another application's tabs are on show. In a page with no
+  // size, a read finds no label by where it is drawn.
+  tab.place(place);
+  tab.place(undefined);
+  return tab;
+}
+
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
@@ -196,12 +208,14 @@ function tabsOnShow(
   send: Shows,
 ): OnShow {
   let bounds: Bounds | undefined;
+  // Where the pane was last, as it gives no place while the person is on another screen.
+  let last: Bounds | undefined;
   let open: number | undefined;
   let shown: BrowserTab | undefined;
   const states = new Map<BrowserTab, TabState>();
   // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
-  const placed = () =>
-    bounds === undefined ? undefined : toWindowPixels(bounds, window.webContents.getZoomFactor());
+  const placed = (at = bounds) =>
+    at === undefined ? undefined : toWindowPixels(at, window.webContents.getZoomFactor());
   const make = () => {
     const tab: BrowserTab = openTab(window, {
       ...options,
@@ -214,10 +228,7 @@ function tabsOnShow(
         if (tab === shown) send(state, page);
       },
     });
-    // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
-    // tabs report nothing for it: no page has opened, and the pane says so until one does.
-    void setLook(tab.page, look());
-    return tab;
+    return startsTab(tab, look(), placed(last));
   };
   const tabs = keptTabs(make, holdsPage, (page) => childPagesOf(page));
   const follow = () => {
@@ -247,6 +258,7 @@ function tabsOnShow(
     now: () => shown,
     place: (place) => {
       bounds = place;
+      last = place ?? last;
       shown?.place(placed());
     },
     follow,

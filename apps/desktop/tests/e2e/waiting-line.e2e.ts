@@ -63,6 +63,13 @@ async function sendNew(page: Page, say: Say, link: string): Promise<string> {
   return until("new application", () => shownId(page) || undefined);
 }
 
+/** Opens the application `id` from the sidebar. */
+const openFrom = (page: Page, say: Say, id: string) =>
+  page
+    .getByRole("navigation", { name: say("frame.workingOn") })
+    .locator(`a[href$="workspace/${id}"]`)
+    .click();
+
 /** Waits until the line's rows are `roles`, in their order. */
 const untilLine = (page: Page, roles: readonly string[]) =>
   until(`line of ${roles.join(", ")}`, async () => {
@@ -124,7 +131,7 @@ for (const [language, appearance] of looks)
         await toFill(page, say, FORM);
         const first = shownId(page);
         const tasks = toldTasks(app.userData).length;
-        await sendNew(page, say, linkOf("maps"));
+        const next = await sendNew(page, say, linkOf("maps"));
         // It waits, says for which, and the one at work goes on.
         await shown(notice(page), { timeout: STEP_MS });
         await untilLine(page, [shortOf("maps")]);
@@ -133,9 +140,23 @@ for (const [language, appearance] of looks)
         assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
         assert.equal(toldTasks(app.userData).length, tasks);
         await attachmentShot(page, join(shots, `waits-${language}-${appearance}.png`));
-        // The person writes in the form as its turn ends.
+        // The person looks at the form as its turn ends, and the next one works in a tab of its own.
         const form = tabPage(app, FORM);
+        await openFrom(page, say, first);
         writeFileSync(over, "");
+        await until(
+          "the next one's turn",
+          () => toldTasks(app.userData).length > tasks || undefined,
+        );
+        const beside = await until("its site question", async () => {
+          const { application } = await page.evaluate((id) => window.applycalm.getJob(id), next);
+          return application.status === "needsYou" ? tabPage(app, linkOf("maps")) : undefined;
+        });
+        const [wide, across] = await Promise.all(
+          [beside, form].map((one) => one.evaluate(() => innerWidth)),
+        );
+        assert.equal(wide, across, "a page not on show yet is as wide as the pane, as reads need");
+        await openFrom(page, say, next);
         await siteCard(page, say, OTHER_FORM);
         assert.equal(await lineOf(page).count(), 0);
         assert.equal(await notice(page).count(), 0);
@@ -143,10 +164,7 @@ for (const [language, appearance] of looks)
         await form.getByLabel("Last name").first().fill("Example");
         // The filled form stands as it was, in its own tab, which its application shows.
         assert.equal(await form.getByLabel("First name").first().inputValue(), "Rana");
-        await page
-          .getByRole("navigation", { name: say("frame.workingOn") })
-          .locator(`a[href$="workspace/${first}"]`)
-          .click();
+        await openFrom(page, say, first);
         await shown(page.getByRole("button", { name: say("browser.handBack") }), {
           timeout: STEP_MS,
         });
