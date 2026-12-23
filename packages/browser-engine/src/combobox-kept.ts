@@ -170,15 +170,19 @@ function answerOnPage(
     : { ...shown, there, chosen, several, open };
 }
 
-// Wide letters, digits and marks, which Japanese and Chinese pages mix with narrow ones, as one.
-const plain = (words: string) => words.normalize("NFKC").toLowerCase();
+// Wide letters, digits and marks and half-width kana, which Japanese and Chinese pages mix with the
+// usual ones, as one. No other letter is folded, as "10²" and "102" may be two options.
+const OTHER_WIDTH = /[\uFF01-\uFF5E\u3000\uFF61-\uFF9F]+/gu;
+const plain = (words: string) =>
+  words.replaceAll(OTHER_WIDTH, (run) => run.normalize("NFKC")).toLowerCase();
 const lettersOf = (words: string) =>
   plain(words)
     .replaceAll(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 // A bracket or a wide mark parts two words with no space, as in "日本（+81）", and so does a code.
 const wordsOf = (words: string) =>
-  plain(words.replaceAll(/[()（）、，；／・]|(?=\+\d)/g, " "))
+  plain(words.replaceAll(/[()（）、，；／・･]/g, " "))
+    .replaceAll(/(?=\+\d)/g, " ")
     .trim()
     .split(/\s+/)
     .map((word) => word.replaceAll(/^[(),;،؛]+|[(),;،؛]+$/g, ""));
@@ -224,7 +228,7 @@ function shownBy(words: string, was: Answer, offered: readonly string[]) {
   // A page may join an option's parts with a comma that the option itself does not write.
   const same = (one: string) =>
     words !== "" &&
-    (plain(one) === plain(words) ||
+    (one.toLowerCase() === words.toLowerCase() ||
       (alike && lettersOf(one) !== "" && lettersOf(one) === lettersOf(words)));
   const times = (texts: readonly string[]) => texts.flatMap(partsOf).filter(same).length;
   const beside = (now: Answer) =>
@@ -246,15 +250,23 @@ interface Reads {
 /**
  * Whether the field shows the option of `words` as its answer: it shows the words now and did not
  * before the press, or shows them with its list closed, or the option says it is chosen since, or
- * the field shows a short form of them. Words of another option of `offered` are never such a form,
- * and an option with no words is known only by what it says.
+ * the field shows a short form of them. What is short for another option of `offered` too, as "+1" is
+ * of two countries, proves neither, and an option with no words is known only by what it says.
  */
 export function showsPick(words: string, { was, now }: Reads, offered: readonly string[]): boolean {
   if (now.chosen && !was.chosen) return true;
   const { others, newly, shows } = shownBy(words, was, offered);
   if (newly(now) || (!now.open && shows(now))) return true;
   const fresh = [...newTexts(was, now), ...(now.value === was.value ? [] : [now.value])];
-  return fresh.some((one) => shortens(one, words) && !others.includes(one));
+  // The same option written with other brackets is no other one.
+  const written = wordsOf(words).join(" ");
+  const unlike = others.filter((other) => wordsOf(other).join(" ") !== written);
+  return fresh.some(
+    (one) =>
+      shortens(one, words) &&
+      !others.includes(one) &&
+      !unlike.some((other) => shortens(one, other)),
+  );
 }
 
 /** Whether the field, which showed the pick as `now`, shows it no more once its list was closed. */
