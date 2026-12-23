@@ -2,7 +2,6 @@ import { type KeyboardEvent, type ReactNode, use, useRef } from "react";
 import { inputDirection } from "@applycalm/ui";
 import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
-import type { Choices } from "../../shared/choices.ts";
 import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
 import { type BoxDraft, boxes } from "./box-draft.ts";
@@ -13,8 +12,7 @@ import { DraftFiles } from "./DraftFiles.tsx";
 import { isLockedFile } from "./locked-pdf.ts";
 import {
   COMPOSER_FIELD,
-  enterAsksOther,
-  enterDoes,
+  enterInField,
   needsMod,
   type OffWith,
   offReasonOf,
@@ -60,23 +58,6 @@ interface ComposerProps {
   readonly takesWords?: boolean;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
-}
-
-// Enter sends, and with Shift it starts a new line, as in T3 Code. A held Enter writes no line
-// into the box the first press emptied. A Shift that asks for the `other` way writes none either.
-function sendOnEnter(
-  event: KeyboardEvent<HTMLTextAreaElement>,
-  sendKey: Choices["sendKey"],
-  other: boolean,
-): void {
-  const { key, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
-  const { isComposing } = event.nativeEvent;
-  const shiftKey = event.shiftKey && !other;
-  const press = { key, shiftKey, altKey, metaKey, ctrlKey, repeat, isComposing, keyCode };
-  const does = enterDoes(press, sendKey, event.currentTarget.value, onMac());
-  if (does === "leave") return;
-  event.preventDefault();
-  if (does === "send") event.currentTarget.form?.requestSubmit();
 }
 
 // Its edge and ground are named once each: of two colours for one property, the stylesheet's
@@ -139,23 +120,38 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
 
 type PasteKey = ReturnType<typeof useDraftFiles>["onKeyDown"];
 
+interface WayOf {
+  /** The turn at work takes the message as it is. */
+  readonly steers: boolean;
+  readonly working: boolean;
+  readonly text: string;
+}
+
 /**
  * Which way the message `text` goes: into the turn at work with `steers`, unless the press asks to
  * queue it. A paste's shortcut hears each key first.
  */
-function useWay(steers: boolean, pasteKey: PasteKey, text: string) {
+function useWay({ steers, working, text }: WayOf, pasteKey: PasteKey) {
   const { sendKey } = use(ChoicesContext);
   // Each press on the button or a key says which way it asks for, before the form submits.
   const other = useRef(false);
-  const modSends = needsMod(sendKey, text);
   return {
     steersNow: () => steers && !other.current,
     onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
       pasteKey?.(event);
-      other.current = steers && enterAsksOther(event, modSends, onMac());
-      sendOnEnter(event, sendKey, other.current);
+      const { key, shiftKey, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
+      const { isComposing } = event.nativeEvent;
+      const press = { key, shiftKey, altKey, metaKey, ctrlKey, repeat, isComposing, keyCode };
+      const asked = enterInField(press, { sendKey, text, working }, onMac());
+      other.current = asked.other;
+      if (asked.does !== "leave") event.preventDefault();
+      if (asked.does === "send") event.currentTarget.form?.requestSubmit();
     },
-    button: { steers, modSends, onOther: (asked: boolean) => (other.current = asked) },
+    button: {
+      steers,
+      modSends: needsMod(sendKey, text),
+      onOther: (asked: boolean) => (other.current = asked),
+    },
   };
 }
 
@@ -170,7 +166,8 @@ export function Composer(props: ComposerProps) {
   // A message with files needs words, and the empty field says so.
   const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : props.placeholder;
   const submit = useComposerSend({ key, send: onSend, draft, change });
-  const way = useWay(props.takesWords === true && !attached, files.onKeyDown, text);
+  const steers = props.takesWords === true && !attached;
+  const way = useWay({ steers, working, text }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { text, busy, draft }), ...way.button };
   const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);

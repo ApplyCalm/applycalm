@@ -163,3 +163,18 @@ export function enterDoes(
   if (needsMod(sendKey, text) && !modHeld(press, mac)) return "leave";
   return repeat ? "nothing" : "send";
 }
+
+interface Field {
+  readonly sendKey: Choices["sendKey"];
+  readonly text: string;
+  /** The agent works, so a press can ask for the other way. */
+  readonly working: boolean;
+}
+
+/** What a key press in the message box does, and whether it asks for the other way. */
+export function enterInField(press: KeyPress, { sendKey, text, working }: Field, mac: boolean) {
+  const other = working && enterAsksOther(press, needsMod(sendKey, text), mac);
+  // The Shift that asks for the other way writes no line.
+  const plain = other ? { ...press, shiftKey: false } : press;
+  return { does: enterDoes(plain, sendKey, text, mac), other };
+}

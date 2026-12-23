@@ -7,6 +7,7 @@ import {
   buttonsOf,
   enterAsksOther,
   enterDoes,
+  enterInField,
   needsMod,
   offReasonOf,
   sendStateOf,
@@ -221,6 +222,15 @@ void test("Cmd or Ctrl with Enter asks for the other way, with Shift where that 
   assert.deepEqual([asks(WITH_MOD, true), asks(withShift, true)], [false, true]);
   assert.deepEqual([asks(ENTER, false), asks({ ...ENTER, shiftKey: true }, true)], [false, false]);
   assert.equal(enterAsksOther({ ...ENTER, ctrlKey: true }, false, false), true);
+});
+
+void test("while the agent works, Shift with the key that sends queues, and no turn needs to take words", () => {
+  const withShift = { ...WITH_MOD, shiftKey: true };
+  const field = { sendKey: "modEnter", text: LINE, working: true } as const;
+  assert.deepEqual(enterInField(withShift, field, true), { does: "send", other: true });
+  assert.deepEqual(enterInField(WITH_MOD, field, true), { does: "send", other: false });
+  const idle = enterInField(withShift, { ...field, working: false }, true);
+  assert.deepEqual(idle, { does: "leave", other: false });
 });
 
 void test("where it sends messages of several lines, Enter still sends a message of one", () => {
