@@ -14,6 +14,7 @@ import { StatusMenu } from "../workspace/AgentHeader.tsx";
 import { cvVersion, Facts } from "../workspace/Facts.tsx";
 import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
+import { FollowUp, type FollowUpActions } from "./FollowUp.tsx";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
@@ -286,6 +287,8 @@ export interface ThreadActions {
   /** Snoozes until this moment, or ends the snooze with null. */
   readonly onSnooze: (until: string | null) => void;
   readonly onSettle: (settled: boolean) => void;
+  /** Its follow-up reminder, or undefined for an application that is not Applied. */
+  readonly followUp: FollowUpActions | undefined;
   /** Where it may move, or undefined while the person has no job search. */
   readonly search: SearchMoves | undefined;
 }
@@ -382,6 +385,7 @@ export function ApplicationRecord({
           {closedBeforeApplying(kept) ? <PostingMark /> : null}
           {threadActions === undefined ? null : <Organize job={kept} actions={threadActions} />}
         </div>
+        <FollowUp actions={threadActions?.followUp} />
         <Facts application={kept} />
       </header>
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">

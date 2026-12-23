@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
 - 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
+- 2026-12-23 Follow-up reminders have their screens: a mark on due rows, a line on the record, menu commands and a setting.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
@@ -61,4 +62,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Explain in the contributor guide what each job asks for and how a change gets merged.
 - 2026-12-23 Take the pictures of waiting messages again, with the changed words, the narrow pane and the new shortcut.
 - 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
-- 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.

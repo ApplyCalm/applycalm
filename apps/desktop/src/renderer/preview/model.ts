@@ -469,6 +469,8 @@ export interface Listed {
   readonly waiting?: Waiting;
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
   readonly postingClosed?: Date;
+  /** The day of its follow-up reminder, as 2026-12-31, while the application is Applied. */
+  readonly followUpOn?: string;
 }
 
 /** Something that happened to an application, as its record keeps it. */

@@ -23,7 +23,7 @@
     },
     "notices": {
       "label": "Notifications",
-      "description": "Tells you when the agent needs you, a form is ready or the agent stopped early. Notifications show only while ApplyCalm's window is not in front.",
+      "description": "Tells you when the agent needs you, a form is ready or the agent stopped early. These notifications show only while ApplyCalm's window is not in front.",
       "off": "Off",
       "banner": "Notifications only",
       "sound": "Sound",
@@ -506,6 +506,12 @@
       "title": "Browser",
       "section": "Browsing"
     },
+    "followUp": {
+      "section": "Applications you sent",
+      "label": "Remind me to follow up after",
+      "description": "Each application you send gets a reminder this long after it. You can change the day on the application. Off sets no new reminders and stops every follow-up notification.",
+      "off": "Off"
+    },
     "settle": {
       "section": "Quiet applications",
       "label": "Move to Settled after",
@@ -641,6 +647,17 @@
     "label": "Job search",
     "all": "All applications",
     "empty": "No applications in this job search yet."
+  },
+  "followUp": {
+    "name": "Follow-up reminder",
+    "due": "Follow-up due",
+    "on": "Follow up on {{day}}",
+    "set": "Set a follow-up reminder",
+    "change": "Change the follow-up day",
+    "remove": "Remove the reminder",
+    "done": "Follow-up done",
+    "later": "Remind me in {{days}}",
+    "at": "Reminds you at {{time}}"
   },
   "record": {
     "cvSent": "CV sent",
