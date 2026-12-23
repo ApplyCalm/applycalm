@@ -99,13 +99,14 @@ export interface Buttons {
 /**
  * The buttons at the end of the box's foot, by T3 Code's rule (ComposerPrimaryActions.tsx). Stop
  * stands alone while the agent works and nothing is written. What is written takes its place with
- * the button that sends it, and a pressed Stop stays after that until its run ends.
+ * the button that sends it, and a pressed Stop stays after that until its run ends. What asks a
+ * helper goes past the agent at work, so Stop stays beside it.
  */
 export function buttonsOf(box: ButtonsWith): Buttons {
   const { working, written, phase, editing, steers, asks } = box;
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  const after = phase === undefined ? undefined : stop;
+  const after = phase === undefined && !(working && asks) ? undefined : stop;
   if (asks) return { submit: "ask", stop: after };
   const goes = working ? (steers ? "steer" : "queue") : "send";
   return { submit: editing ? "update" : goes, stop: after };

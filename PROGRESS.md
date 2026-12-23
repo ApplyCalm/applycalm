@@ -28,12 +28,16 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
+- 2026-12-23 Send nothing with Enter while the @ list is open, list starred models first, keep Stop beside Ask a helper, and give a message that could not go back with its own model.
 - 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
 - 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
 - 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
 - 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
 - 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
 - 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
+- 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
+- 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
+- 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
 - 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
@@ -52,17 +56,5 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
 - 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
 - 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
-- 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
-- 2026-12-23 Keep what is typed in Settings when a job's link comes, let a job wait while a message is being sent, and say when the bookmark could not be copied.
-- 2026-12-23 Start the app again without the job's link after a restore.
-- 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
-- 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
-- 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
-- 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
-- 2026-12-23 Send a message with Cmd or Ctrl+Enter while no agent works, and open the next application that waits on the person.
-- 2026-12-23 Copy a message from the feed, and an application's ID from its menu.
-- 2026-12-23 Rename an application in the sidebar, from its menu or with F2, and leave the job's employer and role as they are.
-- 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
-- 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.

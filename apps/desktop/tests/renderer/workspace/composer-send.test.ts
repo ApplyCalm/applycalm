@@ -68,11 +68,12 @@ void test("while the turn at work takes words, the button sends into it, and onl
 void test("a message that names a model asks a helper, whether or not the agent works", () => {
   const asks = { asks: true, steers: true, written: true };
   assert.equal(buttonsOf({ ...asks, working: false, phase: undefined }).submit, "ask");
+  // The words go to a helper, so nothing but Stop stops the agent at work.
   assert.deepEqual(buttonsOf({ ...asks, working: true, phase: undefined }), {
     submit: "ask",
-    stop: undefined,
+    stop: "on",
   });
-  // A model with no words yet leaves Stop in reach.
+  assert.equal(buttonsOf({ ...asks, working: true, phase: "pending" }).stop, "off");
   assert.equal(buttonsOf({ ...asks, working: true, written: false, phase: undefined }).stop, "on");
 });
 

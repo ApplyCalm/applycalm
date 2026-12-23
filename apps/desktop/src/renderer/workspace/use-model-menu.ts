@@ -1,11 +1,12 @@
 // The state of the message box's "@" menu: the agent menu's models, and the pick of one.
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { Agent } from "../../shared/job.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import type { Ask } from "./ask-send.ts";
 import type { BoxDraft } from "./box-draft.ts";
 import { type AskedModel, askable, namedBy, withoutMention } from "./model-mention.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
+import { starredGroups } from "./starred-models.ts";
 import { type MenuField, useComposerMenu } from "./use-composer-menu.ts";
 
 /** What a box needs for the person to ask a helper on a model they name. */
@@ -31,12 +32,17 @@ export type ModelMenu = ReturnType<typeof useModelMenu>;
 export function useModelMenu({ text, change, asking, field }: Box, place: MenuField) {
   const at = asking && place.mention;
   const reads = at !== undefined && place.focused;
-  const { searchGroups, searchStatus, cliReading } = useModelBrowser(
+  const { searchGroups, searchStatus, cliReading, favorites } = useModelBrowser(
     asking?.models ?? NO_MODELS,
     readCatalog,
     reads,
     true,
   );
+  // The stars the agent menu kept since this box was drawn.
+  const { retry } = favorites;
+  useEffect(() => {
+    if (reads) retry();
+  }, [reads, retry]);
   const reading = cliReading || searchStatus === "loading";
   // A field whose words the page changes gets the caret at its end, so it is put back.
   const caret = useRef<number>(undefined);
@@ -49,9 +55,12 @@ export function useModelMenu({ text, change, asking, field }: Box, place: MenuFi
     list: "composer-models",
     at,
     focused: place.focused,
-    options: at === undefined ? [] : namedBy(askable(searchGroups), at.query),
+    options:
+      at === undefined
+        ? []
+        : namedBy(askable(searchGroups, starredGroups(searchGroups, favorites)), at.query),
     keyOf,
-    waits: reading,
+    holds: true,
     onPick: (model, named) => {
       const left = withoutMention(text, named);
       caret.current = left.caret;

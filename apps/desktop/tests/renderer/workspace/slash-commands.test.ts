@@ -97,6 +97,22 @@ void test("a list with no command leaves Enter, Tab and the arrows to the box, a
   assert.equal(menuKey(press("Escape"), 0), "close");
 });
 
+const holds = (key: string, count: number, more?: Partial<MenuKeyPress>) =>
+  menuKey(press(key, more), count, true);
+
+void test("a menu that holds Enter lets no Enter through, found or not and with any key held", () => {
+  assert.equal(holds("Enter", 0), "hold");
+  // Where Cmd or Ctrl sends, with Shift for the other way, those would send too.
+  for (const more of [{ metaKey: true }, { ctrlKey: true }, { metaKey: true, shiftKey: true }])
+    for (const count of [0, 1]) assert.equal(holds("Enter", count, more), "hold");
+  assert.equal(holds("Enter", 1), "pick");
+  // Shift writes a line, an input method keeps its word, and Tab still leaves an empty list.
+  assert.equal(holds("Enter", 0, { shiftKey: true }), undefined);
+  assert.equal(holds("Enter", 0, { isComposing: true }), undefined);
+  assert.equal(holds("Tab", 0), undefined);
+  assert.equal(holds("Escape", 0), "close");
+});
+
 void test("an input method keeps its own keys while it composes a word", () => {
   assert.equal(menuKey(press("Enter", { isComposing: true }), 1), undefined);
   assert.equal(menuKey(press("Escape", { keyCode: 229 }), 1), undefined);

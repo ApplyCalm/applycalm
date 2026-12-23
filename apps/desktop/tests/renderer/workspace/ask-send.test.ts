@@ -52,6 +52,20 @@ void test("each refusal gives back the words after what was written since, with 
   }
 });
 
+void test("words that come back stand under their own model, whichever was picked since", async () => {
+  const other: AskedModel = { ...MODEL, key: "claude:claude/haiku", label: "Haiku 4.5" };
+  boxes.change("10", (now) => ({ ...now, text: "Check the gaps", asks: MODEL }));
+  const done = sendAsk("10", { text: "Check the gaps", model: MODEL }, async () => "limit");
+  boxes.change("10", (now) => ({ ...now, asks: other }));
+  await done;
+  assert.deepEqual(box("10"), {
+    text: "Check the gaps",
+    asks: MODEL,
+    unsent: "helperLimit",
+    sending: false,
+  });
+});
+
 void test("an ask the app could not keep gives the words and the model back, and the failure rises", async () => {
   boxes.change("8", (now) => ({ ...now, text: "Check the gaps", asks: MODEL }));
   await assert.rejects(
