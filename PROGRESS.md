@@ -54,3 +54,33 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
 - 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
 - 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
+- 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
+- 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 Keep a picked option when the page writes its accents as marks of their own.
+- 2026-12-24 Ask the person when a page of thanks has a button that goes on to a test, a questionnaire or the documents, in all 36 languages, and read a date on it as no step.
+- 2026-12-24 Move an application to Applied in the 34 languages only when the page says the application itself arrived. Thanks alone, a received CV and an unfinished step ask the person.
+- 2026-12-24 Print a CV whose language is written with an underscore, such as ar_EG, in its own language and direction, with its Word copy.
+- 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
+- 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
+- 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
+- 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
+- 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
+- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
+- 2026-12-23 Fill forms in ten languages from end to end on made-up sites, with the lists, phone codes and dates of those countries. A search also matches words in Chinese, Japanese and Thai.
+- 2026-12-23 Tell the agent that a form and a job search may be in any language and from any country.
+- 2026-12-23 Print a CV's headings in its own language, in 34 more. Save a Word copy of every CV whose PDF loses letters, as in Hebrew, Hindi, Japanese and simplified Chinese.
+- 2026-12-23 See in 34 more languages that a page says an application arrived. Any doubt in the page's words still leaves it to the person.
+- 2026-12-23 Find a question's words on a form in 34 more languages, past marks, "Choose" lines and the names of a date's parts.
+- 2026-12-23 Save an answer the agent drafted in the language the draft is in. An English draft on a German form was saved as German.
+- 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
+- 2026-12-23 Find the fields a person pointed at again when the turn starts.
+- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
+- 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
+- 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
+- 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
+- 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
+- 2026-12-23 Fixed: the note that a turn did not start could wipe out the note that a form waits for Send it, when both were saved at the same moment.
+- 2026-12-23 Refuse a phone's Try again while the person has the tab or a form waits for Send it, asked again just before the turn starts, and refuse a phone's new calls once the app quits.
+- 2026-12-23 When the person removes a phone, the turns that would follow from its calls do not start, the computer offers Try again for what it had chosen, and its waiting move leaves the person's own alone. The CV switches moved on a phone show on the computer at once.
