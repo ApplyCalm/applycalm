@@ -35,9 +35,18 @@ void test("a quit right after Approve CV saves the CV first", LIMIT, async () =>
     await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
     id = Number(shownId(page));
     const feed = page.locator("[data-part=feed]");
-    await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+    const approve = feed.getByRole("button", { name: say("workspace.approveCv") });
+    await shown(approve);
+    // The page approves and closes its window in one task, so on a slow Mac too the quit comes
+    // before the CV is saved.
+    await approve.evaluate((button: HTMLElement) => {
+      setTimeout(() => {
+        button.click();
+        window.close();
+      }, 0);
+    });
+    await app.quits();
   } finally {
-    // Nothing waits for the CV here, so the app is asked to quit while it prints.
     await app.close();
   }
   const workspace = join(app.userData, "workspace");
