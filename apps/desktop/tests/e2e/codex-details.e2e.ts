@@ -24,6 +24,7 @@ import {
   fakeHarnessFile,
   freshFolder,
   LIMIT,
+  setPageSize,
   shown,
   startApp,
   STEP_MS,
@@ -172,7 +173,15 @@ for (const [language, appearance] of [
         await shown(details(page).getByText(say("settings.providers.detailsAsk")));
         await press(page, say, "settings.providers.detailsShow");
         await shown(details(page).getByText(say("settings.providers.detailsNone")));
+        // With nothing to hide, the button says what it does: Codex is asked no more.
+        await shown(
+          details(page).getByRole("button", { name: say("settings.providers.detailsStop") }),
+        );
         await attachmentShot(page, join(shots, `${name}-none.png`));
+        await setPageSize(page, { width: 960, height: 768 });
+        await details(page).evaluate((row) => row.scrollIntoView({ block: "center" }));
+        await shown(details(page).getByText(say("settings.providers.detailsNone")));
+        await attachmentShot(page, join(shots, `${name}-none-narrow.png`));
 
         assert.ok(!written(folder).includes(EMAIL), "a file of ApplyCalm's holds the email");
 
@@ -182,7 +191,7 @@ for (const [language, appearance] of [
         writeFileSync(join(work, "no-models"), "");
         await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
         await shown(details(page).getByText(say("settings.providers.detailsFailed")));
-        await press(page, say, "settings.providers.detailsHide");
+        await press(page, say, "settings.providers.detailsStop");
         await shown(details(page).getByText(say("settings.providers.detailsAsk")));
         assert.equal(await page.getByText(EMAIL).count(), 0);
 
