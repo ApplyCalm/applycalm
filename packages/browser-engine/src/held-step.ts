@@ -128,8 +128,20 @@ async function keepTyped(page: WebContents, field: ElementHandle): Promise<void>
   await before?.dispose();
 }
 
-// A field answers no read once its document is gone, which then hears of no answer either.
-const isGone = (): undefined => undefined;
+/**
+ * What `read` tells of a form, or null when it fails while the form's page still `answers`: such a
+ * form may be whole. A page that is gone hears of no answer, so its form is undefined.
+ */
+export const unlessGone = (
+  read: () => Promise<FormAnswers | null | undefined>,
+  answers: () => Promise<unknown>,
+): Promise<FormAnswers | null | undefined> =>
+  read().catch(() =>
+    answers().then(
+      () => null,
+      () => undefined,
+    ),
+  );
 
 /**
  * What the form typed in last on `page` holds, once it has all it requires (whole-form.ts), when an
@@ -141,8 +153,15 @@ async function wholeLast(
 ): Promise<FormAnswers | null | undefined> {
   const field = typedLast.get(page);
   if (field === undefined) return undefined;
-  const same = await field.evaluate((node, other) => node === other, next ?? null).catch(isGone);
-  return same === true ? undefined : wholeForm(field, null).catch(isGone);
+  // A field of another frame can't be compared with this one, so it is another.
+  const same = await field
+    .evaluate((node, other) => node === other, next ?? null)
+    .catch(() => false);
+  if (same) return undefined;
+  return unlessGone(
+    () => wholeForm(field, null),
+    () => field.evaluate(() => true),
+  );
 }
 
 /** The hold of a form with all it requires, whose `file` was read. */
@@ -184,14 +203,16 @@ export async function typedChange<A>(
 
 /**
  * Runs `act`, which may take the focus from the field the agent typed in last, while what carries
- * the form of that field waits once the form has all it requires.
+ * the form of that field waits once the form has all it requires. An act that leaves the focus in
+ * the field it is on names that field as `stays`.
  */
 export async function leftChange<A>(
   working: Working & { readonly page: WebContents },
   act: () => Promise<A>,
+  stays?: ElementHandle,
 ): Promise<A> {
   const { page } = working;
-  const file = await wholeLast(page);
+  const file = await wholeLast(page, stays);
   working.stillAtWork();
   if (file === undefined) return act();
   const { form } = wholeOn(page, file);

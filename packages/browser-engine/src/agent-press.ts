@@ -88,6 +88,9 @@ const owed = new Map<object, Set<string>>();
 const runs = new Map<number, readonly Press[]>();
 // The addresses each page saved to by itself, as a form that keeps each field as it is filled does.
 const saves = new WeakMap<object, Set<string>>();
+// The addresses that took something as the agent typed the last answer a form requires. They may
+// take the whole form too, so what carries it still waits there.
+const heard = new WeakMap<object, Set<string>>();
 // The addresses each page was ever stopped from sending to, which are never such a save.
 const stopped = new WeakMap<object, Set<string>>();
 // The pages with a list the agent opens, until its next act. An address first used then may only
@@ -96,8 +99,10 @@ const listing = new WeakSet<object>();
 // When the person last let go what each page held. What it sends just after is no such save either.
 const letGo = new WeakMap<object, number>();
 
-/** Whether `page` saved to `url` by itself before, and was never stopped from sending there. */
-const savedBefore = (page: object, url: string): boolean => saves.get(page)?.has(url) === true;
+/** Whether what `press` led `page` to send to `url` is a save, as the page made there before. */
+const saving = ({ answers, typed }: Press, page: object, url: string): boolean =>
+  answers === true &&
+  (saves.get(page)?.has(url) === true || (typed !== true && heard.get(page)?.has(url) === true));
 
 const noted = (url: string, set: Set<string> = new Set()): Set<string> => set.add(url);
 
@@ -111,6 +116,7 @@ function stopIn(page: object, url: string): void {
   owed.set(page, noted(url, owed.get(page)));
   stopped.set(page, noted(url, stopped.get(page)));
   saves.get(page)?.delete(url);
+  heard.get(page)?.delete(url);
 }
 
 /** The page pressed for what `page` sends, or `page` itself once an older try of its own waits. */
@@ -270,6 +276,7 @@ const talking = new WeakSet<object>();
 /** `page` shows another document, which saved nothing yet and opened no socket. */
 export function pageLeft(page: object): void {
   saves.delete(page);
+  heard.delete(page);
   talking.delete(page);
   // An address the person gave the tab ends the hold, but for what the page before was stopped from.
   if (showsPersons(page)) endIn(page);
@@ -388,14 +395,22 @@ function weighOwn(page: object, sent: Sent, at: number): "pass" | "hold" {
 }
 
 /**
- * `page` or its own worker sent `sent`, which is a save of the page when no press led to it. What
- * passed after the agent typed carries none of the form then held, so it may be a save too.
+ * `page` sent `sent`, which is a save of the page when no press led to it. What passed after the
+ * agent typed carries none of the form then held, so it may be a save too.
  */
 export function noteSaved(page: object, sent: Sent, at: number): void {
-  if (pressOn(page, at) && countOf.get(page)?.press.typed !== true) return;
+  const press = pressOn(page, at) ? countOf.get(page)?.press : undefined;
+  if (press !== undefined && press.typed !== true) return;
   const theirs = sent.pressed === true || at - (letGo.get(page) ?? -Infinity) <= QUIET_MS;
   const own = !theirs && !listing.has(page) && stopped.get(page)?.has(sent.url) !== true;
-  if (sends(sent) && own) saves.set(page, noted(sent.url, saves.get(page)));
+  const kept = press === undefined ? saves : heard;
+  if (sends(sent) && own) kept.set(page, noted(sent.url, kept.get(page)));
+}
+
+/** A worker that only `pages` may use sent `sent`, which tells of a save when that is one page. */
+export function noteWorkerSaved(pages: readonly object[], sent: Sent, at: number): void {
+  const [page, ...others] = pages;
+  if (page !== undefined && others.length === 0) noteSaved(page, sent, at);
 }
 
 /** Whether `sent` goes on with what the person let go at the start of `press`. */
@@ -417,8 +432,7 @@ export function weighSent(page: object, sent: Sent, at: number): "pass" | "drop"
   const unread = press.file !== undefined && press.page !== page && press.typed !== true;
   const file = unread ? null : press.file;
   if (sends(sent) && reports(sent)) return "drop";
-  const saving = press.answers === true && savedBefore(page, sent.url);
-  const goes = opens || saving || goesOnWith(press, sent, at);
+  const goes = opens || saving(press, page, sent.url) || goesOnWith(press, sent, at);
   if (goes || !waits(sent, count, file)) {
     if (!goes) noteSaved(page, sent, at);
     waitFor(sent.id, at, [press]);
@@ -445,10 +459,10 @@ export function weighNobodys(
     return count === undefined ? [] : [{ page, count }];
   });
   if (sends(sent) && on.length > 0 && reports(sent)) return "drop";
-  const held = counting.filter(({ page, count }) => {
-    const saving = count.press.answers === true && savedBefore(page, sent.url);
-    return !saving && waits(sent, count, count.press.file);
-  });
+  const held = counting.filter(
+    ({ page, count }) =>
+      !saving(count.press, page, sent.url) && waits(sent, count, count.press.file),
+  );
   if (sends(sent) && again && held.length === 0) return "hold";
   if (!sends(sent) || held.length === 0) {
     waitFor(sent.id, at, new Set(counting.map(({ count }) => count.press)));

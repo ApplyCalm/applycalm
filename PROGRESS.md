@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Take no address that only heard the answer just typed for one a whole form may go to, count a worker's save for one tab alone, look past a drawn box no one sees, and leave a list the agent opens by a key alone.
 - 2026-12-23 Hold a form that sends itself in every way the council found: through a service worker, as the focus leaves, from drawn boxes and from web components.
 - 2026-12-23 Hold a form that its page sends by itself once the agent has typed the last answer it requires.
 - 2026-12-23 Take only a message of its own site in a test page.
@@ -56,4 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
 - 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
 - 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
-- 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.

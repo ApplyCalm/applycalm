@@ -103,7 +103,7 @@ function wholeOnPage(node: unknown, { kit, kinds, fields, typed, worded, least }
     if (one === node) return own.trim() === "";
     // A list drawn over a text box keeps its answer elsewhere, so its empty box tells nothing.
     if (said(one, "role") === "combobox") return false;
-    if (kind === undefined) return answerOf(one).trim() === "";
+    if (kind === undefined) return shows(one) && answerOf(one).trim() === "";
     // The browser asks nothing of a field that is off or only read, so a form can go without it.
     if (call(kind, "willValidate", one) !== true || !asked(one, kind)) return false;
     // What the browser asks for covers a file, a tick and a choice among several.

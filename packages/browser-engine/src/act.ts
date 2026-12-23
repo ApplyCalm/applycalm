@@ -194,9 +194,8 @@ async function choose(
   if (control.tag.toLowerCase() !== "select") {
     if (!opensDrawnList(control)) return { refused: "drawn_list" };
     const working = workingOf(state);
-    return leftChange(working, () =>
-      chooseCombobox(element, control, option, { ...working, timeout: ACT_MS }),
-    );
+    const picks = () => chooseCombobox(element, control, option, { ...working, timeout: ACT_MS });
+    return leftChange(working, picks, element);
   }
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
@@ -223,6 +222,8 @@ const UNPICKED = new Set<string>(["sensitive_field", "no_such_option", "focus_ta
 const STEPPED = new Set("radio number date time datetime-local month week".split(" "));
 // Fields that Home and End set to their least and most too.
 const MEASURED = new Set(["slider", "spinbutton"]);
+// Keys that can take the focus from the field they are pressed in.
+const LEAVES = new Set(["Tab", "Escape"]);
 
 /**
  * Whether `key` can choose in `control` while its list asks its site for nothing: any key in a
@@ -271,9 +272,9 @@ async function perform(
   }
   if (act.kind === "press") {
     const press = () => pressKey(element, act.key, state);
-    return keyPicks(control, act.key)
-      ? heldChange(element, working, press)
-      : leftChange(working, () => asAgent(state.page, press));
+    if (keyPicks(control, act.key)) return heldChange(element, working, press);
+    const stays = LEAVES.has(act.key) ? undefined : element;
+    return leftChange(working, () => asAgent(state.page, press), stays);
   }
   const change = async () => {
     if (act.kind === "type") await element.fill(act.text, timeout);

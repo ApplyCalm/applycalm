@@ -57,6 +57,7 @@
         <label>Shown visa <input name="shown_visa" aria-required="true" disabled /></label>
         <div hidden>
           <label>Last bakery <input name="last_bakery" required /></label>
+          <div contenteditable role="textbox" aria-label="Last why" aria-required="true"></div>
         </div>
       </form>
       <!-- Sends itself once whole and the last answer is left. -->
@@ -84,6 +85,11 @@
       <form data-sends="works" method="post" action="/applications">
         <label>Worker's name <input name="worker_name" required /></label>
         <label>Worker's town <input name="worker_town" required /></label>
+      </form>
+      <!-- Asks its site for the addresses it offers once an arrow opens its list. -->
+      <form data-sends="suggests" data-hears="keydown" method="post" action="/applications">
+        <label>Mill code <input name="mill_code" value="10115 Mill End" required /></label>
+        <label>Mill street <input role="combobox" name="mill_street" required /></label>
       </form>
       <!-- Marks no field as required, so nothing tells when it is whole. -->
       <form data-sends="unmarked" method="post" action="/applications">
@@ -130,6 +136,7 @@
       };
       document.addEventListener("input", hears);
       document.addEventListener("change", hears);
+      document.addEventListener("keydown", hears);
     </script>
   </body>
 </html>

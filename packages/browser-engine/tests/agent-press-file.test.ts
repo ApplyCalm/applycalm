@@ -7,6 +7,7 @@ import {
   answerOver,
   MOST_MS,
   noteSaved,
+  noteWorkerSaved,
   personActs,
   personLetsGo,
   pressedPages,
@@ -136,6 +137,42 @@ void test("a page whose worker saves each answer goes on, and one that sends els
   noteSaved(stepped, sent(save), 0);
   agentPressed(stepped, 100);
   assert.equal(weighNobodys(sent(save), 110), "hold");
+});
+
+const TYPED = { answers: true, typed: true, form: { names: ANSWERS.names }, file: ANSWERS };
+
+void test("an address that took the answer just typed takes no whole form of an answer typed", () => {
+  const page = {};
+  agentPressed(page, 0, TYPED);
+  // The site hears of the one answer at the address that takes the application too.
+  assert.equal(weighSent(page, saying('{"value":"Orchard Lane"}'), 10), "pass");
+  assert.equal(weighSent(page, saying(FORM), 20), "hold");
+  const later = {};
+  agentPressed(later, 0, TYPED);
+  assert.equal(weighSent(later, saying('{"value":"Orchard Lane"}'), 10), "pass");
+  agentPressed(later, 1000, TYPED);
+  assert.equal(weighSent(later, saying(FORM), 1010), "hold");
+});
+
+void test("an address that took each answer as it was typed takes the next tick's too", () => {
+  const page = {};
+  agentPressed(page, 0, TYPED);
+  assert.equal(weighSent(page, saying('{"value":"Orchard Lane"}'), 10), "pass");
+  agentPressed(page, 1000, { answers: true, form: null });
+  assert.equal(weighSent(page, saying('{"agree":true}'), 1010), "pass");
+});
+
+void test("a worker's save counts for its page only while no other page may use the worker", () => {
+  const [page, other] = [{}, {}];
+  const save = { url: `${SITE}/api/worker` };
+  noteWorkerSaved([page, other], sent(save), 0);
+  agentPressed(page, 100, { answers: true, form: null });
+  assert.equal(weighNobodys(sent(save), 110), "hold");
+  personActs(page);
+  const alone = {};
+  noteWorkerSaved([alone], sent(save), 200);
+  agentPressed(alone, 300, { answers: true, form: null });
+  assert.equal(weighNobodys(sent(save), 310), "pass");
 });
 
 void test("a worker takes the file of a page on, and its form waits", () => {
