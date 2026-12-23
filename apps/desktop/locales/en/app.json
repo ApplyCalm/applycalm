@@ -1233,7 +1233,7 @@
     "template": "Template",
     "lastUsed": "Last used",
     "classic": "Classic",
-    "classicNote": "Black text, with a line under each heading.",
+    "classicNote": "Black text and lines, at the usual size.",
     "compact": "Compact",
     "compactNote": "Smaller text and less space, for a long CV.",
     "modern": "Modern",

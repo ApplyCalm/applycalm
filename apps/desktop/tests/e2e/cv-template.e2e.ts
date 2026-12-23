@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { inflateSync } from "node:zlib";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
@@ -85,15 +85,14 @@ async function marked(page: Page, say: Say, name: Named) {
   assert.equal(await picker(page, say).getByRole("radio", { checked: true }).count(), 1);
 }
 
-/** Waits until the open CV prints in `name`: its chip, its card and its sheet all show it. */
+/** Waits until the open CV prints in `name`: its chip and its card say so. Returns its sheet. */
 async function printsIn(page: Page, say: Say, name: Named) {
   await marked(page, say, name);
   const fact = page.locator("[data-part=record] dl > div").filter({ hasText: say("cvs.template") });
   assert.equal(await fact.locator("dd").textContent(), say(name));
-  const card = await cardOf(page, say, name).locator("img").getAttribute("src");
-  assert.ok(card !== null);
-  assert.equal(await sheet(page).getAttribute("src"), card);
-  return card;
+  const picture = await sheet(page).getAttribute("src");
+  assert.ok(picture !== null);
+  return picture;
 }
 
 /** Opens Support, the second CV, on the CVs page. */
@@ -120,6 +119,8 @@ async function chooseTwice(page: Page, say: Say, language: Language) {
   await marked(page, say, "cvs.modern");
   await cardOf(page, say, "cvs.compact").click();
   await marked(page, say, "cvs.compact");
+  const spare = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  assert.equal(spare, 0, "The window scrolls behind the form");
   await attachmentShot(page, join(shots, `form-${language}.png`));
   await page.getByRole("button", { name: say("cvs.save") }).click();
   await shown(sheet(page), { timeout: STEP_MS });
@@ -235,5 +236,79 @@ void test("a template that was not saved goes back, and the page says so", LIMIT
     await app.close();
   }
 });
+
+// A window's width and height, and how many pixels of the screen make one of the page's.
+const SCREENS = [
+  [1280, 900, 2],
+  [960, 640, 2],
+  [1280, 900, 1],
+  [960, 640, 1],
+] as const;
+
+/** How many lines run off the end side of the card's picture, as the screen shows it. */
+async function linesOn(page: Page, card: Locator): Promise<number> {
+  const box = await card.locator("[data-paper]").boundingBox();
+  assert.ok(box !== null);
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { data } = await session.send("Page.captureScreenshot", { format: "png" });
+    return await page.evaluate(
+      async ({ png, column, from, to }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+        if (pen === null) throw new Error("The page has no canvas");
+        pen.drawImage(image, 0, 0);
+        // The picture has the window's own scale, whatever scale the page is shown at.
+        const scale = image.width / window.innerWidth;
+        const height = Math.floor((to - from) * scale);
+        const { data: bytes } = pen.getImageData(column * scale, from * scale, 1, height);
+        const light = Array.from({ length: height }, (_, at) => bytes[at * 4] ?? 0);
+        // The paper is 255. The faintest line, Compact's grey, must still be seen on it.
+        const ink = light.map((red) => red < 245);
+        return ink.filter((dark, at) => dark && ink[at - 1] !== true).length;
+      },
+      {
+        png: data,
+        column: box.x + box.width - 4,
+        from: box.y + 4,
+        to: box.y + box.height - 4,
+      },
+    );
+  } finally {
+    await session.detach();
+  }
+}
+
+void test(
+  "every card shows the lines its template prints, on a dense screen and an ordinary one",
+  LIMIT,
+  async () => {
+    const app = await appWith("cv-template-lines", "en", [importTurn("en")]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      const session = await page.context().newCDPSession(page);
+      for (const [width, height, deviceScaleFactor] of SCREENS) {
+        const size = { width, height, deviceScaleFactor, mobile: false };
+        await session.send("Emulation.setDeviceMetricsOverride", size);
+        // A page opened on the screen, so no picture was taken for another.
+        await page.reload();
+        await page.goto("applycalm://app/index.html#cv/2");
+        await marked(page, say, "cvs.classic");
+        for (const name of TEMPLATES) {
+          await cardOf(page, say, name).scrollIntoViewIfNeeded();
+          const where = `${name} at ${width} on a ${deviceScaleFactor}x screen`;
+          // The CV has two headings, Experience and Skills.
+          assert.equal(await linesOn(page, cardOf(page, say, name)), 2, where);
+        }
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
