@@ -1,7 +1,7 @@
 // What the agent asks the person before it acts, in a run with their own setup (ARCHITECTURE
 // §3.3). What it wants to do lives here alone while it waits: the workspace keeps that it asked and
 // how that ended (core's approvals.ts). Every way out but the person's yes is a no.
-import { answerApproval, askApproval } from "@applycalm/core/approvals";
+import { answerApproval, askApproval, yesNotHeard } from "@applycalm/core/approvals";
 import type { ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import type { ApprovalGiven } from "../shared/approval-answer.ts";
@@ -68,8 +68,11 @@ function yesTo(ask: HarnessAsk, { answers = {} }: ApprovalGiven): AskAnswer {
   return { allowed: true, answers: Object.fromEntries(kept) };
 }
 
-/** Holds `shown` in `held` until the person answers it, or for `over`, whichever comes first. */
-function answered(held: Set<Held>, shown: Omit<Held, "settle">, over: AbortSignal) {
+/**
+ * Holds `shown` in `held` until the person answers it, or for `over`, whichever comes first. A
+ * request whose site was taken back as it was being kept goes at once, before its card opens.
+ */
+async function answered(held: Set<Held>, shown: Omit<Held, "settle">, over: AbortSignal) {
   const { promise, resolve } = Promise.withResolvers<Given>();
   const settle = (given: Given) => {
     // Gone from here first, so a second press finds no request to answer.
@@ -81,8 +84,14 @@ function answered(held: Set<Held>, shown: Omit<Held, "settle">, over: AbortSigna
   const left = () => settle(undefined);
   held.add(waiting);
   over.addEventListener("abort", left, { once: true });
-  if (over.aborted) left();
-  return promise;
+  // Read with the request in `held`, so a site taken back from here on finds it there.
+  try {
+    if (over.aborted || !(await shown.turn.onSite())) left();
+  } catch (error) {
+    left();
+    throw error;
+  }
+  return { promise };
 }
 
 export function approvals(options: JobRunOptions): Approvals {
@@ -93,16 +102,19 @@ export function approvals(options: JobRunOptions): Approvals {
     if (over.aborted || !(await onSite())) return NO;
     const server = wanted.kind === "server" ? { server: wanted.server } : {};
     const number = await workspace(askApproval(run, { asks: wanted.kind, ...server }));
-    const answer = answered(held, { turn, run, number, ask: wanted }, over);
+    const { promise } = await answered(held, { turn, run, number, ask: wanted }, over);
     refresh(options, application);
-    const given = await answer;
+    const given = await promise;
     // The turn's own end keeps it as unanswered, with why the turn ended (core's endTurn).
     if (ended.aborted) return NO;
     // The person can take the site back between the page's last look and their press.
     const stands = given?.allowed === true ? await onSite() : true;
-    const kept = stands ? given : undefined;
+    const kept = stands && !over.aborted ? given : undefined;
     await workspace(answerApproval(run, number, wordOf(kept)));
-    return over.aborted ? NO : (kept ?? NO);
+    if (!over.aborted) return kept ?? NO;
+    // The agent went while the yes was being kept, so it never heard it.
+    if (kept?.allowed === true) await workspace(yesNotHeard(run, number));
+    return NO;
   };
   return {
     asking: (turn) => async (wanted, gone) => {

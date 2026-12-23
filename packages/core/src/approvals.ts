@@ -7,7 +7,7 @@ import { waitsFor } from "./attention.ts";
 import { waitingApprovals } from "./page-waits.ts";
 import { applicationOf } from "./questions.ts";
 import type { ApprovalAnswer, ApprovalKind, RunEndNote } from "./run-events.ts";
-import { append, atWork, changeStatus, endRun, runsOf } from "./runs.ts";
+import { append, atWork, changeStatus, endRun, rewriteEvents, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -66,6 +66,18 @@ export const answerApproval = (id: number, number: number, answer: ApprovalAnswe
       yield* goesOn(application);
     });
     yield* sql.withTransaction(answering);
+  });
+
+/** Corrects the yes kept for request `number` of run `id`, when its agent was gone before it came. */
+export const yesNotHeard = (id: number, number: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const unheard = rewriteEvents(id, (event) =>
+      event.kind === "approvalAnswer" && event.number === number
+        ? { ...event, answer: "unanswered" }
+        : event,
+    );
+    yield* sql.withTransaction(unheard);
   });
 
 /**
