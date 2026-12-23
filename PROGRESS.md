@@ -31,6 +31,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
 - 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.
 - 2026-12-23 Keep the person's comments on CV changes apart from the agent's lines, keep the switches of a sent card through a restart, and leave no application in progress when its turn never starts.
 - 2026-12-23 Send no comment from a box the person emptied, say when the last CV was removed during the fit turn, and keep a dragged row under the pointer in Arabic.
@@ -60,4 +61,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
 - 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
 - 2026-12-23 Open no file dialog for an answer the agent presses.
-- 2026-12-23 Tell of a worker's send stopped between acts, and of one of several that had no answer.
