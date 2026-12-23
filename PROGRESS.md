@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
 - 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
 - 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
 - 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
-- 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.

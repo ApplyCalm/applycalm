@@ -66,8 +66,9 @@ for (const language of ["en", "ar"] as const) {
         await shown(retry);
         await page.screenshot({ path: join(shots, `${language}.png`) });
         await setPageSize(page, { width: 960, height: 640 });
-        await feed.evaluate((box) => {
-          box.scrollTop = box.scrollHeight;
+        // The feed ends with the message no turn read yet, so the person scrolls back to the button.
+        await retry.evaluate((button) => {
+          button.scrollIntoView({ block: "end" });
         });
         await shown(retry);
         const area = await feed.boundingBox();
