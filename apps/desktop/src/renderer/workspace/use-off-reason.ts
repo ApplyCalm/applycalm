@@ -15,6 +15,7 @@ export function useOffReason(
   if (why === "unavailable") return t("composer.off.unavailable");
   if (why === "sending") return t("composer.sending");
   if (why === "askFiles") return t("composer.off.askFiles");
+  if (why === "askFields") return t("composer.off.askFields");
   if (why === "reading") return t("composer.off.reading");
   if (why === "interrupted") return t("composer.off.interrupted");
   if (why === "locked") return t("composer.off.locked");
@@ -25,5 +26,6 @@ export function useOffReason(
     });
   if (why === "long" && max !== undefined)
     return t("composer.off.long", { max: count(max, locale) });
+  if (why === "wrong") return t("composer.placeholderFields");
   return why === "words" ? t("composer.placeholderPictures") : undefined;
 }

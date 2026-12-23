@@ -16,6 +16,7 @@ const pdf = (key: string, locked: boolean): DraftAttachment => ({
 const box = (pictures: readonly DraftAttachment[]) => ({
   text: "Read this",
   pictures,
+  fields: [],
   interrupted: [],
   refused: { reason: "longText" as const, picture: "certificate.pdf" },
   unsent: false,

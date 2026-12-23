@@ -292,7 +292,14 @@ void test("a file whose read fails keeps the pictures read before it in the draf
   );
 });
 
-const EMPTY = { text: "", pictures: [], interrupted: [], refused: undefined, unsent: false };
+const EMPTY = {
+  text: "",
+  pictures: [],
+  fields: [],
+  interrupted: [],
+  refused: undefined,
+  unsent: false,
+};
 const attached = (name: string) => ({ ...picture(name), key: name, address: "" });
 
 void test("the pictures of a message that was not kept come back first, and every one attached since stays", () => {

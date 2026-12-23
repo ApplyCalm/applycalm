@@ -16,7 +16,14 @@ const at = (value: string, selectionStart = value.length, selectionEnd = selecti
   selectionStart,
   selectionEnd,
 });
-const EMPTY = { text: "", pictures: [], interrupted: [], refused: undefined, unsent: false };
+const EMPTY = {
+  text: "",
+  pictures: [],
+  fields: [],
+  interrupted: [],
+  refused: undefined,
+  unsent: false,
+};
 const file = (name: string): DraftAttachment => ({
   key: name,
   name,

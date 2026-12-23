@@ -147,6 +147,19 @@ void test("a message with pictures joins only the one after it, as its pictures 
   );
 });
 
+void test("a message about fields joins only the one after it, as their chips stand before its bubble", () => {
+  const page = "https://jobs.example.com/apply";
+  const fields = [{ question: "City", kind: "textbox" as const, nth: 1, of: 1, page }];
+  const pointed: FeedItem = { kind: "person", at, text: "Two", fields };
+  assert.deepEqual(
+    [...joinsOf([wrote("One"), pointed, wrote("Three")])],
+    [
+      [1, { before: false, after: true }],
+      [2, { before: true, after: false }],
+    ],
+  );
+});
+
 void test("an unfamiliar file leaves a gap between its message and the one before it", () => {
   const otherFiles = [{ id: 1, name: "sample.example" }];
   const sent: FeedItem = { kind: "person", at, text: "Two", otherFiles };

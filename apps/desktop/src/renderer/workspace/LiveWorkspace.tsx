@@ -39,7 +39,7 @@ import { QueuedComposer } from "./QueuedComposer.tsx";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
-import { sentAnswer, sentMessage } from "./send-files.ts";
+import { sentAnswer, sendTo } from "./send-files.ts";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
 
 interface ReadFailure {
@@ -371,7 +371,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={turn?.turnId?.toString()}
-                  onSend={(text, pictures, steer) => sentMessage(id, { text, steer }, pictures)}
+                  onSend={sendTo(id)}
                   attach={attach}
                   picker={preview.picker}
                   onPreview={preview.open}
@@ -384,7 +384,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane handBack={handBack ? id : undefined} refills={refills} />
+              <LiveBrowserPane application={id} handBack={handBack} refills={refills} />
             </AppFrame>
           </CoveredContext>
           <AttachmentPreview preview={preview.shown} onClose={preview.close} />
