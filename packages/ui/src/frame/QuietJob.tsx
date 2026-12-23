@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { CutText } from "../CutText.tsx";
 
 /** One application in a quiet list of the sidebar: what the search found, or what settled. */
@@ -11,6 +12,8 @@ export interface QuietRow {
   readonly company: string;
   /** Done with, as a settled thread is in T3 Code, so its row is greyed. */
   readonly settled: boolean;
+  /** What it asks of the person now, such as a follow-up that is due. */
+  readonly step?: ReactNode;
 }
 
 // T3 Code greys a settled thread's title until the pointer is on its row.
@@ -32,8 +35,11 @@ export function QuietJob({ row }: { readonly row: QuietRow }) {
           {row.when}
         </span>
       </span>
-      {row.company ? (
-        <CutText data-company="" text={row.company} className="min-w-0 text-ink-muted" />
+      {row.company || row.step ? (
+        <span className="flex items-center gap-2">
+          <CutText data-company="" text={row.company} className="min-w-0 flex-1 text-ink-muted" />
+          {row.step}
+        </span>
       ) : null}
     </span>
   );

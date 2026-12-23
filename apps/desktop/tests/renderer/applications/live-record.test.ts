@@ -81,6 +81,12 @@ void test("a record of a job not read yet goes by the words for a new applicatio
   );
 });
 
+void test("a row keeps the day of its follow-up reminder, and has none without one", () => {
+  const sent: ListedApplication = { ...ROW, status: "applied", followUpOn: "2026-12-30" };
+  assert.equal(listedOf(sent, "New application").followUpOn, "2026-12-30");
+  assert.equal("followUpOn" in listedOf(ROW, "New application"), false);
+});
+
 const opened = (status: ListedApplication["status"]) =>
   hrefOf(listedOf({ ...ROW, status }, "New application"));
 

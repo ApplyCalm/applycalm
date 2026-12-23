@@ -22,6 +22,8 @@ import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.
 import { TINTS } from "../account-colour.tsx";
 import { companyColour } from "./company-colour.ts";
 import { NextStep } from "./NextStep.tsx";
+import { FollowUpMark } from "./FollowUpMark.tsx";
+import { followUpDue } from "./follow-up-days.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
@@ -151,6 +153,7 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
         <span className="flex items-center gap-3">
           <RowMeta application={application} narrow={narrow} />
           <NextStep application={application} />
+          {followUpDue(application, now) ? <FollowUpMark /> : null}
         </span>
       </span>
     </a>

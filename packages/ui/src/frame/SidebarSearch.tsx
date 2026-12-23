@@ -73,7 +73,7 @@ export function SearchResults({ search, openId, onPick, menu }: ResultsProps) {
             row={row}
             menu={menu}
             onPick={onPick}
-            compact={!row.company}
+            compact={!row.company && !row.step}
             aria-current={row.id === openId ? "page" : undefined}
             data-settled={row.settled ? "" : undefined}
           >

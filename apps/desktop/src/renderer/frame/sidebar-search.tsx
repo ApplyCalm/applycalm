@@ -2,6 +2,8 @@
 import type { SidebarSearch } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
+import { FollowUpMark } from "../applications/FollowUpMark.tsx";
+import { followUpDue } from "../applications/follow-up-days.ts";
 import { hrefOf, listedOf, settled, settledIn } from "../applications/live-record.ts";
 import { sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -26,6 +28,7 @@ export function useSidebarSearchWords(): SidebarSearch | undefined {
       when: sinceShort(application.changed, found.now, locale),
       company: application.company,
       settled: settled(application) || settledIds.has(application.id),
+      ...(followUpDue(application, found.now) ? { step: <FollowUpMark /> } : {}),
     };
   });
   return {

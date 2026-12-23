@@ -3,6 +3,7 @@ import type { SettingsState } from "../use-settings.ts";
 import { BrowserSettings } from "./BrowserSettings.tsx";
 import { GeneralSettings, SaveFailed } from "./GeneralSettings.tsx";
 import type { Section } from "./sections.ts";
+import { FollowUpAfter } from "./FollowUpAfter.tsx";
 import { SettleAfter } from "./SettleAfter.tsx";
 import { ShortcutsSettings } from "./ShortcutsSettings.tsx";
 import { WhileWorking } from "./WhileWorking.tsx";
@@ -42,6 +43,7 @@ export function SettingsContent(props: SettingsContentProps) {
         <>
           <GeneralSettings state={state} />
           <SettleAfter state={state} />
+          <FollowUpAfter state={state} />
           <WhileWorking state={state} />
         </>,
       )}

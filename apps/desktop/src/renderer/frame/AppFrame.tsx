@@ -39,7 +39,7 @@ import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
 import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
-import { useSidebarSearchWords } from "./sidebar-search.ts";
+import { useSidebarSearchWords } from "./sidebar-search.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
 import { useSearchActions } from "./SearchActions.tsx";
 import { shownOrder } from "./search-groups.ts";

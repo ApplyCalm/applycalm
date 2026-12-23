@@ -47,6 +47,7 @@ export function listedOf(row: ListedApplication, untitled: string): Listed {
     status: row.status,
     changed: new Date(row.changedAt),
     ...(row.postingClosedAt === null ? {} : { postingClosed: new Date(row.postingClosedAt) }),
+    ...(row.followUpOn === undefined ? {} : { followUpOn: row.followUpOn }),
   };
 }
 

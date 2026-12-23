@@ -10,6 +10,7 @@ import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
 import { archive, type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
+import { followUpItems } from "./follow-up-items.ts";
 import { moveItems } from "./move-items.ts";
 import { PageAddressContext } from "./page-address.ts";
 import { restItems } from "./rest-items.ts";
@@ -125,6 +126,7 @@ export function useJobGroup(
       run: () => saved(window.applycalm.setPinned({ application, pinned: !pinned })),
     },
     ...restItems({ t, locale, now, job, state, save: saved }),
+    ...followUpItems({ t, locale, job, save: saved }),
     ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
     ...moveItems({ t, application, searches, now: state?.searchId ?? null, save: saved }),
   );

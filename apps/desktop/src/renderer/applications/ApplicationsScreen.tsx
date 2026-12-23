@@ -14,6 +14,7 @@ import type { SavedCv, ThreadActions } from "./Record.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
 import { useApplicationSearch } from "./search.ts";
+import { followUpDue } from "./follow-up-days.ts";
 import { applicationsAt } from "./search-route.ts";
 import { useSearchFilter } from "./use-search-filter.ts";
 import type { SearchMoves } from "./JobSearchPicker.tsx";
@@ -78,7 +79,11 @@ type Rows = Extract<Loaded, { readonly rows: readonly ListedApplication[] }>;
 /** What the record's buttons do to the chosen application. A closed posting settled it for good. */
 function threadActionsOf(
   application: Listed,
-  { pinnedIds, snoozedIds }: Pick<ApplicationsControls, "pinnedIds" | "snoozedIds">,
+  {
+    pinnedIds,
+    snoozedIds,
+    now,
+  }: Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> & { readonly now: Date },
   settledIds: ReadonlySet<string>,
   searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
@@ -100,6 +105,16 @@ function threadActionsOf(
     onSettle: (settled) => {
       void window.applycalm.setSettled({ application: id, settled }).catch(console.error);
     },
+    followUp:
+      application.status === "applied"
+        ? {
+            day: application.followUpOn,
+            due: followUpDue(application, now),
+            onSet: (day) => {
+              void window.applycalm.setFollowUp({ application: id, day }).catch(console.error);
+            },
+          }
+        : undefined,
     search: searches && {
       ...searches,
       onMove: (search) => {
@@ -121,21 +136,21 @@ function useThreadControls(
     () => new Set((rows?.states ?? []).filter((s) => s.pinned).map((s) => s.applicationId)),
     [rows],
   );
+  const nowMs = Math.max(rows?.now.getTime() ?? 0, fallbackNow.getTime());
   const snoozedIds = useMemo(() => {
-    const nowMs = Math.max(rows?.now.getTime() ?? 0, fallbackNow.getTime());
     return new Set(
       (rows?.states ?? [])
         .filter((s) => s.snoozedUntil !== null && Date.parse(s.snoozedUntil) > nowMs)
         .map((s) => s.applicationId),
     );
-  }, [rows, fallbackNow]);
+  }, [rows, nowMs]);
   const settledIds = useMemo(() => settledIn(rows?.states ?? []), [rows]);
   const threadActions =
     selected === undefined
       ? undefined
       : threadActionsOf(
           selected,
-          { pinnedIds, snoozedIds },
+          { pinnedIds, snoozedIds, now: new Date(nowMs) },
           settledIds,
           searches?.length ? { searches, now: searchOf(rows?.states, selected.id) } : undefined,
         );
