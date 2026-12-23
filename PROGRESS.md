@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
 - 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
 - 2026-12-23 Tell the next turn what was read after a handoff as new.
 - 2026-12-23 Count words as read by Antigravity only when their own prompt ends.
@@ -62,4 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.
 - 2026-12-23 Let the person hide Codex's own model from the agent menu once Settings starts new applications with another agent.
 - 2026-12-23 Keep the site in the browser's bar, the facts and a step's arrow in view at larger text, with scroll bars of 6 px as T3 Code's.
-- 2026-12-23 Announce the last step of a run that a screen reader missed when it came together with the run's end.
