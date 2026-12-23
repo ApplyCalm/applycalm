@@ -5,7 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { helperRunStatus, readHandoverBrief, stopChildRuns } from "@applycalm/core/helpers";
+import {
+  helperRunStatus,
+  helpersOf,
+  readHandoverBrief,
+  stopChildRuns,
+} from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { createHelperRunner } from "../../src/main/job-helpers.ts";
@@ -188,5 +193,64 @@ void test("aborting the parent turn and calling stop drains in-flight helpers cl
       if (!status.ok) return;
       assert.equal(status.status, "ended");
       assert.equal((await runner.delegate({ task: "Too late" })).ok, false);
+    },
+  ));
+
+void test("the person's stop ends one helper alone, and the agent that asked hears who stopped it", () =>
+  withHelperWorkspace(
+    "applycalm-job-helpers-stop-one",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      let changes = 0;
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harnessId: "codex",
+        harness: () => fakeHarness([], { waits: true }),
+        providers: NO_PROVIDERS,
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+        onChanged: () => {
+          changes += 1;
+        },
+      });
+      try {
+        const first = await runner.delegate({ task: "Check the gaps." });
+        const second = await runner.delegate({ task: "Compare the roles." });
+        assert.ok(first.ok && second.ok);
+        const working = await workspace(helpersOf(app));
+        assert.deepEqual(
+          working.map(({ task, state }) => [task, state]),
+          [
+            ["Check the gaps.", "working"],
+            ["Compare the roles.", "working"],
+          ],
+        );
+
+        await runner.stopOne(first.taskId);
+        const stopped = await workspace(helpersOf(app));
+        assert.deepEqual(
+          stopped.map(({ state }) => state),
+          ["byPerson", "working"],
+        );
+        assert.equal(changes, 1, "the page hears that it ended");
+        const heard = await runner.status(first.taskId);
+        assert.ok(heard.ok);
+        assert.equal(heard.status, "ended");
+        assert.match(heard.result ?? "", /The person stopped this helper/);
+        // A second press, or one on a helper of another turn, changes nothing.
+        await runner.stopOne(first.taskId);
+        await runner.stopOne(first.taskId + 100);
+        // The turn goes on, so it can still ask for help.
+        assert.equal((await runner.delegate({ task: "Read the skills." })).ok, true);
+      } finally {
+        await runner.stop();
+      }
+      const over = await workspace(helpersOf(app));
+      assert.deepEqual(
+        over.map(({ state }) => state),
+        ["byPerson", "turnEnded", "turnEnded"],
+      );
     },
   ));

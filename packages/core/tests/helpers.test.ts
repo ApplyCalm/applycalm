@@ -12,12 +12,15 @@ import {
   HelperLimitReached,
   HelperNotFound,
   helperRunStatus,
+  helpersOf,
   MAX_HELPERS_PER_RUN,
   NestedHelperRefused,
   readHandoverBrief,
   saveHandoverBrief,
   startHelperRun,
   stopChildRuns,
+  stopHelperRun,
+  workedOn,
 } from "@applycalm/core/helpers";
 import { keepMessage, toldMessages } from "@applycalm/core/messages";
 import { addEntry, type Entry } from "@applycalm/core/profile";
@@ -31,6 +34,7 @@ import {
   runsOf,
   startRun,
 } from "@applycalm/core/runs";
+import { endWorkingRuns } from "@applycalm/core/resume";
 import { storageLayer } from "@applycalm/core/storage";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { chooseCv, proposeCv } from "@applycalm/core/fit";
@@ -244,4 +248,111 @@ void test("a helper run holding an event of a kind this build doesn't know still
     const done = await store(folder, helperRunStatus(parent, child.id));
     assert.equal(done.status, "ended");
     assert.equal(done.result, "Summary looks concise and factual.");
+  }));
+
+const TASK = "Check the gaps.";
+
+void test("an application's helpers keep their task, how they ended, who stopped them and their result", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const other = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const elsewhere = await store(folder, startRun(other, "codex"));
+    const start = async (run: number, task?: string) =>
+      (await store(folder, startHelperRun(run, { harness: "codex", task }))).id;
+    const done = await start(parent, TASK);
+    const failed = await start(parent, "Compare the roles.");
+    const byPerson = await start(parent, "Read the skills.");
+    const withTurn = await start(parent, "Read the education.");
+    const unnamed = await start(parent);
+    await start(elsewhere, "Another application's.");
+    await store(folder, endHelperRun(done, "ended", "No gap."));
+    await store(folder, endHelperRun(failed, "failed"));
+    await store(folder, stopHelperRun(byPerson, "byPerson"));
+    // A second stop, as the turn's end makes, leaves the person's as it was.
+    await store(folder, stopHelperRun(byPerson, "stopped"));
+    const before = await store(folder, helpersOf(application));
+    assert.deepEqual(
+      before.map(({ id, run, task, state, result }) => ({ id, run, task, state, result })),
+      [
+        { id: done, run: parent, task: TASK, state: "finished", result: "No gap." },
+        { id: failed, run: parent, task: "Compare the roles.", state: "failed", result: null },
+        { id: byPerson, run: parent, task: "Read the skills.", state: "byPerson", result: null },
+        { id: withTurn, run: parent, task: "Read the education.", state: "working", result: null },
+        { id: unnamed, run: parent, task: null, state: "working", result: null },
+      ],
+    );
+    assert.equal(before[3]?.endedAt, null);
+    assert.notEqual(before[0]?.endedAt, null);
+
+    await store(folder, stopChildRuns(parent));
+    const later = await store(folder, helpersOf(application));
+    assert.deepEqual(
+      later.map(({ state }) => state),
+      ["finished", "failed", "byPerson", "turnEnded", "turnEnded"],
+    );
+    // The app closed on the other application's helper, and its next start says so.
+    await store(folder, endWorkingRuns);
+    const [closed] = await store(folder, helpersOf(other));
+    assert.equal(closed?.state, "appClosed");
+    assert.equal(closed?.task, "Another application's.");
+  }));
+
+void test("the asking run hears that the person stopped its helper, and no other end reads so", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const input = { harness: "codex", task: TASK };
+    const first = await store(folder, startHelperRun(parent, input));
+    const second = await store(folder, startHelperRun(parent, input));
+    await store(folder, stopHelperRun(first.id, "byPerson"));
+    await store(folder, stopHelperRun(second.id, "stopped"));
+    const heard = await store(folder, helperRunStatus(parent, first.id));
+    assert.deepEqual([heard.status, heard.result, heard.byPerson], ["ended", null, true]);
+    const cut = await store(folder, helperRunStatus(parent, second.id));
+    assert.deepEqual([cut.status, cut.result, cut.byPerson], ["ended", null, false]);
+    const missing = await store(folder, Effect.flip(stopHelperRun(parent, "byPerson")));
+    assert.equal(missing instanceof HelperNotFound, true);
+  }));
+
+void test("who worked on an application names each agent once with its helpers, and nobody where none helped", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const runWith = async (model: string) => {
+      const run = await store(folder, startRun(application, "codex"));
+      const agent = { account: null, accountName: null, model, effort: "high", serviceTier: null };
+      await store(folder, addRunEvent(run, { kind: "agentUsed", ...agent }));
+      return run;
+    };
+    await runWith("gpt-6.2-sol");
+    assert.deepEqual(await store(folder, workedOn(application)), []);
+    await runWith("gpt-6.2-luna");
+    const third = await runWith("gpt-6.2-sol");
+    const helper = await store(folder, startHelperRun(third, { harness: "codex", task: TASK }));
+    const worked = await store(folder, workedOn(application));
+    assert.deepEqual(
+      worked.map(({ agent, helpers }) => [agent.model, helpers.map(({ id }) => id)]),
+      [
+        ["gpt-6.2-sol", [helper.id]],
+        ["gpt-6.2-luna", []],
+      ],
+    );
+  }));
+
+void test("an account renamed between two runs is one agent, under its latest name", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const runAs = async (accountName: string) => {
+      const run = await store(folder, startRun(application, "codex"));
+      const traits = { model: "gpt-6.2-sol", effort: null, serviceTier: null };
+      const account = { account: "made-up-account", accountName };
+      await store(folder, addRunEvent(run, { kind: "agentUsed", ...account, ...traits }));
+      return store(folder, startHelperRun(run, { harness: "codex", task: TASK }));
+    };
+    const [first, second] = [await runAs("Work"), await runAs("Garden work")];
+    const worked = await store(folder, workedOn(application));
+    assert.deepEqual(
+      worked.map(({ agent, helpers }) => [agent.accountName, helpers.map(({ id }) => id)]),
+      [["Garden work", [first.id, second.id]]],
+    );
   }));

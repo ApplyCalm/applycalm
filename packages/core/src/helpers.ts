@@ -11,7 +11,7 @@ import {
 import { everyCv } from "./cvs.ts";
 import { messagesOf } from "./messages.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
-import { isKnownEvent, SavedEventsJson } from "./run-events.ts";
+import { isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
 import { append, confirmedHosts, RunEnded, RunNotFound, runsOf, RunState } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -182,7 +182,20 @@ export const readHandoverBrief = (runId: number) =>
 export interface NewHelperRun {
   readonly harness: string;
   readonly modelLabel?: string | undefined;
+  /** What the helper was asked to do, which the feed shows. */
+  readonly task?: string | undefined;
 }
+
+/**
+ * The first event a helper's run is saved with. It is no event of a feed, so an application's own
+ * runs never hold one, and a build from before it leaves it as saved.
+ */
+const TaskGiven = Schema.Struct({
+  kind: Schema.Literal("helperTask"),
+  task: Schema.String,
+  at: Schema.String,
+});
+const isTask = Schema.is(TaskGiven);
 
 const ParentRow = Schema.Struct({
   id: Schema.Int,
@@ -219,6 +232,9 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
       if ((counted?.count ?? 0) >= MAX_HELPERS_PER_RUN) {
         return yield* new HelperLimitReached({ parentRunId, limit: MAX_HELPERS_PER_RUN });
       }
+      const { task } = input;
+      const given: (typeof TaskGiven.Type)[] =
+        task === undefined ? [] : [{ kind: "helperTask", task, at: started }];
       const insert = SqlSchema.findOne({
         Request: Schema.Void,
         Result: Schema.Struct({ id: Schema.Int }),
@@ -229,7 +245,7 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
             model_label: input.modelLabel ?? null,
             parent_run_id: parentRunId,
             state: "working",
-            events_json: "[]",
+            events_json: JSON.stringify(given),
             started_at: started,
           })} RETURNING id
         `,
@@ -266,6 +282,47 @@ export const endHelperRun = (helperRunId: number, state: "ended" | "failed", res
     yield* sql.withTransaction(finishing);
   });
 
+/** Ends the working helper run `id` at `at`, keeping that it was stopped and by what. */
+const cutShort = (id: number, reason: "stopped" | "byPerson", at: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* append(id, [{ kind: "ended", reason, at }]);
+    yield* sql`
+      UPDATE agent_runs SET ${sql.update({ state: "ended", ended_at: at })}
+      WHERE id = ${id} AND state = 'working'
+    `;
+  });
+
+/** Stops helper run `helperRunId` if it still works, for the person or as its turn ended. */
+export const stopHelperRun = (helperRunId: number, reason: "stopped" | "byPerson") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ended = yield* now;
+    const stopping = Effect.gen(function* () {
+      const [row] = yield* sql<{ state: string }>`
+        SELECT state FROM agent_runs WHERE id = ${helperRunId} AND parent_run_id IS NOT NULL
+      `;
+      if (row === undefined) yield* new HelperNotFound({ helperRunId });
+      else if (row.state === "working") yield* cutShort(helperRunId, reason, ended);
+    });
+    yield* sql.withTransaction(stopping);
+  });
+
+type HelperEvents = (typeof SavedEventsJson)["Type"];
+
+const knownOf = (saved: HelperEvents): RunEvent[] => saved.filter(isKnownEvent);
+
+/** The answer a helper ended with, or null while it has none. */
+const answerOf = (events: readonly RunEvent[]): string | null =>
+  events.flatMap((event) => (event.kind === "agent" ? [event.text] : [])).at(-1) ?? null;
+
+const endedBy = (events: readonly RunEvent[]) => events.findLast(({ kind }) => kind === "ended");
+
+const stoppedByPerson = (events: readonly RunEvent[]): boolean => {
+  const end = endedBy(events);
+  return end?.kind === "ended" && end.reason === "byPerson";
+};
+
 const HelperRow = Schema.Struct({
   id: Schema.Int,
   state: RunState,
@@ -290,15 +347,14 @@ export const helperRunStatus = (parentRunId: number, helperRunId: number) =>
     const found = yield* find();
     if (Option.isNone(found)) return yield* new HelperNotFound({ helperRunId });
     const row = found.value;
-    const said = row.events.filter(isKnownEvent);
-    const result =
-      said.flatMap((event) => (event.kind === "agent" ? [event.text] : [])).at(-1) ?? null;
+    const events = knownOf(row.events);
     return {
       taskId: row.id,
       status: row.state,
       harness: row.harness,
       modelLabel: row.modelLabel,
-      result,
+      result: answerOf(events),
+      byPerson: stoppedByPerson(events),
     };
   });
 
@@ -312,13 +368,98 @@ export const stopChildRuns = (parentRunId: number) =>
         SELECT id FROM agent_runs WHERE parent_run_id = ${parentRunId} AND state = 'working'
       `;
       for (const { id } of rows) {
-        yield* append(id, [{ kind: "ended", reason: "stopped", at: ended }]);
-        yield* sql`
-          UPDATE agent_runs SET ${sql.update({ state: "ended", ended_at: ended })}
-          WHERE id = ${id} AND state = 'working'
-        `;
+        yield* cutShort(id, "stopped", ended);
       }
       return rows.length;
     });
     return yield* sql.withTransaction(stopping);
+  });
+
+/**
+ * How a helper stands: at work, finished, failed, stopped by the person, stopped as the turn that
+ * asked it ended, or cut off as the app closed.
+ */
+export const HelperState = Schema.Literals([
+  "working",
+  "finished",
+  "failed",
+  "byPerson",
+  "turnEnded",
+  "appClosed",
+]);
+export type HelperState = typeof HelperState.Type;
+
+function helperState(state: typeof RunState.Type, events: readonly RunEvent[]): HelperState {
+  const end = endedBy(events);
+  if (state === "working") return "working";
+  if (end !== undefined && "cutOff" in end) return "appClosed";
+  if (stoppedByPerson(events)) return "byPerson";
+  if (end !== undefined) return "turnEnded";
+  return state === "failed" ? "failed" : "finished";
+}
+
+const HelperOfRow = Schema.Struct({
+  id: Schema.Int,
+  run: Schema.Int,
+  state: RunState,
+  startedAt: Schema.String,
+  endedAt: Schema.NullOr(Schema.String),
+  events: SavedEventsJson,
+});
+
+/**
+ * The helpers of `application`, the first first, each with the run that asked it. A helper kept
+ * before its task was saved has a null task.
+ */
+export const helpersOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const findAll = SqlSchema.findAll({
+      Request: Schema.Int,
+      Result: HelperOfRow,
+      execute: (key) => sql`
+        SELECT id, parent_run_id AS run, state, started_at AS startedAt, ended_at AS endedAt,
+          events_json AS events
+        FROM agent_runs WHERE application_id = ${key} AND parent_run_id IS NOT NULL ORDER BY id
+      `,
+    });
+    return (yield* findAll(application)).map(({ events: saved, state, ...helper }) => {
+      const events = knownOf(saved);
+      return {
+        ...helper,
+        task: saved.find(isTask)?.task ?? null,
+        state: helperState(state, events),
+        result: answerOf(events),
+      };
+    });
+  });
+
+type Helper = Effect.Success<ReturnType<typeof helpersOf>>[number];
+type AgentUsed = Extract<RunEvent, { readonly kind: "agentUsed" }>;
+
+/** An agent as its runs name it, with the helpers those runs asked. */
+interface Worker {
+  readonly agent: Omit<AgentUsed, "kind" | "at">;
+  readonly helpers: readonly Helper[];
+}
+
+/**
+ * Each agent that worked on `application`, once and the first first, with the helpers it asked.
+ * Empty where none asked a helper. A run names its agent before it can ask one.
+ */
+export const workedOn = (application: number) =>
+  Effect.gen(function* () {
+    const helpers = yield* helpersOf(application);
+    if (helpers.length === 0) return [];
+    const agents = new Map<string, Worker>();
+    for (const run of yield* runsOf(application)) {
+      const used = run.events.find((event): event is AgentUsed => event.kind === "agentUsed");
+      if (used === undefined) continue;
+      const { kind: _kind, at: _at, ...agent } = used;
+      // A renamed account is still the same agent, and goes by its latest name.
+      const key = JSON.stringify({ ...agent, accountName: null });
+      const asked = helpers.filter((helper) => helper.run === run.id);
+      agents.set(key, { agent, helpers: [...(agents.get(key)?.helpers ?? []), ...asked] });
+    }
+    return [...agents.values()];
   });
