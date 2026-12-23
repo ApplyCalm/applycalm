@@ -1,6 +1,6 @@
 // Stands in for a provider's command line tool: node replay.ts <folder> <tool> <args...>. It answers
 // as the tool does, writes what it was given to files in the folder, and calls no AI.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { steeredAgent, steeredClaude } from "./replay-steer.ts";
@@ -90,6 +90,8 @@ async function grok() {
       ? readFileSync(odd, "utf8")
       : "  * grok-one (default)\n  - grok-two\n";
     process.stdout.write(`${first}\n\nAvailable models:\n${list}`);
+    // As when an update of the tool takes its program away for a moment.
+    if (existsSync(join(folder, "goes-away"))) rmSync(join(folder, tool));
     return;
   }
   if (args[0] === "agent") return grokLevels();
