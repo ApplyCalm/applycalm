@@ -16,12 +16,11 @@ import { useLocale } from "../i18n.ts";
 import { latestMoves } from "../latest.ts";
 import type { FeedItem, RunRow } from "../preview/model.ts";
 import { FOCUS, Icon } from "@applycalm/ui";
-import { callWords } from "./call-words.ts";
+import { rowWords } from "./call-words.ts";
 import { When } from "./When.tsx";
 import { FeedPosition } from "./feed-follow.ts";
 import { KeepPlace } from "./feed-follow.ts";
 import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
-import { stepWords } from "./words.ts";
 import { useRunActions } from "./run-actions.ts";
 
 function SearchLinks({
@@ -166,8 +165,7 @@ function StepMark({ live, failed }: { readonly live: boolean; readonly failed: b
 function Step(props: StepProps) {
   const { row, live } = props;
   const { t } = useTranslation();
-  const words =
-    "did" in row ? callWords(t, row) : { label: stepWords(t, row.step), detail: row.detail };
+  const words = rowWords(t, row);
   // The reason a call was refused is what its row is for, so it stands whole from the start.
   const refused = "did" in row && row.came !== "done";
   // An act whose page then tried to send its form went, so its row has a reason and no mark.

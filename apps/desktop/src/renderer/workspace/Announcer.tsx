@@ -1,0 +1,95 @@
+// Tells a screen reader what happens in the open application, as T3 Code tells of the open thread:
+// a turn that starts, needs the person or ends, and by the person's choice each message and step.
+import type { TFunction } from "i18next";
+import { type RefObject, use, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { ChoicesContext } from "../choices.ts";
+import { useLanguage } from "../i18n.ts";
+import { type FeedItem, type RunRow, wordsIn } from "../preview/model.ts";
+import { rowWords } from "./call-words.ts";
+import { useFeedFocus } from "./feed-focus.ts";
+import { type Heard, newsOf } from "./feed-news.ts";
+import { type Voice, voiceOn } from "./voice.ts";
+
+/**
+ * What each new entry says. One the person made, or that asks nothing of them, says nothing, and
+ * SentForm.tsx says the lines of a form they sent.
+ */
+function useEntryWords() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const calls = (item: FeedItem): string | undefined => {
+    if (item.kind === "site") return t("waiting.site");
+    if (item.kind === "fit") return t("waiting.fit");
+    if (item.kind === "cv") return t("waiting.cvChanges");
+    if (item.kind === "ready") return t("status.ready");
+    if (item.kind === "question") return t("announce.question", { question: item.question });
+    if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
+    if (item.kind === "held") return t("feed.held", { site: item.site });
+    if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
+    if (item.kind === "provider") return t("import.providerTitle");
+    if (item.kind === "pack") return t("pack.heading");
+    if (item.kind === "emailDraft") return t("emailDraft.heading");
+    // The feed says why. A second copy of its words here would be read twice.
+    if (item.kind === "ended" && item.reason === "byPerson") return t("announce.stopped");
+    return item.kind === "ended" || item.kind === "closed" ? t("announce.why") : undefined;
+  };
+  const tells = (item: FeedItem): string | undefined => {
+    if (item.kind === "agent") return wordsIn(item.text, language);
+    if (item.kind !== "download") return undefined;
+    return `${item.kept ? t("feed.downloaded") : t("feed.notDownloaded")} ${item.file}`;
+  };
+  return { calls, tells };
+}
+
+/** One text of several, each ending as a sentence, so a reader pauses between them. */
+const joined = (texts: readonly string[]) =>
+  texts.map((text) => (/[.!?:…؟]$/u.test(text) ? text : `${text}.`)).join(" ");
+
+/** A row of the run as it stands in the feed, with the reason of a call that did not go apart. */
+function rowText(t: TFunction, row: RunRow): string {
+  const { label, detail } = rowWords(t, row);
+  if (detail === undefined) return label;
+  return "did" in row && row.came !== "done" ? joined([label, detail]) : `${label} ${detail}`;
+}
+
+interface AnnouncerProps {
+  readonly feed: readonly FeedItem[];
+  readonly scroller: RefObject<HTMLElement | null>;
+}
+
+export function Announcer({ feed, scroller }: AnnouncerProps) {
+  const { t } = useTranslation();
+  const { announcements } = use(ChoicesContext);
+  const region = useRef<HTMLDivElement>(null);
+  const voice = useRef<Voice>(undefined);
+  const heard = useRef<Heard>(undefined);
+  const { calls, tells } = useEntryWords();
+  useFeedFocus(scroller);
+  useEffect(() => {
+    const speaker = voiceOn((text) => {
+      if (region.current !== null) region.current.textContent = text;
+    });
+    voice.current = speaker;
+    return speaker.stop;
+  }, []);
+  useEffect(() => {
+    const read = newsOf(heard.current, feed);
+    heard.current = read.heard;
+    const { news } = read;
+    if (news === undefined) return;
+    const said = news.entries.flatMap(
+      (item) => calls(item) ?? (announcements === "status" ? undefined : tells(item)) ?? [],
+    );
+    const texts = [
+      ...(news.started ? [t("announce.working")] : []),
+      ...said,
+      ...(news.done ? [t("announce.done")] : []),
+    ];
+    if (texts.length > 0) voice.current?.say(joined(texts));
+    if (announcements === "everything" && news.step !== undefined)
+      voice.current?.step(rowText(t, news.step));
+  });
+  // No role="status": T3 Code found that Orca drops the updates of one.
+  return <div ref={region} data-part="announcer" aria-live="polite" className="sr-only" />;
+}

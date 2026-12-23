@@ -7,7 +7,13 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { screenLanguages } from "../language-names.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
-import { AskRows, MessageRows, ReadingRows, TimeFormatRow } from "./ChoiceRows.tsx";
+import {
+  AnnouncementsRow,
+  AskRows,
+  MessageRows,
+  ReadingRows,
+  TimeFormatRow,
+} from "./ChoiceRows.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 /** Says that the person's last choice was not saved. */
@@ -165,6 +171,9 @@ export function GeneralSettings({ state }: RowProps) {
       <ActivitySection state={state} />
       <SettingsSection title={t("settings.general.messages")}>
         <MessageRows state={state} />
+      </SettingsSection>
+      <SettingsSection title={t("settings.general.screenReader")}>
+        <AnnouncementsRow state={state} />
       </SettingsSection>
       <SettingsSection
         title={t("settings.general.asks")}

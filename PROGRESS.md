@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
 - 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
 - 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.
 - 2026-12-23 Let a row of the Settings list grow with a long name, which the new Keyboard shortcuts row was cut by in longer translations.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell the agent when a pick that opens a second list also made its page send the form.
 - 2026-12-23 Quit in the same page task as Approve CV, and listen before the click on a picture preview, so both tests pass on a slow Mac.
 - 2026-12-23 Draft playbooks for Workday, iCIMS, Taleo and SuccessFactors, written from public guides and checked on made-up copies alone.
-- 2026-12-23 A pick that opens a second list, as Workday's question on how you heard of a job can, now tells the agent what that list offers, on any site.

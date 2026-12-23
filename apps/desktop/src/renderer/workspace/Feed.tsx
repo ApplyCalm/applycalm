@@ -21,6 +21,7 @@ import { count, megabytes } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { type Application, type FeedItem, wordsIn } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
+import { Announcer } from "./Announcer.tsx";
 import { AgentChanged } from "./AgentChanged.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { FitCard, ReadyCard, SiteCard } from "./Cards.tsx";
@@ -335,6 +336,7 @@ export function Feed({ application }: { readonly application: Application }) {
       </section>
       <SentSaid feed={application.feed} />
       <Rail feed={scroller} marks={marks} onGo={goTo} />
+      <Announcer feed={application.feed} scroller={scroller} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
       {atEnd || finding ? null : <ToEnd scroller={scroller} onPress={toEnd} />}
       {finding ? <FindBar feed={scroller} asked={asked} onClose={closeFind} /> : null}

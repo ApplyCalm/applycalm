@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { FeedItem } from "../../../src/renderer/preview/model.ts";
+import { type Heard, newsOf } from "../../../src/renderer/workspace/feed-news.ts";
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 9, minute));
+type Steps = Extract<FeedItem, { kind: "run" }>["steps"];
+const step = (minute: number): Steps[number] => ({ at: at(minute), step: "filledContact" });
+const run = (minute: number, live: boolean, steps: Steps = []): FeedItem => ({
+  kind: "run",
+  at: at(minute),
+  seconds: 5,
+  steps,
+  ...(live ? { live } : {}),
+});
+const words = (minute: number, text: string): FeedItem => ({
+  kind: "agent",
+  at: at(minute),
+  text: { en: text, ar: text },
+});
+const question = (minute: number, sentAt?: Date): FeedItem => ({
+  kind: "question",
+  at: at(minute),
+  question: "When could you start?",
+  draft: "",
+  saved: false,
+  ...(sentAt === undefined ? {} : { sentAt }),
+});
+
+/** The news of each feed after the one before it. */
+function readings(...feeds: readonly (readonly FeedItem[])[]) {
+  let heard: Heard | undefined;
+  return feeds.map((feed) => {
+    const read = newsOf(heard, feed);
+    heard = read.heard;
+    return read.news;
+  });
+}
+const QUIET = { started: false, done: false, entries: [], step: undefined };
+
+void test("opening an application says nothing of what already happened in it", () => {
+  const feed = [run(1, true, [step(1)]), words(2, "Hello")];
+  assert.deepEqual(readings(feed, feed), [undefined, QUIET]);
+});
+
+void test("a call of the detailed view is a step of its own", () => {
+  const typed: Steps[number] = { at: at(2), did: "type", came: "personsField" };
+  const [, , went] = readings([], [run(1, true, [step(1)])], [run(1, true, [step(1), typed])]);
+  assert.deepEqual(went, { ...QUIET, step: typed });
+});
+
+void test("a run is news when it begins and when it ends, and each step once", () => {
+  const first = step(1);
+  const second = step(2);
+  const [, began, went, , ended] = readings(
+    [],
+    [run(1, true, [first])],
+    [run(1, true, [first, second])],
+    [run(1, true, [first, second])],
+    [run(1, false, [first, second])],
+  );
+  assert.equal(began?.started, true);
+  assert.equal(began?.step, first);
+  assert.deepEqual(went, { ...QUIET, step: second });
+  assert.deepEqual(ended, { ...QUIET, done: true });
+});
+
+void test("a run that worked without a file of the person's is still said to be done", () => {
+  const missing: FeedItem = { kind: "missingFile", at: at(1), file: "letter.pdf" };
+  const [, began, ended] = readings([], [run(1, true), missing], [run(1, false), missing]);
+  assert.deepEqual(began?.entries, [run(1, true), missing]);
+  assert.deepEqual(ended, { ...QUIET, done: true });
+});
+
+void test("a form the person sent while a run worked does not hide the run's end", () => {
+  const sent: readonly FeedItem[] = [
+    { kind: "maybeSent", at: at(2), site: "jobs.example" },
+    { kind: "applied", at: at(3), site: "jobs.example" },
+  ];
+  const [, , ended] = readings([], [run(1, true), ...sent], [run(1, false), ...sent]);
+  assert.deepEqual(ended, { ...QUIET, done: true });
+});
+
+void test("a run that ends on a question says the question alone", () => {
+  const asked = question(2);
+  const [, , ended] = readings([], [run(1, true)], [run(1, false), asked]);
+  assert.deepEqual(ended, { ...QUIET, entries: [asked] });
+  // The same question answered is no news, and the run after it ends as any other.
+  const answered = question(2, at(3));
+  const [, again, done] = readings(
+    [run(1, false), asked],
+    [run(1, false), answered, run(4, true)],
+    [run(1, false), answered, run(4, false), words(5, "Filled.")],
+  );
+  assert.equal(again?.started, true);
+  assert.equal(done?.done, true);
+  assert.equal(done?.entries.length, 1);
+});
+
+void test("a run whose end a failed refresh hides is not said to be done", () => {
+  const lost: FeedItem = { kind: "run", at: at(1), seconds: null, steps: [] };
+  assert.deepEqual(readings([run(1, true)], [lost])[1], QUIET);
+});

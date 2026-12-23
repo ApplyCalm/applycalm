@@ -1,0 +1,76 @@
+// What is new in an application's feed since a screen reader last heard of it, as T3 Code derives
+// what it announces of an open thread (threadActivityAnnouncement.ts, turnDetailAnnouncement.ts).
+import type { FeedItem, RunRow } from "../preview/model.ts";
+import { keysOf } from "./feed-parts.ts";
+
+/** What the last reading of the feed held. */
+export interface Heard {
+  readonly keys: ReadonlySet<string>;
+  /** The run at work, by its key. */
+  readonly run: string | undefined;
+  readonly steps: number;
+}
+
+export interface News {
+  /** A run began. */
+  readonly started: boolean;
+  /** The run at work ended, and nothing after it waits on the person or says why. */
+  readonly done: boolean;
+  readonly entries: readonly FeedItem[];
+  /** The step the run is at now, when it is a new one. */
+  readonly step: RunRow | undefined;
+}
+
+// These say nothing of how the run ended. A form the person sent is their own doing.
+const BESIDE: readonly FeedItem["kind"][] = [
+  "run",
+  "agent",
+  "person",
+  "download",
+  "missingFile",
+  "applied",
+  "maybeSent",
+  "hidden",
+  "tookOver",
+];
+
+/** An entry that says on its own how the run ended, or what the person does next. */
+function speaks(item: FeedItem): boolean {
+  if (item.kind === "site") return item.answer === undefined;
+  if (item.kind === "fit") return !item.chosen && item.skipped === undefined;
+  if (item.kind === "cv") return item.approvedAt === undefined;
+  if (item.kind === "question") return item.sentAt === undefined;
+  return !BESIDE.includes(item.kind);
+}
+
+// After a failed refresh a run has no end and no length, so it is not known to have ended.
+const works = (item: FeedItem): boolean =>
+  item.kind === "run" && (item.live === true || item.seconds === null);
+
+/**
+ * The news of `feed` since `heard`, and what to remember of it. The first reading is a silent
+ * start, so opening an application never replays what already happened in it.
+ */
+export function newsOf(
+  heard: Heard | undefined,
+  feed: readonly FeedItem[],
+): { readonly heard: Heard; readonly news: News | undefined } {
+  const keys = keysOf(feed);
+  const at = feed.findLastIndex(works);
+  const run = at < 0 ? undefined : keys[at];
+  const item = feed[at];
+  const steps = item?.kind === "run" ? item.steps : [];
+  const now = { keys: new Set([...(heard?.keys ?? []), ...keys]), run, steps: steps.length };
+  if (heard === undefined) return { heard: now, news: undefined };
+  const before = run === heard.run ? heard.steps : 0;
+  const lastRun = feed.findLastIndex((entry) => entry.kind === "run");
+  return {
+    heard: now,
+    news: {
+      started: run !== undefined && run !== heard.run,
+      done: run === undefined && heard.run !== undefined && !feed.slice(lastRun).some(speaks),
+      entries: feed.filter((_, index) => !heard.keys.has(keys[index] ?? "")),
+      step: steps.length > before ? steps.at(-1) : undefined,
+    },
+  };
+}

@@ -110,6 +110,24 @@ export function MessageRows({ state }: RowsProps) {
   );
 }
 
+/** What a screen reader hears of the open application by itself. */
+export function AnnouncementsRow({ state }: RowsProps) {
+  const { t } = useTranslation();
+  return (
+    <ChoiceRow<Choices["announcements"]>
+      label={t("settings.announcements.label")}
+      description={t("settings.announcements.description")}
+      value={choicesOf(state.settings).announcements}
+      choices={[
+        { value: "status", label: t("settings.announcements.status") },
+        { value: "messages", label: t("settings.announcements.messages") },
+        { value: "everything", label: t("settings.announcements.everything") },
+      ]}
+      onChange={(announcements) => state.choose({ announcements })}
+    />
+  );
+}
+
 /** What asks first. A question that guards a person's details or profile is not among them. */
 export function AskRows({ state }: RowsProps) {
   const { t } = useTranslation();
