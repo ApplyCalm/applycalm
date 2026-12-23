@@ -24,12 +24,27 @@ export const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
       .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   });
 
+/**
+ * When a message of `application` is sent. One sent in the moment of a clear counts as sent just
+ * after it: the times alone tell a search which words are cleared (message-reads.ts).
+ */
+const sentNow = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = yield* Clock.currentTimeMillis;
+    const at = new Date(now).toISOString();
+    const cleared = yield* sql`
+      SELECT 1 FROM message_clears WHERE application_id = ${application} AND cleared_at = ${at}
+    `;
+    return cleared.length === 0 ? at : new Date(now + 1).toISOString();
+  });
+
 /** Keeps the message the person sent about `application`, with when they sent it, and gives its id. */
 export const keepMessage = (application: number, text: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
-    const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const at = yield* sentNow(application);
     const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert({ application_id: application, text, sent_at: at })}
       RETURNING id

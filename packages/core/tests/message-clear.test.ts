@@ -418,3 +418,13 @@ void test("words cleared as their search was starting are cleared as it reads th
     assert.equal(await inStore(folder, takeSearchWords(application, next)), AGAIN);
     assert.deepEqual(await later(folder, application), []);
   }));
+
+void test("a search reads what the person sends in the same moment they cleared the words", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords(LEAD));
+    assert.equal(await atTime(folder, NOW, clearWords(application)), true);
+    await atTime(folder, NOW, keepMessage(application, SHORT));
+    await atTime(folder, NOW, keepMessage(application, LEAD));
+    assert.equal(await inStore(folder, searchWords(application)), SHORT);
+    assert.equal(await inStore(folder, dueTurn(application)), "search");
+  }));
