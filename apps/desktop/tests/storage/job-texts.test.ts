@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { shownMessages, toldAfterSite } from "@applycalm/core/attachments";
+import { startRun } from "@applycalm/core/runs";
 import { keptPictures } from "../../src/main/job-pictures.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
@@ -30,6 +31,7 @@ void test("a pasted text is kept and told as text, whatever file it looks like",
   assert.deepEqual(await send(text), { kept: true });
   const [message] = await workspace(shownMessages(application));
   assert.deepEqual(message?.documents, [{ id: 1, name: NAME, size: 9000 }]);
+  await workspace(startRun(application, "codex"));
   const told = await workspace(toldAfterSite(folder, application));
   assert.deepEqual(told.documents, [{ name: NAME, text }]);
 });
