@@ -2,7 +2,7 @@
 // process starts nothing when Settings names another by then (PROGRESS, Next 361).
 import { Schema } from "effect";
 import { SentLinkSchema } from "./job.ts";
-import { SearchIdSchema } from "./searches.ts";
+import { type SavedSearch, SearchIdSchema } from "./searches.ts";
 import { CliProviderSchema, cliOf, type Settings } from "./settings.ts";
 
 export const ShownAgentSchema = Schema.Struct({
@@ -20,8 +20,21 @@ export const StartJobSchema = Schema.Struct({
 });
 export type StartJob = typeof StartJobSchema.Type;
 
-/** The AI Settings gives a new application, as the new-application page names it. */
-export function shownAgentOf({ piModel, openCode, cliModel }: Settings): ShownAgent {
+/** What names the AI of a new application, in Settings or in a job search's own agent. */
+export type StartsWith = Pick<Settings, "piModel" | "openCode" | "cliModel">;
+
+/** The AI a new application starts with in `search`, which can have its own, or in none. */
+export function startsWith(settings: Settings, search: SavedSearch | undefined): StartsWith {
+  if (search?.ownAgent !== true) return settings;
+  const { pi, openCode, cli, model } = search.agent;
+  if (model === null) return {};
+  if (pi) return { piModel: model };
+  if (openCode) return { openCode: { source: "direct", model } };
+  return cli ? { cliModel: model } : {};
+}
+
+/** The AI a new application starts with, as the new-application page names it. */
+export function shownAgentOf({ piModel, openCode, cliModel }: StartsWith): ShownAgent {
   const cli = cliOf(cliModel);
   if (piModel !== undefined) return { provider: "pi", model: piModel };
   if (openCode !== undefined) return { provider: "opencode", model: openCode.model };

@@ -225,13 +225,17 @@ function useNewSearch(open: () => void) {
 }
 
 /** What Working on lists, and the rows' and the folders' menus, dialogs and notices. */
-function useWorkingList(openId: string | undefined, active: string | undefined) {
+function useWorkingList(
+  openId: string | undefined,
+  active: string | undefined,
+  settings: SettingsState["settings"],
+) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { base } = useFrameData();
   const commands = useCommands();
   const jobs = useJobActions();
-  const searches = useSearchActions();
+  const searches = useSearchActions(settings);
   const rows = useRows(active);
   const workingOn = {
     title: t("frame.workingOn"),
@@ -282,7 +286,11 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
-  const { workingOn, commands, jobs, searches, notices, dialog } = useWorkingList(openId, active);
+  const { workingOn, commands, jobs, searches, notices, dialog } = useWorkingList(
+    openId,
+    active,
+    state.settings,
+  );
   const pages = destinations(t, base);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();

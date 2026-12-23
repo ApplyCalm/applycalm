@@ -163,6 +163,8 @@ interface AgentPickerProps extends ModelProps {
   readonly readCatalog: (account: string | null) => Promise<CodexView>;
   /** Takes the part of the agent the person changed. */
   readonly onPick: PickPart;
+  /** What a pick applies to, or nothing for the next turn of an application. */
+  readonly applies?: string;
 }
 
 interface ButtonProps {
@@ -215,7 +217,7 @@ function PickerButton(props: ButtonProps) {
   );
 }
 
-type ChoicesProps = Parameters<typeof AgentList>[0];
+type ChoicesProps = Parameters<typeof AgentList>[0] & { readonly applies: string | undefined };
 
 interface PopupProps {
   readonly choices: Omit<ChoicesProps, "searchRef">;
@@ -225,12 +227,29 @@ interface PopupProps {
 }
 
 /**
+ * The browser's view covers what lies under it, so the picker is as wide as the message box and
+ * stands over it: with no room it scrolls, and never flips or moves beside it.
+ */
+const OVER_BOX = {
+  side: "top",
+  gap: "mb-1",
+  collisionAvoidance: { align: "shift", fallbackAxisSide: "none" },
+} as const;
+/** In a dialog the picker opens downwards, and covers its own field where its list needs the room. */
+const IN_DIALOG = {
+  side: "bottom",
+  gap: "mt-1",
+  collisionAvoidance: { side: "shift", align: "shift", fallbackAxisSide: "none" },
+} as const;
+
+/**
  * The open picker, over the message box. The page waits inert behind it, as behind a dialog
  * (Question 82), and the search box has the keys when it opens.
  */
 function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
+  const place = choices.applies === undefined ? OVER_BOX : IN_DIALOG;
   const { hold, release } = useInertBehind();
   // One ref for the popup's life, so the page behind does not turn live and inert at each render.
   const attach = useCallback(
@@ -246,14 +265,12 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
   );
   return (
     <Popover.Portal container={document.body}>
-      {/* The browser's view covers what lies under it, so the picker is as wide as the message
-          box and stands over it: with no room it scrolls, and never flips or moves beside it. */}
       <Popover.Positioner
-        anchor={() => trigger.current?.closest("form") ?? trigger.current}
-        side="top"
+        anchor={() => trigger.current?.closest("form, [data-part=agent-field]") ?? trigger.current}
         align="end"
-        collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
-        className="z-30"
+        side={place.side}
+        collisionAvoidance={place.collisionAvoidance}
+        className="z-60"
       >
         <Popover.Popup
           ref={attach}
@@ -269,7 +286,7 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
           style={
             height === null ? undefined : { minHeight: `min(${height}px, var(--available-height))` }
           }
-          className="@container mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none"
+          className={`@container ${place.gap} flex max-h-(--available-height) w-(--anchor-width) flex-col overflow-hidden rounded-card border border-line bg-raised text-ink shadow-menu outline-none`}
         >
           <AgentChoices {...choices} searchRef={searchRef} />
         </Popover.Popup>
@@ -325,6 +342,7 @@ export function AgentPicker(props: AgentPickerProps) {
           agent,
           browser,
           onPick,
+          applies: props.applies,
           search,
           onModelPicked: levels.picked,
           onClose: () => onOpenChange(false),

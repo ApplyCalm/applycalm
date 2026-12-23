@@ -5,8 +5,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { listApplications } from "@applycalm/core/applications";
 import { messagesOf } from "@applycalm/core/messages";
+import { changeSearchAgent } from "@applycalm/core/search-agents";
 import { addSearch } from "@applycalm/core/searches";
 import { listThreadStates } from "@applycalm/core/threads";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -130,35 +132,50 @@ void test("from the message box a link starts its run as before, and a file's ad
 const CODEX: Settings = { language: "en", appearance: "light" };
 const PI: Settings = { ...CODEX, piModel: "openai/sample" };
 
-void test("a job sent to an AI Settings no longer names starts nothing, and says so", async () => {
-  const sent: string[] = [];
-  const searches: (number | null)[] = [];
-  const send = async (text: string, search: number | null) => {
-    sent.push(text);
-    searches.push(search);
-    return { kind: "started" as const, application: 4 };
-  };
-  const job = {
-    sent: LINKS[0] ?? "",
-    to: { provider: "codex", model: null },
-    search: null,
-  } as const;
-  assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, job), {
-    kind: "agentChanged",
-  });
-  const other = { ...job, to: { provider: "pi", model: "openai/other" } } as const;
-  assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, other), {
-    kind: "agentChanged",
-  });
-  assert.deepEqual(sent, []);
-  assert.deepEqual(await startShown({ settings: () => CODEX, runs: { send } }, job), {
-    kind: "started",
-    application: "4",
-  });
-  await startShown({ settings: () => CODEX, runs: { send } }, { ...job, search: "7" });
-  assert.deepEqual(sent, [job.sent, job.sent]);
-  assert.deepEqual(searches, [null, 7]);
-});
+void test("a job sent to an AI Settings no longer names starts nothing, and says so", () =>
+  inWorkspace(async (workspace, folder) => {
+    const sent: string[] = [];
+    const searches: (number | null)[] = [];
+    const send = async (text: string, search: number | null) => {
+      sent.push(text);
+      searches.push(search);
+      return { kind: "started" as const, application: 4 };
+    };
+    const starts = (settings: Settings) => ({
+      workspace,
+      agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
+      runs: { send },
+    });
+    const job = {
+      sent: LINKS[0] ?? "",
+      to: { provider: "codex", model: null },
+      search: null,
+    } as const;
+    assert.deepEqual(await startShown(starts(PI), job), {
+      kind: "agentChanged",
+    });
+    const other = { ...job, to: { provider: "pi", model: "openai/other" } } as const;
+    assert.deepEqual(await startShown(starts(PI), other), {
+      kind: "agentChanged",
+    });
+    assert.deepEqual(sent, []);
+    assert.deepEqual(await startShown(starts(CODEX), job), {
+      kind: "started",
+      application: "4",
+    });
+    await startShown(starts(CODEX), { ...job, search: "7" });
+    assert.deepEqual(sent, [job.sent, job.sent]);
+    assert.deepEqual(searches, [null, 7]);
+    // A job search's own agent stands in place of Settings', on the page and at the start.
+    const search = await workspace(addSearch("Backend roles, remote"));
+    const own = { account: null, model: null, effort: "high", serviceTier: null };
+    await workspace(changeSearchAgent(search, {}, () => ({ ...own, piModel: "openai/own" })));
+    const inside = { ...job, search: String(search) };
+    assert.deepEqual(await startShown(starts(CODEX), inside), { kind: "agentChanged" });
+    const shown = { ...inside, to: { provider: "pi", model: "openai/own" } } as const;
+    assert.equal((await startShown(starts(CODEX), shown)).kind, "started");
+    assert.deepEqual(searches, [null, 7, search]);
+  }));
 
 void test("a default picked after the person sent a job does not take its first turn", () =>
   inWorkspace(async (workspace, folder) => {

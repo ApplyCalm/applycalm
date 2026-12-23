@@ -1,12 +1,19 @@
 // Job searches: named groups that hold applications, as T3 Code's projects hold threads
 // (T3_FEATURES §1).
 import { Schema } from "effect";
-import { ApplicationIdSchema } from "./job.ts";
+import { agentParts, AgentSchema, ApplicationIdSchema } from "./job.ts";
 
 export const SEARCH_NAME_MAX = 80;
 export const SearchIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
-const SavedSearchSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+const SavedSearchSchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  /** The agent its new applications start with. */
+  agent: AgentSchema,
+  /** Whether the person picked that agent for it. Without a pick it is Settings' agent. */
+  ownAgent: Schema.Boolean,
+});
 export type SavedSearch = typeof SavedSearchSchema.Type;
 /** Every search, in the person's order. */
 export const parseSavedSearches = Schema.decodeUnknownSync(Schema.Array(SavedSearchSchema));
@@ -20,6 +27,10 @@ export const SearchNameSchema = Schema.Trim.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(SEARCH_NAME_MAX),
 );
+
+/** The part of the agent the person picked for a search's new applications. */
+export const SearchAgentPickSchema = Schema.Struct({ search: SearchIdSchema, ...agentParts });
+export type SearchAgentPick = typeof SearchAgentPickSchema.Type;
 
 export const RenameSearchSchema = Schema.Struct({ search: SearchIdSchema, name: SearchNameSchema });
 export type RenameSearch = typeof RenameSearchSchema.Type;

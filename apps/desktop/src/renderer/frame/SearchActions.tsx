@@ -1,10 +1,19 @@
 // What the person can do with a job search, from its folder's menu in the sidebar, as T3 Code's
 // project menu (T3_FEATURES §1), and the dialogs that make, rename and remove one.
 import { Button, ConfirmDialog, Dialog, TextField } from "@applycalm/ui";
-import { ArrowDown, ArrowUp, BriefcaseBusiness, PenLine, SquarePen, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Bot,
+  BriefcaseBusiness,
+  PenLine,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
 import { type SubmitEvent, use, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SEARCH_NAME_MAX, type SavedSearch } from "../../shared/searches.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { newInSearch, searchHref } from "../applications/search-route.ts";
 import { isolated } from "../format.ts";
 import type { Command } from "./Commands.tsx";
@@ -12,6 +21,7 @@ import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import { returnToRow } from "./JobActions.tsx";
 import { SaveNotice } from "./SaveNotice.tsx";
+import { SearchAgentDialog } from "./SearchAgentDialog.tsx";
 import { movedBefore } from "./search-groups.ts";
 
 /** What tells a job search's menu from an application's, whose id is its number alone. */
@@ -22,7 +32,9 @@ interface Named {
   readonly search: SavedSearch;
   readonly anchor: HTMLElement;
 }
-type Asked = { readonly kind: "create" } | ({ readonly kind: "rename" | "remove" } & Named);
+type Asked =
+  | { readonly kind: "create" }
+  | ({ readonly kind: "rename" | "remove" | "agent" } & Named);
 
 /** Waits for a change of the job search `name`, and names it in the notice when it fails. */
 export function useSaveSearch() {
@@ -138,8 +150,27 @@ function RemoveDialog({
   );
 }
 
+interface AskedDialogProps {
+  readonly asked: Asked;
+  readonly settings: Settings;
+  readonly onClose: (event?: Event) => void;
+}
+
+function AskedDialog({ asked, settings, onClose }: AskedDialogProps) {
+  const { searches } = useFrameData();
+  if (asked.kind === "create")
+    return <NameDialog search={undefined} anchor={undefined} onClose={onClose} />;
+  const { search, anchor } = asked;
+  if (asked.kind === "remove") return <RemoveDialog asked={asked} onClose={onClose} />;
+  if (asked.kind === "rename")
+    return <NameDialog search={search} anchor={anchor} onClose={onClose} />;
+  // A pick shows once it is kept, so the dialog follows the list and not the row it opened from.
+  const now = searches?.find(({ id }) => id === search.id) ?? search;
+  return <SearchAgentDialog search={now} settings={settings} anchor={anchor} onClose={onClose} />;
+}
+
 /** The question a job search's menu or the new-search button opened, and the notice of a failure. */
-export function useSearchActions() {
+export function useSearchActions(settings: Settings) {
   const { t } = useTranslation();
   const { searchFailure } = useFrameData();
   const [asked, ask] = useState<Asked>();
@@ -156,15 +187,7 @@ export function useSearchActions() {
     ask(undefined);
   };
   const dialog =
-    asked === undefined ? null : asked.kind === "remove" ? (
-      <RemoveDialog asked={asked} onClose={close} />
-    ) : (
-      <NameDialog
-        search={asked.kind === "rename" ? asked.search : undefined}
-        anchor={asked.kind === "rename" ? asked.anchor : undefined}
-        onClose={close}
-      />
-    );
+    asked === undefined ? null : <AskedDialog asked={asked} settings={settings} onClose={close} />;
   const notice =
     searchFailure?.name === undefined ? null : (
       <SaveNotice onDismiss={() => searchFailure.setName(undefined)}>
@@ -213,6 +236,11 @@ export function useSearchGroup(
         label: t("searches.rename"),
         icon: PenLine,
         run: () => ask({ kind: "rename", search, anchor }),
+      },
+      {
+        label: t("searches.agent"),
+        icon: Bot,
+        run: () => ask({ kind: "agent", search, anchor }),
       },
       ...step("up"),
       ...step("down"),

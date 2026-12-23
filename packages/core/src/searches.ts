@@ -24,7 +24,7 @@ export const listSearches = Effect.gen(function* () {
   return yield* list();
 });
 
-const ensureSearch = (id: number) =>
+export const ensureSearch = (id: number) =>
   Effect.gen(function* () {
     if (!(yield* listSearches).some((search) => search.id === id))
       yield* new SearchNotFound({ id });
@@ -69,14 +69,25 @@ export const moveSearch = (id: number, before: number | null) =>
     yield* sql.withTransaction(moving);
   });
 
-/** Runs `adding`, which makes an application, and puts what it made in the search, or neither. */
+/**
+ * Runs `adding`, which makes an application, and puts what it made in the search, or neither. The
+ * application starts with a copy of the search's own agent, if the search has one.
+ */
 export const addedTo = <E, R>(searchId: number | null, adding: Effect.Effect<number, E, R>) =>
   Effect.gen(function* () {
     if (searchId === null) return yield* adding;
     const sql = yield* SqlClient.SqlClient;
-    return yield* sql.withTransaction(
-      Effect.tap(adding, (application) => putInSearch(application, searchId)),
-    );
+    const added = Effect.gen(function* () {
+      const application = yield* adding;
+      yield* putInSearch(application, searchId);
+      yield* sql`
+        INSERT INTO agent_choices (application_id, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model)
+        SELECT ${application}, account_id, model, effort, service_tier, opencode_model, pi_model, cli_model
+        FROM search_agents WHERE search_id = ${searchId}
+      `;
+      return application;
+    });
+    return yield* sql.withTransaction(added);
   });
 
 /** Removes a search. Its applications stay, in no search. */
@@ -86,6 +97,7 @@ export const removeSearch = (id: number) =>
     const removing = Effect.gen(function* () {
       yield* ensureSearch(id);
       yield* sql`UPDATE thread_state SET search_id = NULL WHERE search_id = ${id}`;
+      yield* sql`DELETE FROM search_agents WHERE search_id = ${id}`;
       yield* sql`DELETE FROM saved_searches WHERE id = ${id}`;
     });
     yield* sql.withTransaction(removing);

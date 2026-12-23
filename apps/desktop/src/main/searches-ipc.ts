@@ -1,6 +1,7 @@
 // IPC handlers for job searches, the named groups that hold applications (rule 26; T3_FEATURES §1).
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
+import { followSettings, searchAgents } from "@applycalm/core/search-agents";
 import {
   addSearch,
   listSearches,
@@ -14,20 +15,33 @@ import {
   MoveSearchSchema,
   PutInSearchSchema,
   RenameSearchSchema,
+  SearchAgentPickSchema,
   SearchIdSchema,
   SearchNameSchema,
   searchNumber,
 } from "../shared/searches.ts";
 import { handle } from "./ipc.ts";
-import type { Workspace } from "./workspace.ts";
+import { pickSearchAgent } from "./job-agent.ts";
+import type { JobServices } from "./job-ipc.ts";
+import { shownAgent } from "./run-agent.ts";
 
-export function serveSearches(window: BrowserWindow, workspace: Workspace): void {
+/** Every job search as the page shows it, with the agent its new applications start with. */
+async function shownSearches({ workspace, agentOf }: JobServices) {
+  const own = await workspace(searchAgents);
+  return (await workspace(listSearches)).map(({ id, name }) => ({
+    id: String(id),
+    name,
+    agent: shownAgent(agentOf(own.get(id))),
+    ownAgent: own.has(id),
+  }));
+}
+
+export function serveSearches(window: BrowserWindow, services: JobServices): void {
+  const { workspace } = services;
   const send = (channel: string, value?: string) => {
     if (!window.isDestroyed()) window.webContents.send(channel, value);
   };
-  handle(window, CHANNELS.listSearches, Schema.Undefined, async () =>
-    (await workspace(listSearches)).map(({ id, name }) => ({ id: String(id), name })),
-  );
+  handle(window, CHANNELS.listSearches, Schema.Undefined, () => shownSearches(services));
   handle(window, CHANNELS.addSearch, SearchNameSchema, async (name) => {
     const id = await workspace(addSearch(name));
     send(CHANNELS.searchesChanged);
@@ -48,5 +62,14 @@ export function serveSearches(window: BrowserWindow, workspace: Workspace): void
   handle(window, CHANNELS.putInSearch, PutInSearchSchema, async ({ application, search }) => {
     await workspace(putInSearch(Number(application), searchNumber(search)));
     send(CHANNELS.jobChanged, application);
+  });
+  handle(window, CHANNELS.pickSearchAgent, SearchAgentPickSchema, async (pick) => {
+    const accepted = await pickSearchAgent(services, pick);
+    send(CHANNELS.searchesChanged);
+    return accepted;
+  });
+  handle(window, CHANNELS.dropSearchAgent, SearchIdSchema, async (search) => {
+    await workspace(followSettings(Number(search)));
+    send(CHANNELS.searchesChanged);
   });
 }

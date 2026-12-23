@@ -23,29 +23,36 @@ export const AgentChoice = Schema.Struct({
 });
 export type AgentChoice = typeof AgentChoice.Type;
 
+/** A pick as its row holds it. */
+export const StoredChoice = Schema.Struct({
+  ...codexFields,
+  piModel: Schema.NullOr(Schema.String),
+  openCodeModel: Schema.NullOr(Schema.String),
+  cliModel: Schema.NullOr(Schema.String),
+});
+
+/** The pick a row holds, with the model of its one provider. */
+export function choiceOfRow(row: typeof StoredChoice.Type): AgentChoice {
+  const { piModel, openCodeModel, cliModel, ...rest } = row;
+  if (cliModel !== null) return { ...rest, cliModel };
+  if (piModel !== null) return { ...rest, piModel };
+  return openCodeModel === null ? rest : { ...rest, openCodeModel };
+}
+
 /** The pick for application `application`, or undefined while it follows Settings. */
 export const agentChoiceOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
       Request: Schema.Int,
-      Result: Schema.Struct({
-        ...codexFields,
-        piModel: Schema.NullOr(Schema.String),
-        openCodeModel: Schema.NullOr(Schema.String),
-        cliModel: Schema.NullOr(Schema.String),
-      }),
+      Result: StoredChoice,
       execute: (key) => sql`
         SELECT account_id AS account, model, effort, service_tier AS serviceTier, opencode_model AS openCodeModel, pi_model AS piModel, cli_model AS cliModel
         FROM agent_choices WHERE application_id = ${key}
       `,
     });
     const row = Option.getOrUndefined(yield* find(application));
-    if (!row) return undefined;
-    const { piModel, openCodeModel, cliModel, ...rest } = row;
-    if (cliModel !== null) return { ...rest, cliModel };
-    if (piModel !== null) return { ...rest, piModel };
-    return openCodeModel === null ? rest : { ...rest, openCodeModel };
+    return row && choiceOfRow(row);
   });
 
 /** Keeps `choice` for application `application`, in place of any pick before it. */

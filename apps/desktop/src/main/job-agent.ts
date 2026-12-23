@@ -1,5 +1,7 @@
-import { type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
+import { type AgentChange, type AgentChoice, changeAgent } from "@applycalm/core/agent-choices";
+import { changeSearchAgent } from "@applycalm/core/search-agents";
 import type { AgentPick } from "../shared/job.ts";
+import type { SearchAgentPick } from "../shared/searches.ts";
 import { cliOf } from "../shared/settings.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { harnessOf } from "./run-agent.ts";
@@ -8,7 +10,19 @@ const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, servi
 
 class StalePick extends Error {}
 
-function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice | undefined) {
+/** What a pick reads and keeps. */
+export type PickServices = Pick<
+  JobServices,
+  "workspace" | "settings" | "agentOf" | "piLevels" | "cliListed" | "directModels"
+>;
+type Picked = Omit<AgentPick, "application">;
+/** Keeps `change` on top of the pick `base` reads, for an application or a job search. */
+type Keep = (
+  change: AgentChange,
+  base: (stored: AgentChoice | undefined) => AgentChoice,
+) => Promise<void>;
+
+function piSelection(services: PickServices, pick: Picked, stored: AgentChoice | undefined) {
   const { model, effort } = pick;
   const current = services.agentOf(stored);
   const settings = services.settings();
@@ -41,26 +55,35 @@ function piSelection(services: JobServices, pick: AgentPick, stored: AgentChoice
  * so a pick made before the page showed the one before it keeps both. The page names an account
  * Settings lists, or none.
  */
-export async function pickAgent(services: JobServices, pick: AgentPick) {
-  let accepted = true;
-  try {
-    await savePick(services, pick);
-  } catch (error) {
-    // The picker can still show the previous model's controls while the job refreshes.
-    if (!(error instanceof StalePick)) throw error;
-    accepted = false;
-  }
-  services.changed(Number(pick.application));
+export async function pickAgent(services: JobServices, { application, ...change }: AgentPick) {
+  const id = Number(application);
+  const accepted = await takesPick(services, change, (next, base) =>
+    services.workspace(changeAgent(id, next, base)),
+  );
+  services.changed(id);
   return accepted;
 }
 
-async function savePick(services: JobServices, { application, ...change }: AgentPick) {
+/** Keeps the part of the agent the person picked for a job search's new applications. */
+export const pickSearchAgent = (services: PickServices, { search, ...change }: SearchAgentPick) =>
+  takesPick(services, change, (next, base) =>
+    services.workspace(changeSearchAgent(Number(search), next, base)),
+  );
+
+async function takesPick(services: PickServices, change: Picked, keep: Keep): Promise<boolean> {
+  try {
+    await savePick(services, change, keep);
+    return true;
+  } catch (error) {
+    // The picker can still show the previous model's controls while the page refreshes.
+    if (!(error instanceof StalePick)) throw error;
+    return false;
+  }
+}
+
+async function savePick(services: PickServices, change: Picked, keep: Keep) {
   if (change.pi) {
-    await services.workspace(
-      changeAgent(Number(application), {}, (stored) =>
-        piSelection(services, { application, ...change }, stored),
-      ),
-    );
+    await keep({}, (stored) => piSelection(services, change, stored));
     return;
   }
   if (change.cli) {
@@ -71,30 +94,26 @@ async function savePick(services: JobServices, { application, ...change }: Agent
       [account, effort, serviceTier].some((part) => part !== undefined)
     )
       throw new Error("Invalid provider choice.");
-    await services.workspace(
-      changeAgent(Number(application), {}, (stored) => {
-        const known = [services.settings().cliModel, services.agentOf(stored).cliModel];
-        if (!known.includes(model) && !services.cliListed(model))
-          throw new Error("Unknown provider model.");
-        return { ...OWN_CODEX, cliModel: model };
-      }),
-    );
+    await keep({}, (stored) => {
+      const known = [services.settings().cliModel, services.agentOf(stored).cliModel];
+      if (!known.includes(model) && !services.cliListed(model))
+        throw new Error("Unknown provider model.");
+      return { ...OWN_CODEX, cliModel: model };
+    });
     return;
   }
   if (change.openCode) {
     const { model, account, effort, serviceTier } = change;
     if (!model || account !== undefined || effort !== undefined || serviceTier !== undefined)
       throw new Error("Invalid OpenCode choice.");
-    await services.workspace(
-      changeAgent(Number(application), {}, (stored) => {
-        const { openCode: configured, directInPicker } = services.settings();
-        const current = services.agentOf(stored).openCode;
-        const listed = services.directModels.ids?.has(model);
-        if (!(directInPicker || configured || current) || !listed)
-          throw new Error("Unknown OpenCode direct model.");
-        return { ...OWN_CODEX, openCodeModel: model };
-      }),
-    );
+    await keep({}, (stored) => {
+      const { openCode: configured, directInPicker } = services.settings();
+      const current = services.agentOf(stored).openCode;
+      const listed = services.directModels.ids?.has(model);
+      if (!(directInPicker || configured || current) || !listed)
+        throw new Error("Unknown OpenCode direct model.");
+      return { ...OWN_CODEX, openCodeModel: model };
+    });
     return;
   }
   const { account } = change;
@@ -111,5 +130,5 @@ async function savePick(services: JobServices, { application, ...change }: Agent
     const { account: selected, model, effort, serviceTier } = agent;
     return { account: selected, model, effort, serviceTier };
   };
-  await services.workspace(changeAgent(Number(application), change, shown));
+  await keep(change, shown);
 }

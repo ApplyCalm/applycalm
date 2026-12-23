@@ -127,9 +127,8 @@ export const AgentSchema = Schema.Struct({
 });
 export type Agent = typeof AgentSchema.Type;
 
-/** The part of an application's agent the person picked in its message box. */
-export const AgentPickSchema = Schema.Struct({
-  application: ApplicationIdSchema,
+/** The part of an agent the person picked. */
+export const agentParts = {
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
   cli: Schema.optionalKey(CliProviderSchema),
@@ -137,7 +136,10 @@ export const AgentPickSchema = Schema.Struct({
   model: Schema.optionalKey(AgentSchema.fields.model),
   effort: Schema.optionalKey(AgentSchema.fields.effort),
   serviceTier: Schema.optionalKey(AgentSchema.fields.serviceTier),
-});
+};
+
+/** The part of an application's agent the person picked in its message box. */
+export const AgentPickSchema = Schema.Struct({ application: ApplicationIdSchema, ...agentParts });
 export type AgentPick = typeof AgentPickSchema.Type;
 
 export const CvRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
