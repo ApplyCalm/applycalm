@@ -114,6 +114,10 @@ function useCut(open: boolean, text: string | undefined) {
  */
 const keepOpen = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
 
+// The step's words stand whole beside a detail that is cut. In a narrow pane they wrap, and leave
+// the line's other parts their place: the time, the mark, the detail's start, the chevron and gaps.
+const LABEL = "shrink-0 max-w-[calc(100%-var(--spacing-time)-21*var(--spacing))]";
+
 interface StepProps {
   readonly row: RunRow;
   readonly live: boolean;
@@ -197,7 +201,9 @@ function Step(props: StepProps) {
         <span className={`w-4 shrink-0 ${open ? "mt-0.5 self-start" : "self-center"}`}>
           <StepMark live={live} failed={failed} />
         </span>
-        <span className={words.detail === undefined ? "min-w-0" : "shrink-0"}>{words.label}</span>
+        <span className={open || words.detail === undefined ? "min-w-0" : LABEL}>
+          {words.label}
+        </span>
         {words.detail === undefined ? null : (
           <bdi
             ref={detail}

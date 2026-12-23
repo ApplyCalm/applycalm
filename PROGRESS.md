@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep the site in the browser's bar, the facts and a step's arrow in view at larger text, with scroll bars of 6 px as T3 Code's.
 - 2026-12-23 Announce the last step of a run that a screen reader missed when it came together with the run's end.
 - 2026-12-23 Tick and lock the models that always stay in the agent menu in Settings, say why beside each, and keep both of two changes made at once.
 - 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Find words on the page in the browser, with Cmd+F or Ctrl+F or from More.
 - 2026-12-23 A no to a frame's card says Ready also when the person had taken the tab of a form handed over.
 - 2026-12-23 A yes to a frame's card that came before the agent handed over the rest fills the frame too, and a no after it leaves the tab with the person.
-- 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
