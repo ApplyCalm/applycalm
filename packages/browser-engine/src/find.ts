@@ -3,7 +3,7 @@
 import type { Result, WebContents } from "electron";
 import { agentActing } from "./presses.ts";
 
-/** How often a search that waits for an act of the agent's looks whether the act has ended. */
+/** How often a search that waits looks whether it can start. */
 const WAIT_MS = 50;
 
 /** What a search found: the match in hand, counted from 1 and 0 with none, of how many. */
@@ -28,12 +28,17 @@ export interface PageFinder {
 
 const NONE: PageFound = { at: 0, of: 0 };
 
+const sized = new WeakSet<WebContents>();
+
+/** Notes that the view of `page` has a size, so a search can find words on it. */
+export const markSized = (page: WebContents): void => void sized.add(page);
+
 /**
  * Finds words on `page`, and gives `onFound` what the newest ask found. A page has one finder for
  * its whole life, as a second one's search could be ended by the first one's late stop.
  */
 export function findOn(page: WebContents, onFound: (found: PageFound) => void): PageFinder {
-  // The asks an act holds up, in order: new words first when there are any, then each step.
+  // The asks that wait, in order: new words first when there are any, then each step.
   let waiting: PageAsk[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   // The requests of the words in hand, from the first to the newest.
@@ -66,8 +71,9 @@ export function findOn(page: WebContents, onFound: (found: PageFound) => void): 
     timer = undefined;
     if (waiting.length === 0 || page.isDestroyed()) return;
     // A match takes the focus off the page's field and scrolls the page, which would spoil an act,
-    // also between two of its inputs.
-    if (agentActing()) {
+    // also between two of its inputs. On a page with no size yet, Chromium finds nothing and never
+    // looks again.
+    if (agentActing() || !sized.has(page)) {
       timer = setTimeout(run, WAIT_MS);
       return;
     }

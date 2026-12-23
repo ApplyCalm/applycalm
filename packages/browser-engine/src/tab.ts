@@ -24,6 +24,7 @@ import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
+import { markSized } from "./find.ts";
 import { openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
@@ -268,7 +269,9 @@ function arrange(tabs: Tabs): void {
   const { bounds } = tabs;
   tabs.views.forEach((view, index) => {
     const visible = bounds !== undefined && index === tabs.shown;
+    const page = pageOf(view);
     if (bounds !== undefined && visible) view.setBounds(bounds);
+    if (page !== undefined && visible) markSized(page);
     view.setVisible(visible);
   });
 }
