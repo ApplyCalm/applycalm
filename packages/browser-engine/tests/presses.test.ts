@@ -33,9 +33,10 @@ void test("a pressed button or key is a press, and moving the pointer or the whe
 const reaches = (key: string, defaultPrevented = false) =>
   pressesIn({ defaultPrevented }, { type: "keyDown", key });
 
-void test("Cmd or Ctrl on its own, or a key ApplyCalm took, is no press in the page", () => {
+void test("a key such as Cmd, Ctrl or Shift on its own, or one ApplyCalm took, is no press in the page", () => {
+  const alone = ["Meta", "Control", "Shift", "Alt", "AltGraph", "CapsLock", "Fn"];
   assert.deepEqual(
-    ["Meta", "Control", "f", "Enter", " "].filter((key) => reaches(key)),
+    [...alone, "f", "Enter", " "].filter((key) => reaches(key)),
     ["f", "Enter", " "],
   );
   assert.equal(reaches("f", true), false);

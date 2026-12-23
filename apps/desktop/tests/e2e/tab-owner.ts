@@ -43,6 +43,14 @@ const personPresses = (tab: WebContents) => {
   tab.sendInputEvent({ type: "keyUp", keyCode: "a" });
 };
 
+/** The keys a keyboard sends by themselves before the key they are held with. */
+const personHolds = (tab: WebContents) => {
+  for (const keyCode of ["Meta", "Control", "Shift", "Alt"]) {
+    tab.sendInputEvent({ type: "keyDown", keyCode });
+    tab.sendInputEvent({ type: "keyUp", keyCode });
+  }
+};
+
 /** A new owner of `tab`, with the agent driving, and how many times the person took it since. */
 function watched(tab: WebContents): { readonly owner: TabOwner; readonly taken: () => number } {
   let taken = 0;
@@ -106,6 +114,8 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
   await navigateTab(tab, reader, employer, { kind: "job-link" });
   await reader.snapshot();
   const key = watched(tab);
+  personHolds(tab);
+  const heldAlone = key.taken();
   personPresses(tab);
   key.owner.stop();
   const frame = watched(tab);
@@ -125,6 +135,7 @@ async function onEmployer(reader: PageReader, tab: WebContents, employer: string
   stopped.owner.stop();
   personPresses(tab);
   return {
+    heldAlone,
     key: key.taken(),
     inFrame: frame.taken(),
     focused,

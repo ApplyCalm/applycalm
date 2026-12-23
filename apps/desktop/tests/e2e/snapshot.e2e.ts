@@ -406,6 +406,8 @@ void test(
     // tab to the person, as does a key while an act runs on another page. Input after the agent
     // handed it over, or after the watch stopped, takes nothing.
     assert.deepEqual(owned.employer, {
+      // Cmd, Ctrl, Shift or Alt on its own takes nothing.
+      heldAlone: 0,
       key: 1,
       inFrame: 1,
       focused: true,
