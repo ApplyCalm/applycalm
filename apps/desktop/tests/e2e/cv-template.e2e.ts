@@ -75,9 +75,11 @@ const picker = (page: Page, say: Say) =>
   page.getByRole("radiogroup", { name: say("cvs.template"), exact: true });
 const cardOf = (page: Page, say: Say, name: Named) =>
   picker(page, say).getByRole("radio", { name: new RegExp(`^${say(name)}`, "u") });
-const sheet = (page: Page) => page.locator("[data-sheet] img");
+// The pictures once they are drawn, and not one of the template before.
+const DRAWN = '[data-paper][aria-busy="false"] img';
+const sheet = (page: Page) => page.locator(`[data-sheet]${DRAWN}`);
 
-/** Waits until `name` is the one template marked, and every picture of it is drawn. */
+/** Waits until `name` is the one template marked. */
 async function marked(page: Page, say: Say, name: Named) {
   await shown(cardOf(page, say, name).and(page.locator("[aria-checked=true]")), {
     timeout: STEP_MS,
@@ -90,6 +92,7 @@ async function printsIn(page: Page, say: Say, name: Named) {
   await marked(page, say, name);
   const fact = page.locator("[data-part=record] dl > div").filter({ hasText: say("cvs.template") });
   assert.equal(await fact.locator("dd").textContent(), say(name));
+  await shown(sheet(page), { timeout: STEP_MS });
   const picture = await sheet(page).getAttribute("src");
   assert.ok(picture !== null);
   return picture;
@@ -124,12 +127,13 @@ async function chooseTwice(page: Page, say: Say, language: Language) {
   await attachmentShot(page, join(shots, `form-${language}.png`));
   await page.getByRole("button", { name: say("cvs.save") }).click();
   await shown(sheet(page), { timeout: STEP_MS });
-  pictures.add(await printsIn(page, say, "cvs.compact"));
+  const compact = await printsIn(page, say, "cvs.compact");
+  pictures.add(compact);
   assert.equal(pictures.size, 3, "Two templates drew one picture");
 
   // The arrow keys move the choice, as in any group of radios.
   await cardOf(page, say, "cvs.compact").press("ArrowDown");
-  await printsIn(page, say, "cvs.modern");
+  assert.notEqual(await printsIn(page, say, "cvs.modern"), compact);
 }
 
 /** What a PDF's pages draw, as their operators. */
@@ -300,6 +304,7 @@ void test(
         await marked(page, say, "cvs.classic");
         for (const name of TEMPLATES) {
           await cardOf(page, say, name).scrollIntoViewIfNeeded();
+          await shown(cardOf(page, say, name).locator(DRAWN), { timeout: STEP_MS });
           const where = `${name} at ${width} on a ${deviceScaleFactor}x screen`;
           // The CV has two headings, Experience and Skills.
           assert.equal(await linesOn(page, cardOf(page, say, name)), 2, where);

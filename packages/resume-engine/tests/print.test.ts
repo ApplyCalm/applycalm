@@ -209,6 +209,11 @@ void test("a hyphen in the person's name ends no line, so a reader gets the name
   const html = cvHtml({ ...CV, name: "Rana Example-Haddad" }, FONTS);
   assert.match(html, /<h1>Rana <span class="whole">Example-Haddad<\/span><\/h1>/);
   assert.match(html, /\.whole \{ white-space: nowrap; \}/);
+  // An apostrophe is one letter of a name, however many the page writes it with.
+  const quoted = cvHtml({ ...CV, name: "Rana O'Example-D'Haddad" }, FONTS);
+  assert.match(quoted, /<h1>Rana <span class="whole">O&#39;Example-D&#39;Haddad<\/span><\/h1>/);
+  // A hyphen at a word's edge joins nothing.
+  assert.match(cvHtml({ ...CV, name: "Rana -Haddad" }, FONTS), /<h1>Rana -Haddad<\/h1>/);
   // One that may be too wide for a line gets a box, which breaks it only when it is.
   const long = `${"Example-".repeat(8)}Haddad`;
   assert.match(
