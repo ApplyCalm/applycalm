@@ -1,15 +1,13 @@
 // What the end-to-end tests of the searchable pickers share: the open search box, the inert page
 // behind a list, and a hold on the page's animation frames, the clock's stand-in (rule 19).
-import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright-core";
 import { shown } from "./app.ts";
 import type { Say } from "./messages.ts";
 
-/** The open dropdown's search box, once it shows, and whether it has the keys. */
+/** The open dropdown's search box, once it has the keys, which it gets a frame after it shows. */
 export async function searchOf(page: Page, say: Say): Promise<Locator> {
   const search = page.getByRole("combobox", { name: say("picker.search") });
-  await shown(search);
-  assert.equal(await search.evaluate((field) => field === document.activeElement), true);
+  await shown(search.and(page.locator(":focus")));
   return search;
 }
 
