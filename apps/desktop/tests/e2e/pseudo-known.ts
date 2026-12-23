@@ -17,11 +17,6 @@ export const KNOWN: readonly Known[] = [
     ],
   },
   {
-    place: "the sidebar's destinations, whose words wrap in a row of one line",
-    screens: /./,
-    breaks: [/^Cut below: a "Saved answers and a few mor~"$/],
-  },
-  {
     place: "the whole frame, which grows past the window beside a long toolbar",
     screens: /^(?:error\/)?workspace\//,
     breaks: [/^Cut (?:off|below): div "ApplyCalmApplications and a few mo~Works/],

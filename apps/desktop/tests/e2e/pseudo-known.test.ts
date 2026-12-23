@@ -9,6 +9,6 @@ void test("a known break is known on its own screens alone", () => {
   const row = 'Runs out: h3 "Appearance and a few~"';
   assert.notEqual(knownBreak("settings/general", row), undefined);
   assert.equal(knownBreak("profile/contact", row), undefined);
-  const sidebar = 'Cut below: a "Saved answers and a few mor~"';
+  const sidebar = 'Cut at its start: span "Saffron Pay"';
   assert.notEqual(knownBreak("profile/contact", sidebar), undefined);
 });
