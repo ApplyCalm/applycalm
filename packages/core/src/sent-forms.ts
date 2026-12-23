@@ -3,6 +3,7 @@
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { statusOf } from "./applications.ts";
+import { followMove } from "./follow-ups.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
 import { append, changeApplication, keepMove, rewriteEvents, runsOf } from "./runs.ts";
 
@@ -42,8 +43,14 @@ export const lastMoveOf = (application: number) =>
  * Moves `application` to Applied, as `site` said it arrived, and keeps the day and the status it
  * had, for the way back. `since` was its last move as the form left. A status the person chose
  * after it stays, and while that is one at work, the line asks. Gives what was noted, if anything.
+ * Its follow-up reminder starts on `followUpOn` when there is one.
  */
-export const appliedByItself = (application: number, site: string, since: number) =>
+export const appliedByItself = (
+  application: number,
+  site: string,
+  since: number,
+  followUpOn?: string,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
@@ -56,6 +63,7 @@ export const appliedByItself = (application: number, site: string, since: number
       }
       yield* keepMove(application, "applied", at);
       yield* changeApplication(application, { status: "applied", applied_at: at });
+      yield* followMove(application, "applied", followUpOn);
       yield* note(application, { kind: "applied", site, from, at });
       return "applied" as const;
     });

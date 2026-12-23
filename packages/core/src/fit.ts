@@ -16,6 +16,7 @@ import {
   storedRoute,
 } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
+import { followMove } from "./follow-ups.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
@@ -267,6 +268,7 @@ export const skipFit = (application: number) =>
       yield* append(run, [{ kind: "skip", at: happened }]);
       yield* keepMove(application, "archived", happened);
       yield* changeApplication(application, { status: "archived" });
+      yield* followMove(application, "archived", undefined);
     });
     yield* sql.withTransaction(skipping);
   });

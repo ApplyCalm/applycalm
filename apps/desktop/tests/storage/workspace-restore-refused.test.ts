@@ -104,7 +104,7 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
     "UPDATE applications SET source_url = x'00ff'",
     "UPDATE agent_runs SET events_json = 'cut off'",
     // The table is there already, so its migration, the newest, cannot run again.
-    "DELETE FROM effect_sql_migrations WHERE name = 'message_clears'",
+    "DELETE FROM effect_sql_migrations WHERE name = 'follow_ups'",
   ]) {
     const odd = join(mkdtempSync(join(root, "odd-")), "copy");
     cpSync(copy, odd, { recursive: true });
@@ -184,7 +184,8 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
   const { data, folder, copy } = await exported();
   inDatabase(
     copy,
-    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears');
+    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears', 'follow_ups');
+     DROP TABLE follow_ups;
      ALTER TABLE thread_state DROP COLUMN search_id;
      DROP TABLE search_agents;
      DROP TABLE saved_searches;

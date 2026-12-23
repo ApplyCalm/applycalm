@@ -8,6 +8,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { activeTimeOf } from "./active-time.ts";
 import { applicationFolder, ApplicationStatus, AT_WORK, statusOf } from "./applications.ts";
 import { recordedJob } from "./fit.ts";
+import { followMove } from "./follow-ups.ts";
 import { languageOf } from "./languages.ts";
 import { givenAnswers } from "./questions.ts";
 import { ownHost } from "./confirmed.ts";
@@ -17,10 +18,14 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 
 /**
  * Moves `application` to `status`, as the person chose, and keeps the move for its record. A move
- * to Applied keeps the day too. A move back to work brings it back from Settled. A move to the
- * status it has keeps nothing.
+ * to Applied keeps the day too, and starts its follow-up reminder on `followUpOn` when there is
+ * one. A move back to work brings it back from Settled. A move to the status it has keeps nothing.
  */
-export const moveApplication = (application: number, status: ApplicationStatus) =>
+export const moveApplication = (
+  application: number,
+  status: ApplicationStatus,
+  followUpOn?: string,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
@@ -31,6 +36,7 @@ export const moveApplication = (application: number, status: ApplicationStatus) 
         application,
         status === "applied" ? { status, applied_at: at } : { status },
       );
+      yield* followMove(application, status, followUpOn);
       if (AT_WORK.includes(status))
         yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
     });

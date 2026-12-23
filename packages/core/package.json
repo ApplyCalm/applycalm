@@ -47,6 +47,7 @@
     "./threads": "./src/threads.ts",
     "./searches": "./src/searches.ts",
     "./settle": "./src/settle.ts",
+    "./follow-ups": "./src/follow-ups.ts",
     "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",

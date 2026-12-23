@@ -27,6 +27,7 @@ const deleteRows = (id: number) =>
     yield* sql`DELETE FROM active_time WHERE application_id = ${id}`;
     yield* sql`DELETE FROM agent_choices WHERE application_id = ${id}`;
     yield* sql`DELETE FROM thread_state WHERE application_id = ${id}`;
+    yield* sql`DELETE FROM follow_ups WHERE application_id = ${id}`;
     yield* sql`DELETE FROM applications WHERE id = ${id}`;
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
