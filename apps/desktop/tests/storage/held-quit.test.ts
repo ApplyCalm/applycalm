@@ -365,3 +365,18 @@ void test("after a read saves an answer, its timer cannot take a correction's re
   );
   assert.deepEqual(retries, []);
 });
+
+void test("Quit during Send it keeps the note of the person's own press that sent the form", async () => {
+  const { application, held, untilTold, during, notes } = await lines((id) => id);
+  held.watch.held(form("4f0c"), undefined);
+  await untilTold(1);
+  let ends: Promise<unknown> = Promise.resolve();
+  during.write = () => {
+    // Quit stops Send it as its note is written, and the page then sends the form by a press in it.
+    ends = Promise.all([held.quit(), held.watch.letGo(form("4f0c"))]);
+  };
+  await held.send(application, "4f0c");
+  await ends;
+  const kinds = new Set((await notes()).map(({ kind }) => kind));
+  assert.deepEqual([...kinds], ["held", "heldLetGo"]);
+});
