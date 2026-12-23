@@ -16,6 +16,7 @@ import { statusWord } from "../workspace/words.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
+import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
 import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
@@ -283,6 +284,8 @@ export interface ThreadActions {
   /** Snoozes until this moment, or ends the snooze with null. */
   readonly onSnooze: (until: string | null) => void;
   readonly onSettle: (settled: boolean) => void;
+  /** Where it may move, or undefined while the person has no job search. */
+  readonly search: SearchMoves | undefined;
 }
 
 /** Asks before it deletes the application, whose record then closes. */
@@ -299,7 +302,7 @@ function DeleteButton({ job }: { readonly job: NamedJob }) {
   );
 }
 
-/** Pin, Settle, Snooze and Delete, as the sidebar's row menu offers them. */
+/** Pin, Settle, Snooze, the job search and Delete, as the sidebar's row menu offers them. */
 function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: ThreadActions }) {
   const { t } = useTranslation();
   const { pinned, snoozed, settled, rests, onTogglePin, onSnooze, onSettle } = actions;
@@ -320,6 +323,7 @@ function Organize({ job, actions }: { readonly job: NamedJob; readonly actions: 
       ) : (
         <SnoozePicker onSnooze={onSnooze} />
       )}
+      {actions.search === undefined ? null : <JobSearchPicker moves={actions.search} />}
       <DeleteButton job={job} />
     </div>
   );

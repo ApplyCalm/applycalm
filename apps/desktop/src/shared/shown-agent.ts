@@ -2,6 +2,7 @@
 // process starts nothing when Settings names another by then (PROGRESS, Next 361).
 import { Schema } from "effect";
 import { SentLinkSchema } from "./job.ts";
+import { SearchIdSchema } from "./searches.ts";
 import { CliProviderSchema, cliOf, type Settings } from "./settings.ts";
 
 export const ShownAgentSchema = Schema.Struct({
@@ -11,7 +12,12 @@ export const ShownAgentSchema = Schema.Struct({
 });
 export type ShownAgent = typeof ShownAgentSchema.Type;
 
-export const StartJobSchema = Schema.Struct({ sent: SentLinkSchema, to: ShownAgentSchema });
+export const StartJobSchema = Schema.Struct({
+  sent: SentLinkSchema,
+  to: ShownAgentSchema,
+  /** The job search the new application starts in, or null for none. */
+  search: Schema.NullOr(SearchIdSchema),
+});
 export type StartJob = typeof StartJobSchema.Type;
 
 /** The AI Settings gives a new application, as the new-application page names it. */

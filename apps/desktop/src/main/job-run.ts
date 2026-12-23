@@ -42,7 +42,7 @@ import {
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
-import { type StartResult, startsOf } from "./job-start.ts";
+import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import { type Going, withGoing } from "./job-going.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
@@ -211,9 +211,9 @@ interface Begun {
 }
 
 export interface JobRuns extends Resumed, Endings, TabUsers, Going {
-  readonly start: (sent: string, roleTitle?: string | null) => Promise<StartResult>;
+  readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
-  readonly send: (sent: string) => Promise<StartResult>;
+  readonly send: (sent: string, search: number | null) => Promise<StartResult>;
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
   readonly goOn: (
     application: number,

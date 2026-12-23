@@ -50,6 +50,12 @@ export const restoresOnRelease = (raw: number): boolean => raw >= RESTORES_FROM;
 const parseWidth = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Finite));
 const parseOpen = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Boolean));
 
+const parseFolded = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)));
+
+/** The folders kept folded in the page's storage, or none when what is kept is no list. */
+export const keptFolded = (text: string | null): readonly string[] =>
+  Option.getOrElse(parseFolded(text), () => []);
+
 /** A width kept in the page's storage, or none when nothing is kept or what is kept is no width. */
 export const keptWidth = (text: string | null): number | undefined =>
   Option.getOrUndefined(parseWidth(text));

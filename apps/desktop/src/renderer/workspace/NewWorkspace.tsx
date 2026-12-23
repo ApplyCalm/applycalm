@@ -4,6 +4,7 @@ import { use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
+import { useKnownSearch } from "../applications/use-known-search.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
@@ -24,6 +25,8 @@ interface NewWorkspaceProps {
   readonly state: SettingsState;
   /** Drives the real tab, where a preview page draws the browser from the design. */
   readonly live?: boolean;
+  /** The job search the new application starts in, or null for none. */
+  readonly search?: string | null;
 }
 
 /** One of the three ways to add a job (PRD, Journey B step 1). */
@@ -97,15 +100,16 @@ function AddJob({ live, settings }: { readonly live: boolean; readonly settings:
 }
 
 /** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
-export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) {
+export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
   const { t } = useTranslation();
+  const search = useKnownSearch()(at.search ?? null);
   const links = onlyLinks(state.settings);
   const starter = useRef<LinkStarter | undefined>(undefined);
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
   useEffect(() => {
     const current = linkStarter({
-      start: (sent, to) => window.applycalm.startJob(sent, to),
+      start: (sent, to) => window.applycalm.startJob(sent, to, search),
       open: (application) => {
         address.go(`#workspace/${application}`);
       },
@@ -115,7 +119,7 @@ export function NewWorkspace({ route, state, live = false }: NewWorkspaceProps) 
     return () => {
       current.leave();
     };
-  }, [address]);
+  }, [address, search]);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <AgentPane>

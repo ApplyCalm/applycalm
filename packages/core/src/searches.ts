@@ -69,6 +69,16 @@ export const moveSearch = (id: number, before: number | null) =>
     yield* sql.withTransaction(moving);
   });
 
+/** Runs `adding`, which makes an application, and puts what it made in the search, or neither. */
+export const addedTo = <E, R>(searchId: number | null, adding: Effect.Effect<number, E, R>) =>
+  Effect.gen(function* () {
+    if (searchId === null) return yield* adding;
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql.withTransaction(
+      Effect.tap(adding, (application) => putInSearch(application, searchId)),
+    );
+  });
+
 /** Removes a search. Its applications stay, in no search. */
 export const removeSearch = (id: number) =>
   Effect.gen(function* () {

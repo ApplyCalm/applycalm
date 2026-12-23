@@ -22,6 +22,8 @@ import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.
 import { NextStep } from "./NextStep.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { PostingMark } from "./PostingMark.tsx";
+import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
+import { newInSearch } from "./search-route.ts";
 import { ApplicationRecord, type SavedCv, type ThreadActions } from "./Record.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
@@ -245,6 +247,8 @@ export interface ApplicationsControls {
   /** Whether an application rests in Settled. */
   readonly rests: (application: Listed) => boolean;
   readonly threadActions: ThreadActions | undefined;
+  /** The job search the page shows, or undefined while the person has none. */
+  readonly filter: SearchFilterState | undefined;
 }
 
 interface ApplicationsProps {
@@ -277,6 +281,8 @@ interface ApplicationsProps {
 export function Applications(props: ApplicationsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
+  const shown = props.controls?.filter?.shown;
+  const parent = { name: t("frame.applications"), href: `${base}applications` };
   return (
     <AppFrame
       screen={props.route}
@@ -285,12 +291,12 @@ export function Applications(props: ApplicationsProps) {
       openId={props.kept?.id}
     >
       <div className="flex min-w-0 flex-1 flex-col">
-        <PageHeader title={t("frame.applications")}>
+        <PageHeader title={shown?.name ?? parent.name} {...(shown ? { parent } : {})}>
           <Button
             kind="main"
             icon={Plus}
             onClick={() => {
-              location.hash = `${base}workspace/new`;
+              location.hash = shown ? newInSearch(shown.id) : `${base}workspace/new`;
             }}
           >
             {t("applications.addJob")}
@@ -353,6 +359,28 @@ function GroupedList({
   );
 }
 
+/** The search over the list, and the job search it holds once the person has one. */
+function Find({ controls }: { readonly controls: ApplicationsControls }) {
+  const { t } = useTranslation();
+  const { filter } = controls;
+  const field = (
+    <SearchField
+      label={t("applications.searchLabel")}
+      placeholder={t("applications.searchPlaceholder")}
+      value={controls.query}
+      maxLength={SEARCH_QUERY_MAX}
+      onChange={controls.onQuery}
+    />
+  );
+  if (filter === undefined) return field;
+  return (
+    <div className="flex flex-wrap gap-2">
+      <div className="min-w-48 flex-1">{field}</div>
+      <SearchFilter filter={filter} />
+    </div>
+  );
+}
+
 /** The groups beside a chosen record, or what the page says with none, or while it reads them. */
 function ApplicationsBody(props: ApplicationsProps) {
   const { t } = useTranslation();
@@ -367,23 +395,20 @@ function ApplicationsBody(props: ApplicationsProps) {
   const width =
     kept === undefined ? "flex-1" : "w-list-narrow shrink-0 border-e border-line wide:w-list";
   const searching = controls !== undefined && controls.query.trim() !== "";
+  const filter = controls?.filter;
+  const held =
+    filter?.shown === undefined
+      ? applications
+      : applications.filter(({ id }) => filter.holds.has(id));
   const visible =
     searching && controls.matchedIds !== undefined
-      ? applications.filter((app) => controls.matchedIds?.has(app.id) === true)
-      : applications;
+      ? held.filter((app) => controls.matchedIds?.has(app.id) === true)
+      : held;
   return (
     <div className="flex min-h-0 flex-1">
       <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
         <div className="flex flex-col gap-4 p-4">
-          {controls === undefined ? null : (
-            <SearchField
-              label={t("applications.searchLabel")}
-              placeholder={t("applications.searchPlaceholder")}
-              value={controls.query}
-              maxLength={SEARCH_QUERY_MAX}
-              onChange={controls.onQuery}
-            />
-          )}
+          {controls === undefined ? null : <Find controls={controls} />}
           {controls?.searchFailed === true ? (
             <p role="alert" className="text-small text-danger">
               {t("applications.searchFailed")}
@@ -391,6 +416,8 @@ function ApplicationsBody(props: ApplicationsProps) {
           ) : searching && controls.matchedIds === undefined ? null : searching &&
             visible.length === 0 ? (
             <p className="text-body text-ink-muted">{t("applications.noMatch")}</p>
+          ) : visible.length === 0 ? (
+            <p className="text-body text-ink-muted">{t("searches.empty")}</p>
           ) : (
             <GroupedList visible={visible} props={props} />
           )}

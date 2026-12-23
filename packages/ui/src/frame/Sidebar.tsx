@@ -1,4 +1,4 @@
-import { Clock, Pin, SquarePen } from "lucide-react";
+import { Clock, FolderPlus, Pin, SquarePen } from "lucide-react";
 import { Icon } from "../Icon.tsx";
 import {
   type DOMAttributes,
@@ -10,6 +10,7 @@ import {
 } from "react";
 import { IconButton } from "../Button.tsx";
 import { CutText } from "../CutText.tsx";
+import { type Folder, FolderGroup, shownRows } from "./FolderGroup.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { type Navigation, NavigationList } from "./NavigationList.tsx";
@@ -56,6 +57,10 @@ interface SidebarProps {
     /** Said in place of the rows when nothing is in progress. */
     readonly empty: string;
     readonly rows: readonly WorkingRow[];
+    /** The rows under each folder's name. A pinned or a snoozed row stands in none. */
+    readonly folders?: readonly Folder<WorkingRow>[] | undefined;
+    /** The button that makes a folder. A preview page has none. */
+    readonly newFolder?: { readonly name: string; readonly onOpen: () => void } | undefined;
     /** The application open in the Workspace or beside the Applications list. */
     readonly openId: string | undefined;
     readonly drop?: RowDrop | undefined;
@@ -132,7 +137,8 @@ export function measureEdges(list: HTMLElement) {
   list.style.setProperty("--below", `${room - above}px`);
 }
 
-function useMeasuredList(rows: readonly WorkingRow[]) {
+/** Measures the list again when `rows`, the rows it shows, or `headings`, their folders, change. */
+function useMeasuredList(rows: readonly WorkingRow[], headings: number) {
   const list = useRef<HTMLUListElement>(null);
   // A company or a next step can add a line without resizing the list.
   const extraLines = rows.filter((row) => Boolean(row.company || row.step)).length;
@@ -140,17 +146,113 @@ function useMeasuredList(rows: readonly WorkingRow[]) {
     const element = list.current;
     if (element === null) return undefined;
     measureEdges(element);
-    if (rows.length + extraLines === 0) return undefined;
+    if (rows.length + extraLines + headings === 0) return undefined;
     const observer = new ResizeObserver(() => measureEdges(element));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [extraLines, rows.length]);
+  }, [extraLines, headings, rows.length]);
   return list;
+}
+
+/** Pinned rows, the folders in the person's order, then snoozed rows, as T3 Code stacks them. */
+function Foldered({
+  workingOn,
+  draw,
+  onPick,
+}: {
+  readonly workingOn: SidebarProps["workingOn"];
+  readonly draw: (row: WorkingRow) => ReactNode;
+  readonly onPick: (() => void) | undefined;
+}) {
+  const { folders = [], rows, menu, openId } = workingOn;
+  const held = new Set(folders.flatMap((folder) => folder.rows.map((row) => row.id)));
+  const loose = rows.filter((row) => !held.has(row.id));
+  const shelf = (shown: readonly WorkingRow[]) =>
+    shown.length === 0 ? null : (
+      <li>
+        <ul className={ROWS}>{shown.map(draw)}</ul>
+      </li>
+    );
+  return (
+    <>
+      {shelf(loose.filter((row) => !row.snoozed))}
+      {folders.map((folder) => (
+        <FolderGroup
+          key={folder.id}
+          folder={folder}
+          menu={menu}
+          onPick={onPick}
+          openId={openId}
+          draw={draw}
+        />
+      ))}
+      {shelf(loose.filter((row) => row.snoozed))}
+    </>
+  );
+}
+
+const ROWS = "flex flex-col divide-y divide-line";
+
+/** Draws a row of Working on, in a folder or out of one. */
+const rowOf =
+  ({ menu, openId, drop }: SidebarProps["workingOn"], onPick: (() => void) | undefined) =>
+  (row: WorkingRow) => (
+    <JobRow
+      key={row.id}
+      row={row}
+      menu={menu}
+      onPick={onPick}
+      compact={!row.company && !row.step}
+      aria-current={row.id === openId ? "page" : undefined}
+      data-over={drop?.over === row.id ? "" : undefined}
+      drop={rowDrop(drop, row.id, onPick)}
+    >
+      <Row row={row} />
+    </JobRow>
+  );
+
+function NewButtons({
+  newFolder,
+  newApplication,
+  onPick,
+}: Omit<WorkingOnProps, "workingOn"> & Pick<WorkingOnProps["workingOn"], "newFolder">) {
+  return (
+    <div className="flex">
+      {newFolder === undefined ? null : (
+        <IconButton
+          icon={FolderPlus}
+          name={newFolder.name}
+          aria-haspopup="dialog"
+          onClick={newFolder.onOpen}
+        />
+      )}
+      <IconButton
+        icon={SquarePen}
+        name={newApplication.name}
+        title={newApplication.hint}
+        onClick={() => {
+          newApplication.onOpen();
+          onPick?.();
+        }}
+      />
+    </div>
+  );
 }
 
 function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   const labelId = useId();
-  const list = useMeasuredList(workingOn.rows);
+  const { folders, openId, rows } = workingOn;
+  const hidden = new Set(
+    folders?.flatMap((folder) => {
+      const shown = shownRows(folder, openId);
+      return folder.rows.filter((row) => !shown.includes(row)).map((row) => row.id);
+    }),
+  );
+  const list = useMeasuredList(
+    rows.filter((row) => !hidden.has(row.id)),
+    folders?.length ?? 0,
+  );
+  const draw = rowOf(workingOn, onPick);
   return (
     <nav aria-labelledby={labelId} className="mt-5 flex min-h-0 flex-1 flex-col px-2">
       {/* The button stands beside the heading, so the list's name is the heading's words alone. */}
@@ -161,39 +263,26 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
             <span className="font-normal tabular-nums">{workingOn.count}</span>
           )}
         </p>
-        <IconButton
-          icon={SquarePen}
-          name={newApplication.name}
-          title={newApplication.hint}
-          onClick={() => {
-            newApplication.onOpen();
-            onPick?.();
-          }}
+        <NewButtons
+          newFolder={workingOn.newFolder}
+          newApplication={newApplication}
+          onPick={onPick}
         />
       </div>
-      {workingOn.rows.length === 0 ? (
+      {rows.length === 0 && folders === undefined ? (
         <p className="px-2 py-1 text-small text-ink-muted">{workingOn.empty}</p>
       ) : null}
       {/* No scrollbar, as T3 Code's sidebar has none, so the rows keep the heading's width. */}
       <ul
         ref={list}
         onScroll={(event) => measureEdges(event.currentTarget)}
-        className="working-list flex min-h-0 flex-col divide-y divide-line overflow-y-auto [scrollbar-width:none]"
+        className={`working-list flex min-h-0 flex-col overflow-y-auto [scrollbar-width:none] ${folders === undefined ? "divide-y divide-line" : ""}`}
       >
-        {workingOn.rows.map((row) => (
-          <JobRow
-            key={row.id}
-            row={row}
-            menu={workingOn.menu}
-            onPick={onPick}
-            compact={!row.company && !row.step}
-            aria-current={row.id === workingOn.openId ? "page" : undefined}
-            data-over={workingOn.drop?.over === row.id ? "" : undefined}
-            drop={rowDrop(workingOn.drop, row.id, onPick)}
-          >
-            <Row row={row} />
-          </JobRow>
-        ))}
+        {folders === undefined ? (
+          rows.map(draw)
+        ) : (
+          <Foldered workingOn={workingOn} draw={draw} onPick={onPick} />
+        )}
       </ul>
     </nav>
   );

@@ -82,6 +82,7 @@ import type {
   ConfirmedSite,
   ExportResult,
 } from "./settings-info.ts";
+import type { MoveSearch, PutInSearch, RenameSearch, SavedSearch } from "./searches.ts";
 import type { PinInput, SettleInput, SnoozeInput, ThreadState } from "./threads.ts";
 import type { BackupChoice } from "./backup.ts";
 
@@ -173,6 +174,13 @@ export const CHANNELS = {
   setSnoozed: "applications:snooze",
   setSettled: "applications:settle",
   deleteApplication: "applications:delete",
+  listSearches: "searches:list",
+  addSearch: "searches:add",
+  renameSearch: "searches:rename",
+  moveSearch: "searches:move",
+  removeSearch: "searches:remove",
+  putInSearch: "searches:put",
+  searchesChanged: "searches:changed",
   startJob: "job:start",
   saveTabJob: "job:save-tab",
   getJob: "job:get",
@@ -318,10 +326,29 @@ export interface ApplyCalmBridge {
   readonly setSettled: (input: SettleInput) => Promise<void>;
   /** Deletes an application with its runs, messages and files, and ends its turn at work. */
   readonly deleteApplication: (application: string) => Promise<void>;
-  /** Starts the run of what the person sent, in a new application, with the AI the page showed. */
-  readonly startJob: (sent: string, to: ShownAgent) => Promise<StartJobResult>;
-  /** Saves the shown browser tab's page as a job, and starts its run. */
-  readonly saveTabJob: () => Promise<SaveTabJobResult>;
+  /** Every job search, in the person's order. */
+  readonly listSearches: () => Promise<readonly SavedSearch[]>;
+  /** Makes a job search after the others, and gives its id. */
+  readonly addSearch: (name: string) => Promise<string>;
+  readonly renameSearch: (input: RenameSearch) => Promise<void>;
+  readonly moveSearch: (input: MoveSearch) => Promise<void>;
+  /** Removes a job search. Its applications stay, in no search. */
+  readonly removeSearch: (search: string) => Promise<void>;
+  /** Puts an application in a job search, or in none. */
+  readonly putInSearch: (input: PutInSearch) => Promise<void>;
+  /** Calls `listener` when a job search is made, renamed, moved or removed. */
+  readonly onSearchesChanged: (listener: () => void) => () => void;
+  /**
+   * Starts the run of what the person sent, in a new application, with the AI the page showed. It
+   * starts in the job search `search` names, if any.
+   */
+  readonly startJob: (
+    sent: string,
+    to: ShownAgent,
+    search?: string | null,
+  ) => Promise<StartJobResult>;
+  /** Saves the shown browser tab's page as a job, in `search` if any, and starts its run. */
+  readonly saveTabJob: (search?: string | null) => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   readonly getJobActivity: (application: string) => Promise<JobActivity>;

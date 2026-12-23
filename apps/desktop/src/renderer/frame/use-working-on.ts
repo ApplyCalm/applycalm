@@ -11,12 +11,13 @@ import { workingOnRows } from "./working-on.ts";
 type Words = Parameters<typeof applicationOf>[1];
 
 /** Each application of Working on as the Workspace draws it, so its row says what it waits on. */
-type Working = Pick<FrameData, "workingOn" | "settled" | "now" | "threads">;
+type Working = Pick<FrameData, "workingOn" | "settled" | "now" | "threads" | "searches">;
 
 async function readWorkingOn(words: Words): Promise<Working> {
-  const [rows, threads] = await Promise.all([
+  const [rows, threads, searches] = await Promise.all([
     window.applycalm.listApplications(),
     window.applycalm.listThreadStates(),
+    window.applycalm.listSearches(),
   ]);
   const { working, settled } = workingOnRows(rows, settledIn(threads));
   const views = await Promise.all(
@@ -43,12 +44,13 @@ async function readWorkingOn(words: Words): Promise<Working> {
     settled: settled.map((row) => listedOf(row, words.newApplication)),
     now,
     threads,
+    searches,
   };
 }
 
 /**
  * The frame's Working on, read again at each new address and whenever the main process says an
- * application changed. A failed job read leaves the rest of the list intact.
+ * application or a job search changed. A failed job read leaves the rest of the list intact.
  */
 export function useWorkingOn(): Working {
   const { t } = useTranslation();
@@ -64,10 +66,12 @@ export function useWorkingOn(): Working {
     reload();
     addEventListener("hashchange", reload);
     const stop = window.applycalm.onJobChanged(reload);
+    const stopSearches = window.applycalm.onSearchesChanged(reload);
     return () => {
       reads.stop();
       removeEventListener("hashchange", reload);
       stop();
+      stopSearches();
     };
   }, [t, language]);
   useEffect(() => {

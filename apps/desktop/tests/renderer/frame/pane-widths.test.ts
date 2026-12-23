@@ -5,6 +5,7 @@ import {
   AGENT,
   agentWidth,
   hidesOnRelease,
+  keptFolded,
   keptOpen,
   keptWidth,
   outward,
@@ -75,4 +76,9 @@ void test("the sidebar shows unless it was kept hidden", () => {
   assert.equal(keptOpen("false"), false);
   assert.equal(keptOpen("true"), true);
   assert.equal(keptOpen("no"), true);
+});
+
+void test("the folders folded last stay folded, and broken storage folds none", () => {
+  assert.deepEqual(keptFolded('["3","none"]'), ["3", "none"]);
+  for (const text of [null, "", "3", '{"3":true}', "[3]"]) assert.deepEqual(keptFolded(text), []);
 });

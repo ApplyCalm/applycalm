@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
+import { searchOfNew } from "./applications/search-route.ts";
 import { ImportScreen } from "./cv-import/ImportScreen.tsx";
 import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
@@ -106,7 +107,7 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
   const opened = openedIn(route);
   if (opened !== undefined)
     return <LiveWorkspace key={opened} route={route} id={opened} state={state} />;
-  return <NewWorkspace route="workspace" state={state} live />;
+  return <NewWorkspace route="workspace" state={state} live search={searchOfNew(route)} />;
 }
 
 /** Opens the application whose notification the person pressed, over whatever page shows. */
@@ -131,9 +132,13 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
   const errors = useErrors();
   const search = useSidebarSearch();
   const [failedJob, setFailedJob] = useState<string>();
-  const jobFailure = { role: failedJob, setRole: setFailedJob };
+  const [failedSearch, setFailedSearch] = useState<string>();
+  const failures = {
+    jobFailure: { role: failedJob, setRole: setFailedJob },
+    searchFailure: { name: failedSearch, setName: setFailedSearch },
+  };
   return (
-    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors, jobFailure }}>
+    <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors, ...failures }}>
       {children}
     </FrameDataContext>
   );

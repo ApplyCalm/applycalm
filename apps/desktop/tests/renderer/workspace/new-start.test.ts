@@ -106,6 +106,8 @@ void test("isNewWorkspaceHash matches only the new-application hashes", () => {
   assert.equal(isNewWorkspaceHash("#"), true);
   assert.equal(isNewWorkspaceHash("#workspace"), true);
   assert.equal(isNewWorkspaceHash("#workspace/new"), true);
+  assert.equal(isNewWorkspaceHash("#workspace/new/3"), true);
+  assert.equal(isNewWorkspaceHash("#workspace/new/x"), false);
   assert.equal(isNewWorkspaceHash("#settings"), false);
   assert.equal(isNewWorkspaceHash("#workspace/7"), false);
 });

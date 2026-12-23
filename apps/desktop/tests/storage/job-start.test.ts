@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { listApplications } from "@applycalm/core/applications";
 import { messagesOf } from "@applycalm/core/messages";
+import { addSearch } from "@applycalm/core/searches";
+import { listThreadStates } from "@applycalm/core/threads";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { NextTurns } from "../../src/main/job-next.ts";
 import { type JobRunOptions, nextTurnsOf } from "../../src/main/job-run.ts";
@@ -130,15 +132,21 @@ const PI: Settings = { ...CODEX, piModel: "openai/sample" };
 
 void test("a job sent to an AI Settings no longer names starts nothing, and says so", async () => {
   const sent: string[] = [];
-  const send = async (text: string) => {
+  const searches: (number | null)[] = [];
+  const send = async (text: string, search: number | null) => {
     sent.push(text);
+    searches.push(search);
     return { kind: "started" as const, application: 4 };
   };
-  const job = { sent: LINKS[0] ?? "", to: { provider: "codex", model: null } } as const;
+  const job = {
+    sent: LINKS[0] ?? "",
+    to: { provider: "codex", model: null },
+    search: null,
+  } as const;
   assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, job), {
     kind: "agentChanged",
   });
-  const other = { sent: job.sent, to: { provider: "pi", model: "openai/other" } } as const;
+  const other = { ...job, to: { provider: "pi", model: "openai/other" } } as const;
   assert.deepEqual(await startShown({ settings: () => PI, runs: { send } }, other), {
     kind: "agentChanged",
   });
@@ -147,7 +155,9 @@ void test("a job sent to an AI Settings no longer names starts nothing, and says
     kind: "started",
     application: "4",
   });
-  assert.deepEqual(sent, [job.sent]);
+  await startShown({ settings: () => CODEX, runs: { send } }, { ...job, search: "7" });
+  assert.deepEqual(sent, [job.sent, job.sent]);
+  assert.deepEqual(searches, [null, 7]);
 });
 
 void test("a default picked after the person sent a job does not take its first turn", () =>
@@ -172,11 +182,36 @@ void test("a default picked after the person sent a job does not take its first 
       return false;
     };
     const quiet = { ...next, changed: () => undefined, runTurn };
-    const sending = startsOf(quiet, agentOf).send(LINKS[0] ?? "");
+    const sending = startsOf(quiet, agentOf).send(LINKS[0] ?? "", null);
     // The person picks another default as the application is made, before its turn starts.
     settings = PI;
     assert.equal((await sending).kind, "started");
     await turned.promise;
     // The turn after it follows Settings, as every turn with no pick does.
     assert.deepEqual(asked, ["codex", "openai/sample"]);
+  }));
+
+void test("a link and words sent inside a job search both start in it", () =>
+  inWorkspace(async (workspace, folder) => {
+    const search = await workspace(addSearch("Remote support"));
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => undefined,
+      playbooks: [],
+      appLanguage: () => "en",
+      runTurn: async () => false,
+      runIfIdle: async () => false,
+    };
+    const started: number[] = [];
+    for (const sent of [LINKS[0] ?? "", "Support Engineer at Orchard Lane"]) {
+      const result = await startSent(next, sent, search);
+      if (result.kind === "started") started.push(result.application);
+    }
+    const states = await workspace(listThreadStates);
+    assert.equal(started.length, 2);
+    assert.deepEqual(
+      started.map((id) => states.find((state) => state.applicationId === id)?.searchId),
+      [search, search],
+    );
   }));

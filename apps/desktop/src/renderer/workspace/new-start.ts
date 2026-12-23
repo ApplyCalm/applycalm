@@ -2,6 +2,7 @@
 // arrives after the person left the page (Next 45).
 import type { StartJobResult } from "../../shared/job.ts";
 import type { ShownAgent } from "../../shared/shown-agent.ts";
+import { searchOfNew } from "../applications/search-route.ts";
 import type { AgentChanged } from "./use-composer-send.ts";
 
 export interface LinkStarterOptions {
@@ -21,7 +22,12 @@ export interface LinkStarter {
 /** Whether a hash route still points to the new-application screen. */
 export function isNewWorkspaceHash(hash: string): boolean {
   const route = hash.startsWith("#") ? hash.slice(1) : hash;
-  return route === "" || route === "workspace" || route === "workspace/new";
+  return (
+    route === "" ||
+    route === "workspace" ||
+    route === "workspace/new" ||
+    searchOfNew(route) !== null
+  );
 }
 
 /** Sends one link at a time while the page stays open, ignoring duplicate or post-leave replies. */
