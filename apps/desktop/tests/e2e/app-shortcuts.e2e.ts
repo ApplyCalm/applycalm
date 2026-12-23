@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -52,6 +53,27 @@ const drawn = (tab: Page) =>
     });
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
+
+/** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
+const pressIn = (tab: Page) => (keys: string) =>
+  tab.evaluate((asked) => {
+    console.log(`press ${asked}`);
+  }, keys);
+
+/** The app's main process, which also presses the keys `pressIn` asks for. */
+const MAIN = { main: join(import.meta.dirname, "page-keys-main.ts") };
+
+/** Opens the made-up employer's page in the browser of the app. */
+async function onEmployer(app: Awaited<ReturnType<typeof startApp>>) {
+  const { page } = app;
+  await page.goto("applycalm://app/index.html#workspace/new");
+  await shown(browserBar(page));
+  assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), FORM));
+  await shown(page.getByRole("button", { name: "Careers at Orchard Lane" }), { timeout: STEP_MS });
+  const tab = tabPage(app, FORM);
+  await drawn(tab);
+  return { page, tab, press: pressIn(tab) };
+}
 
 const goesTo = (page: Page, address: string) =>
   shownWhen(page, ({ hash }) => location.hash === hash, { hash: address });
@@ -146,30 +168,15 @@ for (const language of ["en", "ar"] as const)
     LIMIT,
     async () => {
       const say = messagesOf(language);
-      const app = await startApp(
-        freshFolder(`shortcuts-page-${language}`),
-        { language, appearance: "light" },
-        { main: join(import.meta.dirname, "page-keys-main.ts") },
-      );
+      const folder = freshFolder(`shortcuts-page-${language}`);
+      const app = await startApp(folder, { language, appearance: "light" }, MAIN);
       try {
-        const { page } = app;
-        await page.goto("applycalm://app/index.html#workspace/new");
-        await shown(browserBar(page));
-        assert.ok(await page.evaluate((url) => window.applycalm.openPage(url), FORM));
-        await shown(page.getByRole("button", { name: "Careers at Orchard Lane" }), {
-          timeout: STEP_MS,
-        });
-        const tab = tabPage(app, FORM);
-        await drawn(tab);
+        const { page, tab, press } = await onEmployer(app);
         await tab.evaluate(() => {
           window.addEventListener("keydown", ({ code }) => {
             document.body.dataset["pressed"] = `${document.body.dataset["pressed"] ?? ""} ${code}`;
           });
         });
-        const press = (keys: string) =>
-          tab.evaluate((asked) => {
-            console.log(`press ${asked}`);
-          }, keys);
         await press("F mod");
         await press("A");
         await press("K mod");
@@ -198,5 +205,46 @@ for (const language of ["en", "ar"] as const)
       }
     },
   );
+
+/** The page's own script sends a form, as on a timer, to a frame of its own so the page stays. */
+const sendsForm = (tab: Page) =>
+  tab.evaluate(async () => {
+    const [frame, form] = [document.createElement("iframe"), document.createElement("form")];
+    frame.name = "answer";
+    form.method = "post";
+    form.action = "/applications";
+    form.target = frame.name;
+    document.body.append(frame, form);
+    form.submit();
+    // An answer comes after a form that left, and a form ApplyCalm refuses stops this load too.
+    await Promise.allSettled([fetch(location.href)]);
+  });
+const sent = () => forms.requests.filter((request) => request.submit).length;
+
+// Without this, a page could send its form for the five seconds after a shortcut it never saw.
+void test(
+  "a page's form leaves on a key of the page's, and not on one the app took",
+  LIMIT,
+  async () => {
+    const folder = freshFolder("shortcuts-form");
+    const app = await startApp(folder, { language: "en", appearance: "light" }, MAIN);
+    try {
+      const { page, tab, press } = await onEmployer(app);
+      const before = sent();
+      await press("K mod");
+      await shown(page.getByRole("dialog").getByRole("combobox"));
+      await sendsForm(tab);
+      assert.equal(sent() - before, 0);
+      await page.keyboard.press("Escape");
+      await press("A");
+      await sendsForm(tab);
+      const deadline = Date.now() + STEP_MS;
+      while (sent() === before && Date.now() < deadline) await setImmediate();
+      assert.equal(sent() - before, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);
