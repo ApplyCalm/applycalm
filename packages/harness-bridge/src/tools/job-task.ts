@@ -195,19 +195,32 @@ export interface TailorCv {
   readonly entries: readonly { readonly id: number; readonly bullets: readonly string[] }[];
 }
 
+/** A change the agent proposed before, with what the person made of it on the CV changes card. */
+export interface ProposedBefore {
+  readonly change: object;
+  readonly comment?: string;
+  readonly turnedOff?: true;
+}
+
+const REVISE = [
+  "Propose your changes to this CV for this job again. The person read those you proposed before, which are under proposed in the data, and commented on some of them.",
+  "Send the whole list with ac_resume_propose_diff: change each one that has a comment as the comment asks, leave out each one marked turnedOff unless its comment asks for another version, and keep every other one as it is.",
+  "A comment is the person's wish and gives no new fact: each change still says only what the entries it cites hold. When a comment asks for more than they hold, change what you can and tell the person what is missing.",
+];
+
 /**
  * The turn after the person's Tailor and fill: the agent proposes changes to the CV `cv` for the
- * job (ARCHITECTURE §7, step 3), citing `entries`, those of the profile kept for CVs.
+ * job (ARCHITECTURE §7, step 3), citing `entries`, those of the profile kept for CVs. After the
+ * person's comments, `proposed` holds the changes they read, and the agent proposes them again.
  */
 export function tailorTurn(
   job: JobRecord,
   cv: TailorCv,
   entries: readonly StoredEntry[],
-  { pictures, ...told }: ToldAfterSite,
+  { pictures, ...told }: ToldAfterSite & { readonly proposed?: readonly ProposedBefore[] },
 ) {
-  const turn = askedWith({ job, cv, entries, ...told }, pictures, [
-    "Propose changes to this CV for this job.",
-  ]);
+  const ask = told.proposed === undefined ? ["Propose changes to this CV for this job."] : REVISE;
+  const turn = askedWith({ job, cv, entries, ...told }, pictures, ask);
   return { prompt: TAILOR_PROMPT, compactPrompt: TAILOR_COMPACT_PROMPT, ...turn };
 }
 

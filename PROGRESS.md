@@ -31,6 +31,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Let the tailoring turn read the person's comments on the changes it proposed before.
 - 2026-12-23 Drop a proposed summary or order of skills once the person changed that part of the CV, and say in My profile that no saved CV shows an entry.
 - 2026-12-23 Measure the form of a saved CV and its removal dialog in the visual pass.
 - 2026-12-23 Let the person remove a saved CV, which the applications that use it keep with its file.
@@ -60,4 +61,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep a key held on Review the form out of the form.
 - 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
 - 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
-- 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
