@@ -107,3 +107,14 @@ void test("a tool's description may say right, and a class in the tool server ma
   const elsewhere = tsx('const a = { description: "Their right to work." };');
   assert.deepEqual(messagesOf(elsewhere), ["Line 1 names left or right: right"]);
 });
+
+void test("the main mouse button may have its name of the debugger protocol, and no more", () => {
+  assert.deepEqual(messagesOf(tsx('const a = { type, button: "left", clickCount: 1 };')), []);
+  assert.deepEqual(messagesOf(tsx('<div data-button="left" className="left-0" />')), [
+    "Line 1 names left or right: left",
+    "Line 1 names left or right: left-0",
+  ]);
+  assert.deepEqual(messagesOf(tsx('const a = { button: "left-2" };')), [
+    "Line 1 names left or right: left-2",
+  ]);
+});

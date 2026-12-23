@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
 - 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
+- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
 - 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
 - 2026-12-23 Find the fields a person pointed at again when the turn starts.
 - 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
@@ -63,4 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 An agent that starts to forget things in a long thread moves to a fresh one at once (the owner).
 - 2026-12-23 Mend what the council found in the job scout: a list of another employer's jobs is unreadable, a job taken down starts nothing, a hyphenated Arabic title matches, and a list never read says which jobs will be new.
 - 2026-12-23 Fixed: a search lost the words a person sent in the very moment they cleared the older ones.
-- 2026-12-23 Test the followed employers in the real app, in both languages and appearances.
