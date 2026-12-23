@@ -2,6 +2,7 @@
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
+import { type Aside, asideOf, takingTurns } from "./aside.ts";
 import { asksPerson } from "./asks-person.ts";
 import { byAgent } from "./box-owner.ts";
 import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
@@ -73,6 +74,12 @@ export interface PageReader {
       guarded: ReadonlyMap<string, string>,
     ) => Promise<A>,
   ) => Promise<A | undefined>;
+  /**
+   * Reads the tab for the person, as `snapshot` does for the agent, and runs `use` on what it gave
+   * before any other read or act. The agent's last read, the hosts it may open and what boxes told
+   * stay as they were, so it learns nothing from this one.
+   */
+  readonly aside: <A>(use: (tab: Page, read: Snapshot) => Promise<A>) => Promise<Aside<A>>;
   /** Whether a box that waits for the person holds the reads and the acts of the tab. */
   readonly boxWaits: () => boolean;
   /**
@@ -384,16 +391,6 @@ export async function readWithin(
   }
 }
 
-/** Runs each step it is given once every step before it has ended. */
-function takingTurns() {
-  let turns: Promise<unknown> = Promise.resolve();
-  return <A>(step: () => Promise<A>): Promise<A> => {
-    const turn = turns.then(step);
-    turns = Promise.allSettled([turn]);
-    return turn;
-  };
-}
-
 function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): void {
   for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
 }
@@ -479,7 +476,7 @@ export function pageReaderFor(
   initialHosts: Iterable<string> = [],
   application?: number,
 ): PageReader {
-  const state = newState();
+  const [state, inTurn] = [newState(), takingTurns()];
   const named = new Set<string>(initialHosts);
   const frames = frameWatchOf(page);
   // How a load failed is noted before the read the failure wakes goes on.
@@ -487,10 +484,9 @@ export function pageReaderFor(
   const document = followDocument(page, state);
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
-  const inTurn = takingTurns();
   const playwright = connectionTo(page, limit, application);
   const { held, free } = boxesOn(page, playwright, application);
-  const read = async (late: ReadTime): Promise<SnapshotResult | undefined> => {
+  const read = async (late: ReadTime, aside: boolean): Promise<SnapshotResult | undefined> => {
     await document.wait();
     await Promise.all([frames.wait(limit, closing.signal), free()]);
     if (late.over || closed()) return undefined;
@@ -504,15 +500,15 @@ export function pageReaderFor(
     if (late.over) return undefined;
     // The tab may have gone back to one while this waited, and the read is of what it shows since.
     if (isOthers(page, application)) return { refused: "no_page" };
-    return applyRead(state, named, state.documents === reading, found);
+    return aside ? found.result : applyRead(state, named, state.documents === reading, found);
   };
   const drop = async () => {
     resetSnapshot(state);
     await playwright.end();
   };
-  const readInTime = async (stops?: AbortSignal): Promise<SnapshotResult> => {
+  const readInTime = async (stops?: AbortSignal, aside = false): Promise<SnapshotResult> => {
     if (closed()) throw new Error("The page reader is closed");
-    const result = await readWithin(limit, read, drop, stops);
+    const result = await readWithin(limit, (late) => read(late, aside), drop, stops);
     return unlessBox(held, result);
   };
   return {
@@ -525,6 +521,7 @@ export function pageReaderFor(
         const { tab } = await open;
         return byAgent(page, () => use(tab, shown, page, state.found.guarded));
       }),
+    aside: asideOf(inTurn, () => readInTime(undefined, true), playwright.current),
     boxWaits: held,
     links: () => state.links,
     namedHosts: () => [...named],

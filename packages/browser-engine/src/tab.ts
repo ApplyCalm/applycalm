@@ -42,7 +42,7 @@ import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { mayPost, watchPresses } from "./presses.ts";
-import { giveKeys, keepKeys, type KeyOptions, type KeyTab } from "./tab-keys.ts";
+import { giveKeys, keepKeys, keepMouse, type KeyOptions, type KeyTab } from "./tab-keys.ts";
 import { watchKeys } from "./keys.ts";
 import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
@@ -414,6 +414,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   watchKeys(page);
   // Before anything hears the person's presses, as one the app takes is none of the page's.
   keepKeys(page, tabs.options.takesKey);
+  keepMouse(page, tabs);
   watchSent(page, tabs.options.forms, tabs.options.sends);
   watchPresses(page, Date.now);
   followHands(page);

@@ -119,6 +119,8 @@ const PAGES = {
   "frame-sites": {},
   "frame-sites-inside": {},
   "frame-forms": { action: "/applications" },
+  "point-at": { action: "/applications" },
+  "point-at-inside": {},
   "repeated-fields": { action: "/applications" },
   "stops-nothing": { action: "/applications" },
   "choice-posts-unanswered": { action: "/unanswered" },

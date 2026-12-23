@@ -62,8 +62,8 @@ if (userData === undefined || page === undefined || result === undefined) {
   // A top-level await of whenReady() hangs an ES module main file, so it is chained.
   void app
     .whenReady()
+    .then(() => readyFor(local))
     .then(async () => {
-      await readyFor(local);
       if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
       if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });
@@ -85,6 +85,7 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "settles")
         return (await import("./tab-settles.ts")).settlesOfTab({ page, result });
       if (run === "find") return (await import("./tab-find.ts")).findOnTab({ page, result });
+      if (run === "point") return (await import("./tab-point.ts")).pointOnTab({ page, result });
       if (run === "labelled")
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
       if (run === "labelled-cases")
