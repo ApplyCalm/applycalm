@@ -29,7 +29,14 @@ const JOB = {
   status: "in_progress" as const,
 };
 const page = "https://jobs.example.com/kestrel/apply";
-const CITY: PointedField = { question: "City", kind: "textbox", nth: 1, of: 1, page };
+const CITY: PointedField = {
+  question: "City",
+  kind: "textbox",
+  over: "About you",
+  nth: 1,
+  of: 1,
+  page,
+};
 const YES: PointedField = {
   question: "Yes",
   kind: "radio",

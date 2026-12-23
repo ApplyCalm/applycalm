@@ -29,11 +29,13 @@ const Question = Schema.String.check(Schema.isMaxLength(400));
 const Place = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
 
 export const PointedField = Schema.Struct({
-  /** What the page asks at it, in the page's own words, or "" when nothing names it. */
+  /** What the page asks at it, in the page's own words, or "" when only an answer may name it. */
   question: Question,
   kind: FieldKind,
-  /** What the group around it asks, when its own words are an answer or ask nothing alone. */
+  /** The group it stands in, or the heading over it where several fields read the same. */
   group: Schema.optionalKey(Question),
+  /** The heading or region over it, which only tells it from a field of its name on a later step. */
+  over: Schema.optionalKey(Question),
   /** Its place among the fields of the page that read the same, and how many there are. */
   nth: Place,
   of: Place,

@@ -388,7 +388,7 @@ async function toolsOf(
       site: () => hostOf(options.tab().getURL()),
     });
   }
-  return scope.tools({ run, ...reach, fields: () => fieldsNow(reader) });
+  return scope.tools({ run, ...reach, fields: (stops) => fieldsNow(reader, stops) });
 }
 
 /**

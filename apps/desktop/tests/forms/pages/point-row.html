@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- A made-up form with dark colours, more fields than one message names, one long question, one name
+  under two headings, and two fields that nothing on the page tells apart. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Bakery</title>
+    <style>
+      body {
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+        margin: 24px;
+        max-width: 420px;
+        color: #e8e6e3;
+        background: #17181a;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 20px 0 10px;
+      }
+      label {
+        display: block;
+        margin: 0 0 12px;
+      }
+      input {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        height: 36px;
+        margin-top: 4px;
+        padding: 4px 10px;
+        border: 1px solid #6b6f76;
+        border-radius: 4px;
+        color: inherit;
+        background: #222427;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <form action="/applications" method="post">
+      <label>City you live in <input id="city" /></label>
+      <label
+        >Tell us about a time you changed how your team worked, what you learned from it and what
+        you would do in another way today <input id="long"
+      /></label>
+      <h2>Current employer</h2>
+      <label>Company <input id="current" /></label>
+      <h2>Previous employer</h2>
+      <label>Company <input id="previous" /></label>
+      <h2>People we can call</h2>
+      <label>Name of a colleague who knows your work at the counter <input id="first" /></label>
+      <label>Name of a colleague who knows your work at the counter <input id="second" /></label>
+      <h2>Your work with us</h2>
+      <label>Start date <input id="start" /></label>
+      <label>Hours a week <input id="hours" /></label>
+      <label>Shift you prefer <input id="shift" /></label>
+      <label>How you heard of us <input id="heard" /></label>
+      <label>Anything to add <input id="more" /></label>
+      <button id="send">Submit application</button>
+    </form>
+  </body>
+</html>

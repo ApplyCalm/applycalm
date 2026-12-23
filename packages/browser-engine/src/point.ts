@@ -49,7 +49,11 @@ interface Held {
 }
 
 /** The fields of the page now, read again once they are older than asked or one has gone. */
-function fieldsNow(page: WebContents, reader: Pick<PageReader, "aside">, onUnread: () => void) {
+function fieldsNow(
+  page: WebContents,
+  reader: Pick<PageReader, "aside">,
+  { over, onUnread }: { readonly over: AbortSignal; readonly onUnread: () => void },
+) {
   let held: Held | undefined;
   const letGo = async () => {
     const old = held;
@@ -58,10 +62,11 @@ function fieldsNow(page: WebContents, reader: Pick<PageReader, "aside">, onUnrea
   };
   const read = async (): Promise<Held | undefined> => {
     await letGo();
-    const found = await reader.aside(async (tab, shown) => {
-      const fields = await holdFields(tab, shown);
+    const found = await reader.aside(async (tab, shown, late) => {
+      const fields = await holdFields(tab, shown, late);
       return { fields, dots: await fields.dots() };
-    });
+    }, over);
+    if (over.aborted) return undefined;
     if ("refused" in found) {
       onUnread();
       return undefined;
@@ -115,8 +120,7 @@ interface Under extends Pick<Pointing, "onOver"> {
   mouse: Point | undefined;
 }
 
-async function draw({ page, outline, current, over }: Under, held: Held): Promise<void> {
-  if (over) return;
+async function draw({ page, outline, current }: Under, held: Held): Promise<void> {
   const box = current === undefined ? undefined : await held.fields.boxOf(current);
   const zoom = page.getZoomFactor();
   const inView = box && {
@@ -156,35 +160,34 @@ async function look(under: Under, at: Point, moved: boolean): Promise<void> {
 async function stepBy(under: Under, by: 1 | -1): Promise<void> {
   under.mouse = undefined;
   const held = await under.fields.now(FIELDS_MS);
-  const count = held?.fields.fields.length ?? 0;
-  if (held === undefined || count === 0) return;
-  const from = under.current ?? (by === 1 ? -1 : count);
-  const next = (from + by + count) % count;
+  const { fields, stops } = held?.fields ?? { fields: [], stops: [] };
+  if (held === undefined || stops.length === 0) return;
+  // By its words, as the page may have been read anew, and the mouse may be at one answer of a
+  // question, whose first one the keys stop at.
+  const from = stops.findIndex((place) => JSON.stringify(fields[place]) === under.told);
+  const before = from === -1 && by === -1 ? 0 : from;
+  const next = stops[(before + by + stops.length) % stops.length];
+  if (next === undefined) return;
   // A page that scrolls under an act of the agent's would spoil it.
   if (!agentActing()) await held.fields.reveal(next);
   await pointTo(under, held, next);
 }
 
-/** Points at the fields of `page`, which `reader` reads, until `stop`. */
-export function pointAt(
-  page: WebContents,
-  reader: Pick<PageReader, "aside">,
-  { colour, onOver, onPick, onUnread }: Pointing,
-): FieldPointer {
-  const end = () => {
-    if (!under.over) onUnread();
-  };
-  const under: Under = {
-    page,
-    onOver,
-    outline: outlineOn(page, colour),
-    fields: fieldsNow(page, reader, end),
-    over: false,
-    current: undefined,
-    told: undefined,
-    mouse: undefined,
-  };
-  const { fields, outline } = under;
+/**
+ * Keeps the field the keys chose while the page still has it, also under a new element as a page
+ * draws its form again. Once it went, nothing is pointed at, so a pick adds nothing.
+ */
+async function stays(under: Under): Promise<void> {
+  const { fields, current, told } = under;
+  if (current === undefined || (await fields.current()?.fields.has(current)) === true) return;
+  const held = await fields.read();
+  const place = held?.fields.fields.findIndex((field) => JSON.stringify(field) === told);
+  if (held !== undefined) await pointTo(under, held, place === -1 ? undefined : place);
+}
+
+/** The jobs of a pointing, each once the one before it ended. A failed one ends it with `end`. */
+function jobsOf(under: Under, end: () => void) {
+  const { page, fields } = under;
   const inTurn = inOrder(() => under.over || page.isDestroyed(), fields.letGo);
   const queue = (job: () => Promise<void>) => void inTurn(job).catch(end);
   // One look at a time waits, at where the pointer then is.
@@ -194,11 +197,37 @@ export function pointAt(
     coming = true;
     queue(async () => {
       coming = false;
+      if (under.mouse !== undefined) return look(under, under.mouse, moved);
+      await stays(under);
       const held = fields.current();
-      if (under.mouse !== undefined) await look(under, under.mouse, moved);
-      else if (held !== undefined) await draw(under, held);
+      if (held !== undefined) await draw(under, held);
     });
   };
+  return { queue, lookSoon };
+}
+
+/** Points at the fields of `page`, which `reader` reads, until `stop`. */
+export function pointAt(
+  page: WebContents,
+  reader: Pick<PageReader, "aside">,
+  { colour, onOver, onPick, onUnread }: Pointing,
+): FieldPointer {
+  const ending = new AbortController();
+  const end = () => {
+    if (!under.over) onUnread();
+  };
+  const under: Under = {
+    page,
+    onOver,
+    outline: outlineOn(page, colour),
+    fields: fieldsNow(page, reader, { over: ending.signal, onUnread: end }),
+    over: false,
+    current: undefined,
+    told: undefined,
+    mouse: undefined,
+  };
+  const { fields, outline } = under;
+  const { queue, lookSoon } = jobsOf(under, end);
   const follow = setInterval(() => lookSoon(false), FOLLOW_MS);
   const pick = () => {
     const field = fields.current()?.fields.fields[under.current ?? -1];
@@ -217,11 +246,16 @@ export function pointAt(
       });
     },
     step: (by) => queue(() => stepBy(under, by)),
-    pick: () => queue(async () => pick()),
+    pick: () =>
+      queue(async () => {
+        await stays(under);
+        pick();
+      }),
     stop: () => {
       if (under.over) return;
       under.over = true;
       clearInterval(follow);
+      ending.abort();
       void outline.stop();
       void fields.letGo();
     },
