@@ -15,6 +15,7 @@ import {
   offeredRefusal,
   readRefusal,
 } from "../../src/tools/browser.ts";
+import { fillTurn } from "../../src/tools/job-task.ts";
 import { browserTools, serveTools } from "../../src/tools/server.ts";
 
 void test("a field only the person fills names ac_handoff only to a turn that has it", () => {
@@ -34,6 +35,51 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
 // stands under that one condition, so a footer's link never ends the fill. It fills the page first,
 // asks only of fields where ApplyCalm took its value, and keeps every earlier refusal (council of
 // fill-goes-on).
+void test("a field in words ApplyCalm cannot read is tried again with what it asks, in English", () => {
+  for (const handsOver of [true, false])
+    assert.match(
+      actRefusal("needs_meaning", handsOver),
+      /Take the same act again with means: what the field asks for, in a few plain English words/,
+    );
+  const { description } = BrowserToolkit.tools.ac_browser_act;
+  assert.match(
+    description ?? "",
+    /another language than English or Arabic, give type, select, check/,
+  );
+});
+
+void test("the fill prompt has the agent say in English what each field of another language asks", () => {
+  const { prompt } = fillTurn({
+    job: { company: "Orchard Lane", role: "Shift lead", description: "", language: "sw" },
+    form: "https://orchard-lane.example/apply",
+    cv: "resume.pdf",
+    answers: [],
+    messages: [],
+    newMessages: [],
+    appLanguage: "English",
+    pictures: [],
+  });
+  assert.match(
+    prompt,
+    /another language than English or Arabic, give each act on a field means, what the field asks/,
+  );
+});
+
+void test("an account's or a card's number is left to the person", () => {
+  assert.match(actRefusal("bank_number", true), /which only the person gives/);
+});
+
+void test("the act tool takes what a field asks with each act on a field, and as words only", () => {
+  const { parametersSchema } = BrowserToolkit.tools.ac_browser_act;
+  const takes = Schema.is(parametersSchema);
+  const means = "first name";
+  assert.equal(takes({ action: { kind: "type", ref: "e1", text: "Rana", means } }), true);
+  assert.equal(takes({ action: { kind: "select", ref: "e1", option: "Oslo", means } }), true);
+  assert.equal(takes({ action: { kind: "check", ref: "e1", checked: true, means } }), true);
+  assert.equal(takes({ action: { kind: "press", ref: "e1", key: "Tab", means } }), true);
+  assert.equal(takes({ action: { kind: "type", ref: "e1", text: "Rana", means: 1 } }), false);
+});
+
 void test("a link to a site not confirmed keeps the agent filling on the page the tab stays on", () => {
   const words = moveRefusal("unconfirmed_host");
   assert.match(

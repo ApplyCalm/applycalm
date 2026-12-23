@@ -108,6 +108,8 @@ const PAGES = {
   steps: { action: "/applications" },
   holds: { action: "/applications" },
   "hold-gaps": { action: "/applications" },
+  languages: { action: "/applications" },
+  "language-steps": { action: "/applications" },
   "person-fields": { action: "/applications" },
   "person-fields-frame": {},
   "odd-fields": { action: "/applications" },

@@ -13,6 +13,8 @@ const select = (name: string, option: string) => ({
   kind: "select" as const,
   role: "combobox",
   name,
+  // An agent says this of a word such as "Crate", which no form asks with.
+  means: "the kind of tool",
   option,
 });
 const ACTED = { acted: true };

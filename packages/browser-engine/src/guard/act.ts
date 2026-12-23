@@ -1,7 +1,9 @@
 // Layers 1, 2 and 6 of the action guard for acting on a page (ARCHITECTURE §4.4). It is
 // default-deny: an act it does not know is refused, and a click it does not allow goes to the person.
 import { isAbsolute, join, relative, sep } from "node:path";
+import { holdsBankNumber } from "./bank-number.ts";
 import { alsoSends } from "./files.ts";
+import { needsMeaning } from "./meaning.ts";
 import { isPersonsField } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
@@ -74,14 +76,20 @@ export interface ActContext {
   readonly bySocket?: boolean;
 }
 
+/** An act on a field, with what the agent says the field asks, in English, where it says it. */
+interface OnField {
+  readonly ref: string;
+  readonly means?: string;
+}
+
 export type Act =
-  | { readonly kind: "type"; readonly ref: string; readonly text: string }
-  | { readonly kind: "select"; readonly ref: string; readonly option: string }
-  | { readonly kind: "check"; readonly ref: string; readonly checked: boolean }
+  | ({ readonly kind: "type"; readonly text: string } & OnField)
+  | ({ readonly kind: "select"; readonly option: string } & OnField)
+  | ({ readonly kind: "check"; readonly checked: boolean } & OnField)
   | { readonly kind: "upload"; readonly ref: string; readonly path: string }
   | { readonly kind: "scroll"; readonly direction: "up" | "down" }
   | { readonly kind: "click"; readonly ref: string }
-  | { readonly kind: "press"; readonly ref: string; readonly key: string };
+  | ({ readonly kind: "press"; readonly key: string } & OnField);
 
 export type ActRefusal =
   | "unknown_element"
@@ -99,6 +107,13 @@ export type ActRefusal =
   | "not_a_moving_key"
   /** A field only the person fills: a government ID, a date of birth, bank details or a password. */
   | "sensitive_field"
+  /** The text or the option holds an IBAN or a card number, which only the person gives. */
+  | "bank_number"
+  /**
+   * The field's words are not plainly English or Arabic, and the act does not say in plain English
+   * what it asks.
+   */
+  | "needs_meaning"
   /**
    * Playwright would put the act into another element than the one the read named, as typing into
    * a box drawn inside a label goes into the label's field.
@@ -341,6 +356,21 @@ export function onlyTheirs(element: Element): boolean {
   return written.some((name) => isPersonsField({ ...element, name }));
 }
 
+/**
+ * Whether `means`, what the agent says `field` asks, names a field only the person fills. It is read
+ * as the field's own name and as its question, so it can only add a refusal.
+ */
+const meansTheirs = (field: Element, means: string | undefined): boolean =>
+  means !== undefined &&
+  (onlyTheirs({ ...field, name: means }) ||
+    onlyTheirs({ ...field, groups: [...(field.groups ?? []), means] }));
+
+/** The words `act` puts in a field, or nothing when it puts in none. */
+function wordsPut(act: Act): string {
+  if (act.kind === "type") return act.text;
+  return act.kind === "select" ? act.option : "";
+}
+
 function decideOnElement(
   act: Exclude<Act, { kind: "scroll" }>,
   element: Element,
@@ -359,7 +389,9 @@ function decideOnElement(
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice,
   // but for a hidden file field, which had no act at all before a read showed it.
   const judged = act.kind !== "upload" || element.hidden === true;
-  if (judged && onlyTheirs(field)) return refuse("sensitive_field");
+  const means = act.kind === "upload" ? undefined : act.means;
+  if (judged && (onlyTheirs(field) || meansTheirs(field, means))) return refuse("sensitive_field");
+  if (holdsBankNumber(wordsPut(act))) return refuse("bank_number");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).
@@ -374,7 +406,9 @@ function decideOnElement(
     );
   // Layer 6: what the agent puts in a field goes only to a site the person confirmed. A moving
   // key can change a radio or a number, so it asks too, as the owner chose on 2026-12-02.
-  return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
+  if (!onConfirmedSite(context.page, context.confirmedSites)) return NOT_CONFIRMED;
+  // Asked last, so the agent says it only of a field that would take the act.
+  return act.kind !== "upload" && needsMeaning(field, means) ? refuse("needs_meaning") : ALLOW;
 }
 
 /** Whether the agent may take this act on this element of the page. */

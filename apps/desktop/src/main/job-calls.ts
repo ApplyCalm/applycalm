@@ -21,6 +21,8 @@ type Refusal = RefusalOf<SnapshotResult> | RefusalOf<NavigateResult> | RefusalOf
 const REFUSED: Record<Refusal, CallCame> = {
   persons_tab: "personsTab",
   sensitive_field: "personsField",
+  bank_number: "personsField",
+  needs_meaning: "notThere",
   unconfirmed_host: "siteNotConfirmed",
   form_taken_back: "siteNotConfirmed",
   not_filling: "addressRefused",

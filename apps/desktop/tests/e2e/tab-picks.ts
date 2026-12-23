@@ -16,10 +16,12 @@ import {
   WORKS,
 } from "./tab-press.ts";
 
+// An agent says this of a word such as "Plot", which no form asks with.
+const means = "the kind of work";
 const pick = (tab: Tab, name: string, option: string, more: Partial<ActScope> = {}) =>
-  takeOn(tab, name, (ref) => ({ kind: "select", ref, option }), more);
+  takeOn(tab, name, (ref) => ({ kind: "select", ref, option, means }), more);
 const press = (tab: Tab, name: string, key: string, more: Partial<ActScope> = {}) =>
-  takeOn(tab, name, (ref) => ({ kind: "press", ref, key }), more);
+  takeOn(tab, name, (ref) => ({ kind: "press", ref, key, means }), more);
 
 /** What an act answered and the sites of what it made the tab hold, which is dropped after it. */
 async function seenOf(tab: Tab, act: Promise<unknown>) {

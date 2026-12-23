@@ -63,6 +63,8 @@ const ACTS = [
     { refused: "sensitive_field" },
     ["type", "personsField"],
   ],
+  [{ kind: "type", ref: "e4", text: TYPED }, { refused: "bank_number" }, ["type", "personsField"]],
+  [{ kind: "type", ref: "e4", text: TYPED }, { refused: "needs_meaning" }, ["type", "notThere"]],
   [
     { kind: "click", ref: "e5" },
     { handoff: "button_needs_human" },

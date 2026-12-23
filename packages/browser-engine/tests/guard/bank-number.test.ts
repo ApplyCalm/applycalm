@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { holdsBankNumber } from "../../src/guard/bank-number.ts";
+
+// Example numbers of the IBAN standard and of card networks' test pages, which name no account.
+void test("an IBAN with a right checksum is found, in any script's digits and with spaces", () => {
+  for (const text of [
+    "DE89370400440532013000",
+    "DE89 3704 0044 0532 0130 00",
+    "GB29 NWBK 6016 1331 9268 19",
+    "gb29nwbk60161331926819",
+    "FR14-2004-1010-0505-0001-3M02-606",
+    "My account is SA03 8000 0000 6080 1016 7519, thank you",
+    "SA٠٣٨٠٠٠٠٠٠٠٦٠٨٠١٠١٦٧٥١٩",
+    "ＤＥ８９３７０４００４４０５３２０１３０００",
+    "NO9386011117947",
+  ])
+    assert.equal(holdsBankNumber(text), true, text);
+});
+
+void test("a card number with a right checksum is found, whole or in the groups a card shows", () => {
+  for (const text of [
+    "4111111111111111",
+    "4111 1111 1111 1111",
+    "5555-5555-5555-4444",
+    "2223003122003222",
+    "3782 822463 10005",
+    "378282246310005",
+    "3056 930902 5904",
+    "6011111111111117",
+    "3530111333300000",
+    "٤١١١ ١١١١ ١١١١ ١١١١",
+    "Card: 4111 1111 1111 1111.",
+  ])
+    assert.equal(holdsBankNumber(text), true, text);
+});
+
+void test("a number with a wrong checksum, length or first digits is none", () => {
+  for (const text of [
+    "DE88370400440532013000",
+    "DE8937040044053201300",
+    "XX89370400440532013000",
+    "4111111111111112",
+    "411111111111111",
+    "0000 0002 1825 0097", // An ORCID.
+    "9999999999999995",
+  ])
+    assert.equal(holdsBankNumber(text), false, text);
+});
+
+void test("phones, salaries, dates, addresses and codes of a person's own work are none", () => {
+  for (const text of [
+    "+34 600 123 456",
+    "+4915112345678",
+    "00966 50 123 4567",
+    "+4111111111111111",
+    "45000 - 50000 EUR",
+    "40000 50000 60000 70000",
+    "2019-2023, 2015-2019",
+    "4111 Lane Street, 11111 Orchard",
+    "https://orchard.example/in/4111111111111111",
+    "https://orchard.example/?id=4111111111111111",
+    "commit4111111111111111",
+    "NP2024 Senior engineer at Orchard Lane",
+    "",
+  ])
+    assert.equal(holdsBankNumber(text), false, text);
+});
+
+/** A number of `length` digits that starts with `start`, is zeros after it and passes Luhn's check. */
+function cardOf(start: string, length: number): string {
+  const body = start.padEnd(length - 1, "0");
+  const sum = Array.from(body)
+    .toReversed()
+    .map((digit, at) => Number(digit) * (at % 2 === 0 ? 2 : 1))
+    .reduce((total, value) => total + (value > 9 ? value - 9 : value), 0);
+  return body + String((10 - (sum % 10)) % 10);
+}
+
+const starts = (list: string) => list.split(" ").filter((start) => start !== "");
+
+void test("each network's first and last numbers are found, and those just outside are not", () => {
+  const networks: readonly (readonly [string, number, string, string])[] = [
+    ["Visa", 13, "40 49", ""],
+    ["Visa", 16, "40 49", ""],
+    ["Visa", 19, "40 49", ""],
+    ["Mastercard", 16, "51 55 2221 2229 2230 2299 2300 2699 2700 2719 2720", "50 56 2220 2721"],
+    ["American Express", 15, "34 37", "33 35 38"],
+    ["Diners Club", 14, "300 305 36 38 39", "306 37"],
+    ["Discover", 16, "6011 644 649 65", "643 66"],
+    ["JCB", 16, "3528 3529 3530 3589", "3527 3590"],
+    ["UnionPay", 16, "62", "63"],
+    ["RuPay", 16, "60 81 82", "61 83"],
+    ["Mir", 16, "2200 2204", "2205"],
+    ["Troy", 16, "9792", "9791 9793"],
+  ];
+  for (const [network, length, inside, outside] of networks) {
+    for (const start of starts(inside))
+      assert.equal(holdsBankNumber(cardOf(start, length)), true, `${network} ${start}`);
+    for (const start of starts(outside))
+      assert.equal(holdsBankNumber(cardOf(start, length)), false, `${network}, not ${start}`);
+  }
+});

@@ -1,10 +1,9 @@
 // Acts on an element of the tab's latest read, as the agent asks, only when the action guard allows
 // it (ARCHITECTURE §4.4 and §4.5). A change here is the owner's to read line by line (AGENTS.md,
 // rule 28).
-import { realpath, stat } from "node:fs/promises";
-import { isAbsolute, join, normalize, sep } from "node:path";
 import type { WebContents } from "electron";
 import type { ElementHandle, Frame, Page } from "playwright-core";
+import { resolveFile } from "./act-file.ts";
 import { talksBySocket } from "./agent-press.ts";
 import { listOpens } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
@@ -124,44 +123,6 @@ const ACT_MS = 5000;
 const NAMED_MS = 1000;
 // A scroll moves the page this far, most of a screen of the tab.
 const SCROLL_PX = 600;
-
-const isMissing = (cause: unknown) =>
-  cause instanceof Error &&
-  "code" in cause &&
-  (cause.code === "ENOENT" || cause.code === "ENOTDIR");
-
-/** The file's real path, every link followed, or nothing when it is not a regular file. */
-async function realFile(path: string): Promise<string | undefined> {
-  try {
-    const real = await realpath(path);
-    return (await stat(real)).isFile() ? real : undefined;
-  } catch (cause) {
-    if (isMissing(cause)) return undefined;
-    throw cause;
-  }
-}
-
-/** The act, with the real path of the file an upload names, and the folder's real path. */
-interface Resolved {
-  readonly act: Act;
-  readonly folder: string;
-}
-
-type Unresolved = { readonly refused: "not_a_file" | "outside_application_folder" };
-
-/** `act` with its file's real path, or why an upload names no file of the folder. */
-async function resolve(act: Act, folder: string): Promise<Resolved | Unresolved> {
-  if (act.kind !== "upload") return { act, folder };
-  // The agent names a file by its path in the folder, so no path of the person's home reaches the
-  // provider, as the owner chose on 2026-12-02. A path out of it is refused before the disk is
-  // asked, so no answer tells whether a file there exists. The guard asks where a link leads.
-  const named = normalize(act.path);
-  if (isAbsolute(named) || named.split(sep)[0] === "..")
-    return { refused: "outside_application_folder" };
-  const file = await realFile(join(folder, named));
-  if (file === undefined) return { refused: "not_a_file" };
-  return { act: { ...act, path: file }, folder: await realpath(folder) };
-}
 
 interface PageNode extends FocusNode {
   /** The page the node is in, whose focus the engine follows down through open shadow roots. */
@@ -328,6 +289,8 @@ interface OnElement {
   readonly all: ReadonlyMap<string, Seen>;
   /** Whether a read of the document found the element the person's. */
   readonly persons: boolean;
+  /** Marks the element the person's, so later reads hide its value and later acts leave it. */
+  readonly nowTheirs: () => void;
   readonly confirmedSites: readonly string[];
   readonly folder: string;
   readonly ended: AbortSignal;
@@ -388,7 +351,11 @@ function notAllowed(on: OnElement, control: Control, at: FrameAt): ActResult | u
     applicationFolder: on.folder,
     bySocket: [on.page, ...reachedFrom(on.page)].some(talksBySocket),
   });
-  if (decision.verdict === "refuse") return { refused: decision.reason };
+  if (decision.verdict === "refuse") {
+    // What the agent said the field asks is in no later read, and tells whose it is as its words do.
+    if (decision.reason === "sensitive_field") on.nowTheirs();
+    return { refused: decision.reason };
+  }
   return decision.verdict === "handoff"
     ? handedOver(decision.reason, at, on.confirmedSites)
     : undefined;
@@ -488,11 +455,11 @@ const afterPress = (page: WebContents, { ended, mayDrive }: ActScope) =>
  * it, so the agent's text never reaches a locator (§4.5). An upload reads the file's real path.
  */
 export async function actTab(reader: PageReader, scope: ActScope, asked: Act): Promise<ActResult> {
-  const done = await reader.inRead(async (tab, seen, page, guarded) => {
+  const done = await reader.inRead(async (tab, seen, page, found) => {
     const waited = await afterPress(page, scope);
     if (waited !== undefined) return waited;
     // The file is resolved in the act's own turn, so little time passes before Chromium opens it.
-    const resolved = await resolve(asked, scope.folder);
+    const resolved = await resolveFile(asked, scope.folder);
     if ("refused" in resolved) return resolved;
     const { act, folder } = resolved;
     // The tab may have left its page since its latest read.
@@ -522,7 +489,10 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       act,
       seen: shown,
       all: seen,
-      persons: guarded.get(act.ref) === keyOf(shown),
+      persons: found.guarded.get(act.ref) === keyOf(shown),
+      nowTheirs: () => {
+        for (const refs of [found.theirs, found.guarded]) refs.set(act.ref, keyOf(shown));
+      },
       confirmedSites: scope.confirmedSites,
       folder,
       ended: scope.ended,
@@ -530,15 +500,15 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
       playbookFor: scope.playbookFor,
     };
-    const found = await agentMoves(() =>
+    const lookup = await agentMoves(() =>
       withElement(tab, act.ref, (element) =>
         actOnElement(element, on).catch((cause: unknown) =>
           failedAct(stopOf(on, cause), on.folder),
         ),
       ),
     );
-    if (found.gone) return { refused: "unknown_element" } satisfies ActResult;
-    return withBox(page, handed(found.value));
+    if (lookup.gone) return { refused: "unknown_element" } satisfies ActResult;
+    return withBox(page, handed(lookup.value));
   });
   return done ?? { refused: reader.boxWaits() ? "page_box" : "not_read" };
 }
