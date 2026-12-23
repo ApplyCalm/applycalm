@@ -2,7 +2,7 @@
 // that message in place of what they were writing, which comes back after (queued-edit.ts).
 import { type ComponentProps, useEffect, useRef } from "react";
 import type { JobView } from "../../shared/job.ts";
-import { useGoOn } from "../frame/next-waiting.ts";
+import { useFocusOnArrival, useGoOn } from "../frame/next-waiting.ts";
 import { boxes } from "./box-draft.ts";
 import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
@@ -35,6 +35,7 @@ export function QueuedComposer(props: QueuedComposerProps) {
   const goOn = useGoOn();
   const [{ sending = false }] = useKept(boxes, editBox(application));
   useFocusOnEdit(application, edit);
+  useFocusOnArrival();
   useEffect(() => {
     // A change on its way hears from the store whether it was kept.
     if (messages === undefined || sending) return;

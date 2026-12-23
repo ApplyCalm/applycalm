@@ -1,4 +1,4 @@
-import { Clock, FolderPlus, Pin, SquarePen } from "lucide-react";
+import { Clock, FolderPlus, Pin, SquarePen, TriangleAlert } from "lucide-react";
 import { Icon } from "../Icon.tsx";
 import {
   type DOMAttributes,
@@ -23,6 +23,12 @@ import {
   searching,
 } from "./SidebarSearch.tsx";
 import { type Undo, UndoNotice } from "./UndoNotice.tsx";
+
+/** What came of a menu's command, for a moment. */
+export interface Said {
+  readonly text: string;
+  readonly failed: boolean;
+}
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
@@ -84,7 +90,7 @@ interface SidebarProps {
   /** The last change that can be undone, beside the person's menu while it can. */
   readonly undo?: Undo | undefined;
   /** What just came of a menu's command, which stands in the undo notice's place for a moment. */
-  readonly said?: string | undefined;
+  readonly said?: Said | undefined;
   /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
   readonly onPick?: (() => void) | undefined;
 }
@@ -297,8 +303,12 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
 function FootNotice({ said, undo }: Pick<SidebarProps, "said" | "undo">) {
   if (said !== undefined)
     return (
-      <p data-part="said" className="min-w-0 truncate px-2 text-meta text-ink-muted">
-        {said}
+      <p
+        data-part="said"
+        className={`flex min-w-0 items-center gap-1 px-2 text-meta ${said.failed ? "text-danger" : "text-ink-muted"}`}
+      >
+        {said.failed ? <Icon icon={TriangleAlert} /> : null}
+        <span className="truncate">{said.text}</span>
       </p>
     );
   return undo === undefined ? null : <UndoNotice undo={undo} />;
@@ -310,6 +320,7 @@ function FootNotice({ said, undo }: Pick<SidebarProps, "said" | "undo">) {
  */
 export function Sidebar(props: SidebarProps) {
   const { product, navigation, workingOn, newApplication, search, person, onPick } = props;
+  const notice = props.said !== undefined || props.undo !== undefined;
   return (
     <div
       data-part="sidebar"
@@ -342,8 +353,11 @@ export function Sidebar(props: SidebarProps) {
           )}
         </>
       )}
-      <div className="flex items-center border-t border-line p-2">
-        <div className="min-w-16 flex-1">{person}</div>
+      <div
+        data-notice={notice ? "" : undefined}
+        className="group/foot flex items-center border-t border-line p-2"
+      >
+        <div className="min-w-16 grow">{person}</div>
         <FootNotice said={props.said} undo={props.undo} />
       </div>
     </div>

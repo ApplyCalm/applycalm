@@ -413,6 +413,8 @@ for (const [language, appearance] of [
         assert.deepEqual(await messagesIn(page, planner), [WORDS[language]]);
         assert.deepEqual(await messagesIn(page, librarian), []);
         assert.equal(await box.inputValue(), "");
+        // The next message can be written at once.
+        await shown(box.and(page.locator(":focus")));
         await page.screenshot({ path: join(shots, `next-${language}-${appearance}.png`) });
         // Enter alone sends and stays.
         await box.fill(WORDS[language]);

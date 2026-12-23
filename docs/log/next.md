@@ -467,6 +467,8 @@ The numbers from 443 to 459 are left for other branches.
 492. Ask whether a pack or an email is due again after the person cleared a message a stopped turn had read. `postApproveDue` in `packages/core/src/fit.ts` still counts it, so Try again runs a turn with nothing new to answer. A fill stays due on purpose, as the stopped turn may have changed the form (council on `slash-commands`).
 493. Tell again of a follow-up reminder whose notification Linux could not show. Electron reports a failed notification on macOS and Windows only, so on Linux the reminder counts as told of. Its mark still shows in the app (`telling.ts`).
 494. Follow a change of the computer's time zone while the app is awake. The timer set for nine in the old zone stays until the next change, wake or start, and the main process may keep the old zone until it starts again (`follow-up-watch.ts`).
+495. Keep the order of copies. "Copy text" of a sent document reads the file first, so a message or an ID copied meanwhile is overwritten when that read ends. `jobCopies` orders the document copies alone (council of `sidebar-conveniences`).
+496. Leave the person where they went when they open another application and come back while "Send and go to next" still saves. `next-waiting.ts` looks at the address alone (council of `sidebar-conveniences`).
 
 ## Crash recovery
 
