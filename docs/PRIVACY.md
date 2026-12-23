@@ -21,6 +21,7 @@ The folder holds:
 - the day of each follow-up reminder. Its notification names no company or role
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
+- when Codex runs with your own setup, that it asked for your permission, what kind of request it was, the name of your own tool that asked and how it ended. ApplyCalm writes the command, the file names and your answers to no file
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins
@@ -50,7 +51,7 @@ The agent does not read your profile while it is still looking for the applicati
 
 Your AI tool has its own folder and may keep a record of its own. ApplyCalm asks Codex, Claude Code and Pi to keep none. OpenCode keeps sessions in its database, which ApplyCalm deletes after use, and one can remain after a crash.
 
-An advanced setting runs Codex with your own setup, tools and skills. Those tools can then read and send whatever you let them.
+An advanced setting runs Codex with your own setup, tools and skills. Those tools can then read and send whatever you let them. When Codex or one of your tools asks you something first, your answer goes to it, and what Codex learns goes to its AI provider.
 
 ## What your usual browser can send
 
