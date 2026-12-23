@@ -50,7 +50,7 @@ import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import { type Going, withGoing } from "./job-going.ts";
 import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
-import { startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
+import { runsLeaveTab, startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
@@ -413,7 +413,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    if ((await scope.stands?.()) === false) return undefined;
+    if (!(await runsLeaveTab(runs, scope))) return undefined;
     if ("search" in scope && (await scope.search.turn()) === undefined) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;

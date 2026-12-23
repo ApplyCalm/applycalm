@@ -28,6 +28,7 @@ type HostRun =
   | "look-all"
   | "public"
   | "turn"
+  | "phone-tries"
   | "ats"
   | "slow-lists"
   | "own-form"
@@ -95,6 +96,10 @@ export const publicInHost = (folder: string, address: string) => runHost(folder,
 
 /** Runs tab-host.ts's turns that a refusal off the web meets as the tab goes to the person. */
 export const turnInHost = (folder: string) => runHost(folder, "http://127.0.0.1:9/", "turn");
+
+/** Runs tab-host.ts's tries of a phone beside a turn at work, and gives what came of each. */
+export const phoneTriesInHost = (folder: string) =>
+  runHost(folder, "http://127.0.0.1:9/", "phone-tries");
 
 /** Runs tab-host.ts's colour scheme run on `address`, and gives what the page was told. */
 export const schemeInHost = (folder: string, address: string) => runHost(folder, address, "scheme");

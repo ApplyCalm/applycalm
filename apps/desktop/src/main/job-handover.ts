@@ -46,13 +46,31 @@ export const whileAllowed = (
 });
 
 /**
- * Leaves the person Try again on the computer when the phone that asked for a turn may not start it
- * any more, as what they chose on the phone is kept.
+ * Leaves the person Try again on the computer when a turn a phone asked for may not start any more,
+ * as what they chose on the phone, or what its turn before found, is kept.
  */
-async function notePhoneGone(runs: Runs, { application, allowed }: AnyScope): Promise<void> {
-  if (allowed?.() !== false || runs.quitting.now || runs.working.has(application)) return;
+async function noteRefused(runs: Runs, application: number): Promise<void> {
+  if (runs.quitting.now || runs.working.has(application)) return;
   await runs.options.workspace(noteNotStarted(application, false));
   runs.options.changed(application);
+}
+
+/** Whether the saved runs leave the turn of `scope` the tab. A phone's Try again they refuse is noted. */
+export async function runsLeaveTab(runs: Runs, scope: AnyScope): Promise<boolean> {
+  if ((await scope.stands?.()) !== false) return true;
+  if (scope.tabFree !== undefined) await noteRefused(runs, scope.application);
+  return false;
+}
+
+/** Whether a phone may still start the turn of `scope`, by what is so now and the last `look` at the runs. */
+function stillFree({ allowed, stands, tabFree }: AnyScope) {
+  let left = true;
+  return {
+    look: async () => {
+      if (tabFree !== undefined) left = (await stands?.()) !== false;
+    },
+    now: () => left && allowed?.() !== false && tabFree?.() !== false,
+  };
 }
 
 export async function startAfterHandover<T>(
@@ -61,7 +79,8 @@ export async function startAfterHandover<T>(
   start: Pick<HandoverChecks, "when" | "claim">,
   begin: (runs: Runs, scope: AnyScope, agent: RunAgent) => Promise<T>,
 ) {
-  const { application, recipient, allowed, tabFree } = scope;
+  const { application, recipient } = scope;
+  const free = stillFree(scope);
   const { workspace, agentOf, changed } = runs.options;
   let watching = "handBack" in scope ? scope.handBack : undefined;
   // A Send it since the turn was asked, or a move from the browser bar while a fill was queued, gave
@@ -73,7 +92,7 @@ export async function startAfterHandover<T>(
     const off = cancelled();
     // One uninterrupted fill keeps the same buttons, including clicks already on their way.
     if ("sequence" in scope && scope.sequence?.waiting) watching = scope.sequence.waiting.driven;
-    const stopping = stopPrevious(runs, application, watching, off);
+    const stopping = stopPrevious(runs, scope, watching, off);
     if ("sequence" in scope && scope.sequence) delete scope.sequence.waiting;
     // An answer or retry can start a fill while another application is still stopping.
     if ("fillSite" in scope && !runs.working.has(application)) {
@@ -88,7 +107,9 @@ export async function startAfterHandover<T>(
       // (Next 335 and 103).
       if (off) void tookControl(runs, application, watching).catch(runs.options.takeFailed);
     }
-    return stopping;
+    await stopping;
+    // The turn that made way can have left the person its form or page since the runs were read.
+    await free.look();
   };
   const claim = () => {
     if (!cancelled()) start.claim?.();
@@ -104,11 +125,11 @@ export async function startAfterHandover<T>(
         : providerStop(agent, scope.unsaved).catch(() => undefined);
     const chosen = await agentAfterHandover(recipient, read, handover, {
       ...start,
-      allowed: () => allowed?.() !== false && tabFree?.() !== false,
+      allowed: free.now,
       claim,
       stops,
     });
-    if (!chosen) await notePhoneGone(runs, scope);
+    if (!chosen && !free.now()) await noteRefused(runs, application);
     if (!chosen || runs.quitting.now) return undefined;
     const handBack = watching ? { handBack: watching } : {};
     const unsaved = chosen.stop ? { unsaved: chosen.stop } : {};
@@ -124,10 +145,10 @@ export async function startAfterHandover<T>(
   }
 }
 
-/** The turn at work gives way to one of `next`, but to a `cancelled` one only its own watch does. */
+/** The turn at work gives way to that of `scope`, but to a `cancelled` one only its own watch does. */
 async function stopPrevious(
   runs: Runs,
-  next: number,
+  { application: next, tabFree }: AnyScope,
   handBack: Driven | undefined,
   cancelled: boolean,
 ): Promise<void> {
@@ -144,7 +165,8 @@ async function stopPrevious(
   const others = [...working].filter(([application]) => application !== next);
   for (const [id, fiber] of others) {
     runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), "otherApplication"));
-    runs.driven.get(id)?.owner.toPerson();
+    // A phone's turn starts only while the person leaves the tab alone, which this watch still tells.
+    if (tabFree === undefined) runs.driven.get(id)?.owner.toPerson();
     refresh(runs.options, id);
   }
   await Promise.all([...working.values()].map((fiber) => runs.ends.stopForHandover(fiber)));
