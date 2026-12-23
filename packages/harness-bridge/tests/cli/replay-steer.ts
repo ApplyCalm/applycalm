@@ -7,6 +7,11 @@ import { createInterface } from "node:readline";
 const print = (value: object) => process.stdout.write(JSON.stringify(value) + "\n");
 const ended = { type: "result", subtype: "success", is_error: false };
 
+const begins = (tools: readonly string[]) => {
+  const mcp_servers = [{ name: "applycalm", status: "connected" }];
+  print({ type: "system", subtype: "init", tools, mcp_servers });
+};
+
 /** Claude Code, which reads the words as one more line of its input. */
 export async function steeredClaude(folder: string, scenario: string) {
   let first = true;
@@ -14,16 +19,18 @@ export async function steeredClaude(folder: string, scenario: string) {
     appendFileSync(join(folder, "input"), line + "\n");
     if (first) {
       first = false;
-      const mcp_servers = [{ name: "applycalm", status: "connected" }];
-      print({ type: "system", subtype: "init", tools: ["mcp__applycalm__ac_ping"], mcp_servers });
+      begins(["mcp__applycalm__ac_ping"]);
       continue;
     }
     const command_uuid = JSON.parse(line).uuid;
     const told = (state: string) => print({ type: "command_lifecycle", command_uuid, state });
+    // Claude Code lists its tools again as it begins a reply of its own to the words.
+    if (scenario === "steer-again") begins(["mcp__applycalm__ac_ping"]);
+    if (scenario === "steer-unlocked") begins(["mcp__applycalm__ac_ping", "Bash"]);
     if (scenario === "steer-cut")
       print({ ...ended, is_error: true, terminal_reason: "aborted_streaming" });
     if (scenario === "steer-refused") told("refused");
-    if (scenario === "steer" || scenario === "steer-cut") told("started");
+    if (["steer", "steer-cut", "steer-again"].includes(scenario)) told("started");
     print(ended);
     break;
   }
