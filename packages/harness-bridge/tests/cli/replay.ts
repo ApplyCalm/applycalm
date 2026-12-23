@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { signIn, signOut } from "./replay-sign-in.ts";
 
 const [folder = "", tool = "", ...args] = process.argv.slice(2);
 const print = (value: object) => process.stdout.write(JSON.stringify(value) + "\n");
@@ -178,6 +179,8 @@ async function agent() {
 }
 
 if (args[0] === "--version") process.stdout.write("1.2.3\n");
+else if (args.includes("login")) await signIn(folder, tool);
+else if (args.includes("logout")) signOut(folder, tool);
 else if (tool === "claude") await claude();
 else if (tool === "grok") await grok();
 else await agent();

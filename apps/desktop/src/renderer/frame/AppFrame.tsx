@@ -198,7 +198,8 @@ function FrameNotices({ job }: { readonly job: ReactNode }) {
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
-  readonly current: Destination;
+  /** The page's place in the navigation. The set-up has none. */
+  readonly current: Destination | undefined;
   /** The application open in the Workspace or beside the Applications list. */
   readonly openId?: string | undefined;
   readonly state: SettingsState;

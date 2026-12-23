@@ -6,6 +6,7 @@ import type { FeedItem, RunEnd } from "../preview/model.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
+import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -51,9 +52,20 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         <span>{(whyOnly ? why : words)[item.reason]}</span>
       </p>
       {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
-      {retryOff || item.retryOff || NO_RETRY.includes(item.reason) ? null : <Retry />}
+      {retryOff || item.retryOff || NO_RETRY.includes(item.reason) ? null : (
+        <>
+          <SignInHere item={item} />
+          <Retry />
+        </>
+      )}
     </div>
   );
+}
+
+/** The sign-in an end asks for, before its Try again. */
+function SignInHere({ item: { reason, cli } }: { readonly item: Item<"ended"> }) {
+  if (reason === "cliSignedOut" && cli) return <ToolSignIn provider={cli} told />;
+  return reason === "signedOut" || reason === "signInLocked" ? <CodexSignInLink /> : null;
 }
 
 /** The mark of an end: the person's Take control, Send it or Stop, or a fault. */

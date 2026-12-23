@@ -1,4 +1,6 @@
 // Shared schemas for Settings' Providers: each AI harness ApplyCalm finds, where, and its state.
+import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
+import { signInMethods } from "@applycalm/harness-bridge/cli/sign-in";
 import { Schema } from "effect";
 
 /**
@@ -54,3 +56,39 @@ export const ProviderInstallResultSchema = Schema.Union([
 ]);
 export type ProviderInstallResult = typeof ProviderInstallResultSchema.Type;
 export const parseProviderInstallResult = Schema.decodeUnknownSync(ProviderInstallResultSchema);
+
+/** A sign-in with the provider's own tool. A method is Claude Code's, beside its first choice. */
+export const ProviderSignInSchema = Schema.Struct({
+  provider: Schema.Literals(cliProviders),
+  method: Schema.optionalKey(Schema.Literals(signInMethods)),
+});
+export type ProviderSignIn = typeof ProviderSignInSchema.Type;
+
+/**
+ * Where a running sign-in stands. The page gets the site's name and never the link, which main
+ * opens or copies. `opened` is null while the tool opens the page itself.
+ */
+export const ProviderSignInPageSchema = Schema.Struct({
+  provider: Schema.Literals(cliProviders),
+  site: Schema.NullOr(Schema.String),
+  code: Schema.NullOr(Schema.String),
+  opened: Schema.NullOr(Schema.Boolean),
+});
+export type ProviderSignInPage = typeof ProviderSignInPageSchema.Type;
+export const parseProviderSignInPage = Schema.decodeUnknownSync(ProviderSignInPageSchema);
+
+/** `unconfirmed` means the tool said it finished, and then could not show the account. */
+export const ProviderSignInResultSchema = Schema.Literals([
+  "signedIn",
+  "unconfirmed",
+  "cancelled",
+  "expired",
+  "failed",
+  "missing",
+]);
+export type ProviderSignInResult = typeof ProviderSignInResultSchema.Type;
+export const parseProviderSignInResult = Schema.decodeUnknownSync(ProviderSignInResultSchema);
+
+export const ProviderSignOutResultSchema = Schema.Literals(["signedOut", "busy", "failed"]);
+export type ProviderSignOutResult = typeof ProviderSignOutResultSchema.Type;
+export const parseProviderSignOutResult = Schema.decodeUnknownSync(ProviderSignOutResultSchema);

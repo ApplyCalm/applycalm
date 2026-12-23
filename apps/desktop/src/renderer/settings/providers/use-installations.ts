@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ProviderId, ReturnScan } from "../../../shared/providers.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
-import type { ProvidersRead } from "./ProvidersSection.tsx";
+import type { ProvidersRead } from "./provider-status.ts";
 
 export function useWindowReturn(watching: boolean) {
   const [visit, start] = useState(0);

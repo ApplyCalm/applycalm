@@ -117,6 +117,14 @@ export type OpenCodeChoice = typeof OpenCodeChoiceSchema.Type;
 export const isOpenCodeChoice = Schema.is(OpenCodeChoiceSchema);
 export type ModelSource = typeof ModelSourceSchema.Type;
 
+/** The providers in the agent menu from the start. Pi and OpenCode join it when the person adds them. */
+const MenuProviderSchema = Schema.Literals(["codex", ...cliProviders]);
+export type MenuProvider = typeof MenuProviderSchema.Type;
+
+/** The steps of the set-up a new data folder opens on, in its order (PRD, Journey A). */
+export const SETUP_STEPS = ["welcome", "ai", "cvs", "preferences"] as const;
+export type SetupStep = (typeof SETUP_STEPS)[number];
+
 const pickerProviders = {
   piInPicker: Schema.optionalKey(Schema.Boolean),
   directInPicker: Schema.optionalKey(Schema.Boolean),
@@ -124,10 +132,14 @@ const pickerProviders = {
 
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
+  /** The providers the person took out of the agent menu. */
+  offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   cliModel: Schema.optionalKey(CliModelId),
+  /** The step of the set-up the person is at. Left out once they finished or left it. */
+  setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,
   appearance: AppearanceSchema,
   /** The look every tab of the browser starts with. Omitted, its pages look as the app does. */
@@ -173,6 +185,8 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
   ...pickerProviders,
+  menu: Schema.optionalKey(Schema.Struct({ provider: MenuProviderSchema, shown: Schema.Boolean })),
+  setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),

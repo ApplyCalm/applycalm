@@ -13,8 +13,8 @@ export interface NavigationItem {
 export interface Navigation {
   readonly name: string;
   readonly items: readonly NavigationItem[];
-  /** The id of the item whose page shows. */
-  readonly current: string;
+  /** The id of the item whose page shows, or undefined on a page of its own. */
+  readonly current: string | undefined;
 }
 
 export const ITEM = `flex items-center gap-2 rounded-control px-2 ${FOCUS}`;

@@ -10,11 +10,11 @@ For Pi, set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `MISTRAL_API_KEY` in the en
 
 To check Pi 1.10.0 without an account, run [the offline probe](../packages/harness-bridge/scripts/probe-pi.ts) on Electron’s Node with the absolute path to Pi as its first argument. To test the packaged extension, pass the build’s `prompt.js` as the second argument. It uses a scripted model and local HTTP tools. It tests CV import, the job record, refusal of built-in tools, cancellation and cleanup. Reopen a pre-Pi workspace backup if you downgrade, as described below for OpenCode. Earlier builds don’t understand Pi picks and run events.
 
-Claude Code, Antigravity, Grok Build and Kiro run with the tool you installed and the sign-in you made in it. The agent menu lists each one it finds with the models its tool offers. Sign in from a terminal, then reopen the menu. Only Claude Code can search for a job by company and role. The other three take job links. A build from before these providers cannot read a run or a pick that names one.
+Claude Code, Antigravity, Grok Build and Kiro run with the tool you installed and the sign-in you made in it. The agent menu lists each one it finds with the models its tool offers. Choose **Sign in** in Settings, in the agent menu or in the set-up. ApplyCalm starts the tool’s own sign-in, and its page opens in your browser. **Sign out** in Settings signs the tool out for every app on the computer. Only Claude Code can search for a job by company and role. The other three take job links. A build from before these providers cannot read a run or a pick that names one.
 
 OpenCode keeps its own API keys. Connect OpenAI, Anthropic or Mistral with `opencode acp --login`, then return to Direct API providers in Settings to see OpenCode’s models. Use one API key per provider so the model identifies a single account. Open the Agent menu in the Workspace to pick a direct model for one application. The list refreshes when you return from OpenCode. Direct runs use OpenCode’s local database. Sessions can remain there after a crash or a failed deletion.
 
-Under Settings → Providers, choose **Add to menu** for Pi or for OpenCode’s Direct API providers. Their models and favorites stay in the Workspace menu when you change the default. This leaves CV imports and new applications on your current default. **Remove from menu** keeps saved favorites and leaves the provider available where it’s the default or already in use.
+Under Settings → Providers, each provider has **Add to menu** or **Remove from menu**. Codex, Claude Code, Antigravity, Grok Build and Kiro start in the menu. Add Pi or OpenCode’s Direct API providers yourself. Their models and favorites stay in the Workspace menu when you change the default. This leaves CV imports and new applications on your current default. **Remove from menu** keeps saved favorites and leaves the provider available where it’s the default or already in use.
 
 Codex supports two kinds of credentials. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.
 
@@ -28,11 +28,11 @@ If you must run the older build, quit ApplyCalm, move the entire newer data fold
 
 ## AI access
 
-| You have                                     | What ApplyCalm does                                                                    |
-| :------------------------------------------- | :------------------------------------------------------------------------------------- |
-| A harness already installed                  | Detects it and uses it                                                                 |
-| An OpenAI API key                            | Lets you sign in to the selected Codex account in Settings                             |
-| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and opens the vendor's own sign-in |
+| You have                                     | What ApplyCalm does                                                                                                                              |
+| :------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A harness already installed                  | Detects it and uses it                                                                                                                           |
+| An OpenAI API key                            | Lets you sign in to the selected Codex account in Settings                                                                                       |
+| A Claude or ChatGPT subscription, no harness | Installs the vendor's official harness, unmodified, and starts the vendor's own sign-in, in the set-up a new data folder opens on or in Settings |
 
 Each vendor sets its own rules for apps that drive its harness. ApplyCalm enables a harness only after its terms have been checked. See [ARCHITECTURE §3.5](./ARCHITECTURE.md).
 

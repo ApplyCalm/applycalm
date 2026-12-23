@@ -24,6 +24,8 @@ import { providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
 import { SettingsContent } from "./settings/SettingsContent.tsx";
 import { SettingsWindow } from "./settings/SettingsWindow.tsx";
+import { SetupScreen } from "./setup/SetupScreen.tsx";
+import { isSetup } from "./setup/steps.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -95,6 +97,7 @@ function AppPage({ route, state }: Omit<PageProps, "setAside">) {
     return <AnswersScreen key={route} route={route} state={state} />;
   if (route === "profile" || route.startsWith("profile/"))
     return <ProfileScreen key={route} route={route} state={state} />;
+  if (isSetup(route)) return <SetupScreen route={route} state={state} />;
   const opened = openedIn(route);
   if (opened !== undefined)
     return <LiveWorkspace key={opened} route={route} id={opened} state={state} />;

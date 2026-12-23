@@ -379,6 +379,7 @@ The stack holds 235 to 246.
 384. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
 385. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).
 386. Two rare ends of a lost power or a full disk. On a disk without links, a power cut as a copied download gets its name leaves an empty file of that name, and the next start keeps the download as "name (1)". When the disk is too full to note which workspace a restore sets aside, each start tries the restore again and the box says only that the app could not start (council on kept data).
+387. My profile's contact form refuses a save with no field named when an import left a link over 200 characters, an email over 200 or more than 50 links, or when a typed fact is too long. The set-up no longer sends those (council on the first run).
 
 Other tasks hold 384 to 390.
 
@@ -386,4 +387,3 @@ Other tasks hold 384 to 390.
 392. Done. ApplyCalm asks about Amazon Bedrock before every run when it cannot tell the region Codex will use, and names no address.
 393. Name the question in the person's yes to a Codex provider, for example by its run. Today the press names only the application. When the page cannot read a job again, an old card stays, and a late press on it counts as the yes to a newer question about another address (review of the provider question).
 394. Keep a Hand back past the provider question when the app restarts, or when the person sends a message while the question shows. The turn after the yes is not told of it then, so the agent can hand over the same sign-in once more. The runs in the workspace can tell it (review of the provider question).
-384. My profile's contact form refuses a save with no field named when an import left a link over 200 characters, an email over 200 or more than 50 links, or when a typed fact is too long. The set-up no longer sends those (council on the first run).

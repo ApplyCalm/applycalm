@@ -1,12 +1,7 @@
 import type { TFunction } from "i18next";
 import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  PROVIDER_IDS,
-  type ProviderId,
-  type ProviderOverview,
-  type ProvidersOverview,
-} from "../../../shared/providers.ts";
+import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
 import {
   cliOf,
   type OpenCodeChoice,
@@ -27,12 +22,16 @@ import {
 import type { CliProps } from "./CliRows.tsx";
 import type { PiProps } from "./PiRows.tsx";
 import { ProviderDetail, type ProviderNotice } from "./ProviderDetail.tsx";
-import { type CheckPhase, codexStatus, type CodexView, providerStatus } from "./provider-status.ts";
+import {
+  type CheckPhase,
+  codexStatus,
+  type CodexView,
+  overviewOf,
+  providerStatus,
+  type ProvidersRead,
+} from "./provider-status.ts";
 import { providerName } from "./provider-words.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
-
-/** The providers' check while it runs, when it fails, and its answer. */
-export type ProvidersRead = ProvidersOverview | "checking" | "failed";
 
 /** The Codex accounts the person added, the one runs use, and each one's check. */
 export interface AccountsView {
@@ -109,25 +108,9 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly actions: ProvidersActions;
 }
 
-/** What the list shows before the check answers: each provider, with nothing known. */
-const unknown = (id: ProviderId): ProviderOverview => ({
-  id,
-  state: "missing",
-  version: "",
-  binaryPath: null,
-  foundIn: null,
-  desktopApp: false,
-  installable: false,
-});
-
 function phaseOf(read: ProvidersRead): CheckPhase {
   if (read === "checking") return "checking";
   return read === "failed" ? "failed" : "answered";
-}
-
-function overviewOf(read: ProvidersRead, id: ProviderId): ProviderOverview {
-  if (read === "checking" || read === "failed") return unknown(id);
-  return read.providers.find((provider) => provider.id === id) ?? unknown(id);
 }
 
 /** When the check answered, or undefined while it runs, when it failed or with no date. */
@@ -220,7 +203,7 @@ const otherInUse = ({ piModel, openCode, cliModel }: ProvidersSectionProps) =>
   piModel ? "pi" : openCode ? "opencode" : cliOf(cliModel);
 
 /** The props of the Codex page of the person's own home, or of `account`. */
-function codexPageProps(
+export function codexPageProps(
   props: ProvidersSectionProps,
   account: CodexAccount | undefined,
   t: TFunction,
@@ -357,7 +340,11 @@ export function ProvidersSection(props: ProvidersSectionProps) {
         onRefresh={actions.onRefresh}
       >
         {props.selected === "codex" ? (
-          <CodexDetail {...codexPageProps(props, account, t, onStartAdd)} headingRef={headingRef} />
+          <CodexDetail
+            {...codexPageProps(props, account, t, onStartAdd)}
+            headingRef={headingRef}
+            pickerState={props.pickerState}
+          />
         ) : (
           <ProviderDetail
             pickerState={props.pickerState && { ...props.pickerState, headingRef }}

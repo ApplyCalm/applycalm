@@ -72,7 +72,7 @@ Sending more applications does not get more interviews. The published data we fo
 2. **Connect your AI.** ApplyCalm checks which harnesses are installed and signed in, then shows plain cards:
    - **Use what you have.** Shown when a signed-in harness is detected. One click.
    - **I have ChatGPT** / **I have Claude.** ApplyCalm installs the harness, unmodified, then opens the vendor's own sign-in. For ChatGPT that is OpenAI's Sign in with ChatGPT.
-   - **Start free** (Phase 3). Ask the person to choose between **OpenCode** with a free model and **Google Antigravity** with Gemini. Explain which account each option needs and what usage limits apply before the person chooses.
+   - **Start free.** Ask the person to choose between **OpenCode** with a free model and **Google Antigravity** with Gemini. Explain which account each option needs and what usage limits apply before the person chooses.
    - An "Other agents" link for any other supported harness.
 
    A card appears only for a harness whose vendor terms have been checked and allow it (see [ARCHITECTURE §3.5](./ARCHITECTURE.md)).
@@ -81,7 +81,7 @@ Sending more applications does not get more interviews. The published data we fo
 4. **Preferences.** Interface language (Arabic or English, preselected from the system), target roles, locations or remote, work authorization, salary range (optional).
 5. **Workspace.** Ready to add a job.
 
-Developers in the first releases see steps 2 to 5 only, with the detected harness preselected. The install buttons and sign-in guidance arrive with the release for everyone.
+Everyone with a new data folder sees all five steps, with the signed-in harness chosen. Each step can be skipped, and Settings opens them again. A person who already has a workspace never sees them. Until OpenCode confirms its free models can be used, **Start free** offers Gemini through Antigravity and says why OpenCode's are not there. Step 4 asks for the facts the profile keeps today, and target roles and salary join it once the profile keeps them.
 
 ### Journey B: The core loop
 
@@ -125,14 +125,14 @@ After a no, ApplyCalm prepares a pack (tailored CV and drafted answers), and the
 
 ## 5. Screens
 
-| Screen            | Purpose                           | Key elements                                                                                                                                                                                    |
-| :---------------- | :-------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                     |
-| **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                                |
-| **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, certifications, skills. Each can be edited and removed                                                                       |
-| **CVs**           | The user's CVs and their template | Each CV with its name, language and last use. One opens with a picture of its printed page, as the owner chose on 2026-12-02, and the profile entries it shows, in order. One template at first |
-| **Saved answers** | Answers to recurring questions    | Searchable, editable, deletable                                                                                                                                                                 |
-| **Settings**      | AI connection and data            | Which harness is connected and its sign-in state, install or switch harness, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later)   |
+| Screen            | Purpose                           | Key elements                                                                                                                                                                                                                                                                    |
+| :---------------- | :-------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Applications**  | Overview of the search            | List first, board view later. Statuses: Inbox, In progress, Needs you, Ready to submit, Applied, Interview, Offer, Archived                                                                                                                                                     |
+| **Workspace**     | Where an application is prepared  | Left: activity feed, fit card, CV diff, question cards. Right: built-in browser with address bar, tabs and the driving indicator                                                                                                                                                |
+| **My profile**    | The verified source of truth      | Contact, links, work authorization, experience entries, education, certifications, skills. Each can be edited and removed                                                                                                                                                       |
+| **CVs**           | The user's CVs and their template | Each CV with its name, language and last use. One opens with a picture of its printed page, as the owner chose on 2026-12-02, and the profile entries it shows, in order. One template at first                                                                                 |
+| **Saved answers** | Answers to recurring questions    | Searchable, editable, deletable                                                                                                                                                                                                                                                 |
+| **Settings**      | AI connection and data            | Which harness is connected and its sign-in state, install, sign in to, sign out of or switch harness, which providers the agent menu offers, the set-up again, the advanced switch **Run this AI with my own setup**, confirmed sites, export and backup, phone pairing (later) |
 
 ---
 

@@ -91,7 +91,7 @@ Built in three steps, each usable on its own.
 - [x] Claude Code, Antigravity, Grok Build and Kiro run applications, pulled in by the owner on 2026-12-22. Grok Build and Kiro still need a run with a signed-in account ([ARCHITECTURE §3.2](./ARCHITECTURE.md)).
 - [ ] Decide how harnesses published only as npm packages run for users without Node ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
 - [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads.
-- [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Settings' Providers, as T3 Code's, were pulled in on 2026-12-06 by owner decision: seven providers found as a CLI or with their desktop app, the vendor's install script, and Codex's browser sign-in, model and path. Running the other harnesses and OpenAI's managed-token flow remain in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
+- [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Settings' Providers, as T3 Code's, were pulled in on 2026-12-06 by owner decision: seven providers found as a CLI or with their desktop app, the vendor's install script, and Codex's browser sign-in, model and path. Sign in and Sign out for Claude Code, Antigravity, Grok Build and Kiro were built on 2026-12-22 on stand-ins, and wait for a try with real accounts. OpenAI's managed-token flow remains in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
 - [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only.
 - [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
@@ -119,8 +119,8 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 
 **Goal:** A non-technical person installs ApplyCalm, connects an AI and prepares an application without help.
 
-- [ ] On first run, offer **Use what you have**, **I have ChatGPT**, **I have Claude** and **Start free**.
-- [ ] Under **Start free**, ask the person to choose OpenCode’s free models or Gemini through Google Antigravity. Retest OpenCode with built-in tools off and verify Antigravity’s free allowance through ACP. Check each provider against [ARCHITECTURE §§3.3 and 3.5](./ARCHITECTURE.md) before offering it.
+- [x] On first run, offer **Use what you have**, **I have ChatGPT**, **I have Claude** and **Start free**. Built on 2026-12-22 with the CV import and the preferences after it.
+- [ ] Under **Start free**, ask the person to choose OpenCode’s free models or Gemini through Google Antigravity. The set-up offers Gemini and says OpenCode's models are on hold. Retest OpenCode with built-in tools off and verify Antigravity’s free allowance through ACP. Check each provider against [ARCHITECTURE §§3.3 and 3.5](./ARCHITECTURE.md) before offering it.
 - [ ] Signed and notarized macOS builds, signed Windows installer, auto-update.
 - [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems.
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields.

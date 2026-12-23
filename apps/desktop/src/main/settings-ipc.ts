@@ -40,8 +40,10 @@ import type { PiCatalog } from "./pi-catalog.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
 import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
+import { copied, opened } from "./open-link.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
+import { serveProviderSignIns } from "./provider-sign-in-ipc.ts";
 import type { SearchRoots } from "./provider-find.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
@@ -68,18 +70,6 @@ export interface SettingsInfoServices {
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
 }
-
-// A failure to open or copy says only that, since its words may hold the link.
-const opened = (link: string) =>
-  shell.openExternal(link).then(
-    () => true,
-    () => false,
-  );
-const copied = (link: string) =>
-  clipboard.writeText(link).then(
-    () => true,
-    () => false,
-  );
 
 /** Settings copies the running sign-in's link or opens it again. The page never holds the link. */
 function serveCodexSignInLink(window: BrowserWindow, signIns: CodexSignIns): void {
@@ -260,6 +250,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     installs.install(PROVIDERS[id]),
   );
   handle(window, CHANNELS.cancelProviderInstall, ProviderIdSchema, (id) => installs.cancel(id));
+  serveProviderSignIns(window, services);
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);
   });

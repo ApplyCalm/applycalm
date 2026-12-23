@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { activityCheck, boxesByFile, testRun } from "../../src/main/test-run.ts";
+import {
+  activityCheck,
+  boxesByFile,
+  folderByFile,
+  hideSystem,
+  signInLimit,
+  testRun,
+} from "../../src/main/test-run.ts";
 
 const set = { APPLYCALM_BACKGROUND: "1", APPLYCALM_USER_DATA: "/tmp/applycalm-test" };
 const LOCAL = " http://127.0.0.1:4173  http://localhost:4173 ";
@@ -116,4 +123,39 @@ void test("a hidden run writes what a box says, and answers it as the test does"
   } finally {
     rmSync(data, { recursive: true, force: true });
   }
+});
+
+void test("a hidden run writes down the pages it would open, and fails to open on cue", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-links-"));
+  const parts = {
+    dialog: {
+      showMessageBox: boxesByFile(join(data, "elsewhere")),
+      showOpenDialog: folderByFile(join(data, "elsewhere")),
+    },
+    shell: { openExternal: (link: string): Promise<void> => Promise.reject(new Error(link)) },
+  };
+  try {
+    hideSystem(parts, data);
+    await parts.shell.openExternal("https://vendor.example/one");
+    await parts.shell.openExternal("https://vendor.example/two");
+    const opened = "https://vendor.example/one\nhttps://vendor.example/two\n";
+    assert.equal(readFileSync(join(data, "opened-links"), "utf8"), opened);
+    writeFileSync(join(data, "no-browser"), "");
+    await assert.rejects(parts.shell.openExternal("https://vendor.example/three"), /No browser/);
+    assert.equal(readFileSync(join(data, "opened-links"), "utf8"), opened);
+    const box = parts.dialog.showMessageBox({ message: "Send it?", signal: AbortSignal.abort() });
+    assert.equal((await box).response, 0);
+    writeFileSync(join(data, "chosen-folder"), "/chosen");
+    const picked = await parts.dialog.showOpenDialog();
+    assert.deepEqual(picked, { canceled: false, filePaths: ["/chosen"] });
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+  }
+});
+
+void test("only a test build shortens how long a sign-in may take", () => {
+  assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "1500" }, true), { limitMs: 1500 });
+  assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "1500" }, false), {});
+  assert.deepEqual(signInLimit({ APPLYCALM_SIGN_IN_MS: "soon" }, true), {});
+  assert.deepEqual(signInLimit({}, true), {});
 });

@@ -34,7 +34,13 @@ import {
   parseLoadedSettings,
   parseSettings,
 } from "../shared/settings.ts";
-import { parseProviderInstallResult, parseProvidersOverview } from "../shared/providers.ts";
+import {
+  parseProviderInstallResult,
+  parseProviderSignInPage,
+  parseProviderSignInResult,
+  parseProviderSignOutResult,
+  parseProvidersOverview,
+} from "../shared/providers.ts";
 import {
   parseCodexBinaryChoice,
   parseCodexDefaultHolder,
@@ -180,6 +186,21 @@ const bridge: ApplyCalmBridge = {
   cancelProviderInstall: (id) => done(CHANNELS.cancelProviderInstall, id),
   openProviderGuide: (id) => done(CHANNELS.openProviderGuide, id),
   openDataControls: () => done(CHANNELS.openDataControls),
+  signInProvider: async (request) =>
+    parseProviderSignInResult(await ipcRenderer.invoke(CHANNELS.signInProvider, request)),
+  cancelProviderSignIn: (provider) => done(CHANNELS.cancelProviderSignIn, provider),
+  onProviderSignInPage: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) =>
+      listener(parseProviderSignInPage(raw));
+    ipcRenderer.on(CHANNELS.providerSignInPage, receive);
+    return () => ipcRenderer.off(CHANNELS.providerSignInPage, receive);
+  },
+  openProviderSignIn: async (provider) =>
+    parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.openProviderSignIn, provider)),
+  copyProviderSignInLink: async (provider) =>
+    parseCodexSignInLinkResult(await ipcRenderer.invoke(CHANNELS.copyProviderSignInLink, provider)),
+  signOutProvider: async (provider) =>
+    parseProviderSignOutResult(await ipcRenderer.invoke(CHANNELS.signOutProvider, provider)),
   signOutCodex: async (account, defaultId) =>
     parseCodexSignOutResult(
       await ipcRenderer.invoke(CHANNELS.signOutCodex, { account, defaultId: defaultId ?? null }),

@@ -297,6 +297,7 @@ function ModelRows(props: ProviderDetailProps & { readonly openCodeKey: string |
       key={provider.id}
       provider={provider.id}
       installed={provider.state === "found"}
+      pickerState={props.pickerState}
       cliModel={props.cliModel}
       onCli={props.onCli}
     />

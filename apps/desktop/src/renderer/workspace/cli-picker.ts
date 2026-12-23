@@ -1,5 +1,5 @@
 // The picker's models of the providers whose own command line tool ApplyCalm runs. Each tool on this
-// computer is in the picker with no step before it, as in T3 Code.
+// computer is in the picker with no step before it, as in T3 Code, until the person takes it out.
 import { type CliProvider, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import type { Agent } from "../../shared/job.ts";
 import { cliOf } from "../../shared/settings.ts";
@@ -11,7 +11,8 @@ import type { ModelProps, Source } from "./picker-models.ts";
 export function useCliPicker(props: ModelProps, open: boolean) {
   const found = useCliFound(!props.settingsOpen);
   const kept = [props.agent.cli, cliOf(props.cliModel)];
-  const providers = cliProviders.filter((id) => found.includes(id) || kept.includes(id));
+  const offered = (id: CliProvider) => found.includes(id) && !props.offMenu?.includes(id);
+  const providers = cliProviders.filter((id) => offered(id) || kept.includes(id));
   // The button names the model in use, so its provider's list is read while the picker is closed.
   const read = open ? providers : providers.filter((id) => id === props.agent.cli);
   return { providers, ...useCliModels(read, !props.settingsOpen) };

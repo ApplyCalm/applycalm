@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
+import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
@@ -98,6 +99,16 @@ export function RunRefused({ reason, cli }: RunRefusedProps) {
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={title}>
       <p className="text-small text-ink-muted">{words[reason]}</p>
+      {reason === "cliSignedOut" && cli ? (
+        <div className="mt-2">
+          <ToolSignIn provider={cli} told />
+        </div>
+      ) : null}
+      {reason === "signedOut" || reason === "signInLocked" ? (
+        <div className="mt-2">
+          <CodexSignInLink />
+        </div>
+      ) : null}
     </Notice>
   );
 }

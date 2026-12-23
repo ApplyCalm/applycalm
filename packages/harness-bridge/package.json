@@ -7,6 +7,7 @@
   "exports": {
     "./cli/harness": "./src/cli/harness.ts",
     "./cli/provider": "./src/cli/provider.ts",
+    "./cli/sign-in": "./src/cli/sign-in.ts",
     "./codex/client": "./src/codex/client.ts",
     "./codex/harness": "./src/codex/harness.ts",
     "./codex/lockdown": "./src/codex/lockdown.ts",

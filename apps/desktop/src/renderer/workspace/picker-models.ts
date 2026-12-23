@@ -9,6 +9,7 @@ import {
   isPiModelId,
   type OpenCodeModels,
   type CodexAccount,
+  type MenuProvider,
 } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
@@ -53,22 +54,29 @@ export interface ModelProps {
   readonly settingsOpen?: boolean;
   readonly piInPicker?: boolean | undefined;
   readonly directInPicker?: boolean | undefined;
+  readonly offMenu?: readonly MenuProvider[] | undefined;
   readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
   readonly cliModel?: string | undefined;
 }
 
 const offersPi = (props: ModelProps) => !!(props.piInPicker || props.agent.pi || props.piModel);
+/** Codex off the menu stays in it while the application or new ones run on it. */
+const offersCodex = (props: ModelProps) =>
+  !props.offMenu?.includes("codex") ||
+  isCodexSource(sourceOf(props.agent)) ||
+  !(props.piModel || props.directModel || props.cliModel);
 const offersDirect = (props: ModelProps) =>
   !!(props.directInPicker || props.agent.openCode || props.directModel);
 
 function useSources(props: ModelProps, cli: CliPicker): Source[] {
   const { accounts } = props;
   const { t } = useTranslation();
-  const sources: Source[] = [
+  const codex: Source[] = [
     { id: "codex", name: t("composer.ownCodex"), kind: "model" },
     ...accounts.map(({ id, name }) => ({ id, name, kind: "model" as const })),
   ];
+  const sources = offersCodex(props) ? codex : [];
   if (offersDirect(props))
     sources.push({
       id: "openCode",

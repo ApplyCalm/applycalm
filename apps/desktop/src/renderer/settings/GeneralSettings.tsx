@@ -1,8 +1,9 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { ListChecks, Monitor, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Appearance, Digits, Language } from "../../shared/settings.ts";
-import { ChoiceGroup } from "@applycalm/ui";
+import { ChoiceGroup, FOCUS, Icon } from "@applycalm/ui";
 import { offersDigits } from "../format.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { screenLanguages } from "../language-names.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -19,8 +20,56 @@ export function SaveFailed({ state }: { readonly state: SettingsState }) {
   );
 }
 
+interface RowProps {
+  readonly state: SettingsState;
+}
+
+export function LanguageRow({ state: { settings, choose } }: RowProps) {
+  const { t } = useTranslation();
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("settings.language.label")}
+      description={t("settings.language.description")}
+      control={
+        <ChoiceGroup<Language>
+          hideLabel
+          label={t("settings.language.label")}
+          value={settings.language}
+          choices={screenLanguages()}
+          onChange={(language) => choose({ language })}
+        />
+      }
+    />
+  );
+}
+
+export function AppearanceRow({ state: { settings, choose } }: RowProps) {
+  const { t } = useTranslation();
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("settings.appearance.label")}
+      description={t("settings.appearance.description")}
+      control={
+        <ChoiceGroup<Appearance>
+          hideLabel
+          label={t("settings.appearance.label")}
+          value={settings.appearance}
+          choices={[
+            { value: "light", label: t("settings.appearance.light"), icon: Sun },
+            { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
+            { value: "system", label: t("settings.appearance.system"), icon: Monitor },
+          ]}
+          onChange={(appearance) => choose({ appearance })}
+        />
+      }
+    />
+  );
+}
+
 /** 0123 or ٠١٢٣ for the app's numbers and dates, where the language is written with both. */
-function DigitsRow({ state }: { readonly state: SettingsState }) {
+function DigitsRow({ state }: RowProps) {
   const { t } = useTranslation();
   const { settings, choose } = state;
   if (!offersDigits(settings.language)) return null;
@@ -45,45 +94,38 @@ function DigitsRow({ state }: { readonly state: SettingsState }) {
   );
 }
 
-/** Settings' General: the language of the app's screens, their appearance (rule 24) and their digits. */
-export function GeneralSettings({ state }: { readonly state: SettingsState }) {
+/** The way back to the steps a new data folder opens on (PRD, Journey A). */
+function SetupRow() {
   const { t } = useTranslation();
-  const { settings, choose } = state;
+  const { base } = useFrameData();
+  return (
+    <SettingsRow
+      heading="h3"
+      part="setup"
+      title={t("setup.name")}
+      description={t("setup.again")}
+      control={
+        <a
+          href={`${base}setup`}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
+        >
+          <Icon icon={ListChecks} />
+          {t("setup.open")}
+        </a>
+      }
+    />
+  );
+}
+
+/** Settings' General: the language of the app's screens, their appearance (rule 24), their digits and the set-up. */
+export function GeneralSettings({ state }: RowProps) {
+  const { t } = useTranslation();
   return (
     <SettingsSection title={t("settings.general.section")} after={<SaveFailed state={state} />}>
-      <SettingsRow
-        heading="h3"
-        title={t("settings.language.label")}
-        description={t("settings.language.description")}
-        control={
-          <ChoiceGroup<Language>
-            hideLabel
-            label={t("settings.language.label")}
-            value={settings.language}
-            choices={screenLanguages()}
-            onChange={(language) => choose({ language })}
-          />
-        }
-      />
-      <SettingsRow
-        heading="h3"
-        title={t("settings.appearance.label")}
-        description={t("settings.appearance.description")}
-        control={
-          <ChoiceGroup<Appearance>
-            hideLabel
-            label={t("settings.appearance.label")}
-            value={settings.appearance}
-            choices={[
-              { value: "light", label: t("settings.appearance.light"), icon: Sun },
-              { value: "dark", label: t("settings.appearance.dark"), icon: Moon },
-              { value: "system", label: t("settings.appearance.system"), icon: Monitor },
-            ]}
-            onChange={(appearance) => choose({ appearance })}
-          />
-        }
-      />
+      <LanguageRow state={state} />
+      <AppearanceRow state={state} />
       <DigitsRow state={state} />
+      <SetupRow />
     </SettingsSection>
   );
 }

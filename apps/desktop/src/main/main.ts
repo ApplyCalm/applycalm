@@ -3,7 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, session, shell } from "electron";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
@@ -59,8 +59,9 @@ import { openCodeInstallation } from "./opencode.ts";
 import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
 import { quitAfter } from "./quit.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
-import { readSettings, settingsKeeper } from "./settings-store.ts";
-import { activityCheck, boxesByFile, folderByFile, testRun } from "./test-run.ts";
+import { settingsKeeper } from "./settings-store.ts";
+import { startSettings } from "./setup-due.ts";
+import { activityCheck, hideSystem, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
 import { windowPlace } from "./window-keep.ts";
@@ -95,9 +96,9 @@ const {
 allowLocalSites(localSites);
 if (userData !== undefined) app.setPath("userData", userData);
 if (inBackground && process.platform === "darwin") app.setActivationPolicy("accessory");
-// Electron draws a page's alert() and confirm() with this call, over whatever the owner does.
-if (inBackground) dialog.showMessageBox = boxesByFile(app.getPath("userData"));
-if (inBackground) dialog.showOpenDialog = folderByFile(app.getPath("userData"));
+// Electron draws a page's alert() and confirm() over whatever the owner does, and a link it opens
+// brings the owner's browser to the front.
+if (inBackground) hideSystem({ dialog, shell }, app.getPath("userData"));
 // A dev build keeps its data apart from a person's build, and trusts its own dev server only.
 const devPage = devOrigin(process.env, APPLYCALM_DEV_BUILD);
 if (devPage !== undefined) {
@@ -316,7 +317,7 @@ function serveJobRuns(
 
 function serveSettings(
   window: BrowserWindow,
-  loaded: Awaited<ReturnType<typeof readSettings>>,
+  loaded: Awaited<ReturnType<typeof startSettings>>,
   settings: ReturnType<typeof settingsKeeper>,
   { text, browser }: { readonly text: i18n; readonly browser: ServedBrowser },
 ): void {
@@ -373,7 +374,7 @@ async function start(): Promise<void> {
   // Beside the workspace, the data folder holds the settings, the tab's sign-ins and the runs.
   keepPrivate(app.getPath("userData"));
   const file = join(app.getPath("userData"), "settings.json");
-  const loaded = await readSettings(file, app.getPreferredSystemLanguages());
+  const loaded = await startSettings(file, app.getPreferredSystemLanguages());
   // Read first, so the box of a start refused below is in the person's language.
   startLanguage = loaded.settings.language;
   needSandbox({ platform, switchedOff: app.commandLine.hasSwitch("no-sandbox") });

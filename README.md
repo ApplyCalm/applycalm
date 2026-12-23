@@ -26,7 +26,7 @@ If a job exists only on a job board, ApplyCalm asks whether to fill the board's 
 
 ## Who it is for
 
-ApplyCalm is for anyone looking for a job, including people who never use a terminal. The first releases are for developers, who already have an AI agent installed and can report rough edges. Guided installation and plain-language sign-in for everyone else follow once developers prove the core loop in real use.
+ApplyCalm is for anyone looking for a job, including people who never use a terminal. The first releases are for developers, who already have an AI agent installed and can report rough edges. The first pages install and sign in to an AI for people who have none, and the release for everyone follows once developers prove the core loop in real use.
 
 ## Status
 

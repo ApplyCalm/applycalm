@@ -23,13 +23,6 @@ export type ProviderStatus =
   | "signInLocked"
   | "checking";
 
-const SIGN_IN: Record<CliProvider, string> = {
-  claude: "claude auth login",
-  antigravity: "agy",
-  grok: "grok login",
-  kiro: "kiro-cli login",
-};
-
 export function providerName(t: TFunction, id: ProviderId): string {
   const names: Record<ProviderId, string> = {
     codex: t("settings.providers.names.codex"),
@@ -43,7 +36,7 @@ export function providerName(t: TFunction, id: ProviderId): string {
   return names[id];
 }
 
-/** What the words about a provider name: the tool, who gets the data, and how to sign in to it. */
+/** What the words about a provider name: the tool, and who gets the data. */
 export function cliWords(t: TFunction, id: CliProvider) {
   const vendors: Record<CliProvider, string> = {
     claude: t("settings.providers.cli.vendors.claude"),
@@ -51,7 +44,7 @@ export function cliWords(t: TFunction, id: CliProvider) {
     grok: t("settings.providers.cli.vendors.grok"),
     kiro: t("settings.providers.cli.vendors.kiro"),
   };
-  return { name: providerName(t, id), vendor: vendors[id], command: SIGN_IN[id] };
+  return { name: providerName(t, id), vendor: vendors[id] };
 }
 
 export function statusWord(t: TFunction, status: ProviderStatus): string {

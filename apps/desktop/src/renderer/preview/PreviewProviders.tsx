@@ -1,9 +1,8 @@
-import type { CodexView } from "../settings/providers/provider-status.ts";
+import type { CodexView, ProvidersRead } from "../settings/providers/provider-status.ts";
 import type { ProviderNotice } from "../settings/providers/ProviderDetail.tsx";
 import {
   type AccountsView,
   type ProvidersActions,
-  type ProvidersRead,
   ProvidersSection,
 } from "../settings/providers/ProvidersSection.tsx";
 import { providerInRoute } from "../settings/providers/provider-route.ts";

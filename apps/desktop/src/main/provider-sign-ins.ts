@@ -1,0 +1,148 @@
+// The sign-ins and sign-outs of the providers whose own tool ApplyCalm runs, one at a time for each.
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import { signInArgs, signInEnv, signOutArgs } from "@applycalm/harness-bridge/cli/sign-in";
+import type {
+  ProviderSignIn,
+  ProviderSignInPage,
+  ProviderSignInResult,
+  ProviderSignOutResult,
+} from "../shared/providers.ts";
+import { type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
+import type { RunCounts } from "./cli-runs.ts";
+import { catchesLink, runVendor, runVendorSignIn, type VendorPage } from "./vendor-sign-in.ts";
+
+/** Grok Build's own page waits ten minutes, the longest of the four. */
+const SIGN_IN_MS = 10 * 60_000;
+const SIGN_OUT_MS = 30_000;
+
+export interface SignInServices extends CliServices {
+  readonly cliCatalog: CliCatalogs;
+  readonly runs: RunCounts;
+  /** Aborts with `CLOSED` as the window closes, which ends every sign-in it started. */
+  readonly closed: AbortSignal;
+  readonly open: (link: string) => Promise<boolean>;
+  readonly tell: (page: ProviderSignInPage) => void;
+  readonly limitMs?: number;
+}
+
+interface Running {
+  readonly stop: AbortController;
+  readonly answer: Promise<ProviderSignInResult>;
+  link?: string | undefined;
+}
+
+/** A folder for one run of a tool, removed with all in it once the tool has ended. */
+async function inFolder<T>(runsDir: string, work: (cwd: string) => Promise<T>): Promise<T> {
+  const cwd = await mkdtemp(join(runsDir, "sign-in-"));
+  try {
+    return await work(cwd);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+async function signIn(
+  services: SignInServices,
+  { provider, method }: ProviderSignIn,
+  stop: AbortSignal,
+  page: (page: VendorPage) => void,
+): Promise<ProviderSignInResult> {
+  const setup = cliSetup(provider, services);
+  if (!setup) return "missing";
+  const limit = AbortSignal.timeout(services.limitMs ?? SIGN_IN_MS);
+  const ended = await inFolder(services.runsDir, (cwd) =>
+    runVendorSignIn({
+      provider,
+      program: setup.program,
+      args: signInArgs(provider, method),
+      env: signInEnv(provider, setup.env),
+      cwd,
+      platform: services.searchRoots.platform,
+      signal: AbortSignal.any([services.closed, stop, limit]),
+      page,
+    }),
+  );
+  if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
+  // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
+  const { state } = await services.cliCatalog.recheck(services, services.closed, provider);
+  if (state === "models") return "signedIn";
+  return state === "failed" ? "unconfirmed" : "failed";
+}
+
+async function signOut(
+  services: SignInServices,
+  provider: CliProvider,
+): Promise<ProviderSignOutResult> {
+  const setup = cliSetup(provider, services);
+  if (!setup) return "failed";
+  await inFolder(services.runsDir, (cwd) =>
+    runVendor({
+      program: setup.program,
+      args: signOutArgs(provider),
+      env: signInEnv(provider, setup.env),
+      cwd,
+      platform: services.searchRoots.platform,
+      signal: AbortSignal.any([services.closed, AbortSignal.timeout(SIGN_OUT_MS)]),
+    }),
+  );
+  const { state } = await services.cliCatalog.recheck(services, services.closed, provider);
+  return state === "signedOut" ? "signedOut" : "failed";
+}
+
+export function providerSignIns(services: SignInServices) {
+  const running = new Map<CliProvider, Running>();
+  const leaving = new Set<CliProvider>();
+  const appOpens = (provider: CliProvider) => catchesLink(provider, services.searchRoots.platform);
+
+  const show = async (provider: CliProvider, mine: Running, { link, code }: VendorPage) => {
+    const first = mine.link === undefined && link !== undefined;
+    mine.link = link;
+    const site = link === undefined ? null : new URL(link).hostname;
+    const tell = (opened: boolean | null) =>
+      services.tell({ provider, site, code: code ?? null, opened });
+    if (!first || link === undefined || !appOpens(provider)) return tell(null);
+    const opened = await services.open(link);
+    if (!mine.stop.signal.aborted) tell(opened);
+  };
+
+  return {
+    /** Starts a sign-in, or joins the one already running for the provider. */
+    run: (request: ProviderSignIn): Promise<ProviderSignInResult> => {
+      const { provider } = request;
+      const last = running.get(provider);
+      if (last && !last.stop.signal.aborted) return last.answer;
+      if (leaving.has(provider)) return Promise.resolve("failed");
+      const stop = new AbortController();
+      // A cancelled tool may still be ending, and two would wait for the same page.
+      const before = last?.answer ?? Promise.resolve();
+      const answer = Promise.allSettled([before])
+        .then(() =>
+          signIn(services, request, stop.signal, (page) => void show(provider, mine, page)),
+        )
+        .finally(() => {
+          if (running.get(provider) === mine) running.delete(provider);
+        });
+      const mine: Running = { stop, answer };
+      running.set(provider, mine);
+      return answer;
+    },
+    cancel: (provider: CliProvider) => running.get(provider)?.stop.abort(),
+    /** The page of the running sign-in, for the person to open again or copy. None once cancelled. */
+    link: (provider: CliProvider) => {
+      const now = running.get(provider);
+      return now?.stop.signal.aborted === false ? now.link : undefined;
+    },
+    signOut: async (provider: CliProvider): Promise<ProviderSignOutResult> => {
+      if (running.has(provider) || leaving.has(provider) || services.runs.busy(provider))
+        return "busy";
+      leaving.add(provider);
+      try {
+        return await signOut(services, provider);
+      } finally {
+        leaving.delete(provider);
+      }
+    },
+  };
+}
