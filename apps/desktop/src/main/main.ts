@@ -411,6 +411,7 @@ async function start(): Promise<void> {
     deletionFailed: () => caught.deletionFailed("openCodeCleanupModels"),
     ...setup.providers,
     settings: () => settings.current(),
+    editSettings: settings.edit,
     signIns,
   });
   const active = watchActive(window, { ...last, background: inBackground });

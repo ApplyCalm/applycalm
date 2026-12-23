@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import type { Appearance, Language } from "../../src/shared/settings.ts";
@@ -232,6 +233,140 @@ void test("a sign-out takes back the yes of each account on that sign-in", LIMIT
     await app.close();
   }
 });
+
+/** The accounts whose email and plan the main process may still show. */
+const saidYes = (page: Page) =>
+  page.evaluate(async () => {
+    const { settings } = await window.applycalm.getSettings();
+    const added = (settings.codexAccounts ?? []).filter((item) => item.showDetails === true);
+    return [
+      ...(settings.ownCodex?.showDetails === true ? ["own"] : []),
+      ...added.map(({ id }) => id),
+    ];
+  });
+
+/** Waits until the stand-in Codex left `file`. */
+async function until(file: string): Promise<void> {
+  while (!existsSync(file)) await setImmediate();
+}
+
+for (const way of ["chatgpt", "apiKey", "signOut"] as const)
+  void test(
+    `the main process takes back each yes still on its way to the disk (${way})`,
+    LIMIT,
+    async () => {
+      // Both accounts are on one sign-in, so either page would show the next person's email.
+      const { app } = await setupShared();
+      const { page } = app;
+      try {
+        // The page's own withdrawal is left out, as the main process may not lean on it.
+        await page.evaluate(
+          async ([account, how]) => {
+            const { applycalm } = window;
+            const yes = [null, account].map((id) =>
+              applycalm.showCodexDetails({ account: id, show: true }),
+            );
+            const change = {
+              chatgpt: () => applycalm.signInCodex(account),
+              apiKey: () => applycalm.signInCodexKey(account, "made-up-key-0001"),
+              signOut: () => applycalm.signOutCodex(account),
+            };
+            await Promise.allSettled([...yes, change[how]()]);
+          },
+          [WORK, way] as const,
+        );
+        assert.deepEqual(await saidYes(page), []);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+void test("no yes is taken while a sign-in runs", LIMIT, async () => {
+  const { app, work } = await setup("en", "light");
+  const { page } = app;
+  try {
+    writeFileSync(join(work, "before-save"), "");
+    const signIn = page.evaluate(
+      async (account) => (await window.applycalm.signInCodexKey(account, "made-up-key-0001")).kind,
+      WORK,
+    );
+    await until(join(work, "saving"));
+    // Codex has the new sign-in in hand, so a yes now would be to an account no one has seen.
+    const during = await page.evaluate(
+      (account) =>
+        window.applycalm.showCodexDetails({ account, show: true }).then(
+          () => "kept",
+          () => "refused",
+        ),
+      WORK,
+    );
+    assert.equal(during, "refused");
+    rmSync(join(work, "before-save"));
+    assert.equal(await signIn, "signedIn");
+    assert.deepEqual(await saidYes(page), []);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a check that runs as the person hides the details brings none", LIMIT, async () => {
+  const { app, work } = await setup("en", "light");
+  const { page } = app;
+  const show = (yes: boolean) =>
+    page.evaluate(
+      async ([account, to]) => {
+        await window.applycalm.showCodexDetails({ account, show: to });
+      },
+      [WORK, yes] as const,
+    );
+  try {
+    await show(true);
+    writeFileSync(join(work, "before-read"), "");
+    rmSync(join(work, "reading"), { force: true });
+    const check = page.evaluate((account) => window.applycalm.getCodexOverview(account), WORK);
+    await until(join(work, "reading"));
+    await show(false);
+    rmSync(join(work, "before-read"));
+    const { state, accountKind, details: brought } = await check;
+    assert.deepEqual([state, accountKind, brought], ["ready", "chatgpt", undefined]);
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "hidden details are gone from each page on that sign-in, also as it shows them again",
+  LIMIT,
+  async () => {
+    const { app, home, say } = await setupShared();
+    const { page } = app;
+    const email = details(page).getByText(EMAIL, { exact: true });
+    try {
+      for (const account of [undefined, WORK]) {
+        await open(page, account);
+        await press(page, say, "settings.providers.detailsShow");
+        await shown(email);
+      }
+      await press(page, say, "settings.providers.detailsHide");
+      for (const account of [WORK, undefined]) {
+        await open(page, account);
+        await shown(details(page).getByText(say("settings.providers.detailsAsk")));
+        // The new check waits, so whatever shows meanwhile is what the page still held.
+        writeFileSync(join(home, "before-read"), "");
+        rmSync(join(home, "reading"), { force: true });
+        await press(page, say, "settings.providers.detailsShow");
+        await until(join(home, "reading"));
+        await shown(details(page).getByText(say("settings.providers.checking")));
+        assert.equal(await email.count(), 0);
+        rmSync(join(home, "before-read"));
+        await shown(email);
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 const dotOf = (part: Locator) => part.locator("[data-colour]");
 

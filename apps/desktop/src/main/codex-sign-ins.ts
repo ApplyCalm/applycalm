@@ -25,6 +25,8 @@ export interface CodexSignIns {
     signIn: (signal: AbortSignal, offer: (link: string | undefined) => void) => Promise<T>,
   ) => Promise<T>;
   readonly signOut: <T>(logout: (signal: AbortSignal) => Promise<T>) => Promise<T>;
+  /** Whether a sign-in or a sign-out runs, one cancelled that has not ended included. */
+  readonly underWay: () => boolean;
   /** The link of the sign-in running now, for Settings to copy or open again. None once cancelled. */
   readonly link: () => string | undefined;
   /** Window close interrupts both operations. Cancel only ends sign-in. */
@@ -138,11 +140,10 @@ export function codexSignIns(): CodexSignIns {
         signingOut = false;
       }
     },
+    underWay: () => unfinished.size > 0,
     link: () => (running?.controller.signal.aborted === false ? running.link() : undefined),
     close: () => running?.controller.abort(),
-    cancel: () => {
-      if (!signingOut) running?.controller.abort();
-    },
+    cancel: () => (signingOut ? undefined : running?.controller.abort()),
     removing: async (account, remove) => {
       available(signingOut);
       if (quitting) throw new Error("ApplyCalm is quitting.");

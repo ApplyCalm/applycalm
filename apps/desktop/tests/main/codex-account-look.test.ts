@@ -69,6 +69,9 @@ void test("hiding an account's details hides them for each account on the same s
   assert.deepEqual(shown(hide(undefined, null)), [ID, made, twin, away]);
   assert.equal(colourOf(hide("/made-up/codex", ID).ownCodex), "red");
   assert.throws(() => hide(undefined, "codex-gone"));
+  // With no yes to take back the settings stay as they are, so nothing is saved.
+  const none = hideAccountDetails(settings, ID, { data: "/made-up/data", own: undefined });
+  assert.equal(hideAccountDetails(none, ID, { data: "/made-up/data", own: undefined }), none);
 });
 
 void test("a colour a newer build saved keeps the settings readable, and shows as none", () => {

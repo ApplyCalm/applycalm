@@ -28,7 +28,7 @@ import {
   SiteIdSchema,
 } from "../shared/settings-info.ts";
 import { codexConfig, envOf, overviewOf, signOutOf } from "./codex-overview.ts";
-import { folderOf } from "./codex-sessions.ts";
+import { folderOf, forgetDetails } from "./codex-sessions.ts";
 import {
   checkedSignIn,
   homeChangedOverview,
@@ -45,6 +45,7 @@ import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
 import { serveProviderSignIns } from "./provider-sign-in-ipc.ts";
 import type { SearchRoots } from "./provider-find.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
@@ -67,6 +68,7 @@ export interface SettingsInfoServices {
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
   readonly settings: () => Settings;
+  readonly editSettings: SettingsKeeper["edit"];
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
 }
@@ -132,7 +134,9 @@ function serveCodexSignIn(
           offer(undefined);
           if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
         },
-        signIn: (env, onRequest) => {
+        signIn: async (env, onRequest) => {
+          // The next sign-in may be another person's, so none starts while an old yes stands.
+          await forgetDetails(services, account);
           const openBrowser = (link: string) =>
             openSignInPage(link, {
               signal,

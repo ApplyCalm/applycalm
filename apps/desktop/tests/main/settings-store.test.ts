@@ -158,6 +158,13 @@ void test("an edit saves what it makes of the settings the change before it left
   assert.deepEqual((await readSettings(file, ["en"])).settings, await edited);
 });
 
+void test("an edit that changes nothing writes nothing", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  assert.equal(await keeper.edit((current) => current), keeper.current());
+  assert.equal(existsSync(file), false);
+});
+
 /** Codex accounts with made-up ids and names, more than the settings may hold. */
 const tooMany = Array.from({ length: 21 }, (_, index) => ({
   id: `codex-0d8f2a6e-5b1c-4f7a-9e3d-${String(index).padStart(12, "0")}`,

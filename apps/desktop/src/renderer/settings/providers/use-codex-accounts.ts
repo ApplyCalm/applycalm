@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type AccountColour,
+  type AccountLook,
+  type CodexAccount,
   type CodexAccountAdd,
   type CodexAccountAdded,
   type Settings,
@@ -22,6 +24,21 @@ export async function readCodex(account: string | null): Promise<CodexView> {
 }
 
 /**
+ * `view` without an email and plan the person no longer shows, by `look` as saved. They leave this
+ * page's memory with the yes, on each account it was taken back for, so showing them again asks anew.
+ */
+export function withoutHidden(view: CodexView, look: AccountLook | undefined): CodexView {
+  if (typeof view === "string" || view.details === undefined || look?.showDetails === true)
+    return view;
+  const { details: _hidden, ...kept } = view;
+  return kept;
+}
+
+/** The same check for the agent's picker, which shows no email and no plan. */
+export const readCatalog = async (account: string | null): Promise<CodexView> =>
+  withoutHidden(await readCodex(account), undefined);
+
+/**
  * The account ApplyCalm made whose folder holds the default Codex folder, or null. Undefined when
  * the main process could not say, so Remove waits instead of promising too much.
  */
@@ -34,12 +51,26 @@ async function readHolder(): Promise<string | null | undefined> {
   }
 }
 
+type Views = Readonly<Record<string, CodexView>>;
+
+/** The last check of each account on `list`, less the email and plan of one the person hides. */
+function withoutHiddenOnes(views: Views, list: readonly CodexAccount[]): Views {
+  const changed = list.flatMap((look) => {
+    const view = views[look.id];
+    const kept = view === undefined ? view : withoutHidden(view, look);
+    return kept === undefined || kept === view ? [] : [[look.id, kept] as const];
+  });
+  return changed.length === 0 ? views : { ...views, ...Object.fromEntries(changed) };
+}
+
 /**
  * Each account's check, read when the page opens and when an account is added. The main process
  * checks one Codex at a time. A sign-in can update a shared folder while a check is running.
  */
-export function useAccountViews(ids: readonly string[]) {
-  const [views, setViews] = useState<Readonly<Record<string, CodexView>>>({});
+export function useAccountViews(list: readonly CodexAccount[]) {
+  const [views, setViews] = useState<Views>({});
+  const kept = withoutHiddenOnes(views, list);
+  if (kept !== views) setViews(kept);
   // Add and Remove change which account holds the default folder, and both change the list.
   const [holder, setHolder] = useState<string | null>();
   // Each account's newest read. A read that answers after a newer one started is dropped.
@@ -69,7 +100,7 @@ export function useAccountViews(ids: readonly string[]) {
     [readEach],
   );
   // The ids as one string, so the check runs again only when the list of accounts changes.
-  const listed = ids.join("\n");
+  const listed = list.map(({ id }) => id).join("\n");
   useEffect(() => {
     const each = listed === "" ? [] : listed.split("\n");
     readAll(each);
@@ -147,9 +178,10 @@ interface SignInActions {
 }
 
 /**
- * The same actions, each of which first takes back the yes to an account's email and plan. The next
+ * The same actions, each of which takes back the yes to an account's email and plan. The next
  * sign-in there may be another person's, so Settings asks again. A sign-in does not start while an
- * old yes stands. A sign-out does, as the person wants to be out whatever the disk says.
+ * old yes stands. A sign-out does, as the person wants to be out whatever the disk says. The main
+ * process takes the yes back too, and this shows the page the settings without it.
  */
 export function askAgainAfter(
   { settings, saveWith }: Pick<SettingsState, "settings" | "saveWith">,
@@ -159,21 +191,18 @@ export function askAgainAfter(
   const pages = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
   const stands = pages.some((page) => showsDetails(settings, page));
   const forget = async (account: string | null, then: (forgotten: boolean) => void) => {
-    then(await saveWith(() => window.applycalm.showCodexDetails({ account, show: false })));
+    const forgotten = saveWith(() => window.applycalm.showCodexDetails({ account, show: false }));
+    // With no yes on this page the press acts at once. One still being saved is taken back too.
+    if (!stands) then(true);
+    const kept = await forgotten;
+    if (stands) then(kept);
   };
   return {
-    onSignIn: (account) => {
-      if (!stands) return onSignIn(account);
-      void forget(account, (forgotten) => forgotten && onSignIn(account));
-    },
-    onSignInKey: (account, apiKey) => {
-      if (!stands) return onSignInKey(account, apiKey);
-      void forget(account, (forgotten) => forgotten && onSignInKey(account, apiKey));
-    },
-    onSignOut: (account, sharing, defaultId) => {
-      if (!stands) return onSignOut(account, sharing, defaultId);
-      void forget(account, () => onSignOut(account, sharing, defaultId));
-    },
+    onSignIn: (account) => void forget(account, (forgotten) => forgotten && onSignIn(account)),
+    onSignInKey: (account, apiKey) =>
+      void forget(account, (forgotten) => forgotten && onSignInKey(account, apiKey)),
+    onSignOut: (account, sharing, defaultId) =>
+      void forget(account, () => onSignOut(account, sharing, defaultId)),
   };
 }
 

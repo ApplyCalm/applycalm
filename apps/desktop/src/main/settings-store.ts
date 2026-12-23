@@ -61,7 +61,7 @@ export interface SettingsKeeper {
   readonly current: () => Settings;
   readonly recipientRevision: () => number;
   readonly change: (change: SettingsChange) => Promise<Settings>;
-  /** Saves what `apply` makes of the settings, in turn with the changes. */
+  /** Saves what `apply` makes of the settings, in turn with the changes. The same settings, unsaved. */
   readonly edit: (apply: (current: Settings) => Settings) => Promise<Settings>;
 }
 
@@ -138,6 +138,7 @@ export function settingsKeeper(file: string, initial: Settings): SettingsKeeper 
   let last: Promise<unknown> = Promise.resolve();
   const save = async (apply: (current: Settings) => Settings): Promise<Settings> => {
     const next = apply(settings);
+    if (next === settings) return settings;
     // Settings the schema refuses would be set aside at the next start, with all the rest.
     if (!isSettings(next))
       throw new Error("The settings do not fit their schema, so they were not saved.");

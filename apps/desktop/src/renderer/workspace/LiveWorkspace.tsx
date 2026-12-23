@@ -21,7 +21,7 @@ import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { isSettings } from "../settings/sections.ts";
-import { readCodex } from "../settings/providers/use-codex-accounts.ts";
+import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AgentPicker } from "./AgentPicker.tsx";
@@ -282,7 +282,7 @@ function LiveAgentPicker({
       cliModel={state.settings.cliModel}
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
       ownColour={colourOf(state.settings.ownCodex)}
-      readCatalog={readCodex}
+      readCatalog={readCatalog}
       onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
     />
   );

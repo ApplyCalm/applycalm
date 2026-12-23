@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.
 - 2026-12-23 Count the find shortcut pressed in the page, and Cmd or Ctrl alone, as no press there, so neither lets a form go nor takes the tab.
 - 2026-12-23 Close find on page as soon as another application takes the tab, and give the activity choice a place of its own in Settings.
 - 2026-12-23 Show a Codex account's email and plan once the person asks, and give each account a colour.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let the person remove a saved CV, which the applications that use it keep with its file.
 - 2026-12-23 Let the person edit a saved CV: its name, title, summary, language, entries and the order of its skills.
 - 2026-12-23 Count one tick of a marked group as its answer in the hold on typed forms, ignore fields that are off, and keep the hold through a reconnected reader, a frozen page and a tick that leaves the page.
-- 2026-12-23 Take no address that only heard the answer just typed for one a whole form may go to, count a worker's save for one tab alone, look past a drawn box no one sees, and leave a list the agent opens by a key alone.

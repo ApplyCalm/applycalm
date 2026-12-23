@@ -12,6 +12,7 @@ import {
   type CodexAccountDetails,
   MAX_CODEX_ACCOUNTS,
   type Settings,
+  showsDetails,
 } from "../shared/settings.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { isLoop, isMissing, isNotFolder, isRefused } from "./file-errors.ts";
@@ -368,10 +369,12 @@ export function hideAccountDetails(
     ...(id === null || own === home ? [null] : []),
     ...sharing.map((item) => item.id),
   ];
-  return hidden.reduce<Settings>(
-    (current, account) => showAccountDetails(current, { account, show: false }),
-    settings,
-  );
+  return hidden
+    .filter((account) => showsDetails(settings, account))
+    .reduce<Settings>(
+      (current, account) => showAccountDetails(current, { account, show: false }),
+      settings,
+    );
 }
 
 /** The settings with runs on `id`, or on the person's own Codex when `id` is null. */
