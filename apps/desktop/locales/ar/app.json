@@ -564,6 +564,9 @@
     "record": "عرض السجل",
     "rename": "إعادة التسمية…",
     "nameField": "الاسم في الشريط الجانبي",
+    "copyId": "نسخ رقم الطلب",
+    "idCopied": "نُسخ الرقم",
+    "idNotCopied": "لم يُنسخ الرقم",
     "archive": "أرشفة",
     "archiveTitle": "هل تريد أرشفة هذا الطلب؟",
     "jobFailed": "تعذّر حفظ التغيير في طلب «{{role}}». حاول مرة أخرى.",
@@ -820,6 +823,9 @@
     "cvVersion": "{{cv}}، النسخة {{version}}"
   },
   "feed": {
+    "copyMessage": "نسخ الرسالة",
+    "messageCopied": "نُسخت الرسالة",
+    "messageNotCopied": "تعذّر النسخ. حاول مرة أخرى.",
     "notDone": "لم يتم.",
     "previewDocument": "معاينة النص من {{name}}",
     "hideDocument": "إخفاء النص من {{name}}",

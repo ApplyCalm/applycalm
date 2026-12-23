@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { addSearch } from "@applycalm/core/searches";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Locator, Page } from "playwright-core";
@@ -26,10 +27,12 @@ async function seed(folder: string) {
       status: "in_progress",
     }),
   );
-  await Effect.runPromise(Effect.provide(Effect.all(jobs), storageLayer(workspace)));
+  // A job search gives each row's menu one choice more, which makes it the longest there is.
+  const all = Effect.andThen(addSearch("Greenhouses"), Effect.all(jobs));
+  await Effect.runPromise(Effect.provide(all, storageLayer(workspace)));
 }
 
-const rows = (page: Page) => page.locator("[data-part=sidebar] nav[aria-labelledby] li");
+const rows = (page: Page) => page.locator("[data-part=sidebar] nav[aria-labelledby] li:has(> a)");
 const option = (page: Page, label: string) =>
   page.getByRole("dialog").getByRole("option", { name: label, exact: true });
 

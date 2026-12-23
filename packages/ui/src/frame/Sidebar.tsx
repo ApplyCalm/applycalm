@@ -83,6 +83,8 @@ interface SidebarProps {
   readonly person: ReactNode;
   /** The last change that can be undone, beside the person's menu while it can. */
   readonly undo?: Undo | undefined;
+  /** What just came of a menu's command, which stands in the undo notice's place for a moment. */
+  readonly said?: string | undefined;
   /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
   readonly onPick?: (() => void) | undefined;
 }
@@ -292,6 +294,16 @@ function WorkingOn({ workingOn, newApplication, onPick }: WorkingOnProps) {
   );
 }
 
+function FootNotice({ said, undo }: Pick<SidebarProps, "said" | "undo">) {
+  if (said !== undefined)
+    return (
+      <p data-part="said" className="min-w-0 truncate px-2 text-meta text-ink-muted">
+        {said}
+      </p>
+    );
+  return undo === undefined ? null : <UndoNotice undo={undo} />;
+}
+
 /**
  * The frame's sidebar: the product's name, the search, the destinations, Working on or what the
  * search found, and the person's menu.
@@ -332,7 +344,7 @@ export function Sidebar(props: SidebarProps) {
       )}
       <div className="flex items-center border-t border-line p-2">
         <div className="min-w-16 flex-1">{person}</div>
-        {props.undo === undefined ? null : <UndoNotice undo={props.undo} />}
+        <FootNotice said={props.said} undo={props.undo} />
       </div>
     </div>
   );

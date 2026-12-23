@@ -5,10 +5,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
+import { keepMessage, takeMessages } from "@applycalm/core/messages";
+import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
+import { drawn } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -17,7 +20,9 @@ mkdirSync(shots, { recursive: true });
 const MOD = process.platform === "darwin" ? "Meta" : "Control";
 const ROLES = ["Seed Librarian", "Map Editor", "Garden Planner"] as const;
 
-async function seed(folder: string): Promise<void> {
+const linkOf = (role: string) => `http://127.0.0.1:1/${encodeURIComponent(role)}`;
+
+async function seed(folder: string): Promise<readonly number[]> {
   const workspace = join(folder, "workspace");
   mkdirSync(workspace);
   const add = Effect.forEach(ROLES, (roleTitle) =>
@@ -25,11 +30,11 @@ async function seed(folder: string): Promise<void> {
       company: "Orchard Lane",
       roleTitle,
       location: null,
-      sourceUrl: `http://127.0.0.1:1/${encodeURIComponent(roleTitle)}`,
+      sourceUrl: linkOf(roleTitle),
       status: "in_progress",
     }),
   );
-  await Effect.runPromise(Effect.provide(add, storageLayer(workspace)));
+  return Effect.runPromise(Effect.provide(add, storageLayer(workspace)));
 }
 
 const sidebar = (page: Page) => page.locator("[data-part=sidebar-dock]");
@@ -185,5 +190,90 @@ for (const [language, appearance] of [
       }
     },
   );
+
+const SAID = {
+  en: { person: "Lead with the map work.", agent: "I found the form on the employer's page." },
+  ar: { person: "ابدأ بعمل الخرائط.", agent: "وجدت النموذج في موقع جهة العمل." },
+} as const;
+
+/** One message of the person and one of the agent, in the application of `role`. */
+async function seedTalk(folder: string, application: number, language: "en" | "ar") {
+  const talk = Effect.gen(function* () {
+    yield* keepMessage(application, SAID[language].person);
+    const run = yield* startRun(application, "codex");
+    yield* takeMessages(application);
+    yield* addRunEvent(run, { kind: "agent", text: SAID[language].agent });
+    yield* endRun(run, "ended");
+  });
+  await Effect.runPromise(Effect.provide(talk, storageLayer(join(folder, "workspace"))));
+}
+
+/** What the page copies goes to its root, so no test touches the person's own clipboard. */
+const keepCopies = (page: Page) =>
+  page.evaluate(() => {
+    navigator.clipboard.writeText = (text) => {
+      if (document.documentElement.dataset["refuses"]) return Promise.reject(new Error("Refused"));
+      document.documentElement.dataset["copied"] = text;
+      return Promise.resolve();
+    };
+  });
+const copied = (page: Page) => page.locator("html").getAttribute("data-copied");
+
+/** The button shows by the pointer or the keyboard on its message, and copies that message alone. */
+async function copiesMessages(page: Page, say: Say, words: { person: string; agent: string }) {
+  const buttons = page.locator("[data-part=feed] [data-part=copy-message]");
+  // The link that began the application is the person's first message.
+  const texts = [linkOf("Map Editor"), words.person, words.agent];
+  assert.equal(await buttons.count(), texts.length);
+  for (const [at, text] of texts.entries()) {
+    await page.locator("[data-part=feed]").getByText(text, { exact: true }).hover();
+    const button = buttons.nth(at);
+    await drawn(page);
+    assert.equal(
+      await button.evaluate((one) => one.checkVisibility({ opacityProperty: true })),
+      true,
+    );
+    await button.click();
+    await shown(button.and(page.getByRole("button", { name: say("feed.messageCopied") })));
+    assert.equal(await copied(page), text);
+  }
+}
+
+/** The menu copies the ID, and the foot of the sidebar says so for a moment. */
+async function copiesId(page: Page, say: Say, id: number, shot: string): Promise<void> {
+  const said = sidebar(page).locator("[data-part=said]");
+  await choose(page, "Map Editor", say("commands.copyId"));
+  await shown(said.getByText(say("commands.idCopied")));
+  assert.equal(await copied(page), String(id));
+  await page.screenshot({ path: join(shots, `copy-${shot}.png`) });
+  await shown(said, { state: "detached" });
+  await page.evaluate(() => {
+    document.documentElement.dataset["refuses"] = "yes";
+  });
+  await choose(page, "Map Editor", say("commands.copyId"));
+  await shown(said.getByText(say("commands.idNotCopied")));
+}
+
+for (const [language, appearance] of [
+  ["en", "light"],
+  ["ar", "dark"],
+] as const)
+  void test(`a message and an application's ID can be copied in ${language}`, LIMIT, async () => {
+    const folder = freshFolder(`sidebar-conveniences-copy-${language}`);
+    const [, editor] = await seed(folder);
+    assert.ok(editor !== undefined);
+    await seedTalk(folder, editor, language);
+    const say = messagesOf(language);
+    const { page, close } = await startApp(folder, { language, appearance });
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await keepCopies(page);
+      await open(page, "Map Editor");
+      await copiesMessages(page, say, SAID[language]);
+      await copiesId(page, say, editor, `${language}-${appearance}`);
+    } finally {
+      await close();
+    }
+  });
 
 void test("the app never came to the front while the tests ran", neverInFront);
