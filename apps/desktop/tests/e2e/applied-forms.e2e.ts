@@ -132,12 +132,52 @@ void test("the thanks of another application the person opens after moves nothin
   }),
 );
 
-void test("a second click of a double click is the same press", LIMIT, () =>
-  onForm("double", "loads=/sent/redirect", async ({ page, tab }) => {
-    await tab.getByRole("button", { name: "Submit application" }).dblclick();
-    assert.deepEqual(await ending(page), APPLIED);
+for (const [name, to] of [
+  ["is the same press", "/sent/redirect"],
+  // The second form takes the place of the first, which its site had not answered.
+  ["whose form alone is answered moves the application", "/sent/second"],
+] as const)
+  void test(`a second click of a double click ${name}`, LIMIT, () =>
+    onForm(`double${to.replaceAll("/", "-")}`, `loads=${to}`, async ({ page, tab }) => {
+      // As far apart as a person's clicks, so the first form has left by the second.
+      const submits = tab.getByRole("button", { name: "Submit application" });
+      await submits.dblclick({ delay: 80 });
+      assert.deepEqual(await ending(page), APPLIED);
+    }),
+  );
+
+void test("what the page sends after its form was refused moves nothing", LIMIT, () =>
+  onForm("refused", "script=/sent/refused", async ({ page, tab }) => {
+    await submit(tab);
+    await shown(tab.getByText("Reported."), { timeout: STEP_MS });
+    assert.deepEqual(await ending(page), ASKED);
+    assert.equal(await line(page).count(), 1, "one press has one line");
   }),
 );
+
+void test("a press that shows an older application while the form is on its way asks", LIMIT, () =>
+  onForm("older", "script=/sent/slow", async ({ page, tab }) => {
+    await submit(tab);
+    const answered = tab.waitForResponse((response) => response.url().endsWith("/sent/slow"));
+    await tab.getByRole("button", { name: "Older applications" }).click();
+    await answered;
+    assert.deepEqual(await ending(page), ASKED);
+  }),
+);
+
+for (const [name, wait] of [
+  ["just after the form", 0],
+  // By then no press counts for what the page sends.
+  ["seconds after the form", 6000],
+] as const)
+  void test(`an older application shown in a frame beside it ${name} moves nothing`, LIMIT, () =>
+    onForm(`beside-${String(wait)}`, `beside=${String(wait)}`, async ({ page, tab }) => {
+      await submit(tab);
+      const older = tab.frameLocator("#inside").getByText("Your application has been submitted.");
+      await shown(older, { timeout: STEP_MS });
+      assert.deepEqual(await ending(page), ASKED);
+    }),
+  );
 
 void test("a form that never left this computer has no line", LIMIT, () =>
   onForm("nowhere", "script=nowhere", async ({ page, tab }) => {

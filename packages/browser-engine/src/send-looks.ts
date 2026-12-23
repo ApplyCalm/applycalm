@@ -100,10 +100,13 @@ export function lookHeld(page: WebContents, request: number): void {
   if (look !== undefined) heldLooks.set(request, look);
 }
 
-/** The person let the held `request` of `page` go, so what the page sends next has its look too. */
+/**
+ * The person let the held `request` of `page` go, so what the page sends next has its look too, as
+ * of a press of its own.
+ */
 export function lookLetGo(page: WebContents, request: number): void {
   const look = heldLooks.get(request);
-  if (look !== undefined) looks.set(page, look);
+  if (look !== undefined) looks.set(page, { ...look });
 }
 
 export const heldLookOver = (request: number): void => void heldLooks.delete(request);

@@ -9,6 +9,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms, type FormEnd, type HeldForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
+import type { SendWatch } from "@applycalm/browser-engine/send-watch";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { app, BrowserWindow, type WebContents } from "electron";
 
@@ -130,8 +131,15 @@ export async function openApart(tab: Tab, address: string): Promise<WebContents>
   return opened;
 }
 
-/** Runs `body` on the run's page in a tab of its own, and writes what it saw. */
-export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>): Promise<void> {
+/**
+ * Runs `body` on the run's page in a tab of its own, and writes what it saw. `sends` hears how each
+ * form the person sends ended.
+ */
+export async function pressesOf(
+  run: Run,
+  body: (tab: Tab) => Promise<unknown>,
+  sends?: SendWatch,
+): Promise<void> {
   const window = new BrowserWindow({
     show: false,
     ...SIZE,
@@ -148,6 +156,7 @@ export async function pressesOf(run: Run, body: (tab: Tab) => Promise<unknown>):
     personDrives: () => false,
     agentHas: () => true,
     noMoreBoxes: () => "",
+    ...(sends === undefined ? {} : { sends }),
     forms: {
       takes: () => true,
       held: (form) => {

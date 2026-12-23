@@ -33,20 +33,25 @@ const PAGES: Readonly<Record<string, string>> = {
   ),
 };
 
-/** How long the site takes to refuse a form its page already gave thanks for. */
-const REFUSES_AFTER_MS = 1500;
+/** How long a slow site takes, as one that refuses a form its page already gave thanks for. */
+const SLOW_MS = 1500;
+
+// The addresses that left their first form with no answer, as a busy site does.
+const waited = new Set<string>();
 
 /** Answers a form or a page of the made-up sites, and gives whether `path` is one of theirs. */
 export function answerSent(path: string, response: ServerResponse): boolean {
   const found = PAGES[path];
   if (found !== undefined) response.writeHead(200, HTML).end(found);
   else if (path === "/sent/redirect") response.writeHead(303, { location: "/sent/thanks" }).end();
+  else if (path === "/sent/second" && !waited.has(path)) waited.add(path);
+  else if (path === "/sent/second") response.writeHead(200, HTML).end(PAGES["/sent/thanks"]);
   else if (path === "/sent/json")
     response.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
-  else if (path === "/sent/broken")
+  else if (path === "/sent/slow") setTimeout(() => response.writeHead(204).end(), SLOW_MS);
+  else if (path === "/sent/broken" || path === "/sent/refused")
     response.writeHead(500, { "content-type": "application/json" }).end('{"ok":false}');
-  else if (path === "/sent/late-refusal")
-    setTimeout(() => response.writeHead(422).end(), REFUSES_AFTER_MS);
+  else if (path === "/sent/late-refusal") setTimeout(() => response.writeHead(422).end(), SLOW_MS);
   else return false;
   return true;
 }
