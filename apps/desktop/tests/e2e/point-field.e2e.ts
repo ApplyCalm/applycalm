@@ -4,7 +4,7 @@
 // English and Arabic, light and dark, on made-up forms. Pictures go to dist/e2e/point-field.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts point-field
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
@@ -105,19 +105,21 @@ const boardOf = (tab: Page) => {
 /** Points at each of the form's fields with the mouse and presses it, until its chip shows. */
 async function pickEach(page: Page, tab: Page, say: Say): Promise<void> {
   const mouse = mouseOn(tab);
+  const added = say("point.added");
   const fields = [
-    [CITY, say("point.kind.text"), tab.locator("#city")],
-    [COUNTRY, say("point.kind.list"), tab.locator("#arrow")],
-    [START, say("point.kind.text"), boardOf(tab).locator("#start")],
-    [SEND, say("point.kind.button"), tab.locator("#send")],
+    [CITY, say("point.kind.text"), tab.locator("#city"), added],
+    [COUNTRY, say("point.kind.list"), tab.locator("#arrow"), added],
+    [START, say("point.kind.text"), boardOf(tab).locator("#start"), added],
+    // The press on the button that sends the form did not press it, and the row says so.
+    [SEND, say("point.kind.button"), tab.locator("#send"), say("point.addedUnsent")],
   ] as const;
-  for (const [name, kind, field] of fields) {
+  for (const [name, kind, field, said] of fields) {
     mouse.move(await middle(field));
     await shown(nameNow(page).getByText(name, { exact: true }));
     await shown(nameNow(page).getByText(kind, { exact: true }));
     mouse.press();
     await shown(chip(draft(page), name));
-    await shown(nameNow(page).getByText(say("point.added"), { exact: true }));
+    await shown(nameNow(page).getByText(said, { exact: true }));
   }
 }
 
@@ -274,6 +276,60 @@ void test(
       // A message about fields waits for the turn that can look them up, as one with files does.
       assert.equal(await page.getByRole("button", { name: say("feed.steerQueued") }).count(), 0);
       assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** How many dots of the PNG at `src` have the colour of the outline, which the form has nowhere. */
+const outlined = (page: Page, src: string) =>
+  page.evaluate(async (from) => {
+    const image = new Image();
+    image.src = from;
+    await image.decode();
+    const [width, height] = [image.naturalWidth, image.naturalHeight];
+    const context = new OffscreenCanvas(width, height).getContext("2d");
+    if (context === null) throw new Error("The page cannot draw the picture");
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, width, height);
+    let dots = 0;
+    for (let at = 0; at < data.length; at += 4) {
+      const [red = 0, green = 0, blue = 0] = data.subarray(at, at + 3);
+      if (red > 150 && green < 110 && blue < 70) dots += 1;
+    }
+    return dots;
+  }, src);
+
+void test(
+  "the picture kept of the form holds no outline, though the person still points at it",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const cue = join(freshFolder("point-field-cue"), "hand-over");
+    const over = { ...handoff("ready_to_submit", "I filled the form. Read it."), when: cue };
+    const fill = { calls: [read, type(CITY, "Porto"), over] };
+    const app = await appWith("point-field-kept", "en", turnsIn("en", FORM, [fill]));
+    const { page } = app;
+    try {
+      await toFill(page, say, FORM);
+      const tab = tabPage(app, FORM);
+      await pointButton(page).click();
+      await shown(pointBar(page).getByText(say("point.hint"), { exact: true }));
+      mouseOn(tab).move(await middle(tab.locator("#city")));
+      await shown(nameNow(page).getByText(CITY, { exact: true }));
+      const kept = join(shots, "en-light-outlined.png");
+      await attachmentShot(tab, kept);
+      const before = readFileSync(kept).toString("base64");
+      assert.ok((await outlined(page, `data:image/png;base64,${before}`)) > 100, "it is outlined");
+      writeFileSync(cue, "");
+      const picture = page.locator("article").getByRole("img", { name: say("ready.picture") });
+      await shown(picture, { timeout: STEP_MS });
+      const src = await picture.getAttribute("src");
+      assert.ok(src !== null);
+      assert.equal(await outlined(page, src), 0);
+      // The person points on, and what they are at is still named.
+      await shown(nameNow(page).getByText(CITY, { exact: true }));
     } finally {
       await app.close();
     }

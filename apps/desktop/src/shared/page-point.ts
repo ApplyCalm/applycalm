@@ -3,9 +3,21 @@ import { PointedField } from "@applycalm/core/message-fields";
 import { Schema } from "effect";
 import { ApplicationIdSchema } from "./job.ts";
 
-/** The person starts to point at the form of `application`, outlined in the app's accent. */
-export const PageAskToPointSchema = Schema.Struct({
+/**
+ * One pointing of the person's, from the press that asks for it to its end: whose form, and which
+ * one since the app's page opened. All that is heard of it says so, as word of an old one can come
+ * after the person left it for another application's.
+ */
+const NAMED = {
   application: ApplicationIdSchema,
+  session: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+};
+export const PointingNameSchema = Schema.Struct(NAMED);
+export type PointingName = typeof PointingNameSchema.Type;
+
+/** The person starts to point at the form of an application, outlined in the app's accent. */
+export const PageAskToPointSchema = Schema.Struct({
+  ...NAMED,
   accent: Schema.String.check(Schema.isPattern(/^#[0-9a-f]{6}$/i)),
 });
 export type PageAskToPoint = typeof PageAskToPointSchema.Type;
@@ -49,9 +61,14 @@ export type PointStep = typeof PointStepSchema.Type;
  * its application went, or it could not be read.
  */
 export const PagePointEventSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("over"), field: Schema.optionalKey(PointedField) }),
-  Schema.Struct({ kind: Schema.Literal("picked"), field: PointedField }),
   Schema.Struct({
+    ...NAMED,
+    kind: Schema.Literal("over"),
+    field: Schema.optionalKey(PointedField),
+  }),
+  Schema.Struct({ ...NAMED, kind: Schema.Literal("picked"), field: PointedField }),
+  Schema.Struct({
+    ...NAMED,
     kind: Schema.Literal("ended"),
     why: Schema.Literals(["person", "moved", "unread"]),
   }),
@@ -74,7 +91,8 @@ export interface PointCalls {
    * until it ends. Gives false when that page is not the form of the application asked for.
    */
   readonly pointAtPage: (ask: PageAskToPoint) => Promise<boolean>;
-  readonly stopPointing: () => Promise<void>;
+  /** Ends that pointing, begun or not. One that began since goes on. */
+  readonly stopPointing: (which: PointingName) => Promise<void>;
   /** Points at the next field of the page, or the one before. */
   readonly stepPoint: (by: PointStep) => Promise<void>;
   /** Picks the field pointed at, as a press on it does. */

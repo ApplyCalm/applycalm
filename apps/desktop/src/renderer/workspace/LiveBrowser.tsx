@@ -114,7 +114,7 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
   };
   return (
     <form
-      className="mx-1 flex min-w-0 flex-1"
+      className="mx-1 flex min-w-0 flex-1 @min-[44em]/toolbar:min-w-[12em]"
       onSubmit={(event) => {
         event.preventDefault();
         submit().catch(onTrouble);
@@ -416,8 +416,8 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
         {outage ? <ActivityNotice /> : null}
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
-        {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
+        {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
         <MoreMenu look={state?.look} more={more} onFind={find.ask} onTrouble={onTrouble} />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}

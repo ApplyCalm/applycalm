@@ -23,8 +23,12 @@ const kindsIn = (t: TFunction): Readonly<Record<FieldKind, string>> => ({
 
 /** A field as the person reads it. */
 export interface FieldWords {
-  /** Its question in the page's own words, with its group's, and its place among equal ones. */
+  /** Its question in the page's own words, then its group's. */
   readonly name: string;
+  /** Its place among the page's fields that read the same, or "" when it is alone. */
+  readonly place: string;
+  /** Its name with its place. */
+  readonly whole: string;
   readonly kind: string;
 }
 
@@ -38,8 +42,10 @@ export function useFieldWords(): (field: PointedField) => FieldWords {
       : t("point.inGroup", { group: isolated(group), question: isolated(question) });
   };
   return (field) => {
-    const [name, { kind, nth, of }] = [asked(field), field];
-    const place = { name: isolated(name), nth: count(nth, locale), of: count(of, locale) };
-    return { name: of > 1 ? t("point.numbered", place) : name, kind: kindsIn(t)[kind] };
+    const [name, { nth, of }] = [asked(field), field];
+    const kind = kindsIn(t)[field.kind];
+    if (of === 1) return { name, place: "", whole: name, kind };
+    const place = t("point.place", { nth: count(nth, locale), of: count(of, locale) });
+    return { name, place, whole: t("point.numbered", { name: isolated(name), place }), kind };
   };
 }
