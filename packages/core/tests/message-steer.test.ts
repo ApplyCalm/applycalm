@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
 import { keepPictures, shownMessages } from "../src/attachments.ts";
+import { handOff } from "../src/fill.ts";
 import { keepSteered, lastQueued, wordsToSteer } from "../src/message-steer.ts";
 import { editMessage, keepMessage, queuedMessages, toldMessages } from "../src/messages.ts";
 import { endRun, startRun } from "../src/runs.ts";
@@ -43,6 +44,31 @@ void test("a message the run at work has read is queued no more, and is not new 
     assert.equal(await inStore(folder, keepSteered(application, read)), false);
     await atTime(folder, NOW + 2 * MINUTE, endRun(run, "ended"));
     assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, []);
+  }));
+
+void test("a message read after its run handed the tab over is new to the turn that answers it", () =>
+  inFolder(async (folder) => {
+    const { application, run, of } = await atWork(folder, LEAD);
+    const before = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    assert.equal(await inStore(folder, keepSteered(application, before)), true);
+    const ready = { reason: "ready_to_submit", message: "Read it, then submit." } as const;
+    await atTime(folder, NOW + 2 * MINUTE, handOff(run, ready));
+    const message = await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, SHORT));
+    const after = {
+      message,
+      sentAt: iso(NOW + 3 * MINUTE),
+      text: SHORT,
+      run,
+      at: NOW + 4 * MINUTE,
+    };
+    assert.equal(await inStore(folder, keepSteered(application, after)), true);
+    await atTime(folder, NOW + 5 * MINUTE, endRun(run, "ended"));
+    const told = async () => (await inStore(folder, toldMessages(application))).newMessages;
+    assert.deepEqual(await told(), [SHORT]);
+    const next = await atTime(folder, NOW + 6 * MINUTE, startRun(application, "codex"));
+    assert.deepEqual(await told(), [SHORT]);
+    await atTime(folder, NOW + 7 * MINUTE, endRun(next, "ended"));
+    assert.deepEqual(await told(), []);
   }));
 
 void test("a message whose words changed on the way stays queued with its new words", () =>
