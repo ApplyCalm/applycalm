@@ -72,9 +72,27 @@ function finds(page: WebContents, askedFor: () => number) {
 const inPage = (page: WebContents, code: string): Promise<unknown> => page.executeJavaScript(code);
 const FOCUS = "document.activeElement.id";
 
+/**
+ * Asks for words before `place` gives the tab its size, as a person can right after a page opens.
+ * Gives how many outcomes came before the size, and what the search found.
+ */
+async function searchBeforeSize(
+  page: WebContents,
+  { ask, heard, stop }: ReturnType<typeof asker>,
+  place: () => void,
+) {
+  const asked = ask({ text: "HIVE", forward: true, fresh: true });
+  // Each answer of the page is a turn in which a search it already runs can end.
+  for (let turn = 0; turn < 50; turn += 1) await inPage(page, "0");
+  const before = heard();
+  place();
+  const found = await asked;
+  stop();
+  return { before, found };
+}
+
 /** What each search and step on `page` found, and what those asked for during an act left alone. */
-async function searchesOn(page: WebContents) {
-  const { ask, heard, stop } = asker(page);
+async function searchesOn(page: WebContents, { ask, heard, stop }: ReturnType<typeof asker>) {
   const words = await ask({ text: "HIVE", forward: true, fresh: true });
   const next = await ask({ text: "HIVE", forward: true, fresh: false });
   const back = await ask({ text: "HIVE", forward: false, fresh: false });
@@ -127,17 +145,26 @@ export async function findOnTab(run: { readonly page: string; readonly result: s
     noMoreBoxes: () => "",
     forms: { takes: () => false, held: () => undefined, ended: () => undefined },
   });
-  tab.place({ x: 0, y: 0, ...SIZE });
   const { page } = tab;
+  const finder = asker(page);
   const { press } = finds(page, asked);
-  await tab.open(new URL(run.page));
-  if (page.isLoading()) await once(page, "did-stop-loading");
+  const open = async () => {
+    await tab.open(new URL(run.page));
+    if (page.isLoading()) await once(page, "did-stop-loading");
+  };
+  await open();
+  const unsized = await searchBeforeSize(page, finder, () => {
+    tab.place({ x: 0, y: 0, ...SIZE });
+  });
+  // The next searches start at the top of the page again.
+  await open();
   let taken = 0;
   const owner = agentDrives(page, () => {
     taken += 1;
   });
   const seen = {
-    ...(await searchesOn(page)),
+    unsized,
+    ...(await searchesOn(page, finder)),
     guard: {
       taken,
       persons: owner.isPersons(),

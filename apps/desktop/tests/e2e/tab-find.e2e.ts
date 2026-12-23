@@ -21,6 +21,8 @@ const PRESSED = {
 void test("a search leaves the tab with the agent and waits for its act", LIMIT, async () => {
   const seen = await findInHost(freshFolder("tab-find"), forms.pageUrl("find-words"));
   assert.deepEqual(seen, {
+    // Chromium finds nothing on a page with no size, so the search waits until the tab has one.
+    unsized: { before: 0, found: { at: 1, of: 3 } },
     searches: [
       { at: 1, of: 3 },
       { at: 2, of: 3 },
