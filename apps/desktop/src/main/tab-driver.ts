@@ -1,6 +1,8 @@
 // Whether a turn's agent has one of the browser's tabs now, so a box its page opens is the agent's
 // and not the person's (ARCHITECTURE §4.3). Shared by the runs and the browser, as tabOwners is.
+import type { TabOwner } from "@applycalm/browser-engine/owner";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import type { FillTurnSchema } from "../shared/job.ts";
 import type { Runs } from "./job-tools.ts";
 
 /** Whether the turn each application's agent last took its tabs with still has them. */
@@ -24,11 +26,30 @@ export function agentTakes(
   });
 }
 
-/** Whether the turn that drives `application`'s tab is stopped, and only its harness is to exit. */
-export function harnessExits(runs: Parameters<typeof agentTakes>[0], application: number): boolean {
+/** Whether a crash of its page ended the turn that drives `application`'s tab, whose harness exits. */
+export function endedByCrash(runs: Parameters<typeof agentTakes>[0], application: number): boolean {
   const turn = runs.working.get(application);
   const drives = typeof runs.driven.get(application)?.run === "number";
-  return drives && turn !== undefined && runs.stoppedBy.has(turn);
+  return drives && turn !== undefined && runs.stoppedBy.get(turn) === "tabCrashed";
+}
+
+/** Take control names its fill, and Reload itself. Any other move from the browser bar names none. */
+export type Moved = typeof FillTurnSchema.Type | "reload";
+
+/**
+ * Whether `move`, the person's, takes the turn of `application` from its agent, whose tab `owner`
+ * tells of. A Reload once a crash ended the turn takes the tab alone, so an answer to the turn's
+ * question still goes on with the form. What they do in the tab after it takes the turn all the same.
+ */
+export function takesTurn(
+  runs: Pick<Runs, "working" | "stoppedBy" | "driven" | "control">,
+  application: number,
+  owner: Pick<TabOwner, "isPersons">,
+  move?: Moved,
+): boolean {
+  if (!endedByCrash(runs, application)) return !owner.isPersons();
+  if (move === "reload") return false;
+  return !owner.isPersons() || runs.control.get(application)?.owner === "agent";
 }
 
 /** Whether a turn's agent has tab `tabId`. A tab of no application is the person's. */

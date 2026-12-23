@@ -25,7 +25,8 @@ import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
 import { Effect, Fiber } from "effect";
-import type { FillTurnSchema, SiteAnswer } from "../shared/job.ts";
+import type { SiteAnswer } from "../shared/job.ts";
+import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
@@ -270,7 +271,7 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
   /** The person's Skip on the fit card. */
   readonly skip: (application: number) => Promise<void>;
   /** A button names its fill. Browser navigation takes the tab from its current driver. */
-  readonly takeControl: (fill?: typeof FillTurnSchema.Type) => Promise<void>;
+  readonly takeControl: (move?: Moved) => Promise<void>;
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
@@ -532,7 +533,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
     skip: (application) => kept(application, skipFit(application)),
-    takeControl: (fill) => takeControl(runs, fill),
+    takeControl: (move) => takeControl(runs, move),
     ...steeringOf(runs),
     browserActivity: () => {
       options.checkActivity?.();

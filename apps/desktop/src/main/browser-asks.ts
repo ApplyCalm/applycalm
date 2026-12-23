@@ -17,5 +17,5 @@ export const askedByBrowser = (
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
-  personMoves: async () => runs()?.takeControl().catch(takeFailed),
+  personMoves: async (move?: "reload") => runs()?.takeControl(move).catch(takeFailed),
 });

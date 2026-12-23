@@ -9,7 +9,7 @@ import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
-import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
+import type { BrowserActivity, JobActivity } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
@@ -23,7 +23,7 @@ import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
-import { agentTakes, harnessExits } from "./tab-driver.ts";
+import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { oneReach } from "./turn-reach.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
@@ -170,19 +170,17 @@ export interface Made {
 /** What a stop of a turn, by the person or by its tools, works with. */
 type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 
-export async function takeControl(runs: Runs, fill?: typeof FillTurnSchema.Type): Promise<void> {
+export async function takeControl(runs: Runs, move?: Moved): Promise<void> {
   // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
-  if (fill === undefined) barMoved(runs);
-  const turns = [...runs.driven].filter(([id, driven]) => {
-    const { owner, turnId } = driven;
-    if (fill && (id !== Number(fill.application) || turnId !== fill.turnId)) return false;
-    // A stopped turn is over, so a move from the bar, as Reload after a crash, only takes its tab:
-    // an answer to its question still goes on with the form.
-    const over = fill === undefined && harnessExits(runs, id);
-    if (!owner.isPersons() && !over) return true;
+  if (typeof move !== "object") barMoved(runs);
+  const turns = [...runs.driven].filter(([id, { owner, turnId }]) => {
+    if (typeof move === "object" && (id !== Number(move.application) || turnId !== move.turnId))
+      return false;
+    if (takesTurn(runs, id, owner, move)) return true;
     // Theirs since a form was held: the turn goes on, and what its agent began in the tab stops.
     owner.toPerson();
-    if (over) refresh(runs.options, id);
+    if (endedByCrash(runs, id)) keepPersonsTab(runs, id);
+    if (endedByCrash(runs, id)) refresh(runs.options, id);
     return false;
   });
   await Promise.all(turns.map(([id, driven]) => tookControl(runs, id, driven)));

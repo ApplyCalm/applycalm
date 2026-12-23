@@ -100,9 +100,10 @@ export interface BrowserOptions {
   readonly personDrives: () => boolean;
   /**
    * The person moved the first tab from the browser bar, so it is theirs as this is called, and
-   * this answers once the turn that drove it has ended (ARCHITECTURE §4.3).
+   * this answers once the turn that drove it has ended (ARCHITECTURE §4.3). A Reload is named, as
+   * one of a page that crashed leaves the question of the turn the crash ended open.
    */
-  readonly personMoves: () => Promise<void>;
+  readonly personMoves: (move?: "reload") => Promise<void>;
   readonly forms: FormWatch;
   /** Called once the page of tab `tabId` crashed. */
   readonly onCrash: (tabId: number) => void;
@@ -167,8 +168,8 @@ export function serveBrowser(
   };
   // The bar moves the tab on show. The agent drives only the first one, where a move takes the tab
   // from it before the page moves, as a click in the page does.
-  const byPerson = async (move: () => void | Promise<void>) => {
-    const taken = latest === null || latest.shown === 0 ? options.personMoves() : undefined;
+  const byPerson = async (move: () => void | Promise<void>, named?: "reload") => {
+    const taken = latest === null || latest.shown === 0 ? options.personMoves(named) : undefined;
     await Promise.all([taken, move()]);
   };
   serveNavigation(window, workspace, made, byPerson);
@@ -178,7 +179,7 @@ export function serveBrowser(
   });
   handle(window, CHANNELS.goBack, Schema.Undefined, () => byPerson(() => tab?.back()));
   handle(window, CHANNELS.goForward, Schema.Undefined, () => byPerson(() => tab?.forward()));
-  handle(window, CHANNELS.reload, Schema.Undefined, () => byPerson(() => tab?.reload()));
+  handle(window, CHANNELS.reload, Schema.Undefined, () => byPerson(() => tab?.reload(), "reload"));
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => tab?.show(index));
   handle(window, CHANNELS.closeTab, TabIdSchema, (id) => tab?.close(id));
   handle(window, CHANNELS.setTabLook, LookSchema, (look) => tab?.look(look));
