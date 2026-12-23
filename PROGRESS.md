@@ -54,5 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
 - 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
 - 2026-12-23 Take the tab with every move but Reload once a crash ended the turn, and keep it the person's when the app closes then.
-- 2026-12-23 Let Reload after a crash open only an address that ApplyCalm itself opened, so a form that waits in a new tab stays held.
-- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
