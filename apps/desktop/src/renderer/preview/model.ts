@@ -119,6 +119,8 @@ export type FeedItem =
       readonly kind: "person";
       readonly at: Date;
       readonly text: string;
+      /** Comments on the CV's changes, each with the line it is about, where `text` is their words. */
+      readonly comments?: readonly { readonly line: string; readonly text: string }[];
       readonly pictures?: readonly { readonly id: number; readonly name: string }[];
       readonly otherFiles?: readonly { readonly id: number; readonly name: string }[];
       readonly documents?: readonly {
@@ -173,6 +175,8 @@ export type FeedItem =
       readonly saveFailed?: true;
       /** The agent is at work on the person's comments, and its next changes replace these. */
       readonly revising?: true;
+      /** The agent has not answered the person's comments, and what goes on with them, if a press does. */
+      readonly unanswered?: "tryAgain" | "goOn" | "later";
     }
   | {
       readonly kind: "question";

@@ -12,6 +12,7 @@ import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, FillTurnSchema, JobActivity } from "../shared/job.ts";
 import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
+import { goingTurns } from "./job-going.ts";
 import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
@@ -62,6 +63,8 @@ export interface Runs {
   readonly sent: Map<number, number>;
   readonly readers: ReaderManager;
   readonly quitting: Quitting;
+  /** The requests for a due turn that are not over yet, whoever asked for it. */
+  readonly going: ReturnType<typeof goingTurns>;
 }
 
 export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs {
@@ -83,6 +86,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
       ofJob: new Map(),
       deleted: new Set(),
     },
+    going: goingTurns((application) => refresh(options, application)),
   };
 }
 

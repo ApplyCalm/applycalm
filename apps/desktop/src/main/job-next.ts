@@ -8,8 +8,8 @@ import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { messagesOf } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
-import { append, runsOf } from "@applycalm/core/runs";
-import { markAsked } from "@applycalm/core/tailor-ask";
+import { append, leftUndone, runsOf } from "@applycalm/core/runs";
+import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
 import { Clock, Effect } from "effect";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { fitTurn, jobTurn, lookAgainTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -132,11 +132,11 @@ const keeps = (application: number, made: "pack" | "emailDraft") =>
     runs.some((run) => run.events.some((event) => event.kind === made)),
   );
 
-/** Notes an incomplete pack/email turn so Try again appears if the agent finished without saving. */
+/** Notes on the last run why a due turn never started or left it undone, unless a note on it does. */
 const noteIncomplete = (application: number, reason: "stopped" | "otherApplication") =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
-    if (last === undefined || last.state !== "ended") return;
+    if (last === undefined || last.state === "working" || leftUndone(last)) return;
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
     yield* append(last.id, [{ kind: "ended", reason, at }]);
   });
@@ -148,6 +148,13 @@ export const notePausedApproval = (application: number, otherJob: boolean) =>
     yield* markAsked(application, "needs_you");
     if (due === "tailor" || due === "pack" || due === "email")
       yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
+  });
+
+/** Notes comments of the person's on the CV changes that no turn took up, so Try again shows. */
+export const noteUnanswered = (application: number, otherJob: boolean) =>
+  Effect.gen(function* () {
+    if ((yield* askedTailoring(application)) !== undefined)
+      yield* notePausedApproval(application, otherJob);
   });
 
 /**

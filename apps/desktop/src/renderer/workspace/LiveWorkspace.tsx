@@ -33,7 +33,8 @@ import { DraftOwnerContext } from "./kept.ts";
 import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { applicationOf, proposalsIn } from "./live-job.ts";
+import { proposalsIn, turnedOff } from "./live-cv.ts";
+import { applicationOf, workOnIn } from "./live-job.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -303,6 +304,8 @@ const reviewOf = (view: JobView | undefined) => ({
   offered: offeredBy(view),
   revision: view?.tailored?.revision,
   proposal: proposalsIn(view),
+  off: turnedOff(view),
+  takesComments: view !== undefined && workOnIn(view),
 });
 
 // A second click on Close or the backdrop must not reach the employer's form.

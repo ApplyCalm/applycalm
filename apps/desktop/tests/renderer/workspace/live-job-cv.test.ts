@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applicationOf, proposalsIn } from "../../../src/renderer/workspace/live-job.ts";
+import { proposalsIn, turnedOff } from "../../../src/renderer/workspace/live-cv.ts";
+import { applicationOf, workOnIn } from "../../../src/renderer/workspace/live-job.ts";
 import { at, run, view, NOW, WORDS } from "./fill-view.ts";
 
 const proposal = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }], "ended", 2);
@@ -49,10 +50,11 @@ void test("a new tailoring attempt retires the earlier instruction to correct th
 });
 
 const card = { language: "en", name: "Rana Example", headline: "Engineer", sections: [] };
+const ASK = { comments: [{ line: "Draws maps.", text: "Shorter" }], dropped: [1] };
 const asked = run(
   [
     { kind: "tailor", cv: 3, patches: [], at: at(28) },
-    { kind: "tailorAsked", at: at(30) },
+    { kind: "tailorAsked", ...ASK, at: at(30) },
   ],
   "ended",
   2,
@@ -111,4 +113,73 @@ void test("the changes the agent proposed after the comments show on one card, i
     [new Date(at(38))],
   );
   assert.equal(proposalsIn(job), 2);
+});
+
+void test("the comments show at their time as the person's, each with the line it is about", () => {
+  const stopped = run([{ kind: "ended", reason: "stopped", at: at(35) }], "failed", 3);
+  const job = view([asked, stopped], { fillDue: false, status: "needsYou" });
+  const { feed } = applicationOf({ ...job, tailored: card }, WORDS, NOW);
+  const place = feed.findIndex((item) => item.kind === "person" && item.comments !== undefined);
+  assert.deepEqual(feed[place], {
+    kind: "person",
+    at: new Date(at(30)),
+    text: "Shorter",
+    comments: ASK.comments,
+  });
+  assert.deepEqual(
+    feed.slice(place - 1).map(({ kind }) => kind),
+    ["cv", "person", "run", "ended"],
+  );
+});
+
+const ended = (event: Parameters<typeof run>[0][number]) => run([event], "failed", 3);
+const unansweredIn = (job: Parameters<typeof applicationOf>[0]) =>
+  cards(applicationOf({ ...job, tailored: card }, WORDS, NOW)).map(
+    (item) => item.kind === "cv" && item.unanswered,
+  );
+
+void test("a card whose comments have no answer names the button that sends them again", () => {
+  const needsYou = { fillDue: false, status: "needsYou" } as const;
+  const stopped = ended({ kind: "ended", reason: "byPerson", at: at(35) });
+  assert.deepEqual(unansweredIn(view([asked, stopped], needsYou)), ["tryAgain"]);
+  const cut = ended({ kind: "ended", reason: "stopped", cutOff: "person", at: at(35) });
+  assert.deepEqual(unansweredIn(view([asked, cut], needsYou)), ["goOn"]);
+  assert.deepEqual(unansweredIn({ ...view([asked], needsYou), leftOver: true }), ["goOn"]);
+  assert.deepEqual(unansweredIn(view([asked], needsYou)), ["later"]);
+  // The app went on after a start, and that run stopped at the question about its provider.
+  const asks = run([{ kind: "provider", provider: "Example Gateway", at: at(50) }], "failed", 4);
+  assert.deepEqual(unansweredIn(view([asked, cut, asks], needsYou)), ["later"]);
+  assert.deepEqual(unansweredIn(view([asked, stopped, asks], needsYou)), ["later"]);
+  // Nothing is owed before a comment, while the agent works on one, or once it proposed again.
+  assert.deepEqual(unansweredIn(view([proposal], needsYou)), [undefined]);
+  assert.deepEqual(unansweredIn({ ...view([asked], needsYou), goingOn: true }), [undefined]);
+  const revised = run([{ kind: "tailor", cv: 3, patches: [], at: at(38) }], "ended", 3);
+  assert.deepEqual(unansweredIn(view([asked, revised], needsYou)), [undefined]);
+  assert.deepEqual(unansweredIn(view([asked, stopped], { ...needsYou, status: "archived" })), [
+    undefined,
+  ]);
+});
+
+void test("the card starts from the switches the app keeps once comments were sent", () => {
+  assert.equal(turnedOff(view([proposal])), undefined);
+  assert.deepEqual(turnedOff(view([asked])), [1]);
+  const moved = run(
+    [
+      { kind: "tailor", cv: 3, patches: [], at: at(28) },
+      { kind: "tailorAsked", ...ASK, offNow: [0, 2], at: at(30) },
+    ],
+    "ended",
+    2,
+  );
+  assert.deepEqual(turnedOff(view([moved])), [0, 2]);
+  const revised = run([{ kind: "tailor", cv: 3, patches: [], at: at(38) }], "ended", 3);
+  assert.equal(turnedOff(view([moved, revised])), undefined);
+});
+
+void test("the card takes comments only while a turn could answer them", () => {
+  assert.equal(workOnIn(view([proposal], { status: "needsYou" })), true);
+  assert.equal(workOnIn(view([proposal], { status: "archived" })), false);
+  const closed = view([proposal], { status: "needsYou" });
+  const application = { ...closed.application, postingClosedAt: at(40) };
+  assert.equal(workOnIn({ ...closed, application }), false);
 });

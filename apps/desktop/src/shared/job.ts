@@ -258,8 +258,14 @@ export const FeedEventSchema = Schema.Union([
     patches: Schema.Array(PatchSchema),
     ...at,
   }),
-  /** The person sent comments on the changes. The thread shows their words as a message. */
-  Schema.Struct({ kind: Schema.Literal("tailorAsked"), ...at }),
+  /** The person sent comments on the changes, each about a line of the card (run-events.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("tailorAsked"),
+    comments: Schema.Array(Schema.Struct({ line: Schema.String, text: Schema.String })),
+    dropped: Schema.Array(Schema.Int),
+    offNow: Schema.optionalKey(Schema.Array(Schema.Int)),
+    ...at,
+  }),
   Schema.Struct({
     kind: Schema.Literal("tailorApproved"),
     kept: Schema.Array(Schema.Int),

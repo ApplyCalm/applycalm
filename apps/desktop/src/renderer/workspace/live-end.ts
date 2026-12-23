@@ -3,7 +3,10 @@
 // (Next 338).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { type FeedEvent, type JobView, knownEnd } from "../../shared/job.ts";
-import type { FeedItem } from "../preview/model.ts";
+import type { FeedItem, RunEnd } from "../preview/model.ts";
+
+/** The ends of a run the app closed on, whose button goes on with it and tries nothing again. */
+export const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted"];
 
 /** The run an end closes: whether it ran Pi, with the view's latest event. */
 export interface EndingRun {

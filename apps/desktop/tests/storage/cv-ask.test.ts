@@ -2,113 +2,22 @@
 // person read with their comments, and what it proposes then takes their place.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addApplication, recordJob, statusOf } from "@applycalm/core/applications";
-import { addCv } from "@applycalm/core/cvs";
-import { chooseCv, dueTurn, proposeCv } from "@applycalm/core/fit";
+import { statusOf } from "@applycalm/core/applications";
+import { dueTurn } from "@applycalm/core/fit";
 import { messagesOf } from "@applycalm/core/messages";
-import { addEntry, listEntries, updateEntry } from "@applycalm/core/profile";
-import { endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
-import { approveTailoring, keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
-import { bound, type Patch } from "@applycalm/resume-engine/patches";
+import { listEntries, updateEntry } from "@applycalm/core/profile";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { approveTailoring, waitingTailoring } from "@applycalm/core/tailor";
+import { askedTailoring, keepSwitches } from "@applycalm/core/tailor-ask";
+import { moveApplication } from "@applycalm/core/tracking";
 import { Schema } from "effect";
-import { createInstance } from "i18next";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
-import en from "../../locales/en/app.json" with { type: "json" };
-import { toApprove } from "../../src/main/cv-approval.ts";
 import { askCvChanges } from "../../src/main/cv-ask.ts";
 import { type NextTurns, notePausedApproval } from "../../src/main/job-next.ts";
 import type { TurnScope } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
-import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
-import { testFolder } from "./folder.ts";
+import { first, link, SUMMARY, waiting } from "./cv-changes.ts";
 
-// Made-up data only (AGENTS.md, rule 8).
-const link = "https://jobs.example.com/maps";
-const [first, second] = ["Drew street maps", "Measured distances"];
-const SUMMARY = "Cartographer who draws the street maps of a whole city.";
-
-/** An application whose job the agent read, with a CV of one entry to tailor. */
-async function chosen(folder: string, workspace: Workspace) {
-  const application = await workspace(
-    addApplication({
-      sourceUrl: link,
-      company: null,
-      roleTitle: null,
-      location: null,
-      status: "in_progress",
-    }),
-  );
-  await workspace(
-    recordJob(folder, application, {
-      company: "Sample Maps",
-      role: "Cartographer",
-      description: "Draw maps.",
-      language: "en",
-    }),
-  );
-  const entry = await workspace(
-    addEntry({
-      type: "role",
-      org: "Sample Geo",
-      title: "Cartographer",
-      startDate: null,
-      endDate: null,
-      bullets: [first, second],
-      skills: [],
-      useInCvs: true,
-      roleId: null,
-    }),
-  );
-  const cv = await workspace(
-    addCv({
-      name: "Maps",
-      language: "en",
-      title: "Cartographer",
-      summary: "Draws maps.",
-      entryIds: [entry],
-      template: "clean-classic",
-    }),
-  );
-  return { application, entry, cv };
-}
-
-/** An application whose three proposed changes wait on the person, as the app keeps them. */
-async function waiting() {
-  const folder = testFolder("cv-ask");
-  const workspace = openWorkspace(folder);
-  const messages = createInstance();
-  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
-  const { application, entry, cv } = await chosen(folder, workspace);
-  const run = await workspace(startRun(application, "codex"));
-  await workspace(proposeRoute(run, { kind: "board_only", evidence: "Only on the board." }));
-  await workspace(proposeCv(run, { cv, reasons: ["Maps"], fit: { strengths: [], gaps: [] } }));
-  await workspace(chooseCv(application, cv, "en"));
-  const patches: Patch[] = [
-    { kind: "replace_summary", text: SUMMARY, cites: [entry] },
-    { kind: "rewrite_bullet", entry, bullet: 0, text: "Drew city maps", cites: [entry] },
-    { kind: "remove_bullet", entry, bullet: 1, cites: [entry] },
-  ];
-  const shown = {
-    summary: "Draws maps.",
-    skills: [],
-    entries: [{ id: entry, bullets: [first, second] }],
-  };
-  const kept = bound(shown, patches);
-  await workspace(keepTailoring(run, kept));
-  await workspace(endRun(run, "ended"));
-  const files = { folder, workspace, messages, faces: async () => [] };
-  const { revision } = await workspace(toApprove(application, [], messages));
-  const ask = {
-    application: String(application),
-    revision,
-    comments: [
-      { index: 0, text: "Shorter" },
-      { index: 1, text: "Name the city.\nIt was Porto." },
-    ],
-    dropped: [2],
-  };
-  return { folder, workspace, application, entry, patches, kept, files, ask };
-}
 type Waiting = Awaited<ReturnType<typeof waiting>>;
 
 const turnOf = ({ folder, workspace, application }: Waiting) => {
@@ -138,16 +47,14 @@ async function taskOf(scope: TurnScope) {
   return readTask(task.slice(task.lastIndexOf("\n") + 1));
 }
 
-const WORDS = `> ${SUMMARY}\nShorter\n\n> Drew city maps\nName the city.\nIt was Porto.`;
-
-void test("the comments go into the thread under the lines they are about, and tailoring is due again", async () => {
+void test("each comment is kept beside the line it is about, apart from the person's messages", async () => {
   const { workspace, application, files, ask } = await waiting();
   assert.equal(await askCvChanges(files, ask), true);
-  const sent = await workspace(messagesOf(application));
-  assert.deepEqual(
-    sent.map(({ text }) => text),
-    [WORDS],
-  );
+  assert.deepEqual((await workspace(askedTailoring(application)))?.comments, [
+    { index: 0, line: SUMMARY, text: "Shorter" },
+    { index: 1, line: "Drew city maps", text: "Name the city.\nIt was Porto." },
+  ]);
+  assert.deepEqual(await workspace(messagesOf(application)), []);
   assert.equal(await workspace(dueTurn(application)), "tailor");
 });
 
@@ -157,8 +64,15 @@ void test("comments on a CV that changed since the person read it are not sent",
   assert.ok(held);
   await workspace(updateEntry(entry, { ...held, bullets: [first, "Measured routes"] }));
   assert.equal(await askCvChanges(files, ask), false);
-  assert.deepEqual(await workspace(messagesOf(application)), []);
+  assert.equal(await workspace(askedTailoring(application)), undefined);
   assert.equal(await workspace(dueTurn(application)), "none");
+});
+
+void test("comments sent as the application left work are not kept, so the card holds them", async () => {
+  const { workspace, application, files, ask } = await waiting();
+  await workspace(moveApplication(application, "archived"));
+  assert.equal(await askCvChanges(files, ask), false);
+  assert.equal(await workspace(askedTailoring(application)), undefined);
 });
 
 void test("the turn after the comments reads the changes with what the person made of each", async () => {
@@ -172,7 +86,20 @@ void test("the turn after the comments reads the changes with what the person ma
     { change: patches[1], comment: "Name the city.\nIt was Porto." },
     { change: patches[2], turnedOff: true },
   ]);
-  assert.deepEqual(task.newMessages, [WORDS]);
+  // The lines are the agent's, and a message is the person's own word.
+  assert.deepEqual(task.newMessages, []);
+});
+
+void test("the next try reads the switches as the person left them after a stopped turn", async () => {
+  const held = await waiting();
+  await askCvChanges(held.files, held.ask);
+  await held.workspace(keepSwitches(held.application, [0]));
+  const task = await taskOf((await turnOf(held)).scope);
+  assert.deepEqual(task.proposed, [
+    { change: held.patches[0], turnedOff: true },
+    { change: held.patches[1], comment: "Name the city.\nIt was Porto." },
+    { change: held.patches[2] },
+  ]);
 });
 
 const unused = () => assert.fail("Tailoring reached outside its CV tool");

@@ -148,6 +148,7 @@ const bridge: ApplyCalmBridge = {
   skipJob: (application) => done(CHANNELS.skipJob, application),
   approveCv: (approval) => answeredTrue(CHANNELS.approveCv, approval),
   askCvChanges: (ask) => answeredTrue(CHANNELS.askCvChanges, ask),
+  keepCvSwitches: (switches) => done(CHANNELS.keepCvSwitches, switches),
   getBrowserActivity: async () =>
     parseBrowserActivity(await ipcRenderer.invoke(CHANNELS.getBrowserActivity)),
   takeControl: (application, turnId) => done(CHANNELS.takeControl, { application, turnId }),

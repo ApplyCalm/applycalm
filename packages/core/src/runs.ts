@@ -44,6 +44,17 @@ export const endedEarly = (run: Pick<StoredRun, "state" | "events">): boolean =>
   run.state === "failed" ||
   run.events.some((event) => event.kind === "ended" || event.kind === "provider");
 
+const DECISIONS = new Set<RunEvent["kind"]>(["tailorAsked", "tailorApproved"]);
+
+/**
+ * Whether `run` ended before its work was done, or a later note on it says so, with no decision of
+ * the person on the CV changes since. Such a decision goes on the last run (tailor.ts).
+ */
+export const leftUndone = (run: Pick<StoredRun, "state" | "events">): boolean => {
+  const decided = run.events.findLastIndex(({ kind }) => DECISIONS.has(kind));
+  return endedEarly(decided === -1 ? run : { state: "ended", events: run.events.slice(decided) });
+};
+
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
 /**
  * Whether `text` is a web page's address with no user name or password, which would make its host

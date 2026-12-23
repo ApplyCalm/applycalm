@@ -389,7 +389,11 @@ Other tasks hold 384 to 390.
 393. Name the question in the person's yes to a Codex provider, for example by its run. Today the press names only the application. When the page cannot read a job again, an old card stays, and a late press on it counts as the yes to a newer question about another address (review of the provider question).
 394. Keep a Hand back past the provider question when the app restarts, or when the person sends a message while the question shows. The turn after the yes is not told of it then, so the agent can hand over the same sign-in once more. The runs in the workspace can tell it (review of the provider question).
 
-The numbers from 395 to 410 are left for other branches.
+The numbers from 395 to 400 are left for other branches.
+
+401. Keep a CV proposal from before migration `0023_cv_edits` from overriding later edits. A change of the summary or of the skill order that waited during the update has no words of what it replaces, so approving it can undo a summary or an order the person changed after the update. Changes proposed since then keep those words. No release holds such a proposal, so it can touch only a development workspace (council on the saved CVs).
+
+The numbers from 402 to 410 are left for other branches.
 
 411. A frame navigation by GET that names no frame leaves a note in `senders.ts`, as its request never reaches `senders.of`. The next form to that address is then nobody's and waits for Send it (council on `hold-gaps`).
 412. Done. Send it sends an application that carries a file once, however often the page tried.

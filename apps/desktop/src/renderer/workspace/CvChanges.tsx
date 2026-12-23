@@ -125,6 +125,7 @@ function Keep({
     <Switch.Root
       checked={kept}
       onCheckedChange={setKept}
+      disabled={live?.saving === true}
       aria-label={t("cv.keep")}
       aria-describedby={line}
       className={`relative h-5 w-9 shrink-0 rounded-full border border-line-strong bg-sunken data-checked:border-accent data-checked:bg-accent ${FOCUS}`}
@@ -154,7 +155,7 @@ function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
       ? line.change
       : { ...line.change, kept: live.kept(index) };
   const comment =
-    live === undefined || index === undefined || settled !== undefined
+    !live?.takesComments || index === undefined || settled !== undefined
       ? undefined
       : { live, index, opener };
   return (
@@ -182,7 +183,18 @@ function failureWords(failure: CvKeep["failure"], t: TFunction) {
   return failure === "send" ? t("cv.sendFailed") : t("cv.saveFailed");
 }
 
-function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
+/** Says that the comments sent have no answer yet, and which button of the feed sends them again. */
+function Unanswered({ press }: { readonly press: NonNullable<CvItem["unanswered"]> }) {
+  const { t } = useTranslation();
+  const words = {
+    tryAgain: t("cv.unansweredTryAgain"),
+    goOn: t("cv.unansweredGoOn"),
+    later: t("cv.unansweredYet"),
+  };
+  return <p className="text-small text-ink-muted">{words[press]}</p>;
+}
+
+function CvApproval({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const live = useCvKeep();
   if (live?.reload) {
@@ -199,7 +211,8 @@ function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
   }
   return (
     <>
-      {saveFailed || live?.failure ? (
+      {item.unanswered === undefined ? null : <Unanswered press={item.unanswered} />}
+      {item.saveFailed || live?.failure ? (
         <p role="alert" className="text-small text-danger">
           {failureWords(live?.failure ?? null, t)}
         </p>
@@ -286,7 +299,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           {t("cv.revising")}
         </p>
       ) : null}
-      {settled === undefined ? <CvApproval saveFailed={item.saveFailed === true} /> : null}
+      {settled === undefined ? <CvApproval item={item} /> : null}
     </section>
   );
 }

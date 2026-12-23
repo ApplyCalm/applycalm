@@ -114,20 +114,22 @@ async function again(
   const { application } = await services.workspace(storedJob(id));
   const recipient = { searchModel: retry.searchModel };
   const confirmed = application.sourceUrl === null ? { recipient } : undefined;
-  if (current()) void services.runs.goOn(id, application.sourceUrl, confirmed, current);
+  if (current())
+    services.runs.goOn(id, application.sourceUrl, confirmed, current).catch(services.actionFailed);
 }
+
+const storedLink = async ({ workspace }: JobServices, id: number) =>
+  (await workspace(storedJob(id))).application.sourceUrl;
 
 /**
  * The turn the person's word made due, as `again` starts it, unless a turn of the application is
- * at work as it would start, so two words sent at once start one turn (council on #212).
+ * at work as it would start, so two words sent at once start one turn (council on #212). It counts
+ * as going on from here, so an approval sent right after waits for it.
  */
-async function againUnlessAtWork(
-  services: JobServices,
-  id: number,
-  current?: Current,
-): Promise<void> {
-  const { application } = await services.workspace(storedJob(id));
-  void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
+function againUnlessAtWork(services: JobServices, id: number, current: Current): void {
+  services.runs
+    .goOnUnlessAtWork(id, storedLink(services, id), current)
+    .catch(services.actionFailed);
 }
 
 export type Ordered = ReturnType<typeof requestOrder>["ordered"];
@@ -160,10 +162,12 @@ function handedBack(services: JobServices, application: string, ordered: Ordered
  * the starting words alone, and the person's Try again repeats it (owner, 2026-12-08). Only a
  * search that never began starts, as after a quit before it, since no Try again shows then.
  */
-async function afterMessage(services: JobServices, id: number, current: Current): Promise<void> {
+function afterMessage(services: JobServices, id: number, current: Current): Promise<void> {
   services.changed(id);
-  if (!current() || services.runs.working(id)) return;
-  if (await services.workspace(startsOnMessage(id))) await againUnlessAtWork(services, id, current);
+  if (!current() || services.runs.working(id)) return Promise.resolve();
+  const link = async () =>
+    (await services.workspace(startsOnMessage(id))) ? storedLink(services, id) : undefined;
+  return services.runs.goOnUnlessAtWork(id, link(), current);
 }
 
 /**
@@ -178,8 +182,7 @@ async function messaged(
   const id = Number(application);
   const starts = await services.workspace(keepMessageStarts(id, text));
   services.changed(id);
-  if (starts && current() && !services.runs.working(id))
-    void againUnlessAtWork(services, id, current);
+  if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {

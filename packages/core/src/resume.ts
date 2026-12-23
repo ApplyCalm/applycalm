@@ -6,7 +6,8 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { needsHandBack } from "./questions.ts";
-import { endedEarly, endRun, rewrite, runsOf, type StoredRun } from "./runs.ts";
+import { endRun, leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
+import { markAsked } from "./tailor-ask.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
 export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
@@ -79,16 +80,19 @@ export const goesOn = Effect.gen(function* () {
 /**
  * Ends every run still at work as failed, cut off as the app closed. Run it when the app starts:
  * a run the app left at work, as when it crashed mid-turn, has no turn any more. A handoff or a
- * held form says itself that the tab was the person's, and `tabWithPerson` the rest.
+ * held form says itself that the tab was the person's, and `tabWithPerson` the rest. CV changes
+ * whose comments such a turn read wait on the person again.
  */
 export const endWorkingRuns = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ id: number; tab: "agent" | "person" }>`
-    SELECT id, CASE pause_reason WHEN 'person' THEN 'person' ELSE 'agent' END AS tab
+  const rows = yield* sql<{ id: number; application: number; tab: "agent" | "person" }>`
+    SELECT id, application_id AS application, CASE pause_reason WHEN 'person' THEN 'person' ELSE 'agent' END AS tab
     FROM agent_runs WHERE state = 'working'
   `;
-  for (const { id, tab } of rows)
+  for (const { id, application, tab } of rows) {
     yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: tab });
+    yield* markAsked(application, "needs_you");
+  }
 });
 
 /**
@@ -126,7 +130,7 @@ export const tabWithPerson = (application: number) =>
 export const leftOver = (application: number) =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
-    if (last === undefined || last.state === "working" || endedEarly(last)) return false;
+    if (last === undefined || last.state === "working" || leftUndone(last)) return false;
     const due = yield* dueTurn(application);
     return due !== "none" && due !== "noCv" && due !== "fill";
   });

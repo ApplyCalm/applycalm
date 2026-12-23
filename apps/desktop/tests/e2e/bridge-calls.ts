@@ -56,6 +56,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   installProvider: true,
   jobDocument: true,
   jobPicture: true,
+  keepCvSwitches: true,
   listApplications: true,
   listConfirmedSites: true,
   listCvs: true,

@@ -9,8 +9,10 @@ import { addApplication, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import { messagesOf, toldMessages } from "../src/messages.ts";
+import { keepPostingAnswer } from "../src/postings.ts";
 import { addEntry } from "../src/profile.ts";
 import type { KeptPatch } from "../src/run-events.ts";
+import { endWorkingRuns, goesOn, leftOver } from "../src/resume.ts";
 import { endRun, proposeRoute, runsOf, startRun } from "../src/runs.ts";
 import { storageLayer } from "../src/storage.ts";
 import {
@@ -21,7 +23,13 @@ import {
   TailoringKept,
   waitingTailoring,
 } from "../src/tailor.ts";
-import { askedTailoring, askForChanges, markAsked } from "../src/tailor-ask.ts";
+import {
+  askedTailoring,
+  askForChanges,
+  keepSwitches,
+  markAsked,
+  NoTailoringNow,
+} from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { inFolder, run } from "./folder.ts";
 
@@ -44,9 +52,10 @@ const PATCHES = (role: number): readonly KeptPatch[] => [
   { kind: "replace_summary", text: "Frontend engineer who draws delivery maps.", cites: [role] },
   { kind: "remove_bullet", entry: role, bullet: 0, cites: [role], line: "Built the renderer" },
 ];
-const COMMENTS = [{ index: 0, text: "Shorter" }];
+const LINES = ["Frontend engineer who draws delivery maps.", "Built the renderer"];
+const comment = (index: number, text: string) => ({ index, line: LINES[index] ?? "", text });
+const COMMENTS = [comment(0, "Shorter")];
 const ASK = { comments: COMMENTS, dropped: [1] };
-const MESSAGE = "> Frontend engineer who draws delivery maps.\nShorter";
 
 /** An application whose tailoring run kept two changes and ended a minute after it started. */
 const waiting = async (folder: string) => {
@@ -108,30 +117,27 @@ const waiting = async (folder: string) => {
   return { application, role, cv, tailoring };
 };
 
-void test("the person's comments make the tailoring due again, with their words in the thread", () =>
+void test("the person's comments make the tailoring due again, and the agent's line is no word of theirs", () =>
   inFolder(async (folder) => {
     const { application, role } = await waiting(folder);
     assert.equal(await inStore(folder, askedTailoring(application)), undefined);
-    await inStore(folder, askForChanges(application, ASK, MESSAGE), 3);
+    await inStore(folder, askForChanges(application, ASK), 3);
     assert.equal(await inStore(folder, dueTurn(application)), "tailor");
-    assert.equal(await inStore(folder, statusOf(application)), "in_progress");
+    // It is the turn on them, once at work, that takes the card from the person.
+    assert.equal(await inStore(folder, statusOf(application)), "needs_you");
     assert.deepEqual(await inStore(folder, askedTailoring(application)), {
       patches: PATCHES(role),
       ...ASK,
     });
-    const sent = await inStore(folder, messagesOf(application));
-    assert.deepEqual(
-      sent.map(({ text }) => text),
-      [MESSAGE],
-    );
-    // The turn that follows reads them as new, so the agent can answer in words too.
-    assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, [MESSAGE]);
+    // A later turn trusts a message as the person's word, and the line is the agent's.
+    assert.deepEqual(await inStore(folder, messagesOf(application)), []);
+    assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, []);
   }));
 
 void test("the changes proposed before still wait while the agent works on the comments, and can be approved", () =>
   inFolder(async (folder) => {
     const { application, role, cv, tailoring } = await waiting(folder);
-    await inStore(folder, askForChanges(application, ASK, MESSAGE), 3);
+    await inStore(folder, askForChanges(application, ASK), 3);
     const revising = await inStore(folder, startRun(application, "codex"), 4);
     await inStore(folder, endRun(revising, "failed", { kind: "ended", reason: "stopped" }), 5);
     assert.deepEqual(await inStore(folder, waitingTailoring(application)), {
@@ -150,7 +156,7 @@ void test("the changes proposed before still wait while the agent works on the c
 void test("the changes the agent proposes after the comments replace the ones before", () =>
   inFolder(async (folder) => {
     const { application, role, cv } = await waiting(folder);
-    await inStore(folder, askForChanges(application, ASK, MESSAGE), 3);
+    await inStore(folder, askForChanges(application, ASK), 3);
     const revising = await inStore(folder, startRun(application, "codex"), 4);
     const revised: readonly KeptPatch[] = [
       { kind: "replace_summary", text: "Draws delivery maps.", cites: [role] },
@@ -167,70 +173,130 @@ void test("the changes the agent proposes after the comments replace the ones be
     const again = await failure(folder, keepTailoring(revising, []));
     assert.ok(again instanceof TailoringKept);
     // The person can comment on the new ones too.
-    await inStore(folder, askForChanges(application, { comments: COMMENTS, dropped: [] }, "x"), 6);
+    await inStore(folder, askForChanges(application, { comments: COMMENTS, dropped: [] }), 6);
     assert.deepEqual((await inStore(folder, askedTailoring(application)))?.patches, revised);
   }));
 
-void test("comments with nothing waiting, or on a change that is not there, keep no message", () =>
+void test("comments with nothing waiting, or on a change that is not there, are not kept", () =>
   inFolder(async (folder) => {
     const { application } = await waiting(folder);
     const wrong = [
-      { comments: [{ index: 2, text: "Shorter" }], dropped: [] },
+      { comments: [comment(2, "Shorter")], dropped: [] },
       { comments: [...COMMENTS, ...COMMENTS], dropped: [] },
       { comments: COMMENTS, dropped: [2] },
     ];
     for (const ask of wrong)
       assert.ok(
-        (await failure(folder, askForChanges(application, ask, MESSAGE))) instanceof NoSuchChange,
+        (await failure(folder, askForChanges(application, ask))) instanceof NoSuchChange,
         JSON.stringify(ask),
       );
     assert.equal(await inStore(folder, dueTurn(application)), "none");
     await inStore(folder, approveTailoring(application, [0], "resume.pdf"), 3);
-    const none = await failure(folder, askForChanges(application, ASK, MESSAGE));
+    const none = await failure(folder, askForChanges(application, ASK));
     assert.ok(none instanceof NoTailoringWaiting);
-    assert.deepEqual(await inStore(folder, messagesOf(application)), []);
   }));
 
-void test("comments on an application the person moved out of work leave the move as it is", () =>
+void test("comments are refused while no turn can answer them: out of work, or the posting closed", () =>
   inFolder(async (folder) => {
     const { application } = await waiting(folder);
+    const refused = async (minute: number) => {
+      const why = await inStore(folder, Effect.flip(askForChanges(application, ASK)), minute);
+      assert.ok(why instanceof NoTailoringNow);
+      assert.equal(await inStore(folder, askedTailoring(application)), undefined);
+    };
     await inStore(folder, moveApplication(application, "archived"), 3);
-    await inStore(folder, askForChanges(application, ASK, MESSAGE), 4);
+    await refused(4);
     assert.equal(await inStore(folder, statusOf(application)), "archived");
-    const events = (await inStore(folder, runsOf(application))).flatMap((found) => found.events);
-    assert.deepEqual(events.at(-1), {
-      kind: "tailorAsked",
-      ...ASK,
-      at: new Date(NOW + 4 * MINUTE).toISOString(),
-    });
+    await inStore(folder, moveApplication(application, "needs_you"), 5);
+    await inStore(folder, keepPostingAnswer(application, "closed"), 6);
+    await refused(7);
+  }));
+
+void test("a comment and an approval go with the last run, so the feed keeps them in the order they came", () =>
+  inFolder(async (folder) => {
+    const { application } = await waiting(folder);
+    await inStore(folder, askForChanges(application, ASK), 3);
+    const stopped = await inStore(folder, startRun(application, "codex"), 4);
+    await inStore(folder, endRun(stopped, "failed", { kind: "ended", reason: "byPerson" }), 5);
+    await inStore(folder, askForChanges(application, ASK), 6);
+    await inStore(folder, approveTailoring(application, [0], "resume.pdf"), 7);
+    const last = (await inStore(folder, runsOf(application))).at(-1);
+    assert.deepEqual(
+      [last?.id, last?.events.map(({ kind }) => kind)],
+      [stopped, ["ended", "tailorAsked", "tailorApproved"]],
+    );
+  }));
+
+void test("the switches the person moved after their comments are the ones the next try reads", () =>
+  inFolder(async (folder) => {
+    const { application } = await waiting(folder);
+    const asked = () => inStore(folder, askedTailoring(application));
+    await inStore(folder, keepSwitches(application, [0]), 3);
+    assert.equal(await asked(), undefined);
+    await inStore(folder, askForChanges(application, ASK), 3);
+    await inStore(folder, keepSwitches(application, []), 4);
+    assert.deepEqual((await asked())?.dropped, []);
+    // Turned off after the comment on it, so the comment asks for nothing more, until it is on again.
+    await inStore(folder, keepSwitches(application, [0, 1]), 5);
+    const off = await asked();
+    assert.deepEqual([off?.comments, off?.dropped], [[], [0, 1]]);
+    await inStore(folder, keepSwitches(application, [1]), 6);
+    assert.deepEqual((await asked())?.comments, COMMENTS);
+    assert.ok(
+      (await failure(folder, keepSwitches(application, [2]))) instanceof NoSuchChange,
+      "a change that is not there",
+    );
+  }));
+
+void test("comments sent after a stopped turn, whose own turn a crash forestalled, are left over", () =>
+  inFolder(async (folder) => {
+    const { application } = await waiting(folder);
+    await inStore(folder, askForChanges(application, ASK), 3);
+    assert.equal(await inStore(folder, leftOver(application)), true);
+    const stopped = await inStore(folder, startRun(application, "codex"), 4);
+    await inStore(folder, endRun(stopped, "failed", { kind: "ended", reason: "byPerson" }), 5);
+    // The stop's own Try again serves them.
+    assert.equal(await inStore(folder, leftOver(application)), false);
+    await inStore(folder, askForChanges(application, ASK), 6);
+    assert.equal(await inStore(folder, leftOver(application)), true);
+  }));
+
+void test("after a crash in the turn on their comments, the card waits on the person again", () =>
+  inFolder(async (folder) => {
+    const { application } = await waiting(folder);
+    await inStore(folder, askForChanges(application, ASK), 3);
+    await inStore(folder, startRun(application, "codex"), 4);
+    await inStore(folder, markAsked(application, "in_progress"), 4);
+    await inStore(folder, endWorkingRuns, 5);
+    assert.equal(await inStore(folder, statusOf(application)), "needs_you");
+    assert.deepEqual(await inStore(folder, goesOn), [
+      { application, link: "https://jobs.example.com/kestrel-maps/frontend" },
+    ]);
   }));
 
 void test("comments no turn answered stay with the ones sent after them", () =>
   inFolder(async (folder) => {
     const { application, role } = await waiting(folder);
-    const ask = (comments: { index: number; text: string }[], dropped: number[], minute: number) =>
-      inStore(folder, askForChanges(application, { comments, dropped }, "x"), minute);
+    const ask = (one: ReturnType<typeof comment>, dropped: number[], minute: number) =>
+      inStore(folder, askForChanges(application, { comments: [one], dropped }), minute);
     const asked = () => inStore(folder, askedTailoring(application));
-    await ask([{ index: 0, text: "Shorter" }], [], 3);
-    await ask([{ index: 1, text: "Keep it" }], [1], 4);
+    await ask(comment(0, "Shorter"), [], 3);
+    await ask(comment(1, "Keep it"), [1], 4);
     assert.deepEqual(await asked(), {
       patches: PATCHES(role),
-      comments: [
-        { index: 0, text: "Shorter" },
-        { index: 1, text: "Keep it" },
-      ],
+      comments: [comment(0, "Shorter"), comment(1, "Keep it")],
       dropped: [1],
     });
     // The latest comment on a change stands, and one the person turned off since asks for nothing.
-    await ask([{ index: 1, text: "Name the map" }], [0, 1], 5);
-    assert.deepEqual((await asked())?.comments, [{ index: 1, text: "Name the map" }]);
+    await ask(comment(1, "Name the map"), [0, 1], 5);
+    assert.deepEqual((await asked())?.comments, [comment(1, "Name the map")]);
     await inStore(
       folder,
       keepTailoring(await inStore(folder, startRun(application, "codex"), 6), PATCHES(role)),
       7,
     );
-    await ask([{ index: 0, text: "Longer" }], [], 8);
-    assert.deepEqual((await asked())?.comments, [{ index: 0, text: "Longer" }]);
+    await ask(comment(0, "Longer"), [], 8);
+    assert.deepEqual((await asked())?.comments, [comment(0, "Longer")]);
   }));
 
 void test("changes whose comments no turn answered are marked as waiting on the person, and others are left", () =>
@@ -239,7 +305,7 @@ void test("changes whose comments no turn answered are marked as waiting on the 
     const status = () => inStore(folder, statusOf(application));
     await inStore(folder, markAsked(application, "in_progress"), 3);
     assert.equal(await status(), "needs_you");
-    await inStore(folder, askForChanges(application, ASK, MESSAGE), 3);
+    await inStore(folder, askForChanges(application, ASK), 3);
     await inStore(folder, markAsked(application, "needs_you"), 4);
     assert.equal(await status(), "needs_you");
     await inStore(folder, markAsked(application, "in_progress"), 5);
