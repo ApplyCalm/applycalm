@@ -4,8 +4,9 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { RunEndNote } from "@applycalm/core/run-events";
 import { keepFound } from "@applycalm/core/runs";
-import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
+import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import { searchTurn } from "@applycalm/harness-bridge/tools/job-task";
+import { Effect } from "effect";
 import { SENT_MAX } from "../shared/sent-job.ts";
 import type { NextTurns } from "./job-next.ts";
 import type { TurnEnd } from "./job-turn-end.ts";
@@ -46,11 +47,17 @@ export function answeredPage(answer: string | undefined, listed: readonly string
   return { kind: "found", link: opens.href };
 }
 
+type SearchTurn = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
+
 /** One search turn of an application's run: what the agent is told, and what the run hears of it. */
 export interface SearchScope {
   readonly application: number;
-  readonly turn: Pick<HarnessTurn, "prompt" | "compactPrompt" | "task">;
   readonly search: {
+    /**
+     * What the agent is told, read as the turn starts, and undefined once the person cleared the
+     * words: then no search runs. Its run `run`, once begun, keeps the words it began with.
+     */
+    readonly turn: (run?: number) => Promise<SearchTurn | undefined>;
     /** Hears each answer the agent gives. Only its last words count, and none shows in the feed. */
     readonly said: (words: string) => Promise<void>;
     /** Hears the addresses a web search of the turn listed. */
@@ -65,18 +72,21 @@ export interface SearchScope {
   };
 }
 
-/** The search turn for `application`, which the person named in `words`. */
+/** The search turn for `application`, which the person named in the words `words` reads. */
 export function searchScope(
   next: Pick<NextTurns, "workspace" | "changed">,
   application: number,
-  words: string,
+  words: (run?: number) => Promise<string | undefined>,
 ): SearchScope {
   const listed: string[] = [];
   const heard: { answer?: string; link?: string } = {};
   return {
     application,
-    turn: searchTurn(words),
     search: {
+      turn: async (run) => {
+        const named = await words(run);
+        return named === undefined ? undefined : searchTurn(named);
+      },
       said: (said) => {
         heard.answer = said;
         return Promise.resolve();
@@ -96,6 +106,17 @@ export function searchScope(
       link: () => heard.link,
     },
   };
+}
+
+/** A search turn at work: its scope and the folder made for it. */
+export type SearchRun = SearchScope & Pick<HarnessTurn, "cwd"> & { readonly run: number };
+
+/** The search a harness runs for `scope`. Words cleared as its run began end it with nothing found. */
+export async function searchWork({ search, cwd, run }: SearchRun) {
+  const { said, found } = search;
+  const turn = await search.turn(run);
+  return (harness: Harness<unknown>): Effect.Effect<string, unknown> =>
+    turn === undefined ? Effect.succeed("") : harness.runSearch({ ...turn, cwd, said, found });
 }
 
 /** How a search turn's run ends: as `ended` says, or, for one that ended well, by what it named. */

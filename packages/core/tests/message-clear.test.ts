@@ -2,16 +2,26 @@
 // the feed, the answers, the confirmed site and the CV keep all they held.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
 import { addApplication, ApplicationNotFound } from "../src/applications.ts";
-import { answerWithFiles, keepPictures, shownMessages, toldAfterSite } from "../src/attachments.ts";
+import {
+  answerWithFiles,
+  keepPictures,
+  removeMessage,
+  shownMessages,
+  toldAfterSite,
+} from "../src/attachments.ts";
+import { dueTurn } from "../src/fit.ts";
 import { noteHeld } from "../src/held-forms.ts";
 import { buildHandoverBrief } from "../src/helpers.ts";
 import { canClear, clearsOf, clearWords } from "../src/message-clear.ts";
+import { searchWords } from "../src/message-reads.ts";
+import { keepSteered } from "../src/message-steer.ts";
 import {
   giveBackMessages,
   keepMessage,
+  keepMessageStarts,
   messagesOf,
+  queuedMessages,
   startFromWords,
   takeMessages,
   toldMessages,
@@ -33,6 +43,10 @@ const JOB = {
   status: "in_progress" as const,
 };
 
+/** When the person cleared the words of `application`, the first first. */
+const clearedAt = async (folder: string, application: number) =>
+  (await inStore(folder, clearsOf(application))).map(({ at }) => at);
+
 /** A turn at `at` that takes what is queued, and ends well. */
 const turn = async (folder: string, application: number, at: number) => {
   const run = await atTime(folder, at, startRun(application, "codex"));
@@ -52,7 +66,7 @@ void test("a turn after the clear is told only what was said after it, and the f
       messages: [SHORT],
       newMessages: [SHORT],
     });
-    assert.deepEqual(await inStore(folder, clearsOf(application)), [iso(NOW + 2 * MINUTE)]);
+    assert.deepEqual(await clearedAt(folder, application), [iso(NOW + 2 * MINUTE)]);
     const shown = await inStore(folder, shownMessages(application));
     assert.deepEqual(
       shown.map(({ text }) => text),
@@ -95,13 +109,116 @@ void test("a queued message stands after the clear, so the next turn is told it"
     assert.deepEqual(await inStore(folder, toldMessages(application)), told);
   }));
 
+/** An application with a turn at work that has read `LEAD`, and `SHORT` queued after it began. */
+const reading = async (folder: string) => {
+  const application = await atTime(folder, NOW, addApplication(JOB));
+  await atTime(folder, NOW, keepMessage(application, LEAD));
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW, takeMessages(application));
+  const message = await atTime(folder, NOW + 1, keepMessage(application, SHORT));
+  const of = { message, sentAt: iso(NOW + 1), text: SHORT, run };
+  return { application, run, of };
+};
+
+/** The person's words of `application` that a later turn is told, and those a helper is. */
+const later = async (folder: string, application: number) => {
+  const { messages } = await inStore(folder, toldMessages(application));
+  const { recentMessages } = await inStore(folder, buildHandoverBrief(application));
+  const said = recentMessages.flatMap(({ who, text }) => (who === "user" ? [text] : []));
+  assert.deepEqual(said, messages);
+  return messages;
+};
+
+void test("a message sent into a turn stays from later turns when the agent got it before the clear and shows so after", () =>
+  inFolder(async (folder) => {
+    const { application, run, of } = await reading(folder);
+    await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
+    // Antigravity says only as the prompt ends that it read words it got a minute before the clear.
+    const got = { ...of, at: NOW + MINUTE };
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, keepSteered(application, got)), true);
+    assert.deepEqual(await later(folder, application), []);
+    assert.equal(await inStore(folder, canClear(application)), false);
+    await atTime(folder, NOW + 4 * MINUTE, endRun(run, "ended"));
+    assert.deepEqual(await later(folder, application), []);
+  }));
+
+void test("a message sent into a turn after the clear is told to later turns", () =>
+  inFolder(async (folder) => {
+    const { application, of } = await reading(folder);
+    await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
+    await inStore(folder, keepSteered(application, { ...of, at: NOW + 3 * MINUTE }));
+    assert.deepEqual(await later(folder, application), [SHORT]);
+  }));
+
+void test("a turn that began before the clear hears the message it takes after it, and no later turn does", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW, keepMessage(application, LEAD));
+    await turn(folder, application, NOW);
+    const files = [{ name: "garden.png", bytes: PNG }];
+    await atTime(folder, NOW, keepPictures(folder, application, SHORT, files));
+    const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
+    const told = await atTime(folder, NOW + 3 * MINUTE, toldAfterSite(folder, application));
+    assert.deepEqual([told.messages, told.newMessages], [[SHORT], [SHORT]]);
+    assert.deepEqual(
+      told.pictures.map(({ name }) => name),
+      ["garden.png"],
+    );
+    assert.deepEqual(await later(folder, application), []);
+    // Its agent never heard the task, so the message waits again and stands after the line.
+    await atTime(folder, NOW + 4 * MINUTE, giveBackMessages(run));
+    assert.deepEqual(await later(folder, application), [SHORT]);
+    await atTime(folder, NOW + 4 * MINUTE, endRun(run, "failed"));
+    await turn(folder, application, NOW + 5 * MINUTE);
+    assert.deepEqual(await later(folder, application), [SHORT]);
+    await atTime(folder, NOW + 6 * MINUTE, startRun(application, "codex"));
+    const after = await atTime(folder, NOW + 6 * MINUTE, toldAfterSite(folder, application));
+    assert.deepEqual(
+      after.pictures.map(({ name }) => name),
+      ["garden.png"],
+    );
+  }));
+
+/** What `who` said about `application`, as a helper's brief gives it. */
+const briefed = async (folder: string, application: number, who: "agent" | "user") => {
+  const { recentMessages } = await inStore(folder, buildHandoverBrief(application));
+  return recentMessages.flatMap((said) => (said.who === who ? [said.text] : []));
+};
+const says = (text: string) => ({ kind: "agent" as const, text });
+
+void test("a clock set back before the clear keeps what the agent said from no helper, and later words reach it", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await reading(folder);
+    await atTime(folder, NOW + 60 * MINUTE, addRunEvent(run, says("I led with it.")));
+    await atTime(folder, NOW + MINUTE, clearWords(application));
+    assert.deepEqual(await briefed(folder, application, "agent"), []);
+    assert.equal(await inStore(folder, canClear(application)), false);
+    await atTime(folder, NOW + 2 * MINUTE, addRunEvent(run, says("Shorter now.")));
+    await atTime(folder, NOW + 3 * MINUTE, endRun(run, "ended"));
+    const next = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, addRunEvent(next, says("Done.")));
+    assert.deepEqual(await briefed(folder, application, "agent"), ["Shorter now.", "Done."]);
+  }));
+
+void test("a clock set back after the clear clears nothing said since", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(JOB));
+    await atTime(folder, NOW, keepMessage(application, LEAD));
+    await turn(folder, application, NOW);
+    await atTime(folder, NOW + 60 * MINUTE, clearWords(application));
+    await atTime(folder, NOW + MINUTE, keepMessage(application, SHORT));
+    await turn(folder, application, NOW + MINUTE);
+    assert.deepEqual(await later(folder, application), [SHORT]);
+  }));
+
 void test("there is something to clear once words were read or the agent wrote, and not twice", () =>
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(JOB));
     const can = () => inStore(folder, canClear(application));
     assert.equal(await can(), false);
     assert.equal(await atTime(folder, NOW, clearWords(application)), false);
-    assert.deepEqual(await inStore(folder, clearsOf(application)), []);
+    assert.deepEqual(await clearedAt(folder, application), []);
     // A queued message is not said yet.
     await atTime(folder, NOW, keepMessage(application, LEAD));
     assert.equal(await can(), false);
@@ -110,13 +227,13 @@ void test("there is something to clear once words were read or the agent wrote, 
     assert.equal(await atTime(folder, NOW + MINUTE, clearWords(application)), true);
     assert.equal(await can(), false);
     assert.equal(await atTime(folder, NOW + 2 * MINUTE, clearWords(application)), false);
-    assert.deepEqual(await inStore(folder, clearsOf(application)), [iso(NOW + MINUTE)]);
+    assert.deepEqual(await clearedAt(folder, application), [iso(NOW + MINUTE)]);
     // Words of the agent's alone are something said too.
     const run = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
     await atTime(folder, NOW + 3 * MINUTE, addRunEvent(run, { kind: "agent", text: "Done." }));
     assert.equal(await can(), true);
     assert.equal(await atTime(folder, NOW + 4 * MINUTE, clearWords(application)), true);
-    assert.deepEqual(await inStore(folder, clearsOf(application)), [
+    assert.deepEqual(await clearedAt(folder, application), [
       iso(NOW + MINUTE),
       iso(NOW + 4 * MINUTE),
     ]);
@@ -132,7 +249,7 @@ void test("a clear stays with its application, and one that does not exist has n
     }
     await atTime(folder, NOW + MINUTE, clearWords(first));
     assert.deepEqual((await inStore(folder, toldMessages(second))).messages, [LEAD]);
-    assert.deepEqual(await inStore(folder, clearsOf(second)), []);
+    assert.deepEqual(await clearedAt(folder, second), []);
     assert.deepEqual(await failure(folder, clearWords(7)), new ApplicationNotFound({ id: 7 }));
   }));
 
@@ -191,13 +308,48 @@ void test("what the person confirmed, answered and approved outlives the clear, 
     assert.deepEqual(await inStore(folder, runsOf(application)), events);
   }));
 
-void test("the words a search starts from stay its own after a clear", () =>
+const NAMED = "Kestrel Maps, frontend";
+const AGAIN = "Birch Mill, support engineer";
+/** An application started from words, whose search began at `NOW`. */
+const searching = async (folder: string) => {
+  const application = await atTime(folder, NOW, startFromWords(NAMED));
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  return { application, run };
+};
+
+void test("a search has no words once they are cleared, and none is due until the person writes again", () =>
   inFolder(async (folder) => {
-    const application = await atTime(folder, NOW, startFromWords("Kestrel Maps, frontend"));
+    const { application, run } = await searching(folder);
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "noPage" }));
+    const words = () => inStore(folder, searchWords(application));
+    const due = () => inStore(folder, dueTurn(application));
+    // A later message is for the first turn while the search has its own words.
+    await atTime(folder, NOW, keepMessage(application, SHORT));
+    assert.deepEqual([await words(), await due()], [NAMED, "search"]);
+    const [queued] = await inStore(folder, queuedMessages(application));
+    const { message, sentAt } = { message: queued ?? 0, sentAt: iso(NOW) };
+    await inStore(folder, removeMessage(folder, application, { message, sentAt }));
     assert.equal(await atTime(folder, NOW + MINUTE, clearWords(application)), true);
-    const kept = await inStore(
-      folder,
-      Effect.map(messagesOf(application), ([first]) => first),
+    assert.deepEqual([await words(), await due()], [undefined, "none"]);
+    // The person's Try again starts it, as for any search that ran once.
+    assert.equal(
+      await atTime(folder, NOW + 2 * MINUTE, keepMessageStarts(application, AGAIN)),
+      false,
     );
-    assert.equal(kept?.text, "Kestrel Maps, frontend");
+    assert.deepEqual([await words(), await due()], [AGAIN, "search"]);
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, "The remote one."));
+    assert.equal(await words(), `${AGAIN}\nThe remote one.`);
+    // The feed keeps what was cleared.
+    const shown = await inStore(folder, messagesOf(application));
+    assert.equal(shown[0]?.text, NAMED);
+  }));
+
+void test("a search that began before the clear keeps its words, and the next one does not get them", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await searching(folder);
+    await atTime(folder, NOW + MINUTE, clearWords(application));
+    assert.equal(await inStore(folder, searchWords(application, run)), NAMED);
+    assert.equal(await inStore(folder, searchWords(application)), undefined);
+    const next = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
+    assert.equal(await inStore(folder, searchWords(application, next)), undefined);
   }));

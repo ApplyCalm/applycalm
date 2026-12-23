@@ -2,11 +2,16 @@
 // from before it, and the page reads the application again only when something was cleared.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keepMessage } from "@applycalm/core/messages";
-import { endRun, startRun } from "@applycalm/core/runs";
+import { buildHandoverBrief } from "@applycalm/core/helpers";
+import { keepSteered } from "@applycalm/core/message-steer";
+import { keepMessage, toldMessages } from "@applycalm/core/messages";
+import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
+import { Effect } from "effect";
+import { TestClock } from "effect/testing";
 import { clearSaid } from "../../src/main/job-clear.ts";
 import { messagesTo } from "../../src/main/job-told.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
+import { partsOf, placesOf } from "../../src/renderer/workspace/live-messages.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -33,4 +38,61 @@ void test("a clear is kept once, and the turn after it hears only later words", 
     const { messages, newMessages } = await messagesTo(next, application);
     assert.deepEqual(messages, ["I can start in March."]);
     assert.deepEqual(newMessages, ["I can start in March."]);
+  }));
+
+void test("what the feed shows above the line is what no later turn is told, however late it was read", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => assert.fail("no turn runs"));
+    const services = { workspace, changed: () => undefined };
+    const next = { ...services, folder, appLanguage: () => "en" as const };
+    const queue = async (text: string) => {
+      const message = await workspace(keepMessage(application, text));
+      const { sentAt } = (await workspace(storedJob(application))).messages.at(-1) ?? {};
+      return { message, sentAt: sentAt ?? "", text };
+    };
+    await queue("Read first.");
+    const first = await workspace(startRun(application, "codex"));
+    await messagesTo(next, application);
+    await workspace(endRun(first, "ended"));
+    await queue("Taken late.");
+    const run = await workspace(startRun(application, "antigravity"));
+    assert.equal(await clearSaid(services, String(application)), true);
+    await messagesTo(next, application);
+    const { at: line = "" } = (await workspace(storedJob(application))).clears[0] ?? {};
+    const early = await queue("Sent in before.");
+    await workspace(keepSteered(application, { ...early, run, at: Date.parse(line) - 1 }));
+    const late = await queue("Sent in after.");
+    await workspace(keepSteered(application, { ...late, run, at: Date.parse(line) + 1 }));
+    await workspace(endRun(run, "ended"));
+    const stored = await workspace(storedJob(application));
+    const feed = placesOf(stored, 0).map(({ item }) => (item.kind === "person" ? item.text : ""));
+    const above = feed.slice(0, feed.indexOf(""));
+    assert.deepEqual(above.toSorted(), ["Read first.", "Sent in before.", "Taken late."]);
+    assert.deepEqual(feed.slice(feed.indexOf("") + 1), ["Sent in after."]);
+    const { messages } = await workspace(toldMessages(application));
+    assert.deepEqual(messages, ["Sent in after."]);
+  }));
+
+void test("the feed's line and a helper's brief agree when the clock was set back before the clear", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => assert.fail("no turn runs"));
+    const run = await workspace(startRun(application, "codex"));
+    const said = (text: string) => addRunEvent(run, { kind: "agent", text });
+    const anHourOn = TestClock.setTime(Date.now() + 3_600_000);
+    await workspace(
+      anHourOn.pipe(Effect.andThen(said("I led with it.")), Effect.provide(TestClock.layer())),
+    );
+    const services = { workspace, changed: () => undefined };
+    assert.equal(await clearSaid(services, String(application)), true);
+    await workspace(said("Shorter now."));
+    const { runs, clears } = await workspace(storedJob(application));
+    const under = runs.flatMap((each) => {
+      const parts = partsOf(clears, each);
+      return each.events.flatMap((event, index) =>
+        event.kind === "agent" && parts[index] === clears.length ? [event.text] : [],
+      );
+    });
+    assert.deepEqual(under, ["Shorter now."]);
+    const { recentMessages } = await workspace(buildHandoverBrief(application));
+    assert.deepEqual(recentMessages, [{ who: "agent", text: "Shorter now." }]);
   }));

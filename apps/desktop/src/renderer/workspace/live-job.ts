@@ -8,7 +8,7 @@ import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { detailedRows } from "./live-calls.ts";
-import { linkOnly, tookOverLine, usedIn } from "./live-agent.ts";
+import { linkOnly, ranWith, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import {
   approvedCv,
@@ -24,9 +24,12 @@ import { helperNote, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type MessageAt,
   type Placed,
+  partIn,
+  partOf,
   placesOf,
   queuedItems,
   withMessages,
+  withWordsWanted,
 } from "./live-messages.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
@@ -269,7 +272,7 @@ function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: n
 
 /** The feed with the posting's closing at its time, between the messages before and after it. */
 function withClosing(places: readonly MessageAt[], placed: Placed, closing: string): FeedItem[] {
-  const before = withMessages(places, placed, closing);
+  const before = withMessages(places, placed, { at: closing });
   const after = withMessages(places, { items: [], shown: before.shown });
   return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
 }
@@ -298,27 +301,20 @@ function feedOf(
   const workOn = workOnIn(view);
 
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
-  const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
+  const upTo = (at: string, part?: number) =>
+    closing !== undefined && closing < at ? { at: closing } : { at, part };
+  const clears = view.clears ?? [];
   const start = startOf(view);
   const places = placesOf(view, start.words);
   const placed = view.runs.reduce<Placed>(
     (kept, run, index) => {
-      const used = usedIn(run);
-      const feeding = {
-        view,
-        language,
-        last,
-        unanswered,
-        retryRefusal,
-        ranPi: used?.pi === true,
-        ranCli: used?.cli,
-        ranAccount: used?.account ?? null,
-        workOn,
-      };
-      const before = withMessages(places, kept, upTo(run.startedAt), true);
+      const feeding = { view, language, last, unanswered, retryRefusal, ...ranWith(run), workOn };
+      const partAt = partIn(clears, run);
+      const before = withMessages(places, kept, upTo(run.startedAt, partOf(clears, run)), true);
       const events = withHelpers(view, run).reduce<Placed>(
         (withRun, event) => {
-          const { items, shown } = withMessages(places, withRun, upTo(placedAt(event)));
+          const place = upTo(placedAt(event), partAt(event));
+          const { items, shown } = withMessages(places, withRun, place);
           if ("startedAt" in event) return { items: [...items, helperNote(event, now)], shown };
           return { items: withEvent(items, event, feeding), shown };
         },
@@ -328,13 +324,13 @@ function feedOf(
         },
       );
       const next = view.runs[index + 1]?.startedAt;
-      return withHidden(events, run, next === undefined ? closing : upTo(next));
+      return withHidden(events, run, next === undefined ? closing : upTo(next).at);
     },
     { items: start.items, shown: 0 },
   );
   if (closing === undefined) {
     const left = withLeftOver(view, withMessages(places, placed).items);
-    const feed = workOn ? withUnanswered(view, left) : left;
+    const feed = workOn ? withWordsWanted(view, withUnanswered(view, left)) : left;
     return linkOnly(view.agent) && view.application.sourceUrl === null
       ? linkOnlyHistory(feed, view.agent)
       : feed;

@@ -80,13 +80,21 @@ void test("a queued message joins no message around it", () => {
   assert.equal(joinsOf(feed).size, 0);
 });
 
+const clear = (id: number, second: number, last: number, words = 0) => ({
+  id,
+  at: at(second),
+  run: last,
+  words,
+});
+
 void test("a clear stands between the message read before it and what came after, with the queued last", () => {
   const messages = [
-    wrote("Shorter, please.", 5, { run: 1 }),
-    wrote("And in Lisbon.", 45, { run: 2 }),
+    wrote("Shorter, please.", 5, { run: 1, clear: 1 }),
+    wrote("And in Lisbon.", 45, { run: 2, clear: 2 }),
     wrote("One more thing.", 50, { queued: 4 }),
   ];
-  const job = { ...view([run([]), later(2, 46)]), messages, clears: [at(44), at(48)] };
+  const clears = [clear(1, 44, 1), clear(2, 48, 2)];
+  const job = { ...view([run([]), later(2, 46)]), messages, clears };
   const { feed } = applicationOf(job, WORDS, NOW);
   assert.deepEqual(
     feed.slice(1).map((item) => (item.kind === "person" ? item.text : item.kind)),
@@ -96,4 +104,80 @@ void test("a clear stands between the message read before it and what came after
     feed.flatMap((item) => (item.kind === "cleared" ? [item.at.toISOString()] : [])),
     [at(44), at(48)],
   );
+});
+
+/** The words and lines of the feed in order. */
+const wordsOf = (job: JobView) =>
+  applicationOf(job, WORDS, NOW)
+    .feed.slice(1)
+    .flatMap((item) => {
+      if (item.kind === "person") return [item.text];
+      if (item.kind === "agent") return [item.text.en];
+      return item.kind === "cleared" ? ["line"] : [];
+    });
+const says = (text: string, second: number) => ({ kind: "agent", text, at: at(second) }) as const;
+
+void test("a clear made after the clock went back stands under all it took", () => {
+  const messages = [
+    wrote("Shorter, please.", 20, { run: 1, clear: 1 }),
+    wrote("And in Lisbon.", 6, { run: 2 }),
+  ];
+  const first = {
+    ...run([says("I led with it.", 50), says("Shorter now.", 5)]),
+    startedAt: at(30),
+  };
+  const second = { ...later(2, 7), events: [says("Done.", 8)] };
+  const job = { ...view([first, second]), messages, clears: [clear(1, 4, 1, 1)] };
+  assert.deepEqual(wordsOf(job), [
+    "Shorter, please.",
+    "I led with it.",
+    "line",
+    "Shorter now.",
+    "And in Lisbon.",
+    "Done.",
+  ]);
+});
+
+void test("what comes after the clear stands under its line though the clock went back since", () => {
+  const messages = [
+    wrote("Shorter, please.", 5, { run: 1, clear: 1 }),
+    wrote("And in Lisbon.", 6, { run: 2 }),
+  ];
+  const second = { ...later(2, 7), events: [says("Done.", 8)] };
+  const job = { ...view([run([says("Yes.", 9)]), second]), messages };
+  assert.deepEqual(wordsOf({ ...job, clears: [clear(1, 55, 1, 1)] }), [
+    "Shorter, please.",
+    "Yes.",
+    "line",
+    "And in Lisbon.",
+    "Done.",
+  ]);
+});
+
+void test("two clears in one run each stand after the words said by then", () => {
+  const events = [says("One.", 10), says("Two.", 20), says("Three.", 30)];
+  const job = { ...view([run(events)]), clears: [clear(1, 15, 1, 1), clear(2, 12, 1, 2)] };
+  assert.deepEqual(wordsOf(job), ["One.", "line", "Two.", "line", "Three."]);
+});
+
+/** Whether each clear's line asks for the search's words. */
+const wants = (job: JobView) =>
+  applicationOf(job, WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "cleared" ? [item.wantsWords === true] : [],
+  );
+
+void test("the last line says a search has no words left, until the person writes or a turn works", () => {
+  const cleared = (text: string, id: number) => wrote(text, 0, { clear: id });
+  const messages = [cleared("Kestrel Maps", 1), cleared("Birch Mill", 2)];
+  const clears = [clear(1, 44, 1), clear(2, 48, 1)];
+  const base = view([run([])]);
+  const application = { ...base.application, sourceUrl: null };
+  const job: JobView = { ...base, application, messages, clears };
+  assert.deepEqual(wants(job), [false, true]);
+  assert.deepEqual(wants({ ...job, working: true }), [false, false]);
+  const more = [...messages, wrote("Alder Shop", 50, { queued: 5 })];
+  assert.deepEqual(wants({ ...job, messages: more }), [false, false]);
+  // An application with its link searches for nothing, and one agent needs a link in any case.
+  assert.deepEqual(wants({ ...job, application: base.application }), [false, false]);
+  assert.deepEqual(wants({ ...job, agent: { ...base.agent, pi: true } }), [false, false]);
 });

@@ -20,6 +20,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { appWith } from "./fit-steps.ts";
 import { firstTurnCalls, follows, send, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -36,10 +37,15 @@ mkdirSync(shots, { recursive: true });
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
+// A job board's result, which no turn opens.
+const BOARD = "https://jobs.example.com/orchard-lane/garden-planner";
 const WORDS = {
   en: { before: "Lead with the map work.", after: "I can start in March.", path: "/usr/maps" },
   ar: { before: "ابدأ بعمل الخرائط.", after: "أستطيع البدء في مارس.", path: "/خرائط/لومن" },
 } as const;
+
+const NAMED = { en: "Orchard Lane, garden planner engineer", ar: "أورتشارد لين، مهندس حدائق" };
+const AGAIN = { en: "Birch Mill, support engineer", ar: "بيرش ميل، مهندس دعم" };
 
 const Told = Schema.Struct({ messages: Schema.Array(Schema.String) });
 const readData = Schema.decodeUnknownSync(Schema.fromJsonString(Told));
@@ -167,5 +173,39 @@ for (const language of ["en", "ar"] as const)
       },
     );
   }
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a search whose words were cleared waits for new ones and never sends the old`,
+    LIMIT,
+    async () => {
+      const say = messagesOf(language);
+      const search = { calls: [], finds: [[BOARD]], says: "NONE" };
+      const app = await appWith(`slash-commands-search-${language}`, language, [search, search]);
+      try {
+        const { page } = app;
+        const feed = page.locator("[data-part=feed]");
+        const retry = feed.getByRole("button", { name: say("run.tryAgain") });
+        await send(page, say, NAMED[language]);
+        await shown(retry, { timeout: STEP_MS });
+        await box(page).fill("/clear");
+        await box(page).press("Enter");
+        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
+        assert.equal(await retry.count(), 0);
+        await page.screenshot({ path: join(shots, `${language}-search-cleared.png`) });
+        await send(page, say, AGAIN[language]);
+        await shown(retry, { timeout: STEP_MS });
+        assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
+        await retry.click();
+        await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
+        assert.deepEqual(toldData(app.userData), [
+          JSON.stringify({ words: NAMED[language] }),
+          JSON.stringify({ words: AGAIN[language] }),
+        ]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

@@ -18,8 +18,14 @@ export const QueuedEditSchema = Schema.Struct({
 });
 export type QueuedEdit = typeof QueuedEditSchema.Type;
 
-/** The person's /clear, a call of the page's bridge (bridge.ts). */
-export interface MessageClear {
+/** What the page's bridge (bridge.ts) does to messages already sent. */
+export interface MessageCalls {
+  /** Changes the words of a queued message. Gives false when a turn read it first. */
+  readonly editJobMessage: (edit: QueuedEdit) => Promise<boolean>;
+  /** Takes back a queued message with its files. Gives false when a turn read it first. */
+  readonly removeJobMessage: (of: QueuedMessage) => Promise<boolean>;
+  /** Sends a queued message into the turn at work. Gives false when no turn takes words now. */
+  readonly steerJobMessage: (of: QueuedMessage) => Promise<boolean>;
   /**
    * No later turn is told what was said so far, which the feed keeps. Gives false when nothing was
    * said since the last clear.

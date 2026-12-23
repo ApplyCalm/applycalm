@@ -6,7 +6,8 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
-import { messagesOf, queuedMessages, toldMessages } from "@applycalm/core/messages";
+import { searchWords } from "@applycalm/core/message-reads";
+import { queuedMessages, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
@@ -283,9 +284,8 @@ async function searched(next: NextTurns, application: number): Promise<string | 
   searching.add(application);
   try {
     if ((await next.workspace(dueTurn(application))) !== "search") return undefined;
-    const [words] = await next.workspace(messagesOf(application));
-    if (words === undefined) return undefined;
-    const scope = searchScope(next, application, words.text);
+    const words = (run?: number) => next.workspace(searchWords(application, run));
+    const scope = searchScope(next, application, words);
     return (await next.runTurn(scope)) ? scope.search.link() : undefined;
   } finally {
     searching.delete(application);
@@ -295,7 +295,8 @@ async function searched(next: NextTurns, application: number): Promise<string | 
 /**
  * Runs the search of an application started from words, then the job's first turn on the page the
  * search named. The search reads the words the application started from and no later message,
- * which the first turn reads (owner, 2026-12-08).
+ * which the first turn reads (owner, 2026-12-08), until the person clears those words
+ * (message-reads.ts).
  */
 export const searchThenJob = (next: NextTurns, application: number): Promise<void> =>
   untilOver(next.underWay, thenJob(next, application));

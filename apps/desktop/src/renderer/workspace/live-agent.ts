@@ -16,6 +16,12 @@ export const linkOnly = ({ pi, cli }: { pi?: true; cli?: CliProvider | undefined
 export const usedIn = (run: JobRun): Used | undefined =>
   run.events.find((event): event is Used => event.kind === "agentUsed");
 
+/** What an end in the feed says of the agent that ran `run`. */
+export function ranWith(run: JobRun) {
+  const used = usedIn(run);
+  return { ranPi: used?.pi === true, ranCli: used?.cli, ranAccount: used?.account ?? null };
+}
+
 /** The agent a run names, by the parts its name shows. */
 export const wordsOf = ({
   pi,
