@@ -21,7 +21,7 @@ void test("a phone's step that waits its turn does not begin once the phone is r
   };
   const phones = queueOf(
     queue,
-    phoneAsker(() => allowed),
+    phoneAsker(() => allowed, 1),
   );
   const first = phones.inTurn(step("the phone's first"));
   const second = phones.inTurn(step("the phone's second"));
@@ -38,7 +38,7 @@ void test("a phone's step that waits its turn does not begin once the phone is r
 void test("a phone hears of a failure that the desktop shows too, but not of its own removal there", () => {
   const shown: unknown[] = [];
   const report = (error: unknown) => shown.push(error);
-  const phone = phoneAsker(() => false);
+  const phone = phoneAsker(() => false, 1);
   const full = new Error("The disk is full");
   assert.throws(() => phone.failed(report)(full), full);
   assert.deepEqual(shown, [full]);
@@ -56,7 +56,7 @@ void test("a phone hears of a failure that the desktop shows too, but not of its
 });
 
 void test("a handler hears who asks, and takes the page for the one when nobody else is named", async () => {
-  const phone = phoneAsker(() => true);
+  const phone = phoneAsker(() => true, 1);
   const handler = checkedHandler(ApplicationIdSchema, (_id, asker) => asker);
   assert.equal(await handler(true, "1"), THE_PAGE);
   assert.equal(await handler(true, "1", phone), phone);

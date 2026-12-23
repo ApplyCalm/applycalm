@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 What a person says on a phone is kept at once and its turn waits in the line. As it comes, the app asks whether that phone is still allowed, also after a restart, and what they pressed at the computer since stays theirs. A page whose form was held keeps its tab until they are done with it.
 - 2026-12-24 The waiting line keeps which phone asked for an application's turn, and an application joins it whole or not at all.
 - 2026-12-24 An answer, a Hand back or a delete that comes as the line is read keeps its place in it, and the line says what makes room also while another application works.
 - 2026-12-24 The waiting line can be read while the store is busy with a write, and a line that can't be read leaves the applications in the sidebar.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app opens on iOS and Android: scan or paste the computer's code, compare the six digits, see each application that waits, and change the language, the look or forget the computer. Rows open nothing yet.
 - 2026-12-24 The computer repeats to each phone what waits every ten seconds, so a phone can tell a computer that went to sleep from one with nothing new to say.
 - 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
-- 2026-12-24 The phone's side of the phone link, in `apps/mobile`: it pairs with the computer, finds it again after a lost connection and keeps only the keys, the addresses and the port. No screen yet.

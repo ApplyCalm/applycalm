@@ -45,8 +45,7 @@ import {
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { PersonActs } from "./job-approvals.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
-import type { LineUp, NextTurns } from "./job-next.ts";
-import { type Confirmed, confirmedTurns, goOn, turnThenFit } from "./job-next.ts";
+import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type Lined, linedTurns } from "./job-line-start.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import type { FieldReads } from "./job-pointed.ts";
@@ -59,7 +58,7 @@ import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
-import { type HeldTabs, heldTabs, type PagesKept, pagesKept } from "./held-tabs.ts";
+import { type HeldTabs, heldTabs } from "./held-tabs.ts";
 import {
   activityOf,
   cancelWaiting,
@@ -117,6 +116,8 @@ export interface JobRunOptions extends HelperOptions {
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
   /** What a quit waits for besides the turns, which the page's calls add to. */
   readonly underWay?: UnderWay;
+  /** What tells from now on whether the person allows the paired `phone`, or nothing once not. */
+  readonly phoneAllowed?: (phone: number) => Promise<(() => boolean) | undefined>;
 }
 
 /** What a turn with tools of its own makes them from. */
@@ -146,7 +147,7 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
  * it has them, as the fit, tailoring and filling do. Without them it has the first turn's: the
  * browser and the job's tools, and nothing that reads the profile.
  */
-export interface TurnScope extends Pick<HandoverChecks, "allowed"> {
+export interface TurnScope extends Pick<Asked, "allowed" | "phone"> {
   readonly application: number;
   readonly handBack?: Driven;
   readonly sequence?: FillSequence;
@@ -206,10 +207,8 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-interface KeptTabs extends HeldTabs, PagesKept {}
-
 export interface JobRuns
-  extends Resumed, Endings, TabUsers, KeptTabs, Going, Steering, PersonActs, Moves, Lined {
+  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, Lined {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -413,7 +412,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
  * asked, when no turn works, or when no turn of its own application works. Each is asked in the
  * queue, as the turn would start, so a turn started since counts.
  */
-export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: LineUp) {
+export function nextTurnsOf(runs: Runs, starting: OneAtATime, line?: NextTurns["line"]) {
   const { options, working } = runs;
   const { stillCurrent, takes } = latestRequest(runs, line !== undefined);
   // A later turn may already have stopped by the time the old tools finish closing.
@@ -516,7 +515,6 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     takeControl: (move) => takeControl(runs, move),
     ...steeringOf(runs),
-    ...pagesKept(runs),
     ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
     ...heldTabs(runs, () => readers.currentApplication(), turns.used),

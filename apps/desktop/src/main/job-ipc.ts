@@ -286,7 +286,8 @@ async function answer(
     const { workspace, changed } = services;
     const told = { workspace, changed, appLanguage: () => services.settings().language };
     const turn = jobTurnOf(told, id, link);
-    void services.runs.turnThenFit({ application: id, link, turn, allowed: asker.still });
+    const { still: allowed, phone } = asker;
+    void services.runs.turnThenFit({ application: id, link, turn, allowed, phone });
   }
 }
 
@@ -406,7 +407,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
   const [answering, savingTab] = [oneAtATime(), oneAtATime()];
   const { ordered, stop } = requestOrder(runs, runs.moves);
-  phoneCalls.serveTab(() => tabNow(services));
+  phoneCalls.serveTab((application) => tabNow(services, application));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
     savingTab.inTurn(() =>

@@ -16,7 +16,8 @@ import type { Workspace } from "./workspace.ts";
 /** What the phone's view is read from, besides the page's answer. */
 interface Seen {
   readonly workspace: Workspace;
-  readonly tab: TabNow;
+  /** The tab a turn of the application would take. */
+  readonly tab: (application: number) => TabNow;
 }
 
 interface Listed {
@@ -39,7 +40,10 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
     "getJob",
     {
       channel: CHANNELS.getJob,
-      told: (answer, { workspace, tab }) => phoneJob(workspace, parseJobView(answer), tab),
+      told: (answer, { workspace, tab }) => {
+        const view = parseJobView(answer);
+        return phoneJob(workspace, view, tab(Number(view.application.id)));
+      },
     },
   ],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
@@ -77,10 +81,10 @@ const asJson = Schema.decodeUnknownSync(Schema.Json);
 
 export class PhoneCalls {
   readonly #served = new Map<string, Served>();
-  #tab: () => TabNow = () => ({ user: undefined, formHeld: false, persons: () => false });
+  #tab: Seen["tab"] = () => ({ user: undefined, formHeld: false, persons: () => false });
 
-  /** Keeps what tells whose the tab is now. */
-  serveTab(tab: () => TabNow): void {
+  /** Keeps what tells whose the tab of an application is now. */
+  serveTab(tab: Seen["tab"]): void {
     this.#tab = tab;
   }
 
@@ -100,7 +104,7 @@ export class PhoneCalls {
     if (run === undefined) throw new Error(`A phone cannot call ${name}.`);
     const given = listed?.only ? Schema.decodeUnknownSync(listed.only)(input) : input;
     const answer = await run(given, asker);
-    if (listed?.told !== undefined) return listed.told(answer, { workspace, tab: this.#tab() });
+    if (listed?.told !== undefined) return listed.told(answer, { workspace, tab: this.#tab });
     return answer === undefined ? undefined : asJson(answer);
   }
 }

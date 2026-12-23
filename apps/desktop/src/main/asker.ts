@@ -3,6 +3,8 @@
 import type { OneAtATime } from "./one-at-a-time.ts";
 
 export interface Asker {
+  /** The paired phone that asks, or undefined for the app's own page. */
+  readonly phone?: number;
   /** Whether the person still allows it. */
   readonly still: () => boolean;
   /** Takes a failure that `report` shows on the desktop. A phone hears of it as well. */
@@ -19,8 +21,9 @@ export function checkStill({ still }: Asker): void {
   if (!still()) throw new Refused("The phone that asked is not allowed any more.");
 }
 
-/** A phone, for as long as `still` says that the person allows it. */
-export const phoneAsker = (still: () => boolean): Asker => ({
+/** The paired phone `phone`, for as long as `still` says that the person allows it. */
+export const phoneAsker = (still: () => boolean, phone: number): Asker => ({
+  phone,
   still,
   failed: (report) => (error) => {
     if (!(error instanceof Refused)) report(error);

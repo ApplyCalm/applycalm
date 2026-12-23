@@ -13,7 +13,7 @@ interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings
   readonly addresses: readonly string[] | undefined;
 }
 
-export interface ServedPhones extends Pick<PhoneAccess, "jobChanged"> {
+export interface ServedPhones extends Pick<PhoneAccess, "jobChanged" | "allowed"> {
   /** Sends every phone away as the app quits. */
   readonly quit: () => Promise<void>;
 }
@@ -48,6 +48,7 @@ export function servePhones(
   void access.start().catch(failed);
   return {
     jobChanged: (application) => access.jobChanged(application),
+    allowed: (phone) => access.allowed(phone),
     quit: () => access.quit(),
   };
 }

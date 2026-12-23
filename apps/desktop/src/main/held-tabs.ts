@@ -37,7 +37,7 @@ export function heldFor(
   return runs.working.size === 0 ? lastUser : undefined;
 }
 
-export interface HeldTabs {
+export interface HeldTabs extends PagesKept {
   /**
    * The application whose line shows a form the guard refused now (ARCHITECTURE §4.4): the one
    * whose turn drives the tab, or, while no turn works, the one whose turn last used it. Undefined
@@ -54,7 +54,7 @@ export interface HeldTabs {
 }
 
 /** What the browser and its pane ask of the turns. */
-export interface PagesKept {
+interface PagesKept {
   /**
    * Whether no turn is at work in the agent's tabs, or the one that drives them gave them to the
    * person: they took them, the agent handed them over, or a button the guard refused did. A turn
@@ -99,6 +99,12 @@ export const pagesKept = (runs: Runs): PagesKept => ({
   tabsSwitched: (application) => refresh(runs.options, application),
 });
 
+/** Whether the person has `application`'s tab since its last turn, by more than their Stop. */
+export function personHasTab(runs: Pick<Runs, "control">, application: number): boolean {
+  const control = runs.control.get(application);
+  return control?.owner === "person" && control.stopped !== true;
+}
+
 /**
  * What the held lines ask of the turns, the last tab user read from `lastUser`. `used` hears that
  * the person sent a form of an application, whose page is theirs again.
@@ -109,15 +115,13 @@ export function heldTabs(
   used?: (application: number, sent: "sent") => void,
 ): HeldTabs {
   return {
+    ...pagesKept(runs),
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId, runs.options.kept),
     givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
     sentByPerson: (application: number) => {
       sentByPerson(runs, application);
       used?.(application, "sent");
     },
-    personHasTab: (application: number) => {
-      const control = runs.control.get(application);
-      return control?.owner === "person" && control.stopped !== true;
-    },
+    personHasTab: (application: number) => personHasTab(runs, application),
   };
 }

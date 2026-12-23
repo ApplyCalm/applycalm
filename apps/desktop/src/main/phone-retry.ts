@@ -8,6 +8,7 @@ import type { JobView } from "../shared/job.ts";
 import { linkOnly } from "../shared/shown-agent.ts";
 import { Refused } from "./asker.ts";
 import type { HeldLines } from "./held-lines.ts";
+import type { Asked } from "./fill-control.ts";
 import type { Current } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -17,29 +18,41 @@ const IN_THE_TAB: ReadonlySet<DueTurn> = new Set<DueTurn>(["search", "job", "fil
 const takesTab = async (workspace: Workspace, application: number) =>
   IN_THE_TAB.has(await workspace(dueTurn(application)));
 
-/** What the tab says now. The runs keep the rest, also after the app started again. */
+/** What the tab a turn would take says now. The runs keep the rest, also after a restart. */
 export interface TabNow {
-  /** The application that used the tab last. */
+  /** The application that used the tab last, where every application shares one. */
   readonly user: number | undefined;
-  /** Whether a form of any application waits for Send it, as the next turn in the tab drops each. */
+  /** Whether a form that turn would drop waits for Send it. */
   readonly formHeld: boolean;
   /** Whether the person has `application`'s tab, by more than their Stop. */
   readonly persons: (application: number) => boolean;
 }
 
 interface Tab {
-  readonly held: Pick<HeldLines, "any">;
+  readonly held: Pick<HeldLines, "any" | "formsOf">;
   readonly runs: {
     readonly tabUser: () => number | undefined;
     readonly personHasTab: (application: number) => boolean;
+    /** The line, which is there where a page that waits for the person keeps a tab of its own. */
+    readonly line?: unknown;
   };
 }
 
-export const tabNow = ({ held, runs }: Tab): TabNow => ({
-  user: runs.tabUser(),
-  formHeld: held.any(),
-  persons: runs.personHasTab,
-});
+/**
+ * The tab of `application` where a page that waits for the person keeps its own. No other form is
+ * in it, and a turn never takes the tab of another application (held-tabs.ts).
+ */
+export const ownTab = (
+  application: number,
+  formsOf: HeldLines["formsOf"],
+  persons: TabNow["persons"],
+): TabNow => ({ user: undefined, formHeld: formsOf(application).size > 0, persons });
+
+/** The tab a turn of `application` would take, as it is now. */
+export const tabNow = ({ held, runs }: Tab, application: number): TabNow =>
+  runs.line === undefined
+    ? { user: runs.tabUser(), formHeld: held.any(), persons: runs.personHasTab }
+    : ownTab(application, held.formsOf, runs.personHasTab);
 
 /**
  * Whether a turn of `application` in the tab would take it from the person: its own page, or the one
@@ -54,7 +67,8 @@ async function takesFromPerson(workspace: Workspace, application: number, tab: T
 
 /**
  * What a phone's Try again on the application of `view` needs, or null while it is not there:
- * where the page has none, and while the person has the tab or a form waits for their Send it.
+ * where the page has none, while it waits in the line, and while the person has the tab or a form
+ * waits for their Send it.
  */
 export async function phoneRetry(
   workspace: Workspace,
@@ -63,7 +77,8 @@ export async function phoneRetry(
 ): Promise<PhoneJob["retry"]> {
   const { agent, application, turnDue, runs, heldOpen, heldWaiting } = view;
   const noLink = application.sourceUrl === null;
-  if (view.working || view.goingOn || !turnDue || pageWaitsAfter(runs)) return null;
+  if (view.working || view.goingOn || view.waitsInLine) return null;
+  if (!turnDue || pageWaitsAfter(runs)) return null;
   if (heldOpen.length + heldWaiting.length > 0) return null;
   if (noLink && linkOnly(agent)) return null;
   const id = Number(application.id);
@@ -72,9 +87,32 @@ export async function phoneRetry(
 }
 
 /**
+ * What each turn of a phone's Try again on `application` asks as it starts, if it takes the tab,
+ * since the person can take the tab, or a form be held, while it waits. `tab` reads it.
+ */
+export function leavesTab(
+  workspace: Workspace,
+  application: number,
+  tab: () => TabNow,
+): Required<Pick<Asked, "stands" | "tabFree">> {
+  let takes = true;
+  return {
+    stands: async () => {
+      takes = await takesTab(workspace, application);
+      return !takes || !(await takesFromPerson(workspace, application, tab()));
+    },
+    tabFree: () => {
+      const { user, formHeld, persons } = tab();
+      // A fill watches its own tab from here on, and a press there ends it as Take control does.
+      const othersTab = user !== undefined && user !== application && persons(user);
+      return !takes || !(formHeld || othersTab);
+    },
+  };
+}
+
+/**
  * `current` for a phone's Try again on the application of `view`, read just now. It fails when the
- * phone has no Try again by now. Each turn that follows asks again as it starts, if it takes the
- * tab, since the person can take the tab, or a form be held, while it waits.
+ * phone has no Try again by now.
  */
 export async function phoneTries(
   services: Tab & { readonly workspace: Workspace },
@@ -82,23 +120,11 @@ export async function phoneTries(
   current: Current,
 ): Promise<Current> {
   const { workspace } = services;
-  if ((await phoneRetry(workspace, view, tabNow(services))) === null)
-    throw new Refused("A phone cannot call tryJobAgain now.");
   const id = Number(view.application.id);
-  let takes = true;
-  const { unsent, allowed } = current;
-  return Object.assign(() => current(), {
-    unsent,
-    allowed,
-    stands: async () => {
-      takes = await takesTab(workspace, id);
-      return !takes || !(await takesFromPerson(workspace, id, tabNow(services)));
-    },
-    tabFree: () => {
-      const { user, formHeld, persons } = tabNow(services);
-      // A fill watches its own tab from here on, and a press there ends it as Take control does.
-      const othersTab = user !== undefined && user !== id && persons(user);
-      return !takes || !(formHeld || othersTab);
-    },
-  });
+  const tab = () => tabNow(services, id);
+  if ((await phoneRetry(workspace, view, tab())) === null)
+    throw new Refused("A phone cannot call tryJobAgain now.");
+  const { unsent, allowed, phone } = current;
+  const asks = { unsent, allowed, phone, ...leavesTab(workspace, id, tab) };
+  return Object.assign(() => current(), asks);
 }

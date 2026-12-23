@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { statusOf } from "@applycalm/core/applications";
 import { setSettled } from "@applycalm/core/settle";
-import { joinLine } from "@applycalm/core/waiting-line";
-import { reported } from "../../src/main/job-line.ts";
+import { joinLine, waitingLine } from "@applycalm/core/waiting-line";
+import { type JobLine, reported } from "../../src/main/job-line.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { job, LIMIT, lineOf, order, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
@@ -271,5 +271,43 @@ void test("a request that no longer stands joins nothing", LIMIT, (t) =>
     assert.deepEqual(await order(line), []);
     assert.equal(line.waits(second), false);
     started[0]?.end();
+  }),
+);
+
+/** A turn whose run did not begin before the app quit. */
+const begins = () => Promise.resolve();
+
+// The app can quit while the turn at work still ends, and only the store tells the next start.
+for (const [what, presses] of [
+  ["Start now", (line: JobLine, id: number) => line.startNow(id)],
+  ["a press that starts at once", (line: JobLine, id: number) => line.up(id, {}, begins)],
+] as const)
+  void test(
+    `${what} on what a phone asked for is kept as the person's before a run begins`,
+    LIMIT,
+    () =>
+      inWorkspace(async (workspace) => {
+        const [first] = await three(workspace);
+        await workspace(joinLine(first, { phone: { id: 7, again: true } }));
+        const { line, quitting } = lineOf(workspace, { start: begins });
+        quitting.now = true;
+        await presses(line, first);
+        const entry = { application: first, handedBack: false };
+        assert.deepEqual(await workspace(waitingLine), [entry]);
+      }),
+  );
+
+void test("an entry stays when whoever takes it out may not do so by then", LIMIT, () =>
+  inWorkspace(async (workspace) => {
+    const [first] = await three(workspace);
+    await workspace(joinLine(first, {}));
+    const { line } = lineOf(workspace);
+    let allowed = true;
+    const removing = line.remove(first, () => allowed);
+    allowed = false;
+    await removing;
+    assert.deepEqual(await order(line), [first]);
+    await line.remove(first, () => true);
+    assert.deepEqual(await order(line), []);
   }),
 );

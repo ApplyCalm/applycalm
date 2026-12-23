@@ -30,6 +30,7 @@ interface Turn {
 export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) {
   const started: Turn[] = [];
   const failures: unknown[] = [];
+  const refused: number[] = [];
   const full = new Set<number>();
   const quitting = { now: false };
   const turn = async (application: number) => {
@@ -47,6 +48,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
     quitting,
     latestRun: (application) => started.findLast((one) => one.application === application),
     start: ({ application }) => turn(application),
+    refused: async (application) => void refused.push(application),
     ...change,
   });
   const ask = (application: number, asks: Asks = {}) =>
@@ -59,7 +61,7 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
     await setImmediate();
     return nth(count, signal);
   };
-  return { line, started, failures, full, quitting, ask, nth };
+  return { line, started, failures, refused, full, quitting, ask, nth };
 }
 
 /** What happens right after the line is read next, before its reader hears of it. */

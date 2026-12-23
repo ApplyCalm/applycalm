@@ -31,7 +31,7 @@ const withPhone = (
   inWorkspace(async (workspace, folder) => {
     const { options, application } = await setup(workspace, folder, () => fakeHarness([]));
     let allowed = true;
-    const phone = phoneAsker(() => allowed);
+    const phone = phoneAsker(() => allowed, 1);
     const remove = () => {
       allowed = false;
     };
