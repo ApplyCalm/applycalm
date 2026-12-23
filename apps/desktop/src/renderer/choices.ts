@@ -7,8 +7,9 @@ export const ChoicesContext = createContext<Choices>(DEFAULT_CHOICES);
 
 /** Marks the page's root with the look the person chose, which `styles.css` draws. */
 export function showChoices(settings: unknown): void {
-  const { textSize, contrast, motion } = choicesOf(settings);
+  const { theme, textSize, contrast, motion } = choicesOf(settings);
   const { dataset } = document.documentElement;
+  dataset["theme"] = theme;
   dataset["textSize"] = textSize;
   dataset["contrast"] = contrast;
   dataset["motion"] = motion;

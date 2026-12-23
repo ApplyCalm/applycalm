@@ -23,12 +23,27 @@ function rule(sheet: string, selector: string): Tokens {
   );
 }
 
+/** The other colours a person can choose. Each changes what it names, over the first look. */
+const THEMES = ["slate", "pine", "plum"] as const;
+
 const dark = css.slice(css.indexOf(DARK));
 const light = css.slice(css.indexOf("\n:root,"), css.indexOf(DARK));
 const LOOKS = [
   ["light", light, "\n:root,"],
-  ["dark", dark, ":root {"],
+  ["dark", dark, ":root,"],
 ] as const;
+const MORE = ':root[data-contrast="more"]';
+
+/** The colours of `theme` in a look, as the page gets them: its rule comes after the first look's. */
+function themed(sheet: string, base: string, theme: string, more: boolean): Tokens {
+  const own =
+    theme === "paper"
+      ? {}
+      : rule(sheet, `\n${sheet === dark ? "  " : ""}[data-theme="${theme}"] {`);
+  const strong = theme === "paper" ? {} : rule(sheet, `${MORE}[data-theme="${theme}"]`);
+  const plain = { ...rule(sheet, base), ...own };
+  return more ? { ...plain, ...rule(sheet, `${MORE} {`), ...strong } : plain;
+}
 
 function luminance(hex: string): number {
   const channel = (start: number) => {
@@ -45,6 +60,11 @@ function ratio(one: string, other: string): number {
 
 const GROUNDS = ["surface", "sunken", "raised", "paper"] as const;
 const TEXTS = ["ink", "ink-muted", "accent", "attention", "success", "danger"] as const;
+
+/** The colours that tell one Codex account from another, as a dot or under the initial. */
+const ACCOUNTS = ["blue", "teal", "green", "amber", "red", "pink", "purple"].map(
+  (name) => `account-${name}`,
+);
 
 /** The pairs of `tokens` that stay under `least`, each with its ratio. */
 function tooClose(tokens: Tokens, texts: readonly string[], least: number): string[] {
@@ -63,15 +83,22 @@ function tooClose(tokens: Tokens, texts: readonly string[], least: number): stri
   });
 }
 
-for (const [name, sheet, base] of LOOKS) {
+for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
+  ["paper", ...THEMES].map((own) => [`${own}, ${look}`, ...from, own] as const),
+)) {
   void test(`text and edges can be told from every ground (${name})`, () => {
-    const tokens = rule(sheet, base);
+    const tokens = themed(sheet, base, theme, false);
     assert.deepEqual(tooClose(tokens, TEXTS, 4.5), []);
-    assert.deepEqual(tooClose(tokens, ["line-strong"], 3), []);
+    assert.deepEqual(tooClose(tokens, ["line-strong", ...ACCOUNTS], 3), []);
+    const initials = ACCOUNTS.map((own) => ratio(tokens["on-accent"] ?? "", tokens[own] ?? ""));
+    assert.ok(
+      initials.every((found) => found >= 4.5),
+      initials.join(),
+    );
   });
 
   void test(`More contrast keeps 7 to 1 for text and 3 to 1 for every line (${name})`, () => {
-    const tokens = { ...rule(sheet, base), ...rule(sheet, ':root[data-contrast="more"]') };
+    const tokens = themed(sheet, base, theme, true);
     assert.deepEqual(tooClose(tokens, TEXTS, 7), []);
     assert.deepEqual(tooClose(tokens, ["line-strong"], 4.5), []);
     assert.deepEqual(tooClose(tokens, ["line"], 3), []);

@@ -12,6 +12,7 @@ import {
   AskRows,
   MessageRows,
   ReadingRows,
+  ThemeRow,
   TimeFormatRow,
 } from "./ChoiceRows.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
@@ -163,6 +164,7 @@ export function GeneralSettings({ state }: RowProps) {
       <SettingsSection title={t("settings.general.section")}>
         <LanguageRow state={state} />
         <AppearanceRow state={state} />
+        <ThemeRow state={state} />
         <ReadingRows state={state} />
         <DigitsRow state={state} />
         <TimeFormatRow state={state} />
