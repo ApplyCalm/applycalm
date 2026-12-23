@@ -16,6 +16,13 @@ const CvRowSchema = Schema.Struct({
   ),
   /** What it prints, from the profile it is built on, in its own language. */
   printable: PrintableCvSchema,
+  /**
+   * The file the person added it from, by the name they gave it, or null when ApplyCalm has none.
+   * `goes` says that employers get it as the CV stands now, and not ApplyCalm's own PDF.
+   */
+  original: Schema.NullOr(
+    Schema.Struct({ name: Schema.String, hasText: Schema.Boolean, goes: Schema.Boolean }),
+  ),
 });
 export type CvRow = typeof CvRowSchema.Type;
 
@@ -47,6 +54,40 @@ export type CvEditInput = typeof CvEditInputSchema.Type;
 /** The template the person chose for one CV on the CVs page. */
 export const CvTemplateInputSchema = Schema.Struct({ id: Id, template: Template });
 export type CvTemplateInput = typeof CvTemplateInputSchema.Type;
+
+/** A saved CV, by its id. */
+export const CvIdSchema = Id;
+
+/** Whether employers get the person's own file of a CV, or ApplyCalm's PDF of it. */
+export const CvSentInputSchema = Schema.Struct({ id: Id, own: Schema.Boolean });
+
+/** What adding a file to a CV came to: added, the box closed, or why the file was turned away. */
+const OwnFileAddedSchema = Schema.Literals(["added", "closed", "notCv", "tooBig", "unopened"]);
+export type OwnFileAdded = typeof OwnFileAddedSchema.Type;
+export const parseOwnFileAdded = Schema.decodeUnknownSync(OwnFileAddedSchema);
+
+/** The channels of `CvChoiceCalls`. */
+export const CV_CHOICE_CHANNELS = {
+  chooseCvTemplate: "cvs:template",
+  addCvOwnFile: "cvs:add-own-file",
+  chooseCvSent: "cvs:sent",
+  showCvOwnFile: "cvs:show-own-file",
+  removeCv: "cvs:remove",
+} satisfies Record<string, string>;
+
+/** The bridge's calls for one CV on its page: its template, the file employers get, its removal. */
+export interface CvChoiceCalls {
+  /** Saves the template one CV prints in from now on. */
+  readonly chooseCvTemplate: (input: CvTemplateInput) => Promise<void>;
+  /** Asks for the person's own file of the CV with this id in the system's box, and keeps it. */
+  readonly addCvOwnFile: (id: string) => Promise<OwnFileAdded>;
+  /** Chooses whether employers get the person's own file of a CV or ApplyCalm's PDF of it. */
+  readonly chooseCvSent: (input: typeof CvSentInputSchema.Type) => Promise<void>;
+  /** Shows the person's own file of the CV with this id in the system's file manager. */
+  readonly showCvOwnFile: (id: string) => Promise<void>;
+  /** Removes the CV with this id. An application that uses it keeps it (core's remove-cv.ts). */
+  readonly removeCv: (id: string) => Promise<void>;
+}
 
 /** A CV as its form opens, with every entry of My profile a CV may show. */
 const CvToEditSchema = Schema.Struct({

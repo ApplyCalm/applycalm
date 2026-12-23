@@ -1,6 +1,12 @@
 // Saves what the person kept of a CV import, in one transaction: the profile's contact facts, the
 // new jobs and entries, and one CV for each file (ARCHITECTURE §7, step 1). Nothing the person did
 // not see in the review is saved, and nothing My profile holds is saved twice.
+import {
+  type GivenCvFile,
+  keepOriginal,
+  sendOriginal,
+  withOriginals,
+} from "@applycalm/core/cv-originals";
 import { addCv } from "@applycalm/core/cvs";
 import {
   addEntry,
@@ -12,9 +18,12 @@ import {
   type StoredEntry,
   type StoredProfile,
 } from "@applycalm/core/profile";
-import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/tools/import";
+import type {
+  ImportProposal,
+  ProposedCv,
+  ProposedEntry,
+} from "@applycalm/harness-bridge/tools/import";
 import { Data, Effect } from "effect";
-import { SqlClient } from "effect/sql";
 import type { ImportSave } from "../shared/import-review.ts";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 import { reviewOf } from "./cv-import-review.ts";
@@ -130,28 +139,71 @@ const saveEntries = (proposal: ImportProposal, input: ImportSave, held: StoredEn
     return ids;
   });
 
-/** Saves what the person kept of `proposal`, or nothing at all when any part is refused. */
-export const saveImport = (proposal: ImportProposal, input: ImportSave) =>
+/** The files the run read, and the workspace that keeps the one each CV came from. */
+export interface Originals {
+  readonly folder: string;
+  readonly files: readonly GivenCvFile[];
+}
+
+/**
+ * Whether the person left what `read` says as it is: its title, and each new entry it shows, as it
+ * was found. Then its own file still says the same, and goes to employers.
+ */
+function leftAsRead(read: ProposedCv, input: ImportSave, offered: ReturnType<typeof reviewOf>) {
+  const kept = input.cvs.find((cv) => cv.file === read.file);
+  if (kept?.title.trim() !== read.title.trim()) return false;
+  const shown = offered.groups.flatMap((group) => group.entries);
+  return shown
+    .filter((entry) => read.entryIds.includes(entry.id))
+    .every((entry) => {
+      const edit = input.edits?.find((one) => one.id === entry.id);
+      const words = [entry.title, entry.text, entry.skills.join("\n")];
+      const left = edit && [edit.title, edit.bullets.join("\n"), edit.skills.join("\n")];
+      return (
+        input.keep.includes(entry.id) && (left?.every((word, at) => word === words[at]) ?? true)
+      );
+    });
+}
+
+/** Saves one CV of `proposal` with the entries it shows, and the file it came from. */
+const saveCv = (
+  read: ProposedCv,
+  kept: ImportSave["cvs"][number],
+  rows: { readonly ids: ReadonlyMap<string, number>; readonly keptOut: ReadonlySet<number> },
+  original: { readonly folder: string; readonly file?: GivenCvFile; readonly goes: boolean },
+) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql.withTransaction(
-      Effect.gen(function* () {
-        const before = yield* loadProfile;
-        const held = yield* listEntries;
-        yield* check(input, proposal, reviewOf(proposal, before, held));
-        yield* saveProfile(yield* mergedProfile(before, proposal, input.contact));
-        const ids = yield* saveEntries(proposal, input, held);
-        // A CV shows no entry My profile keeps out of CVs, and shows one the files name twice
-        // once, where it first stands, as the owner chose on 2026-12-08.
-        const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
-        for (const kept of input.cvs) {
-          const read = proposal.cvs.find((cv) => cv.file === kept.file);
-          if (read === undefined) continue;
-          const named = read.entryIds.flatMap((id) => ids.get(id) ?? []);
-          const entryIds = [...new Set(named)].filter((id) => !keptOut.has(id));
-          const { language, summary } = read;
-          yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
-        }
-      }),
-    );
+    // A CV shows no entry My profile keeps out of CVs, and shows one the files name twice
+    // once, where it first stands, as the owner chose on 2026-12-08.
+    const named = [...new Set(read.entryIds.flatMap((id) => rows.ids.get(id) ?? []))];
+    const entryIds = named.filter((id) => !rows.keptOut.has(id));
+    const { language, summary } = read;
+    const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
+    if (original.file === undefined) return;
+    yield* keepOriginal(original.folder, id, original.file);
+    // The file shows an entry the person changed, or one My profile keeps out of CVs.
+    if (!original.goes || entryIds.length < named.length) yield* sendOriginal(id, false);
   });
+
+/** Saves what the person kept of `proposal`, or nothing at all when any part is refused. */
+export const saveImport = (proposal: ImportProposal, input: ImportSave, originals: Originals) =>
+  withOriginals(
+    originals.folder,
+    Effect.gen(function* () {
+      const before = yield* loadProfile;
+      const held = yield* listEntries;
+      const offered = reviewOf(proposal, before, held);
+      yield* check(input, proposal, offered);
+      yield* saveProfile(yield* mergedProfile(before, proposal, input.contact));
+      const ids = yield* saveEntries(proposal, input, held);
+      const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
+      for (const kept of input.cvs) {
+        const read = proposal.cvs.find((cv) => cv.file === kept.file);
+        if (read === undefined) continue;
+        const file = originals.files.find((one) => one.name === kept.file);
+        const goes = leftAsRead(read, input, offered);
+        const own = { folder: originals.folder, goes, ...(file && { file }) };
+        yield* saveCv(read, kept, { ids, keptOut }, own);
+      }
+    }),
+  );

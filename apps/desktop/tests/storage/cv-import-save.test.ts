@@ -72,13 +72,15 @@ const INPUT = {
 const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(Effect.provide(body, storageLayer(folder)));
 const fresh = () => mkdtempSync(join(tmpdir(), "applycalm-import-save-"));
+/** The files of an import whose files this test says nothing of. */
+const none = (folder: string) => ({ folder, files: [] });
 const saved = Effect.gen(function* () {
   return { profile: yield* loadProfile, entries: yield* listEntries, cvs: yield* listCvs };
 });
 
 void test("a first import makes the profile, the jobs, the kept entries and one CV a file", async () => {
   const folder = fresh();
-  await run(folder, saveImport(PROPOSAL, INPUT));
+  await run(folder, saveImport(PROPOSAL, INPUT, none(folder)));
   const { profile, entries, cvs } = await run(folder, saved);
   assert.equal(profile?.fullName, "Maya Haddad");
   assert.equal(profile?.phone, "+44 7700 900127", "the phone the person chose");
@@ -118,7 +120,7 @@ void test("what My profile holds is not saved twice, and new entries join its jo
     title: "Frontend Engineer",
   });
   const roleId = await run(folder, addEntry({ ...held, useInCvs: true, roleId: null }));
-  await run(folder, saveImport(PROPOSAL, INPUT));
+  await run(folder, saveImport(PROPOSAL, INPUT, none(folder)));
   const { entries, cvs } = await run(folder, saved);
   const roles = entries.filter((found) => found.type === "role" && found.org === "Corvid Studio");
   assert.deepEqual(
@@ -135,7 +137,7 @@ void test("what My profile holds is not saved twice, and new entries join its jo
 
 void test("an entry the person unticked is not saved, and no CV shows it", async () => {
   const folder = fresh();
-  await run(folder, saveImport(PROPOSAL, { ...INPUT, keep: ["handoff"] }));
+  await run(folder, saveImport(PROPOSAL, { ...INPUT, keep: ["handoff"] }, none(folder)));
   const { entries, cvs } = await run(folder, saved);
   assert.equal(
     entries.some((found) => found.title === "Zine archive"),
@@ -179,7 +181,7 @@ const shownBy = (cvs: readonly { name: string; entryIds: readonly number[] }[], 
 void test("a CV of the files leaves out an entry My profile keeps out of CVs", async () => {
   const folder = fresh();
   const { roleId, kitId } = await heldJob(folder, false);
-  await run(folder, saveImport(PROPOSAL, { ...INPUT, keep: ["zines"] }));
+  await run(folder, saveImport(PROPOSAL, { ...INPUT, keep: ["zines"] }, none(folder)));
   const { entries, cvs } = await run(folder, saved);
   assert.deepEqual(shownBy(cvs, "تصميم"), [roleId]);
   assert.equal(shownBy(cvs, "Design")?.includes(kitId), false);
@@ -201,7 +203,7 @@ void test("a CV of the files that names one entry twice shows it once, where it 
     entries: [...PROPOSAL.entries, again],
   };
   const input = { ...INPUT, cvs: INPUT.cvs.slice(0, 1), contact: {}, keep: [] };
-  await run(folder, saveImport(proposal, input));
+  await run(folder, saveImport(proposal, input, none(folder)));
   const { cvs } = await run(folder, saved);
   assert.deepEqual(shownBy(cvs, "Design"), [roleId, kitId]);
 });
@@ -212,7 +214,9 @@ void test("a choice the files did not offer is refused, and nothing is saved", a
   await run(folder, saveProfile({ ...contact("+44 7700 900999"), ...before, preferences: {} }));
   const refused = await run(
     folder,
-    Effect.flip(saveImport(PROPOSAL, { ...INPUT, contact: { phone: "+1 555 0100" } })),
+    Effect.flip(
+      saveImport(PROPOSAL, { ...INPUT, contact: { phone: "+1 555 0100" } }, none(folder)),
+    ),
   );
   assert.ok(refused instanceof ChoiceRefused);
   const { profile, entries, cvs } = await run(folder, saved);
@@ -225,7 +229,7 @@ void test("a contact fact My profile holds as blank takes the one the files give
   const before = { headline: null, notice: null, languages: [], workAuthorization: [] };
   const blank = { ...contact("+44 7700 900127"), email: " ", location: "" };
   await run(folder, saveProfile({ ...blank, ...before, preferences: {} }));
-  await run(folder, saveImport(PROPOSAL, INPUT));
+  await run(folder, saveImport(PROPOSAL, INPUT, none(folder)));
   const { profile } = await run(folder, saved);
   assert.equal(profile?.email, "maya@example.com");
   assert.equal(profile?.location, "Leeds");
@@ -244,7 +248,10 @@ void test("an unticked job keeps its title and dates only, and a ticked one its 
         : found,
     ),
   };
-  await run(folder, saveImport(detailed, { ...INPUT, keep: [...INPUT.keep, "moth"] }));
+  await run(
+    folder,
+    saveImport(detailed, { ...INPUT, keep: [...INPUT.keep, "moth"] }, none(folder)),
+  );
   const byTitle = await titled(folder);
   const details = (title: string) => [byTitle.get(title)?.bullets, byTitle.get(title)?.skills];
   assert.deepEqual(details("Web designer"), [["Worked at Pale Moth Press."], ["CSS"]]);
@@ -263,7 +270,7 @@ void test("each entry is saved under the job the review showed it under", async 
     ].map((found) => (found.id === "eng" ? { ...found, endDate: "2021-05" } : found)),
   };
   const input = { cvs: [{ file: EN, name: "Design", title: "Web designer" }], contact: {} };
-  await run(folder, saveImport(promoted, { ...input, keep: ["tiles", "sync"] }));
+  await run(folder, saveImport(promoted, { ...input, keep: ["tiles", "sync"] }, none(folder)));
   const byTitle = await titled(folder);
   assert.equal(byTitle.get("Map tiles")?.roleId, byTitle.get("Engineer")?.id);
   assert.equal(byTitle.get("Offline sync")?.roleId, byTitle.get("Lead")?.id);
@@ -289,7 +296,7 @@ void test("a job taken again years later is saved as new, and the CV shows the n
       found.id === "corvid" ? { ...found, startDate: "2024" } : found,
     ),
   };
-  await run(folder, saveImport(again, INPUT));
+  await run(folder, saveImport(again, INPUT, none(folder)));
   const { entries, cvs } = await run(folder, saved);
   const roles = entries.filter((found) => found.type === "role" && found.org === "Corvid Studio");
   assert.equal(roles.length, 2);
@@ -307,7 +314,11 @@ void test("with no name in the files or the profile, the name the person wrote i
   const folder = fresh();
   await run(
     folder,
-    saveImport(UNNAMED, { ...INPUT, contact: { ...INPUT.contact, fullName: " Maya Haddad " } }),
+    saveImport(
+      UNNAMED,
+      { ...INPUT, contact: { ...INPUT.contact, fullName: " Maya Haddad " } },
+      none(folder),
+    ),
   );
   const { profile } = await run(folder, saved);
   assert.equal(profile?.fullName, "Maya Haddad");
@@ -315,7 +326,7 @@ void test("with no name in the files or the profile, the name the person wrote i
 
 void test("with no name anywhere and none written, nothing is saved", async () => {
   const folder = fresh();
-  const refused = await run(folder, Effect.flip(saveImport(UNNAMED, INPUT)));
+  const refused = await run(folder, Effect.flip(saveImport(UNNAMED, INPUT, none(folder))));
   assert.ok(refused instanceof NoName);
   const { profile, entries } = await run(folder, saved);
   assert.deepEqual([profile, entries.length], [undefined, 0]);
@@ -324,7 +335,7 @@ void test("with no name anywhere and none written, nothing is saved", async () =
 void test("a name the files give cannot be replaced by one the person writes", async () => {
   const folder = fresh();
   const written = { ...INPUT, contact: { ...INPUT.contact, fullName: "Someone Else" } };
-  const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, written)));
+  const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, written, none(folder))));
   assert.ok(refused instanceof ChoiceRefused);
 });
 
@@ -337,7 +348,7 @@ const EDITED = {
 
 void test("an entry the person edited in the review is saved in their words", async () => {
   const folder = fresh();
-  await run(folder, saveImport(PROPOSAL, { ...INPUT, edits: [EDITED] }));
+  await run(folder, saveImport(PROPOSAL, { ...INPUT, edits: [EDITED] }, none(folder)));
   const byTitle = await titled(folder);
   const handoff = byTitle.get(EDITED.title);
   assert.deepEqual(
@@ -357,7 +368,7 @@ void test("a new job's own lines take the person's words, and keep the job's tit
   };
   const edit = { id: "moth", title: "", bullets: ["Ran the press's shop."], skills: ["Shopify"] };
   const keep = [...INPUT.keep, "moth"];
-  await run(folder, saveImport(detailed, { ...INPUT, keep, edits: [edit] }));
+  await run(folder, saveImport(detailed, { ...INPUT, keep, edits: [edit] }, none(folder)));
   const job = (await titled(folder)).get("Web designer");
   assert.deepEqual([job?.bullets, job?.skills], [edit.bullets, edit.skills]);
 });
@@ -370,7 +381,10 @@ void test("an edit the review did not offer is refused, and nothing is saved", a
   ];
   for (const { keep, edits } of refusals) {
     const folder = fresh();
-    const refused = await run(folder, Effect.flip(saveImport(PROPOSAL, { ...INPUT, keep, edits })));
+    const refused = await run(
+      folder,
+      Effect.flip(saveImport(PROPOSAL, { ...INPUT, keep, edits }, none(folder))),
+    );
     assert.ok(refused instanceof ChoiceRefused, JSON.stringify(edits));
     assert.equal((await run(folder, listEntries)).length, 0);
   }

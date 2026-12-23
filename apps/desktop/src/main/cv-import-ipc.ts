@@ -30,9 +30,9 @@ export function serveCvImport(window: BrowserWindow, text: i18n, flow: ImportFlo
     run = openCvImport();
     flow.reset();
   });
-  handle(window, CHANNELS.findCvEntries, Schema.Undefined, () => flow.find(run.texts()));
+  handle(window, CHANNELS.findCvEntries, Schema.Undefined, () => flow.find(run.read()));
   handle(window, CHANNELS.confirmCodexProvider, Schema.Undefined, () =>
-    flow.confirmProvider(run.texts()),
+    flow.confirmProvider(run.read()),
   );
   handle(window, CHANNELS.stopCvImport, Schema.Undefined, flow.stop);
   handle(window, CHANNELS.saveCvImport, ImportSaveSchema, flow.save);

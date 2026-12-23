@@ -35,19 +35,21 @@ void test("a PDF and a DOCX are read, and the page sees each file's name, kind a
   );
   assert.equal(shown[0]?.size, readFileSync(join(fixtures, "cv.pdf")).length);
   assert.ok(shown.every((row) => !("text" in row)));
-  const texts = run.texts();
+  const texts = run.read();
   assert.deepEqual(
     texts.map((read) => read.name),
     ["rana.pdf", "رنا.docx"],
   );
   assert.match(texts[0]?.text ?? "", /Rana Example/);
+  assert.deepEqual(texts[0]?.bytes, file("cv.pdf").bytes, "the file is kept as the person gave it");
+  assert.equal(texts[1]?.kind, "docx");
 });
 
 void test("a PDF with no text is kept apart, so the person can be told it holds only pictures", async () => {
   const run = openCvImport();
   const [row] = await run.add([file("blank.pdf", "scan.pdf")]);
   assert.equal(row?.state, "pictures");
-  assert.deepEqual(run.texts(), []);
+  assert.deepEqual(run.read(), []);
 });
 
 void test("a file is judged by its first bytes, not its name", async () => {
@@ -95,7 +97,7 @@ void test("a second file of a name the import holds is turned away unread", asyn
       { name: "rana.pdf", state: "added" },
     ],
   );
-  assert.equal(run.texts().length, 1);
+  assert.equal(run.read().length, 1);
 });
 
 void test("a damaged PDF is shown as not opened, and gives the agent no text", async () => {
@@ -103,7 +105,7 @@ void test("a damaged PDF is shown as not opened, and gives the agent no text", a
   const damaged = new TextEncoder().encode("%PDF-1.7\nthis is not the rest of a PDF");
   const [row] = await run.add([{ name: "damaged.pdf", bytes: damaged }]);
   assert.equal(row?.state, "unopened");
-  assert.deepEqual(run.texts(), []);
+  assert.deepEqual(run.read(), []);
 });
 
 void test("a removed file is gone from the list and from what the agent reads", async () => {
@@ -117,7 +119,7 @@ void test("a removed file is gone from the list and from what the agent reads", 
     ["b.docx"],
   );
   assert.deepEqual(
-    run.texts().map((read) => read.name),
+    run.read().map((read) => read.name),
     ["b.docx"],
   );
 });
@@ -128,7 +130,7 @@ void test("an import keeps no more than its limit of files, and says which it tu
   const shown = await run.add(many);
   assert.equal(shown.filter((row) => row.state === "read").length, CV_FILES_MAX);
   assert.equal(shown.filter((row) => row.state === "tooMany").length, 2);
-  assert.equal(run.texts().length, CV_FILES_MAX);
+  assert.equal(run.read().length, CV_FILES_MAX);
 });
 
 void test("a file past the size limit is turned away unread", async () => {
@@ -140,7 +142,7 @@ void test("a file past the size limit is turned away unread", async () => {
     state: "tooBig",
     size: CV_FILE_BYTES_MAX + 1,
   });
-  assert.deepEqual(run.texts(), []);
+  assert.deepEqual(run.read(), []);
 });
 
 /** Six DOCX files, named from `from` on. */
@@ -151,7 +153,7 @@ void test("two adds at once still keep no more than the limit of files", async (
   const run = openCvImport();
   const [, both] = await Promise.all([run.add(batch(0)), run.add(batch(6))]);
   assert.equal(both.filter((row) => row.state === "read").length, CV_FILES_MAX);
-  assert.equal(run.texts().length, CV_FILES_MAX);
+  assert.equal(run.read().length, CV_FILES_MAX);
 });
 
 void test("a file that could not be read has no size, and one of a held name is turned away", () => {

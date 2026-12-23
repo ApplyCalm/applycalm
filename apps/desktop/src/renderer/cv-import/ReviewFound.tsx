@@ -241,6 +241,7 @@ export function ReviewFound({ review, editing, ...state }: ReviewFoundProps) {
             <CvToKeep key={cv.file} cv={cv} at={at} {...state} />
           ))}
         </ul>
+        <p className="text-small text-pretty text-ink-muted">{t("import.cvsKeepFile")}</p>
       </Section>
       {review.contact.length === 0 && !review.nameMissing ? null : (
         <Section title={t("profile.contact")}>

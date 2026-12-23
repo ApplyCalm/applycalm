@@ -1,4 +1,5 @@
 // The person's CVs as the CVs page lists them, each with the entries it shows and what it prints.
+import { type CvOriginal, listOriginals } from "@applycalm/core/cv-originals";
 import { listCvs, type StoredCv } from "@applycalm/core/cvs";
 import {
   listEntries,
@@ -11,12 +12,13 @@ import type { i18n } from "i18next";
 import type { CvRow } from "../shared/cvs.ts";
 import { cvWords, printableCv } from "./cv-printable.ts";
 
-function rowOf(
-  cv: StoredCv,
-  profile: StoredProfile | undefined,
-  entries: readonly StoredEntry[],
-  messages: i18n,
-): CvRow {
+interface Sources {
+  readonly profile: StoredProfile | undefined;
+  readonly entries: readonly StoredEntry[];
+  readonly originals: ReadonlyMap<number, CvOriginal>;
+}
+
+function rowOf(cv: StoredCv, { profile, entries, originals }: Sources, messages: i18n): CvRow {
   const printable = printableCv(cv, profile, entries, cvWords(messages, cv.language));
   const byId = new Map(entries.map((found) => [found.id, found]));
   // printableCv has failed already for an entry the profile does not hold.
@@ -24,6 +26,7 @@ function rowOf(
     const found = byId.get(id);
     return found === undefined ? [] : [{ id: String(id), name: found.title, org: found.org }];
   });
+  const own = originals.get(cv.id);
   return {
     id: String(cv.id),
     name: cv.name,
@@ -32,12 +35,14 @@ function rowOf(
     lastUsedAt: cv.lastUsedAt,
     entries: shown,
     printable,
+    original: own === undefined ? null : { name: own.name, hasText: own.hasText, goes: own.goes },
   };
 }
 
-/** Every CV in the order storage keeps them: the one used last first. */
-export const listCvRows = (messages: i18n) =>
+/** Every CV in the order storage keeps them: the one used last first. `folder` holds their files. */
+export const listCvRows = (messages: i18n, folder: string) =>
   Effect.gen(function* () {
     const [cvs, profile, entries] = [yield* listCvs, yield* loadProfile, yield* listEntries];
-    return cvs.map((cv) => rowOf(cv, profile, entries, messages));
+    const originals = yield* listOriginals(folder);
+    return cvs.map((cv) => rowOf(cv, { profile, entries, originals }, messages));
   });

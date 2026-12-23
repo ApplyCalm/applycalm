@@ -11,6 +11,7 @@ import { Button, CutText, Dot, FOCUS, Icon, PageHeader } from "@applycalm/ui";
 import { ActionLink } from "../profile/parts.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
+import { type OwnFileActions, SentFile } from "./SentFile.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { TemplatePicker } from "./TemplatePicker.tsx";
 import { templateWords } from "./templates.ts";
@@ -106,13 +107,17 @@ function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
 /** Saves the template the person chose for the CV with `id`. Undefined on a preview page. */
 type ChooseTemplate = ((id: string, template: CvTemplate) => Promise<void>) | undefined;
 
-interface CvRecordProps {
+interface TemplateProps {
   readonly cv: OpenCv;
   readonly choose: ChooseTemplate;
 }
 
+interface CvRecordProps extends TemplateProps {
+  readonly ownFile: OwnFileActions | undefined;
+}
+
 /** The templates, one of which the CV prints in from the moment the person chooses it. */
-function Template({ cv, choose }: CvRecordProps) {
+function Template({ cv, choose }: TemplateProps) {
   const { t } = useTranslation();
   const [failed, setFailed] = useState(false);
   const save = async (template: CvTemplate) => {
@@ -143,7 +148,7 @@ function Template({ cv, choose }: CvRecordProps) {
 }
 
 /** The open CV beside the list, as an application's record sits beside the Applications list. */
-function CvRecord({ cv, choose }: CvRecordProps) {
+function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
@@ -181,12 +186,18 @@ function CvRecord({ cv, choose }: CvRecordProps) {
         </dl>
       </header>
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
+        <Section title={t("cvs.sent")}>
+          <SentFile cv={cv} actions={ownFile} />
+        </Section>
         <Section title={t("cvs.entries")}>
           <Entries entries={cv.entries} />
           <p className="text-small text-pretty text-ink-muted">{t("cvs.entriesHint")}</p>
         </Section>
         <Template cv={cv} choose={choose} />
         <Section title={t("cvs.preview")}>
+          {cv.original?.goes === true ? (
+            <p className="text-small text-pretty text-ink-muted">{t("cvs.previewMade")}</p>
+          ) : null}
           <Sheet printable={cv.printable} name={cv.name} />
         </Section>
       </div>
@@ -217,13 +228,14 @@ interface CvsProps {
   readonly now: Date;
   readonly state: SettingsState;
   readonly choose?: ChooseTemplate;
+  readonly ownFile?: OwnFileActions;
 }
 
 /**
  * The CVs page: the person's CVs, each built on the one profile, beside the open one. It opens
  * on the CV used last (PRD, Screens; DESIGN.md, The CVs page).
  */
-export function Cvs({ route, view, readFailed = false, now, state, choose }: CvsProps) {
+export function Cvs({ route, view, readFailed = false, now, state, ...actions }: CvsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
@@ -240,14 +252,14 @@ export function Cvs({ route, view, readFailed = false, now, state, choose }: Cvs
             {t("cvs.add")}
           </Button>
         </PageHeader>
-        <CvsBody view={view} readFailed={readFailed} now={now} choose={choose} />
+        <CvsBody view={view} readFailed={readFailed} now={now} {...actions} />
       </div>
     </AppFrame>
   );
 }
 
 /** The list beside the open CV, or what the page says with no CV, or while it has none to show. */
-function CvsBody({ view, readFailed, now, choose }: Omit<CvsProps, "route" | "state">) {
+function CvsBody({ view, readFailed, now, choose, ownFile }: Omit<CvsProps, "route" | "state">) {
   const { t } = useTranslation();
   if (view === undefined)
     return readFailed ? (
@@ -271,7 +283,7 @@ function CvsBody({ view, readFailed, now, choose }: Omit<CvsProps, "route" | "st
           ))}
         </ul>
       </div>
-      <CvRecord key={open.id} cv={open} choose={choose} />
+      <CvRecord key={open.id} cv={open} choose={choose} ownFile={ownFile} />
     </div>
   );
 }

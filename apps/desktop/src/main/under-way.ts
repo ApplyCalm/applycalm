@@ -72,6 +72,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.saveCvImport,
   CHANNELS.saveCv,
   CHANNELS.chooseCvTemplate,
+  CHANNELS.chooseCvSent,
   CHANNELS.removeCv,
   CHANNELS.saveContact,
   CHANNELS.saveSetupFacts,

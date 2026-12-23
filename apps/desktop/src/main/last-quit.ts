@@ -1,6 +1,7 @@
 // What the last quit, crash or lost power left half done in the workspace, settled as the app starts.
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
+import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { recoverApprovals } from "./cv-recover.ts";
@@ -55,6 +56,8 @@ export async function settleLastQuit({
   if (back) await rm(downloadingIn(folder), { recursive: true, force: true });
   // The app may have closed on a delete before its words left the database.
   await workspace(wipeDeleted).catch(failed);
+  // It may have closed too between a CV's removal and its own file's.
+  await workspace(sweepOriginals(folder)).catch(failed);
   const going = await workspace(goesOn);
   // A workspace just restored works, as every step above ran on it.
   keepRestored(dirname(folder));

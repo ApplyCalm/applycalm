@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { emptyPage } from "@applycalm/browser-engine/first-page";
 import { ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { sweepOriginals } from "@applycalm/core/cv-originals";
 import { deletedIn, deleteApplication, ownAddresses, wipeDeleted } from "@applycalm/core/delete";
 import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -65,6 +66,8 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
     changed(id);
     await rm(aside, { recursive: true, force: true }).catch(failed);
     await workspace(wipeDeleted).catch(failed);
+    // A CV the person removed before goes with the last application that used it, and so its file.
+    await workspace(sweepOriginals(folder)).catch(failed);
     await closePages(pagesOf(services), id, own).catch(failed);
   });
 }

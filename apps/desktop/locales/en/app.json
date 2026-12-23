@@ -1612,7 +1612,14 @@
     "noSkills": "The entries above name no skills.",
     "keepFile": "An application that already has its CV file keeps that file.",
     "remove": "Remove CV",
-    "removeKeeps": "Applications that already use this CV keep it and its file, and its entries stay in My profile. If an application is still waiting for you to review this CV’s fit, you will choose another CV there."
+    "removeKeeps": "Applications that already use this CV keep it and its file, and its entries stay in My profile. If an application is still waiting for you to review this CV’s fit, you will choose another CV there.",
+    "sent": "File employers get",
+    "madeNote": "Printed in the template you choose below",
+    "sentHint": "When you edit this CV, or keep a change to it for a job, employers get ApplyCalm’s PDF, because your file has none of those changes. A form that doesn’t take your file’s type gets ApplyCalm’s PDF or Word file.",
+    "noOwn": "Employers get ApplyCalm’s PDF, printed in the template you choose below. To send the file you made yourself, add it here.",
+    "addOwn": "Add your file",
+    "addOwnFailed": "Your file was not added. Try again.",
+    "previewMade": "This is ApplyCalm’s PDF of the CV. Employers get your file."
   },
   "order": {
     "up": "Move {{name}} up",
@@ -1712,6 +1719,7 @@
     "found": "The AI found these in your files. Untick an entry to leave it out, and edit one that is wrong.",
     "leftOut": "Entries already in My profile are left out.",
     "cvs": "CVs to keep",
+    "cvsKeepFile": "Each CV keeps the file it came from, and employers get that file. If you change its title or entries here, they get ApplyCalm’s PDF instead. You can choose the file on the CV’s page.",
     "cvName": "Name",
     "cvTitle": "Title",
     "cvFieldOf": "for the CV from {{file}}",
@@ -2065,5 +2073,12 @@
     "followUp": "Time to follow up",
     "followUpOne": "One application you sent is due for a follow-up.",
     "followUpsMany": "Applications due for a follow-up: {{number}}"
+  },
+  "sentFile": {
+    "own": "Your file",
+    "made": "ApplyCalm’s PDF",
+    "noText": "ApplyCalm found no text in your file. It may be a scan, and employers’ systems may not be able to read it.",
+    "show": "Show your file",
+    "showFailed": "Your file could not be shown. Open this CV again to check whether it is still there."
   }
 }

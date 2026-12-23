@@ -74,9 +74,9 @@ export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) 
     yield* sql`INSERT OR REPLACE INTO cv_originals ${sql.insert(row)}`;
     yield* Effect.sync(() => {
       const dir = folderOf(workspace, cv);
+      // The folder holds this one file, so what stood here before goes, under any name.
+      rmSync(dir, { recursive: true, force: true });
       prepareFolder(workspace, dir);
-      // Only a file that is no longer the person's own can stand here (`originalBytes`).
-      rmSync(join(dir, file), { force: true });
       writePrivateFileSync(join(dir, file), given.bytes, "wx");
     });
   });

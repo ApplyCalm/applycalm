@@ -67,7 +67,7 @@ async function withCv() {
 }
 
 void test("a CV's form holds what the CV says, and every entry a CV may show", async () => {
-  const { workspace, cv, role, study, open } = await withCv();
+  const { folder, workspace, cv, role, study, open } = await withCv();
   const { printable, ...form } = (await open(cv)) ?? assert.fail();
   assert.deepEqual(form, {
     id: String(cv),
@@ -84,7 +84,7 @@ void test("a CV's form holds what the CV says, and every entry a CV may show", a
     ],
   });
   // The form's templates show the CV as the CVs page prints it.
-  assert.deepEqual(printable, (await workspace(listCvRows(messages)))[0]?.printable);
+  assert.deepEqual(printable, (await workspace(listCvRows(messages, folder)))[0]?.printable);
   assert.equal(await open(cv + 1), null);
 });
 

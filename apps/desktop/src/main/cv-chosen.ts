@@ -6,7 +6,10 @@ import { CV_FILE_BYTES_MAX, type CvFileRow, HEAD_BYTES } from "../shared/import.
 import type { CvImport } from "./cv-files.ts";
 import { isFileError } from "./file-errors.ts";
 
-type Chosen = { readonly bytes: Uint8Array } | { readonly size: number; readonly head: Uint8Array };
+/** A chosen file, or for one past the size limit its size and first bytes. */
+export type Chosen =
+  | { readonly bytes: Uint8Array }
+  | { readonly size: number; readonly head: Uint8Array };
 
 /** Up to one byte past the limit of the open file, from its start. */
 async function readUpTo(file: Awaited<ReturnType<typeof open>>, most: number) {
@@ -19,7 +22,7 @@ async function readUpTo(file: Awaited<ReturnType<typeof open>>, most: number) {
   }
 }
 
-async function readChosen(path: string): Promise<Chosen> {
+export async function readChosen(path: string): Promise<Chosen> {
   const file = await open(path, "r");
   try {
     const { size } = await file.stat();

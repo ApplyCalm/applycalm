@@ -1,18 +1,21 @@
 // The files of one CV import, read in the main process (ARCHITECTURE §7, step 1). The page sees
-// each file's name, kind, size and state. The text stays here, for the agent's run.
+// each file's name, kind, size and state. The text stays here, for the agent's run, and so do the
+// bytes, which the CV the import saves keeps.
 import { type CvKind, textOf } from "@applycalm/resume-engine/extract";
 import { isBrokenPdf } from "@applycalm/resume-engine/pdf-text";
 import { CV_FILES_MAX, type CvFileRow, type CvFileState } from "../shared/import.ts";
 
 /** A file the import read, with the text the agent will sort into CVs and entries. */
-export interface ReadCvText {
+export interface ReadCvFile {
   readonly name: string;
+  readonly kind: CvKind;
+  readonly bytes: Uint8Array;
   readonly text: string;
 }
 
 interface Kept {
   readonly row: CvFileRow;
-  readonly text: string | undefined;
+  readonly read: ReadCvFile | undefined;
 }
 
 export interface CvImport {
@@ -27,8 +30,8 @@ export interface CvImport {
   readonly remove: (id: string) => CvFileRow[];
   /** Every file of the import so far. */
   readonly list: () => CvFileRow[];
-  /** The text of every file that was read, in the order the person added them. */
-  readonly texts: () => ReadCvText[];
+  /** Every file that was read, in the order the person added them. */
+  readonly read: () => ReadCvFile[];
 }
 
 /** A file past the size limit: its name, its size and its first bytes, which tell a PDF. */
@@ -76,10 +79,10 @@ export function openCvImport(): CvImport {
   const kept: Kept[] = [];
   let next = 1;
   const rows = () => kept.map((file) => file.row);
-  const keep = (row: Omit<CvFileRow, "id">, text?: string) => {
-    kept.push({ row: { id: String(next++), ...row }, text });
+  const keep = (row: Omit<CvFileRow, "id">, read?: ReadCvFile) => {
+    kept.push({ row: { id: String(next++), ...row }, read });
   };
-  const readCount = () => kept.filter((file) => file.text !== undefined).length;
+  const read = () => kept.flatMap((file) => file.read ?? []);
   // The agent's tool names each file by its name, so a second of one name is not read.
   const held = (name: string) => kept.some((file) => file.row.name === name);
 
@@ -88,9 +91,9 @@ export function openCvImport(): CvImport {
     const size = bytes.byteLength;
     if (held(name)) return keep({ name, size, state: "added" });
     if (kind === undefined) return keep({ name, size, state: "notCv" });
-    if (readCount() >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
+    if (read().length >= CV_FILES_MAX) return keep({ name, kind, size, state: "tooMany" });
     const { state, text } = await readDocument(kind, bytes);
-    keep({ name, kind, size, state }, text);
+    keep({ name, kind, size, state }, text === undefined ? text : { name, kind, bytes, text });
   }
 
   // One add at a time, so two at once cannot both pass the limit of files before either keeps one.
@@ -123,9 +126,6 @@ export function openCvImport(): CvImport {
       return rows();
     },
     list: rows,
-    texts: () =>
-      kept.flatMap((file) =>
-        file.text === undefined ? [] : [{ name: file.row.name, text: file.text }],
-      ),
+    read,
   };
 }

@@ -73,5 +73,5 @@ void test("a chosen file of a name the import holds is turned away before it is 
     state: "added",
     size: null,
   });
-  assert.equal(run.texts().length, 1);
+  assert.equal(run.read().length, 1);
 });
