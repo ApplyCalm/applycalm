@@ -93,6 +93,18 @@ void test("a page that asks for nothing is held after its file until the agent a
   assert.equal(weighSent(gave(ANSWERS), saying(FORM), MOST_MS + 1), "pass");
 });
 
+void test("a tab the page can reach is held after a file for as long as the page is", () => {
+  for (const [at, fate] of [
+    [MOST_MS, "hold"],
+    [MOST_MS + 1, "pass"],
+  ] as const) {
+    const other = {};
+    gave(ANSWERS, [other]);
+    assert.equal(weighSent(other, saying("{}"), at), fate);
+    personActs(other);
+  }
+});
+
 void test("the person's own press or Send it ends the hold after a file", () => {
   for (const acts of [personActs, (page: object) => personLetsGo(page, 20)]) {
     const page = gave(ANSWERS);

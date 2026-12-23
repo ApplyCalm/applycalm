@@ -60,6 +60,16 @@ void test("a request with two names of the form carries it, and one with the fil
   assert.equal(sends(`${part("resume", "a file")}--b--`), false);
 });
 
+const related = (text: string) =>
+  `--b\r\nContent-Type: application/json\r\n\r\n${text}\r\n--b--\r\n`;
+
+void test("a part of a request that names no field is read for the answers it holds", () => {
+  assert.equal(sends(related('{"a":"Samira"}')), true);
+  assert.equal(sends(related('{"first_name":"","email":""}')), true);
+  assert.equal(sends("--b\r\nContent-Disposition: form-data; name=a\r\n\r\nSamira\r\n--b--"), true);
+  assert.equal(sends(related('{"step":2}')), false);
+});
+
 void test("the name of a file and its address in a site's storage carry no answer", () => {
   assert.equal(sends('{"file":"Samira Haddad CV.pdf","type":"application/pdf"}'), false);
   assert.equal(carries({ url: `${URL}?key=uploads%2FSamira-CV.pdf&size=2048` }, FORM), false);
