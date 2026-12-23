@@ -1,76 +1,18 @@
 // End-to-end storage + fake-harness tests for helper runner lifecycle (ARCHITECTURE §3.7).
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readdirSync, statSync } from "node:fs";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { addApplication } from "@applycalm/core/applications";
 import {
   helperRunStatus,
   helpersOf,
   readHandoverBrief,
   stopChildRuns,
 } from "@applycalm/core/helpers";
-import { startRun } from "@applycalm/core/runs";
-import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { createHelperRunner, type HelperRunnerOptions } from "../../src/main/job-helpers.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
-
-const NO_PROVIDERS = { read: async () => undefined, write: async () => undefined };
-const APP = {
-  company: "Harbor Grid",
-  roleTitle: "Staff UI Engineer",
-  location: null,
-  sourceUrl: "https://jobs.example.com/harbor-grid/staff-ui",
-  status: "in_progress" as const,
-};
-
-interface Context {
-  root: string;
-  runsDir: string;
-  workspace: ReturnType<typeof openWorkspace>;
-  app: number;
-  parentRun: number;
-}
-
-/** A runner whose helpers wait until they are stopped, unless `change` says otherwise. */
-const runnerIn = (
-  { root, runsDir, workspace, app, parentRun }: Context,
-  change: Partial<HelperRunnerOptions> = {},
-) =>
-  createHelperRunner({
-    workspace,
-    folder: root,
-    runs: runsDir,
-    harnessId: "codex",
-    harness: () => fakeHarness([], { waits: true }),
-    providers: NO_PROVIDERS,
-    application: app,
-    parentRun,
-    ended: new AbortController().signal,
-    ...change,
-  });
-
-async function withHelperWorkspace(
-  prefix: string,
-  body: (ctx: Context) => Promise<void>,
-  harness = "codex",
-) {
-  const root = mkdtempSync(join(tmpdir(), `${prefix}-`));
-  const runsDir = mkdtempSync(join(tmpdir(), `${prefix}-runs-`));
-  const workspace = openWorkspace(root);
-  try {
-    const app = await workspace(addApplication(APP));
-    const parentRun = await workspace(startRun(app, harness));
-    await body({ root, runsDir, workspace, app, parentRun });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(runsDir, { recursive: true, force: true });
-  }
-}
+import { heardCleaning, runnerIn, statesIn, withHelperWorkspace } from "./job-helpers-setup.ts";
 
 void test("OpenCode helpers stay with the parent harness and record its name", () =>
   withHelperWorkspace(
@@ -234,8 +176,6 @@ const allowStop = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`DROP TRIGGER refuse_stop`;
 });
-const statesIn = async (workspace: ReturnType<typeof openWorkspace>, app: number) =>
-  (await workspace(helpersOf(app))).map(({ state }) => state);
 
 void test("a Stop the app could not save fails for the person, ends the helper, and a second one saves it", () =>
   withHelperWorkspace("applycalm-job-helpers-unsaved-stop", async (at) => {
@@ -431,4 +371,27 @@ void test("a helper at work as the app quits is kept as cut off by it, and the p
     await runner.stopOne(first.taskId);
     await runner.stop();
     assert.deepEqual(await statesIn(workspace, app), ["byPerson", "appClosed"]);
+  }));
+
+void test("a turn that ends while its helper cleans up leaves the helper's own end as it was", () =>
+  withHelperWorkspace("applycalm-job-helpers-clean-up", async (at) => {
+    const { runsDir, workspace, app, parentRun } = at;
+    const endOf = async (end: FakeEnd) => {
+      const turn = new AbortController();
+      const cleaning = Promise.withResolvers<number>();
+      const harness = heardCleaning(end, () => {
+        turn.abort();
+        cleaning.resolve(readdirSync(runsDir).length);
+      });
+      const runner = runnerIn(at, { ended: turn.signal, harness: () => harness });
+      const helper = await runner.delegate({ task: "Check the gaps." });
+      assert.ok(helper.ok);
+      assert.equal(await cleaning.promise, 1, "the turn ended before the clean-up was over");
+      await runner.stop();
+      assert.deepEqual(readdirSync(runsDir), []);
+      const { result } = await workspace(helperRunStatus(parentRun, helper.taskId));
+      return [(await statesIn(workspace, app)).at(-1), result];
+    };
+    assert.deepEqual(await endOf({ says: "Reviewed" }), ["finished", "Reviewed"]);
+    assert.deepEqual(await endOf({ ended: "failed" }), ["failed", null]);
   }));

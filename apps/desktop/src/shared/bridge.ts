@@ -405,8 +405,6 @@ export interface ApplyCalmBridge extends JobStops {
   /** The changes off now, once the person sent comments that no turn has answered. */
   readonly keepCvSwitches: (switches: CvSwitches) => Promise<void>;
   readonly getBrowserActivity: () => Promise<BrowserActivity>;
-  /** A late press must leave a later fill alone, even on the same job. */
-  readonly takeControl: (application: string, turnId: number) => Promise<void>;
   /** The person's Hand back: the application is in progress again, and the fill goes on. */
   readonly handBack: (application: string) => Promise<void>;
   /** The person's Send it on the line of a form the guard held, which sends it once. */

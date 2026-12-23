@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
+- 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
@@ -58,6 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Start a Claude Code turn once however often it lists its tools.
 - 2026-12-23 Keep a message queued when its files cannot be removed.
 - 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
-- 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
-- 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
-- 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
