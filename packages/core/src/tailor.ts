@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { cvSkills } from "./cv-skills.ts";
 import { EntryKeptOut, everyCv } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
-import type { KeptPatch, RunEvent } from "./run-events.ts";
+import type { KeptPatch, NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -168,6 +168,20 @@ export const shownTailoring = (application: number) =>
   });
 
 /**
+ * Keeps what the person decided about the waiting changes of `application` on its last run, which
+ * may be a turn that stopped since they were proposed, so the feed shows it at its time.
+ */
+export const keepDecision = (
+  application: number,
+  event: Extract<NewRunEvent, { kind: "tailorAsked" | "tailorApproved" }>,
+) =>
+  Effect.gen(function* () {
+    const last = (yield* runsOf(application)).at(-1);
+    if (last === undefined) yield* Effect.die(new Error("No run to keep it on."));
+    else yield* append(last.id, [event]);
+  });
+
+/**
  * Keeps the person's approval of the waiting tailored CV of `application`: the changes kept, by
  * their place, and the PDF saved from them in the application's folder as `file`.
  */
@@ -178,7 +192,7 @@ export const approveTailoring = (application: number, kept: readonly number[], f
     const approving = Effect.gen(function* () {
       const waiting = yield* shownTailoring(application);
       yield* keptOf(waiting.patches, kept);
-      yield* append(waiting.run, [{ kind: "tailorApproved", kept, file, at: happened }]);
+      yield* keepDecision(application, { kind: "tailorApproved", kept, file, at: happened });
       yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(approving);

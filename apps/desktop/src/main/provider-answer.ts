@@ -77,7 +77,8 @@ export async function answerProvider(
     if (yes === undefined) return;
     goesOn = true;
     const next = confirmedTurns(turns(yes.current), yes.confirmed);
-    void goOn(next, application, yes.link, question?.handedBack).finally(reopen);
+    const turn = () => goOn(next, application, yes.link, question?.handedBack);
+    void runs.going.through(application, turn).finally(reopen).catch(runs.options.takeFailed);
   } finally {
     if (!goesOn) reopen();
   }

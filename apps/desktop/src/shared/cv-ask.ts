@@ -1,4 +1,4 @@
-// What Send comments on the CV changes card sends to the main process.
+// What Send comments and the switches of the CV changes card send to the main process.
 import { Schema } from "effect";
 import { ApplicationIdSchema, CvRevision } from "./job.ts";
 
@@ -6,6 +6,8 @@ import { ApplicationIdSchema, CvRevision } from "./job.ts";
 export const CV_COMMENT_MAX = 500;
 
 const ChangeIndex = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+/** The places of the changes the person turned off. */
+const Dropped = Schema.Array(ChangeIndex).check(Schema.isMaxLength(100));
 
 /** The person's Send comments: a comment on each change they want otherwise, and those turned off. */
 export const CvAskSchema = Schema.Struct({
@@ -17,6 +19,13 @@ export const CvAskSchema = Schema.Struct({
       text: Schema.String.check(Schema.isPattern(/\S/), Schema.isMaxLength(CV_COMMENT_MAX)),
     }),
   ).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
-  dropped: Schema.Array(ChangeIndex).check(Schema.isMaxLength(100)),
+  dropped: Dropped,
 });
 export type CvAsk = typeof CvAskSchema.Type;
+
+/** The switches as they stand, once the person moved one after Send comments. */
+export const CvSwitchesSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  dropped: Dropped,
+});
+export type CvSwitches = typeof CvSwitchesSchema.Type;

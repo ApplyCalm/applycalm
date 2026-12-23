@@ -18,6 +18,7 @@ import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
+import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 
@@ -32,9 +33,6 @@ const NO_RETRY: readonly RunEnd[] = [
   "savedCvGone",
   "wentOn",
 ];
-
-// The app closed with work left, so the button goes on with it and tries nothing again.
-const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted"];
 
 // A run that went on needs nothing of the person, so its mark is quiet as well.
 const QUIET: readonly RunEnd[] = [...CONTINUES, "wentOn"];

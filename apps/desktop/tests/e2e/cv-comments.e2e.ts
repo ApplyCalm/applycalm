@@ -1,14 +1,23 @@
 // Comments on the CV changes card (docs/T3_FEATURES.md §6): the person comments on a change and
 // sends it, the thread keeps their words, and the agent's next changes take the place of the ones
-// they read. A turn they stop loses none of those.
+// they read. A turn they stop loses none of those, and neither does the app when it quits.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
+import {
+  fakeHarnessFile,
+  LIMIT,
+  type RunningApp,
+  setPageSize,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
 import {
   appWith,
   attachmentShot,
@@ -18,7 +27,7 @@ import {
   LUMEN,
   toFitCard,
 } from "./fit-steps.ts";
-import { firstTurnCalls, toldData } from "./job-steps.ts";
+import { firstTurnCalls, shownId, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
 
@@ -70,16 +79,18 @@ const proposing = (summary: string, line?: string) => ({
     },
   ],
 });
+/** The turns that Try again runs: one proposes new changes, and one fills. */
+const answering = (language: "en" | "ar") => [proposing(WORDS[language].revised), { calls: [] }];
 const turnsIn = (language: "en" | "ar") => [
   importTurn(language),
   { calls: firstTurnCalls(FORM) },
   FIT_TURN,
   proposing(WORDS[language].summary, WORDS[language].line),
-  // The turn that reads the comments works until the person stops it, and Try again runs the next.
+  // The turn that reads the comments works until the person stops it.
   { calls: [], waits: true },
-  proposing(WORDS[language].revised),
-  { calls: [] },
+  ...answering(language),
 ];
+const PAGE = { width: 1280, height: 768 };
 
 /** The CV changes card, the innermost section with its heading. */
 const cardOf = (page: Page, say: Say) =>
@@ -110,7 +121,9 @@ async function writeComment(page: Page, say: Say, language: "en" | "ar") {
   assert.equal(await box.inputValue(), comment);
   await attachmentShot(page, join(shots, `box-${language}.png`));
   await box.press("ControlOrMeta+Enter");
-  await shown(change.locator("[data-comment]").getByText(comment, { exact: true }));
+  const written = change.locator("[data-comment]");
+  await shown(written.getByText(comment, { exact: true }));
+  await shown(written.getByText(say("cv.commentUnsent"), { exact: true }));
 }
 
 /** What an approval pressed just as the comments went answers, while the agent works on them. */
@@ -130,6 +143,7 @@ async function sendComment(page: Page, say: Say, language: "en" | "ar") {
   const send = card.getByRole("button", { name: say("cv.sendComments") });
   const approve = card.getByRole("button", { name: say("workspace.approveCv") });
   assert.deepEqual([await isMain(send), await isMain(approve)], [true, false]);
+  await send.scrollIntoViewIfNeeded();
   await attachmentShot(page, join(shots, `written-${language}.png`));
   await send.click();
   await shown(card.getByText(say("cv.revising"), { exact: true }), { timeout: STEP_MS });
@@ -139,62 +153,107 @@ async function sendComment(page: Page, say: Say, language: "en" | "ar") {
   assert.equal(await approvedLate(page), false);
 }
 
+/** Checks that the thread shows the comment under the line it is about, each in its own part. */
+async function commentInThread(page: Page, language: "en" | "ar") {
+  const { summary, comment } = WORDS[language];
+  const message = page.locator("[data-part=feed] [data-from=person]").filter({ hasText: comment });
+  await shown(message.getByText(comment, { exact: true }));
+  assert.equal(await message.locator("blockquote").innerText(), summary);
+}
+
+/** Stops the agent. The changes the person read wait on them again, the dropped one still off. */
+async function stopIt(page: Page, say: Say, language: "en" | "ar") {
+  const card = cardOf(page, say);
+  await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+  const approve = card.getByRole("button", { name: say("workspace.approveCv") });
+  await shown(approve, { timeout: STEP_MS });
+  assert.equal(await isMain(approve), true);
+  const status = page.locator("[data-part=status]").getByText(say("status.needsYou"));
+  await shown(status, { timeout: STEP_MS });
+  await shown(card.getByText(say("cv.unansweredTryAgain"), { exact: true }));
+  assert.equal(await dropped(page, say, language).isChecked(), false);
+  assert.equal(await card.locator("[data-comment]").count(), 0);
+  await tryAgain(page, say).scrollIntoViewIfNeeded();
+  await attachmentShot(page, join(shots, `stopped-${language}.png`));
+}
+
+const tryAgain = (page: Page, say: Say) =>
+  page.getByRole("button", { name: say("run.tryAgain") }).first();
+
+/** The switch of the change the person turned off. */
+const dropped = (page: Page, say: Say, language: "en" | "ar") =>
+  changeOf(cardOf(page, say), WORDS[language].line).getByRole("switch");
+
+/** Quits the app and opens the same application in a new one, whose agent answers the comments. */
+async function reopened(app: RunningApp & { readonly userData: string }, language: "en" | "ar") {
+  const id = shownId(app.page);
+  await app.close();
+  writeFileSync(fakeHarnessFile(app.userData), JSON.stringify({ turns: answering(language) }));
+  const again = await startApp(app.userData);
+  await setPageSize(again.page, PAGE);
+  await again.page.evaluate((application) => {
+    location.hash = `#workspace/${application}`;
+  }, id);
+  return { ...again, userData: app.userData };
+}
+
+/** Approves the agent's new changes, and reads the file back. */
+async function approveRevised(
+  { page, userData }: RunningApp & { readonly userData: string },
+  say: Say,
+  language: "en" | "ar",
+) {
+  const { line, revised } = WORDS[language];
+  const card = cardOf(page, say);
+  // One card holds the changes, and the switches start over on the new ones.
+  assert.equal(await page.getByRole("heading", { name: say("cv.title") }).count(), 1);
+  assert.equal(await card.getByRole("switch").count(), 1);
+  assert.equal(await card.getByRole("switch").isChecked(), true);
+  assert.equal(await card.getByText(say("cv.unansweredTryAgain")).count(), 0);
+  const approve = card.getByRole("button", { name: say("workspace.approveCv") });
+  await approve.scrollIntoViewIfNeeded();
+  await attachmentShot(page, join(shots, `revised-${language}.png`));
+  await approve.click();
+  await shown(card.getByText(say("cv.kept"), { exact: true }), { timeout: STEP_MS });
+  const text = await readBack(applicationFolder(userData), language);
+  assertInOrder(text, ["Rana Example", revised, LUMEN[language].line]);
+  assert.equal(text.includes(line), false);
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, a comment on a change goes into the thread and the agent's new changes replace the ones before`,
     LIMIT,
     async () => {
       const appearance = language === "en" ? "light" : "dark";
-      const app = await appWith(`cv-comments-${language}`, language, turnsIn(language), appearance);
+      let app = await appWith(`cv-comments-${language}`, language, turnsIn(language), appearance);
       const say = messagesOf(language);
-      const { summary, line, comment, revised } = WORDS[language];
+      const { summary, comment, revised } = WORDS[language];
       try {
         const { page } = app;
-        await setPageSize(page, { width: 1280, height: 1000 });
+        await setPageSize(page, PAGE);
         await importCvs(page);
         const fit = await toFitCard(page, say, PAGES);
         await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        const card = cardOf(page, say);
-        await shown(card.getByText(summary), { timeout: STEP_MS });
-        await changeOf(card, line).getByRole("switch").click();
+        await shown(cardOf(page, say).getByText(summary), { timeout: STEP_MS });
+        await dropped(page, say, language).click();
         await writeComment(page, say, language);
         await sendComment(page, say, language);
-        const feed = page.locator("[data-part=feed]");
-        const sent = feed.getByText(`> ${summary}\n${comment}`, { exact: true });
-        await shown(sent);
-        // The comment starts its own line under the line it is about.
-        assert.equal(await sent.innerText(), `> ${summary}\n${comment}`);
+        await commentInThread(page, language);
+        await stopIt(page, say, language);
 
-        // Stopped, the changes the person read wait on them again, the dropped one still dropped.
-        await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-        const approve = card.getByRole("button", { name: say("workspace.approveCv") });
-        await shown(approve, { timeout: STEP_MS });
-        assert.equal(await isMain(approve), true);
-        const status = page.locator("[data-part=status]").getByText(say("status.needsYou"));
-        await shown(status, { timeout: STEP_MS });
-        assert.equal(await changeOf(card, line).getByRole("switch").isChecked(), false);
-        assert.equal(await card.locator("[data-comment]").count(), 0);
-        await attachmentShot(page, join(shots, `stopped-${language}.png`));
-
-        await page
-          .getByRole("button", { name: say("run.tryAgain") })
-          .first()
-          .click();
-        await shown(cardOf(page, say).getByText(revised), { timeout: STEP_MS });
+        // In English the app quits in between, and in Arabic the person turns the change on again.
+        if (language === "en") app = await reopened(app, language);
+        const off = dropped(app.page, say, language);
+        await shown(off, { timeout: STEP_MS });
+        assert.equal(await off.isChecked(), false);
+        if (language === "ar") await off.click();
+        await tryAgain(app.page, say).click();
+        await shown(cardOf(app.page, say).getByText(revised), { timeout: STEP_MS });
         const task = toldData(app.userData).at(-1) ?? "";
         assert.ok(task.includes(`"comment":${JSON.stringify(comment)}`));
-        assert.ok(task.includes('"turnedOff":true'));
-        // One card holds the changes, and the switches start over on the new ones.
-        assert.equal(await page.getByRole("heading", { name: say("cv.title") }).count(), 1);
-        assert.equal(await card.getByRole("switch").count(), 1);
-        assert.equal(await card.getByRole("switch").isChecked(), true);
-        await approve.scrollIntoViewIfNeeded();
-        await attachmentShot(page, join(shots, `revised-${language}.png`));
-        await approve.click();
-        await shown(card.getByText(say("cv.kept"), { exact: true }), { timeout: STEP_MS });
-        const text = await readBack(applicationFolder(app.userData), language);
-        assertInOrder(text, ["Rana Example", revised, LUMEN[language].line]);
-        assert.equal(text.includes(line), false);
+        assert.equal(task.includes('"turnedOff":true'), language === "en");
+        await approveRevised(app, say, language);
       } finally {
         await app.close();
       }

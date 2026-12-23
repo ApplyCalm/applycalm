@@ -1,42 +1,80 @@
 // Which applications go on with a due turn, from the request until that turn is over. The turn itself
 // is at work only once the one before it stopped and its tools started, which can take seconds.
-
-import type { JobRunOptions, JobRuns } from "./job-run.ts";
-import { refresh } from "./job-tools.ts";
+import { noteUnanswered } from "./job-next.ts";
+import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
+import { cleanup, type Step } from "./turn-ends.ts";
+import { untilOver } from "./under-way.ts";
 
 export interface Going {
   /** Whether `goOn` or `goOnUnlessAtWork` of `application` is not over, its turn at work or not. */
   readonly goingOn: (application: number) => boolean;
+  /**
+   * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
+   * turn would start: two messages or answers sent at once start one turn, and the next reads both.
+   * The link may still be read, as the request goes on from here. Undefined starts nothing.
+   */
+  readonly goOnUnlessAtWork: (
+    application: number,
+    link: string | null | Promise<string | null | undefined>,
+    current?: Current,
+  ) => Promise<void>;
 }
+
+/** The runs before `withGoing`, whose `goOnUnlessAtWork` takes a link already read. */
+type Started = Omit<JobRuns, keyof Going> & {
+  readonly goOnUnlessAtWork: (
+    application: number,
+    link: string | null,
+    current: Current,
+  ) => Promise<void>;
+};
 
 /** Counts each application's requests that are not over yet. `changed` tells the page of each. */
 export function goingTurns(changed: (application: number) => void) {
   const going = new Map<number, number>();
-  const goingOn = (application: number) => (going.get(application) ?? 0) > 0;
+  const counted = (application: number) => going.get(application) ?? 0;
   const count = (application: number, by: 1 | -1) => {
-    going.set(application, (going.get(application) ?? 0) + by);
-    if (!goingOn(application)) going.delete(application);
+    going.set(application, counted(application) + by);
+    if (counted(application) === 0) going.delete(application);
     changed(application);
   };
-  const through = async (application: number, turn: () => Promise<void>) => {
+  /** Runs `turn`, then `left` when it was the last request, also after a turn that failed. */
+  const through = async (application: number, turn: () => Promise<void>, left?: Step) => {
     count(application, 1);
     try {
-      await turn();
+      await cleanup([turn, () => (counted(application) === 1 ? left?.() : undefined)]);
     } finally {
       count(application, -1);
     }
   };
-  return { goingOn, through };
+  return { goingOn: (application: number) => counted(application) > 0, through };
 }
 
-/** `runs`, which also tells the applications whose `goOn` or `goOnUnlessAtWork` is not over. */
-export function withGoing(options: JobRunOptions, runs: Omit<JobRuns, keyof Going>): JobRuns {
-  const { goingOn, through } = goingTurns((application) => refresh(options, application));
+/**
+ * `runs`, which also tells the applications whose `goOn` or `goOnUnlessAtWork` is not over. One
+ * that started no turn on the person's comments, or whose turn failed as it started, notes it.
+ */
+export function withGoing(
+  options: JobRunOptions,
+  { goingOn, through }: ReturnType<typeof goingTurns>,
+  runs: Started,
+): JobRuns {
+  const noted = (application: number, turn: () => Promise<void>) => {
+    const sameJob = runs.stillCurrent(application);
+    const left = async () => {
+      if (!runs.working(application))
+        await options.workspace(noteUnanswered(application, !sameJob()));
+    };
+    return untilOver(options.underWay, through(application, turn, left));
+  };
   return {
     ...runs,
     goingOn,
-    goOn: (application, ...rest) => through(application, () => runs.goOn(application, ...rest)),
-    goOnUnlessAtWork: (application, ...rest) =>
-      through(application, () => runs.goOnUnlessAtWork(application, ...rest)),
+    goOn: (application, ...rest) => noted(application, () => runs.goOn(application, ...rest)),
+    goOnUnlessAtWork: (application, link, current = runs.stillCurrent(application)) =>
+      noted(application, async () => {
+        const found = await link;
+        if (found !== undefined) await runs.goOnUnlessAtWork(application, found, current);
+      }),
   };
 }

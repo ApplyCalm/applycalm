@@ -1,0 +1,144 @@
+// The tailored CV in the live Workspace's feed (ARCHITECTURE §7, step 3): the card of the changes the
+// agent proposed, the comments the person sent on them, and whether the agent answered those.
+import { isLanguageCode } from "@applycalm/core/languages";
+import type { FeedEvent, JobView } from "../../shared/job.ts";
+import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
+import type { TailoredCv } from "../../shared/tailored-cv.ts";
+import { listed } from "../format.ts";
+import type { CvSection, FeedItem, RunEnd } from "../preview/model.ts";
+import { CONTINUES } from "./live-end.ts";
+
+type CvItem = Extract<FeedItem, { kind: "cv" }>;
+
+const ON_TAILORING: readonly FeedEvent["kind"][] = ["tailor", "tailorAsked", "tailorApproved"];
+
+/** What came last of the changes proposed, the person's comments on them and their approval. */
+export const lastOnTailoring = (view: JobView) =>
+  view.runs.flatMap((run) => run.events).findLast((event) => ON_TAILORING.includes(event.kind));
+
+/** Whether the agent works on the person's comments, or is about to. */
+export const revising = (view: JobView) =>
+  (view.working || view.goingOn) && lastOnTailoring(view)?.kind === "tailorAsked";
+
+/** How many times the agent proposed changes to the CV. */
+export const proposalsIn = (view: JobView | undefined): number =>
+  view?.runs.flatMap((run) => run.events).filter((event) => event.kind === "tailor").length ?? 0;
+
+/** The places of the changes the person turned off, once they sent comments no turn has answered. */
+export function turnedOff(view: JobView | undefined): readonly number[] | undefined {
+  const last = view && lastOnTailoring(view);
+  return last?.kind === "tailorAsked" ? (last.offNow ?? last.dropped) : undefined;
+}
+
+/** The tailored CV's card, each change kept until the person drops it on the card. */
+function cvCard(at: Date, card: TailoredCv, language: Language): CvItem {
+  const sections: CvSection[] = card.sections.map(({ heading, lines }) => ({
+    heading,
+    lines: lines.map(({ text, was, change }) => ({
+      text,
+      ...(was === undefined ? {} : { was }),
+      ...(change === undefined
+        ? {}
+        : {
+            change: {
+              kind: change.kind ?? (was === undefined ? "added" : "rewritten"),
+              index: change.index,
+              source: listed(change.sources, language),
+              kept: true,
+            },
+          }),
+    })),
+  }));
+  const { name, headline } = card;
+  return {
+    kind: "cv",
+    at,
+    language: isLanguageCode(card.language) ? card.language : SOURCE_LANGUAGE,
+    name,
+    headline,
+    sections,
+  };
+}
+
+type CvLines = CvSection["lines"];
+
+/** The lines with each change marked kept when the person kept it, by its place, or dropped. */
+const keptIn = (lines: CvLines, kept: readonly number[]): CvLines =>
+  lines.map((line) =>
+    line.change === undefined
+      ? line
+      : { ...line, change: { ...line.change, kept: kept.includes(line.change.index ?? -1) } },
+  );
+
+/** The person's approval settles the card that waits: each change kept or dropped, at its time. */
+export function approvedCv(
+  items: readonly FeedItem[],
+  at: Date,
+  kept: readonly number[],
+): FeedItem[] {
+  return items.map((item) =>
+    item.kind === "cv" && item.approvedAt === undefined
+      ? {
+          ...item,
+          approvedAt: at,
+          sections: item.sections.map((section) => ({
+            ...section,
+            lines: keptIn(section.lines, kept),
+          })),
+        }
+      : item,
+  );
+}
+
+/** Why the tailored CV has no card: its saved copy is gone, or it holds an excluded entry. */
+function noCardWhy(view: JobView, workOn: boolean): RunEnd {
+  if (lastOnTailoring(view)?.kind === "tailorApproved") return "savedCvGone";
+  return workOn ? "excludedCvCard" : "excludedCvLeftWork";
+}
+
+interface Shown {
+  readonly view: JobView;
+  readonly language: Language;
+  /** The application is at work and its posting open. */
+  readonly workOn: boolean;
+}
+
+/** The card of the changes `event` kept. Later ones took the place of those the person commented on. */
+export function tailoredNotes(event: FeedEvent, { view, language, workOn }: Shown): FeedItem[] {
+  const at = new Date(event.at);
+  const latest = view.runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "tailor");
+  if (event !== latest) return [];
+  if (view.tailored === null) return [{ kind: "ended", at, reason: noCardWhy(view, workOn) }];
+  const card = cvCard(at, view.tailored, language);
+  return [revising(view) ? { ...card, revising: true } : card];
+}
+
+/** The comments the person sent on the changes, as a message of theirs with each line it quotes. */
+export const askedNote = ({
+  at,
+  comments,
+}: Extract<FeedEvent, { kind: "tailorAsked" }>): FeedItem => ({
+  kind: "person",
+  at: new Date(at),
+  text: comments.map(({ text }) => text).join("\n\n"),
+  comments,
+});
+
+/** The button after `last` that sends the comments again. A provider's question has its own. */
+function pressAfter(last: FeedItem | undefined): NonNullable<CvItem["unanswered"]> {
+  if (last?.kind !== "ended" || last.reason === "wentOn") return "later";
+  return CONTINUES.includes(last.reason) ? "goOn" : "tryAgain";
+}
+
+/** The feed, whose card says that the agent has not answered the comments, and what goes on with them. */
+export function withUnanswered(view: JobView, feed: FeedItem[]): FeedItem[] {
+  if (revising(view) || lastOnTailoring(view)?.kind !== "tailorAsked") return feed;
+  const asked = feed.findLastIndex((item) => item.kind === "person" && item.comments !== undefined);
+  const last = feed
+    .slice(asked + 1)
+    .findLast((item) => item.kind === "ended" || item.kind === "provider");
+  const press = pressAfter(last);
+  return feed.map((item) =>
+    item.kind === "cv" && item.approvedAt === undefined ? { ...item, unanswered: press } : item,
+  );
+}

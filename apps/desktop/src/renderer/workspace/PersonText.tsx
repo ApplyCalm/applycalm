@@ -11,6 +11,8 @@ import { KeepPlace } from "./feed-follow.ts";
 import type { Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 
+type Person = Extract<FeedItem, { kind: "person" }>;
+
 // T3 Code cuts a long message at 11rem (`max-h-44`), and only one at least twice that tall, so
 // that opening it at least doubles what showed (useTallEnoughToFold.ts).
 const CUT_REM = 11;
@@ -35,8 +37,29 @@ function useTall() {
   return { words, tall };
 }
 
+/** The words, or each comment on the CV under the line it is about, which is the agent's. */
+function Said({ item: { text, comments } }: { readonly item: Person }) {
+  const own = "text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]";
+  if (comments === undefined) return <ContentText className={own}>{text}</ContentText>;
+  return (
+    <div className="flex flex-col gap-4">
+      {comments.map((comment, at) => (
+        // The comments of a message never move, so a comment's place names it.
+        <div key={`${at} ${comment.line}`} className="flex flex-col gap-2">
+          <blockquote className="border-s-2 border-line-strong ps-3 text-small text-ink-muted">
+            <ContentText className="wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]">
+              {comment.line}
+            </ContentText>
+          </blockquote>
+          <ContentText className={own}>{comment.text}</ContentText>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The message's words, cut at 11rem with a fade when they are long, and a button for the rest. */
-function Words({ text }: { readonly text: string }) {
+function Words({ item }: { readonly item: Person }) {
   const { t } = useTranslation();
   const [whole, setWhole] = useState(false);
   const { words, tall } = useTall();
@@ -74,9 +97,7 @@ function Words({ text }: { readonly text: string }) {
         }
       >
         <div ref={words}>
-          <ContentText className="text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]">
-            {text}
-          </ContentText>
+          <Said item={item} />
         </div>
       </div>
       {tall ? (
@@ -97,7 +118,7 @@ function Words({ text }: { readonly text: string }) {
 }
 
 interface PersonTextProps {
-  readonly item: Extract<FeedItem, { kind: "person" }>;
+  readonly item: Person;
   /** The person's messages right before and after this one, which it joins. */
   readonly join: Join | undefined;
 }
@@ -132,7 +153,7 @@ export function PersonText({ item, join }: PersonTextProps) {
         ) : null}
         <div data-from="person" className={`rounded-card bg-sunken px-3 py-2 ${before} ${after}`}>
           <span className="sr-only">{t("feed.yourMessage")}</span>
-          <Words text={item.text} />
+          <Words item={item} />
         </div>
       </div>
     </div>

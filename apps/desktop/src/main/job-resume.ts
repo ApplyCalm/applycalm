@@ -3,6 +3,7 @@
 import type { DueTurn } from "@applycalm/core/fit";
 import { type GoesOn, goesOn } from "@applycalm/core/resume";
 import { goOn, type NextTurns } from "./job-next.ts";
+import type { goingTurns } from "./job-going.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Current, JobRunOptions } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
@@ -29,6 +30,7 @@ interface Turns {
 interface Started {
   readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed">;
   readonly latestRun: ReadonlyMap<number, unknown>;
+  readonly going: Pick<ReturnType<typeof goingTurns>, "through">;
   /** The applications whose fill drove the tab since the start. */
   readonly control: ReadonlyMap<number, unknown>;
   readonly readers: Pick<ReaderManager, "currentApplication">;
@@ -53,7 +55,10 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
   const resumes: Resumed = {
     goOnAfterRestart: async (going) => {
       for (const { application, link } of going)
-        if (await goes(application)) await goOn(alone, application, link).catch(takeFailed);
+        if (await goes(application))
+          await runs.going
+            .through(application, () => goOn(alone, application, link))
+            .catch(takeFailed);
     },
     touched: (application) => requested.has(application) || runs.latestRun.has(application),
     stillCurrent: (application) => {

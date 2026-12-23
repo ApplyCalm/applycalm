@@ -33,3 +33,18 @@ void test("a turn that fails is over too, and its failure rises", async () => {
   );
   assert.equal(turns.goingOn(4), false);
 });
+
+void test("what is left to do waits for an application's last request, and follows a failed one", async () => {
+  const turns = goingTurns(() => undefined);
+  const left: string[] = [];
+  const leave = (name: string) => () => {
+    left.push(name);
+  };
+  const first = Promise.withResolvers<void>();
+  const one = turns.through(4, () => first.promise, leave("first"));
+  await turns.through(4, () => Promise.resolve(), leave("second"));
+  assert.deepEqual(left, []);
+  first.reject(new Error("No turn"));
+  await assert.rejects(one, /No turn/);
+  assert.deepEqual(left, ["first"]);
+});

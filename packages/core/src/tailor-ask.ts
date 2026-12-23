@@ -1,80 +1,113 @@
 // The person's comments on the changes a tailoring turn proposed (docs/T3_FEATURES.md §6): they
-// ask the agent to propose its changes again. T3 Code sends comments on a diff the same way, as
-// words of the thread that also say where they belong.
-import { Clock, Effect } from "effect";
+// ask the agent to propose its changes again. T3 Code sends comments on a diff the same way, each
+// with the lines it is about. They stay out of the messages, which a later turn trusts as the
+// person's own words: a line they comment on is the agent's.
+import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { keepMessage } from "./messages.ts";
+import { AT_WORK, statusOf } from "./applications.ts";
+import { closedBeforeApplying } from "./postings.ts";
 import type { NewRunEvent } from "./run-events.ts";
-import { append, changeStatus } from "./runs.ts";
-import { keptOf, shownTailoring, tailorings } from "./tailor.ts";
+import { changeStatus, rewriteEvents } from "./runs.ts";
+import { keepDecision, keptOf, shownTailoring, tailorings } from "./tailor.ts";
 
 type Asked = Extract<NewRunEvent, { kind: "tailorAsked" }>;
 
 /** The person's comments on the waiting changes, and the changes they turned off, by their place. */
 export type ChangesAsk = Pick<Asked, "comments" | "dropped">;
 
+/** No turn can answer comments now: the application is out of work, or its posting closed. */
+export class NoTailoringNow extends Data.TaggedError("NoTailoringNow")<{ readonly id: number }> {}
+
+const tailoringCanStart = (application: number) =>
+  Effect.gen(function* () {
+    const atWork = AT_WORK.includes(yield* statusOf(application));
+    if (!atWork || (yield* closedBeforeApplying(application)))
+      yield* new NoTailoringNow({ id: application });
+  });
+
 /**
- * Keeps the person's comments on the waiting changes of `application`, with `message` as their
- * words in the thread, both or neither. The changes go on waiting until the agent proposes others.
+ * Keeps the person's comments on the waiting changes of `application`, which make tailoring due. The
+ * changes go on waiting on the person until a turn at work reads the comments (`markAsked`).
  */
-export const askForChanges = (application: number, ask: ChangesAsk, message: string) =>
+export const askForChanges = (application: number, { comments, dropped }: ChangesAsk) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const { comments, dropped } = ask;
     const asking = Effect.gen(function* () {
-      const waiting = yield* shownTailoring(application);
+      const { patches } = yield* shownTailoring(application);
+      yield* tailoringCanStart(application);
       yield* keptOf(
-        waiting.patches,
+        patches,
         comments.map(({ index }) => index),
       );
-      yield* keptOf(waiting.patches, dropped);
-      yield* keepMessage(application, message);
+      yield* keptOf(patches, dropped);
       const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-      yield* append(waiting.run, [{ kind: "tailorAsked", comments, dropped, at }]);
-      yield* changeStatus(application, "in_progress");
+      yield* keepDecision(application, { kind: "tailorAsked", comments, dropped, at });
     });
     yield* sql.withTransaction(asking);
   });
 
-/** The asks since the changes were proposed, the last one first, while no turn answered them. */
+/**
+ * The asks since the changes were proposed, each with its run, the last one first, while no turn
+ * answered them.
+ */
 const unanswered = (application: number) =>
   Effect.map(tailorings(application), (past) => {
-    const asks: Asked[] = [];
-    for (const { event } of past) {
+    const asks: { readonly run: number; readonly event: Asked }[] = [];
+    for (const { run, event } of past) {
       if (event.kind !== "tailorAsked") break;
-      asks.push(event);
+      asks.push({ run, event });
     }
     return asks;
   });
 
 /**
- * The comments of `asks`, the last on each change. One the person turned off after they commented
- * on it asks for nothing more.
+ * Keeps which of the waiting changes are `off` now, once the person sent comments no turn has
+ * answered, so the next try reads the switches as they stand. Without such comments it does nothing.
  */
-const standing = ([last, ...before]: readonly Asked[]): Asked["comments"] => {
-  const comments = new Map(last?.comments.map(({ index, text }) => [index, text]));
-  for (const ask of before)
-    for (const { index, text } of ask.comments) {
-      const turnedOff = last?.dropped.includes(index) === true && !ask.dropped.includes(index);
-      if (!comments.has(index) && !turnedOff) comments.set(index, text);
-    }
-  return [...comments]
-    .map(([index, text]) => ({ index, text }))
+export const keepSwitches = (application: number, off: readonly number[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      const [last] = yield* unanswered(application);
+      if (last === undefined) return;
+      yield* keptOf((yield* shownTailoring(application)).patches, off);
+      yield* rewriteEvents(last.run, (event) =>
+        event.kind === "tailorAsked" && event.at === last.event.at
+          ? { ...event, offNow: off }
+          : event,
+      );
+    });
+    yield* sql.withTransaction(keeping);
+  });
+
+/**
+ * The comments of `asks`, the last on each change. One whose change is `off` now, and was on as the
+ * person commented on it, asks for nothing more.
+ */
+const standing = (asks: readonly Asked[], off: readonly number[]): Asked["comments"] => {
+  const latest = new Map<number, { comment: Asked["comments"][number]; ask: Asked }>();
+  for (const ask of asks)
+    for (const comment of ask.comments)
+      if (!latest.has(comment.index)) latest.set(comment.index, { comment, ask });
+  return [...latest.values()]
+    .filter(({ comment: { index }, ask }) => !off.includes(index) || ask.dropped.includes(index))
+    .map(({ comment }) => comment)
     .toSorted((one, other) => one.index - other.index);
 };
 
 /**
- * The changes the person commented on and what they asked, while no tailoring turn has proposed
- * others since and the person has not approved them. A turn that stopped answered no comment, so
- * the ones sent before it stay.
+ * The changes the person commented on, what they asked and the changes off now, while no tailoring
+ * turn has proposed others since and the person has not approved them. A turn that stopped answered
+ * no comment, so the ones sent before it stay.
  */
 export const askedTailoring = (application: number) =>
   Effect.gen(function* () {
-    const asks = yield* unanswered(application);
+    const asks = (yield* unanswered(application)).map(({ event }) => event);
     const [last] = asks;
     if (last === undefined) return undefined;
     const { patches } = yield* shownTailoring(application);
-    return { patches, comments: standing(asks), dropped: last.dropped };
+    const dropped = last.offNow ?? last.dropped;
+    return { patches, comments: standing(asks, dropped), dropped };
   });
 
 /**

@@ -722,10 +722,14 @@
     "commentLabel": "Comment for the agent",
     "commentHint": "For example: shorter, or name the city.",
     "commentCancel": "Cancel",
-    "commentAdd": "Comment",
+    "commentAdd": "Add comment",
+    "commentUnsent": "Not sent yet",
     "commentDelete": "Delete comment",
     "sendComments": "Send comments",
     "sendFailed": "The comments were not sent. Press Send comments to try again.",
+    "unansweredTryAgain": "The agent has not answered your comments. Press Try again to send them again.",
+    "unansweredGoOn": "The agent has not answered your comments. Press Continue to send them again.",
+    "unansweredYet": "The agent has not answered your comments yet.",
     "revising": "The agent is working on your comments. Its new changes will replace these."
   },
   "question": {

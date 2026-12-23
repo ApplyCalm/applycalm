@@ -11,6 +11,7 @@ import { setSettled } from "@applycalm/core/settle";
 import { setSnoozed } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
 import { ManagedRuntime } from "effect";
+import { goingTurns } from "../../src/main/job-going.ts";
 import type { NextTurns } from "../../src/main/job-next.ts";
 import { resumed } from "../../src/main/job-resume.ts";
 import type { AnyScope } from "../../src/main/job-run.ts";
@@ -90,6 +91,7 @@ function appOn(workspace: Workspace) {
     {
       options: { workspace, takeFailed, changed: () => undefined },
       latestRun: new Map(),
+      going: goingTurns(() => undefined),
       control,
       readers: { currentApplication: () => tab.user },
     },

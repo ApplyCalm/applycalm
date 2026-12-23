@@ -235,13 +235,17 @@ export const NewRunEvent = Schema.Union([
     ...at,
   }),
   /**
-   * The person's comments on the changes that wait, by their place, and the changes they turned
-   * off: the agent is to propose its changes again (tailor-ask.ts).
+   * The person's comments on the changes that wait, each with its change's place, the card's line
+   * it is about and their words, and the changes they had turned off: the agent is to propose its
+   * changes again (tailor-ask.ts). `offNow` holds those off now, once they moved a switch since.
    */
   Schema.Struct({
     kind: Schema.Literal("tailorAsked"),
-    comments: Schema.Array(Schema.Struct({ index: Schema.Int, text: Schema.String })),
+    comments: Schema.Array(
+      Schema.Struct({ index: Schema.Int, line: Schema.String, text: Schema.String }),
+    ),
     dropped: Schema.Array(Schema.Int),
+    offNow: Schema.optionalKey(Schema.Array(Schema.Int)),
     ...at,
   }),
   /** The person approved the CV with the changes at the places `kept`, saved as PDF `file`. */

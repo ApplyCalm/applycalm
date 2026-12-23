@@ -221,15 +221,6 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going {
     confirmed?: Confirmed,
     current?: Current,
   ) => Promise<void>;
-  /**
-   * Runs the turn the application is due, as `goOn` does, unless a turn of it is at work as the
-   * turn would start: two messages or answers sent at once start one turn, and the next reads both.
-   */
-  readonly goOnUnlessAtWork: (
-    application: number,
-    link: string | null,
-    current?: Current,
-  ) => Promise<void>;
   /** Watch for input from Hand back until the fill takes over or the request falls through. */
   readonly handBack: (
     application: number,
@@ -515,13 +506,13 @@ export function jobRuns(options: JobRunOptions): JobRuns {
   const turns = nextTurnsOf(runs, starting);
   const { next, unlessAtWork, stillCurrent, retry, anyWorking } = turns;
   const { kept, ...resumes } = resumed(runs, turns);
-  return withGoing(options, {
+  return withGoing(options, runs.going, {
     ...startsOf(next, options.agentOf),
     goOn: (application, link, confirmed, current = stillCurrent(application)) => {
       const again = retry(current);
       return goOn(confirmed ? confirmedTurns(again, confirmed) : again, application, link);
     },
-    goOnUnlessAtWork: (application, link, current = stillCurrent(application)) =>
+    goOnUnlessAtWork: (application, link, current) =>
       goOn(unlessAtWork(current), application, link),
     ...resumes,
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),

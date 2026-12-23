@@ -106,9 +106,10 @@ export function LineComment(props: CommentProps) {
       {draft === undefined ? (
         <div data-comment="" className="mt-2 flex items-start gap-2 rounded-control bg-sunken p-2">
           <Icon icon={MessageCircle} className="mt-0.5 text-accent" />
-          <ContentText className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere">
-            {text}
-          </ContentText>
+          <div className="min-w-0 flex-1">
+            <ContentText className="whitespace-pre-wrap wrap-anywhere">{text}</ContentText>
+            <p className="text-ink-muted">{t("cv.commentUnsent")}</p>
+          </div>
           <IconButton
             icon={Trash2}
             name={t("cv.commentDelete")}

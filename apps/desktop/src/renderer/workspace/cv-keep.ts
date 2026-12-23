@@ -11,6 +11,8 @@ export interface CvKeep {
   readonly keep: (index: number, kept: boolean) => void;
   /** Saves the CV with the changes kept. */
   readonly approve: () => void;
+  /** Whether a tailoring turn can answer comments now, without which the card takes none. */
+  readonly takesComments: boolean;
   readonly comments: CvComments;
   readonly comment: (by: (now: CvComments) => CvComments) => void;
   /** Whether the person wrote a comment they have not sent. */
@@ -33,17 +35,21 @@ interface Review {
   readonly revision: string | undefined;
   /** How many times the agent proposed changes. A new proposal's switches and comments start over. */
   readonly proposal: number;
+  /** The changes the app keeps as off, once the person sent comments no turn has answered. */
+  readonly off: readonly number[] | undefined;
+  readonly takesComments: boolean;
 }
 
 interface Keeping {
-  readonly dropped: ReadonlySet<number>;
+  /** The switches the person moved, each by its change's place. The others stand as the app keeps them. */
+  readonly moved: ReadonlyMap<number, boolean>;
   readonly comments: CvComments;
   readonly saving: boolean;
   readonly failure: "save" | "send" | Review | null;
 }
 
 const FRESH: Keeping = {
-  dropped: new Set(),
+  moved: new Map(),
   comments: NO_COMMENTS,
   saving: false,
   failure: null,
@@ -51,11 +57,17 @@ const FRESH: Keeping = {
 
 const keeps = keptStore(
   FRESH,
-  ({ dropped, comments, saving, failure }) =>
-    dropped.size + comments.drafts.size + comments.finished.size === 0 && !saving && !failure,
+  ({ moved, comments, saving, failure }) =>
+    moved.size + comments.drafts.size + comments.finished.size === 0 && !saving && !failure,
 );
 
 type Change = (by: (now: Keeping) => Keeping) => void;
+
+const isKept = ({ off }: Review, { moved }: Pick<Keeping, "moved">, index: number): boolean =>
+  moved.get(index) ?? off?.includes(index) !== true;
+
+const droppedIn = (review: Review, now: Pick<Keeping, "moved">): number[] =>
+  review.offered.filter((index) => !isKept(review, now, index));
 
 /** The card's two actions for application `id`: Approve CV and Send comments. */
 function actionsOf(id: string, review: Review, current: Keeping, change: Change) {
@@ -76,14 +88,14 @@ function actionsOf(id: string, review: Review, current: Keeping, change: Change)
     }
   };
   const approve = () => {
-    const kept = offered.filter((index) => !current.dropped.has(index));
+    const kept = offered.filter((index) => isKept(review, current, index));
     return run("save", (read) =>
       window.applycalm.approveCv({ application: id, kept, revision: read }),
     );
   };
   const send = () => {
     const comments = toSend(current.comments, offered);
-    const dropped = offered.filter((index) => current.dropped.has(index));
+    const dropped = droppedIn(review, current);
     const ask = (read: string) =>
       window.applycalm.askCvChanges({ application: id, comments, dropped, revision: read });
     // The thread holds them once they are sent, so the card holds them no more.
@@ -99,17 +111,19 @@ export function useCvKeepOf(id: string, review: Review, reload: (() => void) | u
     const { approve, send } = actionsOf(id, review, current, change);
     const { failure } = current;
     return {
-      kept: (index) => !current.dropped.has(index),
-      keep: (index, kept) =>
-        change((now) => {
-          const dropped = new Set(now.dropped);
-          if (kept) dropped.delete(index);
-          else dropped.add(index);
-          return { ...now, dropped };
-        }),
+      kept: (index) => isKept(review, current, index),
+      keep: (index, kept) => {
+        const moved = new Map([...current.moved, [index, kept]]);
+        change((now) => ({ ...now, moved: new Map([...now.moved, [index, kept]]) }));
+        // The next try on comments already sent reads the switches. The page may not know of the
+        // comments yet, and without any the app keeps nothing.
+        const dropped = droppedIn(review, { moved });
+        void window.applycalm.keepCvSwitches({ application: id, dropped });
+      },
+      takesComments: review.takesComments,
       comments: current.comments,
       comment: (by) => change((now) => ({ ...now, comments: by(now.comments) })),
-      commented: toSend(current.comments, review.offered).length > 0,
+      commented: review.takesComments && toSend(current.comments, review.offered).length > 0,
       approve: () => {
         void approve();
       },
