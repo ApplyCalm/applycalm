@@ -9,6 +9,7 @@ import {
   type SettingsChange,
 } from "../shared/settings.ts";
 import { madeChoices } from "../shared/choices.ts";
+import { withMenuModels } from "../shared/menu-models.ts";
 import { isMissing } from "./file-errors.ts";
 
 /** The file's value, or undefined when it is not JSON at all. */
@@ -98,6 +99,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const { codexAccounts, codexAccount, ownCodex } = current;
+  const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
   const setup = change.setup ?? current.setup;
   return {
@@ -106,6 +108,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...madeChoices(current),
     ...madeChoices(change),
     ...(digits === undefined ? {} : { digits }),
+    ...(menuModels === undefined ? {} : { menuModels }),
     ...(setup === undefined || setup === "done" ? {} : { setup }),
     ...(activity === undefined ? {} : { activity }),
     ...(browserLook === undefined ? {} : { browserLook }),

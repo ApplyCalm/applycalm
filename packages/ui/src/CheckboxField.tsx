@@ -7,6 +7,9 @@ import { Icon } from "./Icon.tsx";
 interface CheckboxFieldProps {
   readonly label: ReactNode;
   readonly defaultChecked?: boolean;
+  /** Whether it is checked, where its owner keeps that. */
+  readonly checked?: boolean;
+  readonly disabled?: boolean;
   /** The name it is sent under when the form is read, with the value "on" when checked. */
   readonly name?: string;
   /** Called with whether it is checked after each change. */
@@ -17,6 +20,8 @@ interface CheckboxFieldProps {
 export function CheckboxField({
   label,
   defaultChecked = false,
+  checked,
+  disabled = false,
   name,
   onCheckedChange,
 }: CheckboxFieldProps) {
@@ -26,15 +31,16 @@ export function CheckboxField({
       <Checkbox.Root
         id={id}
         name={name}
-        defaultChecked={defaultChecked}
-        onCheckedChange={(checked) => onCheckedChange?.(checked)}
-        className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent ${FOCUS}`}
+        {...(checked === undefined ? { defaultChecked } : { checked })}
+        disabled={disabled}
+        onCheckedChange={(next) => onCheckedChange?.(next)}
+        className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent data-disabled:opacity-60 ${FOCUS}`}
       >
         <Checkbox.Indicator>
           <Icon icon={Check} />
         </Checkbox.Indicator>
       </Checkbox.Root>
-      <label htmlFor={id} className="cursor-pointer">
+      <label htmlFor={id} className={disabled ? "text-ink-muted" : "cursor-pointer"}>
         {label}
       </label>
     </span>

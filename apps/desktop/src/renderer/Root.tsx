@@ -1,8 +1,10 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { choicesOf } from "../shared/choices.ts";
+import type { MenuModels } from "../shared/menu-models.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { ChoicesContext } from "./choices.ts";
+import { MenuModelsContext } from "./menu-models.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
@@ -42,6 +44,8 @@ interface RootProps {
 }
 
 const PREVIEW = "#preview/";
+const NO_ENTRIES: readonly MenuModels[] = [];
+
 /** The address after the #, such as "settings" or "preview/workspace". */
 function currentRoute(): string {
   return location.hash.slice(1);
@@ -168,12 +172,19 @@ function useBehind() {
 }
 
 /** What the person chose in Settings, for every part of the page that follows it. */
-function Chosen({ settings, children }: { settings: Settings; readonly children: ReactNode }) {
+function Chosen({ state, children }: { state: SettingsState; readonly children: ReactNode }) {
+  const { settings, choose } = state;
   const choices = useMemo(() => choicesOf(settings), [settings]);
+  const menu = {
+    entries: settings.menuModels ?? NO_ENTRIES,
+    save: (entry: MenuModels) => choose({ menuModels: entry }),
+  };
   return (
     <DirectionProvider direction={directionOf(settings.language)}>
       <DigitsContext value={settings.digits ?? "latn"}>
-        <ChoicesContext value={choices}>{children}</ChoicesContext>
+        <ChoicesContext value={choices}>
+          <MenuModelsContext value={menu}>{children}</MenuModelsContext>
+        </ChoicesContext>
       </DigitsContext>
     </DirectionProvider>
   );
@@ -206,7 +217,7 @@ export function Root({ initial, setAside }: RootProps) {
   useSetupLeft(page, state);
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
-    <Chosen settings={state.settings}>
+    <Chosen state={state}>
       <FindRequest value={find}>
         {preview ? (
           <Preview route={route.slice(PREVIEW.length - 1)} state={state} />

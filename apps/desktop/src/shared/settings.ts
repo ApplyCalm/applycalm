@@ -4,6 +4,7 @@ import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
 import { LookSchema } from "./browser.ts";
 import { choiceFields } from "./choices.ts";
+import { MenuModelsSchema } from "./menu-models.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
 
 export const LanguageSchema = Schema.Literals(LANGUAGES);
@@ -179,6 +180,8 @@ const settling = { settleAfterDays: Schema.optionalKey(SettleDaysSchema) };
 
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
+  /** One entry for each provider whose models the person hid or ordered in the agent menu. */
+  menuModels: Schema.optionalKey(Schema.Array(MenuModelsSchema).check(Schema.isMaxLength(10))),
   /** The providers the person took out of the agent menu. */
   offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
   ...whileWorking,
@@ -239,6 +242,8 @@ export const parseCodexAccountAdded = Schema.decodeUnknownSync(CodexAccountAdded
 /** One choice the page asks to change. The main process merges it into the saved settings. */
 export const SettingsChangeSchema = Schema.Struct({
   ...pickerProviders,
+  /** The whole entry of one provider. */
+  menuModels: Schema.optionalKey(MenuModelsSchema),
   menu: Schema.optionalKey(Schema.Struct({ provider: MenuProviderSchema, shown: Schema.Boolean })),
   setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
   ...whileWorking,

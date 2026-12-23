@@ -10,6 +10,7 @@ import { ChoicePicker } from "./CodexControls.tsx";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { asksSignIn, useProviderSignIn } from "./provider-sign-in.ts";
 import { cliWords } from "./provider-words.ts";
+import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 export interface CliProps {
@@ -106,6 +107,7 @@ function LoadedCli({
           />
         }
       />
+      <MenuModels source={provider} models={models} />
       <SettingsRow
         title={t("settings.providers.openCode.searchTitle")}
         description={

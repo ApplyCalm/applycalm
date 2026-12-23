@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
 - 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.
 - 2026-12-23 Let a row of the Settings list grow with a long name, which the new Keyboard shortcuts row was cut by in longer translations.
 - 2026-12-23 Add the fixed set of keyboard shortcuts, list them in Settings and hear them while the browser's page has the keyboard.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Quit in the same page task as Approve CV, and listen before the click on a picture preview, so both tests pass on a slow Mac.
 - 2026-12-23 Draft playbooks for Workday, iCIMS, Taleo and SuccessFactors, written from public guides and checked on made-up copies alone.
 - 2026-12-23 A pick that opens a second list, as Workday's question on how you heard of a job can, now tells the agent what that list offers, on any site.
-- 2026-12-23 The form score also covers made-up copies of Workday, iCIMS, Taleo and SuccessFactors: 83 of 84 required questions, with no playbook.

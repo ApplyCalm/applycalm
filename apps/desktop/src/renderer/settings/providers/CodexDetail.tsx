@@ -31,6 +31,7 @@ import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
+import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
@@ -239,6 +240,10 @@ function ModelRows({
           }
         />
       )}
+      <MenuModels
+        source="codex"
+        models={overview.models.map(({ id, displayName }) => ({ id, name: displayName }))}
+      />
       {rows.effort === null ? null : (
         <SettingsRow
           title={t("settings.providers.reasoningRow")}

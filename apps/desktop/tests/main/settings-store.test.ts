@@ -242,6 +242,23 @@ void test("the activity view is saved, stays through another change, and only a 
   assert.throws(() => parseSettings({ ...expected, activity: "raw" }));
 });
 
+void test("each provider's menu models are saved beside the others', and showing all drops them", async () => {
+  const file = freshFile();
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system" });
+  const codex = { source: "codex", hidden: ["gpt-old"], order: [] } as const;
+  const grok = { source: "grok", hidden: [], order: ["fast", "deep"] } as const;
+  await keeper.change({ menuModels: codex });
+  await keeper.change({ menuModels: grok });
+  await keeper.change({ appearance: "dark" });
+  const { settings } = await readSettings(file, ["en"]);
+  assert.deepEqual(settings.menuModels, [codex, grok]);
+  await keeper.change({ menuModels: { ...codex, hidden: [] } });
+  assert.deepEqual(keeper.current().menuModels, [grok]);
+  await keeper.change({ menuModels: { ...grok, order: [] } });
+  assert.equal("menuModels" in keeper.current(), false);
+  assert.throws(() => parseSettings({ ...settings, menuModels: [{ ...codex, source: "other" }] }));
+});
+
 void test("OpenCode keeps the source and exact model across edits and restarts", async () => {
   const file = freshFile();
   const keeper = settingsKeeper(file, { language: "en", appearance: "dark", codexModel: "saved" });
