@@ -254,8 +254,10 @@ void test("a phone let in late whose time cannot be saved is closed, and the pag
         mock.timers.tick(STRANGER_MS);
         await isAllowed(second);
         assert.deepEqual(await second.next(), { type: "closed" });
+        // The phone sees the end before the computer's own socket does, so this waits for the news.
+        await desk.until(() => (desk.told() > told ? true : undefined));
+        // The step that told the page is over once another one is.
         await desk.access.stopPairing();
-        assert.ok(desk.told() > told, "The page was not told");
         assert.equal((await desk.access.view()).phones[0]?.here, false);
       });
       // Its coming and its going, neither of which could be saved.
