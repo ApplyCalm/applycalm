@@ -4,6 +4,7 @@ import { FolderDialog, type FolderPicker } from "./FolderDialog.tsx";
 import { useTranslation } from "react-i18next";
 import type { Choices } from "../../shared/choices.ts";
 import { ChoicesContext } from "../choices.ts";
+import { onMac } from "../shortcuts.ts";
 import { type BoxDraft, boxes, waiting } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
 import {
@@ -66,7 +67,7 @@ function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>, sendKey: Choices
   const { key, shiftKey, altKey, metaKey, ctrlKey, repeat, keyCode } = event;
   const { isComposing } = event.nativeEvent;
   const press = { key, shiftKey, altKey, metaKey, ctrlKey, repeat, isComposing, keyCode };
-  const does = enterDoes(press, sendKey, event.currentTarget.value);
+  const does = enterDoes(press, sendKey, event.currentTarget.value, onMac());
   if (does === "leave") return;
   event.preventDefault();
   if (does === "send") event.currentTarget.form?.requestSubmit();

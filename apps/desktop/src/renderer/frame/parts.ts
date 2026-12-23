@@ -39,14 +39,23 @@ export function rememberFocus(event: FocusEvent): void {
   if (part !== undefined && part !== "page") last.set(part, target);
 }
 
-/** The control that takes the focus: the last one, the open item, the message box or the first. */
+/** A control that went off, such as Reload while no page loads, cannot take the focus back. */
+const holdsFocus = (element: Element): boolean =>
+  shows(element) && element.matches(FOCUSABLE) && !element.matches(":disabled");
+
+const follows = (element: Element, other: Element): boolean =>
+  (other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+/** The control that takes the focus: the last one or the next after it, or the part's own first. */
 function entryOf(part: HTMLElement): HTMLElement | undefined {
   const before = last.get(part);
-  if (before !== undefined && part.contains(before) && shows(before)) return before;
+  const known = before !== undefined && part.contains(before) ? before : undefined;
+  if (known !== undefined && holdsFocus(known)) return known;
   const usable = [...part.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (element) => element.tabIndex >= 0 && shows(element),
+    (element) => element.tabIndex >= 0 && holdsFocus(element),
   );
   return (
+    (known && usable.find((element) => follows(element, known))) ??
     usable.find((element) => element.id === COMPOSER_FIELD) ??
     usable.find((element) => element.getAttribute("aria-current") === "page") ??
     usable[0]

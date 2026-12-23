@@ -29,6 +29,19 @@ void test("mod+Shift+[ and mod+Shift+] go to the application before and after, a
   assert.equal(goes("b", "[", "BracketLeft"), undefined);
 });
 
+void test("a sign with a shortcut of its own is never read by its key's place", () => {
+  // On a French keyboard the comma lies on the M key, and the minus, which zooms out, on the 6.
+  assert.equal(goes("a", ",", "KeyM"), "#settings");
+  const six = Array.from({ length: 6 }, (_, at) => ({ id: `${at}`, href: `#workspace/${at}` }));
+  const opens = (key: string, code: string) =>
+    addressOf(press(key, code), true, { base: "#", rows: six, openId: undefined });
+  assert.equal(opens("-", "Digit6"), undefined);
+  assert.equal(opens("+", "Digit1"), undefined, "a Czech keyboard's plus, which zooms in");
+  assert.equal(opens(",", "Digit2"), "#settings");
+  assert.equal(opens("(", "Digit5"), "#workspace/4");
+  assert.equal(opens("-", "Comma"), undefined);
+});
+
 void test("with no application open they start at the ends of the list", () => {
   assert.equal(goes(undefined, "}", "BracketRight", true), "#workspace/a");
   assert.equal(goes(undefined, "{", "BracketLeft", true), "#workspace/c");

@@ -102,3 +102,6 @@ export const toWindowPixels = (bounds: Bounds, zoom: number): Bounds => ({
   width: Math.round(bounds.width * zoom),
   height: Math.round(bounds.height * zoom),
 });
+
+/** The width of the `wide` breakpoint (styles.css), under which the sidebar opens over the panes. */
+export const WIDE = 1200;

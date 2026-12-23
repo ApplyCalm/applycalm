@@ -2,6 +2,7 @@
 // (threadSidebarWidth.ts, usePreviewPanelInlineSize.ts). The browser holds the place T3 Code gives
 // its chat column, so each drag leaves it room for a form.
 import { Option, Schema } from "effect";
+import { WIDE } from "../../shared/browser.ts";
 
 export const SIDEBAR = { min: 208, start: 248 } as const;
 export const AGENT = { min: 360, start: 400, max: 520 } as const;
@@ -26,9 +27,6 @@ export const sidebarWidth = (kept: number | undefined, window: number): number =
 /** The widest the agent pane goes in a row this wide, beside the browser. */
 export const agentMax = (row: number): number =>
   Math.max(AGENT.min, Math.min(AGENT.max, row - BROWSER_MIN));
-
-/** The window width of the `wide` breakpoint (styles.css), under which the sidebar hides. */
-const WIDE = 1200;
 
 /**
  * The agent pane's width in a row this wide, from the width kept. Until one is kept it is 400, and

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
 - 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
 - 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.
 - 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
 - 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
 - 2026-12-23 Tell the agent to leave a list with two levels to the person once it shows its first options again.
-- 2026-12-23 Tell the agent when a pick that opens a second list also made its page send the form.

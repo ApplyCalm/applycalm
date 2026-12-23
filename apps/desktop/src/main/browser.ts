@@ -78,8 +78,9 @@ function appKeys(window: BrowserWindow) {
     const press = takenByApp(input, mac);
     if (press === undefined) return false;
     if (input.isAutoRepeat || window.isDestroyed()) return true;
+    const width = window.getContentBounds().width / window.webContents.getZoomFactor();
     // On macOS Electron brings the window forward with them, so only a window the person is in.
-    if (leavesPage(press, mac) && window.isFocused()) window.webContents.focus();
+    if (leavesPage(press, mac, width) && window.isFocused()) window.webContents.focus();
     window.webContents.send(CHANNELS.pageKey, press);
     return true;
   };
