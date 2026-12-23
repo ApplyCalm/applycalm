@@ -151,6 +151,7 @@ for (const [language, look] of [
         await shown(card.getByText(say("composer.placeholderPictures")));
         assert.equal(await sendOf(page, say).isDisabled(), true);
         await field.fill(ANSWER);
+        await shown(card.getByText(say("composer.toProviderWithPictures"), { exact: true }));
         await sendOf(page, say).scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `${label}-draft.png`));
         await setPageSize(page, { width: 960, height: 640 });
@@ -268,6 +269,36 @@ void test(
     } finally {
       await app.close();
     }
+  },
+);
+
+void test(
+  "a quit right after Send answer keeps the answer with its file first",
+  LIMIT,
+  async () => {
+    const { app, page, say } = await atQuestion("quit", "en");
+    try {
+      const card = cardOf(page);
+      await card.getByRole("textbox").fill(ANSWER);
+      await attach(page, [NOTES]);
+      const open = say("composer.previewPicture", { name: NOTES.name });
+      await shown(card.getByRole("button", { name: open }), { timeout: STEP_MS });
+      // The page sends and closes its window in one task, so the quit comes before the PDF is read.
+      await sendOf(page, say).evaluate((button: HTMLElement) => {
+        setTimeout(() => {
+          button.click();
+          window.close();
+        }, 0);
+      });
+      await app.quits();
+    } finally {
+      await app.close();
+    }
+    const applications = join(app.userData, "workspace", "applications");
+    const [dir = ""] = readdirSync(applications);
+    assert.deepEqual(JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")), [
+      { question: WHY, answer: ANSWER },
+    ]);
   },
 );
 

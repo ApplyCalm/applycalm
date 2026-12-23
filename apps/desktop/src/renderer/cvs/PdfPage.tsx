@@ -8,7 +8,7 @@ import {
 import { type PdfTextItem, textItemsOf } from "@applycalm/resume-engine/pdf-lines";
 import { year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { inTime } from "../pdf-time.ts";
+import { inVisibleTime } from "../pdf-time.ts";
 import { pdfFindHits } from "./pdf-find.ts";
 
 // The most pixels a page's picture holds, as in T3 Code, so a zoomed page stays within memory.
@@ -112,7 +112,7 @@ function useDrawn(
       setDrawn({ items, spans: layer.textDivs });
     };
     // A page whose width changed or that closed cancels its drawing, which is no failure.
-    inTime(draw()).catch((error: unknown) => {
+    inVisibleTime(draw()).catch((error: unknown) => {
       if (!cancelled) onFailed(error);
     });
     return () => {

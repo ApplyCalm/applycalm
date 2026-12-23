@@ -421,8 +421,9 @@ The number 429 is left for another branch.
 431. Tell the turn which file is whose when two of an application have one name. The turn's data name an answer's files and a message's files by name alone, so with two called `certificate.pdf` the agent may read the wrong one with an answer.
 432. Show the files of each answer on an application's record. It lists the answers in words only.
 433. Three small marks of the attachment previews (screen critique of 2026-12-23). A large picture is held to about 726 px with empty bands beside it. A light picture has no edge line on the light dialog. A PDF of one page shows its page arrows, dimmed.
+434. Keep the newer of two answers to one question. An answer with files is saved for later once its files are read, so it can replace a newer answer given to the same question in another application (`job-answer.ts`, `questions.ts` in `packages/core`).
 
-The numbers from 434 to 439 are left for other branches.
+The numbers from 435 to 439 are left for other branches.
 
 440. Stop a sign-out of Codex when neither save that takes back the yes to the email and plan went. Today it goes on, so an account signed in later in Codex itself shows its email and plan without a new yes (`signOutOf` in `codex-overview.ts`, council on the small views).
 441. Offer Cancel sign-in while the yes to the email and plan is being taken back. The button comes only once that save ends (`use-codex-accounts.ts`, council on the small views).

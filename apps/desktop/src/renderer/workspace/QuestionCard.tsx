@@ -109,13 +109,17 @@ function useAnswerFiles(number: number | undefined) {
 
 type DraftFilesOf = ReturnType<typeof useDraftFiles>;
 
-/** The files that go with the answer. The line under the message box says where they go. */
+/** The files that go with the answer, and the line that says where they go. */
 function AnswerFiles({ files }: { readonly files: DraftFilesOf }) {
+  const { t } = useTranslation();
   const note = useId();
   if (!files.takes) return null;
   return (
     <div data-part="answer-draft-files" className="flex flex-col gap-2">
       <DraftFiles files={files} warning={files.warning} />
+      {files.attached ? (
+        <p className="text-small text-ink-muted">{t("composer.toProviderWithPictures")}</p>
+      ) : null}
       <DraftFilesNote id={note} attached={files.attached} />
     </div>
   );

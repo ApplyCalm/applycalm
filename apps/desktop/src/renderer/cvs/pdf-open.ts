@@ -8,9 +8,12 @@ import {
   PDFWorker,
 } from "@applycalm/resume-engine/pdf-view";
 
+/** How long PDF.js may take to tidy up, before its workers end by force. */
+const TIDY_MS = 1000;
+
 interface OpenedPdf {
   readonly task: PDFDocumentLoadingTask;
-  /** Ends both workers, whatever they are at. */
+  /** Ends both workers, whatever they are at, within a second. */
   readonly close: () => void;
 }
 
@@ -30,9 +33,14 @@ export function openPdf(bytes: Uint8Array, failed: (error: Error) => void): Open
   // PDF.js takes the bytes it is given, so it gets a copy.
   const task = getDocument({ ...OPENING, data: bytes.slice(), worker });
   const close = () => {
-    void task.destroy();
-    reader.terminate();
-    painter.terminate();
+    const end = () => {
+      clearTimeout(timer);
+      reader.terminate();
+      painter.terminate();
+    };
+    const timer = setTimeout(end, TIDY_MS);
+    // PDF.js takes its fonts out of the page only once the reader answers that it stopped.
+    void task.destroy().then(end, end);
   };
   return { task, close };
 }

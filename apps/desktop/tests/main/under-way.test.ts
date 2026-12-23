@@ -25,6 +25,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
   for (const channel of [
     CHANNELS.approveCv,
     CHANNELS.sendJobPictures,
+    CHANNELS.answerQuestionPictures,
     CHANNELS.saveContact,
     CHANNELS.saveSetupFacts,
     CHANNELS.deleteApplication,
