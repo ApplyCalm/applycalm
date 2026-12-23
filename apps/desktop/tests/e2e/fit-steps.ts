@@ -21,7 +21,8 @@ import type { Say } from "./messages.ts";
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test file under two names.
 const packages = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "packages");
 const CV_PDF = [...readFileSync(join(packages, "resume-engine", "tests", "fixtures", "cv.pdf"))];
-const FILES = ["maps.pdf", "support.pdf"];
+const MAPS = "maps.pdf";
+const SUPPORT = "support.pdf";
 const contact = {
   fullName: "Rana Example",
   email: "rana@example.com",
@@ -44,12 +45,17 @@ export const LUMEN = {
 
 /**
  * What the import's agent hands back: a CV in `language` for each file, both showing one job,
- * at `org`, whose lines are its one line and then `more`.
+ * at `org`, whose lines are its one line and then `more`. Support came from the file `support`.
  */
-const imported = (language: "en" | "ar", more: readonly string[], org: string) => ({
+const imported = (
+  language: "en" | "ar",
+  more: readonly string[],
+  org: string,
+  support: string,
+) => ({
   cvs: [
-    ["maps.pdf", "Maps", "Map front-end engineer"],
-    ["support.pdf", "Support", "Support engineer"],
+    [MAPS, "Maps", "Map front-end engineer"],
+    [support, "Support", "Support engineer"],
   ].map(([cvFile, name, title]) => ({
     file: cvFile,
     language,
@@ -69,7 +75,7 @@ const imported = (language: "en" | "ar", more: readonly string[], org: string) =
       endDate: null,
       bullets: [LUMEN[language].line, ...more],
       skills: ["TypeScript", "WebGL"],
-      files: FILES,
+      files: [MAPS, support],
     },
   ],
 });
@@ -79,8 +85,9 @@ export const importTurn = (
   language: "en" | "ar",
   more: readonly string[] = [],
   org = LUMEN[language].org,
+  support = SUPPORT,
 ) => ({
-  calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more, org) }],
+  calls: [{ name: "ac_profile_import_propose", arguments: imported(language, more, org, support) }],
 });
 export const IMPORT_TURN = importTurn("en");
 /** What the fit turn says of the person's fit for the job. */
@@ -117,25 +124,28 @@ export async function attachmentShot(page: Page, path: string) {
   }
 }
 
-/** Imports the two CVs through the page's own bridge, as CV import's Save keeps them. */
-export async function importCvs(page: Page): Promise<void> {
+/**
+ * Imports the two CVs through the page's own bridge, as CV import's Save keeps them, Support from
+ * the file `support`.
+ */
+export async function importCvs(page: Page, support = SUPPORT): Promise<void> {
   const saved = await page.evaluate(
-    async ({ names, bytes }) => {
+    async ({ maps, support: file, bytes }) => {
       await window.applycalm.startCvImport();
       await window.applycalm.addCvFiles(
-        names.map((name) => ({ name, bytes: new Uint8Array(bytes) })),
+        [maps, file].map((name) => ({ name, bytes: new Uint8Array(bytes) })),
       );
       await window.applycalm.findCvEntries();
       return window.applycalm.saveCvImport({
         cvs: [
-          { file: "maps.pdf", name: "Maps", title: "Map front-end engineer" },
-          { file: "support.pdf", name: "Support", title: "Support engineer" },
+          { file: maps, name: "Maps", title: "Map front-end engineer" },
+          { file, name: "Support", title: "Support engineer" },
         ],
         contact: {},
         keep: ["lumen"],
       });
     },
-    { names: FILES, bytes: CV_PDF },
+    { maps: MAPS, support, bytes: CV_PDF },
   );
   assert.deepEqual(saved, { kind: "saved" });
   // The turns' scripts name Support, and the job both show, by the ids the workspace gives them.

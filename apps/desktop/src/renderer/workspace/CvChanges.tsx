@@ -8,7 +8,7 @@ import { clock } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { CommentButton, LineComment } from "./CvComment.tsx";
-import { CvFile } from "./CvFile.tsx";
+import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
@@ -241,6 +241,10 @@ function CvApproval({ item, unchanged }: { readonly item: CvItem; readonly uncha
   );
 }
 
+/** Whether the agent proposed no change to the CV. */
+const asItIs = ({ sections }: CvItem) =>
+  sections.every(({ lines }) => lines.every((line) => line.change === undefined));
+
 /**
  * The first moment: the tailored CV as a printed page, each change marked in the margin with
  * the profile entry it comes from, a switch to keep or drop it until the CV is approved, and the
@@ -252,9 +256,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
   const approved = item.approvedAt !== undefined;
   const settled = approved ? "approved" : item.revising && "revising";
   const sheet = directionOf(item.language);
-  const unchanged = item.sections.every((section) =>
-    section.lines.every((line) => line.change === undefined),
-  );
+  const unchanged = asItIs(item);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -303,6 +305,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           {t("cv.revising")}
         </p>
       ) : null}
+      {item.file === undefined ? null : <ApprovedFile {...item.file} />}
       {settled === undefined ? <CvApproval item={item} unchanged={unchanged} /> : null}
     </section>
   );

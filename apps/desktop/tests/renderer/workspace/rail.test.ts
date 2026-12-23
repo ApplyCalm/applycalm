@@ -56,7 +56,7 @@ void test("a mark stands for each message of the person and each card that asks 
       fromProfile: 2,
       fromSaved: 1,
       answered: 0,
-      file: "cv.pdf",
+      file: { name: "cv.pdf", whose: "madePdf" },
     },
   ];
   assert.deepEqual(

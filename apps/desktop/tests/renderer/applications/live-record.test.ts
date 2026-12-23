@@ -41,20 +41,28 @@ const RECORD: KeptRecord = {
 void test("a record shows the confirmed site, the CV sent as its CV's first version, the answers and the job", () => {
   const kept = keptOf(RECORD, "New application");
   assert.deepEqual([kept.site, kept.siteConfirmed], ["apply.workable.example", true]);
-  assert.deepEqual(kept.cv, { from: "2", name: "Support", version: 1, file: "resume.pdf" });
+  assert.deepEqual(kept.cv, {
+    from: "2",
+    name: "Support",
+    version: 1,
+    file: "resume.pdf",
+    whose: "madePdf",
+  });
   assert.deepEqual(kept.answers, RECORD.answers);
   assert.deepEqual(kept.job, RECORD.job);
 });
 
-void test("the person's own CV file is named as they gave it, and marked as one the page can't draw", () => {
+void test("the CV sent says whether its file is the person's own or one ApplyCalm made", () => {
   const cv = { id: "2", name: "Support", file: "original/Rana Example CV.docx" };
   assert.deepEqual(keptOf({ ...RECORD, cv }, "New application").cv, {
     from: "2",
     name: "Support",
     version: 1,
     file: "Rana Example CV.docx",
-    own: true,
+    whose: "own",
   });
+  const word = { ...cv, file: "resume.docx" };
+  assert.equal(keptOf({ ...RECORD, cv: word }, "New application").cv?.whose, "madeWord");
 });
 
 void test("Activity lists the job saved, then Applied for a move to Applied and Moved to for any other", () => {

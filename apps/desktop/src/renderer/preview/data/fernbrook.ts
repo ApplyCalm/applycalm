@@ -210,7 +210,7 @@ export const fernbrook: Application = {
       fromProfile: 11,
       fromSaved: 2,
       answered: 1,
-      file: FILE,
+      file: { name: FILE, whose: "madePdf" },
       waits: true,
     },
   ],

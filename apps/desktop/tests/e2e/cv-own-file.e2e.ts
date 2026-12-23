@@ -63,15 +63,21 @@ for (const [language, appearance] of LOOKS) {
         // The import left the CV as the file has it, so the file goes until the person says otherwise.
         const chosen = page.locator("[aria-checked=true]");
         const preview = page.getByText(say("cvs.previewMade"), { exact: true });
+        const swaps = page.getByText(say("cvs.templateSwaps"), { exact: true });
         await shown(choice(page, say, "sentFile.own").and(chosen), { timeout: STEP_MS });
         await shown(preview);
+        await shown(swaps);
         await choice(page, say, "sentFile.made").click();
         await shown(preview, { state: "detached", timeout: STEP_MS });
+        assert.equal(await swaps.count(), 0);
         await openSupport(page, say);
         await shown(choice(page, say, "sentFile.made").and(chosen), { timeout: STEP_MS });
         await choice(page, say, "sentFile.own").click();
         await shown(preview, { timeout: STEP_MS });
         await attachmentShot(page, join(shots, `own-${language}-${appearance}.png`));
+        await preview.scrollIntoViewIfNeeded();
+        await shown(swaps);
+        await attachmentShot(page, join(shots, `template-${language}-${appearance}.png`));
 
         rmSync(folder, { recursive: true });
         await openSupport(page, say);

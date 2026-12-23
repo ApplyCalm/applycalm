@@ -1,8 +1,11 @@
-import { FolderOpen } from "lucide-react";
+import { FileText, FolderOpen } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
+import { whoseWord } from "../cv-file.ts";
 import { SentFilePick } from "../cvs/SentFilePick.tsx";
+import { isolated } from "../format.ts";
+import type { NamedCvFile } from "../preview/cv-model.ts";
 import type { FeedItem } from "../preview/model.ts";
 import type { CvKeep } from "./cv-keep.ts";
 
@@ -11,6 +14,22 @@ interface CvFileProps {
   /** The agent proposed no change to the CV. */
   readonly unchanged: boolean;
   readonly live: CvKeep;
+}
+
+/** The file this employer gets, on the card of a CV the person approved. */
+export function ApprovedFile({ name, whose }: NamedCvFile) {
+  const { t } = useTranslation();
+  return (
+    <p className="flex gap-2 text-body">
+      <Icon icon={FileText} className="mt-1 text-ink-muted" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span className="text-small text-ink-muted">{t("cv.file")}</span>
+        <span className="min-w-0 font-medium wrap-anywhere">
+          {t("sentFile.named", { whose: whoseWord(t, whose), file: isolated(name) })}
+        </span>
+      </span>
+    </p>
+  );
 }
 
 /** Which file this employer gets: the person's own, or ApplyCalm's PDF of the CV on the card. */
@@ -38,7 +57,7 @@ export function CvFile({ original, unchanged, live }: CvFileProps) {
         own={live.own}
         choose={live.sendOwn}
         label={t("cv.file")}
-        madeNote={t("cv.fileMade")}
+        madeNote={unchanged ? t("cv.fileMadeUnchanged") : t("cv.fileMade")}
         disabled={live.saving}
       />
       <p className="text-small text-pretty text-ink-muted">

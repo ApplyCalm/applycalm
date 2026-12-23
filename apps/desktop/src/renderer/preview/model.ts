@@ -8,7 +8,7 @@ import type { ShownFields, ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
-import type { SentCv, UsedCv } from "./cv-model.ts";
+import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -199,6 +199,8 @@ export type FeedItem =
       /** The person's own file of the CV, which may go in place of the PDF of what is shown. */
       readonly original?: CardFile;
       readonly approvedAt?: Date;
+      /** The file this employer gets, once the CV is approved. */
+      readonly file?: NamedCvFile;
       /** Approve CV was pressed, and the PDF was not saved. */
       readonly saveFailed?: true;
       /** The agent is at work on the person's comments, and its next changes replace these. */
@@ -235,7 +237,7 @@ export type FeedItem =
       readonly fromSaved: number;
       readonly answered: number;
       /** The CV attached to the form, when it takes one. */
-      readonly file?: string;
+      readonly file?: NamedCvFile;
       /** Where the app kept its picture of the form as it was handed over: the run and its handoff. */
       readonly picture?: { readonly run: number; readonly handoff: number };
       /** The form waits on this card, so its Review the form is the main action. */

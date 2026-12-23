@@ -143,6 +143,9 @@ function Template({ cv, choose }: TemplateProps) {
           {t("settings.saveFailed")}
         </p>
       ) : null}
+      {cv.original?.goes === true ? (
+        <p className="text-small text-pretty">{t("cvs.templateSwaps")}</p>
+      ) : null}
       <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
     </Section>
   );

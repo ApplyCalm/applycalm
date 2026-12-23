@@ -1,10 +1,11 @@
 // The fill turn in the live Workspace (Questions 14): the fields the agent filled one after another
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
-import { cvFileShown, filesHeld, heldCvFile } from "@applycalm/core/approved-files";
+import { filesHeld, heldCvFile } from "@applycalm/core/approved-files";
 import { pageWaitsAfter } from "@applycalm/core/page-waits";
 import { atWork } from "../applications/live-record.ts";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
+import { namedCvFile } from "../cv-file.ts";
 import type { Application, FeedItem, StepRow } from "../preview/model.ts";
 
 type Filled = Extract<FeedEvent, { kind: "filled" }>;
@@ -70,12 +71,12 @@ function keptPicture(handoff: Handoff, view: JobView) {
  * the agent attached it after that and put no other file in its field since. A letter attached in
  * a field of its own is no CV.
  */
-function heldCv(events: readonly FeedEvent[]) {
+export function heldCv(events: readonly FeedEvent[]) {
   const last = events.findLastIndex((event) => event.kind === "tailorApproved");
   const approval = events[last];
   if (approval?.kind !== "tailorApproved") return {};
   const file = heldCvFile(filesHeld(events.slice(last)), approval.file);
-  return file === undefined ? {} : { file: cvFileShown(file) };
+  return file === undefined ? {} : { file: namedCvFile(file) };
 }
 
 /**

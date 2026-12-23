@@ -147,7 +147,7 @@ void test("the ready card counts the fields filled from a saved answer and from 
     fromProfile: 1,
     fromSaved: 1,
     answered: 1,
-    file: "resume.pdf",
+    file: { name: "resume.pdf", whose: "madePdf" },
     waits: true,
   });
 });
