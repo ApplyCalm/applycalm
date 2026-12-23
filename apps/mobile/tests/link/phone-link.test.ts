@@ -1,0 +1,254 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Redacted } from "effect";
+import { HERE, until } from "./test-computer.ts";
+import { testCrypto } from "./test-crypto.ts";
+import {
+  LIMIT,
+  NAME,
+  ROW,
+  needs,
+  phoneWith,
+  here,
+  state,
+  connection,
+  failure,
+  nextCall,
+  allow,
+  paired,
+} from "./phone-here.ts";
+
+void test("a phone that knows no computer says so", LIMIT, () =>
+  here(async ({ link }) => {
+    assert.deepEqual(link.view(), { state: "alone", removed: false });
+  }),
+);
+
+void test(
+  "a phone shows the computer's digits, waits for Allow and then what needs the person",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { link, computer, box } = at;
+      const invite = computer.invite();
+      link.pair(invite, NAME);
+      assert.deepEqual(link.view(), { state: "pairing", digits: undefined });
+      const guest = await computer.guest();
+      await until(() => guest.heard.length > 0);
+      const [asked] = guest.heard;
+      assert(asked?.type === "pair" && asked.name === NAME);
+      assert.equal(Redacted.value(asked.code), Redacted.value(invite.code));
+      await guest.end.answerPairing({ type: "pair", state: "waiting", digits: "042917" });
+      await until(() => {
+        const view = link.view();
+        return view.state === "pairing" && view.digits === "042917";
+      });
+      assert.equal(box.text, null);
+
+      await guest.end.allow(computer.place);
+      await connection(link, "open");
+      assert.deepEqual(link.view(), {
+        state: "paired",
+        connection: "open",
+        host: HERE,
+        waiting: undefined,
+      });
+      await guest.end.send(needs(ROW));
+      await until(() => {
+        const view = link.view();
+        return view.state === "paired" && view.waiting?.length === 1;
+      });
+      assert.notEqual(box.text, null);
+    }),
+);
+
+void test("each way pairing can fail is told apart", LIMIT, () =>
+  here(async ({ link, computer }) => {
+    link.pair(computer.invite(), NAME);
+    const first = await computer.guest(1);
+    await until(() => first.heard.length > 0);
+    await first.end.answerPairing({ type: "pair", state: "refused" });
+    first.end.end();
+    assert.equal(await failure(link), "codeRefused");
+
+    link.pair(computer.invite(), NAME);
+    const second = await computer.guest(2);
+    await until(() => second.heard.length > 0);
+    await second.end.answerPairing({ type: "pair", state: "waiting", digits: "042917" });
+    await second.end.answerPairing({ type: "pair", state: "refused" });
+    second.end.end();
+    assert.equal(await failure(link), "refused");
+    assert.notDeepEqual(second.key, first.key);
+
+    link.pair(computer.invite(), NAME);
+    const third = await computer.guest(3);
+    await until(() => third.heard.length > 0);
+    third.end.end();
+    assert.equal(await failure(link), "lost");
+
+    link.pair({ ...computer.invite(), key: testCrypto.newKeyPair().publicKey }, NAME);
+    assert.equal(await failure(link), "wrongComputer");
+
+    computer.close();
+    link.pair(computer.invite(), NAME);
+    assert.equal(await failure(link), "unreachable");
+  }),
+);
+
+void test(
+  "a phone that found no computer asks again with the same code when it comes back",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { link, computer } = at;
+      computer.close();
+      link.pair(computer.invite(), NAME);
+      assert.equal(await failure(link), "unreachable");
+      await computer.open();
+      // The person answered the phone's question about the local network.
+      link.front();
+      await allow(at, await computer.guest());
+      await connection(link, "open");
+    }),
+);
+
+void test("a phone allowed in the background connects once it is in front", LIMIT, () =>
+  here(async (at) => {
+    const { link, computer } = at;
+    link.pair(computer.invite(), NAME);
+    const guest = await computer.guest();
+    link.back();
+    await allow(at, guest);
+    await until(() => guest.gone);
+    await connection(link, "calling");
+    assert.deepEqual(at.clock.waiting, []);
+    link.front();
+    await (await computer.guest(2)).end.allow(computer.place);
+    await connection(link, "open");
+  }),
+);
+
+void test("a phone started in the background calls nobody until it is in front", LIMIT, () =>
+  here(async (at) => {
+    const guest = await paired(at);
+    at.link.back();
+    await until(() => guest.gone);
+    const again = phoneWith(at.box, at.clock);
+    again.back();
+    await again.start();
+    await connection(again, "calling");
+    assert.deepEqual(at.clock.waiting, []);
+    again.front();
+    await at.computer.guest(2);
+    again.back();
+  }),
+);
+
+void test("the person can stop pairing, and the computer sees the phone leave", LIMIT, () =>
+  here(async ({ link, computer }) => {
+    link.pair(computer.invite(), NAME);
+    const guest = await computer.guest();
+    link.stopPairing();
+    assert.deepEqual(link.view(), { state: "alone", removed: false });
+    await until(() => guest.gone);
+  }),
+);
+
+void test("a lost connection comes back by itself, and the list stays until then", LIMIT, () =>
+  here(async (at) => {
+    const { link, computer, clock } = at;
+    const guest = await paired(at);
+    await guest.end.send(needs(ROW));
+    await until(() => {
+      const view = link.view();
+      return view.state === "paired" && view.waiting !== undefined;
+    });
+    computer.close();
+    await connection(link, "calling");
+    await nextCall(clock);
+    await connection(link, "away");
+    await computer.open();
+    await nextCall(clock);
+    const back = await computer.guest(2);
+    const view = link.view();
+    assert(view.state === "paired" && view.waiting?.length === 1);
+    await back.end.allow(computer.place);
+    await connection(link, "open");
+  }),
+);
+
+void test("a person who asks again during a call sees that the phone is calling", LIMIT, () =>
+  here(async (at) => {
+    const { link, clock } = at;
+    await paired(at);
+    at.computer.close();
+    await nextCall(clock);
+    await connection(link, "away");
+    await nextCall(clock);
+    const { asked } = clock;
+    await connection(link, "away");
+    link.front();
+    await connection(link, "calling");
+    assert.equal(clock.asked, asked);
+    await connection(link, "away");
+    assert.equal(await nextCall(clock), 1000);
+  }),
+);
+
+void test("the wait between two calls grows and stays under a quarter of a minute", LIMIT, () =>
+  here(async (at) => {
+    await paired(at);
+    at.computer.close();
+    const waits: number[] = [];
+    for (let calls = 0; calls < 7; calls += 1) waits.push(await nextCall(at.clock));
+    assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15_000, 15_000, 15_000]);
+  }),
+);
+
+void test(
+  "a phone in the background holds no connection, and connects at once in front",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { link, computer, clock } = at;
+      const guest = await paired(at);
+      link.back();
+      await until(() => guest.gone);
+      assert.deepEqual(clock.waiting, []);
+      link.front();
+      link.front();
+      await (await computer.guest(2)).end.allow(computer.place);
+      await connection(link, "open");
+      assert.equal(computer.calls, 2);
+    }),
+);
+
+void test("a phone the computer removed forgets it and says so", LIMIT, () =>
+  here(async (at) => {
+    const guest = await paired(at);
+    at.link.back();
+    await until(() => guest.gone);
+    at.link.front();
+    const back = await at.computer.guest(2);
+    await back.end.answerPairing({ type: "pair", state: "refused" });
+    back.end.end();
+    await state(at.link, "alone");
+    assert.deepEqual(at.link.view(), { state: "alone", removed: true });
+    await until(() => at.box.text === null);
+    assert.deepEqual(at.clock.waiting, []);
+  }),
+);
+
+void test("every change is told to who listens, until they leave", LIMIT, () =>
+  here(async ({ link, computer }) => {
+    let told = 0;
+    const leave = link.listen(() => {
+      told += 1;
+    });
+    link.pair(computer.invite(), NAME);
+    assert.equal(told, 1);
+    leave();
+    link.stopPairing();
+    assert.equal(told, 1);
+  }),
+);

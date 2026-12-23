@@ -37,3 +37,8 @@ packages/harness-bridge/tests/runs/
 
 # Personal agent settings
 .claude/settings.local.json
+
+# The phone app's native projects, which `expo prebuild` writes from app.config.ts, and Expo's own notes.
+apps/mobile/ios/
+apps/mobile/android/
+.expo/
