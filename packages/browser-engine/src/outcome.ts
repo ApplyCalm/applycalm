@@ -1,6 +1,6 @@
 // Whether a page says that an application arrived, after the person's own press sent a form (PRD,
-// Journey B step 9). It works on any site by the words a person would read, in English and Arabic
-// (arrived.ts) and in the languages of arrived-in/. A page in any other language asks the person. A false "applied" is worse than a missed one, so all that is not plain is unclear.
+// Journey B step 9), by the words a person would read: English and Arabic (arrived.ts) and the
+// languages of arrived-in/. A false "applied" is worse than a missed one, so all else is unclear.
 import { namesSending } from "./guard/sends.ts";
 import { isOne, setOf, wordsOf } from "./guard/words.ts";
 import { deniesIt, type Sentence, sentencesOf, saysArrived } from "./arrived.ts";
@@ -90,7 +90,8 @@ export function outcomeOf(before: PageSaid, after: PageSaid): Outcome {
   const shown = new Set(sentencesOf(before.text).map(({ words }) => words));
   const fresh = sentencesOf(after.text).filter(({ words }: Sentence) => !shown.has(words));
   if (fresh.some(deniesIt)) return "unclear";
-  if (fresh.some(saysArrived)) return "applied";
-  const told = arrivedElsewhere(before.text, after.text);
-  return told && !deniedElsewhere(before.text, after.text) ? "applied" : "unclear";
+  const plain = fresh.some(saysArrived);
+  if (!plain && !arrivedElsewhere(before.text, after.text)) return "unclear";
+  // A page may say yes in one language and no in another, so both are asked of both.
+  return deniedElsewhere(before.text, after.text, plain) ? "unclear" : "applied";
 }

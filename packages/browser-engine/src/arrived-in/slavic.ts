@@ -5,7 +5,7 @@ type Slavic = "pl" | "cs" | "sk" | "bg" | "ru" | "uk" | "hr" | "sr";
 
 export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
   pl: {
-    says: "(?:serdecznie )?dziękujemy za (?:aplikację|przesłanie aplikacji|wysłanie aplikacji|złożenie aplikacji|zgłoszenie|twoją aplikację|twoje zgłoszenie|przesłanie zgłoszenia)|(?:twoja |pani |pana )?aplikacja została (?:pomyślnie )?(?:wysłana|przesłana|przyjęta|złożona|otrzymana)(?: pomyślnie)?|(?:twoje )?zgłoszenie zostało (?:pomyślnie )?(?:wysłane|przesłane|przyjęte)|otrzymaliśmy (?:twoją aplikację|twoje zgłoszenie|pani aplikację|pana aplikację)|aplikacja (?:pomyślnie )?wysłana",
+    says: "(?:twoja |pani |pana )?aplikacja została (?:pomyślnie )?(?:wysłana|przesłana|przyjęta|złożona|otrzymana)(?: pomyślnie)?|(?:twoje )?zgłoszenie zostało (?:pomyślnie )?(?:wysłane|przesłane|przyjęte)|otrzymaliśmy (?:twoją aplikację|twoje zgłoszenie|pani aplikację|pana aplikację)|aplikacja (?:pomyślnie )?wysłana",
     leads: "dziękujemy|dziękuję|gratulacje|gotowe|sukces|udało się",
     greets: "cześć|dzień dobry|witaj",
     at: "do|w",
@@ -15,14 +15,14 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     moves:
       "dalej|następny|następna|następny krok|następna strona|kontynuuj|przejdź dalej|zapisz i kontynuuj",
     not: "nie|nigdy|bez|nikt|nic|żad\\p{L}*",
-    got: "wysłan\\p{L}*|przesłan\\p{L}*|przyjęt\\p{L}*|złożon\\p{L}*|otrzyma\\p{L}*|dotarł\\p{L}*",
+    got: "wysłan\\p{L}*|przesłan\\p{L}*|przyjęt\\p{L}*|złożon\\p{L}*|otrzyma\\p{L}*|dotarł\\p{L}*|wysłać|przesłać|złożyć|odebrać|przyjąć|ukończon\\p{L}*|dokończon\\p{L}*|kompletn\\p{L}*|gotow\\p{L}*",
     denies:
-      "błąd|błęd\\p{L}*|nie powiodł\\p{L}*|niepowodzenie|nieprawidłow\\p{L}*|spróbuj ponownie|ponownie|niekompletn\\p{L}*|dokończ|uzupełnij|wersja robocza|szkic|wygasł\\p{L}*|zamknięt\\p{L}*|zakończon\\p{L}*|nieaktualn\\p{L}*|potwierdź|zweryfikuj|wpisz kod|już (?:aplikowałeś|aplikowałaś|zaaplikowano)|prawie gotowe|krok \\p{N}+ (?:z )?\\p{N}+|pol\\p{L}* wymagan\\p{L}*",
+      "błąd|błęd\\p{L}*|nie powiodł\\p{L}*|niepowodzenie|nieprawidłow\\p{L}*|spróbuj ponownie|ponownie|niekompletn\\p{L}*|dokończ|uzupełnij|wersja robocza|szkic|wygasł\\p{L}*|zamknięt\\p{L}*|zakończon\\p{L}*|nieaktualn\\p{L}*|potwierdź|zweryfikuj|wpisz kod|już (?:aplikowałeś|aplikowałaś|zaaplikowano)|prawie gotowe|krok \\p{N}+ (?:z )?\\p{N}+|pol\\p{L}* wymagan\\p{L}*|nie udało się|nie można|nie mogliśmy|dokończy\\p{L}*|ukończ|ukończy\\p{L}*|uzupełni\\p{L}*|zakończ|zakończy\\p{L}*|potwierdzić|zweryfikować|sprawdź|niestety",
     alone:
       "(?:rozmowa kwalifikacyjna|rozmowa|pierwsza rozmowa|oferta|zatrudnienie)|(?:moje|twoje|wszystkie) (?:aplikacje|zgłoszenia)(?: \\p{N}+)?|aplikacje|(?:wycofaj)(?: aplikację)?",
   },
   cs: {
-    says: "děkujeme za (?:vaši |váš |tvoji )?(?:odpověď na inzerát|zaslání životopisu|přihlášku|žádost|odeslání přihlášky|zájem a zaslání životopisu)|(?:vaše |tvoje )?(?:přihláška|žádost|odpověď) byla (?:úspěšně )?(?:odeslána|přijata|doručena|zaregistrována)|(?:vaši |tvoji )(?:přihlášku|žádost|odpověď) jsme (?:v pořádku |úspěšně )?(?:přijali|obdrželi)|(?:přijali|obdrželi) jsme (?:vaši|tvoji) (?:přihlášku|žádost|odpověď)|přihláška (?:úspěšně )?odeslána",
+    says: "(?:vaše |tvoje )?(?:přihláška|žádost|odpověď) byla (?:úspěšně )?(?:odeslána|přijata|doručena|zaregistrována)|(?:vaši |tvoji )(?:přihlášku|žádost|odpověď) jsme (?:v pořádku |úspěšně )?(?:přijali|obdrželi)|(?:přijali|obdrželi) jsme (?:vaši|tvoji) (?:přihlášku|žádost|odpověď)|přihláška (?:úspěšně )?odeslána",
     leads: "děkujeme|děkuji|gratulujeme|hotovo|výborně",
     greets: "dobrý den|ahoj",
     sends:
@@ -30,28 +30,28 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     applies: "odpovědět na inzerát|odpovědět|mám zájem|přihlásit se na pozici",
     moves: "další|další krok|další strana|pokračovat|dále|uložit a pokračovat",
     not: "ne\\p{L}*|nikdy|bez|nikdo|nic|žádn\\p{L}*",
-    got: "\\p{L}*(?:odeslán\\p{L}*|přijat\\p{L}*|přijali|doručen\\p{L}*|obdržel\\p{L}*|dorazil\\p{L}*)",
+    got: "\\p{L}*(?:odeslán\\p{L}*|přijat\\p{L}*|přijali|doručen\\p{L}*|obdržel\\p{L}*|dorazil\\p{L}*)|odeslat|přijmout|doručit|dokončen\\p{L}*|hotov\\p{L}*|kompletní",
     denies:
-      "chyb\\p{L}*|selhal\\p{L}*|nepodařilo|neúspěšn\\p{L}*|nepodařil\\p{L}*|neplatn\\p{L}*|zkuste to znovu|znovu|neúpln\\p{L}*|dokončit|dokončete|doplňte|koncept|rozpracovan\\p{L}*|vypršel\\p{L}*|uzavřen\\p{L}*|již není|potvrďte|ověřte|zadejte kód|již jste odpověděl\\p{L}*|téměř hotovo|krok \\p{N}+ (?:z(?:e)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)",
+      "chyb\\p{L}*|selhal\\p{L}*|nepodařilo|neúspěšn\\p{L}*|nepodařil\\p{L}*|neplatn\\p{L}*|zkuste to znovu|znovu|neúpln\\p{L}*|dokončit|dokončete|doplňte|koncept|rozpracovan\\p{L}*|vypršel\\p{L}*|uzavřen\\p{L}*|již není|potvrďte|ověřte|zadejte kód|již jste odpověděl\\p{L}*|téměř hotovo|krok \\p{N}+ (?:z(?:e)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)|dokončení|dokonči|dokončíte|dokončili|nedokončen\\p{L}*|nemohli jsme|doplnit|vyplňte|potvrdit|potvrď|ověřit|ověř|ověření|zkontrolujte|bohužel",
     alone:
       "(?:pohovor|první pohovor|osobní pohovor|nabídka|nástup)|(?:moje|vaše|všechny) (?:přihlášky|žádosti|odpovědi)(?: \\p{N}+)?|přihlášky|stáhnout přihlášku",
   },
   sk: {
-    says: "ďakujeme za (?:vašu |tvoju |váš )?(?:žiadosť|prihlášku|zaslanie životopisu|odpoveď na ponuku|odoslanie žiadosti)|(?:vaša |tvoja )?(?:žiadosť|prihláška|odpoveď) bola (?:úspešne )?(?:odoslaná|prijatá|doručená|zaregistrovaná)|(?:vašu|tvoju) (?:žiadosť|prihlášku) sme (?:úspešne )?(?:prijali|dostali)|(?:prijali|dostali) sme (?:vašu|tvoju) (?:žiadosť|prihlášku)|žiadosť (?:úspešne )?odoslaná",
+    says: "(?:vaša |tvoja )?(?:žiadosť|prihláška|odpoveď) bola (?:úspešne )?(?:odoslaná|prijatá|doručená|zaregistrovaná)|(?:vašu|tvoju) (?:žiadosť|prihlášku) sme (?:úspešne )?(?:prijali|dostali)|(?:prijali|dostali) sme (?:vašu|tvoju) (?:žiadosť|prihlášku)|žiadosť (?:úspešne )?odoslaná",
     leads: "ďakujeme|ďakujem|gratulujeme|hotovo|výborne",
     greets: "dobrý deň|ahoj",
     sends: "odoslať (?:žiadosť|prihlášku|životopis|formulár)|odoslať|poslať (?:žiadosť|životopis)",
     applies: "reagovať na ponuku|mám záujem|prihlásiť sa na pozíciu",
     moves: "ďalej|ďalší|ďalší krok|ďalšia strana|pokračovať|uložiť a pokračovať",
     not: "ne\\p{L}*|nie|nikdy|bez|nikto|nič|žiadn\\p{L}*",
-    got: "\\p{L}*(?:odoslan\\p{L}*|prijat\\p{L}*|prijali|doručen\\p{L}*|dostali|obdržali)",
+    got: "\\p{L}*(?:odoslan\\p{L}*|prijat\\p{L}*|prijali|doručen\\p{L}*|dostali|obdržali)|odoslať|prijať|doručiť|dokončen\\p{L}*|hotov\\p{L}*|kompletn\\p{L}*",
     denies:
-      "chyb\\p{L}*|zlyhal\\p{L}*|nepodarilo|neúspešn\\p{L}*|neplatn\\p{L}*|skúste (?:to )?znova|znova|neúpln\\p{L}*|dokončiť|dokončite|doplňte|koncept|rozpracovan\\p{L}*|vypršal\\p{L}*|uzavret\\p{L}*|už nie je|potvrďte|overte|zadajte kód|už ste reagoval\\p{L}*|takmer hotovo|krok \\p{N}+ (?:z(?:o)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)",
+      "chyb\\p{L}*|zlyhal\\p{L}*|nepodarilo|neúspešn\\p{L}*|neplatn\\p{L}*|skúste (?:to )?znova|znova|neúpln\\p{L}*|dokončiť|dokončite|doplňte|koncept|rozpracovan\\p{L}*|vypršal\\p{L}*|uzavret\\p{L}*|už nie je|potvrďte|overte|zadajte kód|už ste reagoval\\p{L}*|takmer hotovo|krok \\p{N}+ (?:z(?:o)? )?\\p{N}+|povinn\\p{L}* (?:pole|údaj\\p{L}*)|dokončenie|dokonči|dokončíte|dokončili|nedokončen\\p{L}*|nemohli|doplniť|vyplňte|potvrdiť|potvrď|overiť|overenie|skontrolujte|žiaľ|bohužiaľ",
     alone:
       "(?:pohovor|prvý pohovor|osobný pohovor|ponuka|nástup)|(?:moje|vaše|všetky) (?:žiadosti|prihlášky)(?: \\p{N}+)?|žiadosti|prihlášky|stiahnuť žiadosť",
   },
   bg: {
-    says: "благодарим (?:ви |ти )?за (?:кандидатурата|вашата кандидатура|твоята кандидатура|кандидатстването)|(?:вашата |твоята )?кандидатура(?:та ви|та ти)? (?:е|беше) (?:успешно )?(?:изпратена|получена|приета)(?: успешно)?|получихме (?:вашата кандидатура|твоята кандидатура|кандидатурата ви|кандидатурата ти)|(?:вие )?кандидатствахте успешно",
+    says: "(?:вашата |твоята )?кандидатура(?:та ви|та ти)? (?:е|беше) (?:успешно )?(?:изпратена|получена|приета)(?: успешно)?|получихме (?:вашата кандидатура|твоята кандидатура|кандидатурата ви|кандидатурата ти)|(?:вие )?кандидатствахте успешно",
     leads: "благодарим|благодарим ви|честито|поздравления|готово",
     greets: "здравейте|здравей|уважаеми|уважаема",
     at: "в|във",
@@ -60,14 +60,14 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     applies: "кандидатствай|кандидатствайте|кандидатствам|кандидатстване",
     moves: "напред|следващ|следваща|следваща стъпка|продължи|продължете|запази и продължи",
     not: "не|никога|без|никой|нищо|никак\\p{L}*",
-    got: "изпратен\\p{L}*|получен\\p{L}*|получихме|приет\\p{L}*|пристигна\\p{L}*",
+    got: "изпратен\\p{L}*|получен\\p{L}*|получихме|приет\\p{L}*|пристигна\\p{L}*|изпратим|изпрати|изпратите|изпращане\\p{L}*|получим|завършен\\p{L}*|готов\\p{L}*|пълна",
     denies:
-      "греш\\p{L}*|неуспеш\\p{L}*|невалид\\p{L}*|опитайте отново|опитай отново|отново|непълн\\p{L}*|довърш\\p{L}*|завършете|попълнете|чернова|изтек\\p{L}*|затворен\\p{L}*|вече (?:сте кандидатствали|не е)|потвърдете|потвърди|въведете кода|почти готово|стъпка \\p{N}+ (?:от )?\\p{N}+|задължител\\p{L}* пол\\p{L}*",
+      "греш\\p{L}*|неуспеш\\p{L}*|невалид\\p{L}*|опитайте отново|опитай отново|отново|непълн\\p{L}*|довърш\\p{L}*|завършете|попълнете|чернова|изтек\\p{L}*|затворен\\p{L}*|вече (?:сте кандидатствали|не е)|потвърдете|потвърди|въведете кода|почти готово|стъпка \\p{N}+ (?:от )?\\p{N}+|задължител\\p{L}* пол\\p{L}*|завършите|завърши|завършиш|завършване\\p{L}*|незавършен\\p{L}*|не успяхме|не можахме|не беше възможно|попълните|потвърдите|потвърдиш|потвърждаване|проверете|провери|за съжаление",
     alone:
       "(?:интервю|първо интервю|оферта|предложение|назначаване)|(?:моите|вашите|всички) кандидатури(?: \\p{N}+)?|кандидатури|оттегли(?: кандидатурата)?",
   },
   ru: {
-    says: "(?:большое )?(?:спасибо|благодарим(?: вас)?) за (?:ваш |вашу |ваше |твой )?(?:отклик|заявку|отправку заявки|отправку резюме|резюме)|(?:ваш |твой )отклик (?:успешно )?(?:отправлен|получен|принят|доставлен)|(?:ваша |твоя )заявка (?:успешно )?(?:отправлена|получена|принята)|(?:ваше )резюме (?:успешно )?(?:отправлено|получено)|(?:мы )?(?:получили|приняли) (?:ваш отклик|вашу заявку|ваше резюме)|(?:отклик|заявка) успешно (?:отправлен|отправлена)|(?:отклик|заявка|резюме) (?:отправлен|отправлена|отправлено)|вы успешно откликнулись(?: на вакансию)?",
+    says: "(?:ваш |твой )отклик (?:успешно )?(?:отправлен|получен|принят|доставлен)|(?:ваша |твоя )заявка (?:успешно )?(?:отправлена|получена|принята)|(?:мы )?(?:получили|приняли) (?:ваш отклик|вашу заявку)|(?:отклик|заявка) успешно (?:отправлен|отправлена)|(?:отклик|заявка) (?:отправлен|отправлена)|вы успешно откликнулись(?: на вакансию)?",
     leads: "спасибо|большое спасибо|благодарим вас|поздравляем|готово|отлично|успешно",
     greets: "здравствуйте|добрый день|привет|уважаемый|уважаемая",
     at: "в",
@@ -77,14 +77,14 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     moves:
       "далее|дальше|следующий|следующий шаг|следующая страница|продолжить|вперед|сохранить и продолжить",
     not: "не|ни|нет|никогда|без|никто|ничего",
-    got: "отправлен\\p{L}*|получен\\p{L}*|получили|принят\\p{L}*|приняли|доставлен\\p{L}*|дош\\p{L}*",
+    got: "отправлен\\p{L}*|получен\\p{L}*|получили|принят\\p{L}*|приняли|доставлен\\p{L}*|дош\\p{L}*|отправить|получить|принять|доставить|завершен\\p{L}*|закончен\\p{L}*|готов\\p{L}*|полн\\p{L}*",
     denies:
-      "ошиб\\p{L}*|не удалось|неудач\\p{L}*|неверн\\p{L}*|недействител\\p{L}*|попробуйте|повторите|еще раз|незаверш\\p{L}*|незаполнен\\p{L}*|заверш(?:ите|ить)|заполните|чернов\\p{L}*|истек\\p{L}*|закрыт\\p{L}*|в архиве|больше не|подтвердите|введите код|уже откликались|вы уже|почти готово|шаг \\p{N}+ (?:из )?\\p{N}+|обязательн\\p{L}* пол\\p{L}*",
+      "ошиб\\p{L}*|не удалось|неудач\\p{L}*|неверн\\p{L}*|недействител\\p{L}*|попробуйте|повторите|еще раз|незаверш\\p{L}*|незаполнен\\p{L}*|заверш(?:ите|ить)|заполните|чернов\\p{L}*|истек\\p{L}*|закрыт\\p{L}*|в архиве|больше не|подтвердите|введите код|уже откликались|вы уже|почти готово|шаг \\p{N}+ (?:из )?\\p{N}+|обязательн\\p{L}* пол\\p{L}*|не смогли|не получилось|невозможно|завершени\\p{L}*|заверши|завершить|закончить|закончите|закончи|заполнить|дополните|подтвердить|подтверди|проверьте|к сожалению",
     alone:
       "(?:собеседование|первое собеседование|интервью|оффер|предложение о работе|прием на работу)|(?:мои|ваши|все) (?:отклики|заявки)(?: \\p{N}+)?|отклики|заявки|отозвать(?: (?:отклик|заявку))?",
   },
   uk: {
-    says: "(?:щиро )?(?:дякуємо|дякуємо вам) за (?:ваш |вашу |ваше )?(?:відгук|заявку|резюме|надсилання резюме|подання заявки)|(?:ваш |твій )відгук (?:успішно )?(?:надіслано|відправлено|отримано|прийнято)|(?:вашу |ваша |твою )заявк[ау] (?:успішно )?(?:надіслано|відправлено|отримано|прийнято)|(?:ваше )резюме (?:успішно )?(?:надіслано|відправлено|отримано)|(?:ми )?отримали (?:ваш відгук|вашу заявку|ваше резюме)|(?:відгук|заявку|резюме) (?:успішно )?(?:надіслано|відправлено)|ви успішно відгукнулися(?: на вакансію)?",
+    says: "(?:ваш |твій )відгук (?:успішно )?(?:надіслано|відправлено|отримано|прийнято)|(?:вашу |ваша |твою )заявк[ау] (?:успішно )?(?:надіслано|відправлено|отримано|прийнято)|(?:ми )?отримали (?:ваш відгук|вашу заявку)|(?:відгук|заявку) (?:успішно )?(?:надіслано|відправлено)|ви успішно відгукнулися(?: на вакансію)?",
     leads: "дякуємо|щиро дякуємо|вітаємо|готово|чудово|успішно",
     greets: "вітаємо|добрий день|привіт|шановний|шановна",
     at: "в|у|до",
@@ -94,39 +94,39 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     moves:
       "далі|наступний|наступний крок|наступна сторінка|продовжити|вперед|зберегти і продовжити",
     not: "не|ні|ніколи|без|ніхто|нічого",
-    got: "надіслан\\p{L}*|відправлен\\p{L}*|отриман\\p{L}*|отримали|прийнят\\p{L}*|надійш\\p{L}*",
+    got: "надіслан\\p{L}*|відправлен\\p{L}*|отриман\\p{L}*|отримали|прийнят\\p{L}*|надійш\\p{L}*|надіслати|відправити|отримати|прийняти|завершен\\p{L}*|закінчен\\p{L}*|готов\\p{L}*|повн\\p{L}*",
     denies:
-      "помил\\p{L}*|не вдалося|невдал\\p{L}*|невірн\\p{L}*|недійсн\\p{L}*|спробуйте|повторіть|ще раз|незаверш\\p{L}*|незаповнен\\p{L}*|завершіть|завершити|заповніть|чернетк\\p{L}*|термін дії|закрит\\p{L}*|більше не|підтвердіть|введіть код|вже відгукнулися|ви вже|майже готово|крок \\p{N}+ (?:із |з )?\\p{N}+|обов язков\\p{L}* пол\\p{L}*",
+      "помил\\p{L}*|не вдалося|невдал\\p{L}*|невірн\\p{L}*|недійсн\\p{L}*|спробуйте|повторіть|ще раз|незаверш\\p{L}*|незаповнен\\p{L}*|завершіть|завершити|заповніть|чернетк\\p{L}*|термін дії|закрит\\p{L}*|більше не|підтвердіть|введіть код|вже відгукнулися|ви вже|майже готово|крок \\p{N}+ (?:із |з )?\\p{N}+|обов язков\\p{L}* пол\\p{L}*|не змогли|неможливо|завершення|заверши|закінчити|закінчіть|заповнити|підтвердити|підтверди|підтвердьте|перевірте|на жаль",
     alone:
       "(?:співбесіда|перша співбесіда|інтерв ю|офер|пропозиція роботи)|(?:мої|ваші|всі) (?:відгуки|заявки)(?: \\p{N}+)?|відгуки|заявки|відкликати(?: (?:відгук|заявку))?",
   },
   hr: {
-    says: "hvala (?:vam |ti |lijepa )?na (?:prijavi|vašoj prijavi|tvojoj prijavi|poslanoj prijavi)|zahvaljujemo (?:vam |ti )?na prijavi|(?:vaša |tvoja )prijava (?:je|bila je) (?:uspješno )?(?:poslana|zaprimljena|primljena|predana)(?: uspješno)?|prijava (?:je )?uspješno (?:poslana|predana)|(?:zaprimili|primili) smo (?:vašu|tvoju) prijavu|uspješno ste se prijavili na (?:posao|natječaj|oglas)",
+    says: "(?:vaša |tvoja )prijava (?:je|bila je) (?:uspješno )?(?:poslana|zaprimljena|primljena|predana)(?: uspješno)?|prijava (?:je )?uspješno (?:poslana|predana)|(?:zaprimili|primili) smo (?:vašu|tvoju) prijavu|uspješno ste se prijavili na (?:posao|natječaj|oglas)",
     leads: "hvala|hvala vam|čestitamo|gotovo|uspješno",
     greets: "pozdrav|poštovani|poštovana|bok|dobar dan",
     sends: "(?:pošalji|pošaljite|predaj) (?:prijavu|životopis|molbu|obrazac)|pošalji|pošaljite",
     applies: "prijavi se|prijavi se na (?:posao|oglas)|prijavite se",
     moves: "dalje|sljedeće|sljedeći korak|sljedeća stranica|nastavi|nastavite|spremi i nastavi",
     not: "ne|nije|nisu|nismo|niste|nisi|nikad\\p{L}*|bez|nitko|ništa|nema",
-    got: "poslan\\p{L}*|zaprimljen\\p{L}*|primljen\\p{L}*|predan\\p{L}*|zaprimili|primili|stigl\\p{L}*",
+    got: "poslan\\p{L}*|zaprimljen\\p{L}*|primljen\\p{L}*|predan\\p{L}*|zaprimili|primili|stigl\\p{L}*|poslati|primiti|zaprimiti|predati|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:
-      "grešk\\p{L}*|pogrešk\\p{L}*|nije uspjel\\p{L}*|neuspješn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovno|ponovno|nepotpun\\p{L}*|dovršite|dovrši|ispunite|skic[aeiu]|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|gotovo završeno|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*",
+      "grešk\\p{L}*|pogrešk\\p{L}*|nije uspjel\\p{L}*|neuspješn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovno|ponovno|nepotpun\\p{L}*|dovršite|dovrši|ispunite|skic[aeiu]|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|gotovo završeno|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*|nismo uspjeli|nismo mogli|nije moguće|nije bilo moguće|završi|završite|završili|završiti|dovršiti|dovršili|nedovršen\\p{L}*|ispuniti|potvrditi|potvrdi|verificirajte|provjerite|provjeri|nažalost",
     alone:
       "(?:razgovor|razgovor za posao|intervju|ponuda|zapošljavanje)|(?:moje|vaše|sve) prijave(?: \\p{N}+)?|prijave|povuci(?: prijavu)?",
   },
   // Serbian is read in Latin letters: `folded` writes its Cyrillic ones so when a page has them.
   sr: {
     cyrillic: true,
-    says: "hvala (?:vam |ti )?(?:na|što ste) (?:prijavi|vašoj prijavi|poslali prijavu|se prijavili|konkurisali)|zahvaljujemo (?:vam |se )?na prijavi|(?:vaša |tvoja )prijava je (?:uspešno )?(?:poslata|primljena|zaprimljena|podneta)(?: uspešno)?|prijava (?:je )?uspešno (?:poslata|podneta)|(?:primili|dobili) smo (?:vašu|tvoju) prijavu|uspešno ste (?:se prijavili (?:na (?:posao|konkurs|oglas)|za posao)|konkurisali)",
+    says: "(?:vaša |tvoja )prijava je (?:uspešno )?(?:poslata|primljena|zaprimljena|podneta)(?: uspešno)?|prijava (?:je )?uspešno (?:poslata|podneta)|(?:primili|dobili) smo (?:vašu|tvoju) prijavu|uspešno ste (?:se prijavili (?:na (?:posao|konkurs|oglas)|za posao)|konkurisali)",
     leads: "hvala|hvala vam|čestitamo|gotovo|uspešno",
     greets: "pozdrav|poštovani|poštovana|zdravo|dobar dan",
     sends: "(?:pošalji|pošaljite|podnesi) (?:prijavu|biografiju|cv|obrazac)|pošalji|pošaljite",
     applies: "prijavi se|prijavite se|konkuriši|konkurišite",
     moves: "dalje|sledeće|sledeći korak|sledeća strana|nastavi|nastavite|sačuvaj i nastavi",
     not: "ne|nije|nisu|nismo|niste|nisi|nikad\\p{L}*|bez|niko|ništa|nema",
-    got: "poslat\\p{L}*|primljen\\p{L}*|zaprimljen\\p{L}*|podnet\\p{L}*|primili|dobili|stigl\\p{L}*",
+    got: "poslat\\p{L}*|primljen\\p{L}*|zaprimljen\\p{L}*|podnet\\p{L}*|primili|dobili|stigl\\p{L}*|poslati|pošaljemo|primiti|primimo|podneti|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:
-      "grešk\\p{L}*|nije uspel\\p{L}*|neuspešn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovo|ponovo|nepotpun\\p{L}*|dovršite|završite|popunite|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|skoro gotovo|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*",
+      "grešk\\p{L}*|nije uspel\\p{L}*|neuspešn\\p{L}*|nevažeć\\p{L}*|neispravn\\p{L}*|pokušajte ponovo|ponovo|nepotpun\\p{L}*|dovršite|završite|popunite|nacrt|istekl\\p{L}*|zatvoren\\p{L}*|više nije|potvrdite|unesite kod|već ste|skoro gotovo|korak \\p{N}+ (?:od )?\\p{N}+|obavezn\\p{L}* polj\\p{L}*|nismo uspeli|nismo mogli|nije moguće|nije bilo moguće|završi|završili|završiti|dovršiti|dovršili|nedovršen\\p{L}*|popuniti|potvrditi|potvrdi|verifikujte|proverite|proveri|nažalost",
     alone:
       "(?:razgovor|razgovor za posao|intervju|ponuda|zaposlenje)|(?:moje|vaše|sve) prijave(?: \\p{N}+)?|prijave|povuci(?: prijavu)?",
   },
