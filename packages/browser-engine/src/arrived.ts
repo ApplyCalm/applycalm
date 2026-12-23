@@ -73,7 +73,7 @@ const ELSEWHERE =
   /\p{N}|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|السابق|القديم|الاول|الاخير|الاخر|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/u;
 
 const WRONG =
-  /\b(?:went wrong|try again|an error|errors|failed|unsuccessful|(?:not|never|nobody|none)(?: \w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)/;
+  /\b(?:went wrong|try again|an error|errors|error (?:code|has|have|occurred|while|when|with|in your|processing|submitting|sending|uploading|saving|\d+)|failed|unsuccessful|(?:not|never|nobody|none)(?: \w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)/;
 
 // A list of the steps of hiring, or of what the person sent another day, names its steps alone.
 const STAGE =
@@ -95,12 +95,16 @@ const SHORT_NOT =
   /\b(have|has|had|is|was|were|are|do|does|did|could|would|should|must|need)n ?t\b/g;
 const FIRST_ASKS = setOf("have has had did do does is was are were can هل");
 
+// Right after a greeting, these too say when or with what, and are no name.
+const NO_NAME = setOf("مع فور حال حين لدي لو متي كلما ريثما في من");
+
 /** The words that `raw` greets someone with, as an Arabic name has no capital letter to tell it by. */
 function greeted(raw: string): readonly string[] {
   const [head = ""] = raw.split(/[،,]/);
   const words = head === raw ? [] : wordsOf(head);
   const greets = GREETS.has(words[0] ?? "") && words.length <= MOST_GREETED;
-  return greets && !words.some((word) => DEPENDS.has(word) || NOT_AFTER.has(word)) ? words : [];
+  const turns = [DEPENDS, NOT_AFTER, NO_NAME];
+  return greets && !words.some((word) => turns.some((of) => of.has(word))) ? words : [];
 }
 
 /** The sentences of `text`. A line ends one too, as a heading has no full stop. */

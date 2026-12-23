@@ -13,6 +13,10 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     applies: "jelentkezem|jelentkezés|jelentkezés az állásra|megpályázom",
     moves:
       "tovább|következő|következő lépés|következő oldal|folytatás|tovább a következő lépésre|mentés és (?:tovább|folytatás)",
+    goes: "(?:mentés és )?(?:tovább|folytatás)|ugrás",
+    goesLast: "folytatása",
+    to: "a|az|vissza|saját|összes|többi|nyitott|további",
+    ends: "(?:fő|kezdő|nyitó|web|karrier)(?: ?oldal| ?lap)\\p{L}*|honlap\\p{L}*|címlap\\p{L}*|állás(?:ok|okhoz|okra|hirdetés\\p{L}*|ajánlat\\p{L}*|keresés\\p{L}*|lista|listához)|pozíciók\\p{L}*|keresés\\p{L}*|böngészés\\p{L}*|fiók\\p{L}*|jelentkezéseim\\p{L}*|jelentkezések\\p{L}*|pályázataim\\p{L}*",
     not: "nem|ne|nincs|nélkül|soha|senki|semmi|sem",
     got: "\\p{L}*(?:kaptuk|küldtük|küldve|rögzít\\p{L}*|fogadtuk|érkezett|kaptunk)|\\p{L}*(?:küldeni|küldenünk|fogadni|fogadnunk)|teljes|kész|befejezett",
     denies:
@@ -28,6 +32,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
       "(?:υποβολη|αποστολη) (?:τησ )?(?:αιτησησ|βιογραφικου|φορμασ)?|υποβολη|αποστολη|υποβαλετε την αιτηση(?: σασ)?|στειλε την αιτηση",
     applies: "κανε αιτηση|καντε αιτηση|αιτηση τωρα",
     moves: "επομενο|επομενη|επομενο βημα|επομενη σελιδα|συνεχεια|συνεχιστε|αποθηκευση και συνεχεια",
+    goes: "(?:αποθηκευση και )?(?:συνεχεια|συνεχιστε|συνεχισε)|μεταβαση|μεταβειτε",
+    to: "στο|στον|στη|στην|στισ|στα|με|το|τη|την|τον|τισ|τα|προσ|για|του|τησ|των|μου|σασ|μασ|ολεσ|αλλεσ|πισω",
+    ends: "αρχικη(?: σελιδα)?|κεντρικη(?: σελιδα)?|ιστοσελιδα|ιστοτοπο|σελιδα καριερασ|(?:ανοιχτεσ |διαθεσιμεσ )?(?:θεσεισ|αγγελιεσ|προσφορεσ)(?: εργασιασ)?|αναζητηση(?: (?:θεσεων )?εργασιασ)?|περιηγηση|λιστα (?:των )?(?:θεσεων|αγγελιων|αιτησεων)(?: εργασιασ)?|λογαριασμο|αιτησεισ",
     not: "δεν|μην|μη|οχι|ποτε|χωρισ|κανεισ|κανενα|τιποτα",
     got: "υποβληθ\\p{L}*|εσταλη|σταλ\\p{L}*|ληφθ\\p{L}*|λαβ\\p{L}*|καταχωρηθ\\p{L}*|υποβολη|υποβαλουμε|αποστολη|στειλουμε|λαβουμε|παραλαβ\\p{L}*|ολοκληρωθ\\p{L}*|ολοκληρωμενη|πληρησ|ετοιμη",
     denies:
@@ -44,6 +51,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     applies: "başvur|başvuru yap|hemen başvur|şimdi başvur",
     moves:
       "ileri|sonraki|sonraki adim|sonraki sayfa|devam|devam et|kaydet ve devam et|kaydet ve ilerle",
+    goesLast: "devam|devam et|devam edin|geç|geçin|git|gidin|ilerle|ilerleyin",
+    to: "ile|tüm|diğer|açık|benim|yeniden",
+    ends: "ana ?sayfa\\p{L}*|web ?site\\p{L}*|site\\p{L}*|kariyer (?:sayfa|site|portal)\\p{L}*|(?:iş )?(?:ilan|pozisyon)lar\\p{L}*|(?:iş )?ilan listesi\\p{L}*|işler\\p{L}*|(?:iş )?arama\\p{L}*|(?:ilanlara )?(?:göz atmaya|gezinmeye|bakmaya)|hesap|hesab\\p{L}*|başvurular\\p{L}*|geri",
     // Turkish says no inside its verbs, as in "alınmadı" and "gönderilemedi".
     not: "değil|yok|hiç|\\p{L}+(?:madi|medi|mamiş\\p{L}*|memiş\\p{L}*|amadi|emedi|amadik|emedik|madik|medik|miyor|miyor\\p{L}*|mayacak|meyecek)|henüz|olmadan",
     got: "alin\\p{L}*|aldik|al[ma]m?\\p{L}*|gönderil\\p{L}*|iletil\\p{L}*|iletim|ulaş\\p{L}*|tamamlan\\p{L}*|gönder\\p{L}*|ilet\\p{L}*|tamamla\\p{L}*|aldi\\p{L}*",
@@ -60,8 +70,11 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
       "(?:שליחת|שלח|שלחו|הגשת|הגש|הגישו|שליחה) (?:ה)?(?:מועמדות|קורות חיים|טופס)|שליחה|שלח|שלחו|הגשה",
     applies: "הגשת מועמדות עכשיו|להגשת מועמדות",
     moves: "הבא|לשלב הבא|השלב הבא|המשך|המשיכו|להמשך|שמור והמשך|שמירה והמשך|לעמוד הבא",
+    goes: "(?:(?:שמור|שמירה) ו)?המשך|המשיכו|המשיכי|להמשך|להמשיך|מעבר|עבור|עברו|לעבור",
+    to: "אל|עם|את|של|שלי|שלך|שלנו|כל|עוד",
+    ends: "[לבה]?ה?(?:(?:דף|עמוד) (?:הבית|בית|הראשי|הקריירה|המשרות)|אתר(?: ה?(?:חברה|קריירה|דרושים))?|משרות(?: ה?(?:פתוחות|פנויות|נוספות))?|רשימת ה?משרות|חיפוש(?: ה?(?:משרות|עבודה))?|חפש(?: ה?(?:משרות|עבודה))?|גלוש|חשבון|אזור האישי|מועמדויות)",
     not: "לא|אין|אינ\\p{L}*|טרם|בלי|ללא|אף|מעולם",
-    got: "[הו]?ש?התקבל\\p{L}*|נשלח\\p{L}*|הוגש\\p{L}*|נקלט\\p{L}*|קיבלנו|הגיע\\p{L}*|לשלוח|לקבל|להגיש|לקלוט|הושלמ\\p{L}*|הסתיימ\\p{L}*|מוכנה|מלאה",
+    got: "[הו]?ש?התקבל\\p{L}*|נשלח\\p{L}*|הוגש\\p{L}*|נקלט\\p{L}*|קיבלנו|הגיע\\p{L}*|לשלוח|לקבל|להגיש|לקלוט|הושלמ\\p{L}*|הסתיימ\\p{L}*|מוכנה|מלאה|לאשר (?:את )?ה?קבל\\p{L}*",
     denies:
       "שגיאה|שגיאות|נכשל\\p{L}*|השתבש\\p{L}*|תקלה|לא תקי\\p{L}*|נסה שוב|נסו שוב|שוב|חלקי\\p{L}*|להשלמת|השלם|השלימו|כדי להשלים|טיוטה|טיוטת|פג|פגה|נסגרה|סגורה|כבר לא|כבר הגשת|אשר את|אמת את|אשרו|הזן את הקוד|הזינו את הקוד|כמעט סיימ\\p{L}*|שלב \\p{N}+ (?:מתוך )?\\p{N}+|שדה חובה|שדות חובה|לא הצלחנו|לא ניתן|לסיים|לסיום|סיימו|סיים|להשלים|לאשר(?! (?:את )?ה?קבל)|לאמת|אמתו|אמתי|אשרי|אשר|בדקו|לצערנו",
     alone:
@@ -74,6 +87,10 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "(?:ارسال|ثبت|فرستادن) (?:درخواست|رزومه|فرم|نهایی|تقاضا)|ارسال|ارسال درخواست همکاری",
     applies: "درخواست همکاری|درخواست شغل",
     moves: "بعدی|مرحله بعد|مرحله بعدی|صفحه بعد|صفحه بعدی|ادامه|ذخیره و ادامه",
+    goes: "(?:ذخیره و )?ادامه|رفتن|انتقال",
+    goesLast: "بروید|برو",
+    to: "به|با|در|از|من|شما|خود|ما|همه|سایر|دیگر|دادن|مشاهده",
+    ends: "صفحه (?:اصلی|نخست|خانه|فرصت های شغلی)|خانه|سایت|وب ?سایت|(?:(?:لیست|فهرست|جستجوی|جستجو در) )?(?:مشاغل|شغل ها|فرصت های شغلی|آگهی ها|آگهی های (?:شغلی|استخدام)|موقعیت های شغلی)|جستجو|حساب(?: کاربری)?|(?:(?:لیست|فهرست) )?درخواست ?های?",
     not: "نه|هیچ|بدون|هنوز|هرگز|عدم|ن(?:شد\\p{L}*|کرد\\p{L}*|یست\\p{L}*|می)|نمی\\p{L}*",
     got: "ارسال|ثبت|دریافت|فرستاد\\p{L}*|رسید\\p{L}*|کامل|تمام|نهایی",
     denies:
@@ -88,6 +105,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "درخواست (?:جمع کریں|بھیجیں|جمع کرائیں)|جمع کریں|بھیجیں|ارسال کریں",
     applies: "درخواست دیں|ابھی درخواست دیں",
     moves: "اگلا|آگے|اگلا مرحلہ|اگلا صفحہ|جاری رکھیں|محفوظ کریں اور جاری رکھیں",
+    goesLast: "جائیں|جاری رکھیں|بڑھیں",
+    to: "پر|کی|کے|کو|طرف|ساتھ|میں|میرے|میری|اپنے|اپنی|تمام|مزید|دیگر|آگے|واپس|دیکھنا",
+    ends: "ہوم(?: پیج)?|مرکزی صفح\\p{L}*|سرورق|ویب ?سائٹ|(?:ملازمتوں|نوکریوں|ملازمتیں|نوکریاں|آسامیوں|اسامیوں)(?: کی (?:فہرست|تلاش))?|تلاش|اکاؤنٹ|درخواستوں(?: کی فہرست)?|درخواستیں|واپس",
     not: "نہیں|نہ|کبھی|بغیر|ابھی تک|کوئی",
     got: "موصول|جمع|بھیج\\p{L}*|مل|ملی|مکمل|پوری",
     denies:
@@ -102,6 +122,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "आवेदन (?:जमा करें|भेजें|सबमिट करें|जमा करे)|जमा करें|भेजें|सबमिट करें|(?:फ़ॉर्म|फॉर्म) जमा करें",
     applies: "आवेदन करें|अभी आवेदन करें|अप्लाई करें",
     moves: "आगे|आगे बढ़ें|अगला|अगला चरण|अगला पृष्ठ|जारी रखें|सहेजें और (?:आगे बढ़ें|जारी रखें)",
+    goesLast: "जाएं|जाएँ|जायें|बढ़ें|जारी रखें",
+    to: "पर|में|की|के|को|से|साथ|ओर|आगे|मेरे|मेरी|अपने|अपनी|सभी|अन्य|और",
+    ends: "होम(?: ?पेज)?|मुख्य पृष्ठ|मुखपृष्ठ|वेबसाइट|साइट|(?:करियर|कैरियर) (?:पेज|पृष्ठ|साइट)|(?:नौकरियों|नौकरियां|नौकरियाँ|नौकरी|जॉब्स|पदों|रिक्तियों)(?: की (?:सूची|खोज|तलाश))?|(?:(?:नौकरियां|नौकरियाँ|जॉब्स) )?(?:खोजना|देखना|ब्राउज़ करना)|खोज|खाते|खाता|अकाउंट|आवेदनों(?: की सूची)?|वापस|पीछे",
     not: "नहीं|न|ना|मत|कभी|बिना|अभी तक|कोई",
     got: "प्राप्त|मिल\\p{L}*\\p{M}*|मिला|मिली|जमा|भेज\\p{L}*\\p{M}*|भेजा|सबमिट|दर्ज|पूरा|पूरी|पूर्ण",
     denies:
@@ -116,6 +139,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "আবেদন (?:জমা দিন|পাঠান)|জমা দিন|পাঠান|সাবমিট করুন",
     applies: "আবেদন করুন|এখনই আবেদন করুন",
     moves: "পরবর্তী|পরবর্তী ধাপ|পরের ধাপ|পরের পৃষ্ঠা|এগিয়ে যান|চালিয়ে যান|সংরক্ষণ করে এগিয়ে যান",
+    goesLast: "যান|এগিয়ে যান|চালিয়ে যান|অব্যাহত রাখুন",
+    to: "আমার|আপনার|সব|সকল|অন্যান্য|আরও|দিকে|নিয়ে|ফিরে",
+    ends: "(?:হোম ?পেজ|হোম ?পেইজ|হোম|(?:মূল|প্রধান|প্রথম) পাতা|ওয়েবসাইট|সাইট|ক্যারিয়ার (?:পেজ|পাতা)|চাকরি|চাকরির (?:তালিকা|খোঁজ)|চাকরি (?:খোঁজা|দেখা)|অ্যাকাউন্ট|আবেদনের তালিকা|আবেদনসমূহ)[\\p{L}\\p{M}]{0,3}|ফিরে|পিছনে|পেছনে",
     not: "না|নি|নেই|নয়|কখনো|ছাড়া|এখনো|এখনও|\\p{L}[\\p{L}\\p{M}]*নি",
     got: "জমা|গৃহীত|পাঠা[\\p{L}\\p{M}]*|পাওয়া|পাই|পাইনি|পেয়েছি|পৌঁছ[\\p{L}\\p{M}]*|সম্পন্ন|সম্পূর্ণ|শেষ",
     denies:
@@ -132,6 +158,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     applies: "lamar|lamar sekarang|lamar pekerjaan ini|daftar lowongan",
     moves:
       "berikutnya|selanjutnya|langkah berikutnya|langkah selanjutnya|halaman berikutnya|lanjut|lanjutkan|simpan dan lanjutkan",
+    goes: "(?:simpan dan )?(?:lanjutkan|lanjut|teruskan)|pergi|menuju|ke",
+    to: "ke|dengan|di|dari|semua|lainnya|anda|saya|kamu|kami|mencari|cari|melihat|lihat|menjelajahi",
+    ends: "beranda|halaman (?:utama|beranda|karier|karir|depan|lowongan)|situs(?: web)?|website|(?:(?:daftar|pencarian) )?(?:lowongan|pekerjaan)(?: kerja)?|pencarian|akun|(?:daftar|riwayat|semua) lamaran",
     not: "tidak|belum|bukan|tanpa|jangan|tak",
     got: "dikirim\\p{L}*|terkirim|diterima|terima(?! kasih)|menerima|mengirim\\p{L}*|selesai|lengkap|tuntas",
     denies:
@@ -147,6 +176,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "hantar (?:permohonan|permohonan saya|borang)|hantar|serah permohonan",
     applies: "mohon|mohon sekarang|mohon jawatan ini",
     moves: "seterusnya|langkah seterusnya|halaman seterusnya|teruskan|sambung|simpan dan teruskan",
+    goes: "(?:simpan dan )?(?:teruskan|sambung)|pergi|ke",
+    to: "ke|dengan|di|dari|semua|lain|anda|saya|kami|mencari|cari|melihat|lihat|melayari",
+    ends: "(?:laman|halaman) (?:utama|web|kerjaya)|(?:(?:senarai|carian) )?(?:jawatan|pekerjaan|kerja)(?: kosong)?|carian|akaun|(?:senarai|sejarah|semua) permohonan",
     not: "tidak|belum|bukan|tanpa|jangan|tak",
     got: "dihantar|diterima|menerima|dikemukakan|menghantar|hantar|selesai|lengkap|siap",
     denies:
@@ -161,6 +193,9 @@ export const OTHERS: Readonly<Record<Others, ArrivedWords>> = {
     sends: "(?:gửi|nộp) (?:hồ sơ|đơn|đơn ứng tuyển|cv|biểu mẫu)|gửi|nộp|gửi đi",
     applies: "ứng tuyển|ứng tuyển ngay|nộp đơn ngay",
     moves: "tiếp|tiếp theo|bước tiếp theo|trang tiếp theo|tiếp tục|lưu và tiếp tục",
+    goes: "(?:lưu và )?(?:tiếp tục|tiếp)|đi|chuyển|đến|tới",
+    to: "đến|tới|sang|với|vào|về|xem|tìm|tìm kiếm|duyệt|các|của|tôi|bạn|chúng|khác|tất cả",
+    ends: "trang (?:chủ|web|tuyển dụng|nghề nghiệp|việc làm|chính)|website|(?:danh sách )?(?:việc làm|công việc|vị trí|tin tuyển dụng)|tìm kiếm|tìm việc|tài khoản|(?:danh sách|lịch sử) (?:hồ sơ|đơn|ứng tuyển)(?: ứng tuyển)?|việc đã ứng tuyển",
     not: "không|chưa|chẳng|đừng|không có",
     got: "gửi|nộp|nhận|tiếp nhận|hoàn thành|hoàn tất",
     denies:
