@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { WaitingApproval } from "../../../src/shared/approvals.ts";
+import type { Helper } from "../../../src/shared/helpers.ts";
 import type { FeedEvent } from "../../../src/shared/job.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
@@ -24,6 +25,19 @@ const waits = (id: number, number: number): WaitingApproval => ({
   number,
   ask: { kind: "command", command: "pwd", access: [] },
 });
+const HELPER: Helper = {
+  id: 2,
+  run: 1,
+  startedAt: at(14),
+  workedFrom: null,
+  endedAt: null,
+  task: "Check the gaps.",
+  agent: null,
+  asker: "agent",
+  state: "asking",
+  why: null,
+  result: null,
+};
 const shown = (runs: readonly (readonly FeedEvent[])[], approvals: readonly WaitingApproval[]) => {
   const saved = runs.map((events, index) => ({ ...run(events), id: index + 1 }));
   return applicationOf({ ...view(saved), approvals }, WORDS, NOW);
@@ -37,6 +51,20 @@ void test("a request that waits shows what it asks for, and the application wait
   assert.deepEqual(cards(application), [
     { kind: "approval", at: new Date(at(12)), number: 1, asks: "command", waiting: waits(1, 1) },
   ]);
+});
+
+/** What an application with a helper that waits for a yes waits on, beside `approvals`. */
+const besideHelper = (approvals: readonly WaitingApproval[]) => {
+  const saved = view([run([asked(1, 12)])], { helpers: [HELPER] });
+  return applicationOf({ ...saved, approvals }, WORDS, NOW).waiting;
+};
+
+void test("what stops the agent is named before a helper that waits for a yes", () => {
+  const question = { ...waits(1, 1), ask: { kind: "questions", questions: [] } } as const;
+  assert.deepEqual(
+    [besideHelper([waits(1, 1)]), besideHelper([question]), besideHelper([])],
+    ["approval", "question", "helper"],
+  );
 });
 
 void test("an application whose agent asks a question first waits on that question", () => {

@@ -12,11 +12,19 @@ export const FakeAskSchema = Schema.Struct({
   starts: Schema.optionalKey(Schema.Unknown),
   /** Made while the one before still waits, as Codex can ask for two things at once. */
   atOnce: Schema.optionalKey(Schema.Literal(true)),
+  /** Made once the turn's calls are answered, in place of before them. */
+  afterCalls: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FakeAsk = typeof FakeAskSchema.Type;
 
 /** What was answered, under the request's method. */
 type Hears = (reply: { readonly tool: string; readonly reply: McpReply }) => Promise<void>;
+
+/** The requests of `asks` a turn makes before its calls, and those it makes after them. */
+export const byTime = (asks: readonly FakeAsk[] = []) => ({
+  first: asks.filter(({ afterCalls }) => afterCalls === undefined),
+  last: asks.filter(({ afterCalls }) => afterCalls === true),
+});
 
 /**
  * Makes `asks` in order until `signal` aborts, each once those before are answered, or `atOnce`

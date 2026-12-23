@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { answerApproval, askApproval } from "@applycalm/core/approvals";
 import { agreeTo } from "@applycalm/core/helper-asks";
 import { startHelperRun } from "@applycalm/core/helpers";
 import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
@@ -133,6 +134,29 @@ void test("a helper that waits for a yes is told of once, and the yes closes it"
     await at.workspace(agreeTo(application, id));
     await at.kept.changed(application);
     assert.deepEqual([at.state.closed, at.state.told.length], [[application], 1]);
+  }));
+
+void test("a request's banner goes with its answer, though a helper told of before still waits", () =>
+  desk("both", async (at) => {
+    const application = await at.workspace(job("one"));
+    const run = await at.workspace(startRun(application, "codex"));
+    const asks = { harness: "claude", task: "Check the gaps.", asks: "claude" };
+    const { id } = await at.workspace(startHelperRun(run, asks));
+    await at.kept.changed(application);
+    const number = await at.workspace(askApproval(run, { asks: "command" }));
+    await at.kept.changed(application);
+    assert.deepEqual(
+      at.state.told.map(({ kind }) => kind),
+      ["helper", "approval"],
+    );
+    at.state.closed.length = 0;
+    await at.workspace(answerApproval(run, number, "allowed"));
+    await at.kept.changed(application);
+    assert.deepEqual([at.state.closed, at.state.told.length], [[application], 2]);
+    await at.workspace(agreeTo(application, id));
+    await at.kept.changed(application);
+    assert.equal(at.state.told.length, 2);
+    assert.deepEqual(at.state.failures, []);
   }));
 
 void test("what waited as the app started is not told of, and what fails later is", () =>
