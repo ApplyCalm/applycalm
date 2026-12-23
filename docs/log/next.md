@@ -464,3 +464,4 @@ The numbers from 443 to 459 are left for other branches.
 452. Say so when a workspace's file is damaged where no start reads it. The app opens then and fails at the page that reads the damaged part. A full check at each start costs time that grows with the workspace.
 453. Ask before a reload of a crashed page whose address holds the fields of a form. The reload asks the site for that address again, as any browser does, so a site that takes a form in its address hears it twice.
 454. Tell a workspace whose record of its migrations is empty from one of a newer version. Its tables are whole, and the box of the failed start says that a newer version wrote it.
+455. Keep the opener's five seconds of Send it when only its popup crashes. The two share the press that says where the page may go on sending, and `letGoEnds` in `agent-press.ts` clears it for both. The opener's next request then waits for the person, so nothing leaves too early.
