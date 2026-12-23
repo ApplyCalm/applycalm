@@ -30,13 +30,14 @@ export function isUnread(visits: Visits, { id, changed, status }: Row): boolean 
   return seen === UNREAD || (waits && changed.getTime() > Date.parse(seen));
 }
 
-/** `visits` once the person sees `row`. */
-export const seenNow = (visits: Visits, { id, changed }: Pick<Row, "id" | "changed">): Visits => ({
-  ...visits,
-  [id]: changed.toISOString(),
-});
+const withVisit = (visits: Visits, id: string, seen: string): Visits =>
+  Object.fromEntries(new Map(Object.entries(visits)).set(id, seen));
 
-export const withUnread = (visits: Visits, id: string): Visits => ({ ...visits, [id]: UNREAD });
+/** `visits` once the person sees `row`. */
+export const seenNow = (visits: Visits, { id, changed }: Pick<Row, "id" | "changed">): Visits =>
+  withVisit(visits, id, changed.toISOString());
+
+export const withUnread = (visits: Visits, id: string): Visits => withVisit(visits, id, UNREAD);
 
 const listeners = new Set<() => void>();
 const watch = (heard: () => void) => {
