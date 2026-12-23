@@ -119,7 +119,8 @@ export async function phoneJob(
   const { application, runs, turnId } = view;
   const cards = await workspace(cardsOf(Number(application.id)));
   const events = runs.flatMap((run) => run.events);
-  const busy = view.working || view.goingOn;
+  const inLine = view.waitsInLine === true;
+  const busy = view.working || view.goingOn || inLine;
   return {
     application: application.id,
     company: application.company,
@@ -127,6 +128,7 @@ export async function phoneJob(
     waits: cards.waits,
     ...cards.answered,
     busy,
+    ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,
     retry: await phoneRetry(workspace, view, tab),
     questions: cards.questions.map(

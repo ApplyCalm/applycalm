@@ -33,10 +33,10 @@ function personOn(phone: ScriptedPhone) {
       if (heard.type === "answer" && heard.id === id) return heard;
     }
   };
-  /** Reads the application once it waits on the person for `kind`. */
-  const waitsFor = async (kind: NeedsYou["waiting"][number]["kind"]) => {
+  /** Reads the application once it waits on the person for `kind`: the first, or the one named. */
+  const waitsFor = async (kind: NeedsYou["waiting"][number]["kind"], named?: string) => {
     for (;;) {
-      const [first] = needs;
+      const first = needs.find(({ application }) => named === undefined || application === named);
       if (first?.kind === kind) return first.application;
       assert.notEqual((await hear()).type, "closed");
     }
@@ -72,8 +72,12 @@ export async function withPhone(
 }
 
 /** Confirms the site the agent asks about, and gives the application's id. */
-export async function confirmsSite({ call, waitsFor, job }: Person, form: string): Promise<string> {
-  const application = await waitsFor("site");
+export async function confirmsSite(
+  { call, waitsFor, job }: Person,
+  form: string,
+  named?: string,
+): Promise<string> {
+  const application = await waitsFor("site", named);
   const { site, company, waits } = await job(application);
   const { host, hostname } = new URL(form);
   assert.ok(site !== null);

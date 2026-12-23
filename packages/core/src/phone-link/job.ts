@@ -123,11 +123,14 @@ export const PhoneJob = Schema.Struct({
   waits: Schema.NullOr(NeedKind),
   /** No call of a phone answers what waits, as the "Needs you" list says. */
   onComputer: Schema.optionalKey(Schema.Literal(true)),
-  /** Whether the agent works on it now, or is about to. */
+  /** Whether the agent works on it now, is about to, or has it in the line. */
   busy: Schema.Boolean,
+  /** Whether it waits in the line for the application the agent works on. */
+  inLine: Schema.optionalKey(Schema.Literal(true)),
   /**
    * The turn at work, which Stop names, so a late press stops no later turn. While one only waits
-   * to start it is null and `busy` is true: the phone has no Stop yet.
+   * to start it is null and `busy` is true: the phone has no Stop yet. With `inLine` a Stop that
+   * says `inLine` too takes the application out of the line.
    */
   turn: Schema.NullOr(Schema.Int),
   /** What Try again repeats, or null while nothing is due. */
