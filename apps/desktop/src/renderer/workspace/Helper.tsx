@@ -1,14 +1,22 @@
 // A helper the agent asked, in the feed where it started, as T3 Code's row of a subagent: its task,
 // how it stands and for how long, and its answer on one line, which opens to the whole of both.
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Check, ChevronRight, CircleAlert, CircleStop, LoaderCircle, Square } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  CircleAlert,
+  CircleQuestionMark,
+  CircleStop,
+  LoaderCircle,
+  Square,
+} from "lucide-react";
 import { useContext, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContentText, CutText, Dot, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem, HelperRow } from "../preview/model.ts";
 import { KeepPlace } from "./feed-follow.ts";
-import { standingOf, taskOf } from "./helper-words.ts";
+import { answerOf, standingOf, taskOf } from "./helper-words.ts";
 import { useRunActions } from "./run-actions.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
 import { When } from "./When.tsx";
@@ -37,10 +45,9 @@ function StateIcon({ state }: Pick<HelperRow, "state">) {
       <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
     );
   if (state === "finished") return <Icon icon={Check} className="text-ink-muted" />;
-  return state === "failed" ? (
-    <Icon icon={CircleAlert} className="text-danger" />
-  ) : (
-    <Icon icon={CircleStop} className="text-ink-muted" />
+  if (state === "failed") return <Icon icon={CircleAlert} className="text-danger" />;
+  return (
+    <Icon icon={state === "unknown" ? CircleQuestionMark : CircleStop} className="text-ink-muted" />
   );
 }
 
@@ -98,6 +105,7 @@ interface HeadProps {
 function Head({ helper, open, task, result }: HeadProps) {
   const { t } = useTranslation();
   const asked = taskOf(t, helper);
+  const answer = answerOf(t, helper);
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -109,8 +117,8 @@ function Head({ helper, open, task, result }: HeadProps) {
           <CutText ref={task.line} text={asked} className="font-medium" />
         )}
         <HelperStanding helper={helper} />
-        {open || helper.result === undefined ? null : (
-          <CutText ref={result.line} text={helper.result} className="text-ink-muted" />
+        {open || answer === undefined ? null : (
+          <CutText ref={result.line} text={answer} className="text-ink-muted" />
         )}
       </span>
       {/* The chevron's room stays, so its coming never cuts a line that fits without it. */}
@@ -133,7 +141,8 @@ function HelperText({ helper }: { readonly helper: HelperRow }) {
   const keepPlace = useContext(KeepPlace);
   const [open, setOpen] = useState(false);
   const task = useCut(open, taskOf(t, helper));
-  const result = useCut(open, helper.result);
+  const answer = answerOf(t, helper);
+  const result = useCut(open, answer);
   const head = <Head helper={helper} open={open} task={task} result={result} />;
   const row = "flex w-full min-w-0 gap-2 text-start";
   return (
@@ -152,10 +161,10 @@ function HelperText({ helper }: { readonly helper: HelperRow }) {
       ) : (
         <div className={row}>{head}</div>
       )}
-      {helper.result === undefined ? null : (
+      {answer === undefined ? null : (
         <Collapsible.Panel>
           <ContentText className="pt-1 pe-6 wrap-anywhere whitespace-pre-wrap">
-            {helper.result}
+            {answer}
           </ContentText>
         </Collapsible.Panel>
       )}

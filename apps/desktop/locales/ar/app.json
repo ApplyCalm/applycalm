@@ -877,6 +877,9 @@
       "stoppedByYou": "أوقفتَه بعد {{duration}}",
       "stoppedWithRun": "توقف مع الوكيل بعد {{duration}}",
       "stoppedWithApp": "توقف عند إغلاق ApplyCalm",
+      "unknown": "لم يُحفظ كيف انتهى",
+      "outOfTime": "نفد الوقت المتاح له",
+      "noAnswer": "انتهى دون إجابة",
       "stop": "إيقاف هذا الوكيل المساعد"
     },
     "did": {

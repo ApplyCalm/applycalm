@@ -129,6 +129,7 @@ void test("a record names each agent with its helpers, and nobody where none ask
     startedAt: "2026-12-02T09:00:00.000Z",
     endedAt: "2026-12-02T09:01:10.000Z",
     state: "finished",
+    why: null,
     result: null,
   } as const;
   const { workers } = keptOf(

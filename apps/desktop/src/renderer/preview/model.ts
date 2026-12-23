@@ -106,8 +106,10 @@ export interface HelperRow {
   /** Left out for a helper from before the app kept what it was asked. */
   readonly task?: string;
   readonly state: Helper["state"];
-  /** Null for one the app closed on, or while the page can't read what the app keeps. */
+  /** Null for one whose end is not known, or while the page can't read what the app keeps. */
   readonly seconds: number | null;
+  /** Why a failed one failed, where the app kept it. */
+  readonly why?: NonNullable<Helper["why"]>;
   readonly result?: string;
 }
 

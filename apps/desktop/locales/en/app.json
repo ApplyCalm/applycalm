@@ -877,6 +877,9 @@
       "stoppedByYou": "You stopped it after {{duration}}",
       "stoppedWithRun": "Stopped with the agent after {{duration}}",
       "stoppedWithApp": "Stopped when ApplyCalm closed",
+      "unknown": "How it ended was not kept",
+      "outOfTime": "It ran out of time",
+      "noAnswer": "It ended without an answer",
       "stop": "Stop this helper"
     },
     "did": {
