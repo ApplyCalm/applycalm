@@ -226,3 +226,24 @@ export async function offeredIn(
     await Promise.all([shown.dispose(), boxes.dispose()]);
   }
 }
+
+/**
+ * The options of a second list that a press opened in place of the first. Of a first list too long
+ * to read whole, nobody can tell which options are new, so it answers none.
+ */
+export async function openedSince(
+  element: ElementHandle,
+  before: JSHandle<Before>,
+  state: Parameters<typeof offeredIn>[2],
+  held: readonly Offered[],
+): Promise<Offered> {
+  if (held.some((one) => one.more)) return NOTHING_OFFERED;
+  const { options, more } = await offeredIn(element, before, state);
+  return { options: options.filter((one) => !held.some((was) => was.options.includes(one))), more };
+}
+
+/** What the words typed found, then what the list held before them, which they may have hidden. */
+export const bothOffered = (found: Offered, held: Offered): Offered => {
+  const all = [...new Set([...found.options, ...held.options])];
+  return { options: all.slice(0, 50), more: found.more || held.more || all.length > 50 };
+};

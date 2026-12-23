@@ -72,6 +72,9 @@ async function typed(scope: FillScope, question: AnyQuestion): Promise<Done> {
   return done;
 }
 
+// The first pick is a guess, the next one of the list, and the last one of a list behind that.
+const MOST_PICKS = 3;
+
 /** Chooses in a list. One the read shows closed says what it offers once an option is refused. */
 async function chosen(scope: FillScope, question: AnyQuestion): Promise<Done> {
   const { label, options, controls } = question;
@@ -79,13 +82,17 @@ async function chosen(scope: FillScope, question: AnyQuestion): Promise<Done> {
   // A phone's field can be a list of countries that takes the number as text.
   if (seen.role !== "button" && /^\d+$/.test(writtenFor(label)) && options.length === 0)
     return typed(scope, question);
-  const first = takenOf(options) ?? writtenFor(label);
-  const select = (option: string) => actOf(scope, { kind: "select", ref, option });
-  const answer = await select(first);
-  const other = "options" in answer ? takenOf(answer.options) : undefined;
-  return other === undefined
-    ? { asked: first, answer }
-    : { asked: other, answer: await select(other) };
+  const select = async (option: string) => ({
+    asked: option,
+    answer: await actOf(scope, { kind: "select", ref, option }),
+  });
+  let done = await select(takenOf(options) ?? writtenFor(label));
+  for (let picks = 1; picks < MOST_PICKS && "options" in done.answer; picks += 1) {
+    const other = takenOf(done.answer.options);
+    if (other === undefined) return done;
+    done = await select(other);
+  }
+  return done;
 }
 
 async function slid(scope: FillScope, ref: string): Promise<Done> {

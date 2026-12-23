@@ -49,6 +49,11 @@
           <div id="city-list" role="listbox" hidden></div>
         </div>
         <div class="field">
+          <label for="heard">How did you hear about us?</label>
+          <input id="heard" role="combobox" aria-expanded="false" aria-controls="heard-list" />
+          <div id="heard-list" role="listbox" hidden></div>
+        </div>
+        <div class="field">
           <span id="languages-name">Languages</span>
           <div
             id="languages"
@@ -224,6 +229,37 @@
       const CITIES = ["Harbour, Testland", "Hill, Testland"];
       listOf("city", CITIES, { shows: (words) => words, lit: true });
 
+      // A list with a second one behind its first option, which opens in its place.
+      const HEARD = { "Job site": ["Harbour Jobs", "Orchard Jobs"], "A friend": [] };
+      const heard = byId("heard");
+      const heardList = byId("heard-list");
+      const showHeard = (options) => {
+        heardList.replaceChildren(
+          ...options.map((words) => {
+            const option = made("div", words, { role: "option" });
+            option.addEventListener("click", () => {
+              const within = HEARD[words] ?? [];
+              if (within.length > 0) return showHeard(within);
+              heard.value = words;
+              heardList.hidden = true;
+            });
+            return option;
+          }),
+        );
+        heardList.hidden = false;
+      };
+      const searchHeard = () => {
+        const typed = heard.value.trim().toLowerCase();
+        const every = Object.entries(HEARD).flatMap(([one, within]) => [one, ...within]);
+        const all = typed === "" ? Object.keys(HEARD) : every;
+        showHeard(all.filter((one) => one.toLowerCase().includes(typed)));
+      };
+      heard.addEventListener("input", searchHeard);
+      heard.addEventListener("keydown", ({ key }) => {
+        if (key === "ArrowDown") searchHeard();
+        if (key === "Escape") heardList.hidden = true;
+      });
+
       // A list with several picks, which a press on a picked option takes out.
       const languages = byId("languages");
       const languageList = byId("languages-list");
@@ -329,6 +365,7 @@
         code: byId("code").value,
         tool: byId("tool").value,
         city: byId("city").value,
+        heard: heard.value,
         open: [...document.querySelectorAll("[role=listbox], #days-list, #after-list")]
           .filter((list) => !list.hidden)
           .map((list) => list.id),

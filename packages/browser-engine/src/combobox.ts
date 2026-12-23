@@ -35,10 +35,12 @@ import {
   readLinkedIds,
 } from "./combobox-page.ts";
 import {
+  bothOffered,
   focusHeld,
   NOTHING_OFFERED,
   type Offered,
   offeredIn,
+  openedSince,
   type ProbeResult,
   probeOption,
   resolveCandidateBoxes,
@@ -114,12 +116,6 @@ interface Revealed {
   /** What the open list held before the words typed filtered it. */
   readonly offered: Offered;
 }
-
-/** What the words typed found, then what the list held before them, which they may have hidden. */
-const bothOffered = (found: Offered, held: Offered): Offered => {
-  const all = [...new Set([...found.options, ...held.options])];
-  return { options: all.slice(0, 50), more: found.more || held.more || all.length > 50 };
-};
 
 // How long a list that just opened may take to draw its options.
 const DRAWN_MS = 600;
@@ -308,11 +304,11 @@ async function clickOption(
       const restored = await cleanupCombobox(element, state);
       return { refused: restored ? refused : "field_changed" };
     }
-    const { options } = await offeredIn(element, state.before, state);
+    const listed = await offeredIn(element, state.before, state);
     const words = await state.before.evaluate(({ lists }, one) => lists.says(one), target);
     const asked = { before: state.before, boxes, target, words };
     const was = await answerNow(element, asked);
-    const offered = [...options, ...state.offered.options];
+    const offered = [...listed.options, ...state.offered.options];
     if (holdsPick(words, was, heldSince(state, was))) return await skipPick(element, state, words);
     state.stillAtWork();
     const press = () => target.evaluate(dispatchClick, { picked, boxes });
@@ -321,9 +317,13 @@ async function clickOption(
     // Before a key that closes the list, as the tab is the person's once the page sent something.
     await stepHeard(state.page, state);
     if (kept) return await endPick(element, state, { asked, was, now, offered });
-    return tookOut(was, now) && !personsNow(state)
-      ? "taken_out"
-      : await takeBack(element, state, now);
+    if (personsNow(state)) return { refused: "answer_not_kept" };
+    if (tookOut(was, now)) return "taken_out";
+    const inner = await openedSince(element, state.before, state, [listed, state.offered]);
+    const back = await takeBack(element, state, now);
+    return inner.options.length > 0 && "refused" in back && back.refused === "answer_not_kept"
+      ? { refused: "no_such_option", ...inner }
+      : back;
   } finally {
     await boxes.dispose();
   }
