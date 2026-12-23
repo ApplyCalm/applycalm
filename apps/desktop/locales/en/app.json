@@ -500,6 +500,7 @@
       "inBrowser": "With the keyboard in the browser.",
       "send": "Send a message",
       "queue": "Queue a message while the agent works",
+      "sendAndNext": "Send, then open the next application that needs you",
       "queueByLines": "{{one}} for one line, and {{other}} for two or more.",
       "line": "Start a new line",
       "paste": "Paste long text without making it a file",

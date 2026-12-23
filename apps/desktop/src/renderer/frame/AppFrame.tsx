@@ -47,6 +47,7 @@ import { useFrameData } from "./frame-data.ts";
 import { PaneDragContext } from "./pane-drag.ts";
 import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
+import { nextWaiting, NextWaitingContext } from "./next-waiting.ts";
 import { useSidebarSearchWords } from "./sidebar-search.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
 import { useUndo } from "./use-undo.ts";
@@ -248,12 +249,13 @@ function useWorkingList(
   const jobs = useJobActions();
   const searches = useSearchActions(settings);
   const rows = useRows(active);
+  const folders = useSearchFolders(rows);
   const workingOn = {
     title: t("frame.workingOn"),
     count: count(rows.length, locale),
     empty: t("frame.nothingInProgress"),
     rows,
-    folders: useSearchFolders(rows),
+    folders,
     newFolder: useNewSearch(() => searches.ask({ kind: "create" })),
     menu: commands.onRow,
     openId,
@@ -265,7 +267,11 @@ function useWorkingList(
       {searches.notice}
     </>
   );
-  return { workingOn, commands, jobs, searches, notices, dialog: jobs.dialog ?? searches.dialog };
+  const dialog = jobs.dialog ?? searches.dialog;
+  // An application that waits in a folded folder waits all the same.
+  const unfolded = folders?.map((folder) => ({ ...folder, open: true }));
+  const waiting = nextWaiting(shownOrder(rows, unfolded, openId), openId);
+  return { workingOn, waiting, commands, jobs, searches, notices, dialog };
 }
 
 function FrameNotices({ saves }: { readonly saves: ReactNode }) {
@@ -297,7 +303,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
-  const { workingOn, commands, jobs, searches, notices, dialog } = useWorkingList(
+  const { workingOn, waiting, commands, jobs, searches, notices, dialog } = useWorkingList(
     openId,
     active,
     state.settings,
@@ -340,7 +346,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
           notice={covered ? undefined : <FrameNotices saves={notices} />}
         >
           <CoveredContext value={covered || commands.menu !== undefined || !!dialog}>
-            {children}
+            <NextWaitingContext value={waiting}>{children}</NextWaitingContext>
           </CoveredContext>
           {dialog}
           {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}

@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
 - 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
 - 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
+- 2026-12-23 Send a message with Cmd or Ctrl+Enter while no agent works, and open the next application that waits on the person.
 - 2026-12-23 Copy a message from the feed, and an application's ID from its menu.
 - 2026-12-23 Rename an application in the sidebar, from its menu or with F2, and leave the job's employer and role as they are.
 - 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
@@ -56,4 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
-- 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.

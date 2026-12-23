@@ -169,11 +169,14 @@ interface Field {
   readonly text: string;
   /** The agent works, so a press can ask for the other way. */
   readonly working: boolean;
+  /** With no agent at work, the same press sends and goes to the next application. */
+  readonly goesOn?: boolean;
 }
 
 /** What a key press in the message box does, and whether it asks for the other way. */
-export function enterInField(press: KeyPress, { sendKey, text, working }: Field, mac: boolean) {
-  const other = working && enterAsksOther(press, needsMod(sendKey, text), mac);
+export function enterInField(press: KeyPress, field: Field, mac: boolean) {
+  const { sendKey, text, working, goesOn = false } = field;
+  const other = (working || goesOn) && enterAsksOther(press, needsMod(sendKey, text), mac);
   // The Shift that asks for the other way writes no line.
   const plain = other ? { ...press, shiftKey: false } : press;
   return { does: enterDoes(plain, sendKey, text, mac), other };

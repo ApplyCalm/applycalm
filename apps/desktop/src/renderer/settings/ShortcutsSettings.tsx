@@ -80,7 +80,8 @@ function useLabels() {
     },
     modEnter: { keys: withMod },
   };
-  // The key that queues takes Shift too where the one without it sends.
+  // The key that queues, or sends and goes on with no agent at work, takes Shift too where the one
+  // without it sends.
   const queue: BySendKey = {
     enter: { keys: withMod },
     modEnterForLines: {
@@ -159,6 +160,7 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         />
         <Keys action={t("settings.shortcuts.send")} {...send[sendKey]} />
         <Keys action={t("settings.shortcuts.queue")} {...queue[sendKey]} />
+        <Keys action={t("settings.shortcuts.sendAndNext")} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
         <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />
       </SettingsSection>

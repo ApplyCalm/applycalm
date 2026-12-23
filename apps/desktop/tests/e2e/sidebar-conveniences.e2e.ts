@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { keepMessage, takeMessages } from "@applycalm/core/messages";
+import { askQuestion } from "@applycalm/core/questions";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
@@ -275,5 +276,70 @@ for (const [language, appearance] of [
       await close();
     }
   });
+
+const WORDS = { en: "I can start in March.", ar: "أستطيع البدء في مارس." } as const;
+
+/** The agent asked something about each of `applications`, and its turn ended. */
+const ask = (folder: string, applications: readonly number[]) =>
+  Effect.runPromise(
+    Effect.provide(
+      Effect.forEach(applications, (application) =>
+        Effect.gen(function* () {
+          const run = yield* startRun(application, "codex");
+          yield* askQuestion(run, { question: "When could you start?" });
+          yield* endRun(run, "ended");
+        }),
+      ),
+      storageLayer(join(folder, "workspace")),
+    ),
+  );
+
+/** The messages the page's app keeps for `application`. */
+const messagesIn = (page: Page, application: number) =>
+  page.evaluate(
+    async (id) => (await window.applycalm.getJob(id)).messages.map(({ text }) => text),
+    String(application),
+  );
+
+for (const [language, appearance] of [
+  ["en", "dark"],
+  ["ar", "light"],
+] as const)
+  void test(
+    `Cmd or Ctrl+Enter sends and opens the next one that waits in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`sidebar-conveniences-next-${language}`);
+      const [librarian, editor, planner] = await seed(folder);
+      assert.ok(librarian !== undefined && editor !== undefined && planner !== undefined);
+      await ask(folder, [librarian, planner]);
+      const say = messagesOf(language);
+      const { page, close } = await startApp(folder, { language, appearance });
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await open(page, "Garden Planner");
+        const box = page.getByRole("textbox", { name: say("composer.label") });
+        await box.fill(WORDS[language]);
+        await box.press(`${MOD}+Enter`);
+        // Map Editor waits on nothing, so it is passed over.
+        await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
+        assert.deepEqual(await messagesIn(page, planner), [WORDS[language]]);
+        assert.deepEqual(await messagesIn(page, librarian), []);
+        assert.equal(await box.inputValue(), "");
+        // The page has drawn itself at its new size before the picture.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        await page.screenshot({ path: join(shots, `next-${language}-${appearance}.png`) });
+        // Enter alone sends and stays.
+        await box.fill(WORDS[language]);
+        await box.press("Enter");
+        await shown(page.locator("[data-from=person]").getByText(WORDS[language]));
+        await shown(row(page, "Seed Librarian").and(page.locator('[aria-current="page"]')));
+      } finally {
+        await close();
+      }
+    },
+  );
 
 void test("the app never came to the front while the tests ran", neverInFront);

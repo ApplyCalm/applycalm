@@ -33,16 +33,21 @@ interface Box {
  * back, its words after anything written since and its pictures first (`restoreComposerDraft`).
  * `sending` stays true across switches until the answer comes. The draft's `unsent`
  * is true from a message the main process did not keep until the next send, whatever is attached
- * between.
+ * between. `kept` runs once the message is kept, and never for one that came back.
  */
 export function useComposerSend({ key, send, draft, change }: Box) {
-  const settle = async (answer: Promise<Refusal | undefined>, back: (why?: Refused) => void) => {
+  const settle = async (
+    answer: Promise<Refusal | undefined>,
+    back: (why?: Refused) => void,
+    kept?: () => void,
+  ) => {
     try {
       const refusal = await answer;
-      if (refusal?.reason === "agentChanged") {
+      if (refusal === undefined) kept?.();
+      else if (refusal.reason === "agentChanged") {
         change((now) => ({ ...now, unsent: "agentChanged" }));
         back();
-      } else if (refusal !== undefined) back(refusal);
+      } else back(refusal);
     } catch (error) {
       // The draft comes back with a line that says it was not sent, and the failure rises to the
       // page's console, as every failed call of the page does (PROGRESS, Next 156).
@@ -53,7 +58,7 @@ export function useComposerSend({ key, send, draft, change }: Box) {
       setSending(key, false);
     }
   };
-  const submit = (text: string, steer = false): void => {
+  const submit = (text: string, steer = false, kept?: () => void): void => {
     // The file can disappear before the button has redrawn.
     if (send === undefined || boxes.get(key).sending || draft.blocked()) return;
     const pictures = draft.take();
@@ -61,10 +66,11 @@ export function useComposerSend({ key, send, draft, change }: Box) {
     const answer = send(text, pictures, steer);
     if (answer === undefined) return;
     setSending(key, true);
-    void settle(answer, (why) => {
+    const back = (why?: Refused) => {
       change((now) => ({ ...now, text: restoredText(now.text, text) }));
       draft.putBack(pictures, why);
-    });
+    };
+    void settle(answer, back, kept);
   };
   return submit;
 }

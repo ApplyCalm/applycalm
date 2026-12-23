@@ -125,8 +125,12 @@ for (const language of ["en", "ar"] as const)
           await page.screenshot({ path: join(shots, `${at}-choice.png`) });
           await now.click();
           await marked(page, words.now, say("feed.steering"));
-          // Nothing changes a message that is on its way.
-          assert.equal(await entry(page, words.now).getByRole("button").count(), 0);
+          // Nothing changes a message that is on its way, and the one button left copies its words.
+          const left = entry(page, words.now).getByRole("button");
+          assert.equal(await left.count(), 1);
+          await shown(left.and(page.getByRole("button", { name: say("feed.copyMessage") })), {
+            state: "attached",
+          });
           await page.screenshot({ path: join(shots, `${at}-waiting.png`) });
           read();
           await marked(page, words.now, say("feed.steered"));
