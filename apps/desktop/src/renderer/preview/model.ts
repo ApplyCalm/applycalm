@@ -145,7 +145,14 @@ export type FeedItem =
         readonly size: number;
       }[];
       /** No turn has read it, and the person may change it or take it back, named so. */
-      readonly queued?: { readonly message: number; readonly sentAt: string };
+      readonly queued?: {
+        readonly message: number;
+        readonly sentAt: string;
+        /** It is on its way into the turn at work, so it is the agent's to read. */
+        readonly steering?: true;
+      };
+      /** The run at work read it, as the person sent it into that run. */
+      readonly steered?: true;
     }
   | {
       readonly kind: "site";

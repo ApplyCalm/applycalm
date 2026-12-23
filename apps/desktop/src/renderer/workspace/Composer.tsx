@@ -12,6 +12,7 @@ import type { Preview } from "./attachment-preview.ts";
 import { DraftFiles } from "./DraftFiles.tsx";
 import { isLockedFile } from "./locked-pdf.ts";
 import {
+  asksOther,
   COMPOSER_FIELD,
   enterDoes,
   type OffWith,
@@ -54,6 +55,8 @@ interface ComposerProps {
   readonly onStop?: () => Promise<void>;
   /** The box holds a queued message to change, in place of a new one (QueuedComposer.tsx). */
   readonly editing?: boolean;
+  /** The turn at work takes words, so a message with no files goes into it (job-steer.ts). */
+  readonly takesWords?: boolean;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
@@ -128,12 +131,22 @@ function sendingOf(props: ComposerProps, { text, busy, draft }: Held) {
   };
 }
 
-/** What a key does in the field. A paste's shortcut hears it, and Enter goes by the person's setting. */
-function useFieldKeys(pasteKey: ReturnType<typeof useDraftFiles>["onKeyDown"]) {
+/**
+ * Which way the message goes: into the turn at work with `steers`, unless the press asks to queue it.
+ * A paste's shortcut hears each key first.
+ */
+function useWay(steers: boolean, pasteKey: ReturnType<typeof useDraftFiles>["onKeyDown"]) {
   const { sendKey } = use(ChoicesContext);
-  return (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    pasteKey?.(event);
-    sendOnEnter(event, sendKey);
+  // Each press on the button or a key says which way it asks for, before the form submits.
+  const other = useRef(false);
+  return {
+    steersNow: () => steers && !other.current,
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      pasteKey?.(event);
+      other.current = asksOther(event, onMac());
+      sendOnEnter(event, sendKey);
+    },
+    button: { steers, onOther: (asked: boolean) => (other.current = asked) },
   };
 }
 
@@ -143,13 +156,13 @@ export function Composer(props: ComposerProps) {
   const key = useDraftKey();
   const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
   const files = useDraftFiles(props, key);
-  const onKeyDown = useFieldKeys(files.onKeyDown);
   const field = useRef<HTMLTextAreaElement>(null);
   const { draft, pictures, rows, attached, takes, over } = files;
   // A message with files needs words, and the empty field says so.
   const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : props.placeholder;
   const submit = useComposerSend({ key, send: onSend, draft, change });
-  const { ready, ...shows } = sendingOf(props, { text, busy, draft });
+  const way = useWay(props.takesWords === true && !attached, files.onKeyDown);
+  const { ready, ...shows } = { ...sendingOf(props, { text, busy, draft }), ...way.button };
   const warning = unsent !== false || files.warning;
   const height = fieldHeight(rows, pictures.length, warning);
   return (
@@ -163,7 +176,7 @@ export function Composer(props: ComposerProps) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) submit(text.trim());
+          if (ready) submit(text.trim(), way.steersNow());
         }}
         data-draft={key}
         data-over={over ? "" : undefined}
@@ -181,7 +194,7 @@ export function Composer(props: ComposerProps) {
           value={text}
           readOnly={editing && busy}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
-          onKeyDown={onKeyDown}
+          onKeyDown={way.onKeyDown}
           onPaste={files.onPaste}
           className={`${FIELD} ${height}`}
         />

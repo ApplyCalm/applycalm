@@ -54,6 +54,26 @@ void test("a message stands before the run that read it, though it was sent duri
   ]);
 });
 
+void test("a queued message on its way into the run at work says so, and the others do not", () => {
+  const messages = [wrote("One.", 5, { queued: 3 }), wrote("Two.", 6, { queued: 4 })];
+  const job = { ...view([run([], "working")]), messages, steering: [4] };
+  const queued = applicationOf(job, WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "person" && item.queued ? [item.queued.steering] : [],
+  );
+  assert.deepEqual(queued, [undefined, true]);
+});
+
+void test("a message the run at work read stands where the run read it, with its mark, and joins none", () => {
+  const messages = [
+    wrote("One.", 5, { run: 1, steeredAt: at(9) }),
+    wrote("Two.", 6, { run: 1, steeredAt: at(9) }),
+  ];
+  const feed = feedOf([run([], "working")], messages);
+  const steered = feed.flatMap((item) => (item.kind === "person" ? [item.steered] : []));
+  assert.deepEqual(steered.slice(-2), [true, true]);
+  assert.equal(joinsOf(feed).size, 0);
+});
+
 void test("a queued message joins no message around it", () => {
   const messages = [wrote("One.", 5, { queued: 3 }), wrote("Two.", 6, { queued: 4 })];
   const feed = feedOf([run([], "working")], messages);

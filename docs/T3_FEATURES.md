@@ -80,7 +80,7 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 | Message the agent in a thread | Same | **P1** |
 | Composer: a card whose field grows with its lines, Enter to send and Shift with Enter for a new line, a round send button that becomes Stop, and the model picker in its foot | Same, with the agent picker in the foot. Asked for by the owner on 2026-12-08 | **P1** |
 | The person's message as a bubble at the end side, with its pictures over it | Same. Its smaller parts, such as the cut of a long message, each have a row in `docs/t3/timeline.md` | **P1** |
-| Queue or steer a follow-up while the agent works | Same | **P2** |
+| Queue or steer a follow-up while the agent works | Same. The message box steers a turn that takes words and queues otherwise. The setting that changes the default is not built | **P2** |
 | Attachments: files, images, folders | Attach pictures, PDFs and DOCX files to messages. The app reads document text locally. The fit, tailoring, fill, pack and email turns read them. Asked for by the owner on 2026-12-08. | **P1** |
 | Context chips: files, PRs (`#`), threads (`@`), models (`@`) | Chips for other applications, profile entries and models | **P3** |
 | `@model` in a prompt: ask another model without switching the thread | Same. "Ask a stronger model to review this CV" | **P2** |

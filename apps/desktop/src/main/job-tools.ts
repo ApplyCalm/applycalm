@@ -18,6 +18,7 @@ import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
+import { type TurnSteers, withSteers } from "./job-steer.ts";
 import type { SearchScope } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
@@ -62,6 +63,8 @@ export interface Runs {
   readonly control: Map<number, FillControl>;
   /** How many times the person pressed Send it on each application's forms (Next 335). */
   readonly sent: Map<number, number>;
+  /** The turn at work of each application that takes the person's words (job-steer.ts). */
+  readonly steers: Map<number, TurnSteers>;
   readonly readers: ReaderManager;
   readonly quitting: Quitting;
   /** The requests for a due turn that are not over yet, whoever asked for it. */
@@ -80,6 +83,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     driven: new Map(),
     control: new Map(),
     sent: new Map(),
+    steers: new Map(),
     readers,
     quitting: {
       now: false,
@@ -519,5 +523,11 @@ async function turnWork(
     changed(scope.application);
   };
   return (harness, started) =>
-    told.pipe(Effect.flatMap((words) => harness.runTurn({ ...words, cwd, server, said, started })));
+    told.pipe(
+      Effect.flatMap((words) =>
+        withSteers(runs, scope, (takesWords) =>
+          harness.runTurn({ ...words, cwd, server, said, started, takesWords }),
+        ),
+      ),
+    );
 }

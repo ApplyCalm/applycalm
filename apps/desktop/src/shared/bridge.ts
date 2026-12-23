@@ -219,6 +219,7 @@ export const CHANNELS = {
   sendJobPictures: "job:message-pictures",
   editJobMessage: "job:message-edit",
   removeJobMessage: "job:message-remove",
+  steerJobMessage: "job:message-steer",
   jobDocument: "job:document",
   jobPicture: "job:picture",
   formPicture: "job:form-picture",
@@ -427,6 +428,8 @@ export interface ApplyCalmBridge {
   readonly editJobMessage: (edit: QueuedEdit) => Promise<boolean>;
   /** Takes back a queued message with its files. Gives false when a turn read it first. */
   readonly removeJobMessage: (of: QueuedMessage) => Promise<boolean>;
+  /** Sends a queued message into the turn at work. Gives false when no turn takes words now. */
+  readonly steerJobMessage: (of: QueuedMessage) => Promise<boolean>;
   /** Copy only if the text still matches the preview the person read. */
   readonly jobDocument: (ask: DocumentAsk) => Promise<string | null>;
   /** One picture of an application's feed, as an address the page draws, or null when it is gone. */

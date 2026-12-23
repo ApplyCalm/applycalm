@@ -1,8 +1,9 @@
-import { ArrowUp, Check, ListPlus, LoaderCircle, Square } from "lucide-react";
+import { ArrowUp, Check, CornerUpRight, ListPlus, LoaderCircle, Square } from "lucide-react";
 import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
-import { buttonsOf, type OffReason, slipped } from "./composer-send.ts";
+import { onMac } from "../shortcuts.ts";
+import { asksOther, buttonsOf, type OffReason, slipped } from "./composer-send.ts";
 import { useOffReason } from "./use-off-reason.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
 
@@ -21,9 +22,24 @@ export interface ComposerButtonsProps {
   readonly onStop: (() => Promise<void>) | undefined;
   /** What is written changes a queued message. */
   readonly editing: boolean;
+  /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
+  readonly steers: boolean;
+  /** Hears each press on the button before it submits, with whether it asks for the other way. */
+  readonly onOther: (other: boolean) => void;
 }
 
-const ICONS = { send: ArrowUp, queue: ListPlus, update: Check } as const;
+const ICONS = { steer: CornerUpRight, send: ArrowUp, queue: ListPlus, update: Check } as const;
+
+/** The keys keep their order in a line that reads right to left. */
+const inOrder = (keys: string) => `\u2066${keys}\u2069`;
+
+/** What the button that sends into the turn at work shows on hover: both ways, as T3 Code's does. */
+function useBothWays(): string {
+  const { t } = useTranslation();
+  const mod = onMac() ? "⌘" : t("frame.keyCtrl");
+  const enter = inOrder([mod, t("frame.keyEnter")].join("+"));
+  return t("composer.bothWays", { mod: inOrder(mod), enter });
+}
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
 async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
@@ -41,7 +57,7 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
  * A button keeps its name, and its hover text says what it waits for or why it is off.
  */
 export function ComposerButtons(props: ComposerButtonsProps) {
-  const { working, run, written, sendOff, busy, onStop, editing } = props;
+  const { working, run, written, sendOff, busy, onStop, editing, steers } = props;
   const { t } = useTranslation();
   const { phase, press, fail } = useStopPhase(run, working);
   const reason = useOffReason(props.why, props.max);
@@ -53,14 +69,17 @@ export function ComposerButtons(props: ComposerButtonsProps) {
     press();
     void asked(onStop(), fail);
   };
-  const { submit, stop } = buttonsOf({ working, written, phase, editing });
+  const { submit, stop } = buttonsOf({ working, written, phase, editing, steers });
+  const bothWays = useBothWays();
   const names = {
     send: t("composer.send"),
+    steer: t("composer.steer"),
     queue: t("composer.queue"),
     update: t("composer.update"),
   };
   const name = names[submit ?? "send"];
   const icon = ICONS[submit ?? "send"];
+  const says = submit === "steer" ? bothWays : name;
   const stopSays = stop === "off" ? t("composer.stopping") : t("composer.stop");
   return (
     <>
@@ -70,12 +89,14 @@ export function ComposerButtons(props: ComposerButtonsProps) {
           icon={busy ? LoaderCircle : icon}
           turning={busy}
           name={name}
-          title={sendOff ? (reason ?? name) : name}
+          pointing={submit === "steer"}
+          title={sendOff ? (reason ?? name) : says}
           kind="main"
           shape="round"
           disabled={sendOff}
-          onClick={() => {
+          onClick={(event) => {
             began.current = "submit";
+            props.onOther(asksOther(event, onMac()));
           }}
         />
       )}

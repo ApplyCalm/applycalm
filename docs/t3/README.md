@@ -52,7 +52,7 @@ A reply shows as plain text once it is whole: no Markdown, no word-by-word writi
 
 ### The message box
 
-No attachments, no drafts kept for each application, a 4,000 character limit with no word to the person, no steering of a running turn, no controls on a queued message, no `/` commands, `@` mentions or skills, no recall of earlier messages, no dictation. Stop shows the whole time the agent works, and T3 Code shows it only while the box is empty. A question is a card with one text field, and T3 Code joins a panel to the box with choices, number keys and steps.
+No attachments, no drafts kept for each application, a 4,000 character limit with no word to the person, no `/` commands, `@` mentions or skills, no recall of earlier messages, no dictation. Stop shows the whole time the agent works, and T3 Code shows it only while the box is empty. A question is a card with one text field, and T3 Code joins a panel to the box with choices, number keys and steps.
 
 ### Thread actions
 

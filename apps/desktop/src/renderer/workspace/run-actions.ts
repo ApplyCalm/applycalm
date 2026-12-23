@@ -59,6 +59,11 @@ export interface RunActions {
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
   /** Takes back a message no turn has read yet, and gives whether it still was queued. */
   readonly removeQueued?: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
+  /**
+   * Sends a queued message into the turn at work, and gives whether one took it on. There is none
+   * while no turn takes words.
+   */
+  readonly steerQueued?: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
   readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;

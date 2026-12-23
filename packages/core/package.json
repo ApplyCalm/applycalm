@@ -33,6 +33,7 @@
     "./saved-answers": "./src/saved-answers.ts",
     "./languages": "./src/languages.ts",
     "./messages": "./src/messages.ts",
+    "./message-steer": "./src/message-steer.ts",
     "./attachments": "./src/attachments.ts",
     "./answer-files": "./src/answer-files.ts",
     "./picture-kind": "./src/picture-kind.ts",

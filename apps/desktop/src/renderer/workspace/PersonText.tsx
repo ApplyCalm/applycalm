@@ -3,9 +3,10 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
-import { ContentText, FOCUS } from "@applycalm/ui";
+import { ContentText, FOCUS, Icon } from "@applycalm/ui";
+import { CornerUpRight } from "lucide-react";
 import { KeepPlace } from "./feed-follow.ts";
-import type { Join } from "./feed-parts.ts";
+import { hasFiles, type Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 import { QueuedRow, useIsEdited } from "./QueuedRow.tsx";
 import { SentFiles } from "./SentFiles.tsx";
@@ -122,7 +123,8 @@ interface PersonTextProps {
   readonly join: Join | undefined;
 }
 
-// A message no turn has read has the dashed edge and no ground, as a queued one in T3 Code.
+// A message no turn has read has the dashed edge and no ground, as a queued one in T3 Code. One on
+// its way into the turn at work looks as one the agent read, over the mark that says it waits.
 const READ = "border-transparent bg-sunken";
 const QUEUED = "border-dashed border-line-strong text-ink-muted";
 const EDITED = "border-dashed border-accent";
@@ -131,8 +133,9 @@ const EDITED = "border-dashed border-accent";
 export function PersonText({ item, join }: PersonTextProps) {
   const { t } = useTranslation();
   const { queued } = item;
+  const steering = queued?.steering === true;
   const edited = useIsEdited(queued);
-  const ground = queued === undefined ? READ : edited ? EDITED : QUEUED;
+  const ground = queued === undefined || steering ? READ : edited ? EDITED : QUEUED;
   const before = join?.before === true ? "rounded-se-chip" : "";
   const after = join?.after === true ? "rounded-ee-chip" : "";
   return (
@@ -146,7 +149,19 @@ export function PersonText({ item, join }: PersonTextProps) {
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words item={item} />
         </div>
-        {queued === undefined ? null : <QueuedRow of={{ ...queued, text: item.text }} />}
+        {queued === undefined ? null : (
+          <QueuedRow
+            of={{ message: queued.message, sentAt: queued.sentAt, text: item.text }}
+            steering={steering}
+            filed={hasFiles(item)}
+          />
+        )}
+        {item.steered ? (
+          <p data-part="steered" className="flex items-center gap-1 text-small text-ink-muted">
+            <Icon icon={CornerUpRight} pointing />
+            {t("feed.steered")}
+          </p>
+        ) : null}
       </div>
     </div>
   );

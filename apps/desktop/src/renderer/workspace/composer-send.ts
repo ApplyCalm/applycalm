@@ -80,10 +80,12 @@ export interface ButtonsWith {
   readonly phase: StopPhase | undefined;
   /** What is written changes a queued message. */
   readonly editing?: boolean;
+  /** The turn at work takes what is written now. */
+  readonly steers?: boolean;
 }
 
 export interface Buttons {
-  readonly submit: "send" | "queue" | "update" | undefined;
+  readonly submit: "send" | "steer" | "queue" | "update" | undefined;
   /** Stop, and whether it takes a press. */
   readonly stop: "on" | "off" | undefined;
 }
@@ -93,10 +95,10 @@ export interface Buttons {
  * stands alone while the agent works and nothing is written. What is written takes its place with
  * the button that sends it, and a pressed Stop stays after that until its run ends.
  */
-export function buttonsOf({ working, written, phase, editing }: ButtonsWith): Buttons {
+export function buttonsOf({ working, written, phase, editing, steers }: ButtonsWith): Buttons {
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  const goes = working ? "queue" : "send";
+  const goes = working ? (steers ? "steer" : "queue") : "send";
   return { submit: editing ? "update" : goes, stop: phase === undefined ? undefined : stop };
 }
 
@@ -107,6 +109,15 @@ export function buttonsOf({ working, written, phase, editing }: ButtonsWith): Bu
 export function slipped(detail: number, began: "submit" | "stop" | undefined): boolean {
   return detail > 1 && began === "submit";
 }
+
+/**
+ * Whether a press on the button or a key asks for the other of the two ways a message goes to an
+ * agent at work, as T3 Code's `mod` does: Cmd on a Mac, and Ctrl elsewhere.
+ */
+export const asksOther = (
+  press: { readonly metaKey: boolean; readonly ctrlKey: boolean },
+  mac: boolean,
+): boolean => (mac ? press.metaKey : press.ctrlKey);
 
 /** What the field's key handler reads from a key press. */
 export interface KeyPress {

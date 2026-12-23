@@ -106,6 +106,8 @@ export const MESSAGE_MAX = 4000;
 export const AgentMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
+  /** Whether it goes into the turn at work, when that turn takes words. It is queued otherwise. */
+  steer: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentMessage = typeof AgentMessageSchema.Type;
 
@@ -405,6 +407,10 @@ const JobActivitySchema = Schema.Struct({
   drives: Schema.Boolean,
   /** Whether the tab that turn drives is the person's now, though the turn still works. */
   personsTab: Schema.Boolean,
+  /** Whether that turn takes the person's words while it works (docs/T3_FEATURES.md §3). */
+  takesWords: Schema.optionalKey(Schema.Boolean),
+  /** The numbers of the messages on their way into it, which its agent has not shown it has. */
+  steering: Schema.optionalKey(Schema.Array(Schema.Int)),
 });
 export type JobActivity = typeof JobActivitySchema.Type;
 export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);

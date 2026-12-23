@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  asksOther,
   buttonsOf,
   enterDoes,
   offReasonOf,
@@ -46,6 +47,28 @@ void test("while the agent works, Stop shows until something is written, then Qu
   const working = { working: true, phase: undefined };
   assert.deepEqual(buttonsOf({ ...working, written: false }), { submit: undefined, stop: "on" });
   assert.deepEqual(buttonsOf({ ...working, written: true }), { submit: "queue", stop: undefined });
+});
+
+void test("while the turn at work takes words, the button sends into it, and only then", () => {
+  const steers = { steers: true, phase: undefined };
+  assert.deepEqual(buttonsOf({ ...steers, working: true, written: true }), {
+    submit: "steer",
+    stop: undefined,
+  });
+  assert.equal(buttonsOf({ ...steers, working: true, written: false }).stop, "on");
+  assert.equal(buttonsOf({ ...steers, working: false, written: true }).submit, "send");
+  // The words of a queued message are changed, whatever takes them.
+  const editing = { ...steers, working: true, written: true, editing: true };
+  assert.equal(buttonsOf(editing).submit, "update");
+});
+
+void test("Cmd on a Mac, and Ctrl elsewhere, asks for the other way a message goes", () => {
+  const cmd = { metaKey: true, ctrlKey: false };
+  const ctrl = { metaKey: false, ctrlKey: true };
+  assert.deepEqual(
+    [asksOther(cmd, true), asksOther(ctrl, true), asksOther(cmd, false), asksOther(ctrl, false)],
+    [true, false, false, true],
+  );
 });
 
 void test("with no agent at work, the box shows Send alone", () => {

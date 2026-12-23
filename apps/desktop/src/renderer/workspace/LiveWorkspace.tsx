@@ -208,6 +208,7 @@ const actionsFor = (
   },
   showCvFile: () => window.applycalm.showCvFile(application),
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
+  steerQueued: (of) => window.applycalm.steerJobMessage({ application, ...of }),
   removeQueued: (of) => window.applycalm.removeJobMessage({ application, ...of }),
   documentText: (id, copy) =>
     window.applycalm.jobDocument({
@@ -303,18 +304,20 @@ function useRunActionsFor(
       : null;
   const retryOff = view !== undefined && retryOffFor(view);
   const agentWanted = view !== undefined && agentWantedFor(view);
-  return useMemo<RunActions>(
-    () => ({
-      ...actionsFor(id, address, searchModel),
+  const takesWords = view?.takesWords === true;
+  return useMemo<RunActions>(() => {
+    const { steerQueued, ...actions } = actionsFor(id, address, searchModel);
+    return {
+      ...actions,
+      ...(takesWords && steerQueued ? { steerQueued } : {}),
       retryOff,
       agentWanted,
       handBackOff: !handBack,
       openPictures: (pictures, at) => open({ sent: pictures, at }),
       attach,
       openPreview: open,
-    }),
-    [id, address, searchModel, retryOff, agentWanted, handBack, attach, open],
-  );
+    };
+  }, [id, address, searchModel, retryOff, agentWanted, handBack, takesWords, attach, open]);
 }
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
@@ -349,11 +352,12 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   application={id}
                   messages={view?.messages}
                   working={working}
+                  takesWords={turn?.takesWords === true}
                   off={off}
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={turn?.turnId?.toString()}
-                  onSend={(text, pictures) => sentMessage(id, text, pictures)}
+                  onSend={(text, pictures, steer) => sentMessage(id, { text, steer }, pictures)}
                   attach={attach}
                   picker={preview.picker}
                   onPreview={preview.open}
