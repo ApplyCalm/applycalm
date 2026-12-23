@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Show the top corner of a CV large enough to read on each template's card, and stop the window scrolling behind the CV's form.
 - 2026-12-23 Print Compact's list dots whole, keep a heading with what follows it, and break a name too wide for the page.
 - 2026-12-23 Leave a CV's newest template on the page when the save of an earlier choice fails after it.
 - 2026-12-23 Describe the three CV templates in the specs, with pictures of each page and of the picker.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Name the button that stops asking Codex for what it does, and make each account's initial easy to read in the agent's menu.
 - 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
 - 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
-- 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.

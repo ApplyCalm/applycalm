@@ -7,16 +7,19 @@ import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { CV_TEMPLATES, type CvTemplate } from "@applycalm/resume-engine/templates";
 import { FOCUS, Icon } from "@applycalm/ui";
 import { inEachTemplate, templateWords } from "./templates.ts";
-import { usePicture } from "./use-picture.ts";
+import { useCorner } from "./use-picture.ts";
 
 /** Parts a card's name from its note where the two are read as one text. */
 const SPACE = " ";
 
-/** The head of the CV's first page, on the same paper as its sheet. Its card names the template. */
+/**
+ * The top corner of the CV's first page, on the same paper as its sheet. Half the page's width
+ * fills the card, so its lines show. Its card names the template.
+ */
 function Head({ printable }: { readonly printable: PrintableCv }) {
   const { t } = useTranslation();
   const [decoded, setDecoded] = useState<PrintableCv | undefined>(undefined);
-  const drawn = usePicture(printable);
+  const drawn = useCorner(printable);
   const shown = drawn?.of === printable ? drawn : undefined;
   const busy = shown === undefined || ("picture" in shown && decoded !== printable);
   return (
@@ -27,10 +30,13 @@ function Head({ printable }: { readonly printable: PrintableCv }) {
     >
       {shown === undefined ? null : "picture" in shown ? (
         <img
-          src={shown.picture}
+          srcSet={shown.picture}
+          // The browser takes the size nearest the card's own only for a lazy image.
+          sizes="auto"
+          loading="lazy"
           alt=""
           onLoad={() => setDecoded(printable)}
-          className="block size-full object-cover object-top"
+          className="block size-full"
         />
       ) : (
         <span className="block p-3 text-small text-ink-muted">{t("cvs.sheetFailed")}</span>
@@ -52,7 +58,7 @@ function TemplateCard({ template, printable }: TemplateCardProps) {
     <label className="flex min-w-0 cursor-pointer">
       <Radio.Root
         value={template}
-        className={`flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-card border border-line bg-raised p-2 text-start hover:bg-sunken data-checked:border-accent data-checked:bg-accent-soft ${FOCUS}`}
+        className={`flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-card border border-line-strong bg-raised p-2 text-start hover:bg-sunken data-checked:border-accent data-checked:bg-accent-soft ${FOCUS}`}
       >
         <Head printable={printable} />
         <span className="flex flex-col">

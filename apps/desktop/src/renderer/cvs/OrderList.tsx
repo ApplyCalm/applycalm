@@ -169,8 +169,9 @@ export function OrderList({ label, rows, onOrder, onRemove }: OrderListProps) {
           // The pressed button goes with its row, so the list takes the focus it held.
           list.current?.focus();
         };
+  // Holds the hidden line below in place, which would otherwise make the window scroll.
   return (
-    <>
+    <div className="relative">
       <ol
         ref={list}
         tabIndex={-1}
@@ -192,6 +193,6 @@ export function OrderList({ label, rows, onOrder, onRemove }: OrderListProps) {
       <p role="status" className="sr-only">
         {said}
       </p>
-    </>
+    </div>
   );
 }
