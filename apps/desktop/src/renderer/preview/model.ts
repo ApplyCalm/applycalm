@@ -1,11 +1,12 @@
 // The shapes of the preview's made-up data. Step 7 replaces them with the app's own records.
-import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { ShownFields, ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
+import type { ApprovalItem } from "../workspace/approval-item.ts";
+import type { CallRow } from "../workspace/call-row.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -35,6 +36,7 @@ export type Waiting =
   | "frameSite"
   | "fit"
   | "question"
+  | "approval"
   | "cvChanges"
   /** A helper waits for the person's yes to who gets the details. */
   | "helper"
@@ -89,17 +91,6 @@ export interface StepRow {
   readonly links?: readonly string[];
 }
 
-/**
- * A call the agent made of one of ApplyCalm's tools, in the detailed view: what it did, what came
- * of it, and the name of the field it filled.
- */
-export interface CallRow {
-  readonly at: Date;
-  readonly did: CallDid;
-  readonly came: CallCame;
-  readonly detail?: string;
-  readonly links?: undefined;
-}
 export type RunRow = StepRow | CallRow;
 
 export interface CvLine {
@@ -331,6 +322,7 @@ export type FeedItem =
       /** ApplyCalm cannot tell the provider's address, so it asks before every run. */
       readonly eachTime?: true;
     }
+  | ApprovalItem
   /** The prepared pack for a job-board-only application (PRD, Journey C1). */
   | {
       readonly kind: "pack";

@@ -1,0 +1,103 @@
+// The questions the agent's own setup asks before it goes on, as T3 Code's question panel draws
+// them (ComposerPendingUserInputPanel.tsx). The answers go to the agent, and nothing keeps them.
+import type { AskQuestion } from "@applycalm/harness-bridge/asks";
+import { Button, ContentText, TextField } from "@applycalm/ui";
+import { Send } from "lucide-react";
+import { useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ASK_ANSWER_MAX } from "../../shared/approval-answer.ts";
+import type { WaitingApproval } from "../../shared/approvals.ts";
+import { QuestionOptions } from "./QuestionOptions.tsx";
+import { useApprovalAnswer } from "./use-approval-answer.ts";
+
+interface AskedProps {
+  readonly question: AskQuestion;
+  readonly answer: string;
+  readonly onAnswer: (answer: string) => void;
+}
+
+/** One question. A press picks an option, and words in the field take its place. */
+function Asked({ question, answer, onAnswer }: AskedProps) {
+  const { t } = useTranslation();
+  const prompt = useId();
+  // Picking an option empties the field, which holds its own text.
+  const [picks, setPicks] = useState(0);
+  const { header, options, other, secret } = question;
+  const details = new Map(options.map(({ label, description }) => [label, description]));
+  const labels = [...details.keys()];
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {header.trim() === "" ? null : (
+        <h3 dir="auto" className="text-small font-medium text-ink-muted">
+          {header}
+        </h3>
+      )}
+      <ContentText id={prompt} className="text-body wrap-anywhere">
+        {question.question}
+      </ContentText>
+      {labels.length === 0 ? null : (
+        <QuestionOptions
+          labelledBy={prompt}
+          options={labels}
+          details={details}
+          chosen={answer}
+          disabled={false}
+          onPick={(label) => {
+            setPicks(picks + 1);
+            onAnswer(label);
+          }}
+        />
+      )}
+      {labels.length > 0 && !other ? null : (
+        <TextField
+          key={picks}
+          label={labels.length === 0 ? t("question.answer") : t("question.other")}
+          detail={question.question}
+          defaultValue=""
+          maxLength={ASK_ANSWER_MAX}
+          onChange={onAnswer}
+          {...(secret ? { secret: answer === "" ? "empty" : "filled" } : {})}
+        />
+      )}
+    </div>
+  );
+}
+
+interface ApprovalQuestionsProps {
+  readonly waiting: WaitingApproval;
+  readonly questions: readonly AskQuestion[];
+}
+
+export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps) {
+  const { t } = useTranslation();
+  const { off, answer } = useApprovalAnswer(waiting);
+  const [answers, setAnswers] = useState<Readonly<Record<string, string>>>({});
+  const missing = questions.some(({ id }) => (answers[id] ?? "").trim() === "");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!missing) answer({ allowed: true, answers });
+      }}
+    >
+      <fieldset disabled={off} className="min-w-0">
+        {questions.map((question, index) => (
+          <Asked
+            key={index}
+            question={question}
+            answer={answers[question.id] ?? ""}
+            onAnswer={(text) => setAnswers((before) => ({ ...before, [question.id]: text }))}
+          />
+        ))}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="submit" kind="main" icon={Send} pointing disabled={off || missing}>
+            {t("question.send")}
+          </Button>
+          <Button disabled={off} onClick={() => answer({ allowed: false })}>
+            {t("approval.noAnswer")}
+          </Button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}

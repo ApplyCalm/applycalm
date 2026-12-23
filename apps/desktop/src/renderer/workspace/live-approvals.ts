@@ -1,0 +1,31 @@
+// The card of each request the agent made before it acted (ARCHITECTURE §3.3). The run keeps that
+// it asked and how that ended. What it asked for comes with the page, only while it waits.
+import type { FeedEvent, JobView } from "../../shared/job.ts";
+import type { FeedItem } from "../preview/model.ts";
+
+type Asked = Extract<FeedEvent, { readonly kind: "approval" }>;
+type Answered = Extract<FeedEvent, { readonly kind: "approvalAnswer" }>;
+
+/** The card of request `asked` of run `run`, with what it asks for while it waits. */
+export function approvalCard(asked: Asked, run: number, { approvals = [] }: JobView): FeedItem {
+  const { number, asks, server } = asked;
+  const waiting = approvals.find((one) => one.run === run && one.number === number);
+  return {
+    kind: "approval",
+    at: new Date(asked.at),
+    number,
+    asks,
+    ...(server === undefined ? {} : { server }),
+    ...(waiting === undefined ? {} : { waiting }),
+  };
+}
+
+/** The answer folds the card of the request it names, in the run read last, into one line. */
+export function answeredApproval(items: readonly FeedItem[], { number, answer }: Answered) {
+  const at = items.findLastIndex((item) => item.kind === "approval" && item.number === number);
+  return items.map((item, index): FeedItem => {
+    if (index !== at || item.kind !== "approval") return item;
+    const { waiting: _, ...line } = item;
+    return { ...line, answer };
+  });
+}

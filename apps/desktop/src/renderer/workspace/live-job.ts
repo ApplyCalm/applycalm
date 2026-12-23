@@ -9,6 +9,7 @@ import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { detailedRows } from "./live-calls.ts";
+import { answeredApproval, approvalCard } from "./live-approvals.ts";
 import { ranWith, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import {
@@ -124,6 +125,7 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   if (event.kind === "provider") return [{ ...event, at }];
   if (event.kind === "handoff") return handoffNotes(event, view);
   if (event.kind === "question") return [questionCard(event)];
+  if (event.kind === "approval") return [approvalCard(event, feeding.run, view)];
   if (event.kind === "held") return [heldLine(event, view)];
   if (event.kind === "missingFiles")
     return event.files.map((file) => ({ kind: "missingFile", at, file }));
@@ -203,6 +205,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     return settled(items, reopens(event, feeding) ? { reopened: true } : { skipped: true });
   if (event.kind === "tailorApproved") return approvedCv(items, date(event.at), event.kept);
   if (event.kind === "answer") return answeredCard(items, event);
+  if (event.kind === "approvalAnswer") return answeredApproval(items, event);
   // The question about a provider stays only while nothing came after it.
   if (event.kind === "provider") {
     if (event !== feeding.last) return items;
@@ -419,6 +422,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
     ...helperWaits(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
+    ...(view.approvals?.length ? { waiting: "approval" as const } : {}),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),
     ...(application.location === null ? {} : { location: application.location }),

@@ -2,11 +2,12 @@
 import type { TFunction } from "i18next";
 import type { Language } from "../../shared/settings.ts";
 import { type FeedItem, wordsIn } from "../preview/model.ts";
+import { approvalWords } from "./approval-words.ts";
 import type { MarkedKind, RailMark } from "./rail.ts";
 import { siteWords } from "./words.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { readonly kind: K }>;
-type Headed = Exclude<MarkedKind, "person" | "held" | "site">;
+type Headed = Exclude<MarkedKind, "person" | "held" | "site" | "approval">;
 
 // The heading of each card the rail marks, as the card itself shows it.
 const HEADINGS: Record<Headed, (t: TFunction) => string> = {
@@ -51,6 +52,7 @@ function heldTitle(item: Item<"held">, t: TFunction): string {
 export function titleOf({ item, words }: RailMark, t: TFunction): string {
   if (item.kind === "held") return heldTitle(item, t);
   if (item.kind === "site") return siteTitle(item, t);
+  if (item.kind === "approval") return approvalWords(t, item);
   if (item.kind !== "person") return HEADINGS[item.kind](t);
   return words === undefined || words.trim() === "" ? t("feed.yourMessage") : cut(words);
 }

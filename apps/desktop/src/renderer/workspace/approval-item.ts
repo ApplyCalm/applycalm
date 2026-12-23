@@ -1,0 +1,17 @@
+import type { ApprovalAnswer, ApprovalKind } from "@applycalm/core/run-events";
+import type { WaitingApproval } from "../../shared/approvals.ts";
+
+/** What the agent asked before it acted, in a run with the person's own setup (ARCHITECTURE §3.3). */
+export interface ApprovalItem {
+  readonly kind: "approval";
+  readonly at: Date;
+  /** The request's number in its run. */
+  readonly number: number;
+  readonly asks: ApprovalKind;
+  /** The person's own MCP server that asked, if one did. */
+  readonly server?: string;
+  /** What it asks for, while it waits on the person. */
+  readonly waiting?: WaitingApproval;
+  /** How it ended, where the run kept that. */
+  readonly answer?: ApprovalAnswer;
+}

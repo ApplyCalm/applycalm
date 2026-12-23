@@ -202,6 +202,7 @@ const actionsFor = (
     sentAnswer({ application, number, text, save }, files),
   answerChoice: (number, choice, save) =>
     window.applycalm.answerQuestion({ application, number, choice, save }),
+  answerApproval: (given) => window.applycalm.answerApproval(application, given),
   move: (status) => {
     void moved({ id: application, role }, status, address);
   },

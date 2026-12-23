@@ -2,7 +2,8 @@
 // to do, and what came of it. Each key is written out, so the message check can find it (rule 23).
 import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { TFunction } from "i18next";
-import type { CallRow, RunRow } from "../preview/model.ts";
+import type { CallRow } from "./call-row.ts";
+import type { RunRow } from "../preview/model.ts";
 import { stepWords } from "./words.ts";
 
 const didWords = (t: TFunction): Record<CallDid, string> => ({
