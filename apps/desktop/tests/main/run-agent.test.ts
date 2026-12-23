@@ -250,6 +250,23 @@ void test("a provider switch during shutdown cancels the handover before sending
   assert.equal(stops, 2);
 });
 
+void test("a phone removed before or during the handover gets no turn", async () => {
+  const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
+  const agent = runAgent(data, SETTINGS, undefined);
+  let [there, handovers] = [true, 0];
+  const allowed = () => there;
+  const handover = async () => {
+    handovers += 1;
+    there = false;
+  };
+  const start = () => agentAfterHandover(undefined, async () => agent, handover, { allowed });
+  assert.equal(await start(), undefined);
+  assert.equal(handovers, 1);
+  // Removed before it, the phone makes no turn at work give way.
+  assert.equal(await start(), undefined);
+  assert.equal(handovers, 1);
+});
+
 void test("a saved search cannot switch to TinyFish or a different model after Try again", async () => {
   const { agentAfterHandover } = await import("../../src/main/run-agent.ts");
   const openCode = { source: "direct", model: "openai/sample" } as const;

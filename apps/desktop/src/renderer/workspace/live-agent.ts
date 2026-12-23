@@ -2,17 +2,12 @@
 // the agent before and the agent after, as T3 Code's handoff line does. A change inside one
 // account names only what changed, as T3 Code's model switch line does.
 import { STANDARD_SPEED } from "@applycalm/harness-bridge/codex/traits";
-import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
 import type { AgentUsed } from "@applycalm/core/run-events";
 import type { FeedEvent, JobRun } from "../../shared/job.ts";
 import { sourceOf } from "./pending-picks.ts";
 import type { AgentPart, AgentWords, FeedItem } from "../preview/model.ts";
 
 type Used = Extract<FeedEvent, { kind: "agentUsed" }>;
-
-/** Whether the agent works only from a job link, as it can't search for a job named in words. */
-export const linkOnly = ({ pi, cli }: { pi?: true; cli?: CliProvider | undefined }): boolean =>
-  pi === true || (cli !== undefined && !cliSearches(cli));
 
 export const usedIn = (run: JobRun): Used | undefined =>
   run.events.find((event): event is Used => event.kind === "agentUsed");

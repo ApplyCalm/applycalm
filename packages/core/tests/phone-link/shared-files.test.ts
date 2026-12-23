@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const folder = new URL("../../src/phone-link/", import.meta.url);
 /** What the phone starts from. */
-const ENTRIES = ["link.ts", "messages.ts", "invite.ts", "crypto.ts"];
+const ENTRIES = ["link.ts", "messages.ts", "job.ts", "invite.ts", "crypto.ts"];
 
 void test("the files the phone shares import only effect and one another, and log nothing", () => {
   const files = new Set(ENTRIES);

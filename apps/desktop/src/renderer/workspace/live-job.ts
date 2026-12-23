@@ -3,12 +3,13 @@
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { Language } from "../../shared/languages.ts";
+import { linkOnly } from "../../shared/shown-agent.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Application, FeedItem, RunRow, StepRow } from "../preview/model.ts";
 import { drivingOf, handoffNotes, type Rows, withFilled, withReadyWaiting } from "./live-fill.ts";
 import { detailedRows } from "./live-calls.ts";
-import { linkOnly, ranWith, tookOverLine, usedIn } from "./live-agent.ts";
+import { ranWith, tookOverLine, usedIn } from "./live-agent.ts";
 import { endOf, type EndingRun, withLeftOver } from "./live-end.ts";
 import {
   approvedCv,

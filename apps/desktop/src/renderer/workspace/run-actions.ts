@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
-import { linkOnly } from "./live-agent.ts";
+import { linkOnly } from "../../shared/shown-agent.ts";
 import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";

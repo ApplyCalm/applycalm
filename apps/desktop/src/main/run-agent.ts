@@ -219,6 +219,8 @@ export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefine
  */
 export interface HandoverChecks {
   readonly when?: () => boolean;
+  /** Whether who asked still may, as a phone does until it is removed. The handover can take seconds. */
+  readonly allowed?: (() => boolean) | undefined;
   readonly claim?: () => void;
   readonly stops?: (agent: RunAgent) => Promise<TurnStop | undefined>;
 }
@@ -229,15 +231,16 @@ export async function agentAfterHandover(
   recipient: Recipient | undefined,
   read: () => Promise<RunAgent>,
   handover: () => Promise<void>,
-  { when = () => true, claim, stops }: HandoverChecks = {},
+  { when = () => true, allowed = () => true, claim, stops }: HandoverChecks = {},
 ): Promise<{ readonly agent: RunAgent; readonly stop?: TurnStop } | undefined> {
   const before = await read();
   if (!acceptsConfirmation(before, recipient)) return undefined;
   const stop = await stops?.(before);
-  if (!when()) return undefined;
+  if (!allowed() || !when()) return undefined;
   if (stop) return { agent: before, stop };
   claim?.();
   await handover();
   const agent = await read();
+  if (!allowed()) return undefined;
   return acceptsConfirmation(agent, recipient) ? { agent } : undefined;
 }

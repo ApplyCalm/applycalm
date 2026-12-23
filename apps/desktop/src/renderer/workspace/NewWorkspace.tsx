@@ -11,7 +11,7 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf } from "../../shared/settings.ts";
-import { shownAgentOf, type StartsWith, startsWith } from "../../shared/shown-agent.ts";
+import { linkOnly, shownAgentOf, type StartsWith, startsWith } from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -19,7 +19,6 @@ import { DraftOwnerContext } from "./kept.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { TrainingNote } from "./TrainingNote.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
-import { linkOnly } from "./live-agent.ts";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 
 interface NewWorkspaceProps {

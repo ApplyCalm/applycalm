@@ -1,0 +1,204 @@
+// The short view of an application that a phone gets, read from a real workspace. Made-up data
+// only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { listCvs } from "@applycalm/core/cvs";
+import { PhoneJob } from "@applycalm/core/phone-link/job";
+import { handOff } from "@applycalm/core/fill";
+import { proposeCv } from "@applycalm/core/fit";
+import { askQuestion } from "@applycalm/core/questions";
+import { askSite, endRun, proposeRoute, startRun, waitingAsk } from "@applycalm/core/runs";
+import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
+import { askForChanges } from "@applycalm/core/tailor-ask";
+import { moveApplication } from "@applycalm/core/tracking";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { Schema } from "effect";
+import { phoneJob } from "../../src/main/phone-job.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import type { JobView } from "../../src/shared/job.ts";
+import { waiting } from "./approval-setup.ts";
+import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { inWorkspace, setup } from "./job-run-setup.ts";
+import { viewOf } from "./phone-view.ts";
+
+/** The phone's view, which its own schema takes as it is. */
+async function phoneViewOf(workspace: Workspace, view: JobView): Promise<PhoneJob> {
+  const job = await phoneJob(workspace, view);
+  assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
+  return job;
+}
+
+const NOTHING = {
+  questions: [],
+  site: null,
+  fit: null,
+  cvChanges: null,
+  ended: null,
+  cvSaved: false,
+};
+
+void test("a phone sees each question that waits, and nothing of the person's profile or record", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const fill = await workspace(startRun(application, "codex"));
+    const question = "Where will you work?";
+    const options = ["Leeds", "Remote"];
+    await workspace(askQuestion(fill, { question, draft: "Leeds", options }));
+    await workspace(endRun(fill, "ended"));
+    const view = await viewOf(workspace, application);
+    assert.deepEqual(await phoneViewOf(workspace, view), {
+      ...NOTHING,
+      application: String(application),
+      company: "Orchard Lane",
+      role: "Support Engineer",
+      status: "needsYou",
+      waits: "question",
+      busy: false,
+      turn: null,
+      retry: null,
+      questions: [{ number: 1, question, draft: "Leeds", saveable: true, options }],
+      cvSaved: true,
+    });
+    // Once the person moves it out of work, its question waits no more.
+    await workspace(moveApplication(application, "applied"));
+    const moved = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.deepEqual([moved.waits, moved.questions, moved.retry], [null, [], null]);
+  }));
+
+void test("a phone sees the employer's address that waits, and when the agent asked", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => fakeHarness([]));
+    const run = await workspace(startRun(application, "codex"));
+    const route = { kind: "employer_site", url: ORCHARD, evidence: "Its careers page." } as const;
+    await workspace(proposeRoute(run, route));
+    const domain = new URL(ORCHARD).hostname;
+    await workspace(askSite(run, domain));
+    const waits = await workspace(waitingAsk(application));
+    const job = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.equal(job.waits, "site");
+    assert.deepEqual(job.site, { address: ORCHARD, domain, asked: waits?.ask.at });
+  }));
+
+void test("a phone sees the CV the agent proposes with the person's others, and the job's language", () =>
+  inWorkspace(async (workspace, folder) => {
+    const before = await approvedFill(workspace, folder, [ORCHARD]);
+    const [cv] = await workspace(listCvs);
+    assert.ok(cv !== undefined);
+    const { application } = await setup(workspace, folder, () => fakeHarness([]));
+    const run = await workspace(startRun(application, "codex"));
+    const description = "Orchard Lane answers the questions of its growers.";
+    const read = { company: "Orchard Lane", role: "Support lead", description, language: "ar" };
+    await workspace(recordJob(folder, application, read));
+    await workspace(proposeRoute(run, { kind: "board_only", evidence: "Only on the board." }));
+    const fit = { strengths: ["Five years of support"], gaps: ["No Arabic"] };
+    await workspace(proposeCv(run, { cv: cv.id, reasons: ["It shows support"], fit }));
+    const view = await viewOf(workspace, application);
+    const job = await phoneViewOf(workspace, view);
+    assert.equal(job.waits, "fit");
+    assert.deepEqual(job.fit, {
+      proposed: String(cv.id),
+      reasons: ["It shows support"],
+      ...fit,
+      language: "ar",
+      cvs: [{ id: String(cv.id), name: "Support", language: "en", title: "Support engineer" }],
+    });
+    // The other application, whose CV is chosen, has no such card.
+    assert.equal((await phoneViewOf(workspace, await viewOf(workspace, before))).fit, null);
+  }));
+
+void test("a phone sees the changes to approve, those the person turned off, and the approved CV", async () => {
+  const { workspace, application, messages, role } = await waiting();
+  // The changes waiting now are none, so the person asks for some.
+  await workspace(askForChanges(application, { comments: [], dropped: [] }));
+  const run = await workspace(startRun(application, "codex"));
+  const text = "Measured distances across 12 cities";
+  await workspace(
+    keepTailoring(run, [{ kind: "rewrite_bullet", entry: role, bullet: 0, text, cites: [role] }]),
+  );
+  await workspace(endRun(run, "ended"));
+  const seen = async () =>
+    phoneViewOf(workspace, await viewOf(workspace, application, {}, messages));
+  const first = await seen();
+  assert.equal(first.waits, "cvChanges");
+  assert.match(first.cvChanges?.revision ?? "", /^[a-f0-9]{64}$/);
+  assert.deepEqual(first.cvChanges?.off, []);
+  const lines = first.cvChanges?.sections.flatMap((section) => section.lines) ?? [];
+  assert.deepEqual(
+    lines.filter(({ change }) => change?.kind === "rewritten").map((line) => line.text),
+    [text],
+  );
+  await workspace(askForChanges(application, { comments: [], dropped: [0] }));
+  assert.deepEqual((await seen()).cvChanges?.off, [0]);
+  assert.equal(first.cvSaved, false);
+  await workspace(approveTailoring(application, [], "resume.pdf"));
+  const last = await seen();
+  assert.deepEqual([last.cvChanges, last.cvSaved], [null, true]);
+});
+
+void test("Stop names the turn at work, and Try again waits until it is over", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => fakeHarness([]));
+    const at = async (parts: Partial<JobView>) => {
+      const job = await phoneViewOf(workspace, await viewOf(workspace, application, parts));
+      return [job.busy, job.turn, job.retry];
+    };
+    assert.deepEqual(await at({ working: true, turnId: 7 }), [true, 7, null]);
+    assert.deepEqual(await at({ goingOn: true }), [true, null, null]);
+    assert.deepEqual(await at({}), [false, null, { searchModel: null }]);
+  }));
+
+void test("Try again is there for a turn that failed, and not while the page is the person's", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const fill = await workspace(startRun(application, "codex"));
+    await workspace(
+      endRun(fill, "failed", { kind: "ended", reason: "stopped", said: "Out of words" }),
+    );
+    const failed = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.deepEqual(
+      [failed.waits, failed.ended, failed.retry],
+      ["failed", { reason: "stopped", said: "Out of words" }, { searchModel: null }],
+    );
+    const next = await workspace(startRun(application, "codex"));
+    await workspace(handOff(next, { reason: "login_required", message: "Sign in." }));
+    await workspace(endRun(next, "ended"));
+    const waits = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.deepEqual([waits.waits, waits.ended, waits.retry], ["form", null, null]);
+  }));
+
+void test("Try again is not there once the person took the tab, and is there after their Stop", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const seen = async () => phoneViewOf(workspace, await viewOf(workspace, application));
+    const taken = await workspace(startRun(application, "codex"));
+    await workspace(endRun(taken, "failed", { kind: "ended", reason: "tookControl" }));
+    const view = await viewOf(workspace, application);
+    // The fill is still due, so the turn a Try again starts would take the tab back.
+    assert.deepEqual([view.fillDue, (await seen()).retry], [true, null]);
+    const stopped = await workspace(startRun(application, "codex"));
+    await workspace(endRun(stopped, "failed", { kind: "ended", reason: "byPerson" }));
+    assert.deepEqual((await seen()).retry, { searchModel: null });
+  }));
+
+void test("a job named in words is tried again with the model the page would name, where one searches", () =>
+  inWorkspace(async (workspace) => {
+    const application = await workspace(
+      addApplication({
+        company: null,
+        roleTitle: null,
+        location: null,
+        sourceUrl: null,
+        status: "in_progress",
+      }),
+    );
+    const view = await viewOf(workspace, application, { turnDue: true });
+    const retryWith = async (agent: Partial<JobView["agent"]>) =>
+      (await phoneViewOf(workspace, { ...view, agent: { ...view.agent, ...agent } })).retry;
+    assert.deepEqual(await retryWith({}), { searchModel: null });
+    const model = "claude/sonnet";
+    assert.deepEqual(await retryWith({ cli: "claude", model }), { searchModel: model });
+    // These work from a job link alone.
+    assert.equal(await retryWith({ pi: true, model: "openai/gpt" }), null);
+    assert.equal(await retryWith({ cli: "grok", model: "grok/build" }), null);
+  }));

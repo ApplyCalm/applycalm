@@ -1,13 +1,14 @@
 import { AT_WORK } from "@applycalm/core/applications";
 import { moveApplication, placeOf, undoArchive } from "@applycalm/core/tracking";
 import { Effect } from "effect";
+import { type Asker, queueOf, THE_PAGE } from "./asker.ts";
 import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./applications-view.ts";
 import { firstReminder } from "./follow-up-watch.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/job.ts";
 import type { Current, JobRuns } from "./job-run.ts";
-import { currentWhile } from "./fill-control.ts";
+import { askedBy, currentWhile } from "./fill-control.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 
 // A slow read must precede the next turn. Stop takes effect immediately, even for
@@ -22,16 +23,20 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     stops.set(id, (stops.get(id) ?? 0) + 1);
     await runs.stop(id);
   }
-  async function ordered<T>(application: string, step: (current: Current) => Promise<T>) {
+  async function ordered<T>(
+    application: string,
+    step: (current: Current) => Promise<T>,
+    asker = THE_PAGE,
+  ) {
     const id = Number(application);
     const move = moves.get(id);
     const stopped = stops.get(id);
     const current = runs.stillCurrent(id);
     const queue = pending.get(id) ?? oneAtATime();
     pending.set(id, queue);
-    const result = queue.inTurn(() =>
-      step(currentWhile(current, () => stops.get(id) === stopped && moves.get(id) === move)),
-    );
+    const stands = () => stops.get(id) === stopped && moves.get(id) === move;
+    const request = askedBy(asker, currentWhile(current, stands));
+    const result = queueOf(queue, asker).inTurn(() => step(request));
     const last = queue.idle();
     try {
       return await result;
@@ -47,6 +52,7 @@ export async function moved(
   services: Pick<JobServices, "runs" | "workspace" | "settings" | "changed" | "actionFailed">,
   moves: Map<number, number>,
   given: Move,
+  asker: Asker = THE_PAGE,
 ): Promise<boolean> {
   const id = Number(given.application);
   const to = storedStatus(given.status);
@@ -62,7 +68,8 @@ export async function moved(
   if (AT_WORK.includes(to)) {
     await move();
     services.runs.returnToWork(id);
-  } else kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine);
+  } else
+    kept = await services.runs.leaveWork(id, move, () => moves.get(id) === mine && asker.still());
   // The row menu should name a failed save only when the move itself failed.
   try {
     services.changed(id);
