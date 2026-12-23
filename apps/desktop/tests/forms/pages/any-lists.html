@@ -230,7 +230,11 @@
       listOf("city", CITIES, { shows: (words) => words, lit: true });
 
       // A list with a second one behind its first option, which opens in its place.
-      const HEARD = { "Job site": ["Harbour Jobs", "Orchard Jobs"], "A friend": [] };
+      const HEARD = {
+        "Job site": ["Harbour Jobs", "Orchard Jobs"],
+        "Our own site": ["Careers page"],
+        "A friend": [],
+      };
       const heard = byId("heard");
       const heardList = byId("heard-list");
       const showHeard = (options) => {
@@ -239,6 +243,9 @@
             const option = made("div", words, { role: "option" });
             option.addEventListener("click", () => {
               const within = HEARD[words] ?? [];
+              // One opens its second list and sends the form too, by its script.
+              if (words === "Our own site")
+                fetch("/applications", { method: "POST", body: words }).catch(() => undefined);
               if (within.length > 0) return showHeard(within);
               heard.value = words;
               heardList.hidden = true;

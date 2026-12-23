@@ -62,7 +62,8 @@ export function isTextFillableInput(tag: string, type?: string): boolean {
 
 export type ComboboxOutcome =
   | { readonly acted: true }
-  | ({ readonly refused: "no_such_option" } & Offered)
+  // A pressed option that opened a second list is `answer_not_kept`, with what that one offers.
+  | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   | {
       readonly refused:
         | "drawn_list"
@@ -322,7 +323,7 @@ async function clickOption(
     const inner = await openedSince(element, state.before, state, [listed, state.offered]);
     const back = await takeBack(element, state, now);
     return inner.options.length > 0 && "refused" in back && back.refused === "answer_not_kept"
-      ? { refused: "no_such_option", ...inner }
+      ? { ...back, ...inner }
       : back;
   } finally {
     await boxes.dispose();
