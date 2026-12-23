@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, listApplications } from "@applycalm/core/applications";
 import { runsOf, startRun } from "@applycalm/core/runs";
-import { Schema } from "effect";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { Effect, Schema } from "effect";
 import { SearchLinkSchema } from "../../src/shared/job.ts";
-import { searchAddress, searchScope } from "../../src/main/job-search.ts";
+import { searchAddress, searchScope, searchWork } from "../../src/main/job-search.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
@@ -85,6 +86,17 @@ void test("the turn is told the person's words, and nothing else of theirs", asy
   const { task = "" } = (await scope.search.turn()) ?? {};
   const data: unknown = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
   assert.deepEqual(data, { words: WORDS });
+});
+
+void test("a search says when its agent gets the task, and one that fails before that never does", async () => {
+  const { scope, run } = await searching("started");
+  const heard: string[] = [];
+  const work = await searchWork({ ...scope, cwd: folder, run });
+  await Effect.runPromise(work(fakeHarness([]), () => heard.push("got the task")));
+  assert.deepEqual(heard, ["got the task"]);
+  const failing = fakeHarness([], { fails: new Error("no harness") });
+  await assert.rejects(Effect.runPromise(work(failing, () => heard.push("failed"))));
+  assert.deepEqual(heard, ["got the task"]);
 });
 
 void test("an answer one of the turn's searches listed becomes the link, and a step of the run", async () => {

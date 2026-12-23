@@ -198,12 +198,19 @@ for (const language of ["en", "ar"] as const)
         await send(page, say, AGAIN[language]);
         await shown(retry, { timeout: STEP_MS });
         assert.equal(await feed.getByText(say("feed.clearedSearch")).count(), 0);
+        // A later message is for the turn that reads the posting, and no search is told it.
+        await send(page, say, WORDS[language].after);
+        await shown(feed.getByText(WORDS[language].after, { exact: true }), { timeout: STEP_MS });
         await retry.click();
         await shown(feed.getByText(say("run.ended.noPage")).nth(1), { timeout: STEP_MS });
         assert.deepEqual(toldData(app.userData), [
           JSON.stringify({ words: NAMED[language] }),
           JSON.stringify({ words: AGAIN[language] }),
         ]);
+        // The new words were read by their search, so they can be cleared too.
+        await box(page).fill("/clear");
+        await box(page).press("Enter");
+        await shown(feed.getByText(say("feed.clearedSearch")), { timeout: STEP_MS });
       } finally {
         await app.close();
       }

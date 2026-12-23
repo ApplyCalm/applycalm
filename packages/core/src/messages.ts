@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
-import { clearOf, type MessageRead, readsOf } from "./message-reads.ts";
+import { clearOf, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
@@ -150,6 +150,25 @@ export const takeMessages = (application: number) =>
     return yield* whole(taking);
     // No message can come between the look and the read.
   }).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+
+/**
+ * The words the search `run` of `application` is told, which it takes as any turn takes its
+ * messages. The words an application started from count as read already.
+ */
+export const takeSearchWords = (application: number, run: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const taking = Effect.gen(function* () {
+      const words = yield* searchMessage(application, run);
+      if (words === undefined) return undefined;
+      yield* sql`
+        UPDATE messages SET read_run = ${run}, clear_id = ${yield* clearOf(application, run)}
+        WHERE id = ${words.id} AND read_run IS NULL
+      `;
+      return words.text;
+    });
+    return yield* whole(taking);
+  });
 
 /** Queues again what `run` took, as its agent never heard its task. None of it is cleared. */
 export const giveBackMessages = (run: number) =>

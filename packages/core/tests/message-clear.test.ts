@@ -24,6 +24,7 @@ import {
   queuedMessages,
   startFromWords,
   takeMessages,
+  takeSearchWords,
   toldMessages,
 } from "../src/messages.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -178,6 +179,20 @@ void test("a turn that began before the clear hears the message it takes after i
       after.pictures.map(({ name }) => name),
       ["garden.png"],
     );
+  }));
+
+void test("a message sent after the clear, which a turn still starting takes, is told to later turns", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(JOB));
+    await atTime(folder, NOW, keepMessage(application, LEAD));
+    await turn(folder, application, NOW);
+    const run = await atTime(folder, NOW + MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 2 * MINUTE, clearWords(application));
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, SHORT));
+    const told = await atTime(folder, NOW + 4 * MINUTE, takeMessages(application));
+    assert.deepEqual(told.messages, [SHORT]);
+    await atTime(folder, NOW + 5 * MINUTE, endRun(run, "ended"));
+    assert.deepEqual(await later(folder, application), [SHORT]);
   }));
 
 /** What `who` said about `application`, as a helper's brief gives it. */
@@ -338,7 +353,8 @@ void test("a search has no words once they are cleared, and none is due until th
     );
     assert.deepEqual([await words(), await due()], [AGAIN, "search"]);
     await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, "The remote one."));
-    assert.equal(await words(), `${AGAIN}\nThe remote one.`);
+    // A search is told only the words it starts from (owner-answers.md, 2026-12-08).
+    assert.equal(await words(), AGAIN);
     // The feed keeps what was cleared.
     const shown = await inStore(folder, messagesOf(application));
     assert.equal(shown[0]?.text, NAMED);
@@ -352,4 +368,53 @@ void test("a search that began before the clear keeps its words, and the next on
     assert.equal(await inStore(folder, searchWords(application)), undefined);
     const next = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
     assert.equal(await inStore(folder, searchWords(application, next)), undefined);
+  }));
+
+void test("a message queued before the clear is never told to a search", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await searching(folder);
+    await atTime(folder, NOW, keepMessage(application, SHORT));
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "noPage" }));
+    await atTime(folder, NOW + MINUTE, clearWords(application));
+    const words = () => inStore(folder, searchWords(application));
+    assert.equal(await words(), undefined);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, AGAIN));
+    assert.equal(await words(), AGAIN);
+    // It still waits for the turn that reads the posting.
+    const told = await inStore(folder, toldMessages(application));
+    assert.deepEqual(told.newMessages, [SHORT, AGAIN]);
+  }));
+
+void test("a search reads the words it is told, so the person can clear them again", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await searching(folder);
+    assert.equal(await inStore(folder, takeSearchWords(application, run)), NAMED);
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "noPage" }));
+    await atTime(folder, NOW + MINUTE, clearWords(application));
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, AGAIN));
+    await atTime(folder, NOW + 3 * MINUTE, keepMessage(application, SHORT));
+    const next = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    // Cleared as the search began, its words are still the search's own, and no later one's.
+    assert.equal(await inStore(folder, takeSearchWords(application, next)), AGAIN);
+    assert.equal(await inStore(folder, takeSearchWords(application, next)), AGAIN);
+    assert.equal((await inStore(folder, queuedMessages(application))).length, 1);
+    await atTime(folder, NOW + 5 * MINUTE, endRun(next, "failed"));
+    assert.equal(await inStore(folder, searchWords(application)), AGAIN);
+    assert.equal(await atTime(folder, NOW + 6 * MINUTE, clearWords(application)), true);
+    assert.equal(await inStore(folder, searchWords(application)), undefined);
+    assert.deepEqual(await later(folder, application), [SHORT]);
+  }));
+
+void test("words cleared as their search was starting are cleared as it reads them", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await searching(folder);
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "noPage" }));
+    await atTime(folder, NOW + MINUTE, clearWords(application));
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, AGAIN));
+    const next = await atTime(folder, NOW + 3 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 3 * MINUTE, addRunEvent(next, says("Looking.")));
+    await atTime(folder, NOW + 4 * MINUTE, clearWords(application));
+    assert.equal(await inStore(folder, takeSearchWords(application, next)), AGAIN);
+    assert.deepEqual(await later(folder, application), []);
   }));

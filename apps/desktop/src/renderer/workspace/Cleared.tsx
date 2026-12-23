@@ -12,7 +12,11 @@ export function Cleared({ item }: { readonly item: Extract<FeedItem, { kind: "cl
     <p data-part="cleared" className="flex items-baseline gap-2 text-small text-ink-muted">
       <When at={item.at} />
       <Icon icon={Eraser} className="mt-0.5 self-start" />
-      <span>{item.wantsWords ? t("feed.clearedSearch") : t("feed.cleared")}</span>
+      {item.wantsWords ? (
+        <span className="text-ink">{t("feed.clearedSearch")}</span>
+      ) : (
+        <span>{t("feed.cleared")}</span>
+      )}
     </p>
   );
 }

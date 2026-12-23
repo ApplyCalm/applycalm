@@ -7,7 +7,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
 import { searchWords } from "@applycalm/core/message-reads";
-import { queuedMessages, toldMessages } from "@applycalm/core/messages";
+import { queuedMessages, takeSearchWords, toldMessages } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
 import { append, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
@@ -284,7 +284,11 @@ async function searched(next: NextTurns, application: number): Promise<string | 
   searching.add(application);
   try {
     if ((await next.workspace(dueTurn(application))) !== "search") return undefined;
-    const words = (run?: number) => next.workspace(searchWords(application, run));
+    // A look before the search has a run takes nothing.
+    const words = (run?: number) =>
+      next.workspace(
+        run === undefined ? searchWords(application) : takeSearchWords(application, run),
+      );
     const scope = searchScope(next, application, words);
     return (await next.runTurn(scope)) ? scope.search.link() : undefined;
   } finally {
