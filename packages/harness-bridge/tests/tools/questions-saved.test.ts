@@ -36,3 +36,14 @@ void test("ac_ask_user keeps the saved answer its draft translates, and refuses 
     const [waiting] = await store(folder, waitingQuestions(application));
     assert.deepEqual(waiting?.original, { text: "من أول مارس", language: "ar" });
   }));
+
+void test("ac_ask_user keeps the language of its draft, and refuses words in place of its code", () =>
+  withRun("draft-language", async ({ server, folder, application }) => {
+    const ask = { question: "Wann können Sie anfangen?", draft: "Ab dem 1. März" };
+    const words = await call(server, "ac_ask_user", { ...ask, draftLanguage: "German" });
+    assert.ok(words === undefined || words.isError);
+    const kept = await call(server, "ac_ask_user", { ...ask, draftLanguage: "DE" });
+    assert.equal(kept?.isError, false);
+    const [waiting] = await store(folder, waitingQuestions(application));
+    assert.equal(waiting?.draftLanguage, "de");
+  }));

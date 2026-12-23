@@ -6,7 +6,7 @@ import { Clock, Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { answerFiles, knownKind } from "./answer-files.ts";
 import { applicationLanguage } from "./applications.ts";
-import { languageIn, languageOf, mayBeIn } from "./languages.ts";
+import { canonicalCode, LanguageCode, languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
 import { needsHandBack } from "./page-waits.ts";
 import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from "./runs.ts";
@@ -21,6 +21,8 @@ export const QuestionAsk = Schema.Struct({
   question: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000)),
   /** An answer the agent drafted from the profile, which the person edits. */
   draft: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(4000))),
+  /** The code of the language `draft` is in, which only its writer knows. */
+  draftLanguage: Schema.optionalKey(LanguageCode),
   /** What the form offers for a field that takes one of a short list, which the person picks from. */
   options: Schema.optionalKey(
     Schema.Array(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(300))).check(
@@ -176,7 +178,7 @@ const originalOf = (id: number, seen: SeenAnswers) =>
  */
 export const askQuestion = (
   id: number,
-  { question, draft, options = [], saveable, fromSaved }: QuestionAsk,
+  { question, draft, draftLanguage, options = [], saveable, fromSaved }: QuestionAsk,
   yesNo = false,
   seen: SeenAnswers = new Map(),
 ) =>
@@ -203,6 +205,9 @@ export const askQuestion = (
         draft: yesNo ? "" : (draft ?? ""),
         saveable: saveable ?? true,
         ...(yesNo ? { yesNo } : {}),
+        ...(yesNo || draftLanguage === undefined
+          ? {}
+          : { draftLanguage: canonicalCode(draftLanguage) }),
         ...(yesNo || original === undefined ? {} : { original }),
         ...(yesNo || options.length === 0 ? {} : { options: [...new Set(options)] }),
         at: happened,
@@ -325,16 +330,15 @@ const answerText = (asked: Asked, given: GivenAnswer) => {
 
 /**
  * The language of the answer `text` to `asked` of `application`: a Yes or a No is in the app's own
- * words, a draft sent as the agent wrote it is in the application's language, and typed words are
- * in the one their letters settle, if any.
+ * words, a draft sent as the agent wrote it is in the language the agent gave with it, and any other
+ * words are in the one their letters settle, if any (Next 377).
  */
 const answerLanguage = (application: number, asked: Asked, given: GivenAnswer, text: string) =>
   Effect.map(applicationLanguage(application), (language) => {
     if ("choice" in given) return languageOf(text);
-    const drafted = text.trim() === asked.draft.trim();
-    return drafted && language !== null && mayBeIn(text, language)
-      ? language
-      : languageIn(text, language);
+    const { draft, draftLanguage } = asked;
+    const drafted = draftLanguage !== undefined && text.trim() === draft.trim();
+    return drafted && mayBeIn(text, draftLanguage) ? draftLanguage : languageIn(text, language);
   });
 
 /**
