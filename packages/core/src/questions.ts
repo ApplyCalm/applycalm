@@ -14,7 +14,8 @@ import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
 /** A value as it is compared: its words in lower case, with single spaces. */
-export const plainOf = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+export const plainOf = (value: string) =>
+  value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
 
 /** A question the agent asks (ac_ask_user), one object as MCP takes a tool's parameters. */
 export const QuestionAsk = Schema.Struct({

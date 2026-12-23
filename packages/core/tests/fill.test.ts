@@ -148,6 +148,24 @@ void test("a value and a label in wide letters, with the mark of a required fiel
     );
   }));
 
+void test("a label and a value with an accent written as a mark of its own keep their source", () =>
+  inFolder(async (folder) => {
+    const first = await approved(folder);
+    const asked = await atTime(folder, NOW, startRun(first, "codex"));
+    await atTime(folder, NOW, askQuestion(asked, { question: "Votre r\u00E9gion ?" }));
+    await atTime(
+      folder,
+      NOW,
+      answerQuestion(first, { number: 1, text: "Qu\u00E9bec", save: true }),
+    );
+    const second = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(second, "codex"));
+    const filled = { field: "Votre re\u0301gion *", value: "Que\u0301bec" };
+    await atTime(folder, NOW + MINUTE, keepFilled(fill, filled));
+    const [kept] = (await lastEvents(folder, second, 1)) ?? [];
+    assert.equal(kept?.kind === "filled" ? kept.from : kept?.kind, "saved");
+  }));
+
 void test("a field that holds a wanted role takes it from the profile, and a Yes does not", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
