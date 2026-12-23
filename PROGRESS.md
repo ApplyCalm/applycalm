@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Give a file field no file when words that may lie over its ground say that it sends.
 - 2026-12-23 Hold a form its page sends once the agent ticks a box or a radio button the page shows.
 - 2026-12-23 Hold a form its page sends once it has a file, and give a CV to a field in a dialog.
 - 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show the day a snoozed row comes back, keep Delete in sight in a small window, put the snooze days in order and name what each choice does.
 - 2026-12-23 Keep pictures of the job menu, snooze, Settled, the delete question and the notification settings.
 - 2026-12-23 Research where Arabic-speaking job seekers apply, and propose a route for each board.
-- 2026-12-23 Ask about the AI service in the person's Codex settings in plain words, with each address on its own line and what to do instead.

@@ -40,6 +40,14 @@ void test("a file field drawn as a button that sends takes no file", LIMIT, asyn
         "يرسل في نافذة": SENDS,
         // A dialog with no ground of its own shows the button behind it.
         "Sends through a clear dialog": SENDS,
+        // A ground that is clear or not drawn where the field stands shows it too.
+        "Sends in a clear edge": SENDS,
+        "Sends past its ground": SENDS,
+        "Sends on no ground": SENDS,
+        // No press reaches this drawing, which lies over the ground all the same.
+        "Sends under a still part": SENDS,
+        "Sends under painted words": SENDS,
+        "Takes in an edged dialog": TAKES,
         "Opens the modal": TAKES,
         "Takes in a modal": TAKES,
         "Sends in a modal": SENDS,
@@ -53,6 +61,7 @@ void test("a file field drawn as a button that sends takes no file", LIMIT, asyn
         "يأخذ في نافذة",
         "Takes over a still page",
         "Takes over a page turned off",
+        "Takes in an edged dialog",
         "Opens the modal",
         "Takes in a modal",
       ],

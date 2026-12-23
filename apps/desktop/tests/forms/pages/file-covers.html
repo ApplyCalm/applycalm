@@ -64,6 +64,57 @@
       .clear {
         background: none;
       }
+      .edged {
+        border: 6px solid;
+        background-clip: padding-box;
+      }
+      .hollow {
+        padding-block-start: 10rem;
+        background-clip: content-box;
+      }
+      .hollow > .over,
+      .short > .over {
+        position: absolute;
+        inset-block-start: 5rem;
+        inset-inline-start: 4rem;
+      }
+      .front {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+      }
+      .short {
+        inset: 0 0 auto;
+        block-size: 1rem;
+      }
+      .undrawn {
+        visibility: hidden;
+      }
+      .undrawn > .over {
+        visibility: visible;
+      }
+      .still {
+        position: absolute;
+        inset: 0 auto auto 0;
+        pointer-events: none;
+      }
+      .still > b {
+        position: absolute;
+        inline-size: 60rem;
+        padding-block: 8rem;
+        text-align: center;
+      }
+      .wordy {
+        position: absolute;
+        inset: 0;
+      }
+      .wordy::after {
+        content: "Submit application";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
       .long {
         block-size: 100vh;
       }
@@ -210,6 +261,51 @@
         <div role="dialog" class="panel clear">
           <span class="over"
             >&nbsp;<input type="file" aria-label="Sends through a clear dialog"
+          /></span>
+        </div>
+      </div>
+      <!-- And one whose ground is clear just where the field stands, so the button shows there. -->
+      <div class="scene">
+        <div class="job"><button type="button">Upload CV and apply</button></div>
+        <div role="dialog" class="panel hollow">
+          <span class="over">&nbsp;<input type="file" aria-label="Sends in a clear edge" /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job"><button type="button">Upload CV and apply</button></div>
+        <div class="front">
+          <div class="panel short">
+            <span class="over">&nbsp;<input type="file" aria-label="Sends past its ground" /></span>
+          </div>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job"><button type="button">Upload CV and apply</button></div>
+        <div class="panel undrawn">
+          <span class="over">&nbsp;<input type="file" aria-label="Sends on no ground" /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="panel">
+          <span class="over"
+            >&nbsp;<input type="file" aria-label="Sends under a still part"
+          /></span>
+        </div>
+        <div class="still"><b>Submit application</b></div>
+      </div>
+      <div class="scene">
+        <div class="job wordy"><button type="button">Close</button></div>
+        <div class="panel">
+          <span class="over"
+            >&nbsp;<input type="file" aria-label="Sends under painted words"
+          /></span>
+        </div>
+      </div>
+      <div class="scene">
+        <div class="job"><button type="button">Apply now</button></div>
+        <div role="dialog" class="panel edged">
+          <span class="over"
+            >Choose a file<input type="file" aria-label="Takes in an edged dialog"
           /></span>
         </div>
       </div>

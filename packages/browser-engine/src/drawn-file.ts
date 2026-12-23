@@ -3,6 +3,7 @@
 // owner's to read line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
+import { behindOnPage, type Box, groundOnPage, hiddenOnPage, type Place } from "./ground.ts";
 import { type Css, cssOnPage, type Kit, kitOnPage } from "./written.ts";
 
 // A button's edge around the field that lies on it.
@@ -15,28 +16,6 @@ const VALUED = "input:is([type=submit i], [type=button i], [type=image i], [type
 
 // What the page's own code answers is parsed.
 const readWords = Schema.decodeUnknownSync(Schema.NullOr(Schema.Array(Schema.String)));
-
-interface Box {
-  readonly x: number;
-  readonly y: number;
-  /** Where it ends across the window, and down it. */
-  readonly toX: number;
-  readonly toY: number;
-}
-
-/** Where on the page a field stands. */
-interface Place {
-  /** The document and the shadow roots the field stands in. */
-  readonly roots: readonly unknown[];
-  /** Whether what the page draws of `element` is at the field. */
-  readonly isThere: (element: unknown) => boolean;
-  /** The elements around the field, from it outwards, and the middle of what shows of it. */
-  readonly around: ReadonlySet<unknown>;
-  readonly middle: readonly [number, number];
-  /** The element around another as the page shows them, out of a shadow root too. */
-  readonly outOf: (element: unknown) => unknown;
-  readonly styleOf: (element: unknown, name: string) => string;
-}
 
 /** Finds where `field` shows, once it is in the middle of the window. */
 function placeOnPage(
@@ -51,10 +30,12 @@ function placeOnPage(
     );
     return { x, y, toX: x + width, toY: y + height };
   };
-  const styleOf = (element: unknown, name: string): string => {
+  const styleOf = (element: unknown, name: string, pseudo?: string): string => {
     const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
     const styles: unknown =
-      typeof computed === "function" ? Reflect.apply(computed, globalThis, [element]) : undefined;
+      typeof computed === "function"
+        ? Reflect.apply(computed, globalThis, [element, pseudo])
+        : undefined;
     // A page that keeps its style from being read keeps what it draws from the guard.
     state.unread ||= typeof styles !== "object" || styles === null;
     return String(call("CSSStyleDeclaration", "getPropertyValue", styles, name));
@@ -88,54 +69,8 @@ function placeOnPage(
     const over = [x - box.x, y - box.y, box.toX - toX, box.toY - toY];
     return over.every((one) => one <= edge) || call("Element", "matches", element, button) === true;
   };
-  return { roots, isThere, around, middle: [midX, midY], outOf, styleOf };
-}
-
-/**
- * Tells what the ground of the field hides, as a dialog hides the page behind it: the first element
- * around the field that nothing shows through. Without one, nothing is hidden.
- */
-function hiddenOnPage(
-  _field: unknown,
-  { kit, place }: { readonly kit: Kit; readonly place: Place },
-): (element: unknown) => boolean {
-  const { call, listOf, state } = kit;
-  const { roots, around, middle, outOf, styleOf } = place;
-  const outwards = [...around];
-  const plain = { opacity: "1", filter: "none", "mask-image": "none", "mix-blend-mode": "normal" };
-  const isPlain = (one: unknown) =>
-    Object.entries(plain).every(([name, value]) => styleOf(one, name) === value);
-  const start = outwards.findIndex((one, at) => {
-    const colour = styleOf(one, "background-color");
-    // A colour that lets some through has a fourth part, or is written with a slash.
-    const solid = colour !== "" && !colour.startsWith("rgba(") && !colour.includes("/");
-    const whole = styleOf(one, "background-clip") !== "text";
-    return solid && whole && outwards.slice(at).every(isPlain);
-  });
-  if (start < 0) return () => false;
-  const ground = outwards[start];
-  // The ground, or in the page around its shadow root, what holds it.
-  const holders = new Set(outwards.slice(start));
-  const above = new Set(
-    roots.flatMap((root) => {
-      const kind = call("Node", "nodeType", root) === 11 ? "ShadowRoot" : "Document";
-      const all = listOf(call(kind, "elementsFromPoint", root, ...middle));
-      const at = all.findIndex((one) => holders.has(one));
-      return at < 0 ? all : all.slice(0, at);
-    }),
-  );
-  const isIn = (element: unknown): boolean => {
-    let at = element;
-    while (at !== ground && at !== null && at !== undefined && !state.unread) at = outOf(at);
-    return at === ground;
-  };
-  // A point finds nothing that lets presses through, so such a drawing counts wherever it lies. A
-  // page that turns off all a dialog lies over does so around them.
-  const isDrawing = (element: unknown): boolean =>
-    styleOf(element, "pointer-events") === "none" &&
-    styleOf(outOf(element), "pointer-events") !== "none";
-  return (element) =>
-    !around.has(element) && !above.has(element) && !isIn(element) && !isDrawing(element);
+  const shown = { x, y, toX, toY };
+  return { roots, isThere, around, shown, middle: [midX, midY], boxOf, outOf, styleOf };
 }
 
 interface Drawn {
@@ -196,7 +131,11 @@ export async function drawnAtFile(field: ElementHandle): Promise<readonly string
   try {
     const place = await field.evaluateHandle(placeOnPage, { kit, edge: EDGE_PX, button: BUTTON });
     held.push(place);
-    const isHidden = await field.evaluateHandle(hiddenOnPage, { kit, place });
+    const ground = await field.evaluateHandle(groundOnPage, { kit, place });
+    held.push(ground);
+    const behind = await field.evaluateHandle(behindOnPage, { kit, place, ground });
+    held.push(behind);
+    const isHidden = await field.evaluateHandle(hiddenOnPage, { kit, place, ground, behind });
     held.push(isHidden);
     const css = await field.evaluateHandle(cssOnPage, kit);
     held.push(css);
