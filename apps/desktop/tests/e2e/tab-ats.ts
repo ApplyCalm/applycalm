@@ -136,8 +136,9 @@ async function testTakeoverDuringDebounce(
       ),
     );
     await input;
-    tab.sendInputEvent({ type: "keyDown", keyCode: "Shift" });
-    tab.sendInputEvent({ type: "keyUp", keyCode: "Shift" });
+    // Shift or its like alone takes no tab (presses.ts), so the person presses a letter.
+    tab.sendInputEvent({ type: "keyDown", keyCode: "a" });
+    tab.sendInputEvent({ type: "keyUp", keyCode: "a" });
     return { arabicTakenOver, arabicCityAfterTakeover, keyDuringPoll: await pending };
   } finally {
     keyboard.stop();
