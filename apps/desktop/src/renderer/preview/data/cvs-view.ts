@@ -77,7 +77,10 @@ function openOf(cv: MadeUpCv, lastUsed: Date | undefined, t: TFunction): OpenCv 
 }
 
 /** The CV with this id as its form opens it, or undefined when the preview has none. */
-export function previewCvToEdit(id: string | undefined): CvToEdit | undefined {
+export function previewCvToEdit(
+  id: string | undefined,
+  wordsIn: (language: Cv["language"]) => TFunction,
+): CvToEdit | undefined {
   const cv = CVS.find((found) => found.id === id);
   if (cv === undefined) return undefined;
   return {
@@ -89,6 +92,7 @@ export function previewCvToEdit(id: string | undefined): CvToEdit | undefined {
     entries: cv.sections.flatMap((section) => section.lines.map((line) => line.entry)),
     skillOrder: [],
     template: "clean-classic",
+    printable: printableOf(cv, wordsIn(cv.language)),
     choices: PROFILE.jobs.flatMap((job) =>
       job.entries
         .filter((entry) => entry.useInCvs)

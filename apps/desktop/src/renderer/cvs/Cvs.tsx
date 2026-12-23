@@ -1,6 +1,7 @@
 import { FileText, Pencil, Plus } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { count, dayMonth, isolated, sinceShort } from "../format.ts";
@@ -11,6 +12,8 @@ import { ActionLink } from "../profile/parts.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { Fact } from "../workspace/Facts.tsx";
 import { Sheet } from "./Sheet.tsx";
+import { TemplatePicker } from "./TemplatePicker.tsx";
+import { templateWords } from "./templates.ts";
 import type { CvEntryLink, CvItem, CvsView, OpenCv } from "./view.ts";
 
 /** When the CV was last used, as `say` writes a date, or that no application has used it yet. */
@@ -100,8 +103,47 @@ function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
   );
 }
 
+/** Saves the template the person chose for the CV with `id`. Undefined on a preview page. */
+type ChooseTemplate = ((id: string, template: CvTemplate) => Promise<void>) | undefined;
+
+interface CvRecordProps {
+  readonly cv: OpenCv;
+  readonly choose: ChooseTemplate;
+}
+
+/** The templates, one of which the CV prints in from the moment the person chooses it. */
+function Template({ cv, choose }: CvRecordProps) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  const save = async (template: CvTemplate) => {
+    setFailed(false);
+    try {
+      await choose?.(cv.id, template);
+    } catch (error) {
+      // The person sees that nothing was saved. The cause goes to the developer console.
+      console.error(error);
+      setFailed(true);
+    }
+  };
+  return (
+    <Section title={t("cvs.template")}>
+      <TemplatePicker
+        printable={cv.printable}
+        chosen={cv.printable.template}
+        choose={(template) => void save(template)}
+      />
+      {failed ? (
+        <p role="alert" className="text-small text-danger">
+          {t("settings.saveFailed")}
+        </p>
+      ) : null}
+      <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
+    </Section>
+  );
+}
+
 /** The open CV beside the list, as an application's record sits beside the Applications list. */
-function CvRecord({ cv }: { readonly cv: OpenCv }) {
+function CvRecord({ cv, choose }: CvRecordProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const locale = useLocale();
@@ -134,7 +176,7 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
         </div>
         <dl aria-label={t("cvs.facts")} className="flex flex-wrap gap-1.5">
           <Fact name={t("cvs.language")}>{nameOfLanguage(cv.language, language)}</Fact>
-          <Fact name={t("cvs.template")}>{t("cvs.classic")}</Fact>
+          <Fact name={t("cvs.template")}>{templateWords(t)[cv.printable.template].name}</Fact>
           <Fact name={t("cvs.lastUsed")}>{used}</Fact>
         </dl>
       </header>
@@ -143,6 +185,7 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
           <Entries entries={cv.entries} />
           <p className="text-small text-pretty text-ink-muted">{t("cvs.entriesHint")}</p>
         </Section>
+        <Template cv={cv} choose={choose} />
         <Section title={t("cvs.preview")}>
           <Sheet printable={cv.printable} name={cv.name} />
         </Section>
@@ -173,13 +216,14 @@ interface CvsProps {
   /** The time the list's "last used" counts from. */
   readonly now: Date;
   readonly state: SettingsState;
+  readonly choose?: ChooseTemplate;
 }
 
 /**
  * The CVs page: the person's CVs, each built on the one profile, beside the open one. It opens
  * on the CV used last (PRD, Screens; DESIGN.md, The CVs page).
  */
-export function Cvs({ route, view, readFailed = false, now, state }: CvsProps) {
+export function Cvs({ route, view, readFailed = false, now, state, choose }: CvsProps) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
@@ -196,14 +240,14 @@ export function Cvs({ route, view, readFailed = false, now, state }: CvsProps) {
             {t("cvs.add")}
           </Button>
         </PageHeader>
-        <CvsBody view={view} readFailed={readFailed} now={now} />
+        <CvsBody view={view} readFailed={readFailed} now={now} choose={choose} />
       </div>
     </AppFrame>
   );
 }
 
 /** The list beside the open CV, or what the page says with no CV, or while it has none to show. */
-function CvsBody({ view, readFailed, now }: Omit<CvsProps, "route" | "state">) {
+function CvsBody({ view, readFailed, now, choose }: Omit<CvsProps, "route" | "state">) {
   const { t } = useTranslation();
   if (view === undefined)
     return readFailed ? (
@@ -227,7 +271,7 @@ function CvsBody({ view, readFailed, now }: Omit<CvsProps, "route" | "state">) {
           ))}
         </ul>
       </div>
-      <CvRecord key={open.id} cv={open} />
+      <CvRecord key={open.id} cv={open} choose={choose} />
     </div>
   );
 }

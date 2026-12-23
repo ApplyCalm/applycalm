@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import type { CvRow } from "../../shared/cvs.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Cvs } from "./Cvs.tsx";
+import { inEachTemplate } from "./templates.ts";
 import type { CvItem, CvsView } from "./view.ts";
 
 type Loaded = { readonly rows: readonly CvRow[] } | { readonly failed: true };
@@ -26,6 +28,22 @@ function viewOf(rows: readonly CvRow[], id: string | undefined): CvsView {
   };
 }
 
+const inTemplate = (row: CvRow, template: CvTemplate): CvRow => ({
+  ...row,
+  printable: inEachTemplate(row.printable)[template],
+});
+
+/** The workspace's CVs, or that they could not be read. */
+async function readCvs(): Promise<Loaded> {
+  try {
+    return { rows: await window.applycalm.listCvs() };
+  } catch (error) {
+    // The page says the CVs could not be read. The cause goes to the console.
+    console.error(error);
+    return { failed: true };
+  }
+}
+
 /** The CVs page on the workspace's own CVs, read once each time the page opens. */
 export function CvsScreen({
   route,
@@ -39,19 +57,27 @@ export function CvsScreen({
   useEffect(() => {
     let current = true;
     const load = async () => {
-      try {
-        const rows = await window.applycalm.listCvs();
-        if (current) setLoaded({ rows });
-      } catch (error) {
-        // The page says the CVs could not be read. The cause goes to the console.
-        console.error(error);
-        if (current) setLoaded({ failed: true });
-      }
+      const read = await readCvs();
+      if (current) setLoaded(read);
     };
     void load();
     return () => {
       current = false;
     };
+  }, []);
+  const choose = useCallback(async (cv: string, template: CvTemplate) => {
+    // The page shows the choice at once, and the CVs as they are saved when it was not kept.
+    setLoaded((shown) =>
+      shown !== undefined && "rows" in shown
+        ? { rows: shown.rows.map((row) => (row.id === cv ? inTemplate(row, template) : row)) }
+        : shown,
+    );
+    try {
+      await window.applycalm.chooseCvTemplate({ id: cv, template });
+    } catch (error) {
+      setLoaded(await readCvs());
+      throw error;
+    }
   }, []);
   const id = route.split("/")[1];
   // The view stays the same object while the CVs and the address do, so a sheet draws once.
@@ -66,6 +92,7 @@ export function CvsScreen({
       readFailed={loaded !== undefined && "failed" in loaded}
       now={now}
       state={state}
+      choose={choose}
     />
   );
 }

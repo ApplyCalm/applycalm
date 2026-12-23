@@ -51,6 +51,8 @@ export type CvTemplateInput = typeof CvTemplateInputSchema.Type;
 /** A CV as its form opens, with every entry of My profile a CV may show. */
 const CvToEditSchema = Schema.Struct({
   ...CvEditInputSchema.fields,
+  /** What it prints as it is saved, which the form's templates show. */
+  printable: PrintableCvSchema,
   choices: Schema.Array(
     Schema.Struct({
       id: Schema.String,
