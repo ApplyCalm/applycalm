@@ -21,8 +21,7 @@ import {
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
-import { sourceOf } from "./pending-picks.ts";
-import { isCodexSource } from "./picker-models.ts";
+import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import { answeredCard, questionCard, unansweredQuestions } from "./live-questions.ts";
 
 /**

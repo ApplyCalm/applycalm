@@ -3,7 +3,10 @@ import { type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
 import {
+  type AccountColour,
+  type AccountLook,
   cliOf,
+  colourOf,
   type OpenCodeChoice,
   type CodexAccount,
   type CodexAccountAdd,
@@ -38,6 +41,8 @@ export interface AccountsView {
   readonly list: readonly CodexAccount[];
   /** The account runs use, or null for the Codex in the person's own home. */
   readonly inUse: string | null;
+  /** The look of the Codex in the person's own home, once they chose any of it. */
+  readonly own?: AccountLook | undefined;
   readonly views: Readonly<Record<string, CodexView>>;
   /** The account whose folder holds the default Codex folder, null for none, undefined unknown. */
   readonly holder: string | null | undefined;
@@ -53,6 +58,8 @@ export interface ProvidersActions extends Omit<
   | "onSignOut"
   | "onSignInKey"
   | "onRename"
+  | "onColour"
+  | "onShowDetails"
   | "onUse"
   | "onRemove"
   | "onStartAdd"
@@ -69,6 +76,8 @@ export interface ProvidersActions extends Omit<
   readonly onSignIn: (account: string | null) => void;
   readonly onSignInKey: (account: string | null, apiKey: string) => void;
   readonly onRename: (account: string, name: string) => void;
+  readonly onColour: (account: string | null, colour: AccountColour | null) => void;
+  readonly onShowDetails: (account: string | null, show: boolean) => void;
   readonly onUse: (account: string | null) => void;
   /** `held` says the default Codex folder goes with the account's, so its check is stale. */
   readonly onRemove: (account: string, busy: () => void, held: boolean) => void;
@@ -146,12 +155,14 @@ function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
       id,
       version: loadedOf(codex)?.version ?? provider.version,
       status: codexStatus(codex),
+      colour: accounts.list.length === 0 ? undefined : colourOf(accounts.own),
     };
     const added = accounts.list.map((account): ProviderRow => {
       const view = accounts.views[account.id] ?? "loading";
       return {
         id,
         account: { id: account.id, name: account.name },
+        colour: colourOf(account),
         version: loadedOf(view)?.version ?? provider.version,
         status: codexStatus(view),
       };
@@ -215,6 +226,15 @@ function codexNotice(notices: ProvidersSectionProps["notices"], key: string) {
   return notices[key] ?? install;
 }
 
+/** The actions that name the page's account, or null for the person's own Codex. */
+const actionsOn = (actions: ProvidersActions, ref: string | null) => ({
+  onSignIn: () => actions.onSignIn(ref),
+  onSignInKey: (apiKey: string) => actions.onSignInKey(ref, apiKey),
+  onColour: (colour: AccountColour | null) => actions.onColour(ref, colour),
+  onShowDetails: (show: boolean) => actions.onShowDetails(ref, show),
+  onUse: () => actions.onUse(ref),
+});
+
 /** The props of the Codex page of the person's own home, or of `account`. */
 export function codexPageProps(
   props: ProvidersSectionProps,
@@ -245,6 +265,8 @@ export function codexPageProps(
     notice: props.signingOut === key ? "signingOut" : codexNotice(props.notices, key),
     place: {
       account,
+      look: account ?? accounts.own,
+      coloured: accounts.list.length > 0,
       sharing,
       holdsDefault: accounts.holder === undefined ? undefined : accounts.holder === account?.id,
       anyAccount: accounts.list.length > 0 || provider !== undefined,
@@ -255,19 +277,17 @@ export function codexPageProps(
     },
     actions: {
       ...actions,
+      ...actionsOn(actions, ref),
       onInstall: () => actions.onInstall("codex"),
       onCancelInstall: () => actions.onCancelInstall("codex"),
       onGuide: () => actions.onGuide("codex"),
-      onSignIn: () => actions.onSignIn(ref),
       onSignOut: () =>
         actions.onSignOut(
           ref,
           sharing.map((other) => other.id),
           typeof view === "string" ? undefined : view.defaultId,
         ),
-      onSignInKey: (apiKey) => actions.onSignInKey(ref, apiKey),
       onRename: (name) => (ref === null ? undefined : actions.onRename(ref, name)),
-      onUse: () => actions.onUse(ref),
       onRemove: (onBusy, held) => (ref === null ? undefined : actions.onRemove(ref, onBusy, held)),
       onStartAdd,
     },

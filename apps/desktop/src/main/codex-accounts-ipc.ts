@@ -5,6 +5,8 @@ import { CHANNELS } from "../shared/bridge.ts";
 import {
   type CodexAccountAdded,
   CodexAccountAddSchema,
+  CodexAccountColourSchema,
+  CodexAccountDetailsSchema,
   CodexAccountIdSchema,
   CodexAccountRefSchema,
   CodexAccountRenameSchema,
@@ -12,11 +14,13 @@ import {
 import type { CodexBinaryChoice } from "../shared/settings-info.ts";
 import {
   chooseAccount,
+  colourAccount,
   deleteAccountFolder,
   makeAccount,
   removeAccount,
   renameAccount,
   roomForAccount,
+  showAccountDetails,
   withAccount,
 } from "./codex-accounts.ts";
 import { defaultHolderOf } from "./codex-sessions.ts";
@@ -54,6 +58,12 @@ export function serveCodexAccounts(
   });
   handle(window, CHANNELS.renameCodexAccount, CodexAccountRenameSchema, ({ id, name }) =>
     keeper.edit((current) => renameAccount(current, id, name)),
+  );
+  handle(window, CHANNELS.colourCodexAccount, CodexAccountColourSchema, (request) =>
+    keeper.edit((current) => colourAccount(current, request)),
+  );
+  handle(window, CHANNELS.showCodexDetails, CodexAccountDetailsSchema, (request) =>
+    keeper.edit((current) => showAccountDetails(current, request)),
   );
   handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, (id) =>
     removeAccount(data, keeper, signIns, id),

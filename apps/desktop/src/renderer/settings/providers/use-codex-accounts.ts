@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CodexAccountAdd, CodexAccountAdded } from "../../../shared/settings.ts";
+import type {
+  AccountColour,
+  CodexAccountAdd,
+  CodexAccountAdded,
+  Settings,
+} from "../../../shared/settings.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { AddOutcome } from "./AddAccountDialog.tsx";
+import type { AccountsView } from "./ProvidersSection.tsx";
 import type { CodexView } from "./provider-status.ts";
 
 /** Codex's check in \`account\`'s home, or in the person's own home when null. */
@@ -90,8 +96,47 @@ export function useAccountViews(ids: readonly string[]) {
     },
     [readEach],
   );
-  return { known: { views, holder }, checkAll, show, recheck };
+  return { known: { views, holder }, checkAll, show, recheck, reread: readEach };
 }
+
+/**
+ * The colour of an account, and whether its email and plan show. After the second, `reread` checks
+ * the account again and the page keeps its last check meanwhile, so nothing on it moves.
+ */
+export function useAccountLook(
+  saveWith: SettingsState["saveWith"],
+  reread: { readonly own: () => void; readonly each: (accounts: readonly string[]) => void },
+) {
+  const { own, each } = reread;
+  const onColour = useCallback(
+    (account: string | null, colour: AccountColour | null) =>
+      void saveWith(() => window.applycalm.colourCodexAccount({ account, colour })),
+    [saveWith],
+  );
+  const onShowDetails = useCallback(
+    (account: string | null, show: boolean) => {
+      const change = async () => {
+        const kept = await saveWith(() => window.applycalm.showCodexDetails({ account, show }));
+        if (!kept) return;
+        if (account === null) own();
+        else each([account]);
+      };
+      void change();
+    },
+    [saveWith, own, each],
+  );
+  return { onColour, onShowDetails };
+}
+
+/** What Settings keeps of the Codex accounts, with each one's check. */
+export const accountsOf = (
+  { codexAccount, ownCodex }: Settings,
+  known: Pick<AccountsView, "list" | "views" | "holder">,
+): AccountsView => ({
+  inUse: codexAccount ?? null,
+  own: ownCodex,
+  ...known,
+});
 
 async function onBrowseHome() {
   const picked = await window.applycalm.chooseCodexHome();

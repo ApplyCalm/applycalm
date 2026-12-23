@@ -14,7 +14,13 @@ import { currentNotices, useInstallations } from "./use-installations.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
-import { readCodex, useAccountActions, useAccountViews } from "./use-codex-accounts.ts";
+import {
+  accountsOf,
+  readCodex,
+  useAccountActions,
+  useAccountLook,
+  useAccountViews,
+} from "./use-codex-accounts.ts";
 
 /** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
 type Notify = (key: string, notice: ProviderNotice) => void;
@@ -53,10 +59,13 @@ function useChecks() {
     setCodex("loading");
     void readers.current.codex.read(() => readCodex(null));
   }, []);
+  const reread = useCallback(() => {
+    void readers.current.codex.read(() => readCodex(null));
+  }, []);
   const show = useCallback((view: CodexView) => {
     void readers.current.codex.read(() => Promise.resolve(view));
   }, []);
-  return { read, generation, codex, setCodex: show, checkProviders, checkCodex };
+  return { read, generation, codex, setCodex: show, checkProviders, checkCodex, reread };
 }
 
 type Checks = ReturnType<typeof useChecks>;
@@ -383,7 +392,7 @@ export function useLiveProviders({
     selected,
     selectedAccount,
     codex: checking ? "loading" : checks.codex,
-    accounts: { list, inUse: settings.codexAccount ?? null, ...accountViews.known },
+    accounts: accountsOf(settings, { list, ...accountViews.known }),
     pickerState: state,
     ...agentChoices(state),
     savedPath: settings.codexPath ?? "",
@@ -413,6 +422,7 @@ export function useLiveProviders({
       onBrowse: () => void browse(state),
       onReset: () => state.choose(CODEX_DEFAULTS),
       ...accountActions,
+      ...useAccountLook(state.saveWith, { own: checks.reread, each: accountViews.reread }),
     },
   };
 }

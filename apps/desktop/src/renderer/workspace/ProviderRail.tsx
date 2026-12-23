@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { onMac } from "../shortcuts.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { ColourDot, FILLS } from "../account-colour.tsx";
 import { isCliSource } from "./cli-picker.ts";
 import type { ModelBrowser, Source } from "./picker-models.ts";
 
@@ -52,17 +53,23 @@ const ACTIVE = "aria-pressed:bg-accent-soft! aria-pressed:text-accent-ink";
 
 function AccountMark({ source, marks }: MarkProps) {
   const badge = source.kind === "model" && source.id !== "codex";
+  const { colour } = source;
+  // The account's initial stands on its colour, in the text colour made for a filled ground.
+  const ground = colour === undefined ? "bg-raised text-ink" : `${FILLS[colour]} text-on-accent`;
   return (
     <>
       <ModelMark source={source} marks={marks} />
       {badge ? (
         <span
           aria-hidden="true"
-          className="absolute end-0 bottom-0 rounded-chip bg-raised px-0.5 text-small font-medium leading-none! text-ink"
+          data-colour={colour}
+          className={`absolute end-0 bottom-0 rounded-chip px-0.5 text-small font-medium leading-none! ${ground}`}
         >
           {initials.segment(source.name.trim()).containing(0)?.segment.toUpperCase()}
         </span>
-      ) : null}
+      ) : (
+        <ColourDot colour={colour} className="absolute end-1 bottom-1" />
+      )}
     </>
   );
 }

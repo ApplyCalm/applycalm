@@ -19,6 +19,8 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   chooseCv: true,
   chooseCvFiles: true,
   closeTab: true,
+  colourCodexAccount: true,
+  showCodexDetails: true,
   confirmCodexProvider: true,
   confirmJobProvider: true,
   copyCodexSignInLink: true,

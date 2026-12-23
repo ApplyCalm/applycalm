@@ -26,6 +26,7 @@ import type {
   CodexSignInResult,
   CodexModelOption as RunnableModel,
 } from "../shared/settings-info.ts";
+import { planOf } from "../shared/codex-plan.ts";
 import { isMissing } from "./file-errors.ts";
 import type { CodexSessions } from "./codex-sessions.ts";
 import { lockedNamed } from "./sign-in-file.ts";
@@ -92,6 +93,8 @@ export interface ProbeOverviewInput {
   readonly runsDir: string;
   readonly signal?: AbortSignal;
   readonly expectedHome?: string;
+  /** The person asked to see the account's email and plan. */
+  readonly details?: boolean;
   readonly homeStillMatches?: () => Promise<boolean>;
   /** The folder whose sign-in file a signed-out answer names when Codex keeps it and can't open it. */
   readonly lockedAt?: string;
@@ -263,7 +266,10 @@ function inspectHome(
         env: input.env,
       });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      const info = yield* inspectCodex(client, cwd, onAccount, input.expectedHome);
+      const info = yield* inspectCodex(client, cwd, onAccount, {
+        expectedHome: input.expectedHome,
+        details: input.details,
+      });
       if (!info.signedIn) return { ...info, runnable: [] };
       if (input.homeStillMatches && !(yield* Effect.tryPromise(input.homeStillMatches)))
         return undefined;
@@ -336,6 +342,9 @@ export async function probeCodexOverview(input: ProbeOverviewInput): Promise<Cod
       models: info.runnable,
       checkedAt: new Date().toISOString(),
       missingFiles: false,
+      ...(info.details === undefined
+        ? {}
+        : { details: { email: info.details.email, plan: planOf(info.details.plan) } }),
     };
     // Codex reads no sign-in file in keyring or ephemeral mode, so none is locked then.
     return info.signInInFile === true && input.lockedAt !== undefined

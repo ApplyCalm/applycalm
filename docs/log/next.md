@@ -75,7 +75,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 71. Done.
 72. If the owner wants checks across Codex versions: verify the `sandbox` and `approvalPolicy` that `thread/start` returns, or make `lockedCatalog` an allow-list.
 73. Done.
-74. Show the Codex account's email and plan in Settings, read live from `account/read` and kept out of diagnostics, as T3 Code does.
+74. Done.
 75. On Windows, a Codex that npm installed as a script does not start. Start it through Node, as `piInstallation` does for Pi.
 76. Done with 164.
 77. Say on an account's page when Settings' model, reasoning or speed is not in that account's catalog, as its runs drop it.

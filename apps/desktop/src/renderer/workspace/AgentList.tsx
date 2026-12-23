@@ -4,6 +4,7 @@ import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
+import { ColourDot } from "../account-colour.tsx";
 import { pickerWords } from "../picker-words.ts";
 import { ModelsStatus } from "./ModelsStatus.tsx";
 import { useModelHighlight } from "./model-highlight.ts";
@@ -11,9 +12,9 @@ import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
 import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
 import { type Marks, ModelMark, ProviderRail } from "./ProviderRail.tsx";
 import { accountOf } from "./codex-catalogs.ts";
+import { isCodexSource } from "./pending-picks.ts";
 import {
   favoriteOf,
-  isCodexSource,
   type Item,
   type ItemGroup,
   type ModelBrowser,
@@ -38,6 +39,23 @@ function useJumpLabel(index: number) {
       });
 }
 
+/** What stands before an item's words: a model's mark, or the colour of an account. */
+function Lead({ item, list }: { readonly item: Item; readonly list: ListProps }) {
+  if (item.kind === "account") {
+    const { colour } = item.source;
+    if (colour !== undefined) return <ColourDot colour={colour} className="me-1" />;
+    // A plain account keeps the dot's room beside coloured ones, so the names start on one line.
+    const beside = list.browser.sources.some((source) => source.colour !== undefined);
+    return beside ? <span className="me-1 size-2 shrink-0" /> : null;
+  }
+  if (item.value === "") return null;
+  return (
+    <span className="hidden shrink-0 text-ink-muted @sm:block">
+      <ModelMark source={item.source} marks={list.marks} />
+    </span>
+  );
+}
+
 function ListItem({ item, list }: { readonly item: Item; readonly list: ListProps }) {
   const { t } = useTranslation();
   const picked = list.chosen.some((was) => was.key === item.key);
@@ -58,11 +76,7 @@ function ListItem({ item, list }: { readonly item: Item; readonly list: ListProp
         title={shortcut}
         className="flex h-full min-w-0 flex-1 items-center gap-1 px-1 text-start text-body outline-none aria-selected:font-medium aria-disabled:text-ink-muted"
       >
-        {model ? (
-          <span className="hidden shrink-0 text-ink-muted @sm:block">
-            <ModelMark source={item.source} marks={list.marks} />
-          </span>
-        ) : null}
+        <Lead item={item} list={list} />
         <Words grow choice={item} />
         <Note choice={item} picked={picked} />
         <Combobox.ItemIndicator>

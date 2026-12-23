@@ -24,8 +24,24 @@ export const CodexAccountIdSchema = Schema.String.check(
 const AccountNameSchema = SafeSingleLine(60).check(Schema.isPattern(/\S/));
 const HomeSchema = SafeSingleLine(1024);
 
+/** The colours that tell Codex accounts apart, by name. The style sheet holds their values. */
+export const ACCOUNT_COLOURS = ["blue", "teal", "green", "amber", "red", "pink", "purple"] as const;
+const AccountColourSchema = Schema.Literals(ACCOUNT_COLOURS);
+export type AccountColour = typeof AccountColourSchema.Type;
+const isAccountColour = Schema.is(AccountColourSchema);
+/** What the person chose for the look of a Codex account's page and mark. */
+const accountLook = {
+  // Any word, so a colour a newer build saved never makes the settings unreadable here.
+  colour: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[a-z]{1,20}$/))),
+  /** The person asked to see the account's email and plan, which are never saved themselves. */
+  showDetails: Schema.optionalKey(Schema.Literal(true)),
+};
+const OwnCodexSchema = Schema.Struct(accountLook);
+export type AccountLook = typeof OwnCodexSchema.Type;
+
 /** A Codex account beside the Codex in the person's own home (ARCHITECTURE §3.4). */
 export const CodexAccountSchema = Schema.Struct({
+  ...accountLook,
   id: CodexAccountIdSchema,
   name: AccountNameSchema,
   /** A Codex home the person named. Omitted, the account's home is in ApplyCalm's data folder. */
@@ -43,6 +59,16 @@ export const CodexAccountRenameSchema = Schema.Struct({
 });
 /** An account, or null for the Codex in the person's own home. */
 export const CodexAccountRefSchema = Schema.NullOr(CodexAccountIdSchema);
+/** A colour for an account, or null to take its colour away. */
+export const CodexAccountColourSchema = Schema.Struct({
+  account: CodexAccountRefSchema,
+  colour: Schema.NullOr(AccountColourSchema),
+});
+/** Whether Settings may ask Codex for the account's email and plan, and show them. */
+export const CodexAccountDetailsSchema = Schema.Struct({
+  account: CodexAccountRefSchema,
+  show: Schema.Boolean,
+});
 
 export const ModelSourceSchema = Schema.Literals(["free", "direct"]);
 export const OpenCodeReadSchema = Schema.Union([
@@ -183,6 +209,8 @@ export const SettingsSchema = Schema.Struct({
   ),
   /** The account runs use. Omitted, they use the Codex in the person's own home. */
   codexAccount: Schema.optionalKey(CodexAccountIdSchema),
+  /** The colour and the shown details of the Codex in the person's own home. */
+  ownCodex: Schema.optionalKey(OwnCodexSchema),
 }).check(oneAgent);
 
 /** The settings the app runs with, and where it set aside a settings file it could not read. */
@@ -238,6 +266,8 @@ export type CodexAccount = typeof CodexAccountSchema.Type;
 export type CodexAccountAdd = typeof CodexAccountAddSchema.Type;
 export type CodexAccountRename = typeof CodexAccountRenameSchema.Type;
 export type CodexAccountRef = typeof CodexAccountRefSchema.Type;
+export type CodexAccountColour = typeof CodexAccountColourSchema.Type;
+export type CodexAccountDetails = typeof CodexAccountDetailsSchema.Type;
 export type SettingsChange = typeof SettingsChangeSchema.Type;
 export type LoadedSettings = typeof LoadedSettingsSchema.Type;
 export type Direction = "ltr" | "rtl";
@@ -253,6 +283,19 @@ export const settleDaysOf = (settings: Settings): SettleDays => settings.settleA
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);
 export const parseLoadedSettings = Schema.decodeUnknownSync(LoadedSettingsSchema);
 export const isSettings = Schema.is(SettingsSchema);
+
+const lookOf = (settings: Settings, account: CodexAccountRef): AccountLook =>
+  (account === null
+    ? settings.ownCodex
+    : settings.codexAccounts?.find(({ id }) => id === account)) ?? {};
+
+/** The colour `look` names, or undefined for none and for one this build does not have. */
+export const colourOf = (look: AccountLook | undefined): AccountColour | undefined =>
+  isAccountColour(look?.colour) ? look.colour : undefined;
+
+/** Whether the person asked to see the email and plan of `account`, or of their own Codex. */
+export const showsDetails = (settings: Settings, account: CodexAccountRef): boolean =>
+  lookOf(settings, account).showDetails === true;
 
 /** The direction of a language, with or without its digits, as the platform knows it. */
 export function directionOf(language: string): Direction {

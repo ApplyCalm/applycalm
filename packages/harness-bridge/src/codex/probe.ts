@@ -50,6 +50,18 @@ export const codexInstalled = (program: string, env: Readonly<Record<string, str
     Effect.map((printed) => parseCodexVersion(printed.stdout)),
   );
 
+// The same answer with who the account is, read only once the person asked to see it. Any other
+// shape of either counts as Codex giving none.
+const AccountDetails = Schema.Struct({
+  account: Schema.NullOr(
+    Schema.Struct({
+      type: Schema.String,
+      email: Schema.optionalKey(Schema.Unknown),
+      planType: Schema.optionalKey(Schema.Unknown),
+    }),
+  ),
+  requiresOpenaiAuth: Schema.Boolean,
+});
 const ModelConfig = Schema.Struct({
   config: Schema.Struct({
     model: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -78,6 +90,11 @@ const signInInFile = (client: CodexClient, cwd: string) =>
     Effect.catchTag("SchemaError", () => Effect.succeed(false)),
   );
 const textOrNull = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
+// One line, and no longer than an address may be, as the harness is an untrusted caller.
+const lineOrNull = (value: unknown) => {
+  const text = textOrNull(value);
+  return text !== null && text.length <= 254 && /^[^\p{C}\p{Zl}\p{Zp}]+$/u.test(text) ? text : null;
+};
 const ModelList = Schema.Struct({
   nextCursor: Schema.optionalKey(Schema.NullOr(Schema.String)),
   data: Schema.Array(
@@ -109,6 +126,15 @@ export interface CodexInspection {
   readonly models: readonly CodexModelOption[];
   /** Read only when signed out: whether Codex reads its sign-in from auth.json in its folder. */
   readonly signInInFile?: boolean;
+  /** Who is signed in, read only when asked for. Codex gives neither for an API key. */
+  readonly details?: { readonly email: string | null; readonly plan: string | null };
+}
+
+/** What Settings asks of a check beside the sign-in and the models. */
+export interface InspectOptions {
+  readonly expectedHome?: string | undefined;
+  /** The person asked to see the account's email and plan. */
+  readonly details?: boolean | undefined;
 }
 
 type ListedModel = (typeof ModelList.Type)["data"][number];
@@ -187,16 +213,34 @@ const initializeAccount = (client: CodexClient, home: string | undefined) =>
       yield* new CodexGone({ message: "Codex selected another home." });
   });
 
+/** Codex's account, with its email and plan when `details` asks for them. */
+const readAccount = (client: CodexClient, details: boolean) =>
+  details
+    ? client.request("account/read", {}, AccountDetails).pipe(
+        Effect.map((answer) => ({
+          ...answer,
+          person: {
+            details: {
+              email: lineOrNull(answer.account?.email),
+              plan: lineOrNull(answer.account?.planType),
+            },
+          },
+        })),
+      )
+    : client
+        .request("account/read", {}, AccountAnswer)
+        .pipe(Effect.map((answer) => ({ ...answer, person: {} })));
+
 /** Reads sign-in status, Codex config model, and available models for Settings. */
 export const inspectCodex = (
   client: CodexClient,
   cwd: string,
   onAccount?: (kind: string | null) => void,
-  expectedHome?: string,
+  { expectedHome, details = false }: InspectOptions = {},
 ) =>
   Effect.gen(function* () {
     yield* initializeAccount(client, expectedHome);
-    const answer = yield* client.request("account/read", {}, AccountAnswer);
+    const answer = yield* readAccount(client, details);
     const signedIn = !(answer.account === null && answer.requiresOpenaiAuth);
     const accountKind = answer.account?.type ?? null;
     onAccount?.(accountKind);
@@ -228,6 +272,7 @@ export const inspectCodex = (
       configuredEffort: textOrNull(read.config.model_reasoning_effort),
       configuredServiceTier: textOrNull(read.config.service_tier),
       models,
+      ...answer.person,
     };
     return result;
   });

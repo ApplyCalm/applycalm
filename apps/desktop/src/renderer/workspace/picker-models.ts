@@ -5,16 +5,17 @@ import { usePiModels } from "../settings/providers/pi-models.ts";
 import { useWindowReturn } from "../settings/providers/use-installations.ts";
 import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
 import {
+  type AccountColour,
   isOpenCodeChoice,
   isPiModelId,
   type OpenCodeModels,
-  type CodexAccount,
   type MenuProvider,
 } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
+import { type Coloured, colourIn } from "../colour-in.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
-import { pendingPicks, sourceOf } from "./pending-picks.ts";
+import { isCodexSource, pendingPicks, sourceOf } from "./pending-picks.ts";
 import { modelRows, onAccount, ready } from "./agent-pick.ts";
 import {
   cliChoices,
@@ -31,10 +32,9 @@ export interface Source {
   readonly id: string;
   readonly name: string;
   readonly kind: "model" | "openCode" | "pi" | "cli";
+  /** The colour the person gave a Codex account in Settings. */
+  readonly colour?: AccountColour | undefined;
 }
-
-/** Codex lists its models by account. Every other source is one provider. */
-export const isCodexSource = (id: string) => id === "codex" || id.startsWith("codex-");
 
 export interface Item extends PickChoice {
   readonly key: string;
@@ -48,9 +48,8 @@ export interface ItemGroup {
   readonly items: readonly Item[];
 }
 
-export interface ModelProps {
+export interface ModelProps extends Coloured {
   readonly agent: Agent;
-  readonly accounts: readonly CodexAccount[];
   readonly settingsOpen?: boolean;
   readonly piInPicker?: boolean | undefined;
   readonly directInPicker?: boolean | undefined;
@@ -86,7 +85,7 @@ function useSources(props: ModelProps, cli: CliPicker): Source[] {
   if (offersPi(props))
     sources.push({ id: "pi", name: t("settings.providers.names.pi"), kind: "pi" });
   for (const id of cli.providers) sources.push({ id, name: providerName(t, id), kind: "cli" });
-  return sources;
+  return sources.map((source) => ({ ...source, colour: colourIn(props, source.id) }));
 }
 
 export const favoriteOf = (item: Item): FavoriteModel => ({

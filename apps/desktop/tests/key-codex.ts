@@ -31,6 +31,14 @@ const request = Schema.decodeUnknownSync(
     }),
   ),
 );
+// Who the account is, as Codex tells it beside its type. The test names them, or leaves them out.
+const person = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
+const personIn = (folder: string) =>
+  existsSync(join(folder, "test-account"))
+    ? person(readFileSync(join(folder, "test-account"), "utf8"))
+    : {};
 const takesKey = Schema.is(
   Schema.Struct({ type: Schema.Literal("apiKey"), apiKey: Schema.Literal(key) }),
 );
@@ -89,7 +97,7 @@ function answer(method: string, params: unknown) {
           home !== undefined &&
           !existsSync(join(home, "wrong-home")) &&
           existsSync(marker)
-            ? { type: readFileSync(marker, "utf8") }
+            ? { type: readFileSync(marker, "utf8"), ...personIn(home) }
             : null,
         requiresOpenaiAuth: !home || !existsSync(join(home, "custom-provider")),
       };

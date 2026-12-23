@@ -1,5 +1,5 @@
 // Settings' check of a Codex account, and its sign-out, which the check confirms.
-import type { CodexAccountRef } from "../shared/settings.ts";
+import { type CodexAccountRef, showsDetails } from "../shared/settings.ts";
 import type {
   CodexLoginTargetSchema,
   CodexOverview,
@@ -81,6 +81,7 @@ export async function overviewOf(
     ...cfg,
     env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
     runsDir: services.runsDir,
+    details: showsDetails(services.settings(), account),
     signal: verification?.signal ?? services.quitting,
   });
   if (!checked || checked.state === "homeChanged" || !(await homeStillMatches()))

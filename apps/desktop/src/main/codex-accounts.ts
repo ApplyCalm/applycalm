@@ -6,7 +6,10 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Data } from "effect";
 import {
   type CodexAccount,
+  type AccountLook,
   type CodexAccountAdd,
+  type CodexAccountColour,
+  type CodexAccountDetails,
   MAX_CODEX_ACCOUNTS,
   type Settings,
 } from "../shared/settings.ts";
@@ -314,6 +317,38 @@ export function renameAccount(settings: Settings, id: string, name: string): Set
   );
   return { ...settings, codexAccounts };
 }
+
+/** The settings with the look of `id`, or of the person's own Codex when null, as `change` makes it. */
+function changeLook(
+  settings: Settings,
+  id: string | null,
+  change: (look: AccountLook) => AccountLook,
+): Settings {
+  if (id !== null) {
+    accountIn(settings, id);
+    const codexAccounts = accountsOf(settings).map((account) => {
+      if (account.id !== id) return account;
+      const { colour: _colour, showDetails: _shown, ...rest } = account;
+      return { ...rest, ...change(account) };
+    });
+    return { ...settings, codexAccounts };
+  }
+  const { ownCodex = {}, ...rest } = settings;
+  const look = change(ownCodex);
+  return Object.keys(look).length === 0 ? rest : { ...rest, ownCodex: look };
+}
+
+export const colourAccount = (settings: Settings, { account, colour }: CodexAccountColour) =>
+  changeLook(settings, account, ({ showDetails }) => ({
+    ...(showDetails === undefined ? {} : { showDetails }),
+    ...(colour === null ? {} : { colour }),
+  }));
+
+export const showAccountDetails = (settings: Settings, { account, show }: CodexAccountDetails) =>
+  changeLook(settings, account, ({ colour }) => ({
+    ...(colour === undefined ? {} : { colour }),
+    ...(show ? { showDetails: true } : {}),
+  }));
 
 /** The settings with runs on `id`, or on the person's own Codex when `id` is null. */
 export function chooseAccount(settings: Settings, id: string | null): Settings {
