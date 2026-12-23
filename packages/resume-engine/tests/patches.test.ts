@@ -300,11 +300,11 @@ const withLines = (bullets: readonly string[]): TailorableCv => ({
   entries: [{ id: 11, bullets }, ...CV.entries.slice(1)],
 });
 
-void test("a kept change holds the words of its line and how many lines have them, and an added line those of the line it goes before", () => {
+void test("a kept change holds the summary, the skills or the words of its line, how many lines have those, and an added line those of the line it goes before", () => {
   const last: Patch = { ...ADDED, before: 2 };
   assert.deepEqual(bound(CV, [SUMMARY, SKILLS, BULLET, ADDED, REMOVED, last]), [
-    SUMMARY,
-    SKILLS,
+    { ...SUMMARY, line: CV.summary },
+    { ...SKILLS, was: CV.skills },
     { ...BULLET, line: "Cut load time by half.", copies: 1 },
     { ...ADDED, line: "Built the booking page.", copies: 1 },
     { ...REMOVED, line: "Built the booking page.", copies: 1 },
@@ -351,6 +351,20 @@ void test("a change whose line the person edited is dropped, and the rest keep t
   const edited = withLines(["Built the booking page.", "Cut the load time by 60%."]);
   assert.deepEqual(fits(CV, [REMOVED, BULLET, SUMMARY]), [0, 1, 2]);
   assert.deepEqual(fits(edited, [REMOVED, BULLET, SUMMARY]), [0, 2]);
+});
+
+void test("a new summary is dropped once the person edited the summary it was to replace", () => {
+  const edited = { ...CV, summary: "Four years of maps." };
+  assert.deepEqual(fits(edited, [SUMMARY, SKILLS, BULLET]), [1, 2]);
+  assert.deepEqual(fits({ ...CV, summary: ` ${CV.summary} ` }, [SUMMARY]), [0]);
+  // One an earlier build kept holds no words to compare.
+  assert.equal(fitting(edited, CITABLE, [SUMMARY]).length, 1);
+});
+
+void test("a new order of skills is dropped once the person gave them another", () => {
+  const ordered = { ...CV, skills: CV.skills.toReversed() };
+  assert.deepEqual(fits(ordered, [SUMMARY, SKILLS]), [0]);
+  assert.equal(fitting(ordered, CITABLE, [SKILLS]).length, 1);
 });
 
 void test("a change whose line moved to another place is dropped", () => {

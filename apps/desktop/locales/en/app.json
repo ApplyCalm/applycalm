@@ -1161,7 +1161,7 @@
     "jobTitle": "Remove {{role}} at {{company}}?",
     "entries": "Its entries go with it:",
     "cvs": "It also comes out of these CVs:",
-    "noCvs": "No CV shows it.",
+    "noCvs": "None of your saved CVs shows it.",
     "final": "This cannot be undone.",
     "confirm": "Remove",
     "cancel": "Keep"

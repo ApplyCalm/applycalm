@@ -1,9 +1,17 @@
 // A saved CV read into its form and saved from it, on the workspace's own file.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv, CvNotFound, EntryKeptOut, listCvs } from "@applycalm/core/cvs";
+import { chooseCv, proposeCv } from "@applycalm/core/fit";
 import { addEntry, type Entry } from "@applycalm/core/profile";
+import { proposeRoute, startRun } from "@applycalm/core/runs";
+import { keepTailoring } from "@applycalm/core/tailor";
+import { bound } from "@applycalm/resume-engine/patches";
 import { Effect } from "effect";
+import { createInstance } from "i18next";
+import en from "../../locales/en/app.json" with { type: "json" };
+import { toApprove } from "../../src/main/cv-approval.ts";
 import { cvToEdit, saveCvEdit } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { CvEditInput } from "../../src/shared/cvs.ts";
@@ -33,13 +41,22 @@ const CV = {
 
 /** A workspace with a CV of the job alone, and what its form reads once `change` is saved over it. */
 async function withCv() {
-  const workspace = openWorkspace(testFolder("cv-edit"));
+  const folder = testFolder("cv-edit");
+  const workspace = openWorkspace(folder);
   const add = Effect.all([addEntry(ROLE), addEntry(STUDY), addEntry(NIGHTS)]);
   const [role, study, nights] = await workspace(add);
   const cv = await workspace(addCv({ ...CV, entryIds: [role] }));
   const { choices: _choices, ...form } = (await workspace(cvToEdit(String(cv)))) ?? assert.fail();
   const save = (change: Partial<CvEditInput>) => workspace(saveCvEdit({ ...form, ...change }));
-  return { workspace, cv, role: String(role), study: String(study), nights: String(nights), save };
+  return {
+    folder,
+    workspace,
+    cv,
+    role: String(role),
+    study: String(study),
+    nights: String(nights),
+    save,
+  };
 }
 
 void test("a CV's form holds what the CV says, and every entry a CV may show", async () => {
@@ -108,4 +125,44 @@ void test("a save of an entry kept out of CVs, or of a CV that is gone, changes 
   await assert.rejects(save({ name: "Nights", entries: [role, nights] }), EntryKeptOut);
   await assert.rejects(save({ id: String(cv + 1), name: "Gone" }), CvNotFound);
   assert.deepEqual(await workspace(listCvs), before);
+});
+
+/** An application whose agent proposed a new summary and a new order of skills for CV `cv`. */
+const proposedFor = (folder: string, cv: number, role: number) =>
+  Effect.gen(function* () {
+    const sourceUrl = "https://jobs.example.com/maps";
+    const none = { company: null, roleTitle: null, location: null };
+    const application = yield* addApplication({ ...none, sourceUrl, status: "in_progress" });
+    const job = { company: "Sample Maps", role: "Cartographer", description: "Draw maps." };
+    yield* recordJob(folder, application, { ...job, language: "en" });
+    const run = yield* startRun(application, "codex");
+    yield* proposeRoute(run, { kind: "board_only", evidence: "Only on the board." });
+    yield* proposeCv(run, { cv, reasons: ["Maps"], fit: { strengths: [], gaps: [] } });
+    yield* chooseCv(application, cv, "en");
+    const read = { summary: CV.summary, skills: ["QGIS", "SQL", "Statistics"], entries: [] };
+    const patches = bound(read, [
+      { kind: "replace_summary", text: "Draws city maps.", cites: [role] },
+      { kind: "reorder_skills", skills: ["SQL", "QGIS", "Statistics"], cites: [role] },
+    ]);
+    yield* keepTailoring(run, patches);
+    return application;
+  });
+
+void test("a summary and an order of skills the person saves stand over the changes that wait on them", async () => {
+  const { folder, workspace, cv, role, study, save } = await withCv();
+  const entries = [role, study];
+  await save({ entries });
+  const messages = createInstance();
+  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
+  const application = await workspace(proposedFor(folder, cv, Number(role)));
+  const waiting = async () => {
+    const { card } = await workspace(toApprove(application, [], messages));
+    return card.sections.flatMap(({ lines }) => lines.flatMap(({ change }) => change?.index ?? []));
+  };
+  assert.deepEqual(await waiting(), [0, 1]);
+  const summary = "Drew maps for four years.";
+  await save({ entries, summary });
+  assert.deepEqual(await waiting(), [1]);
+  await save({ entries, summary, skillOrder: ["Statistics", "QGIS", "SQL"] });
+  assert.deepEqual(await waiting(), []);
 });
