@@ -26,6 +26,7 @@ import {
 import { firstTurnCalls, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, pick as pickFiles, png } from "./picture-steps.ts";
+import { readBack } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -263,16 +264,6 @@ async function unsent(page: Page, say: Say, userData: string, text: string): Pro
   assert.equal(await box.inputValue(), text);
 }
 
-/** Scrolls the feed back from its end, as a person who reads an earlier entry does. */
-async function readBack(): Promise<void> {
-  const feed = document.querySelector("[data-part=feed]");
-  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
-  await new Promise((resolve) => {
-    feed.addEventListener("scroll", resolve, { once: true });
-    feed.scrollTop = feed.scrollHeight - feed.clientHeight - 300;
-  });
-}
-
 for (const language of ["en", "ar"] as const)
   for (const appearance of ["light", "dark"] as const)
     void test(
@@ -297,7 +288,7 @@ for (const language of ["en", "ar"] as const)
             await openScreen(page, "workspace/tallbird");
             await shown(page.getByRole("button", { name: say("composer.send") }));
             await boxOf(page, say).fill(lines(3));
-            await page.evaluate(readBack);
+            await page.evaluate(readBack, 300);
             await shown(page.getByRole("button", { name: say("feed.toEnd") }));
             await page.screenshot({ path: join(shots, `${name}-read-back.png`) });
           }

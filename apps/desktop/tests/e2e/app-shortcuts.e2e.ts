@@ -24,6 +24,7 @@ import { browserBar, tabPage } from "./fill-steps.ts";
 import { boxOf } from "./find-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -45,14 +46,17 @@ const partNow = (page: Page) =>
 
 /** Waits until the page has drawn its first words, since Chromium drops every key before that. */
 const drawn = (tab: Page) =>
-  tab.evaluate(async () => {
-    await new Promise<void>((done) => {
-      new PerformanceObserver((list) => {
-        if (list.getEntriesByName("first-contentful-paint").length > 0) done();
-      }).observe({ type: "paint", buffered: true });
-    });
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  });
+  within(
+    tab.evaluate(async () => {
+      await new Promise<void>((done) => {
+        new PerformanceObserver((list) => {
+          if (list.getEntriesByName("first-contentful-paint").length > 0) done();
+        }).observe({ type: "paint", buffered: true });
+      });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }),
+    "The page drew no words",
+  );
 
 /** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
 const pressIn = (tab: Page) => (keys: string) =>

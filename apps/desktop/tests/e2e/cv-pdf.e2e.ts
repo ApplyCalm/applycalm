@@ -14,6 +14,7 @@ import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { printed } from "./print-run.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN } from "./question-steps.ts";
+import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -58,7 +59,7 @@ function savedPdfOf(userData: string): string {
  * the policy refuses is added first, and its break must be seen, so the watch is known to work.
  */
 async function watchPolicy(page: Page): Promise<() => Promise<unknown>> {
-  const control = await page.evaluate(
+  const refused = page.evaluate(
     () =>
       new Promise<string>((done) => {
         const seen: string[] = [];
@@ -76,6 +77,7 @@ async function watchPolicy(page: Page): Promise<() => Promise<unknown>> {
         document.head.append(style);
       }),
   );
+  const control = await within(refused, "The page's policy refused no style");
   assert.equal(control, "style-src-elem");
   return () => page.evaluate(() => Reflect.get(window, "policyBreaks"));
 }

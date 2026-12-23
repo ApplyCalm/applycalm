@@ -25,6 +25,7 @@ import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { menuOf } from "./more-steps.ts";
+import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -237,14 +238,17 @@ void test("with no page drawn, More offers no find and keeps the keys", LIMIT, a
 
 /** Waits until the page has drawn its first words, since Chromium drops every key before that. */
 const drawn = (tab: Page) =>
-  tab.evaluate(async () => {
-    await new Promise<void>((done) => {
-      new PerformanceObserver((list) => {
-        if (list.getEntriesByName("first-contentful-paint").length > 0) done();
-      }).observe({ type: "paint", buffered: true });
-    });
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  });
+  within(
+    tab.evaluate(async () => {
+      await new Promise<void>((done) => {
+        new PerformanceObserver((list) => {
+          if (list.getEntriesByName("first-contentful-paint").length > 0) done();
+        }).observe({ type: "paint", buffered: true });
+      });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }),
+    "The page drew no words",
+  );
 
 /** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
 const press = (tab: Page, keys: string) =>
