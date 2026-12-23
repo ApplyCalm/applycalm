@@ -6,7 +6,7 @@ import { setOf, wordsOf } from "./guard/words.ts";
 export interface Sentence {
   /** Its words in the plain letters `wordsOf` gives, "haven't" written as "have not". */
   readonly words: string;
-  /** Its words that begin with a capital letter, which may be a name. */
+  /** Its words that begin with a capital letter or stand in a greeting, which may be a name. */
   readonly names: ReadonlySet<string>;
   /** Whether it asks, so it tells nothing. */
   readonly asks: boolean;
@@ -22,17 +22,29 @@ const SAYS: readonly RegExp[] = [
   /\bsuccessfully applied\b/,
   /^(?:job )?application(?: successfully)? (?:submitted|received|sent)(?: successfully)?$/,
   /(?:^| )(?:تم|لقد تم)(?: بنجاح)? (?:استلام|تسلم|ارسال|تقديم) (?:طلبك|طلبكم|طلب التوظيف|طلب التقديم)(?: |$)/,
-  /(?:^| )(?:استلمنا|تلقينا|وصلنا|تسلمنا) (?:طلبك|طلبكم)(?: |$)/,
-  /(?:^| )تم (?:التقديم|ارسال الطلب|استلام الطلب|تقديم الطلب) بنجاح(?: |$)/,
-  /(?:^| )شكرا(?: لك| لكم| جزيلا)?(?: علي)? (?:لتقديمك|لتقديمكم|لتقدمك|لتقدمكم|تقديمك|تقديمكم|تقدمك|للتقديم|التقديم|تقديم طلبك|لتقديم طلبك|لارسال طلبك|ارسال طلبك)(?: |$)/,
+  /(?:^| )(?:استلمنا|تلقينا|وصلنا|تسلمنا) (?:طلبك|طلبكم|طلب التوظيف|طلب التقديم)(?: |$)/,
+  /(?:^| )وصل (?:طلبك|طلبكم) (?:الينا|بنجاح)(?: |$)/,
+  /(?:^| )تم (?:التقديم|التقدم|ارسال الطلب|استلام الطلب|تقديم الطلب)(?: علي (?:هذه )?الوظيفه| للوظيفه| لهذه الوظيفه)? بنجاح(?: |$)/,
+  /^(?:لقد )?تم (?:ارسال|استلام|تقديم) الطلب$/,
+  /(?:^| )(?:تقدمت|قدمت)(?: بطلبك| طلبك)?(?: علي (?:هذه )?الوظيفه| للوظيفه| لهذه الوظيفه)? بنجاح(?: |$)/,
+  /(?:^| )(?:شكرا(?: جزيلا)?(?: لك| لكم)?(?: جزيلا)?|نشكرك|نشكركم)(?: علي)? (?:لتقديمك|لتقديمكم|لتقدمك|لتقدمكم|تقديمك|تقديمكم|تقدمك|تقدمكم|للتقديم|للتقدم|التقديم|التقدم|(?:تقديم|لتقديم|ارسال|لارسال) (?:طلبك|طلبكم))(?: |$)/,
+  // "We confirm receipt" may tell of what the site does each time, so only what follows from it may
+  // stand after it.
+  /^(?:نؤكد|هذا تاكيد|هذه الرساله (?:لتاكيد|تاكيد|تؤكد))(?: لك| لكم)?(?: علي)? (?:استلامنا|استلام|تلقينا|تلقي|وصول) ل?(?:طلبك|طلبكم)(?= وس\p{L}+|$)/u,
 ];
 
 // The only words that may stand before what a page says, with names. Any other may turn it round.
 const PLAIN = setOf(
-  "we ve have has you just now also successfully and great good news congratulations congrats success hi hello hey dear many thanks thank it is all done the our team hiring company at for interest in your so well yes ok okay نحن لقد قد وقد مرحبا اهلا تهانينا مبروك عزيزي عزيزتي شكرا لك لكم نشكرك نشكركم بنجاح",
+  "we ve have has you just now also successfully and great good news congratulations congrats success hi hello hey dear many thanks thank it is all done the our team hiring company at for interest in your so well yes ok okay نحن لقد قد وقد مرحبا اهلا بك بكم تهانينا مبروك عزيزي عزيزتي شكرا جزيلا لك لكم نشكرك نشكركم علي لاهتمامك لاهتمامكم اهتمامك اهتمامكم بالعمل معنا بالانضمام الينا بنجاح",
 );
-const TELLS =
-  /^(?:this is to |we (?:can |are (?:happy|pleased|glad|delighted) to ))confirm(?: that)? /;
+const TELLS: readonly RegExp[] = [
+  /^(?:this is to |we (?:can |are (?:happy|pleased|glad|delighted) to ))confirm(?: that)? /,
+  /^(?:يسرنا|يسعدنا|يطيب لنا|نود|نحب) ان (?=نؤكد |نشكرك |نشكركم )/,
+  /^(?:(?:يسرنا|يسعدنا|يطيب لنا|نود|نحب) (?:ان )?)?(?:نؤكد|(?:نعلم|نخبر|نبلغ|اعلام|اخبار|ابلاغ)(?:ك|كم))(?: لك| لكم)? ب?(?:اننا|انه|ان) /,
+];
+// What is said to someone by name, up to a comma.
+const GREETS = setOf("مرحبا اهلا عزيزي عزيزتي");
+const MOST_GREETED = 4;
 // A name too may be one of these at the start of a sentence. They make it a condition, a denial, an
 // order or a word about someone else.
 const TURNS = setOf(
@@ -48,7 +60,7 @@ const DEPENDS = setOf(
 // After what the page says, these make it a word of another day, another job or a copy. So does
 // any number, as in a date.
 const ELSEWHERE =
-  /\p{N}|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/u;
+  /\p{N}|\b(?:previously|before|already|another|other|different|back|incorrectly|ago|draft|to your (?:email|inbox))\b|(?:^| )(?:سابقا|مسبقا|من قبل|السابق|القديم|الاول|الاخير|الاخر|ك?مسوده|اخري|اخر|الي بريدك)(?: |$)/u;
 
 const WRONG =
   /\b(?:went wrong|try again|an error|errors|failed|unsuccessful|(?:not|never|nobody|none)(?: \w+){0,4} (?:submitted|received|sent)|(?:unable|not (?:been )?able) to (?:submit|send|process|receive|save|complete|accept|find|upload)|please (?:correct|fix|complete))\b|(?:^| )(?:حدث خطا|حاول مره|حاول مجددا|فشل|تعذر|يرجي تصحيح|يرجي اكمال|(?:لم|ما|لن) (?:يتم|تتم|نستلم|نتلق|يصلنا|تصلنا|يصل|تصل|استلمنا|تلقينا|وصلنا|وصل|يرسل|ترسل|تقدم))(?: |$)/;
@@ -73,6 +85,14 @@ const SHORT_NOT =
   /\b(have|has|had|is|was|were|are|do|does|did|could|would|should|must|need)n ?t\b/g;
 const FIRST_ASKS = setOf("have has had did do does is was are were can هل");
 
+/** The words that `raw` greets someone with, as an Arabic name has no capital letter to tell it by. */
+function greeted(raw: string): readonly string[] {
+  const [head = ""] = raw.split(/[،,]/);
+  const words = head === raw ? [] : wordsOf(head);
+  const greets = GREETS.has(words[0] ?? "") && words.length <= MOST_GREETED;
+  return greets && !words.some((word) => DEPENDS.has(word) || NOT_AFTER.has(word)) ? words : [];
+}
+
 /** The sentences of `text`. A line ends one too, as a heading has no full stop. */
 export const sentencesOf = (text: string): readonly Sentence[] =>
   [...text.matchAll(/([^\n.!?؟:;؛]+)([\n.!?؟:;؛]*)/g)].flatMap(([, raw = "", mark = ""]) => {
@@ -83,14 +103,15 @@ export const sentencesOf = (text: string): readonly Sentence[] =>
       .replaceAll(/\bcan ?t\b|\bcannot\b/g, "can not")
       .replaceAll(/\bwon ?t\b/g, "will not");
     if (words === "") return [];
-    const names = new Set((raw.match(/\p{Lu}[\p{L}\p{N}\p{Mn}]*/gu) ?? []).flatMap(wordsOf));
+    const capital = (raw.match(/\p{Lu}[\p{L}\p{N}\p{Mn}]*/gu) ?? []).flatMap(wordsOf);
+    const names = new Set([...capital, ...greeted(raw)]);
     return [{ words, names, asks: /[?؟]/.test(mark) || FIRST_ASKS.has(said[0] ?? "") }];
   });
 
 /** Whether `sentence` says plainly that an application arrived. */
 export function saysArrived({ words, names, asks }: Sentence): boolean {
   if (asks) return false;
-  const said = words.replace(TELLS, "");
+  const said = TELLS.reduce((left, tells) => left.replace(tells, ""), words);
   return SAYS.some((says) => {
     const found = says.exec(said);
     if (found === null) return false;

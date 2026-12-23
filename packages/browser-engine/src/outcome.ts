@@ -25,7 +25,7 @@ export type Outcome = "applied" | "unclear";
 const SUBMITS = setOf("submit send ارسال ارسل");
 // A button that only moves on belongs to a form that goes on, as "Continue" and "Save and next" do.
 const MOVES_ON =
-  /^(?:save (?:and )?)?(?:next|continue|proceed)(?: (?:step|page|now|application|to (?:the )?next (?:step|page)))?$|^(?:حفظ )?و?(?:ال)?(?:تالي|متابعه|تابع|استمرار|استمر)(?: (?:الي )?(?:الخطوه|الصفحه|الطلب|التقديم)(?: التاليه)?)?$/;
+  /^(?:save (?:and )?)?(?:next|continue|proceed)(?: (?:step|page|now|application|to (?:the )?next (?:step|page)))?$|^(?:حفظ )?و?(?:ال)?(?:تالي|متابعه|تابع|استمرار|استمر)(?: (?:الي )?(?:الخطوه|الصفحه|الطلب|التقديم)(?: التاليه)?)?$|^(?:حفظ )?(?:و?(?:الانتقال|انتقل) )?(?:الي )?(?:(?:الخطوه|الصفحه|المرحله|القسم) )?(?:التالي|التاليه)$/;
 
 // A thank-you page may keep a box for news. More fields than these are a form that goes on.
 const MOST_LEFT = 2;
