@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { letGoJust, personLetsGo } from "@applycalm/browser-engine/agent-press";
 import { emptyPage } from "@applycalm/browser-engine/first-page";
-import { ownPage } from "@applycalm/browser-engine/page-owners";
+import { crashStops, ownPage } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { openTab, type TabState } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
@@ -56,7 +56,9 @@ async function endsBeforeShown(page: WebContents, answer: () => Promise<void>) {
 /** A tab on `look` that the person sent to `site`, and what the pane is told of it. */
 function sentTab(look: "system" | "light", site: URL) {
   let state: TabState | undefined;
+  const stops: boolean[] = [];
   const tab = openTab(new BrowserWindow(HIDDEN), {
+    onCrash: () => stops.push(...[1, 2].map((job) => crashStops(tab.page, job))),
     onState: (told) => {
       state = told;
     },
@@ -75,12 +77,12 @@ function sentTab(look: "system" | "light", site: URL) {
     address: state?.address.replace(site.href, "the form"),
     crashed: state?.crashed,
   });
-  return { tab, seen };
+  return { tab, seen, stops };
 }
 
 async function crashesFirst(look: "system" | "light") {
   const site = await heldSite();
-  const { tab, seen } = sentTab(look, site.address);
+  const { tab, seen, stops } = sentTab(look, site.address);
   try {
     await site.asked;
     // As the person's Send it does, just before the page crashes.
@@ -96,7 +98,7 @@ async function crashesFirst(look: "system" | "light") {
     void tab.reload();
     const deadline = Date.now() + BACK_MS;
     await until(() => loaded || Date.now() > deadline);
-    return { crashed, letGo, back: loaded ? seen() : "no page", visits: site.visits() };
+    return { crashed, letGo, stops, back: loaded ? seen() : "no page", visits: site.visits() };
   } finally {
     site.close();
   }

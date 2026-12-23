@@ -206,6 +206,18 @@ export const readableFor = (page: object, application: number): boolean =>
   shownIn(page).whose.application === application;
 
 /**
+ * Whether the crash of a tab's page ends the work of `application`'s agent there: the page is the
+ * application's, or the crash cut off the one ApplyCalm was opening for it. A load that outlives the
+ * crash of another application's page still shows its own, so that crash ends nothing.
+ */
+export function crashStops(page: object, application: number): boolean {
+  const { opening, last } = shownIn(page);
+  // Chromium tells of the load it stopped before it tells of the crash, so none is opening by then.
+  const cutOff = opening === undefined && last?.whose.application === application;
+  return cutOff || readableFor(page, application);
+}
+
+/**
  * Whether a delete of `application` closes the page a tab shows or opens now: one of its own the
  * person did not take the tab to, or any but another application's at one of `addresses`, its job
  * link and its form, in full. A host and a path can be shared by many jobs.
