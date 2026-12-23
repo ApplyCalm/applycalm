@@ -5,6 +5,7 @@ import { type CliProvider, isCliProvider } from "@applycalm/harness-bridge/cli/p
 import type { Provider } from "@applycalm/harness-bridge/codex/provider";
 import type { DelegateInput } from "@applycalm/harness-bridge/tools/helpers";
 import { recipientUsed } from "../shared/helper-recipient.ts";
+import { providerLabel } from "./cv-import-run.ts";
 import { hiddenOf } from "../shared/menu-models.ts";
 import { cliOf, type Settings } from "../shared/settings.ts";
 import { choiceOf, type HarnessId, harnessOf, type RunAgent, shownAgent } from "./run-agent.ts";
@@ -34,15 +35,30 @@ export type AskedTarget = Pick<DelegateInput, "harness" | "model" | "effort">;
 /** Who gets what a helper on `agent` is told. */
 export const recipientOf = (agent: RunAgent) => recipientUsed(shownAgent(agent));
 
+/** Who gets what a helper is told: the name a yes is kept by, and the place a Codex sends to. */
+export interface Recipient {
+  readonly to: string;
+  /** As the question about the provider of a whole account shows it, or null for OpenAI itself. */
+  readonly place?: string | null;
+}
+
+const isElsewhere = ({ name, address, backend }: Provider): boolean =>
+  name !== null || address !== null || backend !== undefined;
+
 /**
  * Who gets it from a Codex that sends its runs to `provider`, OpenAI when that names no other. One
  * account's settings can name another place at any time, so a yes to a Codex names the place too.
  */
 export function destinationOf(agent: RunAgent, provider: Provider | undefined): string {
-  const { name = null, address = null, backend, hash } = provider ?? {};
-  const elsewhere = name !== null || address !== null || backend !== undefined;
-  return `${recipientOf(agent)}@${elsewhere ? (hash ?? "unknown") : "openai"}`;
+  const place = provider && isElsewhere(provider) ? (provider.hash ?? "unknown") : "openai";
+  return `${recipientOf(agent)}@${place}`;
 }
+
+/** The same, with the place in words the person reads. */
+export const codexRecipient = (agent: RunAgent, provider: Provider | undefined): Recipient => ({
+  to: destinationOf(agent, provider),
+  place: provider && isElsewhere(provider) ? providerLabel(provider) : null,
+});
 
 /** The providers of the agent menu, as the message box of an application on `parent` offers them. */
 function menuOf({ settings, cliFound }: TargetSources, parent: RunAgent): HarnessId[] {

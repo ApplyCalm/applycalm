@@ -97,7 +97,7 @@ function LinePart({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** That it is a helper, the agent that does it, how it stands and for how long. */
+/** That it is a helper, how it stands and for how long, and the agent that does it. */
 export function HelperStanding({ helper }: { readonly helper: HelperRow }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -107,14 +107,14 @@ export function HelperStanding({ helper }: { readonly helper: HelperRow }) {
         <LinePart>
           <span>{askerOf(t, helper)}</span>
         </LinePart>
+        <LinePart>
+          <span>{standingOf(t, helper, locale)}</span>
+        </LinePart>
         {helper.agent === undefined ? null : (
           <LinePart>
             <AgentName wrap agent={helper.agent} />
           </LinePart>
         )}
-        <LinePart>
-          <span>{standingOf(t, helper, locale)}</span>
-        </LinePart>
       </span>
     </span>
   );
@@ -132,34 +132,38 @@ function Head({ helper, open, task, result }: HeadProps) {
   const { t } = useTranslation();
   const asked = taskOf(t, helper);
   const answer = answerOf(t, helper);
+  // Stop stands at the end of the task's line (HelperNote), and the lines under it take its width.
+  const beside = helper.state === "working" ? "pe-10" : "";
   return (
     <>
-      <span className="flex min-w-0 flex-1 flex-col">
-        {open ? (
-          <span
-            dir="auto"
-            className="font-medium [text-align:-webkit-match-parent] wrap-anywhere whitespace-pre-wrap"
-          >
-            {asked}
-          </span>
-        ) : (
-          <CutText ref={task.line} text={asked} className="font-medium" />
-        )}
-        <HelperStanding helper={helper} />
-        {open || answer === undefined ? null : (
-          <CutText ref={result.line} text={answer} className="text-ink-muted" />
-        )}
+      <span className={`flex min-w-0 gap-2 ${beside}`}>
+        <span className="flex min-w-0 flex-1 flex-col">
+          {open ? (
+            <span
+              dir="auto"
+              className="font-medium [text-align:-webkit-match-parent] wrap-anywhere whitespace-pre-wrap"
+            >
+              {asked}
+            </span>
+          ) : (
+            <CutText ref={task.line} text={asked} className="font-medium" />
+          )}
+        </span>
+        {/* The chevron's room stays, so its coming never cuts a line that fits without it. */}
+        <span className="mt-0.5 w-4 shrink-0">
+          {open || task.cut || result.cut ? (
+            <Icon
+              icon={ChevronRight}
+              pointing
+              className={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-90 rtl:-rotate-90" : ""}`}
+            />
+          ) : null}
+        </span>
       </span>
-      {/* The chevron's room stays, so its coming never cuts a line that fits without it. */}
-      <span className="mt-0.5 w-4 shrink-0">
-        {open || task.cut || result.cut ? (
-          <Icon
-            icon={ChevronRight}
-            pointing
-            className={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-90 rtl:-rotate-90" : ""}`}
-          />
-        ) : null}
-      </span>
+      <HelperStanding helper={helper} />
+      {open || answer === undefined ? null : (
+        <CutText ref={result.line} text={answer} className="text-ink-muted" />
+      )}
     </>
   );
 }
@@ -173,7 +177,7 @@ function HelperText({ helper }: { readonly helper: HelperRow }) {
   const answer = answerOf(t, helper);
   const result = useCut(open, answer);
   const head = <Head helper={helper} open={open} task={task} result={result} />;
-  const row = "flex w-full min-w-0 gap-2 text-start";
+  const row = "flex w-full min-w-0 flex-col text-start";
   return (
     <Collapsible.Root
       open={open}
@@ -208,16 +212,16 @@ export function HelperNote({ item }: { readonly item: Extract<FeedItem, { kind: 
       <span className="mt-0.5 self-start">
         <StateIcon state={item.state} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="relative flex min-w-0 flex-1 flex-col gap-2">
         <HelperText helper={item} />
         {item.state === "asking" ? <HelperAsk helper={item} /> : null}
+        {item.state === "working" ? (
+          // The button is taller than the task's line, and stands level with it.
+          <span className="absolute end-0 -top-1.5">
+            <StopHelper helper={item} />
+          </span>
+        ) : null}
       </div>
-      {item.state === "working" ? (
-        // The button is taller than the task's line, and stands level with it.
-        <span className="-mt-1.5 self-start">
-          <StopHelper helper={item} />
-        </span>
-      ) : null}
     </div>
   );
 }

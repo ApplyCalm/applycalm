@@ -20,7 +20,7 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
-import { helperNote, placedAt, withHelpers } from "./live-helpers.ts";
+import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type MessageAt,
   type Placed,
@@ -416,6 +416,7 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
     ...drivingOf(view),
     ...(site.waiting === "frameSite" ? { waiting: site.waiting } : {}),
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
+    ...helperWaits(view),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),
     ...(application.route === null ? {} : { route: application.route }),

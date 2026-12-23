@@ -5,7 +5,7 @@ import { helpersOf } from "@applycalm/core/helpers";
 import { startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Provider } from "@applycalm/harness-bridge/codex/provider";
-import { destinationOf } from "../../src/main/helper-targets.ts";
+import { codexRecipient } from "../../src/main/helper-targets.ts";
 import { agentWith, runnerIn, withHelperWorkspace } from "./job-helpers-setup.ts";
 
 const CLAUDE = agentWith({ cliModel: "claude/opus", model: "claude/opus" });
@@ -27,7 +27,7 @@ function towards(at: Parameters<typeof runnerIn>[0], first: Provider | undefined
     },
     providers: {
       read: async () => place.confirmed,
-      recipient: async (agent) => destinationOf(agent, place.at),
+      recipient: async (agent) => codexRecipient(agent, place.at),
     },
     patienceMs: 0,
     onChanged: () => {
@@ -75,6 +75,26 @@ void test("a yes to a Codex holds for the place it sends to, and a new place ask
       assert.equal(moved.status, then === undefined ? "working" : "waitingForPerson");
       await runner.stop();
     }
+  }));
+
+void test("what waits for a yes names the place a Codex sends to, and says when it is another one", () =>
+  withHelperWorkspace("applycalm-destination-named", async (at) => {
+    const { runner, place, ask } = towards(at, undefined);
+    const sent = async () => (await at.workspace(helpersOf(at.app))).at(-1)?.sends;
+    const openAi = await ask();
+    assert.ok(openAi.ok);
+    assert.deepEqual(await sent(), { place: null });
+    await runner.answer(openAi.taskId, true);
+    place.at = HOUSE;
+    const house = await ask();
+    assert.ok(house.ok);
+    assert.deepEqual(await sent(), { place: HOUSE.address, moved: true });
+    await runner.answer(house.taskId, true);
+    // Another path of the same host reads the same, so only `moved` tells the two apart.
+    place.at = { ...HOUSE, hash: "house, another path" };
+    await ask();
+    assert.deepEqual(await sent(), { place: HOUSE.address, moved: true });
+    await runner.stop();
   }));
 
 void test("a Codex that changes where it sends while a helper waits gets nothing at the yes", () =>

@@ -40,12 +40,17 @@ export async function codexDestination(
   if (binaryPath === null) throw new CodexNotFound({ message: "No Codex on this computer." });
   const env = await envOf(services, account);
   const folder = env && (await folderOf(env));
-  if (!env || !folder || folder.missing) throw new UnusableHome();
+  // An account's folder must still be the one the person chose, as in codex-overview.ts.
+  if (!env || !folder || (account !== null && env["CODEX_HOME"] !== folder.home))
+    throw new UnusableHome();
+  // Codex makes its default folder itself, and takes no CODEX_HOME that is not there.
+  const { CODEX_HOME: _home, ...profile } = env;
   await mkdir(services.runsDir, { recursive: true });
   const cwd = await mkdtemp(join(services.runsDir, "destination-"));
   try {
     const signal = AbortSignal.any([services.quitting, stopped]);
-    const read = readAt(binaryPath, cwd, { ...env, CODEX_HOME: folder.home });
+    const home = folder.missing ? {} : { CODEX_HOME: folder.home };
+    const read = readAt(binaryPath, cwd, { ...profile, ...home });
     const { sessions } = services.signIns;
     return await Effect.runPromise(sessions.during(folder.home, read), { signal });
   } finally {

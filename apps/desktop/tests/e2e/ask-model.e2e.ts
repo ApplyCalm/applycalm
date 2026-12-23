@@ -123,6 +123,22 @@ async function sendsNothing(page: Page) {
   assert.deepEqual(await viewOf(page), before);
 }
 
+/** Notes what the box holds as its words go: they and their model stay, and take no change. */
+const watchHeld = (page: Page) =>
+  box(page).evaluate((field) => {
+    if (!(field instanceof HTMLTextAreaElement)) throw new Error("No field");
+    new MutationObserver(() => {
+      if (!field.readOnly) return;
+      const remove = document.querySelector<HTMLButtonElement>("[data-part=asked-model] button");
+      const off = remove?.disabled === true || remove?.ariaDisabled === "true";
+      document.documentElement.setAttribute("data-held", JSON.stringify([field.value, off]));
+    }).observe(field, { attributeFilter: ["readonly"] });
+  });
+const heldThen = async (page: Page) => Held(await page.locator("html").getAttribute("data-held"));
+const Held = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.Boolean])),
+);
+
 /** Ends once the clock of the helper at work moved. */
 async function clockMoves(page: Page, row: Locator) {
   const text = (await row.textContent()) ?? "";
@@ -140,6 +156,8 @@ async function worksByKeys(page: Page, say: Say, at: string) {
   await box(page).press("@");
   await shown(model(page, say, "Opus"), { timeout: STEP_MS });
   await shown(model(page, say, "grok-two"), { timeout: STEP_MS });
+  const title = page.locator("[data-part=models] [data-part=menu-title]");
+  await shown(title.getByText(say("composer.askModels"), { exact: true }));
   // The starred model leads the list.
   await shown(menu(page, say).getByRole("option").first().getByText("grok-two"));
   await attachmentShot(page, join(shots, `${at}-list.png`));
@@ -156,6 +174,7 @@ async function worksByKeys(page: Page, say: Say, at: string) {
   await box(page).press("Backspace");
   await box(page).pressSequentially("@zzz");
   await shown(page.locator("[data-part=models]").getByText(say("composer.noModel")));
+  await attachmentShot(page, join(shots, `${at}-no-match.png`));
   await sendsNothing(page);
   for (const _ of "@zzz") await box(page).press("Backspace");
   await box(page).pressSequentially("@OP");
@@ -205,11 +224,13 @@ for (const language of ["en", "ar"] as const)
           await attachmentShot(page, join(shots, `${at}-chip.png`));
 
           const before = await viewOf(page);
+          await watchHeld(page);
           await page.getByRole("button", { name: say("composer.ask"), exact: true }).click();
           const row = rowOf(page, words.before.trim());
           await stands(row, say, "feed.helper.working");
+          await shown(chip(page), gone);
           assert.equal(await box(page).inputValue(), "");
-          assert.equal(await chip(page).count(), 0);
+          assert.deepEqual(await heldThen(page), [words.before + words.after, true]);
           await shown(row.getByText(say("feed.helper.yours"), { exact: true }));
           await shown(row.getByText(GROK.name));
           await attachmentShot(page, join(shots, `${at}-working.png`));
@@ -351,6 +372,7 @@ for (const language of ["en", "ar"] as const)
         await writes(words.second);
         await box(page).press("Enter");
         await stands(rowOf(page, words.second), say, "feed.helper.working");
+        await shown(chip(page), gone);
         // Stop is in reach while the person writes to another helper, and their words stay.
         await writes(words.third);
         await stop.click();

@@ -11,6 +11,7 @@ import {
   whileRead,
   waiting,
   cancelWaiting,
+  takesModel,
 } from "../../../src/renderer/workspace/box-draft.ts";
 
 void test("a drop waits for a refused send to reclaim its 20 places without blocking another draft", async () => {
@@ -149,4 +150,12 @@ void test("a read that fails ends all the same", async () => {
     /Unread picture/,
   );
   assert.equal(reads.get("9"), 0);
+});
+
+// A message that was not kept comes back into the box, so it must not find another provider there.
+void test("a box names no model while its message to the agent is on its way", () => {
+  const written = { ...boxes.get("made-up"), text: "Lead with the map work." };
+  assert.equal(takesModel(written), true);
+  assert.equal(takesModel({ ...written, sending: true }), false);
+  assert.equal(takesModel({ ...written, held: true }), false);
 });

@@ -23,6 +23,8 @@ export interface BoxDraft {
   readonly text: string;
   /** The model the person named with "@", so the message asks a helper on it. */
   readonly asks?: AskedModel | undefined;
+  /** The words are on their way to a helper, and stay as they are until the app says it started. */
+  readonly held?: boolean;
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
@@ -42,6 +44,13 @@ export interface BoxDraft {
     | "helperNoRun"
     | "helperChanged";
 }
+
+/**
+ * Whether the person can name a model. A message on its way may come back into the box, and its
+ * words must not find another provider there.
+ */
+export const takesModel = ({ held = false, sending = false }: BoxDraft): boolean =>
+  !held && !sending;
 
 const EMPTY: BoxDraft = {
   text: "",

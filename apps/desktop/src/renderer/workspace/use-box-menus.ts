@@ -1,15 +1,12 @@
 // The menus a word of the message box opens: "/" for a command and "@" for a model to ask.
 import type { KeyboardEvent, RefObject } from "react";
-import type { BoxDraft } from "./box-draft.ts";
-import type { AskedModel } from "./model-mention.ts";
+import { type BoxDraft, takesModel } from "./box-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
 import { type Clearing, useSlashMenu } from "./use-slash-menu.ts";
 
 interface Box {
-  readonly text: string;
-  /** The model the message asks. */
-  readonly asks: AskedModel | undefined;
+  readonly box: BoxDraft;
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
   readonly clearing: Clearing | undefined;
   readonly asking: Asking | undefined;
@@ -26,13 +23,17 @@ function erases({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLTextAreaE
   );
 }
 
-export function useBoxMenus({ clearing, asking, asks, ...box }: Box) {
-  const place = useMenuField(box.text);
-  const commands = useSlashMenu({ ...box, clearing }, place);
-  const models = useModelMenu({ ...box, asking }, place);
+export function useBoxMenus({ box, change, field, ...offered }: Box) {
+  const { text, asks, held = false } = box;
+  // Words on their way to a helper take no change, so no menu opens and their model stays.
+  const clearing = held ? undefined : offered.clearing;
+  const asking = takesModel(box) ? offered.asking : undefined;
+  const place = useMenuField(text);
+  const commands = useSlashMenu({ text, change, clearing }, place);
+  const models = useModelMenu({ text, change, field, asking }, place);
   const removeModel = () => {
-    box.change((now) => ({ ...now, asks: undefined }));
-    box.field.current?.focus();
+    change((now) => ({ ...now, asks: undefined }));
+    field.current?.focus();
   };
   const offers = clearing !== undefined || asking !== undefined;
   return {
@@ -43,7 +44,7 @@ export function useBoxMenus({ clearing, asking, asks, ...box }: Box) {
     /** Whether a menu, or the model before the words, took the key. */
     takesKey: (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (commands.takesKey(event) || models.takesKey(event)) return true;
-      if (asks === undefined || !erases(event)) return false;
+      if (asks === undefined || held || !erases(event)) return false;
       event.preventDefault();
       removeModel();
       return true;

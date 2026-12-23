@@ -12,7 +12,11 @@ type Visits = Readonly<Record<string, string>>;
 /** What the person's own Mark as unread keeps in place of a time. */
 const UNREAD = "";
 
-type Row = Pick<Listed, "id" | "changed" | "status">;
+type Row = Pick<Listed, "id" | "changed" | "askedAt" | "status">;
+
+/** When `row` last changed for the person. A helper can come to wait while its agent works on. */
+const lastOf = ({ changed, askedAt }: Pick<Row, "changed" | "askedAt">): number =>
+  Math.max(changed.getTime(), askedAt?.getTime() ?? 0);
 
 const visitsIn = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
@@ -23,19 +27,20 @@ export const readVisits = (text: string | null): Visits =>
   Option.getOrElse(visitsIn(text), () => ({}));
 
 /** Whether `row` waits on the person since they last saw it, or they marked it as unread. */
-export function isUnread(visits: Visits, { id, changed, status }: Row): boolean {
+export function isUnread(visits: Visits, row: Row): boolean {
+  const { id, status, askedAt } = row;
   const seen = visits[id];
   if (seen === undefined) return false;
-  const waits = status === "needsYou" || status === "ready";
-  return seen === UNREAD || (waits && changed.getTime() > Date.parse(seen));
+  const waits = status === "needsYou" || status === "ready" || askedAt !== undefined;
+  return seen === UNREAD || (waits && lastOf(row) > Date.parse(seen));
 }
 
 const withVisit = (visits: Visits, id: string, seen: string): Visits =>
   Object.fromEntries(new Map(Object.entries(visits)).set(id, seen));
 
 /** `visits` once the person sees `row`. */
-export const seenNow = (visits: Visits, { id, changed }: Pick<Row, "id" | "changed">): Visits =>
-  withVisit(visits, id, changed.toISOString());
+export const seenNow = (visits: Visits, row: Omit<Row, "status">): Visits =>
+  withVisit(visits, row.id, new Date(lastOf(row)).toISOString());
 
 export const withUnread = (visits: Visits, id: string): Visits => withVisit(visits, id, UNREAD);
 
@@ -67,7 +72,7 @@ export function useVisits(rows: readonly Listed[], openId: string | undefined): 
   const text = useSyncExternalStore(watch, kept);
   const shown = useSyncExternalStore(watchShown, () => document.visibilityState === "visible");
   const open = rows.find(({ id }) => id === openId);
-  const changed = open?.changed.getTime();
+  const changed = open && lastOf(open);
   useEffect(() => {
     if (!shown || openId === undefined || changed === undefined) return;
     keep(seenNow(visitsNow(), { id: openId, changed: new Date(changed) }));

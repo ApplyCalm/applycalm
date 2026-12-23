@@ -423,6 +423,12 @@ export function agentOf(events: readonly RunEvent[]): AgentUsed | null {
   return agent;
 }
 
+/** Where a helper that waits for a yes would send what it is told, when it runs on Codex. */
+function sendsOf(state: typeof RunState.Type, saved: HelperEvents) {
+  const sends = helperState(state, saved) === "asking" ? saved.find(isAsk)?.sends : undefined;
+  return sends === undefined ? {} : { sends };
+}
+
 const HelperOfRow = Schema.Struct({
   id: Schema.Int,
   run: Schema.Int,
@@ -436,6 +442,7 @@ const HelperOfRow = Schema.Struct({
  * The helpers of `application`, the first first, each with the run that asked it, or the last one
  * when the person asked. A null task, agent or `why` is of a helper from before that was kept.
  * `workedFrom` leaves out the wait for the person's yes, and is null for one that never got it.
+ * `sends` is of a Codex that waits for that yes.
  */
 export const helpersOf = (application: number) =>
   Effect.gen(function* () {
@@ -451,6 +458,7 @@ export const helpersOf = (application: number) =>
     });
     return (yield* findAll(application)).map(({ events, state, ...helper }) => ({
       ...helper,
+      ...sendsOf(state, events),
       task: events.find(isTask)?.task ?? null,
       asker: events.find(isTask)?.by ?? ("agent" as const),
       agent: agentOf(knownOf(events)),

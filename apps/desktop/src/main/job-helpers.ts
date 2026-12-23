@@ -1,6 +1,7 @@
 // The helpers one run asks, or the person asks beside it (ARCHITECTURE §3.7): which agent each may
 // run on, the person's yes before a provider first gets anything, and the stops.
 import { agreedTo, agreeTo, declineHelper } from "@applycalm/core/helper-asks";
+import type { NewHelperRun } from "@applycalm/core/helper-events";
 import {
   agentOf,
   buildHandoverBrief,
@@ -25,7 +26,7 @@ import type {
 import { recipientUsed } from "../shared/helper-recipient.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { type HelperSessions, runHelperSession } from "./helper-session.ts";
-import { type AskedTarget, recipientOf, type Refused } from "./helper-targets.ts";
+import { type AskedTarget, type Recipient, recipientOf, type Refused } from "./helper-targets.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 
 /** What the agent that asked hears of a helper the person stopped, in place of its answer. */
@@ -77,12 +78,13 @@ interface Work {
   readonly task: string;
   readonly agent: RunAgent;
   /** Whom a yes of the person must name, or undefined where the helper tells its asker's own. */
-  readonly to: string | undefined;
+  readonly recipient: Recipient | undefined;
 }
 
 /** A helper that waits for the person's yes to `to`. */
-interface Asking extends Work {
+interface Asking {
   readonly to: string;
+  readonly work: Work;
   readonly answered: PromiseWithResolvers<void>;
 }
 
@@ -120,13 +122,13 @@ function startFailureMessage(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Keeps a new helper's run, or answers why it may not start. `asks` is whom it waits to tell. */
+/** Keeps a new helper's run, or answers why it may not start. `asks` says whom it waits to tell. */
 async function keepStart(
   { workspace, parentRun, by }: HelperRunnerOptions,
   { task, agent }: Work,
-  asks: string | undefined,
+  asks: Pick<NewHelperRun, "asks" | "sends">,
 ): Promise<{ readonly childId: number } | Refused> {
-  const asked = by === undefined ? { asks } : { by, agreed: recipientOf(agent) };
+  const asked = by === undefined ? asks : { by, agreed: recipientOf(agent) };
   const named = {
     harness: harnessOf(agent),
     modelLabel: agent.model ?? undefined,
@@ -156,23 +158,24 @@ async function giveBrief({ workspace, application }: HelperRunnerOptions, childI
 
 /** Starts the work of the kept helper `childId`, which may tell its provider. */
 async function launch(helpers: Helpers, childId: number, work: Work): Promise<void> {
+  const { task, agent, recipient } = work;
   const { options, live, stoppedEarly, closing } = helpers;
   const brief = await giveBrief(options, childId);
   const person = new AbortController();
   if (stoppedEarly.has(childId)) person.abort();
   const signals = { byPerson: person.signal, closing: closing.signal };
-  const session = runHelperSession({ options, ...signals, childId, brief, ...work });
+  const given = { childId, brief, task, agent, to: recipient?.to };
+  const session = runHelperSession({ options, ...signals, ...given });
   live.set(childId, { person, session });
   void session.then(() => live.delete(childId));
 }
 
 /**
- * Whether the person already gave `to` this application: with a yes to a helper, or as the agent of
- * an earlier turn, which they picked with the same notice. A turn whose AI never ran gave nothing,
- * and one of Codex keeps no place it sent to, so neither counts.
+ * Whether `to` got this application as the agent of an earlier turn, which the person picked with
+ * the same notice as a helper's. A turn whose AI never ran gave nothing, and one of Codex keeps no
+ * place it sent to, so neither counts.
  */
-async function mayTell({ workspace, application }: HelperRunnerOptions, to: string) {
-  if ((await workspace(agreedTo(application))).includes(to)) return true;
+async function toldBefore({ workspace, application }: HelperRunnerOptions, to: string) {
   const ran = (await workspace(runsOf(application))).filter(({ events }) => !neverRan(events));
   const used = ran.map(({ events }) => agentOf(events));
   return used.some((one) => one !== null && recipientUsed(one) === to);
@@ -192,23 +195,27 @@ async function counted<T>({ starting }: Helpers, begun: Promise<T>): Promise<T> 
   }
 }
 
-/** Keeps a helper that tells `to`, by what the person has answered so far. */
-async function keepAsked({ options, saidNo, asking }: Helpers, work: Work, to: string) {
+/** Keeps a helper that tells `recipient`, by what the person has answered so far. */
+async function keepAsked({ options, saidNo, asking }: Helpers, work: Work, recipient: Recipient) {
+  const { to, place } = recipient;
   if (saidNo.has(to)) return { refused: SAID_NO };
-  const asks = !(await mayTell(options, to));
-  const kept = await keepStart(options, work, asks ? to : undefined);
-  if (asks && "childId" in kept)
-    asking.set(kept.childId, { ...work, to, answered: Promise.withResolvers() });
-  return { ...kept, asks };
+  const agreed = await options.workspace(agreedTo(options.application));
+  if (agreed.includes(to) || (await toldBefore(options, to)))
+    return { ...(await keepStart(options, work, {})), asks: false };
+  const moved = agreed.some((one) => one.startsWith(`${recipientOf(work.agent)}@`));
+  const sends = place === undefined ? undefined : { place, ...(moved && { moved }) };
+  const kept = await keepStart(options, work, { asks: to, sends });
+  if ("childId" in kept) asking.set(kept.childId, { to, work, answered: Promise.withResolvers() });
+  return { ...kept, asks: true };
 }
 
 async function start(helpers: Helpers, work: Work): Promise<DelegateReply> {
   const { options, deciding } = helpers;
-  const { to } = work;
+  const { recipient } = work;
   const kept =
-    to === undefined
-      ? { ...(await keepStart(options, work, undefined)), asks: false }
-      : await deciding.inTurn(() => keepAsked(helpers, work, to));
+    recipient === undefined
+      ? { ...(await keepStart(options, work, {})), asks: false }
+      : await deciding.inTurn(() => keepAsked(helpers, work, recipient));
   if ("refused" in kept) return { ok: false, message: kept.refused };
   const taskId = kept.childId;
   if (kept.asks) return { ok: true, taskId, status: "waitingForPerson" };
@@ -231,17 +238,17 @@ async function delegate(helpers: Helpers, input: DelegateInput): Promise<Delegat
   // The turn may end while the app reads what a provider offers.
   if (closing.signal.aborted) return TURN_OVER;
   if ("refused" in agent) return { ok: false, message: agent.refused };
-  let to: string | undefined;
+  let recipient: Recipient | undefined;
   if (tellsAnother(options, agent)) {
     try {
-      to = await options.providers.recipient(agent, closing.signal);
+      recipient = await options.providers.recipient(agent, closing.signal);
     } catch {
       // Codex's own error can quote the person's settings, so the agent hears only this.
       return closing.signal.aborted ? TURN_OVER : notReady(harnessOf(agent));
     }
     if (closing.signal.aborted) return TURN_OVER;
   }
-  return counted(helpers, start(helpers, { task: input.task, agent, to }));
+  return counted(helpers, start(helpers, { task: input.task, agent, recipient }));
 }
 
 /** Takes helper `taskId` out of those that wait, and wakes a question about it. */
@@ -268,7 +275,7 @@ async function agree(helpers: Helpers, taskId: number): Promise<void> {
     return ids.map((id) => ({ id, asked: answered(helpers, id) }));
   });
   const starts = agreed.map(async ({ id, asked }) => {
-    if (asked !== undefined) await launch(helpers, id, asked);
+    if (asked !== undefined) await launch(helpers, id, asked.work);
   });
   await Promise.all(starts);
 }

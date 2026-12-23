@@ -1,5 +1,6 @@
 // The helpers an application's agents asked, as the page shows them (ARCHITECTURE §3.7). The
 // preload checks what it gives the page with these schemas.
+import { HelperSends } from "@applycalm/core/helper-events";
 import { Schema } from "effect";
 import { CliProviderSchema } from "./settings.ts";
 
@@ -40,6 +41,8 @@ export const HelperSchema = Schema.Struct({
     "appClosed",
     "unknown",
   ]),
+  /** Where a Codex that waits for the person's yes would send what it is told. */
+  sends: Schema.optionalKey(HelperSends),
   /** Why a failed one failed, or null where that was not kept. */
   why: Schema.NullOr(Schema.Literals(["outOfTime", "noAnswer", "notReady", "providerChanged"])),
   result: Schema.NullOr(Schema.String),

@@ -15,6 +15,7 @@ export function noticeWords(t: TFunction, kind: AttentionKind, { role, company }
     site: t("notice.site"),
     fit: t("notice.fit"),
     cvChanges: t("notice.cvChanges"),
+    helper: t("notice.helper"),
     form: t("notice.form"),
     ready: t("notice.ready"),
     agent: t("notice.agent"),

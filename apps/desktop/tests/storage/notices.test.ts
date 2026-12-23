@@ -4,6 +4,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { agreeTo } from "@applycalm/core/helper-asks";
+import { startHelperRun } from "@applycalm/core/helpers";
 import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { storageLayer } from "@applycalm/core/storage";
@@ -114,6 +116,23 @@ void test("a card is told of once, its press opens the application, and its answ
     assert.deepEqual(at.state.closed, [second.application]);
     assert.equal(at.state.told.length, 2);
     assert.deepEqual(at.state.failures, []);
+  }));
+
+void test("a helper that waits for a yes is told of once, and the yes closes it", () =>
+  desk("helper", async (at) => {
+    const application = await at.workspace(job("one"));
+    const run = await at.workspace(startRun(application, "codex"));
+    const asks = { harness: "claude", task: "Check the gaps.", asks: "claude" };
+    const { id } = await at.workspace(startHelperRun(run, asks));
+    await at.kept.changed(application);
+    await at.kept.changed(application);
+    assert.deepEqual(
+      at.state.told.map(({ kind }) => kind),
+      ["helper"],
+    );
+    await at.workspace(agreeTo(application, id));
+    await at.kept.changed(application);
+    assert.deepEqual([at.state.closed, at.state.told.length], [[application], 1]);
   }));
 
 void test("what waited as the app started is not told of, and what fails later is", () =>

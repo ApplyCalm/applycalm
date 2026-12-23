@@ -10,6 +10,12 @@ import { wordsOf } from "./live-agent.ts";
 export const helperWorks = ({ helpers }: Pick<JobView, "helpers">): boolean =>
   helpers.some(({ state }) => state === "working");
 
+/** That a helper waits for the person's yes, and since when, for the application's row. */
+export function helperWaits({ helpers }: JobView): { waiting?: "helper"; askedAt?: Date } {
+  const last = helpers.findLast(({ state }) => state === "asking");
+  return last === undefined ? {} : { waiting: "helper", askedAt: new Date(last.startedAt) };
+}
+
 /**
  * How long `helper` worked by `now`, or null where nothing tells: it never started, its end is not
  * known, or there is no clock.
@@ -32,6 +38,7 @@ export function helperRow(helper: Helper, now: Date | null): HelperRow {
     ...(helper.asker === "person" ? { forPerson: true } : {}),
     ...(helper.agent === null ? {} : { agent: wordsOf(helper.agent) }),
     ...(task === "" ? {} : { task }),
+    ...(helper.sends === undefined ? {} : { sends: helper.sends }),
     ...(helper.why === null ? {} : { why: helper.why }),
     ...(result === "" ? {} : { result }),
   };

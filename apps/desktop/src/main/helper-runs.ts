@@ -122,6 +122,11 @@ async function askBeside(
   return "asked";
 }
 
+async function isOver(runner: ManagedHelperRunner, helper: number): Promise<boolean> {
+  const stands = await runner.status(helper);
+  return !stands.ok || stands.status !== "working";
+}
+
 /** The helpers the person asks. Each keeps its runner, so a Stop can save an end that failed. */
 export function personHelpers(options: JobRunOptions, quitting: Quitting): PersonHelpers {
   const kept = new Map<number, Beside>();
@@ -151,9 +156,14 @@ export function personHelpers(options: JobRunOptions, quitting: Quitting): Perso
     stop: async (application) => {
       const stopping = application === undefined ? [...kept.values()] : [besideOf(application)];
       await Promise.all(stopping.map(({ asks }) => Promise.allSettled(asks)));
-      const runners = stopping.flatMap((beside) => [...beside.runners.values()]);
-      await Promise.all(runners.map((runner) => runner.stop()));
-      if (application !== undefined) kept.delete(application);
+      const ending = stopping.flatMap(({ runners }) =>
+        [...runners].map(async ([helper, runner]) => {
+          await runner.stop();
+          // One whose end was not saved keeps its runner, whose own Stop can still save it.
+          if (await isOver(runner, helper)) runners.delete(helper);
+        }),
+      );
+      await Promise.all(ending);
     },
   };
 }

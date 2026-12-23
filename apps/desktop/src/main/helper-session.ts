@@ -15,7 +15,7 @@ import { startHelperSessionTools } from "@applycalm/harness-bridge/tools/helpers
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
-import { destinationOf } from "./helper-targets.ts";
+import { destinationOf, type Recipient } from "./helper-targets.ts";
 import type { RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -43,7 +43,7 @@ export interface HelperSessions {
     /** Reads the provider the person confirmed for a Codex account. Any other agent has none. */
     readonly read: (agent: RunAgent) => Promise<ConfirmedProvider | undefined>;
     /** Reads who gets what `agent` is told now. It fails when a Codex does not say. */
-    readonly recipient: (agent: RunAgent, stopped: AbortSignal) => Promise<string>;
+    readonly recipient: (agent: RunAgent, stopped: AbortSignal) => Promise<Recipient>;
   };
   /** Tells that a helper ended, or that the person's answer moved it. */
   readonly onChanged?: () => void;
@@ -149,7 +149,7 @@ async function mayReach(
   stopped: AbortSignal,
 ): Promise<ConfirmedProvider | undefined> {
   if (to === undefined) return providers.read(agent);
-  if ((await providers.recipient(agent, stopped)) !== to) throw new RecipientChanged();
+  if ((await providers.recipient(agent, stopped)).to !== to) throw new RecipientChanged();
   const confirmed = await providers.read(agent);
   return destinationOf(agent, confirmed) === to ? confirmed : undefined;
 }

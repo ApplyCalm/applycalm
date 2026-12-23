@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import type { ComposerMenu } from "./use-composer-menu.ts";
 
 const POPUP =
-  "absolute inset-x-0 bottom-full z-40 mb-1 max-h-72 overflow-y-auto rounded-card border border-line bg-raised p-1 text-ink shadow-menu";
+  "absolute inset-x-0 bottom-full z-40 mb-1 flex max-h-72 flex-col rounded-card border border-line bg-raised p-1 text-ink shadow-menu";
 const ITEM =
   "group/row flex min-h-9 cursor-pointer gap-2 rounded-control px-2 py-1.5 text-body aria-selected:bg-lit";
 
@@ -13,6 +13,8 @@ interface MenuPopupProps<O> {
   readonly part: string;
   /** The list's name for a screen reader. */
   readonly label: string;
+  /** Whether the name also stands over the list, for a list that would not say what it is for. */
+  readonly titled?: boolean;
   /** What the menu says when it has no row. */
   readonly none: string;
   /** How a row's parts stand on its line. */
@@ -25,7 +27,7 @@ function Option<O>({
   option,
   align,
   children,
-}: Omit<MenuPopupProps<O>, "part" | "label" | "none"> & { readonly option: O }) {
+}: Omit<MenuPopupProps<O>, "part" | "label" | "titled" | "none"> & { readonly option: O }) {
   const row = useRef<HTMLDivElement>(null);
   const selected = option === menu.active;
   const reached = selected && menu.byKey;
@@ -47,7 +49,7 @@ function Option<O>({
   );
 }
 
-export function MenuPopup<O>({ part, label, none, ...row }: MenuPopupProps<O>) {
+export function MenuPopup<O>({ part, label, titled, none, ...row }: MenuPopupProps<O>) {
   const { menu } = row;
   const says = menu.open && menu.options.length === 0;
   return (
@@ -59,12 +61,22 @@ export function MenuPopup<O>({ part, label, none, ...row }: MenuPopupProps<O>) {
       {menu.open ? (
         // A press here leaves the keys with the field.
         <div data-part={part} className={POPUP} onMouseDown={(event) => event.preventDefault()}>
+          {titled ? (
+            <p aria-hidden data-part="menu-title" className="px-2 py-1.5 text-small text-ink-muted">
+              {label}
+            </p>
+          ) : null}
           {says ? (
             <p aria-hidden className="px-2 py-1.5 text-small text-ink-muted">
               {none}
             </p>
           ) : (
-            <div role="listbox" id={menu.list} aria-label={label}>
+            <div
+              role="listbox"
+              id={menu.list}
+              aria-label={label}
+              className="min-h-0 overflow-y-auto"
+            >
               {menu.options.map((option) => (
                 <Option key={menu.keyOf(option)} {...row} option={option} />
               ))}

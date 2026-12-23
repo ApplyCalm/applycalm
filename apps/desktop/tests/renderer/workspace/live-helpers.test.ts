@@ -153,3 +153,36 @@ void test("a failed helper keeps why it failed", () => {
   });
   assert.equal(item?.kind === "helper" ? item.why : undefined, "outOfTime");
 });
+
+const ASKING = { state: "asking", endedAt: null, workedFrom: null, result: null } as const;
+const waitingOf = (...given: Parameters<typeof view>) => {
+  const { waiting, askedAt } = applicationOf(view(...given), WORDS, NOW);
+  return [waiting, askedAt];
+};
+
+void test("a helper that waits for a yes is what the application waits on, from when it asked", () => {
+  const helpers = [helper(10), helper(12, ASKING), helper(14, ASKING)];
+  const asked = new Date(at(14));
+  assert.deepEqual(waitingOf([run([], "working")], { helpers }), ["helper", asked]);
+  assert.deepEqual(waitingOf([run([])], { helpers: [helper(10)] }), [undefined, undefined]);
+  const site = {
+    kind: "site",
+    address: "https://kestrelmaps.example/",
+    domain: "kestrelmaps.example",
+  } as const;
+  assert.equal(waitingOf([run([{ ...site, at: at(5) }])], { helpers })[0], "helper");
+});
+
+const sendsOf = (sends?: Helper["sends"]) => {
+  const [, , item] = feedOf([run([], "working")], {
+    helpers: [helper(10, { ...ASKING, ...(sends && { sends }) })],
+  });
+  return item?.kind === "helper" ? item.sends : undefined;
+};
+
+void test("a Codex helper that waits names the place it would tell, and one of another provider none", () => {
+  assert.equal(sendsOf(), undefined);
+  assert.deepEqual(sendsOf({ place: null }), { place: null });
+  const elsewhere = { place: "https://llm.made-up.example", moved: true } as const;
+  assert.deepEqual(sendsOf(elsewhere), elsewhere);
+});

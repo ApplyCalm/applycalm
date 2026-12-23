@@ -443,6 +443,9 @@ The numbers from 443 to 459 are left for other branches.
 The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 509. Hold a Codex helper to the place the person agreed to as Codex itself starts. `mayReach` in `apps/desktop/src/main/helper-session.ts` reads the place just before, so settings that change from another place back to OpenAI in the moment between are not seen. The lockdown would need to be told the one place it may use, which is a task of its own (council on `helper-models`).
+510. Name a helper's model as the list does. The feed's row, the application's record and “Agent changed” print the id, such as `opus`, where the “@” list says “Opus”. The names live only in the lists the providers give the message box, and an old model may have left them, so the name would have to be kept with the run (designer on `helper-models`).
+511. Let a yes in a Codex helper's row reach the place it names. `mayReach` lets Codex start only at OpenAI or at the provider the person confirmed for the whole account. A helper allowed at another place sends nothing, and its row says that the AI was not ready. A provider without an address, such as Bedrock, always ends so. The row should ask only where a yes can work, or its yes should count for the lockdown, which is a task of its own (builder of `helper-models`).
+512. Keep a queued message's words apart from a draft for a helper. When a turn reads the message while the person changes it, `handBack` in `apps/desktop/src/renderer/workspace/queued-edit.ts` puts the changed words after the draft in the box, which may name another model by then. Send would give both to that model (builder of `helper-models`).
 
 ## Job searches
 

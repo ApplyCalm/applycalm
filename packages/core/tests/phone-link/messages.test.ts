@@ -225,6 +225,7 @@ void test("the phone hears of every kind of need the desktop knows", () => {
     site: true,
     fit: true,
     cvChanges: true,
+    helper: true,
     form: true,
     ready: true,
     agent: true,
