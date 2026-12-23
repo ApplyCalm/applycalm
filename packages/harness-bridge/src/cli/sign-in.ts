@@ -62,10 +62,20 @@ export const signInEnv = (provider: CliProvider, env: Readonly<Record<string, st
 
 const MOST_LINK = 16_384;
 
+// What a sentence puts after a link.
+const AFTER_LINK = `.,;:!?)>]"'`;
+
+/** `link` without the marks a sentence puts after it, read once from its end. */
+function withoutMarks(link: string): string {
+  let end = link.length;
+  while (end > 0 && AFTER_LINK.includes(link.charAt(end - 1))) end -= 1;
+  return link.slice(0, end);
+}
+
 /** The first link in `text` to a page the vendor signs people in on. */
 export function signInLink(provider: CliProvider, text: string): string | undefined {
   return [...text.matchAll(/https:\/\/\S+/gu)]
-    .map(([link]) => link.replace(/[.,;:!?)>\]"']+$/u, ""))
+    .map(([link]) => withoutMarks(link))
     .find((link) => link.length <= MOST_LINK && onVendorSite(provider, link));
 }
 

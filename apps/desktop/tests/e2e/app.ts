@@ -23,6 +23,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
+import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
 export { drawnWhole, openScreen, shown, shownAt, shownWhen };
@@ -493,10 +494,8 @@ export async function startDevApp(
   reviewPagesAt(new URL("/", devUrl).href);
   // A dev build keeps its data in a folder of its own, which would open on the set-up when new.
   const saved = join(`${userData} Dev`, "settings.json");
-  if (!existsSync(saved)) {
-    mkdirSync(dirname(saved), { recursive: true });
-    writeFileSync(saved, `${JSON.stringify({ language: "en", appearance: "light" })}\n`);
-  }
+  mkdirSync(dirname(saved), { recursive: true });
+  writeNew(saved, `${JSON.stringify({ language: "en", appearance: "light" })}\n`);
   const child = spawn(process.execPath, [main, ...FRESH_PROFILE_ARGS], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },

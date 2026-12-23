@@ -49,6 +49,7 @@ void test("a link is read without the sentence's full stop", () => {
   const page = "https://claude.com/cai/oauth/authorize?code=true&state=sample";
   assert.equal(signInLink("claude", `If the browser didn't open, visit: ${page}`), page);
   assert.equal(signInLink("claude", `Visit ${page}.`), page);
+  assert.equal(signInLink("claude", `"(Visit ${page})"${"!".repeat(100_000)}`), page);
   assert.equal(
     signInLink("grok", `Open (https://accounts.x.ai/device).`),
     "https://accounts.x.ai/device",
