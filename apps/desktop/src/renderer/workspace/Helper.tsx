@@ -7,14 +7,16 @@ import {
   CircleAlert,
   CircleQuestionMark,
   CircleStop,
+  Hand,
   LoaderCircle,
   Square,
 } from "lucide-react";
-import { useContext, useLayoutEffect, useState } from "react";
+import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ContentText, CutText, Dot, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem, HelperRow } from "../preview/model.ts";
+import { AgentName } from "./AgentName.tsx";
 import { KeepPlace } from "./feed-follow.ts";
 import { answerOf, standingOf, taskOf } from "./helper-words.ts";
 import { useRunActions } from "./run-actions.ts";
@@ -46,6 +48,7 @@ export function StateIcon({ state }: Pick<HelperRow, "state">) {
     );
   if (state === "finished") return <Icon icon={Check} className="text-ink-muted" />;
   if (state === "failed") return <Icon icon={CircleAlert} className="text-danger" />;
+  if (state === "asking") return <Icon icon={Hand} className="text-attention" />;
   return (
     <Icon icon={state === "unknown" ? CircleQuestionMark : CircleStop} className="text-ink-muted" />
   );
@@ -80,17 +83,37 @@ function StopHelper({ helper }: { readonly helper: HelperRow }) {
   );
 }
 
-/** That it is a helper, how it stands and for how long. */
+/** A part of the line and the dot before it. The dot of a part that starts a line is cut off. */
+function LinePart({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="flex min-w-0">
+      <span className="flex h-[1lh] w-5 shrink-0 items-center justify-center">
+        <Dot />
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** That it is a helper, the agent that does it, how it stands and for how long. */
 export function HelperStanding({ helper }: { readonly helper: HelperRow }) {
   const { t } = useTranslation();
   const locale = useLocale();
   return (
-    <span className="text-ink-muted">
-      {t("feed.helper.name")}
-      <span className="mx-2 inline-flex align-middle">
-        <Dot />
+    <span className="block min-w-0 overflow-x-clip text-ink-muted">
+      <span className="-ms-5 flex flex-wrap">
+        <LinePart>
+          <span>{t("feed.helper.name")}</span>
+        </LinePart>
+        {helper.agent === undefined ? null : (
+          <LinePart>
+            <AgentName wrap agent={helper.agent} />
+          </LinePart>
+        )}
+        <LinePart>
+          <span>{standingOf(t, helper, locale)}</span>
+        </LinePart>
       </span>
-      <span>{standingOf(t, helper, locale)}</span>
     </span>
   );
 }

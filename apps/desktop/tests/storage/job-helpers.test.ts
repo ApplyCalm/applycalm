@@ -14,31 +14,6 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { heardCleaning, runnerIn, statesIn, withHelperWorkspace } from "./job-helpers-setup.ts";
 
-void test("OpenCode helpers stay with the parent harness and record its name", () =>
-  withHelperWorkspace(
-    "applycalm-opencode-helpers",
-    async (at) => {
-      const { workspace, parentRun } = at;
-      const runner = runnerIn(at, {
-        harness: () => fakeHarness([], { says: "Reviewed" }),
-        harnessId: "opencode",
-        providers: undefined,
-      });
-      try {
-        for (const input of [{ task: "Review" }, { task: "Check", harness: "opencode" }]) {
-          const started = await runner.delegate(input);
-          assert.ok(started.ok);
-          const recorded = await workspace(helperRunStatus(parentRun, started.taskId));
-          assert.equal(recorded.harness, "opencode");
-        }
-        assert.equal((await runner.delegate({ task: "Review", harness: "codex" })).ok, false);
-      } finally {
-        await runner.stop();
-      }
-    },
-    "opencode",
-  ));
-
 void test("createHelperRunner runs a read-only helper, refuses unsupported harness/model, and saves brief", () =>
   withHelperWorkspace("applycalm-job-helpers", async (at) => {
     const { workspace } = at;

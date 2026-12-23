@@ -127,11 +127,13 @@ export const shownAgent = (agent: RunAgent) => {
   };
 };
 
+/** The agent as a run or a helper's row names it. */
+export const namedAgent = (agent: RunAgent) => ({ ...shownAgent(agent), accountName: agent.name });
+
 /** The run's record of the agent it started, which the feed compares with the run before. */
 export const agentUsed = (agent: RunAgent) => ({
   kind: "agentUsed" as const,
-  ...shownAgent(agent),
-  accountName: agent.name,
+  ...namedAgent(agent),
 });
 
 /** What the harness takes from the agent: its home, undefined for the person's own, and traits. */

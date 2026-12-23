@@ -10,6 +10,7 @@ import { startRun } from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { createHelperRunner, type HelperRunnerOptions } from "../../src/main/job-helpers.ts";
+import type { RunAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 
 const NO_PROVIDERS = { read: async () => undefined, write: async () => undefined };
@@ -20,6 +21,18 @@ const APP = {
   sourceUrl: "https://jobs.example.com/harbor-grid/staff-ui",
   status: "in_progress" as const,
 };
+
+const OWN: RunAgent = {
+  account: null,
+  name: null,
+  home: undefined,
+  providerFile: "",
+  model: null,
+  effort: null,
+  serviceTier: null,
+};
+/** The agent of a turn: the person's own Codex, unless `change` names another. */
+export const agentWith = (change: Partial<RunAgent> = {}): RunAgent => ({ ...OWN, ...change });
 
 interface Context {
   root: string;
@@ -38,7 +51,7 @@ export const runnerIn = (
     workspace,
     folder: root,
     runs: runsDir,
-    harnessId: "codex",
+    agent: agentWith(),
     harness: () => fakeHarness([], { waits: true }),
     providers: NO_PROVIDERS,
     application: app,

@@ -3,6 +3,7 @@
 import type { Helper } from "../../shared/helpers.ts";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { FeedItem, HelperRow } from "../preview/model.ts";
+import { wordsOf } from "./live-agent.ts";
 
 /** How long `helper` worked by `now`, or null where nothing tells: its end is not known, or no clock. */
 function secondsOf({ state, startedAt, endedAt }: Helper, now: Date | null): number | null {
@@ -20,6 +21,7 @@ export function helperRow(helper: Helper, now: Date | null): HelperRow {
     id: helper.id,
     state: helper.state,
     seconds: secondsOf(helper, now),
+    ...(helper.agent === null ? {} : { agent: wordsOf(helper.agent) }),
     ...(task === "" ? {} : { task }),
     ...(helper.why === null ? {} : { why: helper.why }),
     ...(result === "" ? {} : { result }),

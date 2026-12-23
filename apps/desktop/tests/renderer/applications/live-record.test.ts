@@ -132,6 +132,8 @@ void test("a record names each agent with its helpers, and nobody where none ask
     id: 12,
     run: 4,
     task: "Check the gaps.",
+    agent,
+    asker: "agent",
     startedAt: "2026-12-02T09:00:00.000Z",
     endedAt: "2026-12-02T09:01:10.000Z",
     state: "finished",
@@ -142,10 +144,11 @@ void test("a record names each agent with its helpers, and nobody where none ask
     { ...RECORD, workers: [{ agent, helpers: [helper] }] },
     "New application",
   );
+  const named = { name: "Work", model: "gpt-6.2-sol", effort: null, serviceTier: null };
   assert.deepEqual(workers, [
     {
-      agent: { name: "Work", model: "gpt-6.2-sol", effort: null, serviceTier: null },
-      helpers: [{ id: 12, state: "finished", seconds: 70, task: "Check the gaps." }],
+      agent: named,
+      helpers: [{ id: 12, state: "finished", seconds: 70, task: "Check the gaps.", agent: named }],
     },
   ]);
   assert.equal("workers" in keptOf(RECORD, "New application"), false);

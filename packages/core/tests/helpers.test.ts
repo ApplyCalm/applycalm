@@ -368,3 +368,54 @@ void test("a helper cut off as the app quits says so, unless the person stopped 
       ["byPerson", "appClosed", "appClosed"],
     );
   }));
+
+const OPUS = {
+  cli: "claude" as const,
+  account: null,
+  accountName: null,
+  model: "claude/opus",
+  effort: "high",
+  serviceTier: null,
+};
+
+void test("a helper names the agent that did its work, and one from before the app kept that names none", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const named = { harness: "claude", modelLabel: "claude/opus", task: TASK, agent: OPUS };
+    await store(folder, startHelperRun(parent, named));
+    await store(folder, startHelperRun(parent, { harness: "codex", task: TASK }));
+    const helpers = await store(folder, helpersOf(application));
+    assert.deepEqual(
+      helpers.map(({ agent, asker }) => [agent, asker]),
+      [
+        [OPUS, "agent"],
+        [null, "agent"],
+      ],
+    );
+  }));
+
+void test("a helper the person asked works beside the runs: no turn's end stops it, and it takes no place of the agent's", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const asked = { harness: "claude", task: TASK, by: "person" as const };
+    const own = await store(folder, startHelperRun(parent, asked));
+    for (let index = 0; index < MAX_HELPERS_PER_RUN; index += 1)
+      await store(folder, startHelperRun(parent, { harness: "codex", task: TASK }));
+    assert.equal(await store(folder, stopChildRuns(parent, "stopped")), MAX_HELPERS_PER_RUN);
+    await store(folder, endRun(parent, "ended"));
+    const states = async () =>
+      (await store(folder, helpersOf(application))).flatMap(({ asker, state }) =>
+        asker === "person" ? [state] : [],
+      );
+    assert.deepEqual(await states(), ["working"]);
+    // The agent's run is over, and the person can still ask. Only so many work at once.
+    for (let index = 1; index < MAX_HELPERS_PER_RUN; index += 1)
+      await store(folder, startHelperRun(parent, asked));
+    const over = await store(folder, Effect.flip(startHelperRun(parent, asked)));
+    assert.equal(over instanceof HelperLimitReached, true);
+    await store(folder, endHelperRun(own.id, "No gap."));
+    await store(folder, startHelperRun(parent, asked));
+    assert.deepEqual((await states()).slice(0, 2), ["finished", "working"]);
+  }));

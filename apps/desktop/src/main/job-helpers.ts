@@ -1,7 +1,6 @@
 // Host runner for read-only helper agent sessions (ARCHITECTURE §3.7). Each helper gets its own
 // isolated folder, locked-down harness, read-only profile MCP tools, turn deadline, and awaited
 // teardown when its parent turn stops.
-import type { HarnessId } from "./run-agent.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -30,6 +29,7 @@ import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Exit, Fiber } from "effect";
 import type { ProviderStore } from "./codex-provider.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
+import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HELPER_TIMEOUT_SEC = 120;
@@ -54,7 +54,8 @@ export interface HelperRunnerOptions {
   readonly workspace: Workspace;
   readonly folder: string;
   readonly runs: string;
-  readonly harnessId: HarnessId;
+  /** The agent of the turn that asks, which its helpers run on. */
+  readonly agent: RunAgent;
   readonly harness: (confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
   readonly providers: Pick<ProviderStore, "read"> | undefined;
   readonly application: number;
@@ -224,10 +225,11 @@ async function runHelperSession(helper: BackgroundHelper): Promise<void> {
 }
 
 function validateDelegateInput(
-  { ended, harnessId }: HelperRunnerOptions,
+  { ended, agent }: HelperRunnerOptions,
   input: DelegateInput,
 ): string | undefined {
   if (ended.aborted) return "The parent run has already stopped.";
+  const harnessId = harnessOf(agent);
   const requested = input.harness ?? harnessId;
   if (requested !== harnessId) {
     return `Harness ${JSON.stringify(requested)} is not configured.`;
@@ -240,12 +242,17 @@ function validateDelegateInput(
 
 /** Keeps a new helper's run and what it is given, or answers why it may not start. */
 async function keepStart(
-  { workspace, application, parentRun, harnessId }: HelperRunnerOptions,
+  { workspace, application, parentRun, agent }: HelperRunnerOptions,
   task: string,
 ): Promise<Pick<BackgroundHelper, "childId" | "brief"> | { readonly refused: string }> {
+  const named = {
+    harness: harnessOf(agent),
+    modelLabel: agent.model ?? undefined,
+    agent: namedAgent(agent),
+  };
   let childId: number;
   try {
-    childId = (await workspace(startHelperRun(parentRun, { harness: harnessId, task }))).id;
+    childId = (await workspace(startHelperRun(parentRun, { ...named, task }))).id;
   } catch (error) {
     const refused = startFailureMessage(error);
     if (refused !== undefined) return { refused };

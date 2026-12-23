@@ -21,6 +21,8 @@ const STATES = [
   "turnEnded",
   "appClosed",
   "unknown",
+  "asking",
+  "declined",
 ] as const;
 const i18n = createInstance();
 await i18n.init({
@@ -58,9 +60,10 @@ for (const language of ["en", "ar"] as const) {
     const words = [
       answerOf(t, { ...failed, why: "outOfTime" }),
       answerOf(t, { ...failed, why: "noAnswer" }),
+      answerOf(t, { ...failed, why: "notReady" }),
     ];
-    const { outOfTime, noAnswer } = { en, ar }[language].feed.helper;
-    assert.deepEqual(words, [outOfTime, noAnswer]);
+    const { outOfTime, noAnswer, notReady } = { en, ar }[language].feed.helper;
+    assert.deepEqual(words, [outOfTime, noAnswer, notReady]);
     assert.equal(answerOf(t, failed), undefined);
     assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
   });
@@ -68,10 +71,11 @@ for (const language of ["en", "ar"] as const) {
 
 void test("a screen reader hears nothing of a helper at work, then its end with its task made brief", () => {
   const t = i18n.getFixedT("en");
-  assert.equal(helperEnd(t, row("working"), brief), undefined);
+  for (const state of ["asking", "working"] as const)
+    assert.equal(helperEnd(t, row(state), brief), undefined);
   assert.equal(helperEnd(t, row("finished"), brief), "A helper finished: Check");
   assert.equal(helperEnd(t, row("failed"), brief), "A helper failed: Check");
-  for (const state of ["byPerson", "turnEnded", "appClosed", "unknown"] as const)
+  for (const state of ["declined", "byPerson", "turnEnded", "appClosed", "unknown"] as const)
     assert.equal(helperEnd(t, row(state), brief), "A helper stopped: Check");
 });
 

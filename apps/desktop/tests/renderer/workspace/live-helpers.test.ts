@@ -11,6 +11,8 @@ const helper = (second: number, change: Partial<Helper> = {}): Helper => ({
   startedAt: at(second),
   endedAt: at(second + 5),
   task: "Check the gaps.",
+  agent: null,
+  asker: "agent",
   state: "finished",
   why: null,
   result: "One gap: no Rust.",
@@ -93,6 +95,19 @@ void test("a helper of an earlier build whose end is not known gives no length",
     state: "unknown",
     seconds: null,
   });
+});
+
+void test("a helper's row names the agent that did its work", () => {
+  const agent = {
+    cli: "claude",
+    accountName: null,
+    model: "claude/opus",
+    effort: "high",
+    serviceTier: null,
+  } as const;
+  const [, , item] = feedOf([run([])], { helpers: [helper(10, { agent })] });
+  const { accountName: name, ...parts } = agent;
+  assert.deepEqual(item?.kind === "helper" ? item.agent : undefined, { ...parts, name });
 });
 
 void test("a failed helper keeps why it failed", () => {

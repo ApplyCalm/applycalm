@@ -54,6 +54,8 @@
     "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",
+    "./helper-asks": "./src/helper-asks.ts",
+    "./helper-events": "./src/helper-events.ts",
     "./workers": "./src/workers.ts",
     "./agent-choices": "./src/agent-choices.ts",
     "./search-agents": "./src/search-agents.ts",

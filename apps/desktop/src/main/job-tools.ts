@@ -371,7 +371,7 @@ async function toolsOf(
       folder: options.folder,
       runs: options.runs,
       // A helper sends the application's text through the account its turn runs with.
-      harnessId: harnessOf(scope.agent),
+      agent: scope.agent,
       harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
       providers: harnessOf(scope.agent) === "codex" ? { read: readProvider } : undefined,
       application,

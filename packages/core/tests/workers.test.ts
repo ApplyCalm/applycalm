@@ -56,6 +56,27 @@ void test("who worked on an application names each agent once with its helpers, 
     );
   }));
 
+void test("a helper the person asked stands under its own agent, and not under the run's", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const run = await store(folder, startRun(application, "codex"));
+    const own = { account: null, accountName: null, effort: null, serviceTier: null };
+    const sol = { ...own, model: "gpt-6.2-sol" };
+    const opus = { ...own, cli: "claude" as const, model: "claude/opus" };
+    await store(folder, addRunEvent(run, { kind: "agentUsed", ...sol }));
+    const start = (agent: typeof sol, by?: "person") =>
+      store(folder, startHelperRun(run, { harness: "made-up", task: TASK, agent, by }));
+    const [byAgent, byPerson] = [await start(opus), await start(opus, "person")];
+    const worked = await store(folder, workedOn(application));
+    assert.deepEqual(
+      worked.map(({ agent, helpers }) => [agent, helpers.map(({ id }) => id)]),
+      [
+        [sol, [byAgent.id]],
+        [opus, [byPerson.id]],
+      ],
+    );
+  }));
+
 void test("an account renamed between two runs is one agent, under its latest name", () =>
   withFolder(async (folder) => {
     const application = await store(folder, addApplication(APP));

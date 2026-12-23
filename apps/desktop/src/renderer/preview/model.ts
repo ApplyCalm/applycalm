@@ -105,6 +105,8 @@ export interface HelperRow {
   readonly id: number;
   /** Left out for a helper from before the app kept what it was asked. */
   readonly task?: string;
+  /** The agent that did it, left out for a helper from before the app kept that. */
+  readonly agent?: AgentWords;
   readonly state: Helper["state"];
   /** Null for one whose end is not known, or while the page can't read what the app keeps. */
   readonly seconds: number | null;
