@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Stop pressed while a Hand back is saved leaves the application as it was, and tests of an approval beside another job expect the line.
 - 2026-12-24 Start now over the message box looks off while no more filled forms can stay open.
 - 2026-12-24 The line says what makes room once too many filled forms are open, and starts the next application only after a deleted one's pages are closed.
 - 2026-12-24 The waiting line goes on after the disk failed, keeps a Settle, Snooze or Send it pressed as a turn starts, and a Hand back that waits gives the agent only the page it was pressed on.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
 - 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
 - 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
-- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.

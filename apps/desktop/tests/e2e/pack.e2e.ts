@@ -21,6 +21,7 @@ import {
   heard,
   send,
   shownId,
+  startNow,
   stopNote,
   toldData,
   toldTasks,
@@ -357,11 +358,11 @@ void test("a message sent while the email turn works makes another turn read it 
 
 const routes: readonly ("board_only" | "email")[] = ["board_only", "email"];
 for (const route of routes) {
-  void test(route + " offers Try again when a newer job took the tab before approval", async () => {
+  void test(route + " waits its turn when a newer job started before approval", async () => {
     const say = messagesOf("en");
     const work = { calls: firstTurnCalls(LINK).slice(0, 1), waits: true };
-    const retry = { calls: [route === "email" ? EMAIL_CALL : PACK_CALL] };
-    const turns = [...routeTurns(route, PACK_CALL).slice(0, 4), work, retry];
+    const made = { calls: [route === "email" ? EMAIL_CALL : PACK_CALL] };
+    const turns = [...routeTurns(route, PACK_CALL).slice(0, 4), work, made];
     const { page, userData, close } = await appWith("approval-" + route, "en", turns);
     try {
       await toApproval(page, say);
@@ -389,9 +390,7 @@ for (const route of routes) {
         },
       );
       assert.deepEqual(result, { saved: { kept: true }, working: true, approved: true });
-      const button = page.getByRole("button", { name: say("run.tryAgain") });
-      await shown(button, { timeout: STEP_MS });
-      await button.click();
+      await startNow(page, say);
       const card = route === "email" ? '[data-part="email-draft-card"]' : '[data-part="pack-card"]';
       await shown(page.locator(card), { timeout: STEP_MS });
       assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"));

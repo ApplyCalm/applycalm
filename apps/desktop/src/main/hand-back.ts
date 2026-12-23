@@ -62,7 +62,10 @@ const dropsForms = ({ options }: Runs, application: number) =>
 const othersDrive = (runs: Runs) =>
   [...runs.driven.values()].some((other) => !other.owner.isPersons());
 
-/** A Hand back that starts nothing leaves the application waiting on the person, as it did before. */
+/**
+ * A Hand back that starts nothing leaves the application waiting on the person, as it did before.
+ * One they stopped or moved has no request, and stays as that left it.
+ */
 async function waitsAgain(runs: Runs, application: number, line: HandsBack["line"]): Promise<void> {
   const { quitting, working, driven, going, options } = runs;
   if (quitting.now || quitting.deleted.has(application) || line?.waits(application)) return;
@@ -84,9 +87,15 @@ export async function watchHandBack(
   if (line === undefined || start === undefined || !(line.full(application) || othersDrive(runs))) {
     // Until its turn has its own place, one asked for meanwhile waits for it.
     const over = line?.holds(application);
+    let stands = false;
+    const asked: Ready = async () => {
+      const request = await ready();
+      stands = request !== undefined;
+      return request;
+    };
     try {
-      const begun = await handedBackTurns(runs, application, ready, hands);
-      if (begun === undefined) await waitsAgain(runs, application, line);
+      const begun = await handedBackTurns(runs, application, asked, hands);
+      if (begun === undefined && stands) await waitsAgain(runs, application, line);
     } finally {
       over?.();
     }
@@ -104,7 +113,7 @@ export async function watchHandBack(
       if (stands()) await start(application, unused);
     });
   }
-  await waitsAgain(runs, application, line);
+  if (request) await waitsAgain(runs, application, line);
 }
 
 /**
