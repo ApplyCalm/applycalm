@@ -11,6 +11,7 @@ export interface HelperRow {
   /** The agent that did it, left out for a helper from before the app kept that. */
   readonly agent?: AgentWords;
   readonly state: Helper["state"];
+  readonly sends?: Helper["sends"];
   /** Null for one that never started or whose end is not known, or while the page can't read what the app keeps. */
   readonly seconds: number | null;
   /** Why a failed one failed, where the app kept it. */

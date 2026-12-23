@@ -9,6 +9,7 @@ import type { HelperRow } from "../../../src/renderer/preview/helper-row.ts";
 import {
   answerOf,
   askerOf,
+  askWords,
   helperEnd,
   standingOf,
   taskOf,
@@ -101,4 +102,39 @@ void test("a helper the person asked is told apart from one the agent asked", ()
 void test("a helper whose task was not kept says so", () => {
   const t = i18n.getFixedT("en");
   assert.equal(taskOf(t, { id: 3, state: "failed", seconds: 1 }), en.feed.helper.noTask);
+});
+
+void test("the words over Allow name Codex's place, and say when it is another one", () => {
+  const asks = row("asking", null);
+  const claude = {
+    ...asks,
+    agent: {
+      cli: "claude" as const,
+      name: null,
+      model: "claude/opus",
+      effort: null,
+      serviceTier: null,
+    },
+  };
+  const place = "https://llm.made-up.example";
+  for (const lng of ["en", "ar"]) {
+    const t = i18n.getFixedT(lng);
+    const other = askWords(t, claude);
+    assert.match(other.who ?? "", /Anthropic/u);
+    assert.equal(other.covers, t("feed.helper.askOnce"));
+    const own = askWords(t, { ...asks, sends: { place: null } });
+    assert.match(own.who ?? "", /OpenAI/u);
+    assert.deepEqual([own.place, own.moved], [null, undefined]);
+    const elsewhere = askWords(t, { ...asks, sends: { place, moved: true } });
+    assert.doesNotMatch(elsewhere.who ?? "", /OpenAI/u);
+    assert.equal(elsewhere.place, place);
+    assert.equal(elsewhere.moved, t("feed.helper.moved"));
+    assert.equal(elsewhere.covers, t("feed.helper.askCodex"));
+    assert.notEqual(elsewhere.covers, other.covers);
+  }
+});
+
+void test("the person's own Codex begins with an Arabic word in Arabic, so it reads in order", () => {
+  for (const words of [ar.composer.ownCodex, ar.settings.providers.ownCodex])
+    assert.match(words, /^\p{Script=Arabic}/u);
 });

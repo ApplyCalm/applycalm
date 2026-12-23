@@ -266,7 +266,8 @@ interface BoxState {
 export function Composer(props: ComposerProps) {
   const { working, onStop, tools, run, max, picker, asking, editing = false } = props;
   const key = useDraftKey();
-  const [{ text, asks: model, unsent, sending: busy = false }, change] = useKept(boxes, key);
+  const [box, change] = useKept(boxes, key);
+  const { text, asks: model, unsent, sending: busy = false, held = false } = box;
   const files = useDraftFiles(props, key);
   const field = useRef<HTMLTextAreaElement>(null);
   const { draft, pictures, rows, attached, takes, over } = files;
@@ -276,7 +277,7 @@ export function Composer(props: ComposerProps) {
   const steers = props.takesWords === true && !attached;
   const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { text, asks, busy, draft }), ...way.button };
-  const menus = useBoxMenus({ text, change, clearing: props.clearing, asking, asks: model, field });
+  const menus = useBoxMenus({ box, change, clearing: props.clearing, asking, field });
   const sendNow = () => {
     // A command is no message, so what holds a message back does not hold it.
     if (menus.commands.takesSend()) field.current?.focus();
@@ -286,11 +287,10 @@ export function Composer(props: ComposerProps) {
     else if (asking) void sendAsk(key, { text: text.trim(), model }, asking.ask);
   };
   const warning = unsent !== false || files.warning;
-  const height = fieldHeight(rows, pictures.length, warning);
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
       <AboveBox {...{ files, picker, field, unsent, editing, warning }} />
-      <AskedModelNote model={model} onRemove={menus.removeModel} />
+      <AskedModelNote model={model} held={held} onRemove={menus.removeModel} />
       <div className="relative">
         <CommandMenu menu={menus.commands} />
         <ModelMenu menu={menus.models} />
@@ -307,10 +307,10 @@ export function Composer(props: ComposerProps) {
             {...{ ref: field, text, change, menus, editing }}
             placeholder={words.placeholder}
             aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
-            readOnly={editing && busy}
+            readOnly={held || (editing && busy)}
             onKeyDown={way.onKeyDown}
             onPaste={files.onPaste}
-            className={`${FIELD} ${height}`}
+            className={`${FIELD} ${fieldHeight(rows, pictures.length, warning)}`}
           />
           <div className="flex items-center gap-2 px-2 pb-2">
             {takes ? <AttachButton {...files.chooser} /> : null}

@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
+- 2026-12-23 Show in the sidebar and in a notification that a helper waits for a yes, name the place a Codex helper sends to, hold a question to a model in the box until its helper starts, keep a helper asked during Stop within reach of Stop, and follow the feed as the message box shrinks, after a designer and the council's second round.
 - 2026-12-23 Send nothing with Enter while the @ list is open, list starred models first, keep Stop beside Ask a helper, and give a message that could not go back with its own model.
 - 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
 - 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
@@ -35,9 +36,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
 - 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
 - 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
-- 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
-- 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
-- 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
 - 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
@@ -53,8 +51,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fixed: a search lost the words a person sent in the very moment they cleared the older ones.
 - 2026-12-23 Test the followed employers in the real app, in both languages and appearances.
 - 2026-12-23 Follow an employer and see the jobs its public list adds, under Applications, with words to limit them, Start and Dismiss.
-- 2026-12-23 Read a list whose jobs are all hidden as empty, and find a word after a hyphen in a job's title.
-- 2026-12-23 Read the public job lists of followed employers about once a day, one at a time, and keep what is new.
-- 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
-- 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
-- 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.

@@ -6,5 +6,5 @@ export const ownCodexOnly: JobRunOptions["targets"] = {
   settings: () => ({ language: "en", appearance: "light" }),
   cliFound: () => [],
   models: async () => [],
-  recipient: async (agent) => recipientOf(agent),
+  recipient: async (agent) => ({ to: recipientOf(agent) }),
 };

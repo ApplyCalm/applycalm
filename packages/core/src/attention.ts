@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
+import { helpersOf } from "./helpers.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
@@ -14,6 +15,7 @@ export type AttentionKind =
   | "site"
   | "fit"
   | "cvChanges"
+  | "helper"
   | "form"
   | "ready"
   | "agent"
@@ -79,6 +81,9 @@ export const attentionOf = (application: number) =>
       run.events.some((event) => event.kind === "question" && asked.includes(event.number)),
     );
     if (asking !== undefined) return attention("question", asking.id);
+    // One yes covers each that waits for the same provider, so they are one thing too.
+    const helper = (yield* helpersOf(application)).find(({ state }) => state === "asking");
+    if (helper !== undefined) return attention("helper", helper.id);
     const site = yield* waitingAsk(application);
     if (site !== undefined) return attention("site", site.run);
     const fit = yield* waitingFit(application);

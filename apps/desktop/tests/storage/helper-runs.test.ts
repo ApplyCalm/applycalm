@@ -6,6 +6,8 @@ import { deleteApplication } from "@applycalm/core/delete";
 import { helpersOf } from "@applycalm/core/helpers";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness, type FakeEnd } from "@applycalm/harness-bridge/fake-harness";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { askHelper, type PickServices } from "../../src/main/job-agent.ts";
 import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -16,6 +18,17 @@ import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 const SETTINGS: Settings = { language: "en", appearance: "light" };
 const OPUS = { cli: "claude", model: "claude/opus" } as const;
+
+/** No run can be saved as over until `allowEnds`, as on a full disk. */
+const refuseEnds = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TRIGGER refuse_end BEFORE UPDATE ON agent_runs
+              BEGIN SELECT RAISE(ABORT, 'Cannot save the end'); END`;
+});
+const allowEnds = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DROP TRIGGER refuse_end`;
+});
 
 interface Asked {
   readonly workspace: Workspace;
@@ -157,3 +170,43 @@ void test("a quit keeps the person's helper as cut off by it, and a delete waits
     });
   });
 });
+
+void test("a helper asked while a Stop waits for the others is still in reach of every later one", async () => {
+  const [begun, stopped, ending] = [0, 0, 0].map(() => Promise.withResolvers<void>());
+  assert.ok(begun && stopped && ending);
+  const slow: FakeEnd = {
+    waits: true,
+    starts: async () => begun.resolve(),
+    halted: () => {
+      stopped.resolve();
+      return ending.promise;
+    },
+  };
+  await asking(slow, async (at) => {
+    await at.ask("Is it enough?");
+    await begun.promise;
+    const stopping = at.jobs.stop(at.application);
+    await stopped.promise;
+    assert.equal(await at.ask("Why?"), "asked");
+    ending.resolve();
+    await stopping;
+    assert.deepEqual(await at.helpers(), ["turnEnded", "working"]);
+    const [, late] = await at.workspace(helpersOf(at.application));
+    assert.ok(late);
+    await at.jobs.stopHelper(at.application, late.id);
+    assert.deepEqual(await at.helpers(), ["turnEnded", "byPerson"]);
+  });
+});
+
+void test("a helper whose end a Stop could not save is stopped by its own Stop later", () =>
+  asking({ waits: true }, async (at) => {
+    await at.ask("Is it enough?");
+    await at.workspace(refuseEnds);
+    await at.jobs.stop(at.application);
+    assert.deepEqual(await at.helpers(), ["working"]);
+    await at.workspace(allowEnds);
+    const [helper] = await at.workspace(helpersOf(at.application));
+    assert.ok(helper);
+    await at.jobs.stopHelper(at.application, helper.id);
+    assert.deepEqual(await at.helpers(), ["byPerson"]);
+  }));

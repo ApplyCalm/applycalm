@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright-core";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
-import type { Appearance, Language } from "../../src/shared/settings.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import {
   fakeHarnessFile,
   freshFolder,
@@ -20,11 +20,18 @@ import { attachmentShot, importCvs } from "./fit-steps.ts";
 import { JOB, send, siteCard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
 
+/** What stands before the app starts: the workspace's own data, and what the app's process is told. */
+interface Before {
+  readonly seed?: (userData: string) => Promise<void>;
+  readonly cues?: Parameters<typeof startApp>[2];
+}
+
 /** The app on a computer with two providers' tools, whose scripted harness runs `turns` in order. */
 export async function connected(
   name: string,
-  look: { readonly language: Language; readonly appearance: Appearance },
+  settings: Settings,
   turns: readonly object[],
+  { seed, cues }: Before = {},
 ): Promise<RunningApp & { readonly userData: string }> {
   const userData = freshFolder(name);
   const bin = join(providerRootOf(userData), "bin");
@@ -32,7 +39,8 @@ export async function connected(
   plantCli(bin, "claude");
   plantCli(bin, "grok");
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  return { ...(await startApp(userData, look)), userData };
+  await seed?.(userData);
+  return { ...(await startApp(userData, settings, cues)), userData };
 }
 
 export const rowOf = (page: Page, task: string) =>

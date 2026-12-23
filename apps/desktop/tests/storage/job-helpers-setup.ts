@@ -17,7 +17,7 @@ import { ownCodexOnly } from "./targets.ts";
 
 export const NO_PROVIDERS = {
   read: async () => undefined,
-  recipient: async (agent: RunAgent) => recipientOf(agent),
+  recipient: async (agent: RunAgent) => ({ to: recipientOf(agent) }),
 };
 const APP = {
   company: "Harbor Grid",

@@ -2,6 +2,7 @@
 import type { TFunction } from "i18next";
 import { duration, type Locale } from "../format.ts";
 import type { HelperRow } from "../preview/helper-row.ts";
+import { sharingWords } from "../settings/providers/provider-words.ts";
 
 const NO_BREAK = String.fromCharCode(160);
 
@@ -22,6 +23,26 @@ export function answerOf(t: TFunction, { result, why }: HelperRow): string | und
     providerChanged: t("feed.helper.providerChanged"),
   };
   return words[why];
+}
+
+interface AskWords {
+  readonly who: string | undefined;
+  readonly place: string | null;
+  readonly moved?: string;
+  readonly covers: string;
+}
+
+/** The words over Allow: who gets the details, Codex's place where it is not OpenAI, and what a yes covers. */
+export function askWords(t: TFunction, { agent, sends }: HelperRow): AskWords {
+  if (sends === undefined)
+    return { who: agent && sharingWords(t, agent), place: null, covers: t("feed.helper.askOnce") };
+  const { place, moved } = sends;
+  return {
+    who: place === null ? t("feed.helper.toOpenAi") : t("feed.helper.toPlace"),
+    place,
+    ...(moved && { moved: t("feed.helper.moved") }),
+    covers: t("feed.helper.askCodex"),
+  };
 }
 
 /** How the helper stands and for how long, as a run's line says it of the agent. */

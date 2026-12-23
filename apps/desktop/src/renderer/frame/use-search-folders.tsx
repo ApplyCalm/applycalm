@@ -17,17 +17,20 @@ interface Row {
   readonly snoozed: boolean;
 }
 
+const needsYou = ({ status, waiting }: Listed) => status === "needsYou" || waiting === "helper";
+
 /** What the applications of a folded folder ask of the person, the most pressing one alone. */
 function Waiting({ applications }: { readonly applications: readonly Listed[] }) {
   const { t } = useTranslation();
   const asks = applications.filter((application) => application.waiting !== undefined);
-  const first = asks.find((application) => application.status === "needsYou") ?? asks[0];
+  const first = asks.find(needsYou) ?? asks[0];
   if (first === undefined) return null;
-  const mark = statusMark(first.status);
+  const status = needsYou(first) ? "needsYou" : first.status;
+  const mark = statusMark(status);
   return (
     <>
       <Icon icon={mark.icon} className={mark.tone} />
-      <span className="sr-only">{statusWord(t, first.status)}</span>
+      <span className="sr-only">{statusWord(t, status)}</span>
     </>
   );
 }

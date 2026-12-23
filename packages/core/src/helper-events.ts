@@ -34,10 +34,21 @@ const Failed = Schema.Struct({
 });
 export const isFailure = Schema.is(Failed);
 
+/**
+ * Where a Codex sends what its helper is told, as the person reads it, or null for OpenAI itself.
+ * `moved` stands where they agreed to another place of the same account before.
+ */
+export const HelperSends = Schema.Struct({
+  place: Schema.NullOr(Schema.String),
+  moved: Schema.optionalKey(Schema.Literal(true)),
+});
+export type HelperSends = typeof HelperSends.Type;
+
 /** The helper waits for the person's yes to `to`, who would get the application's details. */
 const Asks = Schema.Struct({
   kind: Schema.Literal("helperAsks"),
   to: Schema.String,
+  sends: Schema.optionalKey(HelperSends),
   at: Schema.String,
 });
 export const isAsk = Schema.is(Asks);
@@ -68,18 +79,20 @@ export interface NewHelperRun {
   readonly by?: "person" | undefined;
   /** Whom the person must agree to first. The helper waits as asking until then. */
   readonly asks?: string | undefined;
+  /** Where a Codex that asks would send it. */
+  readonly sends?: HelperSends | undefined;
   /** Whom the person agreed to as they asked. */
   readonly agreed?: string | undefined;
 }
 
 /** What a helper's run is saved with as it starts. */
 export const givenTo = (
-  { task, by, agent, asks, agreed }: NewHelperRun,
+  { task, by, agent, asks, sends, agreed }: NewHelperRun,
   at: string,
 ): HelperEvents => [
   ...(task === undefined ? [] : [{ kind: "helperTask", task, at, ...(by && { by }) }]),
   ...(agent === undefined ? [] : [{ kind: "agentUsed" as const, ...agent, at }]),
-  ...(asks === undefined ? [] : [{ kind: "helperAsks", to: asks, at }]),
+  ...(asks === undefined ? [] : [{ kind: "helperAsks", to: asks, at, ...(sends && { sends }) }]),
   ...(agreed === undefined ? [] : [{ kind: "helperAgreed", to: agreed, at }]),
 ];
 

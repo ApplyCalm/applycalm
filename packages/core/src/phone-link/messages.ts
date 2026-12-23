@@ -66,6 +66,7 @@ export const NeedKind = Schema.Literals([
   "site",
   "fit",
   "cvChanges",
+  "helper",
   "form",
   "ready",
   "agent",

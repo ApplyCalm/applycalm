@@ -56,6 +56,7 @@ const moves = (): ScrollBehavior => (lessMotion() ? "auto" : "smooth");
 function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
   const now = { following: true, held: false, going: false };
   let placed: number | undefined;
+  let height = 0;
   // A person who reads back keeps their place when an entry above them changes, and so does a
   // feed that find holds, by Chromium's anchoring.
   const anchor = () => {
@@ -73,13 +74,21 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     if (!now.following || feed.firstElementChild === null) return;
     feed.scrollTop = endOf(feed);
     placed = feed.scrollTop;
+    height = feed.clientHeight;
   };
+  // As the message box shrinks the browser moves the taller feed up and its foot stays. The resize
+  // in the same frame places it, so an entry that came meanwhile is no sign of reading back.
+  const grown = () =>
+    placed !== undefined &&
+    feed.clientHeight > height &&
+    Math.abs(feed.scrollTop + feed.clientHeight - placed - height) <= 1;
   // The scroll event of toEnd can arrive after the feed grew again. The feed is still where
   // toEnd put it, so the person did not scroll back. A person who comes back there follows again.
   // On its way to an entry the feed passes the end's 40 px, and does not follow again there. On
   // its way to the end it is far from it, and follows all the same.
   const read = () => {
-    if (now.going || (!now.held && now.following && feed.scrollTop === placed)) return;
+    if (now.going) return;
+    if (!now.held && now.following && (feed.scrollTop === placed || grown())) return;
     follow(feed.scrollHeight - feed.scrollTop - feed.clientHeight <= FOLLOW_PX);
   };
   // After a change the person's press made, the feed is where they left it, whatever toEnd did.

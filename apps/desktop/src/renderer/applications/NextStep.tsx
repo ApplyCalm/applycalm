@@ -13,7 +13,8 @@ export function NextStep({ application }: { readonly application: Listed }) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (application.waiting === undefined) return null;
-  const mark = statusMark(application.status);
+  // The agent can work on while its helper waits for the person's yes.
+  const mark = statusMark(application.waiting === "helper" ? "needsYou" : application.status);
   const words: Record<Waiting, string> = {
     savedStatus: statusWord(t, application.status),
     site: t("waiting.site"),
@@ -21,6 +22,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
     fit: t("waiting.fit"),
     question: t("waiting.question"),
     cvChanges: t("waiting.cvChanges"),
+    helper: t("waiting.helper"),
     page: t("waiting.page"),
     form: t("waiting.form"),
     ready: t("waiting.readySince", { time: clock(application.changed, locale) }),

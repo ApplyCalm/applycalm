@@ -38,6 +38,7 @@ export function ModelMenu({ menu }: { readonly menu: Menu }) {
       menu={menu}
       part="models"
       label={t("composer.askModels")}
+      titled
       none={menu.reading ? t("composer.checkingModels") : t("composer.noModel")}
       align="items-center"
     >
@@ -48,11 +49,13 @@ export function ModelMenu({ menu }: { readonly menu: Menu }) {
 
 interface AskedProps {
   readonly model: AskedModel | undefined;
+  /** The message is on its way, so its model stays. */
+  readonly held: boolean;
   readonly onRemove: () => void;
 }
 
 /** The model the message asks, over the box as its files are, and who gets the application's details by it. */
-export function AskedModelNote({ model, onRemove }: AskedProps) {
+export function AskedModelNote({ model, held, onRemove }: AskedProps) {
   const { t } = useTranslation();
   return (
     <div className={model ? "flex flex-col gap-1.5" : "contents"}>
@@ -65,6 +68,7 @@ export function AskedModelNote({ model, onRemove }: AskedProps) {
           <IconButton
             icon={X}
             name={t("composer.removeModel", { model: model.label })}
+            disabled={held}
             onClick={onRemove}
           />
         </span>

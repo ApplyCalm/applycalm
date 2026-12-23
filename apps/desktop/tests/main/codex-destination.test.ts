@@ -1,6 +1,16 @@
 // Where the Codex of an account sends its runs, asked of a stand-in for Codex in a real process.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -48,4 +58,65 @@ void test(
       rmSync(root, { recursive: true, force: true });
     }
   },
+);
+
+/** Runs `body` in a folder of its own, which goes after it. */
+async function inRoot(body: (root: string) => Promise<void>) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "applycalm-destination-")));
+  try {
+    await body(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+/** The services of an app with the account `work` alone, whose Codex folder is `home`. */
+function namedIn(root: string, home: string) {
+  const services = servicesIn(root, join(root, "codex"), CODEX);
+  const settings = { ...services.settings(), codexAccounts: [{ id: "work", name: "Work", home }] };
+  return { ...services, settings: () => settings };
+}
+
+void test(
+  "a default Codex folder that is not made yet is read without one, and a named one is refused",
+  { timeout: 20_000 },
+  ({ signal }) =>
+    inRoot(async (root) => {
+      const env = { PATH: process.env["PATH"] ?? "", HOME: root };
+      const fresh = { ...servicesIn(root, "", CODEX), codexEnv: env };
+      const own = await codexDestination(fresh, null, signal);
+      assert.deepEqual([own.name, own.address], [null, null]);
+      assert.equal(existsSync(join(root, ".codex")), false, "the read made no folder");
+      const gone = namedIn(root, join(root, "gone"));
+      await assert.rejects(codexDestination(gone, "work", signal), UnusableHome);
+    }),
+);
+
+void test(
+  "an account's folder that becomes a link to another one between the two checks is refused",
+  { timeout: 20_000 },
+  ({ signal }) =>
+    inRoot(async (root) => {
+      // Codex's folders live outside the data folder.
+      const data = join(root, "data");
+      const [chosen, other] = [join(root, "chosen"), join(root, "other")];
+      for (const folder of [data, chosen, other]) mkdirSync(folder, { mode: 0o700 });
+      const named = namedIn(data, chosen);
+      assert.equal((await codexDestination(named, "work", signal)).address, null);
+      const swap = () => {
+        renameSync(chosen, join(root, "aside"));
+        symlinkSync(other, chosen, "junction");
+      };
+      // The environment is copied right after the first check.
+      const env = {
+        get PATH() {
+          if (!existsSync(join(root, "aside"))) swap();
+          return process.env["PATH"] ?? "";
+        },
+      };
+      await assert.rejects(
+        codexDestination({ ...named, codexEnv: env }, "work", signal),
+        UnusableHome,
+      );
+    }),
 );

@@ -42,7 +42,7 @@ The agent runs on the AI provider you choose, such as OpenAI or Anthropic. What 
 - When you import CVs, their text.
 - When you look for a job by company and role, those words, which the provider also uses to search the web. With OpenCode, the search goes to another company, TinyFish, which gets those words too.
 - When it works on an application, the pages it reads in that application's tab, your profile, your CVs, your saved answers, and what you write or attach.
-- When a helper works for the agent, or one you asked with "@" and a model, its task, the application's details and answers, your latest messages, and what it reads of your profile. It may run on another provider than your agent. ApplyCalm names that provider and waits for your yes before the first helper on it in an application. For Codex the yes is for the place its settings send to, so ApplyCalm asks again when that place changes. Sending a message with a model picked is that yes.
+- When a helper works for the agent, or one you asked with "@" and a model, its task, the application's details and answers, your latest messages, and what it reads of your profile. It may run on another provider than your agent. ApplyCalm names that provider and waits for your yes before the first helper on it in an application. For Codex the yes is for the place its settings send to, so ApplyCalm names it and asks again when it changes. Sending a message with a model picked is that yes.
 
 The page text the agent gets leaves out what is in a field for a government ID, a date of birth, bank details or a password. Only you fill those fields. ApplyCalm recognizes such a field by its type and its words, so look at the form yourself too.
 

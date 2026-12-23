@@ -115,6 +115,30 @@ const followedArrival = (): boolean => {
   return newest.dataset["grown"] === "true" && left <= 1;
 };
 
+/** Takes 120 px from the feed's height, as a taller message box does. */
+const growBox = (): void => {
+  const feed = document.querySelector("[data-part=feed]");
+  if (!(feed instanceof HTMLElement)) throw new Error("The page has no feed");
+  feed.style.marginBottom = "120px";
+};
+
+/**
+ * Gives them back and grows the newest entry by 200 px at once, as a sent message does. The feed
+ * hears of the browser's own scroll before it hears of the sizes, as it did for a helper's row.
+ */
+const shrinkBoxAndGrow = (): void => {
+  const feed = document.querySelector("[data-part=feed]");
+  const newest = feed?.querySelector(":scope > ol > li:last-child");
+  if (!(feed instanceof HTMLElement) || !(newest instanceof HTMLElement))
+    throw new Error("The page has no feed with an entry");
+  const before = feed.scrollTop;
+  feed.style.marginBottom = "";
+  // Reading the place lays the page out, which moves a feed that stood at its end.
+  if (feed.scrollTop === before) throw new Error("The taller feed did not move");
+  newest.style.paddingBottom = "200px";
+  feed.dispatchEvent(new Event("scroll"));
+};
+
 /** The id of the part of the page that has the focus. */
 const focused = (): string | undefined => document.activeElement?.id;
 
@@ -179,6 +203,30 @@ void test("Scroll to end follows an entry that comes as the feed arrives", LIMIT
     await toEnd.click();
     await shownWhen(page, followedArrival);
     assert.equal(await toEnd.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+// The model's chip left the message box as the helper's row came, and the feed took the browser's
+// own move for the person reading back.
+void test("a feed at its end follows an entry that comes as the box shrinks", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-box-shrinks"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const { page } = app;
+    await setPageSize(page, SMALLEST);
+    await openScreen(page, "workspace/tallbird");
+    await page.evaluate(growBox);
+    await shownWhen(page, atEnd);
+    await page.evaluate(shrinkBoxAndGrow);
+    await shownWhen(page, atEnd);
+    assert.equal(
+      await page.getByRole("button", { name: messagesOf("en")("feed.toEnd") }).count(),
+      0,
+    );
   } finally {
     await app.close();
   }

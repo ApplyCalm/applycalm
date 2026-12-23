@@ -36,6 +36,8 @@ export type Waiting =
   | "fit"
   | "question"
   | "cvChanges"
+  /** A helper waits for the person's yes to who gets the details. */
+  | "helper"
   | "page"
   | "form"
   | "ready"
@@ -454,6 +456,8 @@ export interface Listed {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
+  readonly askedAt?: Date;
   /** When ApplyCalm found the job's posting closed (ARCHITECTURE §6.3). */
   readonly postingClosed?: Date;
   /** The day of its follow-up reminder, as 2026-12-31, while the application is Applied. */
@@ -502,6 +506,8 @@ export interface Application {
   readonly status: Status;
   readonly changed: Date;
   readonly waiting?: Waiting;
+  /** When the last helper that waits for a yes came to wait. The agent may work on meanwhile. */
+  readonly askedAt?: Date;
   readonly deadline?: Date;
   readonly salary?: Money;
   /** Left out until the agent reads where the job is. */

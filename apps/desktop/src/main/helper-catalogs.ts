@@ -9,7 +9,7 @@ import { codexDestination } from "./codex-destination.ts";
 import { overviewOf } from "./codex-overview.ts";
 import type { HelperSessions } from "./helper-session.ts";
 import {
-  destinationOf,
+  codexRecipient,
   type HelperModel,
   recipientOf,
   type TargetSources,
@@ -55,8 +55,8 @@ function helperCatalogs(services: Services): Catalogs {
   return {
     recipient: async (agent, stopped) =>
       harnessOf(agent) === "codex"
-        ? destinationOf(agent, await codexDestination(services, agent.account, stopped))
-        : recipientOf(agent),
+        ? codexRecipient(agent, await codexDestination(services, agent.account, stopped))
+        : { to: recipientOf(agent) },
     cliFound: () => cliCatalog.found(services),
     models: async (provider, account) => {
       if (provider === "codex") return codexModels(services, account);

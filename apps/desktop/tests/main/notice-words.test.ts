@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startMainI18n } from "../../src/main/main-i18n.ts";
-import { followUpWords } from "../../src/main/notice-words.ts";
+import { followUpWords, noticeWords } from "../../src/main/notice-words.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const said = async (many: number, choices: Pick<Settings, "language" | "digits">) => {
@@ -23,4 +23,14 @@ void test("one reminder and several say so, and neither has a name or a role to 
 void test("the number is in the digits the person chose", async () => {
   assert.match((await said(12, { language: "ar" })).body, /12$/);
   assert.match((await said(12, { language: "ar", digits: "arab" })).body, /١٢$/);
+});
+
+void test("a helper that waits for a yes is told of in words of its own", async () => {
+  const named = { role: "Tool Library Coordinator", company: "Lantern Repairs" };
+  for (const language of ["en", "ar"] as const) {
+    const { t } = await startMainI18n(language);
+    const { title } = noticeWords(t, "helper", named);
+    assert.doesNotMatch(title, /notice\./u);
+    assert.notEqual(title, noticeWords(t, "agent", named).title);
+  }
 });

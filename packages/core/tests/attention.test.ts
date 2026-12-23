@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { attentionOf } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
+import { declineHelper } from "../src/helper-asks.ts";
+import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -50,6 +52,25 @@ void test("a run's questions are one thing to answer, and the next run's are ano
     assert.deepEqual(await waits(folder, application), asked);
     for (const number of [first, second])
       await inStore(folder, answerQuestion(application, { number, text: "Leeds", save: false }));
+    assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a helper that waits for a yes waits on the person until the answer, after a question", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await inStore(folder, startRun(application, "codex"));
+    const asks = { harness: "claude", task: "Check the gaps.", asks: "claude" };
+    const first = await inStore(folder, startHelperRun(run, asks));
+    const second = await inStore(folder, startHelperRun(run, asks));
+    const asked = { kind: "helper", key: `helper:${first.id}` };
+    assert.deepEqual(await waits(folder, application), asked);
+    const question = await inStore(folder, askQuestion(run, { question: "Which city?" }));
+    assert.equal((await waits(folder, application))?.kind, "question");
+    const answer = { number: question, text: "Leeds", save: false };
+    await inStore(folder, answerQuestion(application, answer));
+    await inStore(folder, declineHelper(application, first.id));
+    assert.deepEqual(await waits(folder, application), { ...asked, key: `helper:${second.id}` });
+    await inStore(folder, declineHelper(application, second.id));
     assert.equal(await waits(folder, application), undefined);
   }));
 

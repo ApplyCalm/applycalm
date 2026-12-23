@@ -125,3 +125,20 @@ void test("a helper's work counts from the person's yes, and one that never got 
     assert.ok(yes?.workedFrom && yes.workedFrom > long);
     assert.deepEqual([waits?.workedFrom, no?.workedFrom], [null, null]);
   }));
+
+void test("a helper on Codex keeps the place it would tell while it waits, and only then", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "claude"));
+    const place = "https://llm.made-up.example";
+    const openAi = { ...asks("codex:own@openai"), sends: { place: null } };
+    const other = { ...asks("codex:own@other"), sends: { place, moved: true as const } };
+    const first = await store(folder, startHelperRun(parent, openAi));
+    await store(folder, startHelperRun(parent, other));
+    await store(folder, startHelperRun(parent, asks("claude")));
+    const sent = async () =>
+      (await store(folder, helpersOf(application))).map((helper) => helper.sends);
+    assert.deepEqual(await sent(), [{ place: null }, { place, moved: true }, undefined]);
+    await store(folder, agreeTo(application, first.id));
+    assert.deepEqual(await sent(), [undefined, { place, moved: true }, undefined]);
+  }));
