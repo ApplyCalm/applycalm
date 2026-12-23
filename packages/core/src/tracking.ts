@@ -13,6 +13,7 @@ import {
   AT_WORK,
   statusOf,
 } from "./applications.ts";
+import { filesHeld, heldCvFile } from "./approved-files.ts";
 import { recordedJob } from "./fit.ts";
 import { followMove, giveBack, reminderOf } from "./follow-ups.ts";
 import { languageOf } from "./languages.ts";
@@ -129,15 +130,19 @@ const cvName = (id: number) =>
     return found.value.name;
   });
 
-/** The CV approved for `application`: the id and name of the CV it came from and its file. */
-const sentCv = (application: number) =>
+/**
+ * The CV approved for `application`: the id and name of the CV it came from, and the file of it the
+ * form holds, or the one approved until a form holds any.
+ */
+export const sentCv = (application: number) =>
   Effect.gen(function* () {
     const events = (yield* runsOf(application)).flatMap((run) => run.events);
     const approved = events.findLastIndex((event) => event.kind === "tailorApproved");
     const approval = events[approved];
     const tailored = events.slice(0, approved).findLast((event) => event.kind === "tailor");
     if (approval?.kind !== "tailorApproved" || tailored?.kind !== "tailor") return null;
-    return { id: tailored.cv, name: yield* cvName(tailored.cv), file: approval.file };
+    const file = heldCvFile(filesHeld(events.slice(approved)), approval.file) ?? approval.file;
+    return { id: tailored.cv, name: yield* cvName(tailored.cv), file };
   });
 
 /** The job's text as it was recorded, in paragraphs, or null before the agent recorded it. */

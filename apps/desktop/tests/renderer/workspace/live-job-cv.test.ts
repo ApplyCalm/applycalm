@@ -31,6 +31,19 @@ void test("an approved CV whose saved copy is gone says so, and blames no exclud
   );
 });
 
+void test("the person's approval of their own CV file says so, by the name they gave it", () => {
+  const file = "original/Rana Example CV.pdf";
+  const approval = { kind: "tailorApproved", kept: [], file, at: at(30) } as const;
+  const approved = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }, approval], "ended", 2);
+  const shown = applicationOf(view([approved], { fillDue: false }), WORDS, NOW);
+  const line = shown.feed.findLast((item) => item.kind === "run");
+  assert.deepEqual(line?.kind === "run" && line.steps.at(-1), {
+    at: new Date(at(30)),
+    step: "approvedOwnCv",
+    detail: "Rana Example CV.pdf",
+  });
+});
+
 void test("a new tailoring attempt retires the earlier instruction to correct the CV", () => {
   const failure = run([{ kind: "ended", reason: "excludedCv", at: at(27) }], "failed");
   const job = view([failure, proposal], { fillDue: false, status: "needsYou" });

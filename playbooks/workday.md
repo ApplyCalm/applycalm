@@ -32,7 +32,7 @@ Workday asks for an account before its form shows. The form then has steps, name
 - **Country and phone code.** Both can come filled in with the employer's country. Check them against `ac_profile_get` before you go on.
 - **Jobs, schools and languages.** Each part starts empty, with an Add button. Press Add once for each entry you have, then read the page again. The button may then say "Add Another".
 - **Dates.** A job's dates can be a month and a year in two fields, under "From" and "To". Type digits only, such as 6 and 2021. "I currently work here" takes the "To" date away.
-- **CV upload.** The upload stands on My Experience, under "Resume/CV". Upload the approved `resume.pdf` from this application's folder there, even when the person used "Autofill with Resume".
+- **CV upload.** The upload stands on My Experience, under "Resume/CV". Upload the approved CV file there, even when the person used "Autofill with Resume".
 - **Fields filled from an earlier application.** Workday can keep answers in the person's account. Read each filled field and correct one that differs from the profile.
 - **Voluntary Disclosures and Self Identify.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
@@ -47,7 +47,7 @@ Workday asks for an account before its form shows. The form then has steps, name
 ## Before handing over for submission
 
 1. The step list shows Review as the current step. This is the last step. Its Submit button sends the application.
-2. The review shows the tailored `resume.pdf` and an answer for every required question, apart from the ones left to the person.
+2. The review shows the approved CV file and an answer for every required question, apart from the ones left to the person.
 3. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.
 
 The agent does not click the final button. The user does.

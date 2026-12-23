@@ -29,7 +29,7 @@ iCIMS asks for an email address first. A new person then fills a profile with a 
 - **Submit at every step.** The buttons that end a step are named "Submit Profile" and "Submit". You cannot press them, and none of them says whether more steps follow. Fill the page and hand over. In the summary, say that this may be a step and not the end, and ask the person to hand the tab back if another page shows.
 - **No way back.** The person cannot return to an earlier step. Check every field of the page before you hand over.
 - **Login and password.** The profile page can hold these among the other fields. Leave the password to the person and name it in the summary. Fill the rest.
-- **CV upload.** The CV stands at the top of the profile page. Upload the approved `resume.pdf` from this application's folder first. iCIMS can fill fields from it, so read the page again and check each one against `ac_profile_get`.
+- **CV upload.** The CV stands at the top of the profile page. Upload the approved CV file first. iCIMS can fill fields from it, so read the page again and check each one against `ac_profile_get`.
 - **Equal opportunity questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 
 ## Always hand over when

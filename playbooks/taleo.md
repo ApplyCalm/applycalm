@@ -31,7 +31,7 @@ Taleo asks for an account before its form shows. The person may also have to acc
 - **Lists that bring a list.** A choice of "Source Type" can bring a second required list beside it. Read the page again after you select in the first.
 - **Dates.** A start or an end date is a list for the month and a list for the year.
 - **"Not Specified".** A list that shows this has no answer yet.
-- **CV upload.** A page can first ask how to give the CV, with "I want to upload a resume" as one choice. Upload the approved `resume.pdf` from this application's folder. Taleo can fill later pages from it, so check each field against `ac_profile_get`.
+- **CV upload.** A page can first ask how to give the CV, with "I want to upload a resume" as one choice. Upload the approved CV file. Taleo can fill later pages from it, so check each field against `ac_profile_get`.
 - **Signature.** A page can ask the person to type their full name as a signature. Leave it to the person and name it in the summary.
 - **Diversity questions.** Never guess. Use the person's saved choice if one exists; otherwise ask.
 

@@ -14,6 +14,7 @@ import {
   recordJob,
 } from "../src/applications.ts";
 import { listCvs } from "../src/cvs.ts";
+import { keepAttached } from "../src/fill.ts";
 import { dueTurn } from "../src/fit.ts";
 import { listFollowUps, takeDue } from "../src/follow-ups.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
@@ -26,6 +27,7 @@ import {
   keptRecord,
   moveApplication,
   placeOf,
+  sentCv,
   undoArchive,
 } from "../src/tracking.ts";
 import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -161,6 +163,29 @@ void test("the record keeps the confirmed site, the CV sent, the answers given a
       moves: [],
       activeMs: 0,
     });
+  }));
+
+void test("the record names the file of the CV the form holds, the person's own or ApplyCalm's in its place", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const own = "original/Rana Example CV.pdf";
+    // The approval `approved` keeps is ApplyCalm's PDF, so this makes it one of the person's file.
+    await atTime(
+      folder,
+      NOW,
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`UPDATE agent_runs SET events_json = replace(events_json, 'resume.pdf', ${own})`;
+      }),
+    );
+    const file = async () => (await inStore(folder, sentCv(application)))?.file;
+    assert.equal(await file(), own);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, keepAttached(fill, { field: "Resume", file: own }));
+    await atTime(folder, NOW, keepAttached(fill, { field: "Cover letter", file: "letter.pdf" }));
+    assert.equal(await file(), own);
+    await atTime(folder, NOW, keepAttached(fill, { field: "Resume", file: "resume.docx" }));
+    assert.equal(await file(), "resume.docx");
   }));
 
 void test("the record names the site of the form, and not that of a frame confirmed inside it", () =>

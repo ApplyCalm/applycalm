@@ -209,6 +209,22 @@ void test("the person's own CV file is exported and restored with its CV, and co
   assert.equal(await refusal(data, copy), "damaged");
 });
 
+void test("the person's own CV file an application sent is counted when the copy misses it", async () => {
+  const { data, copy, dir } = await exported();
+  const workspace = openWorkspace(copy);
+  const run = await workspace(startRun(1, "codex"));
+  const approve = (file: string) =>
+    workspace(append(run, [{ kind: "tailorApproved", kept: [], file, at: AT }]));
+  await approve("original/Rana Example CV.pdf");
+  assert.equal((await readBackup(data, copy)).missing, 3);
+  mkdirSync(join(copy, dir, "original"));
+  for (const file of ["resume.json", "resume.pdf", "original/Rana Example CV.pdf"])
+    writeFileSync(join(copy, dir, file), "made up");
+  assert.equal((await readBackup(data, copy)).missing, 0);
+  await approve("original/../../../elsewhere.pdf");
+  assert.equal(await refusal(data, copy), "damaged");
+});
+
 void test("a copy with a file missing says how many, and one with a link is not used", async () => {
   const { data, folder, copy, dir } = await exported();
   rmSync(join(copy, dir), { recursive: true });

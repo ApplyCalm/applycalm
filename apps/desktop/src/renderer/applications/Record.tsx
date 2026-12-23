@@ -111,12 +111,15 @@ function PdfButton({ application, file, readPdf }: SavedPdf) {
 }
 
 function SentActions({
+  drawn,
   shown,
   sheet,
   onToggle,
   onShowFile,
   pdf,
 }: {
+  /** False for the person's own file, of which the app draws nothing. */
+  readonly drawn: boolean;
   readonly shown: boolean;
   readonly sheet: string;
   readonly onToggle: () => void;
@@ -126,16 +129,18 @@ function SentActions({
   const { t } = useTranslation();
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button
-        kind="plain"
-        size="small"
-        aria-expanded={shown}
-        aria-controls={sheet}
-        onClick={onToggle}
-      >
-        {shown ? t("record.hideCv") : t("record.showCv")}
-      </Button>
-      {pdf === undefined ? null : <PdfButton {...pdf} />}
+      {drawn ? (
+        <Button
+          kind="plain"
+          size="small"
+          aria-expanded={shown}
+          aria-controls={sheet}
+          onClick={onToggle}
+        >
+          {shown ? t("record.hideCv") : t("record.showCv")}
+        </Button>
+      ) : null}
+      {pdf === undefined || !drawn ? null : <PdfButton {...pdf} />}
       {onShowFile === undefined ? null : (
         <Button kind="plain" size="small" onClick={onShowFile}>
           {t("record.showCvFile")}
@@ -149,7 +154,7 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
   const { t } = useTranslation();
   const locale = useLocale();
   const sheet = useId();
-  const [shown, setShown] = useState(savedCv?.shown === true);
+  const [shown, setShown] = useState(savedCv?.shown === true && kept.cv?.own !== true);
   // The sheet is drawn the first time it is shown, and kept while hidden, so it is drawn once.
   const [asked, setAsked] = useState(shown);
   const [fileFailed, setFileFailed] = useState(false);
@@ -177,6 +182,7 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
         </p>
         {savedCv === undefined ? null : (
           <SentActions
+            drawn={kept.cv.own !== true}
             shown={shown}
             sheet={sheet}
             onToggle={() => {

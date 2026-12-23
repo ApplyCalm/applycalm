@@ -230,6 +230,30 @@ void test("a CV the agent then replaced in its field with another file names no 
   assert.equal(ready?.kind === "ready" && ready.file, undefined);
 });
 
+// A form that takes no Word file gets ApplyCalm's PDF of the same CV (ARCHITECTURE §7).
+void test("the ready card names the person's own CV file, or ApplyCalm's when the form took that", () => {
+  const own = "original/Rana Example CV.docx";
+  const named = (...files: string[]) => {
+    const put = files.map((file): FeedEvent => ({
+      ...attached,
+      kind: "attached",
+      field: "CV",
+      file,
+    }));
+    const events = [...put, handoff("ready_to_submit", READY)];
+    const runs = [
+      run([{ ...approval, kind: "tailorApproved", kept: [], file: own }]),
+      run(events, "ended", 2),
+    ];
+    const shown = applicationOf(view(runs, { fillDue: false, status: "ready" }), WORDS, NOW);
+    const ready = shown.feed.at(-1);
+    return ready?.kind === "ready" ? ready.file : undefined;
+  };
+  assert.equal(named(own), "Rana Example CV.docx");
+  assert.equal(named(own, "resume.pdf"), "resume.pdf");
+  assert.equal(named(own, "letter.pdf"), undefined);
+});
+
 void test("a form ready to submit with no CV to attach still shows the ready card, naming no CV", () => {
   const events = [filled("First name", 3), filled("Email", 5), handoff("ready_to_submit", READY)];
   const shown = applicationOf(view([run(events)], { fillDue: false, status: "ready" }), WORDS, NOW);

@@ -1,6 +1,7 @@
 // The Workspace's application from the run a job link started, in the shapes the approved parts
 // draw (DESIGN.md): the link the person sent, then each run's line, words, site card, fit card,
 // tailored CV, the fill's handoff and ready card (live-fill.ts), held forms (live-held.ts), and notes.
+import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { Language } from "../../shared/languages.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
@@ -64,8 +65,16 @@ const withoutScheme = (address: string) => {
 function stepOf(event: FeedEvent): StepRow[] {
   const at = date(event.at);
   if (event.kind === "tailor") return [{ at, step: "wroteCv" }];
-  if (event.kind === "tailorApproved") return [{ at, step: "savedPdf", detail: event.file }];
-  if (event.kind === "attached") return [{ at, step: "attachedCv", detail: event.file }];
+  if (event.kind === "tailorApproved")
+    return [
+      {
+        at,
+        step: isOwnCv(event.file) ? "approvedOwnCv" : "savedPdf",
+        detail: cvFileShown(event.file),
+      },
+    ];
+  if (event.kind === "attached")
+    return [{ at, step: "attachedCv", detail: cvFileShown(event.file) }];
   if (event.kind !== "step") return [];
   return [
     {

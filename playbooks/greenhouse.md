@@ -30,7 +30,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 
 ## Form quirks
 
-- **CV upload.** Upload the approved `resume.pdf` from this application's folder. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
+- **CV upload.** Upload the approved CV file. Wait until the file name appears before continuing. If an "autofill from resume" feature runs, check every field again afterwards, because it can overwrite tailored values.
 - **Lists.** Greenhouse draws most of its lists itself, and `select` works on them as it does on a native `<select>`. Name the option in the form's own words. When the list has no such option, the field stays as it was and the refusal names what the list offers. If the answer is `field_changed`, typed text may remain, so leave that field and name it in your handoff summary. Selecting again replaces the choice.
 - **Lists that take several.** Each `select` adds a choice, and none takes one out. Read what the list holds before you add to it. A choice it already holds comes back as `no_such_option`, so never select that one again. If the list holds a choice that is wrong, name it in your handoff summary for the person to remove.
 - **Location.** A list that searches as you type. Use `select` with the city, then read the page again to check what it kept.
@@ -49,7 +49,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 
 ## Before handing over for submission
 
-1. The tailored `resume.pdf` is attached.
+1. The approved CV file is attached.
 2. Every required field is filled and no validation error is showing.
 3. The form is scrolled so the final button is visible.
 4. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the user should look at closely.

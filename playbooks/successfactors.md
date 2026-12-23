@@ -44,7 +44,7 @@ SuccessFactors asks for an account before its form shows. The form is one long p
 
 ## Before handing over for submission
 
-1. Every part is open, and the tailored `resume.pdf` shows under My Documents.
+1. Every part is open, and the approved CV file shows under My Documents.
 2. Every required field is filled, apart from the ones left to the person, and no validation error is showing.
 3. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.
 

@@ -8,6 +8,7 @@ import { pictureOf } from "@applycalm/browser-engine/look";
 import { withoutOutline } from "@applycalm/browser-engine/outline";
 import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
+import { otherCvFiles } from "@applycalm/core/approved-files";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { askFrame } from "@applycalm/core/frame-ask";
@@ -18,7 +19,7 @@ import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
-import { normalize } from "node:path";
+import { normalize, sep } from "node:path";
 import { Effect } from "effect";
 import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
@@ -45,7 +46,9 @@ const fillData = (folder: string, application: number) =>
     const { form } = yield* fillSite(application);
     const asked = events.findLast((event) => event.kind === "site" && !event.framed);
     const board = asked?.kind === "site" && asked.board === true ? { board: true as const } : {};
-    return { job, form, ...board, cv: approved.file, answers };
+    const others = otherCvFiles(approved.file);
+    const inPlace = others.length === 0 ? {} : { otherCvs: others };
+    return { job, form, ...board, cv: approved.file, ...inPlace, answers };
   });
 
 /** The fill turn's site, in one read: the cards the person confirmed, and the form it starts on. */
@@ -64,8 +67,11 @@ function keptOf(run: number, action: Act, place: Place) {
   if (action.kind === "check" && action.checked)
     return keepFilled(run, { ...place, value: place.field });
   // Kept as the browser read the file, so ./resume.pdf is the resume.pdf the person approved.
-  if (action.kind === "upload")
-    return keepAttached(run, { field: place.field, file: normalize(action.path) });
+  // Windows writes a folder's name with a backslash, and the approval holds a slash.
+  if (action.kind === "upload") {
+    const file = normalize(action.path).split(sep).join("/");
+    return keepAttached(run, { field: place.field, file });
+  }
   return undefined;
 }
 

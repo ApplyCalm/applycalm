@@ -5,6 +5,8 @@ import { constants } from "node:fs";
 import { access, type FileHandle, lstat, open, readFile, realpath } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { applicationFolder } from "@applycalm/core/applications";
+import { MADE_PDF } from "@applycalm/core/approved-files";
+import { sentCv } from "@applycalm/core/tracking";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Schema } from "effect";
 import { PrintableCvSchema, SAVED_PDF_BYTES_MAX } from "../shared/cv-sheet.ts";
@@ -13,7 +15,7 @@ import { isMissing } from "./file-errors.ts";
 import type { Workspace } from "./workspace.ts";
 
 export const SAVED = "resume.json";
-export const SAVED_PDF = "resume.pdf";
+export const SAVED_PDF = MADE_PDF;
 
 /** What resume.json holds: the CV as printed, and its card as the person approved it. */
 export const parseSaved = Schema.decodeUnknownSync(
@@ -53,7 +55,7 @@ export async function savedCard(
   }
 }
 
-/** Opens application `id`'s saved resume.pdf in the system file manager, verifying it exists first. */
+/** Shows the CV file application `id` sends in the system's file manager, once it is there. */
 export async function showCvFile(
   workspace: Workspace,
   folder: string,
@@ -61,9 +63,10 @@ export async function showCvFile(
   reveal: (file: string) => void,
 ): Promise<void> {
   const at = await workspace(folderOf(folder, id));
-  const pdf = join(at, SAVED_PDF);
-  await access(pdf);
-  reveal(pdf);
+  const sent = await workspace(sentCv(id));
+  const file = join(at, sent?.file ?? SAVED_PDF);
+  await access(file);
+  reveal(file);
 }
 
 const CHUNK = 64 * 1024;
