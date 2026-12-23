@@ -374,7 +374,7 @@ The stack holds 235 to 246.
 379. Two saved answers get the wrong language: an unchanged draft on an earlier build's English job is saved as unknown, and a signed amount such as ¥60,000 takes the form's language (council on the application's language).
 380. In the dark look, an open list with a search box barely stands apart from a card behind it, as both use `raised` with a faint line between. Every list of its kind shares the edge, so change them together (screen check of the application's language).
 381. Done.
-382. Give longer words room at the eight places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows and the browser's toolbar, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
+382. Give longer words room at the places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
 383. Read a journey's languages from the loop around it alone. `checks/journeys.ts` can take a list of the same name in another test, every string of a list of pairs, or a loop without braces that ends early or late. `checks/messages.ts` takes `count` between commas in any call for `{ count }` (council on the CI gates).
 384. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
 385. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).

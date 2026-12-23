@@ -22,19 +22,6 @@ export const KNOWN: readonly Known[] = [
     breaks: [/^Cut (?:off|below): div "ApplyCalmApplications and a few mo~Works/],
   },
   {
-    place: "the browser's address, beside the driving mark and Take control",
-    screens: /^(?:error\/)?workspace\//,
-    breaks: [/^Cut at its start: span "[\w.]+\.(?:com|io|jo)\/[^"]*"$/],
-  },
-  {
-    place: "the feed's lines, where a long label leaves a site or a file no room",
-    screens: /^(?:error\/)?workspace\//,
-    breaks: [
-      /^Cut at its start: bdi "(?:[\w.]+\.(?:com|io|jo)(?:\/[^"]*)?|First name, Last name, Email[^"]*|[\w-]+\.pdf)"$/,
-      /^Cut off: section "feed"$/,
-    ],
-  },
-  {
     place: "a finished run's fold in the feed, whose words wrap",
     screens: /^workspace\//,
     breaks: [/^Cut below: button "[\d:]+ [AP]MYou stopped after/],

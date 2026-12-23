@@ -133,6 +133,30 @@ const sideways = (page: Page) =>
     ),
   );
 
+/** What a larger text pushed out of its place: the site in the browser's bar, a step's arrow, a fact. */
+const pushedOut = (page: Page) =>
+  page.evaluate(() => {
+    const [hosts, arrows, facts] = [
+      "[data-host]",
+      "[data-part=step] [role=button] > svg",
+      "[data-part=agent] header dl",
+    ].map((parts) => [...document.querySelectorAll(parts)]);
+    const held = [
+      ...(hosts ?? []).map((host) => [host, host.parentElement] as const),
+      ...(arrows ?? []).map((arrow) => [arrow, arrow.closest("[data-part=agent]")] as const),
+    ];
+    const out = held.filter(([part, holder]) => {
+      const [box, room] = [part.getBoundingClientRect(), holder?.getBoundingClientRect()];
+      return room !== undefined && (box.left < room.left - 1 || box.right > room.right + 1);
+    });
+    return [
+      ...out.map(([part]) => part.closest("li, p")?.textContent),
+      ...(facts ?? [])
+        .filter((list) => list.clientHeight > 2 * (list.firstElementChild?.clientHeight ?? 0))
+        .map(() => "facts on more than one line"),
+    ];
+  });
+
 /**
  * In Arabic at the smallest window, the ragged left edge of a note under an English CV line lands
  * 5 px from that line's start, which the design review reads as two starts of one column.
@@ -141,6 +165,7 @@ const ragged = (name: string, screen: string, width: number): boolean =>
   name.startsWith("ar") && screen === "workspace" && width === 960;
 
 async function drawAll(page: Page, name: string): Promise<void> {
+  const flaws: string[] = [];
   for (const size of SIZES) {
     await setPageSize(page, size);
     for (const screen of DRAWN.filter((one) => !ragged(name, one, size.width))) {
@@ -149,9 +174,12 @@ async function drawAll(page: Page, name: string): Promise<void> {
         page,
         join(shots, `${name}-${screen.replaceAll("/", "-")}-${String(size.width)}.png`),
       );
-      assert.equal(await sideways(page), false, `${screen} at ${String(size.width)}`);
+      const where = `${screen} at ${String(size.width)}`;
+      assert.equal(await sideways(page), false, where);
+      flaws.push(...(await pushedOut(page)).map((flaw) => `${where}: ${flaw}`));
     }
   }
+  assert.deepEqual(flaws, []);
 }
 
 /** With the question off, Archive in the row's menu archives at once. */

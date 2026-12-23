@@ -62,11 +62,17 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
   if (item.answer !== undefined) {
     const yes = item.answer === "yes";
     return (
-      <p className="flex items-center gap-2 text-small">
+      <p className="flex items-baseline gap-2 text-small">
         <When at={item.at} />
-        <Icon icon={yes ? Check : X} className={yes ? "text-success" : "text-ink-muted"} />
-        <span className="shrink-0">{yes ? words.confirmed : words.refused}</span>
-        <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
+        <Icon
+          icon={yes ? Check : X}
+          className={`mt-0.5 self-start ${yes ? "text-success" : "text-ink-muted"}`}
+        />
+        {/* A site that does not fit beside the words takes the next line. */}
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span>{yes ? words.confirmed : words.refused}</span>
+          <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
+        </span>
       </p>
     );
   }

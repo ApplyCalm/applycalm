@@ -95,20 +95,30 @@ interface DrivingProps {
   readonly reads?: boolean;
 }
 
+/**
+ * The browser's bar. It counts its width in its own text, so a bar too narrow for its words at the
+ * person's text size shows the driving mark as its icon, and the address keeps the site whole.
+ * Between the two, the mark's words are cut before the site is.
+ */
+export const TOOLBAR =
+  "@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2 text-small";
+
 /** The signature: who drives the browser, the agent or the person (DESIGN.md). */
 export function DrivingMark({ agent, reads = false }: DrivingProps) {
   const { t } = useTranslation();
   const agentWords = reads ? t("browser.agentReading") : t("browser.agentDriving");
+  const words = agent ? agentWords : t("browser.personDriving");
   const look = agent
     ? "border-accent bg-accent-soft text-accent-ink"
     : "border-line-strong bg-raised text-ink";
   return (
     <span
       role="status"
-      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium ${look}`}
+      title={words}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[6em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5 ${look}`}
     >
       <Icon icon={agent ? (reads ? BookOpen : PenLine) : Hand} />
-      {agent ? agentWords : t("browser.personDriving")}
+      <span className="@min-[44em]/toolbar:truncate @max-[44em]/toolbar:sr-only">{words}</span>
     </span>
   );
 }
@@ -118,13 +128,14 @@ function Address({ tab }: { readonly tab: Tab }) {
   return (
     <p
       dir="ltr"
-      className="mx-1 flex h-8 min-w-0 flex-1 items-center rounded-control border border-line-strong bg-surface px-3 text-small"
+      className="mx-1 flex h-8 min-w-min flex-1 items-center rounded-control border border-line-strong bg-surface px-3 text-small"
     >
       <span className="sr-only">{t("browser.address")}</span>
-      <span className="truncate">
-        <span className="text-ink">{tab.host}</span>
-        <span className="text-ink-muted">{tab.path}</span>
+      {/* The site always shows whole. Only the path is cut. */}
+      <span data-host="" className="shrink-0 text-ink">
+        {tab.host}
       </span>
+      <span className="w-6 shrink-0 grow truncate text-ink-muted">{tab.path}</span>
     </p>
   );
 }
@@ -173,7 +184,7 @@ export function NewBrowserPane() {
       className="flex min-w-0 flex-1 flex-col"
     >
       <Tabs tabs={[{ name: t("browser.newTab"), host: "", path: "" }]} />
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className={TOOLBAR}>
         <IconButton icon={ArrowLeft} pointing name={t("browser.back")} disabled />
         <IconButton icon={ArrowRight} pointing name={t("browser.forward")} disabled />
         <IconButton icon={RotateCw} name={t("browser.reload")} disabled />
@@ -209,7 +220,7 @@ export function BrowserPane({ application }: { readonly application: Application
         }
         shown={shown}
       />
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className={TOOLBAR}>
         <IconButton icon={ArrowLeft} pointing name={t("browser.back")} />
         <IconButton icon={ArrowRight} pointing name={t("browser.forward")} />
         <IconButton icon={RotateCw} name={t("browser.reload")} />
@@ -217,7 +228,7 @@ export function BrowserPane({ application }: { readonly application: Application
         <DrivingMark agent={agent} reads={application.agentReads === true} />
         {agent || took ? (
           <Button
-            className="h-8"
+            size="small"
             onClick={() => {
               setAgent(!agent);
               setTook(agent);

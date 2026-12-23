@@ -10,7 +10,7 @@ import { CoveredContext } from "../frame/covered.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
-import { DrivingMark, NoPage, Tabs } from "./BrowserPane.tsx";
+import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
@@ -216,7 +216,7 @@ function ControlButton({ control }: { readonly control: Control }) {
     return (
       <Button
         key={`back-${handBack}`}
-        className="h-8"
+        size="small"
         onClick={(event) => {
           // A double click on Take control can land here on its second press.
           if (event.detail < 2) void window.applycalm.handBack(handBack);
@@ -230,7 +230,7 @@ function ControlButton({ control }: { readonly control: Control }) {
   return (
     <Button
       key={`take-${application}-${turnId}`}
-      className="h-8"
+      size="small"
       onClick={() => void window.applycalm.takeControl(application, turnId)}
     >
       {t("browser.takeControl")}
@@ -341,7 +341,7 @@ function ActivityNotice() {
       className="flex shrink-0 items-center gap-1.5 px-1 text-small font-medium text-danger"
     >
       <Icon icon={CircleAlert} />
-      <span className="text-balance @max-[34rem]/toolbar:max-w-20 @max-[34rem]/toolbar:leading-4!">
+      <span className="text-balance @max-[34rem]/toolbar:max-w-20 @max-[34rem]/toolbar:text-meta @max-[34rem]/toolbar:leading-4!">
         {t("browser.activityUnavailable")}
       </span>
     </p>
@@ -371,7 +371,7 @@ export function LiveBrowserPane({ handBack }: PaneProps) {
       onKeyDown={find.onKeyDown}
     >
       <LiveTabs state={tabs} onTrouble={onTrouble} />
-      <div className="@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+      <div className={TOOLBAR}>
         <IconButton
           icon={ArrowLeft}
           pointing
