@@ -8,6 +8,7 @@ import {
   followPages,
   handedTo,
   inheritPage,
+  lastOpened,
   opensPage,
   ownPage,
   pageEmptied,
@@ -239,4 +240,17 @@ void test("a tab a page opens is of the page's application, and an emptied one o
   assert.equal(ownPage(child, 1, []), true);
   pageEmptied(tab);
   assert.deepEqual([ownPage(tab, 1, []), readableFor(tab, 1)], [false, false]);
+});
+
+void test("a tab that showed no page is told by what ApplyCalm opened in it, not by its page", () => {
+  const tab = new Tab();
+  followPages(tab);
+  opensPage(tab, APPLY, "person");
+  tab.starts(APPLY).emit("did-stop-loading");
+  assert.deepEqual([lastOpened(tab), ownPage(tab, 1, [APPLY])], [APPLY, true]);
+  assert.equal(ownPage(tab, 1, [OTHER]), false);
+  pageEmptied(tab);
+  assert.deepEqual([lastOpened(tab), ownPage(tab, 1, [APPLY])], [undefined, false]);
+  tab.starts(REVIEW);
+  assert.equal(lastOpened(tab), undefined);
 });

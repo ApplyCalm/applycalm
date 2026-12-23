@@ -251,7 +251,7 @@ void test("a job's page that crashes ends no run of another job", LIMIT, async (
 });
 
 void test(
-  "a page that crashes just before it first shows says so, and Reload opens it",
+  "a page that crashes just before it first shows says so, and Reload opens only what the app did",
   LIMIT,
   async () => {
     // The state the pane draws from is the tab's own, so this asks the tab, on each look.
@@ -262,7 +262,17 @@ void test(
       visits: 2,
     };
     const seen = await crashesInHost(freshFolder("page-crash-first"));
-    assert.deepEqual(seen, { system: each, light: each });
+    // Reload lets no form of a step go that waits in a new tab, nor opens a deleted job's address.
+    const nothing = { crashed: false, visits: 1 };
+    assert.deepEqual(seen, {
+      system: each,
+      light: each,
+      deleted: { system: nothing, light: nothing },
+      reloaded: {
+        heldStep: { waits: true, sent: [] },
+        emptied: { crashed: false, asked: [] },
+      },
+    });
   },
 );
 

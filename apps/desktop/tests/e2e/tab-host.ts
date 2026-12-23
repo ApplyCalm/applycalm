@@ -23,6 +23,13 @@ const page = process.env["APPLYCALM_TAB_URL"];
 const result = process.env["APPLYCALM_RESULT"];
 const run = process.env["APPLYCALM_TAB_RUN"];
 if (process.platform === "darwin") app.setActivationPolicy("accessory");
+
+/** No page draws its boxes on the screen, and the `local` sites count as public ones. */
+async function readyFor(local: readonly string[]): Promise<void> {
+  (await import("./page-boxes.ts")).drawNoBox();
+  (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
+}
+
 if (userData === undefined || page === undefined || result === undefined) {
   fail(new Error("tab-host needs APPLYCALM_USER_DATA, APPLYCALM_TAB_URL and APPLYCALM_RESULT"));
 } else {
@@ -44,8 +51,7 @@ if (userData === undefined || page === undefined || result === undefined) {
   void app
     .whenReady()
     .then(async () => {
-      (await import("./page-boxes.ts")).drawNoBox();
-      (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
+      await readyFor(local);
       if (run === "held") return (await import("./tab-held.ts")).holdTab({ page, result });
       if (run === "scheme") return (await import("./tab-scheme.ts")).schemeOfTab({ page, result });
       if (run === "look") return (await import("./tab-look.ts")).lookOfTab({ page, result });
@@ -101,8 +107,7 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-box-words.ts")).boxWordsOfTab({ page, result });
       if (run === "box-oks")
         return (await import("./tab-box-oks.ts")).boxOksOfTab({ page, result });
-      if (run === "crashes")
-        return (await import("./tab-crashes.ts")).crashesOfTab({ page, result });
+      if (run === "crashes") return (await import("./tab-crashes.ts")).crashesOfTab({ result });
       return (await import("./tab-run.ts")).readTab({ page, result, linkedIn: LINKEDIN });
     })
     .then(() => app.exit(0), fail);

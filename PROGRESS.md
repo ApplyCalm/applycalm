@@ -46,6 +46,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
 - 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
 - 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
+- 2026-12-23 Let Reload after a crash open only an address that ApplyCalm itself opened, so a form that waits in a new tab stays held.
+- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
+- 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
+- 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
+- 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
+- 2026-12-23 Bring the app's window back after a crash or when it stops answering, and ask the person when it keeps crashing.
+- 2026-12-23 Name a damaged workspace or one from a newer version when the app cannot start, and restore a copy from there.
 - 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
 - 2026-12-23 Fix the five marks of the attachments' screen review.
 - 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
@@ -68,33 +75,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose a CV's template on its page or in its form, from pictures of that CV in each one.
 - 2026-12-23 Keep the template a person chooses for a CV, and print the CVs tailored from it in that template.
 - 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.
-- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
-- 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
-- 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
-- 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
-- 2026-12-23 Bring the app's window back after a crash or when it stops answering, and ask the person when it keeps crashing.
-- 2026-12-23 Name a damaged workspace or one from a newer version when the app cannot start, and restore a copy from there.
 - 2026-12-23 Let the person hide Codex's own model from the agent menu once Settings starts new applications with another agent.
-- 2026-12-23 Keep the site in the browser's bar, the facts and a step's arrow in view at larger text, with scroll bars of 6 px as T3 Code's.
-- 2026-12-23 Announce the last step of a run that a screen reader missed when it came together with the run's end.
-- 2026-12-23 Tick and lock the models that always stay in the agent menu in Settings, say why beside each, and keep both of two changes made at once.
-- 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
-- 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
-- 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.
-- 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
-- 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
-- 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.
-- 2026-12-23 Let a row of the Settings list grow with a long name, which the new Keyboard shortcuts row was cut by in longer translations.
-- 2026-12-23 Add the fixed set of keyboard shortcuts, list them in Settings and hear them while the browser's page has the keyboard.
-- 2026-12-23 Add text size, contrast, motion, time format, the send key and two confirmations to Settings, General.
-- 2026-12-23 Type-check the tests of the shared components.
-- 2026-12-23 Open a job search's menu clear of its heading, make its agent one full-width field, and show at once on an open record that its search was removed.
-- 2026-12-23 Let a job search pick the agent its new applications start with.
-- 2026-12-23 Name an application's job search over its header, where a press opens that search.
-- 2026-12-23 Group applications by job search in the sidebar, move them between searches, filter the Applications page by one and start a new application inside it.
-- 2026-12-23 Keep saved searches in the workspace, each a name and a place in the order, with an application in one at most.
-- 2026-12-23 Show a refused call's mark while the turn goes on, and check the Codex folder after the old yes to an email is taken back.
-- 2026-12-23 Name the button that stops asking Codex for what it does, and make each account's initial easy to read in the agent's menu.
-- 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
-- 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
-- 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.

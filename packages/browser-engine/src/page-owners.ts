@@ -27,6 +27,8 @@ interface Shown {
   entries: readonly Entry[];
   active: number;
   opening: Opening | undefined;
+  /** What ApplyCalm opened last, until a page shows: a crash can cut that off before it does. */
+  last: Entry | undefined;
 }
 
 /** What of a tab's page this reads, which a test plays. */
@@ -70,7 +72,13 @@ const tabs = new WeakMap<object, Shown>();
 function shownIn(page: object): Shown {
   const known = tabs.get(page);
   if (known !== undefined) return known;
-  const made: Shown = { whose: NO_ONE, entries: [], active: -1, opening: undefined };
+  const made: Shown = {
+    whose: NO_ONE,
+    entries: [],
+    active: -1,
+    opening: undefined,
+    last: undefined,
+  };
   tabs.set(page, made);
   return made;
 }
@@ -127,6 +135,7 @@ export function followPages(page: FollowedPage): void {
     // A move the page before had begun can still show once ApplyCalm opens another.
     const opened = shown.opening?.led.has(url) === true ? shown.opening : undefined;
     if (opened !== undefined) shown.opening = undefined;
+    shown.last = undefined;
     note(page, opened?.whose);
   };
   page.on("did-navigate", (_event, url) => came(url));
@@ -150,8 +159,16 @@ export function followPages(page: FollowedPage): void {
 export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"): void {
   if (by === "person" && url === page.getURL()) return;
   const whose = { application: tabOwners.ownerOf(page.id), persons: by === "person" };
-  shownIn(page).opening = { url, whose, led: new Set() };
+  const shown = shownIn(page);
+  shown.last = { url, whose };
+  shown.opening = { url, whose, led: new Set() };
 }
+
+/**
+ * The address ApplyCalm opened last in `page` for the person or the agent, while no page showed
+ * since. It is never one a page went to by itself, as a form that waits for Send it is.
+ */
+export const lastOpened = (page: object): string | undefined => shownIn(page).last?.url;
 
 /** What ApplyCalm opened in `page` showed no page. */
 export function openedNoPage(page: object): void {
@@ -199,7 +216,9 @@ export function ownPage(
   addresses: readonly string[],
 ): boolean {
   const shown = shownIn(page);
-  const { url, whose } = shown.opening ?? { url: page.getURL(), whose: shown.whose };
+  // A page that crashed before it first showed left no address of its own.
+  const never = shown.entries.length === 0 ? shown.last : undefined;
+  const { url, whose } = shown.opening ?? never ?? { url: page.getURL(), whose: shown.whose };
   if (whose.application === application && !whose.persons) return true;
   if (whose.application !== undefined && !whose.persons) return false;
   const full = inFull(url);
