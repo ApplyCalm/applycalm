@@ -32,6 +32,7 @@ export function WaitingNotice({ application }: { readonly application: string })
         icon={Play}
         title={startHint(row.room)}
         disabled={!row.room}
+        className="disabled:text-line-strong disabled:hover:bg-transparent"
         onClick={() => void window.applycalm.startWaiting(application)}
       >
         {t("line.start")}
