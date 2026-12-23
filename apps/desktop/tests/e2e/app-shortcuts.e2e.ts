@@ -156,7 +156,7 @@ for (const language of ["en", "ar"] as const)
           const file = `${language}-${appearance}-${String(width)}.png`;
           await attachmentShot(page, join(shots, file));
         }
-        assert.equal(await page.locator("kbd").count(), 15);
+        assert.equal(await page.locator("kbd").count(), 21);
       } finally {
         await app.close();
       }
@@ -177,7 +177,11 @@ for (const language of ["en", "ar"] as const)
             document.body.dataset["pressed"] = `${document.body.dataset["pressed"] ?? ""} ${code}`;
           });
         });
+        const find = page.locator("[data-part=page-find]");
         await press("F mod");
+        await shown(find);
+        await find.getByRole("searchbox").press("Escape");
+        await shown(find, { state: "detached" });
         await press("A");
         await press("K mod");
         await shown(page.getByRole("dialog").getByRole("combobox"));
@@ -198,13 +202,36 @@ for (const language of ["en", "ar"] as const)
         const listed = settings.getByRole("heading", { name: say("settings.shortcuts.settings") });
         await shown(listed);
         const pressed = await tab.evaluate(() => document.body.dataset["pressed"]);
-        assert.doesNotMatch(String(pressed), /KeyK|KeyL|F6|Comma/);
-        assert.match(String(pressed), /KeyF.* KeyA/);
+        assert.doesNotMatch(String(pressed), /KeyF|KeyK|KeyL|F6|Comma/);
+        assert.match(String(pressed), /KeyA/);
       } finally {
         await app.close();
       }
     },
   );
+
+void test("F6 reaches the browser's bar when the button it left there is off", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("shortcuts-off"), { language: "en", appearance: "light" });
+  try {
+    const { page } = await onEmployer(app);
+    const inBar = (name: Parameters<Say>[0]) =>
+      browserBar(page).getByRole("button", { name: say(name), exact: true });
+    await page.evaluate((url) => window.applycalm.openPage(url), forms.pageUrl("consent"));
+    await shown(inBar("browser.back").and(page.locator(":enabled")), { timeout: STEP_MS });
+    await inBar("browser.back").press("Enter");
+    await shown(inBar("browser.back").and(page.locator(":disabled")), { timeout: STEP_MS });
+    const seen = [];
+    for (let step = 0; step < 3; step += 1) {
+      await page.keyboard.press("F6");
+      seen.push(await partNow(page));
+    }
+    assert.deepEqual(seen, ["sidebar-dock", "agent", "browser"]);
+    await shown(inBar("browser.forward").and(page.locator(":focus")));
+  } finally {
+    await app.close();
+  }
+});
 
 /** The page's own script sends a form, as on a timer, to a frame of its own so the page stays. */
 const sendsForm = (tab: Page) =>

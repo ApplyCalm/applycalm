@@ -42,10 +42,17 @@ export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "Brack
 export const ADDRESS: Chord = { letter: "l", shift: false };
 
 /** Whether `mod` alone is held: Cmd on a Mac, and Ctrl elsewhere. */
-function modHeld(press: KeyPress, mac: boolean): boolean {
+export function modHeld(
+  press: Pick<KeyPress, "metaKey" | "ctrlKey" | "altKey">,
+  mac: boolean,
+): boolean {
   const mod = mac ? press.metaKey && !press.ctrlKey : press.ctrlKey && !press.metaKey;
   return mod && !press.altKey;
 }
+
+// Signs with a shortcut of their own: Settings, and the zoom. They lie elsewhere on some
+// keyboards, as the minus of a French one on the 6, so their key's place tells nothing.
+const OWN_SIGNS = new Set([",", "-", "=", "+"]);
 
 /** Whether a key press is the chord, with Cmd as `mod` on a Mac and Ctrl elsewhere. */
 export function pressedChord(press: KeyPress, mac: boolean, chord: Chord): boolean {
@@ -53,7 +60,8 @@ export function pressedChord(press: KeyPress, mac: boolean, chord: Chord): boole
   // T3 Code's resolveEventKeys: a Latin letter is the key it types, wherever it lies. A letter of
   // another script counts by its key's place, so the shortcut is the same on an Arabic layout.
   const key = press.key.toLowerCase();
-  if (/^[a-z]$/.test(key)) return key === chord.letter;
+  if (key === chord.letter) return true;
+  if (/^[a-z]$/.test(key) || OWN_SIGNS.has(key)) return false;
   return (
     (press.key.length === 1 || press.key === "Dead") &&
     press.code === (chord.place ?? `Key${chord.letter.toUpperCase()}`)
@@ -66,13 +74,14 @@ export const asksNewApplication = (press: KeyPress, mac: boolean): boolean =>
 
 /** The number, 1 to 9, of T3 Code's `mod+1` to `mod+9`, by the digit or its key's place. */
 export function numberPressed(press: KeyPress, mac: boolean): number | undefined {
-  if (!modHeld(press, mac) || press.shiftKey) return undefined;
+  if (!modHeld(press, mac) || press.shiftKey || OWN_SIGNS.has(press.key)) return undefined;
   const digit = /^[1-9]$/.test(press.key) ? press.key : /^Digit([1-9])$/.exec(press.code)?.[1];
   return digit === undefined ? undefined : Number(digit);
 }
 
 /** T3 Code's F6, with or without `mod`, to the window's next part, and Shift+F6 to the one before. */
-export function partStep(press: KeyPress): 1 | -1 | undefined {
-  if (press.key !== "F6" || press.altKey) return undefined;
+export function partStep(press: KeyPress, mac: boolean): 1 | -1 | undefined {
+  const alone = !press.metaKey && !press.ctrlKey && !press.altKey;
+  if (press.key !== "F6" || !(alone || modHeld(press, mac))) return undefined;
   return press.shiftKey ? -1 : 1;
 }

@@ -9,6 +9,7 @@ import {
   EFFORT,
   FIND,
   NEW_APPLICATION,
+  NEW_APPLICATION_TOO,
   NEXT_APPLICATION,
   PALETTE,
   PREVIOUS_APPLICATION,
@@ -20,15 +21,38 @@ import type { SettingsState } from "../use-settings.ts";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
-function Keys({ action, keys }: { readonly action: string; readonly keys: string }) {
+interface KeysProps {
+  readonly action: string;
+  readonly keys: string;
+  /** Another way to do it, or the last of a row of keys that starts at `keys`. */
+  readonly or?: string | undefined;
+  readonly to?: string;
+  readonly note?: string | undefined;
+}
+
+const CAP = "rounded-control border border-line bg-sunken px-2 py-1 font-sans text-small text-ink";
+
+/** What a shortcut does, and its keys, each in a cap of its own with the words beside it. */
+function Keys({ action, keys, or, to, note }: KeysProps) {
+  const { t } = useTranslation();
+  const last = or ?? to;
   return (
     <SettingsRow
       heading="h3"
       title={action}
+      description={note}
       control={
-        <kbd className="rounded-control border border-line bg-sunken px-2 py-1 font-sans text-small text-ink">
-          {keys}
-        </kbd>
+        <>
+          <kbd className={CAP}>{keys}</kbd>
+          {last === undefined ? null : (
+            <>
+              <span className="text-small text-ink-muted">
+                {to === undefined ? t("settings.shortcuts.or") : t("settings.shortcuts.to")}
+              </span>
+              <kbd className={CAP}>{last}</kbd>
+            </>
+          )}
+        </>
       }
     />
   );
@@ -42,13 +66,15 @@ function useLabels() {
   const held = (key: string, mod: boolean, shift: boolean) =>
     heldLabel({ key, mod, shift }, mac, words);
   const enter = t("settings.shortcuts.enter");
-  const send: Record<Choices["sendKey"], string> = {
-    enter,
-    modEnterForLines: t("settings.shortcuts.byLines", {
-      one: enter,
-      other: held(enter, true, false),
-    }),
-    modEnter: held(enter, true, false),
+  const withMod = held(enter, true, false);
+  const send: Record<Choices["sendKey"], Pick<KeysProps, "keys" | "or" | "note">> = {
+    enter: { keys: enter },
+    modEnterForLines: {
+      keys: enter,
+      or: withMod,
+      note: t("settings.shortcuts.byLines", { one: enter, other: withMod }),
+    },
+    modEnter: { keys: withMod },
   };
   return { chord: (of: Chord) => chordLabel(of, mac, words), held, enter, send };
 }
@@ -63,20 +89,30 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         description={t("settings.shortcuts.anywhereNote")}
       >
         <Keys action={t("commands.search")} keys={chord(PALETTE)} />
-        <Keys action={t("start.newApplication")} keys={chord(NEW_APPLICATION)} />
+        <Keys
+          action={t("start.newApplication")}
+          keys={chord(NEW_APPLICATION)}
+          or={chord(NEW_APPLICATION_TOO)}
+        />
         <Keys action={t("settings.shortcuts.previous")} keys={chord(PREVIOUS_APPLICATION)} />
         <Keys action={t("settings.shortcuts.next")} keys={chord(NEXT_APPLICATION)} />
         <Keys
           action={t("settings.shortcuts.number")}
-          keys={t("settings.shortcuts.range", {
-            first: held("1", true, false),
-            last: held("9", true, false),
-          })}
+          keys={held("1", true, false)}
+          to={held("9", true, false)}
         />
         <Keys action={t("settings.shortcuts.sidebar")} keys={chord(SIDEBAR_TOGGLE)} />
         <Keys action={t("settings.shortcuts.settings")} keys={chord(SETTINGS)} />
-        <Keys action={t("settings.shortcuts.nextPart")} keys={held("F6", false, false)} />
-        <Keys action={t("settings.shortcuts.previousPart")} keys={held("F6", false, true)} />
+        <Keys
+          action={t("settings.shortcuts.nextPart")}
+          keys={held("F6", false, false)}
+          or={held("F6", true, false)}
+        />
+        <Keys
+          action={t("settings.shortcuts.previousPart")}
+          keys={held("F6", false, true)}
+          or={held("F6", true, true)}
+        />
       </SettingsSection>
       <SettingsSection title={t("settings.shortcuts.application")}>
         <Keys action={t("settings.shortcuts.address")} keys={chord(ADDRESS)} />
@@ -84,9 +120,11 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         <Keys action={t("settings.shortcuts.effort")} keys={chord(EFFORT)} />
         <Keys action={t("find.label")} keys={chord(FIND)} />
         <Keys
-          action={t("settings.shortcuts.send")}
-          keys={send[choicesOf(state.settings).sendKey]}
+          action={t("browser.find")}
+          keys={chord(FIND)}
+          note={t("settings.shortcuts.inBrowser")}
         />
+        <Keys action={t("settings.shortcuts.send")} {...send[choicesOf(state.settings).sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
       </SettingsSection>
     </>

@@ -16,6 +16,7 @@ import {
   SETTINGS,
   SIDEBAR_TOGGLE,
 } from "../shared/chords.ts";
+import { WIDE } from "../shared/browser.ts";
 
 // Cmd+F and Ctrl+F are find on page's (page-find.ts).
 const CHORDS = [
@@ -50,10 +51,13 @@ export function takenByApp(
     CHORDS.some((chord) => pressedChord(press, mac, chord)) ||
     asksNewApplication(press, mac) ||
     numberPressed(press, mac) !== undefined ||
-    partStep(press) !== undefined;
+    partStep(press, mac) !== undefined;
   return taken ? press : undefined;
 }
 
-/** Whether the press leaves the page for the app. The sidebar's shows it and leaves the keys. */
-export const leavesPage = (press: KeyPress, mac: boolean): boolean =>
-  !pressedChord(press, mac, SIDEBAR_TOGGLE);
+/**
+ * Whether the press leaves the page for the app, in a window `width` of the app's pixels wide. The
+ * sidebar's shows it beside the page and leaves the keys. Over the panes it takes them, for Escape.
+ */
+export const leavesPage = (press: KeyPress, mac: boolean, width: number): boolean =>
+  !pressedChord(press, mac, SIDEBAR_TOGGLE) || width < WIDE;

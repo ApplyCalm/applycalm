@@ -476,7 +476,8 @@
       "previous": "Previous application in the list",
       "next": "Next application in the list",
       "number": "Application 1 to 9 in the list",
-      "range": "{{first}} to {{last}}",
+      "to": "to",
+      "or": "or",
       "sidebar": "Show or hide the sidebar",
       "settings": "Open Settings",
       "nextPart": "Go to the next part of the window",
@@ -484,10 +485,11 @@
       "address": "Type an address in the browser",
       "agent": "Choose the agent",
       "effort": "Choose how much it reasons",
+      "inBrowser": "With the keyboard in the browser.",
       "send": "Send a message",
       "line": "Start a new line",
       "enter": "Enter",
-      "byLines": "{{one}}, or {{other}} once there are two lines"
+      "byLines": "{{one}} sends one line. Once there are two, {{other}} does."
     },
     "browser": {
       "title": "Browser",

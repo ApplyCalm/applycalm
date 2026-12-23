@@ -1,7 +1,10 @@
 // The keys the app takes from a web page of the browser's, and those the page keeps.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { leavesPage, takenByApp } from "../../src/main/page-keys.ts";
+import { WIDE } from "../../src/shared/browser.ts";
 
 const input = (
   key: string,
@@ -46,13 +49,21 @@ void test("the app takes its own shortcuts from the page", () => {
   });
 });
 
+void test("the app takes F6 with Cmd on a Mac and with Ctrl elsewhere, as Settings lists it", () => {
+  assert.ok(taken("F6", "F6", { meta: true }));
+  assert.ok(taken("F6", "F6", { meta: true, shift: true }));
+  assert.equal(taken("F6", "F6", { control: true }), undefined);
+  assert.ok(takenByApp(input("F6", "F6", { control: true }), false));
+  assert.equal(takenByApp(input("F6", "F6", { meta: true }), false), undefined);
+});
+
 void test("every other key stays with the page", () => {
+  assert.equal(taken("-", "Digit6", { meta: true }), undefined);
   assert.equal(taken("k", "KeyK"), undefined);
   assert.equal(taken("1", "Digit1"), undefined);
   assert.equal(taken("Enter", "Enter"), undefined);
   assert.equal(taken("Enter", "Enter", { meta: true }), undefined);
   for (const [key, code] of [
-    ["f", "KeyF"],
     ["c", "KeyC"],
     ["v", "KeyV"],
     ["r", "KeyR"],
@@ -60,6 +71,8 @@ void test("every other key stays with the page", () => {
     ["0", "Digit0"],
   ] as const)
     assert.equal(taken(key, code, { meta: true }), undefined, key);
+  // page-find.ts takes this one.
+  assert.equal(taken("f", "KeyF", { meta: true }), undefined);
   assert.equal(taken("k", "KeyK", { control: true }), undefined);
   assert.equal(taken("k", "KeyK", { meta: true, isComposing: true }), undefined);
   assert.equal(
@@ -74,7 +87,13 @@ const press = (key: string, code: string) => {
   return found;
 };
 
-void test("showing the sidebar leaves the keys in the page, and the others bring them to the app", () => {
-  assert.equal(leavesPage(press("b", "KeyB"), true), false);
-  assert.equal(leavesPage(press("k", "KeyK"), true), true);
+void test("showing the sidebar beside the page leaves the keys there, and the others bring them to the app", () => {
+  assert.equal(leavesPage(press("b", "KeyB"), true, WIDE), false);
+  assert.equal(leavesPage(press("k", "KeyK"), true, WIDE), true);
+});
+
+void test("the sidebar over the panes of a narrow window takes the keys, so Escape closes it", () => {
+  assert.equal(leavesPage(press("b", "KeyB"), true, WIDE - 1), true);
+  const css = readFileSync(join(import.meta.dirname, "../../../../packages/ui/src/styles.css"));
+  assert.match(css.toString("utf8"), new RegExp(`--breakpoint-wide: ${String(WIDE)}px;`));
 });

@@ -61,7 +61,7 @@ export function useAppKeys(places: Places): void {
   const press = useEffectEvent((event: KeyboardEvent) => {
     if (heldOrComposing(event) || event.defaultPrevented || popupOverApp()) return;
     const mac = onMac();
-    const step = partStep(event);
+    const step = partStep(event, mac);
     if (step !== undefined) {
       event.preventDefault();
       void movePart(step, inPage.has(event));
