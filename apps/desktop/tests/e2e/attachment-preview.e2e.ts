@@ -121,6 +121,10 @@ for (const [language, appearance] of LOOKS) {
         await attachmentShot(page, join(shots, `${label}-pdf.png`));
         await dialog.getByRole("button", { name: say("pdf.close") }).click();
         await shown(dialog, { state: "detached" });
+        // PDF.js gets a moment to take its fonts out before both workers end.
+        await Promise.all(
+          page.workers().map((worker) => worker.waitForEvent("close", { timeout: STEP_MS })),
+        );
         assert.equal(page.workers().length, 0);
         assert.ok(await opener.evaluate((button) => button === document.activeElement));
         // The preview takes a copy, so the bytes still go with the message.
