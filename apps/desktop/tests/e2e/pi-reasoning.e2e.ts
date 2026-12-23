@@ -161,7 +161,7 @@ for (const language of ["en", "ar"] as const) {
         await page.goto("applycalm://app/index.html#settings/pi");
         const effort = page.locator("[data-part=pi-effort]");
         await shown(effort);
-        await shown(page.getByText(say("settings.providers.pi.retired")));
+        await shown(page.getByText(say("settings.providers.effortRetired")));
         await effort.scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, language + "-retired.png"));
         assert.ok((await effort.innerText()).includes(say("settings.providers.effort.max")));
@@ -171,8 +171,10 @@ for (const language of ["en", "ar"] as const) {
           await options.filter({ hasText: say("settings.providers.effort.max") }).count(),
           0,
         );
-        await options.getByText(say("settings.providers.pi.default"), { exact: true }).click();
-        await shown(effort.filter({ hasText: say("settings.providers.pi.default") }));
+        await options
+          .getByText(say("settings.providers.effortToolDefault"), { exact: true })
+          .click();
+        await shown(effort.filter({ hasText: say("settings.providers.effortToolDefault") }));
         await attachmentShot(page, join(shots, language + "-reset.png"));
       } finally {
         await app.close();
@@ -197,12 +199,17 @@ void test("an old job can reset a retired Pi level without changing Settings", L
     await shown(trigger.filter({ hasText: say("settings.providers.effort.max") }));
     await trigger.click();
     const popup = page.locator("[data-part=agent-popup]");
-    const reset = popup.getByRole("radio", { name: say("settings.providers.pi.default") });
+    const reset = popup.getByRole("radio", {
+      name: say("settings.providers.effortToolDefault"),
+    });
     await shown(reset);
-    assert.equal(await popup.getByText(say("settings.providers.pi.retired")).count(), 1);
+    assert.equal(await popup.getByText(say("settings.providers.effortRetired")).count(), 1);
     await reset.click();
     await shown(
-      popup.getByRole("radio", { name: say("settings.providers.pi.default"), checked: true }),
+      popup.getByRole("radio", {
+        name: say("settings.providers.effortToolDefault"),
+        checked: true,
+      }),
     );
     await page.reload();
     await shown(trigger.filter({ hasText: piModel }));
@@ -217,7 +224,7 @@ void test("an old job can reset a retired Pi level without changing Settings", L
     await popup.getByRole("option").filter({ hasText: piModel }).click();
     await shown(trigger.filter({ hasText: piModel }));
     assert.equal(await reset.isChecked(), true);
-    assert.equal(await popup.getByText(say("settings.providers.pi.retired")).count(), 0);
+    assert.equal(await popup.getByText(say("settings.providers.effortRetired")).count(), 0);
   } finally {
     await app.close();
   }

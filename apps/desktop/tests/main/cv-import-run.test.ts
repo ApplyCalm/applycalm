@@ -209,3 +209,10 @@ void test("a refused Pi reasoning level directs imports to the default in Settin
   const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
   assert.equal(reasonOf(new PiFailure({ step: "effort" })), "piEffort");
 });
+
+void test("a level a tool or OpenCode does not take has a reason of its own", async () => {
+  const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
+  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
+  assert.equal(reasonOf(new CliFailure({ provider: "claude", step: "effort" })), "cliEffort");
+  assert.equal(reasonOf(new AcpFailure({ step: "effort" })), "openCodeEffort");
+});

@@ -3,7 +3,7 @@ import { CircleAlert, FileSearch, Globe, type LucideIcon, Send } from "lucide-re
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { RefusedReason } from "../../shared/import.ts";
-import { cliWords } from "../settings/providers/provider-words.ts";
+import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
@@ -78,7 +78,9 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
     cliFailed: t("import.refused.cliFailed", tool),
     cliMissing: t("import.refused.cliMissing", tool),
     cliSignedOut: t("import.refused.cliSignedOut", tool),
-    piEffort: t("import.refused.piEffort"),
+    piEffort: t("import.refused.effort", { name: providerName(t, "pi") }),
+    openCodeEffort: t("import.refused.effort", { name: providerName(t, "opencode") }),
+    cliEffort: t("import.refused.effort", tool),
     piFailed: t("import.refused.piFailed"),
     openCodeCleanup: t("errors.openCodeCleanup"),
     openCodeFailed: t("import.refused.openCodeFailed"),
@@ -94,7 +96,7 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
   const title =
     reason === "piFailed" || reason === "piEffort"
       ? t("import.piTitle")
-      : reason === "openCodeFailed" || reason === "openCodeCleanup"
+      : reason.startsWith("openCode")
         ? t("import.openCodeTitle")
         : reason.startsWith("cli")
           ? t("import.cliTitle", { name: tool.name })

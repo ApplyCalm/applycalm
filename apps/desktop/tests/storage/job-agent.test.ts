@@ -7,6 +7,7 @@ import { searchAgents } from "@applycalm/core/search-agents";
 import { addSearch } from "@applycalm/core/searches";
 import { type PickServices, pickSearchAgent } from "../../src/main/job-agent.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
+import type { AgentPick } from "../../src/shared/job.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 
@@ -26,6 +27,7 @@ void test("a pick for a search keeps the parts before it, and changes no other s
       agentOf: (picked: AgentChoice | undefined) => runAgent(folder, SETTINGS, picked),
       piLevels: () => new Map([["openai/sample", ["low", "high"]]]),
       cliListed: (model) => model === "claude/sample",
+      cliLevels: () => [],
       directModels: {},
     };
     const search = await workspace(addSearch("Backend roles, remote"));
@@ -48,3 +50,104 @@ void test("a pick for a search keeps the parts before it, and changes no other s
     );
     assert.deepEqual(await kept(), [[search, { ...OWN, cliModel: "claude/sample" }]]);
   }));
+
+const CLI_LEVELS = new Map([
+  ["claude/opus", ["low", "high"]],
+  ["claude/haiku", []],
+]);
+
+/** A search whose picks read `settings`, with a tool and OpenCode that list their levels. */
+const searching = (
+  settings: Settings,
+  work: (search: {
+    pick: (pick: Partial<AgentPick>) => Promise<boolean>;
+    kept: () => Promise<AgentChoice | undefined>;
+  }) => Promise<void>,
+) =>
+  inWorkspace(async (workspace, folder) => {
+    const services: PickServices = {
+      workspace,
+      settings: () => settings,
+      agentOf: (picked: AgentChoice | undefined) => runAgent(folder, settings, picked),
+      piLevels: () => undefined,
+      cliListed: (model) => CLI_LEVELS.has(model),
+      cliLevels: (model) => CLI_LEVELS.get(model),
+      directModels: {
+        ids: new Map([
+          ["openai/sample", ["low", "high"]],
+          ["mistral/plain", []],
+          ["openai/unread", undefined],
+        ]),
+      },
+    };
+    const search = await workspace(addSearch("Backend roles, remote"));
+    await work({
+      pick: (pick) => pickSearchAgent(services, { search: String(search), ...pick }),
+      kept: async () => (await workspace(searchAgents)).get(search),
+    });
+  });
+
+const claude = (model: string, effort?: string | null) =>
+  ({ cli: "claude", model, ...(effort === undefined ? {} : { effort }) }) as const;
+const direct = (model: string, effort?: string | null) =>
+  ({ openCode: true, model, ...(effort === undefined ? {} : { effort }) }) as const;
+
+void test("a level is kept with a tool's model, and none goes along to another model", () =>
+  searching(SETTINGS, async ({ pick, kept }) => {
+    await pick(claude("claude/opus"));
+    await pick(claude("claude/opus", "high"));
+    assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/opus", effort: "high" });
+    // The picker offers the level of the model before while the page refreshes.
+    assert.equal(await pick(claude("claude/haiku", "high")), false);
+    await assert.rejects(pick(claude("claude/opus", "max")), /Unknown reasoning level/);
+    assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/opus", effort: "high" });
+    await pick(claude("claude/opus", null));
+    assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/opus" });
+    await pick(claude("claude/opus", "low"));
+    await pick(claude("claude/haiku"));
+    assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/haiku" });
+  }));
+
+void test("a level is kept with a direct model of OpenCode in the same way", () =>
+  searching({ ...SETTINGS, directInPicker: true }, async ({ pick, kept }) => {
+    await pick(direct("openai/sample"));
+    await pick(direct("openai/sample", "low"));
+    assert.deepEqual(await kept(), { ...OWN, openCodeModel: "openai/sample", effort: "low" });
+    assert.equal(await pick(direct("mistral/plain", "low")), false);
+    await assert.rejects(pick(direct("openai/sample", "max")), /Unknown reasoning level/);
+    await pick(direct("mistral/plain"));
+    assert.deepEqual(await kept(), { ...OWN, openCodeModel: "mistral/plain" });
+  }));
+
+void test("picking Settings' model takes the level saved for it, unless the model lost it", async () => {
+  await searching(
+    { ...SETTINGS, cliModel: "claude/opus", cliEffort: "high" },
+    async ({ pick, kept }) => {
+      await pick(claude("claude/haiku"));
+      await pick(claude("claude/opus"));
+      assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/opus", effort: "high" });
+    },
+  );
+  await searching(
+    { ...SETTINGS, cliModel: "claude/opus", cliEffort: "max" },
+    async ({ pick, kept }) => {
+      await pick(claude("claude/opus"));
+      assert.deepEqual(await kept(), { ...OWN, cliModel: "claude/opus" });
+    },
+  );
+  await searching(
+    { ...SETTINGS, openCode: { source: "direct", model: "openai/sample", effort: "high" } },
+    async ({ pick, kept }) => {
+      await pick(direct("openai/sample"));
+      assert.deepEqual(await kept(), { ...OWN, openCodeModel: "openai/sample", effort: "high" });
+    },
+  );
+  // The turn checks a level that no list could confirm yet.
+  await searching(
+    { ...SETTINGS, openCode: { source: "direct", model: "openai/unread", effort: "high" } },
+    async ({ pick, kept }) => {
+      await pick(direct("openai/unread"));
+      assert.deepEqual(await kept(), { ...OWN, openCodeModel: "openai/unread", effort: "high" });
+    },
+  );
+});

@@ -5,7 +5,14 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { InvalidProviderFile, providerStore } from "../../src/main/codex-provider.ts";
-import { agentUsed, confirmAsk, runAgent, setupOf, stopFor } from "../../src/main/run-agent.ts";
+import {
+  agentUsed,
+  choiceOf,
+  confirmAsk,
+  runAgent,
+  setupOf,
+  stopFor,
+} from "../../src/main/run-agent.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
@@ -349,6 +356,26 @@ void test("imports follow the Pi default while job picks can override it or use 
   assert.deepEqual(setupOf(agent), { piModel, effort: "off" });
   assert.equal(agentUsed(agent).effort, "off");
   assert.deepEqual(setupOf(runAgent(data, options, { ...saved, effort: null })), { piModel });
+});
+
+void test("a tool and OpenCode run at Settings' level until a pick names its own or none", () => {
+  const cliModel = "claude/opus";
+  const cli = { ...SETTINGS, cliModel, cliEffort: "high" } as const;
+  assert.deepEqual(setupOf(runAgent(data, cli, undefined)), { cliModel, effort: "high" });
+  const low = runAgent(data, cli, { ...OWN, cliModel, effort: "low" });
+  assert.deepEqual(setupOf(low), { cliModel, effort: "low" });
+  assert.equal(agentUsed(low).effort, "low");
+  assert.deepEqual(choiceOf(low), { ...OWN, cliModel, effort: "low" });
+  assert.deepEqual(setupOf(runAgent(data, cli, { ...OWN, cliModel })), { cliModel });
+
+  const model = "openai/sample";
+  const direct = { ...SETTINGS, openCode: { source: "direct", model, effort: "high" } } as const;
+  const openCode = { source: "direct", model } as const;
+  const atHigh = runAgent(data, direct, undefined);
+  assert.deepEqual(setupOf(atHigh), { openCode, effort: "high" });
+  assert.deepEqual(choiceOf(atHigh), { ...OWN, openCodeModel: model, effort: "high" });
+  const plain = runAgent(data, direct, { ...OWN, openCodeModel: model });
+  assert.deepEqual(setupOf(plain), { openCode });
 });
 
 void test("a provider with its own tool runs from Settings or a pick, and says who it was", async () => {

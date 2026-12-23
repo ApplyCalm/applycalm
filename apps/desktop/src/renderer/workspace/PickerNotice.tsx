@@ -33,13 +33,12 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
   const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(
     offered.map((id) => cliWords(t, id).vendor),
   );
+  const { tool } = browser;
   const retired =
-    browser.piModel &&
-    agent.effort &&
-    !browser.piModel.reasoningEfforts.some((level) => level === agent.effort);
+    tool?.model && agent.effort && !tool.model.reasoningEfforts?.includes(agent.effort);
   return (
     <div className="px-2 py-1 text-small text-ink-muted">
-      {retired ? <p role="alert">{t("settings.providers.pi.retired")}</p> : null}
+      {retired ? <p role="alert">{t("settings.providers.effortRetired")}</p> : null}
       {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
       {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}
       {others.length ? (

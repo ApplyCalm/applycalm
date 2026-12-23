@@ -333,7 +333,7 @@ for (const language of ["en", "ar"] as const) {
         assert.ok(!readFileSync(join(folder, "settings.json"), "utf8").includes("piEffort"));
         writeFileSync(program + ".ts.retired", "");
         await returned(page);
-        await shown(detail.getByText(say("settings.providers.pi.retired")));
+        await shown(detail.getByText(say("settings.providers.effortRetired")));
         assert.ok(await detail.locator("[data-part=pi-use] button").isDisabled());
         renameSync(program + ".ts.retired", program + ".restored");
         await returned(page);

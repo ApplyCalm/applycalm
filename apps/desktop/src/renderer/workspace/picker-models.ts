@@ -27,6 +27,7 @@ import {
 } from "./cli-picker.ts";
 import { accountOf, type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
 import { useInMenu } from "./in-menu.ts";
+import { toolInUse } from "./tool-in-use.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
 
 export interface Source {
@@ -299,8 +300,7 @@ export function useModelBrowser(
   return {
     catalog,
     ...cliNotes(props.agent, cli),
-    piModel: props.agent.pi ? direct.pi.find(({ id }) => id === props.agent.model) : undefined,
-    piStatus: direct.piStatus,
+    tool: toolInUse(props.agent, cli, direct),
     directStatus,
     searchDirect,
     status,

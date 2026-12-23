@@ -43,8 +43,8 @@ export function useEffortChoices(row: EffortRow): readonly Choice[] {
   const words = useEffortWords();
   return row.efforts.map((effort): Choice => ({
     value: effort,
-    ...(row.piDefault && effort === ""
-      ? { label: t("settings.providers.pi.default") }
+    ...(row.ownLevel && effort === ""
+      ? { label: t("settings.providers.effortToolDefault") }
       : named(wordOf(words, effort), effort)),
     ...(effort === row.modelDefault ? { note: t("settings.providers.effortDefault") } : {}),
   }));

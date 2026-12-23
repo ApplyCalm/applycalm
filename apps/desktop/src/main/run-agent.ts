@@ -64,19 +64,21 @@ export function runAgent(
       : picked.openCodeModel === undefined
         ? undefined
         : { source: "direct" as const, model: picked.openCodeModel };
+  const saved = settings.piEffort ?? settings.openCode?.effort ?? settings.cliEffort ?? null;
   const piModel = picked === undefined ? settings.piModel : picked.piModel;
   const cliModel = picked === undefined ? settings.cliModel : picked.cliModel;
   if (piModel || openCode || cliModel) {
     return {
       ...(piModel ? { piModel } : {}),
-      ...(openCode ? { openCode } : {}),
+      ...(openCode ? { openCode: { source: openCode.source, model: openCode.model } } : {}),
       ...(cliModel ? { cliModel } : {}),
       account: null,
       name: null,
       home: undefined,
       providerFile: accountUse(data, settings, null).providerFile,
       model: piModel ?? openCode?.model ?? cliModel ?? null,
-      effort: piModel ? (picked === undefined ? (settings.piEffort ?? null) : picked.effort) : null,
+      // Settings keep one agent, so only the level of its own model can be saved.
+      effort: picked === undefined ? saved : picked.effort,
       serviceTier: null,
     } satisfies RunAgent;
   }
@@ -134,14 +136,14 @@ export const agentUsed = (agent: RunAgent) => ({
 
 /** What the harness takes from the agent: its home, undefined for the person's own, and traits. */
 export function setupOf(agent: RunAgent): PickedCodex {
-  if (agent.piModel)
-    return { piModel: agent.piModel, ...(agent.effort === null ? {} : { effort: agent.effort }) };
-  if (agent.openCode) return { openCode: agent.openCode };
-  if (agent.cliModel) return { cliModel: agent.cliModel };
+  const effort = agent.effort === null ? {} : { effort: agent.effort };
+  if (agent.piModel) return { piModel: agent.piModel, ...effort };
+  if (agent.openCode) return { openCode: agent.openCode, ...effort };
+  if (agent.cliModel) return { cliModel: agent.cliModel, ...effort };
   return {
     home: agent.home,
     ...(agent.model === null ? {} : { model: agent.model }),
-    ...(agent.effort === null ? {} : { effort: agent.effort }),
+    ...effort,
     ...(agent.serviceTier === null ? {} : { serviceTier: agent.serviceTier }),
   };
 }

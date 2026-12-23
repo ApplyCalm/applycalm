@@ -153,8 +153,7 @@ function usePick(props: AgentListProps) {
       (browser.view !== "favorites" || !browser.favorites.has(favoriteOf(item)))
     )
       browser.browse(item.source.id);
-    if (item.kind === "model" || item.kind === "pi")
-      props.onModelPicked(item.value || null, accountOf(item.source.id));
+    if (item.kind !== "account") props.onModelPicked(item.value || null, accountOf(item.source.id));
   };
   return (item: Item | undefined) => {
     if (item && !item.unavailable) void choose(item);

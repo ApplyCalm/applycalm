@@ -100,6 +100,8 @@ export function reasonOf(error: unknown): RefusedReason {
     return "piEffort";
   if (error instanceof CliFailure && error.step === "missing") return "cliMissing";
   if (error instanceof CliFailure && error.step === "sign-in") return "cliSignedOut";
+  if (error instanceof CliFailure && error.step === "effort") return "cliEffort";
+  if (error instanceof AcpFailure && error.step === "effort") return "openCodeEffort";
   if (error instanceof AcpFailure && error.step === "cleanup") return "openCodeCleanup";
   const known = REASONS.find(([kind]) => error instanceof kind);
   if (known === undefined) throw error;

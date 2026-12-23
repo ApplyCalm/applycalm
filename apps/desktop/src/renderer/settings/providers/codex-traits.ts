@@ -7,7 +7,8 @@ import {
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 
 export interface EffortRow {
-  readonly piDefault?: true;
+  /** Whether the empty choice stands for the tool's own level. */
+  readonly ownLevel?: true;
   readonly efforts: readonly string[];
   /** The effort a run uses, or null when nothing names one and Codex uses its own. */
   readonly selected: string | null;
@@ -29,6 +30,28 @@ interface SavedTraits {
   readonly effort?: string | undefined;
   readonly serviceTier?: string | undefined;
 }
+
+/**
+ * The Reasoning row of a tool that keeps a level of its own, which comes first and sends none: null
+ * when the model takes no level, and undefined when nothing was read of its levels.
+ */
+export function toolEffortRow(
+  efforts: readonly string[] | undefined,
+  level: string | null | undefined,
+): EffortRow | null | undefined {
+  // A saved level the model lost keeps its row, so the person can change it.
+  if (!level && !efforts?.length) return efforts === undefined ? undefined : null;
+  return {
+    ownLevel: true,
+    efforts: ["", ...(efforts ?? [])],
+    selected: level ?? "",
+    modelDefault: null,
+  };
+}
+
+/** Whether a model with these levels can run at `level`, where none is the tool's own. */
+export const offersLevel = (efforts: readonly string[] | undefined, level: string | undefined) =>
+  !level || !!efforts?.includes(level);
 
 /**
  * The Reasoning and Speed rows of the model Codex runs, each showing what a run uses, by the same

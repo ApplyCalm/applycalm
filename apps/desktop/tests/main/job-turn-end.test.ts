@@ -265,6 +265,19 @@ void test("Pi explains a refused level in the job instead of sending the person 
   });
 });
 
+void test("a tool and OpenCode explain a refused level in the job", async () => {
+  const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
+  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
+  for (const [failure, reason] of [
+    [new CliFailure({ provider: "grok", step: "effort" }), "cliEffort"],
+    [new AcpFailure({ step: "effort" }), "openCodeEffort"],
+  ] as const)
+    assert.deepEqual(turnEnd(await ended(Effect.fail(failure))), {
+      state: "failed",
+      note: { kind: "ended", reason },
+    });
+});
+
 // The app's quit stops the turn, whichever way its harness goes down (ROADMAP, Phase 2).
 void test("a turn the app quit on is marked as cut off, with whose tab it was", async () => {
   const exits = [

@@ -70,8 +70,9 @@ import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices {
-  readonly directModels: { readonly ids?: ReadonlySet<string> };
+  readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly cliListed: (model: string) => boolean;
+  readonly cliLevels: (model: string) => readonly string[] | undefined;
   readonly piLevels: () => ReadonlyMap<string, readonly string[]> | undefined;
   /** Actions without a reply on the page report failures through the main window's notice. */
   readonly actionFailed: (error: unknown) => void;

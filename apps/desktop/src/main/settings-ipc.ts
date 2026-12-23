@@ -61,7 +61,7 @@ export interface SettingsInfoServices {
   readonly runsDir: string;
   readonly deletionFailed: () => void;
   readonly codexEnv: Readonly<Record<string, string>>;
-  readonly directModels: { ids?: ReadonlySet<string> };
+  readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly piCatalog: PiCatalog;
   readonly cliCatalog: CliCatalogs;
   readonly piKeys: Readonly<Record<string, string>>;
