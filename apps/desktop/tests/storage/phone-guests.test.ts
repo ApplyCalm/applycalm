@@ -134,6 +134,28 @@ void test("a phone's second connection gets in once the person allowed the phone
     }
   }));
 
+void test("a phone's older connection does not push out the newer one the person allowed", () =>
+  withPhones(async (desk) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      // The phone loses its network before it asks, and calls again.
+      const invite = await newInvite(desk);
+      const silent = await calls(invite);
+      const phone = await calls(invite, silent.own);
+      await phone.ask("Rana’s phone");
+      assert.equal((await phone.next()).type, "pair");
+      await desk.access.answer((await asking(desk)).ask, true);
+      await isAllowed(phone);
+      mock.timers.tick(STRANGER_MS);
+      assert.deepEqual(await silent.next(), { type: "closed" });
+      await phone.send({ type: "call", id: 5, name: "getJob", input: "1" });
+      assert.deepEqual(await phone.next(), { type: "answer", id: 5, done: false });
+      assert.equal((await desk.access.view()).phones[0]?.here, true);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+
 void test("a second connection that gives a code gets in too, and is not asked about again", () =>
   withPhones(async (desk) => {
     const { phone, invite, ask } = await asks(desk);

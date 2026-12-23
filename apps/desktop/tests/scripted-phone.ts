@@ -1,5 +1,6 @@
 // A phone for the tests: the phone's end of the encrypted connection over a real WebSocket, with
 // what it hears kept in order.
+import { once } from "node:events";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
@@ -23,6 +24,15 @@ export interface ScriptedPhone {
   readonly leave: () => void;
 }
 
+/** What `wait` gives, or a failure when it takes too long, so a broken test ends. */
+export async function inTime<T>(wait: Promise<T>): Promise<T> {
+  // Its clock is the system's own, which a test that mocks setTimeout does not hold.
+  const late = once(AbortSignal.timeout(20_000), "abort").then(() => {
+    throw new Error("Nothing came within 20 seconds");
+  });
+  return Promise.race([wait, late]);
+}
+
 /** Keeps what comes until somebody asks for it. */
 export function inOrder<T>() {
   const kept: T[] = [];
@@ -37,7 +47,7 @@ export function inOrder<T>() {
       for (;;) {
         const first = kept.shift();
         if (first !== undefined) return first;
-        await more.promise;
+        await inTime(more.promise);
       }
     },
   };
