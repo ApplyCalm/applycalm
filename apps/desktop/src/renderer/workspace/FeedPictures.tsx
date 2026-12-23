@@ -1,43 +1,20 @@
 import { ImageOff } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Icon } from "@applycalm/ui";
-import { type Given, type Shows, shownFor, showsOf } from "./feed-picture.ts";
+import { FOCUS, Icon } from "@applycalm/ui";
+import type { SentPicture } from "./attachment-preview.ts";
 import { useRunActions } from "./run-actions.ts";
+import { useFeedPicture } from "./use-feed-picture.ts";
 
-interface Picture {
-  readonly id: number;
-  readonly name: string;
+interface TileProps {
+  readonly picture: SentPicture;
+  readonly alone: boolean;
+  /** Opens the preview of the message's pictures on this one. */
+  readonly onOpen: () => void;
 }
 
-/** What the tile of picture `id` draws once the main process answered for it. */
-function useShown(id: number): Shows | undefined {
-  const ask = useRunActions()?.picture;
-  const [given, setGiven] = useState<Given>();
-  useEffect(() => {
-    if (ask === undefined) return undefined;
-    let shown = true;
-    const read = async () => {
-      try {
-        const address = await ask(id);
-        if (shown) setGiven({ id, shows: showsOf(address) });
-      } catch (error) {
-        // The tile says the picture was not read, and the failure still rises (rule 14).
-        if (shown) setGiven({ id, shows: "unread" });
-        throw error;
-      }
-    };
-    void read();
-    return () => {
-      shown = false;
-    };
-  }, [ask, id]);
-  return shownFor(given, id);
-}
-
-function Tile({ picture, alone }: { readonly picture: Picture; readonly alone: boolean }) {
+function Tile({ picture, alone, onOpen }: TileProps) {
   const { t } = useTranslation();
-  const shows = useShown(picture.id);
+  const shows = useFeedPicture(picture.id);
   if (shows === undefined) return null;
   if (shows === "gone" || shows === "unread")
     return (
@@ -51,7 +28,19 @@ function Tile({ picture, alone }: { readonly picture: Picture; readonly alone: b
     );
   // A picture alone keeps its own shape, since a crop hides most of a wide screenshot.
   const fit = alone ? "h-full w-auto max-w-full object-contain" : "size-full object-cover";
-  return <img src={shows.address} alt={picture.name} decoding="async" className={`block ${fit}`} />;
+  return (
+    <button
+      type="button"
+      aria-label={t("composer.previewPicture", { name: picture.name })}
+      onClick={(event) => {
+        if (event.detail <= 1) onOpen();
+      }}
+      // The tiles are cut at their card's corners, so the focus line lies inside.
+      className={`block h-full focus-visible:-outline-offset-2! ${alone ? "max-w-full rounded-card" : "w-full"} ${FOCUS}`}
+    >
+      <img src={shows.address} alt={picture.name} decoding="async" className={`block ${fit}`} />
+    </button>
+  );
 }
 
 // T3 Code's collage: two pictures side by side, three with the first one tall, and more in rows of
@@ -72,8 +61,9 @@ function spanOf(count: number, index: number): string {
  * The pictures of a message, over its words as T3 Code's `TimelineUserMessageRow` draws them. Each
  * part has its height before its picture comes, so the feed under it does not move.
  */
-export function FeedPictures({ pictures }: { readonly pictures: readonly Picture[] }) {
+export function FeedPictures({ pictures }: { readonly pictures: readonly SentPicture[] }) {
   const { t } = useTranslation();
+  const openPictures = useRunActions()?.openPictures;
   const [first] = pictures;
   if (first === undefined) return null;
   if (pictures.length === 1)
@@ -82,7 +72,7 @@ export function FeedPictures({ pictures }: { readonly pictures: readonly Picture
         data-part="pictures"
         className="flex h-48 max-w-full min-w-24 justify-end overflow-hidden rounded-card border border-line bg-surface"
       >
-        <Tile picture={first} alone />
+        <Tile picture={first} alone onOpen={() => openPictures?.(pictures, 0)} />
       </div>
     );
   return (
@@ -96,7 +86,7 @@ export function FeedPictures({ pictures }: { readonly pictures: readonly Picture
           key={picture.id}
           className={`overflow-hidden bg-surface ${spanOf(pictures.length, index)}`}
         >
-          <Tile picture={picture} alone={false} />
+          <Tile picture={picture} alone={false} onOpen={() => openPictures?.(pictures, index)} />
         </li>
       ))}
     </ul>

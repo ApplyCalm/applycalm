@@ -37,24 +37,26 @@ function Body({ name, read }: { readonly name: string; readonly read: () => Prom
 
 interface CvPdfDialogProps {
   readonly open: boolean;
-  readonly onClose: () => void;
+  readonly onClose: (event: Event) => void;
   /** The file's name, which is the dialog's title. */
   readonly name: string;
+  /** What the PDF is, when it is not the CV an application saved. */
+  readonly about?: string;
   /** Reads the PDF's bytes. A caller keeps it the same function. */
   readonly read: () => Promise<Uint8Array>;
   readonly focusAfter?: RefObject<HTMLElement | null>;
 }
 
 /** The CV an application saved, as its PDF, in a dialog over the record, as T3 Code previews a file. */
-export function CvPdfDialog({ open, onClose, name, read, focusAfter }: CvPdfDialogProps) {
+export function CvPdfDialog({ open, onClose, name, about, read, focusAfter }: CvPdfDialogProps) {
   const { t } = useTranslation();
   return (
     <Dialog
       open={open}
       onClose={onClose}
       title={name}
-      description={t("pdf.about")}
-      footer={<Button onClick={onClose}>{t("pdf.close")}</Button>}
+      description={about ?? t("pdf.about")}
+      footer={<Button onClick={(event) => onClose(event.nativeEvent)}>{t("pdf.close")}</Button>}
       {...(focusAfter === undefined ? {} : { focusAfter })}
     >
       <Body name={name} read={read} />

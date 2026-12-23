@@ -153,7 +153,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 149. Done.
 150. Done.
 151. Ask the owner what taking a site's yes back in Settings does to an application past its fit. Today no turn stops and none asks for the site again, so the fill ends at `site_not_confirmed` and no picture is kept or sent.
-152. Drafts done. Sent pictures wait for Phase 2.
+152. Done.
 153. Ask the owner whether a picture may go with no words, as in T3 Code.
 154. Ask the owner whether the design review may let pictures stand inside the box, as T3 Code's do.
 155. Done.

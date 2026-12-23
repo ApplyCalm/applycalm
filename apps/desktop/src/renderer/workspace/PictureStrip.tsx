@@ -1,7 +1,7 @@
 import { ImageIcon, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CutText, Dialog, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import type { Preparing } from "./box-draft.ts";
@@ -190,45 +190,5 @@ function Tiles({ pictures, onRemove, onPreview }: StripProps) {
         </Button>
       ) : null}
     </div>
-  );
-}
-
-function LargePicture({ picture }: { readonly picture: DraftPicture }) {
-  const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
-  if (failed) return <p role="alert">{t("feed.pictureUnread")}</p>;
-  return (
-    <img
-      src={picture.address}
-      alt={picture.name}
-      className="min-h-0 w-full object-contain"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
-export function PicturePreview({
-  picture,
-  onClose,
-}: {
-  readonly picture: DraftPicture | undefined;
-  readonly onClose: (event: Event) => void;
-}) {
-  const { t } = useTranslation();
-  const fileName = picture ? <CutText text={picture.name} className="block" /> : null;
-  return (
-    <Dialog
-      open={picture !== undefined}
-      onClose={onClose}
-      title={t("composer.previewTitle")}
-      description={fileName}
-      footer={
-        <Button onClick={(event) => onClose(event.nativeEvent)}>
-          {t("composer.closePreview")}
-        </Button>
-      }
-    >
-      {picture ? <LargePicture key={picture.key} picture={picture} /> : null}
-    </Dialog>
   );
 }

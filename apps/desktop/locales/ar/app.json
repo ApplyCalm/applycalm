@@ -1090,6 +1090,10 @@
     "previewPicture": "معاينة {{name}}",
     "previewTitle": "معاينة الصورة",
     "closePreview": "إغلاق",
+    "previousPicture": "الصورة السابقة",
+    "nextPicture": "الصورة التالية",
+    "pictureAt": "{{at}} من {{of}}",
+    "pdfAbout": "ملف PDF الذي أرفقته بهذه الرسالة.",
     "morePictures": "عرض بقية الصور ({{remaining}})",
     "extraPictures": "+{{remaining}}",
     "refused": {

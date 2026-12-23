@@ -25,7 +25,7 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import type { AttachmentBlock, DraftPicture } from "./picture-draft.ts";
+import type { AttachmentBlock, DraftAttachment } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -52,7 +52,7 @@ interface ComposerProps {
   readonly run?: string | undefined;
   readonly attach?: "on" | AttachmentBlock;
   readonly picker?: FolderPicker;
-  readonly onPreview?: (picture: DraftPicture) => void;
+  readonly onPreview?: (file: DraftAttachment) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
@@ -128,7 +128,12 @@ function usePictures(
     pictures: preparing ? [...ready, preparing] : ready,
     documents: draft.pictures
       .filter((file) => !("address" in file))
-      .map(({ key, name, bytes }) => ({ id: key, name, size: bytes.length })),
+      .map((file) => ({
+        id: file.key,
+        name: file.name,
+        size: file.bytes.length,
+        ...(file.kind === "pdf" && onPreview ? { onOpen: () => onPreview(file) } : {}),
+      })),
     takes,
     remove: (key: string) => {
       draft.remove(key);
