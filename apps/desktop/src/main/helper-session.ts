@@ -15,6 +15,7 @@ import { startHelperSessionTools } from "@applycalm/harness-bridge/tools/helpers
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
+import { destinationOf } from "./helper-targets.ts";
 import type { RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -38,9 +39,11 @@ export interface HelperSessions {
   readonly runs: string;
   /** The provider's own locked-down harness, whatever setup the turn that asks runs with. */
   readonly harness: (agent: RunAgent, confirmed: ConfirmedProvider | undefined) => Harness<unknown>;
-  /** Reads the provider the person confirmed for a Codex account. Any other agent has none. */
   readonly providers: {
+    /** Reads the provider the person confirmed for a Codex account. Any other agent has none. */
     readonly read: (agent: RunAgent) => Promise<ConfirmedProvider | undefined>;
+    /** Reads who gets what `agent` is told now. It fails when a Codex does not say. */
+    readonly recipient: (agent: RunAgent, stopped: AbortSignal) => Promise<string>;
   };
   /** Tells that a helper ended, or that the person's answer moved it. */
   readonly onChanged?: () => void;
@@ -71,7 +74,12 @@ export interface HelperSession {
   readonly brief: HandoverBrief;
   readonly task: string;
   readonly agent: RunAgent;
+  /** Whom the person's yes names, unless the helper tells the one its asker does. */
+  readonly to: string | undefined;
 }
+
+/** The provider would send what the helper is told to another than the person agreed to. */
+class RecipientChanged extends Error {}
 
 interface HelperOutcome {
   readonly timedOut: boolean;
@@ -104,6 +112,7 @@ function whyFailed(outcome: HelperOutcome | undefined, error: unknown): HelperFa
   if (outcome?.timedOut === true) return "outOfTime";
   const exit = outcome?.exit;
   const failed = exit !== undefined && Exit.isFailure(exit) ? Cause.squash(exit.cause) : error;
+  if (failed instanceof RecipientChanged) return "providerChanged";
   return unready(failed) ? "notReady" : "noAnswer";
 }
 
@@ -131,13 +140,28 @@ async function keepEnd(
   }
 }
 
+/**
+ * The provider a Codex may send the helper's text to besides OpenAI, read as the text is about to
+ * go. The lockdown refuses any other.
+ */
+async function mayReach(
+  { options: { providers }, agent, to }: HelperSession,
+  stopped: AbortSignal,
+): Promise<ConfirmedProvider | undefined> {
+  if (to === undefined) return providers.read(agent);
+  if ((await providers.recipient(agent, stopped)) !== to) throw new RecipientChanged();
+  const confirmed = await providers.read(agent);
+  return destinationOf(agent, confirmed) === to ? confirmed : undefined;
+}
+
 /** Runs the helper's one turn, which its deadline or a stop interrupts. */
 async function helperTurn(
-  { options, brief, task, agent }: HelperSession,
+  helper: HelperSession,
   stopped: AbortSignal,
   at: { readonly cwd: string; readonly tools: ToolServer },
 ): Promise<HelperOutcome | undefined> {
-  const provider = await options.providers.read(agent);
+  const { options, brief, task, agent } = helper;
+  const provider = await mayReach(helper, stopped);
   // No text goes to the AI provider once the helper or its turn was stopped.
   if (stopped.aborted) return undefined;
   const said: string[] = [];

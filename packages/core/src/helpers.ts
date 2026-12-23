@@ -17,9 +17,11 @@ import {
   type HelperEvents,
   type HelperFailure,
   type HelperStop,
+  isAsk,
   isFailure,
   isNo,
   isTask,
+  isYes,
   type NewHelperRun,
   stopOf,
 } from "./helper-events.ts";
@@ -29,11 +31,10 @@ import { confirmedHosts, rewrite, RunEnded, RunNotFound, runsOf, RunState } from
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/**
- * How many helpers one run may ask, and how many the person's own may work at once on an
- * application, preventing unbounded delegation fan-out.
- */
+/** How many helpers one run may ask, preventing unbounded delegation fan-out. */
 export const MAX_HELPERS_PER_RUN = 5;
+/** How many helpers of one application work or wait at once, its agent's and the person's. */
+export const MAX_HELPERS_AT_WORK = 5;
 
 const MAX_RECENT_MESSAGES = 20;
 const MAX_MESSAGE_CHARS = 500;
@@ -46,6 +47,11 @@ export class NestedHelperRefused extends Data.TaggedError("NestedHelperRefused")
 /** The parent run already spawned the maximum number of helper runs. */
 export class HelperLimitReached extends Data.TaggedError("HelperLimitReached")<{
   readonly parentRunId: number;
+  readonly limit: number;
+}> {}
+
+/** `MAX_HELPERS_AT_WORK` helpers of the application work already. */
+export class HelpersBusy extends Data.TaggedError("HelpersBusy")<{
   readonly limit: number;
 }> {}
 
@@ -200,28 +206,27 @@ const ParentRow = Schema.Struct({
   parentRunId: Schema.NullOr(Schema.Int),
 });
 
-/** The helpers that count towards the limit of the one who asks for another. */
-const countedFor = (by: NewHelperRun["by"], parent: typeof ParentRow.Type) =>
+/** Fails when `parent` asked for as many helpers as it may, or its application has no place left. */
+const checkLimits = (by: NewHelperRun["by"], parent: typeof ParentRow.Type) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const asker = sql`json_extract(events_json, '$[0].by')`;
-    const [counted] =
-      by === "person"
-        ? yield* sql<{ count: number }>`
-            SELECT COUNT(*) AS count FROM agent_runs
-            WHERE application_id = ${parent.applicationId} AND parent_run_id IS NOT NULL
-              AND state = 'working' AND ${asker} = 'person'
-          `
-        : yield* sql<{ count: number }>`
-            SELECT COUNT(*) AS count FROM agent_runs
-            WHERE parent_run_id = ${parent.id} AND ${asker} IS NOT 'person'
-          `;
-    return counted?.count ?? 0;
+    const [counted] = yield* sql<{ asked: number; working: number }>`
+      SELECT
+        COUNT(*) FILTER (WHERE parent_run_id = ${parent.id}
+          AND json_extract(events_json, '$[0].by') IS NOT 'person') AS asked,
+        COUNT(*) FILTER (WHERE state = 'working') AS working
+      FROM agent_runs
+      WHERE application_id = ${parent.applicationId} AND parent_run_id IS NOT NULL
+    `;
+    const { asked = 0, working = 0 } = counted ?? {};
+    if (by !== "person" && asked >= MAX_HELPERS_PER_RUN)
+      yield* new HelperLimitReached({ parentRunId: parent.id, limit: MAX_HELPERS_PER_RUN });
+    if (working >= MAX_HELPERS_AT_WORK) yield* new HelpersBusy({ limit: MAX_HELPERS_AT_WORK });
   });
 
 /**
  * Starts a child helper run under `parentRunId`. Refuses nested delegation from a helper run,
- * exceeding `MAX_HELPERS_PER_RUN` and, unless the person asks, a parent that ended.
+ * more helpers than `checkLimits` allows and, unless the person asks, a parent that ended.
  */
 export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
   Effect.gen(function* () {
@@ -242,9 +247,7 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
       if (parent.state !== "working" && input.by !== "person")
         return yield* new RunEnded({ id: parentRunId });
       if (parent.parentRunId !== null) return yield* new NestedHelperRefused({ parentRunId });
-      if ((yield* countedFor(input.by, parent)) >= MAX_HELPERS_PER_RUN) {
-        return yield* new HelperLimitReached({ parentRunId, limit: MAX_HELPERS_PER_RUN });
-      }
+      yield* checkLimits(input.by, parent);
       const insert = SqlSchema.findOne({
         Request: Schema.Void,
         Result: Schema.Struct({ id: Schema.Int }),
@@ -330,8 +333,11 @@ const HelperRow = Schema.Struct({
   events: SavedEventsJson,
 });
 
-/** Reads one helper run's status and result, strictly scoped to `parentRunId`. */
-export const helperRunStatus = (parentRunId: number, helperRunId: number) =>
+/**
+ * Reads one helper run's status and result, strictly scoped to `parentRunId` and to who asked it:
+ * the run's agent, unless `by` names the person, whose helper answers them alone.
+ */
+export const helperRunStatus = (parentRunId: number, helperRunId: number, by?: "person") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -341,6 +347,7 @@ export const helperRunStatus = (parentRunId: number, helperRunId: number) =>
         SELECT id, state, harness_id AS harness, model_label AS modelLabel, events_json AS events
         FROM agent_runs
         WHERE id = ${helperRunId} AND parent_run_id = ${parentRunId}
+          AND json_extract(events_json, '$[0].by') IS ${by ?? null}
       `,
     });
     const found = yield* find();
@@ -428,6 +435,7 @@ const HelperOfRow = Schema.Struct({
 /**
  * The helpers of `application`, the first first, each with the run that asked it, or the last one
  * when the person asked. A null task, agent or `why` is of a helper from before that was kept.
+ * `workedFrom` leaves out the wait for the person's yes, and is null for one that never got it.
  */
 export const helpersOf = (application: number) =>
   Effect.gen(function* () {
@@ -448,6 +456,7 @@ export const helpersOf = (application: number) =>
       agent: agentOf(knownOf(events)),
       state: helperState(state, events),
       why: events.find(isFailure)?.why ?? null,
+      workedFrom: events.some(isAsk) ? (events.find(isYes)?.at ?? null) : helper.startedAt,
       result: answerOf(knownOf(events)),
     }));
   });

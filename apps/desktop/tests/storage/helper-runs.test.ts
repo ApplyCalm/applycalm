@@ -103,6 +103,12 @@ void test("an ask names whom it tells, and one before any run or past the limit 
     assert.equal(await at.ask("One more?"), "limit");
     assert.equal((await at.helpers()).length, 5);
   });
+  // Two at once for the last place get one place and one plain answer.
+  await asking({ waits: true }, async (at) => {
+    for (let count = 0; count < 4; count += 1) await at.ask("Why?");
+    const both = await Promise.all([at.ask("One more?"), at.ask("And one more?")]);
+    assert.deepEqual(both.toSorted(), ["asked", "limit"]);
+  });
   await asking(
     {},
     async (at) => {
@@ -113,7 +119,7 @@ void test("an ask names whom it tells, and one before any run or past the limit 
   );
 });
 
-void test("a turn's end leaves the person's helper at work, and their Stop ends that one alone", () =>
+void test("the person's Stop ends the turn and every helper of theirs, and one on a helper ends it alone", () =>
   asking({ waits: true }, async (at) => {
     const turn = at.jobs.turnThenFit({
       application: at.application,
@@ -124,13 +130,16 @@ void test("a turn's end leaves the person's helper at work, and their Stop ends 
     await at.once(() => at.jobs.working(at.application));
     await at.ask("Is it enough?");
     await at.ask("Why?");
-    await at.jobs.stop(at.application);
-    await turn;
-    assert.deepEqual(await at.helpers(), ["working", "working"]);
     const [first] = await at.workspace(helpersOf(at.application));
     assert.ok(first);
     await at.jobs.stopHelper(at.application, first.id);
     assert.deepEqual(await at.helpers(), ["byPerson", "working"]);
+    assert.ok(at.jobs.working(at.application));
+    await at.jobs.stop(at.application);
+    await turn;
+    assert.deepEqual(await at.helpers(), ["byPerson", "turnEnded"]);
+    // The next ask starts as usual.
+    assert.equal(await at.ask("And now?"), "asked");
   }));
 
 void test("a quit keeps the person's helper as cut off by it, and a delete waits for its end", async () => {

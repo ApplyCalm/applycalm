@@ -43,6 +43,18 @@ const takesKey = Schema.is(
   Schema.Struct({ type: Schema.Literal("apiKey"), apiKey: Schema.Literal(key) }),
 );
 
+/** The setting `name`, when the test keeps its value in `file` of the home. */
+const setting = (name: string, file: string) =>
+  home !== undefined && existsSync(join(home, file))
+    ? { [name]: readFileSync(join(home, file), "utf8") }
+    : {};
+
+// Codex's sign-in store and the address of its runs, as its config names them.
+const config = () => ({
+  ...setting("cli_auth_credentials_store", "auth-store"),
+  ...setting("openai_base_url", "runs-address"),
+});
+
 function logout() {
   if (home === undefined || marker === undefined || existsSync(join(home, "refuse-logout")))
     return undefined;
@@ -102,10 +114,7 @@ function answer(method: string, params: unknown) {
         requiresOpenaiAuth: !home || !existsSync(join(home, "custom-provider")),
       };
     case "config/read":
-      // Codex's sign-in store, as `cli_auth_credentials_store` in its config names it.
-      return home !== undefined && existsSync(join(home, "auth-store"))
-        ? { config: { cli_auth_credentials_store: readFileSync(join(home, "auth-store"), "utf8") } }
-        : { config: {} };
+      return { config: config() };
     case "model/list":
       if (home !== undefined && existsSync(join(home, "no-models"))) return undefined;
       return { data: plain ? [{ model, displayName: "Plain", isDefault: true }] : [] };

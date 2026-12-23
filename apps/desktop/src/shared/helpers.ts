@@ -18,6 +18,8 @@ export const HelperSchema = Schema.Struct({
   /** The run that asked it. */
   run: Schema.Int,
   startedAt: Schema.String,
+  /** When it began to work, or null for one that never got the person's yes. */
+  workedFrom: Schema.NullOr(Schema.String),
   /** The app's next start, for a helper a crash cut off. */
   endedAt: Schema.NullOr(Schema.String),
   /** What it was asked to do, or null for a helper from before the app kept that. */
@@ -39,7 +41,7 @@ export const HelperSchema = Schema.Struct({
     "unknown",
   ]),
   /** Why a failed one failed, or null where that was not kept. */
-  why: Schema.NullOr(Schema.Literals(["outOfTime", "noAnswer", "notReady"])),
+  why: Schema.NullOr(Schema.Literals(["outOfTime", "noAnswer", "notReady", "providerChanged"])),
   result: Schema.NullOr(Schema.String),
 });
 export type Helper = typeof HelperSchema.Type;

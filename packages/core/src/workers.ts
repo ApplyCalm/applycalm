@@ -28,6 +28,8 @@ const NEVER_RAN: ReadonlySet<string> = new Set<RunEndReason>([
   "excludedCv",
   "tinyfishKey",
   "piEffort",
+  "openCodeEffort",
+  "cliEffort",
   "piLink",
   "cliMissing",
   "cliSignedOut",
@@ -46,12 +48,15 @@ const OF_THE_APP: ReadonlySet<string> = new Set<RunEvent["kind"]>([
  * Whether a run whose feed holds `events` ended before its AI could run. What the person does later
  * is kept on the last run too, so only what stands before that end tells.
  */
-const neverRan = (events: readonly RunEvent[]): boolean => {
+export const neverRan = (events: readonly RunEvent[]): boolean => {
   const end = events.findIndex(
     (event) => event.kind === "provider" || (event.kind === "ended" && NEVER_RAN.has(event.reason)),
   );
   return end !== -1 && events.slice(0, end).every(({ kind }) => OF_THE_APP.has(kind));
 };
+
+/** Whether the helper's AI could start. For one the person asked, no run says so. */
+const couldStart = ({ why }: Helper) => why !== "notReady" && why !== "providerChanged";
 
 /**
  * Each agent that worked on `application`, once and the first first, with the helpers it asked,
@@ -60,7 +65,9 @@ const neverRan = (events: readonly RunEvent[]): boolean => {
  */
 export const workedOn = (application: number) =>
   Effect.gen(function* () {
-    const helpers = yield* helpersOf(application);
+    const helpers = (yield* helpersOf(application)).filter(
+      (helper) => helper.asker === "agent" || couldStart(helper),
+    );
     if (helpers.length === 0) return [];
     const agents = new Map<string, Worker>();
     const add = (agent: AgentUsed, asked: readonly Helper[]) => {

@@ -12,6 +12,8 @@ import { storedJob } from "./stored-job.ts";
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
 
 class StalePick extends Error {}
+/** The list a pick was made from no longer holds the model or the account. */
+class GonePick extends Error {}
 
 /** What a pick reads and keeps. */
 export type PickServices = Pick<
@@ -49,7 +51,7 @@ function piSelection(services: PickServices, pick: Picked, stored: AgentChoice |
     };
   }
   if (!levels || (!settings.piInPicker && !settings.piModel && !current.piModel))
-    throw new Error("Unknown Pi model.");
+    throw new GonePick("Unknown Pi model.");
   return { ...OWN_CODEX, piModel: model };
 }
 
@@ -103,10 +105,16 @@ export async function askHelper(
   const { picked } = await services.workspace(storedJob(id));
   let choice: AgentChoice | undefined;
   // The rules of a pick for the application's own agent, which this one leaves as it is.
-  const taken = await takesPick(services, part, async (change, base) => {
-    choice = { ...base(picked), ...change };
-  });
-  if (!taken || choice === undefined) return "changed";
+  try {
+    await savePick(services, part, async (change, base) => {
+      choice = { ...base(picked), ...change };
+    });
+  } catch (error) {
+    // The box keeps its model while Settings changes the lists that offered it.
+    if (error instanceof GonePick || error instanceof StalePick) return "changed";
+    throw error;
+  }
+  if (choice === undefined) return "changed";
   const agent = services.agentOf(choice);
   if (recipientOf(agent) !== to) return "changed";
   return services.runs.askHelper(id, text, agent);
@@ -136,7 +144,7 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
       const { cliModel, cliEffort } = services.settings();
       const current = services.agentOf(stored).cliModel;
       if (![cliModel, current].includes(model) && !services.cliListed(model))
-        throw new Error("Unknown provider model.");
+        throw new GonePick("Unknown provider model.");
       const saved = model === cliModel ? cliEffort : undefined;
       const levels = services.cliLevels(model);
       const level = levelOf({ model, effort, current, saved, levels });
@@ -153,7 +161,7 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
       const current = services.agentOf(stored).openCode?.model;
       const { ids } = services.directModels;
       if (!(directInPicker || configured || current) || !ids?.has(model))
-        throw new Error("Unknown OpenCode direct model.");
+        throw new GonePick("Unknown OpenCode direct model.");
       const levels = ids.get(model);
       const saved = model === configured?.model ? configured.effort : undefined;
       const level = levelOf({ model, effort, current, saved, levels });
@@ -165,7 +173,7 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
   // An account Settings no longer lists resolves to the person's own Codex.
   if (account !== undefined && account !== null)
     if (services.agentOf({ ...OWN_CODEX, account }).account !== account)
-      throw new Error(`Codex account ${account} is not in the settings.`);
+      throw new GonePick(`Codex account ${account} is not in the settings.`);
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);
     if (harnessOf(agent) !== "codex") {

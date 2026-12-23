@@ -1042,7 +1042,9 @@
       "unknown": "How it ended was not kept",
       "outOfTime": "It ran out of time",
       "notReady": "Its AI wasn’t ready. Check it in Settings under Providers.",
+      "providerChanged": "Its AI would have sent your details somewhere else than you agreed to, so nothing was sent.",
       "noAnswer": "It ended without an answer",
+      "notStarted": "Stopped before it started",
       "stop": "Stop this helper"
     },
     "did": {

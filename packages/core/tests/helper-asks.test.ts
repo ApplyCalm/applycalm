@@ -16,7 +16,7 @@ import {
 import { startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 
 const store = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   Effect.runPromise(effect.pipe(Effect.provide(storageLayer(folder))));
@@ -93,4 +93,35 @@ void test("a helper that asks ends with its turn or by a Stop, and what the pers
     const own = { harness: "grok", task: TASK, by: "person" as const, agreed: "grok" };
     await store(folder, startHelperRun(parent, own));
     assert.deepEqual(await store(folder, agreedTo(application)), ["grok"]);
+  }));
+
+/** Moves the start of helper `id`, and all it was saved with then, to `at`. */
+const startedAt = (id: number, at: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE agent_runs SET started_at = ${at} WHERE id = ${id}`;
+  });
+
+void test("a helper's work counts from the person's yes, and one that never got it did no work", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const parent = await store(folder, startRun(application, "codex"));
+    const long = "2026-12-20T09:00:00.000Z";
+    const start = async (to?: string) => {
+      const { id } = await store(
+        folder,
+        startHelperRun(parent, { harness: "x", task: TASK, asks: to }),
+      );
+      await store(folder, startedAt(id, long));
+      return id;
+    };
+    await start();
+    const agreed = await start("claude");
+    await store(folder, agreeTo(application, agreed));
+    await start("grok");
+    await store(folder, declineHelper(application, await start("pi:openai")));
+    const [free, yes, waits, no] = await store(folder, helpersOf(application));
+    assert.equal(free?.workedFrom, long);
+    assert.ok(yes?.workedFrom && yes.workedFrom > long);
+    assert.deepEqual([waits?.workedFrom, no?.workedFrom], [null, null]);
   }));

@@ -19,6 +19,7 @@ export function answerOf(t: TFunction, { result, why }: HelperRow): string | und
     outOfTime: t("feed.helper.outOfTime"),
     noAnswer: t("feed.helper.noAnswer"),
     notReady: t("feed.helper.notReady"),
+    providerChanged: t("feed.helper.providerChanged"),
   };
   return words[why];
 }
@@ -29,7 +30,8 @@ export function standingOf(t: TFunction, { state, seconds }: HelperRow, locale: 
   if (state === "unknown") return t("feed.helper.unknown");
   if (state === "asking") return t("feed.helper.asking");
   if (state === "declined") return t("feed.helper.declined");
-  if (seconds === null) return t("feed.helper.workingNow");
+  if (seconds === null)
+    return state === "working" ? t("feed.helper.workingNow") : t("feed.helper.notStarted");
   // The line can wrap, and must not part a number from its unit.
   const time = { duration: duration(seconds, locale).replaceAll(/\s/gu, NO_BREAK) };
   if (state === "working") return t("feed.helper.working", time);

@@ -439,6 +439,7 @@ The numbers from 443 to 459 are left for other branches.
 465. Judge a posting's redirect to a sign-in page. A system whose playbook has broad `url_patterns`, such as SuccessFactors, is followed to a sign-in page on its own site, and a 404 there closes the posting (`apps/desktop/src/main/posting-request.ts`).
 466. A frame on another port of a host the person confirmed, or was asked about, gets no card, as `askFrame` in `frame-ask.ts` tells sites apart by host alone while the guard also reads the port. The part stays with the person (council on `framed-form`).
 467. Find why `takes.e2e.ts` can fail on a busy Mac. Once in four runs on 2026-12-23, a list the agent was choosing in still changed just after its turn ended (`apps/desktop/tests/e2e/tab-takes.ts`, the case "end"). The three runs after it passed.
+468. Hold a Codex helper to the place the person agreed to as Codex itself starts. `mayReach` in `apps/desktop/src/main/helper-session.ts` reads the place just before, so settings that change from another place back to OpenAI in the moment between are not seen. The lockdown would need to be told the one place it may use, which is a task of its own (council on `helper-models`).
 
 ## Job searches
 

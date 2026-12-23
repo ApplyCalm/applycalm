@@ -2,6 +2,7 @@
 // the person's agent menu alone, so a helper never reaches a provider they did not add.
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { type CliProvider, isCliProvider } from "@applycalm/harness-bridge/cli/provider";
+import type { Provider } from "@applycalm/harness-bridge/codex/provider";
 import type { DelegateInput } from "@applycalm/harness-bridge/tools/helpers";
 import { recipientUsed } from "../shared/helper-recipient.ts";
 import { hiddenOf } from "../shared/menu-models.ts";
@@ -32,6 +33,16 @@ export type AskedTarget = Pick<DelegateInput, "harness" | "model" | "effort">;
 
 /** Who gets what a helper on `agent` is told. */
 export const recipientOf = (agent: RunAgent) => recipientUsed(shownAgent(agent));
+
+/**
+ * Who gets it from a Codex that sends its runs to `provider`, OpenAI when that names no other. One
+ * account's settings can name another place at any time, so a yes to a Codex names the place too.
+ */
+export function destinationOf(agent: RunAgent, provider: Provider | undefined): string {
+  const { name = null, address = null, backend, hash } = provider ?? {};
+  const elsewhere = name !== null || address !== null || backend !== undefined;
+  return `${recipientOf(agent)}@${elsewhere ? (hash ?? "unknown") : "openai"}`;
+}
 
 /** The providers of the agent menu, as the message box of an application on `parent` offers them. */
 function menuOf({ settings, cliFound }: TargetSources, parent: RunAgent): HarnessId[] {

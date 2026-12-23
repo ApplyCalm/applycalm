@@ -32,6 +32,7 @@ import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
 import { fillsAgain } from "./live-fill.ts";
+import { helperWorks } from "./live-helpers.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { QueuedComposer } from "./QueuedComposer.tsx";
@@ -165,7 +166,7 @@ function UnopenedJob({ id, retry }: { readonly id: string; readonly retry: React
   );
 }
 
-// While a turn works, its line counts the seconds, as the approved run shows them.
+// While a turn or a helper works, its line counts the seconds, as the approved run shows them.
 function useNow(ticking: boolean, readAt: Date | undefined): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -291,7 +292,8 @@ function useLiveApplication(
   const stale = activity !== undefined;
   const detailed = settings.activity === "detailed";
   const { t } = useTranslation();
-  const now = useNow(!stale && view?.working === true, readAt);
+  const ticking = view !== undefined && (view.working || helperWorks(view));
+  const now = useNow(!stale && ticking, readAt);
   const language = useLanguage();
   const words = { newApplication: t("start.newApplication"), language, detailed };
   return view === undefined ? undefined : applicationOf(view, words, stale ? null : now);

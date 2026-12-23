@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { test } from "node:test";
-import { helperRunStatus, helpersOf } from "@applycalm/core/helpers";
-import { addRunEvent } from "@applycalm/core/runs";
+import { endHelperRun, helperRunStatus, helpersOf, startHelperRun } from "@applycalm/core/helpers";
+import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { CliFailure } from "@applycalm/harness-bridge/cli/provider";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
@@ -141,6 +141,52 @@ void test("a provider that already worked on the application needs no new yes", 
     assert.equal(started.status, "working");
   }));
 
+void test("a provider whose AI never started on the application still needs the yes", () =>
+  withHelperWorkspace("applycalm-helper-never-ran", async (at) => {
+    const { workspace, app } = at;
+    const used = { account: null, accountName: null, effort: null, serviceTier: null };
+    const earlier = await workspace(startRun(app, "claude"));
+    const agent = { kind: "agentUsed" as const, cli: "claude" as const, ...used };
+    await workspace(addRunEvent(earlier, { ...agent, model: "claude/haiku" }));
+    await workspace(endRun(earlier, "failed", { kind: "ended", reason: "cliSignedOut" }));
+    const { runner, ran } = asking(at);
+    const started = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
+    await runner.stop();
+    assert.ok(started.ok);
+    assert.equal(started.status, "waitingForPerson");
+    assert.equal(ran.length, 0);
+  }));
+
+void test("a helper asked for just as the person answers another takes the same answer", async () => {
+  for (const [allow, state] of [
+    [true, "working"],
+    [false, "declined"],
+  ] as const)
+    await withHelperWorkspace("applycalm-helper-race", async (at) => {
+      const { workspace, app } = at;
+      let read: (() => void) | undefined;
+      const { runner } = asking(at, {
+        workspace: async (effect) => {
+          const result = await workspace(effect);
+          read?.();
+          return result;
+        },
+      });
+      const first = await runner.delegate({ task: "Check the gaps.", harness: "claude" });
+      assert.ok(first.ok);
+      const answered = Promise.withResolvers<void>();
+      // The second helper has just read that nobody said yes, and is not kept yet.
+      read = () => {
+        read = undefined;
+        answered.resolve(runner.answer(first.taskId, allow));
+      };
+      await runner.delegate({ task: "Compare the roles.", harness: "claude" });
+      await answered.promise;
+      assert.deepEqual(await statesIn(workspace, app), [state, state]);
+      await runner.stop();
+    });
+});
+
 void test("a Stop and the turn's end each end a helper that waits for a yes, and a late yes starts nothing", () =>
   withHelperWorkspace("applycalm-helper-asked-stop", async (at) => {
     const { workspace, app } = at;
@@ -171,6 +217,18 @@ void test("asking how a helper stands waits a while for the person, and answers 
     } finally {
       await runner.stop();
     }
+  }));
+
+void test("the agent of a turn hears nothing of a helper the person asked under its run", () =>
+  withHelperWorkspace("applycalm-helper-private", async (at) => {
+    const asked = { harness: "grok", task: "Is it enough?", by: "person" as const };
+    const { id } = await at.workspace(startHelperRun(at.parentRun, asked));
+    await at.workspace(endHelperRun(id, "A private answer."));
+    const { runner } = asking(at);
+    assert.deepEqual(await runner.status(id), {
+      ok: false,
+      message: "No helper task with that id belongs to this run.",
+    });
   }));
 
 void test("a refused provider starts nothing, and the agent hears why", () =>
