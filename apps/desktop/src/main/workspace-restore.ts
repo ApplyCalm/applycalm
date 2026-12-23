@@ -28,6 +28,7 @@ const DATABASE_FILES = [DATABASE_FILE, `${DATABASE_FILE}-wal`];
 // An application's folder, and a file attached to a message, as the app names them.
 const OWN_FOLDER = /^applications[\\/](?!\.\.?$)[^\\/]+$/;
 const OWN_FILE = /^attachments\/\d+\/\d+\.\w+$/;
+const OWN_CV = /^cvs\/\d+\/[^\\/]+\.(?:pdf|docx)$/;
 
 const BEFORE = "workspace-before-restore-";
 const ASIDE = /^workspace-before-restore-(\d{8}-\d{6}(?:-\d+)?)$/;
@@ -91,6 +92,7 @@ const ATTACHED = `
   SELECT 'attachments/' || m.application_id || '/' || a.id || '.' || a.kind AS path
   FROM attachments a JOIN messages m ON m.id = a.message_id
 `;
+const ORIGINALS = "SELECT 'cvs/' || cv_id || '/' || file AS path FROM cv_originals";
 // Text inside an event has its quotes escaped, so only the event itself matches.
 const APPROVED = `
   SELECT DISTINCT a.workspace_dir AS path FROM applications a
@@ -101,15 +103,16 @@ const APPROVED = `
 /** Every path in the workspace that the database names: each application's folder and each file. */
 function pathsIn(database: DatabaseSync): string[] {
   const read = (query: string) => readPaths(database.prepare(query).all()).map(({ path }) => path);
-  const [folders, attached] = [read(FOLDERS), read(ATTACHED)];
+  const [folders, attached, originals] = [read(FOLDERS), read(ATTACHED), read(ORIGINALS)];
   // The agent may upload what is in an application's folder, so it holds that alone.
   if (
     !folders.every((path) => OWN_FOLDER.test(path)) ||
-    !attached.every((path) => OWN_FILE.test(path))
+    !attached.every((path) => OWN_FILE.test(path)) ||
+    !originals.every((path) => OWN_CV.test(path))
   )
     throw new BackupRefused("damaged");
   const saved = read(APPROVED).flatMap((folder) => [join(folder, SAVED), join(folder, SAVED_PDF)]);
-  return [...folders, ...attached, ...saved];
+  return [...folders, ...attached, ...originals, ...saved];
 }
 
 /** Runs `read` on the database in `folder`. */

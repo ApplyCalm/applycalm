@@ -13,9 +13,13 @@ import {
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { test } from "node:test";
+import { keepOriginal, listOriginals, withOriginals } from "@applycalm/core/cv-originals";
+import { addCv } from "@applycalm/core/cvs";
 import { append, startRun } from "@applycalm/core/runs";
 import { listSearches } from "@applycalm/core/searches";
-import { DATABASE_FILE } from "@applycalm/core/storage";
+import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
+import { Effect } from "effect";
+import { exportWorkspace } from "../../src/main/workspace-export.ts";
 import {
   BackupRefused,
   readBackup,
@@ -24,6 +28,16 @@ import {
 } from "../../src/main/workspace-restore.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { AT, exported, inDatabase, links, root, TIME } from "./restore-setup.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const CV = {
+  name: "Support",
+  language: "en",
+  title: "Support engineer",
+  summary: "Answers people about billing.",
+  entryIds: [],
+  template: "clean-classic",
+};
 
 const refusal = async (data: string, folder: string) => {
   try {
@@ -103,8 +117,8 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
     "UPDATE applications SET workspace_dir = x'00ff'",
     "UPDATE applications SET source_url = x'00ff'",
     "UPDATE agent_runs SET events_json = 'cut off'",
-    // The column is there already, so its migration, the newest, cannot run again.
-    "DELETE FROM effect_sql_migrations WHERE name = 'message_fields'",
+    // The table is there already, so its migration, the newest, cannot run again.
+    "DELETE FROM effect_sql_migrations WHERE name = 'original_cvs'",
   ]) {
     const odd = join(mkdtempSync(join(root, "odd-")), "copy");
     cpSync(copy, odd, { recursive: true });
@@ -170,6 +184,31 @@ void test("the files of an approved CV count as missing when the copy lacks them
   assert.equal((await readBackup(data, copy)).missing, 0);
 });
 
+void test("the person's own CV file is exported and restored with its CV, and counts when missing", async () => {
+  const { data, folder, workspace } = await exported();
+  const bytes = new TextEncoder().encode("%PDF-1.7 a made-up CV");
+  const given = { name: "Rana Example.pdf", kind: "pdf", bytes, hasText: true } as const;
+  const adding = Effect.gen(function* () {
+    const cv = yield* addCv(CV);
+    yield* keepOriginal(folder, cv, given);
+    return cv;
+  });
+  const cv = await workspace(withOriginals(folder, adding));
+  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
+    backupDb: (target) => workspace(backupDatabase(target)),
+  });
+  const file = join("cvs", String(cv), "Rana Example.pdf");
+  assert.equal((await readBackup(data, copy)).missing, 0);
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  assert.deepEqual(new Uint8Array(readFileSync(join(folder, file))), bytes);
+  assert.equal((await openWorkspace(folder)(listOriginals(folder))).get(cv)?.goes, true);
+  rmSync(join(copy, file));
+  assert.equal((await readBackup(data, copy)).missing, 1);
+  inDatabase(copy, "UPDATE cv_originals SET file = '../../elsewhere.pdf'");
+  assert.equal(await refusal(data, copy), "damaged");
+});
+
 void test("a copy with a file missing says how many, and one with a link is not used", async () => {
   const { data, folder, copy, dir } = await exported();
   rmSync(join(copy, dir), { recursive: true });
@@ -184,7 +223,8 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
   const { data, folder, copy } = await exported();
   inDatabase(
     copy,
-    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears', 'follow_ups', 'application_names', 'followed_employers', 'paired_devices', 'message_fields');
+    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads', 'message_clears', 'follow_ups', 'application_names', 'followed_employers', 'paired_devices', 'message_fields', 'original_cvs');
+     DROP TABLE cv_originals;
      DROP TABLE paired_devices;
      DROP TABLE follow_ups;
      DROP TABLE employer_jobs;
