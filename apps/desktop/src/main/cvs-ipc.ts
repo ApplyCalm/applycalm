@@ -6,8 +6,8 @@ import { removeCv } from "@applycalm/core/remove-cv";
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PrintableCvSchema } from "../shared/cv-sheet.ts";
-import { CvEditInputSchema } from "../shared/cvs.ts";
-import { cvToEdit, saveCvEdit } from "./cv-edit.ts";
+import { CvEditInputSchema, CvTemplateInputSchema } from "../shared/cvs.ts";
+import { cvToEdit, saveCvEdit, saveCvTemplate } from "./cv-edit.ts";
 import { listCvRows } from "./cvs-view.ts";
 import { handle } from "./ipc.ts";
 import { sheetPicture } from "./print-cv.ts";
@@ -27,6 +27,9 @@ export function serveCvs(window: BrowserWindow, { workspace, messages, faces }: 
   handle(window, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages)));
   handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) => workspace(cvToEdit(id)));
   handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvEdit(input)));
+  handle(window, CHANNELS.chooseCvTemplate, CvTemplateInputSchema, (input) =>
+    workspace(saveCvTemplate(input)),
+  );
   handle(window, CHANNELS.removeCv, CvEditInputSchema.fields.id, (id) =>
     workspace(removeCv(Number(id))),
   );

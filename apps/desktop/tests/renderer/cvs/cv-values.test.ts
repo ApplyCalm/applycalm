@@ -3,7 +3,13 @@ import { test } from "node:test";
 import { type CvPicks, readCv } from "../../../src/renderer/cvs/cv-values.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
-const PICKS: CvPicks = { id: "2", language: "en", entries: ["1"], skillOrder: ["QGIS"] };
+const PICKS: CvPicks = {
+  id: "2",
+  language: "en",
+  entries: ["1"],
+  skillOrder: ["QGIS"],
+  template: "modern",
+};
 const fields = (values: Readonly<Record<string, string>>) => (name: string) => values[name] ?? "";
 
 void test("a CV's form sends its texts without the space around them, and what was picked", () => {

@@ -13,7 +13,7 @@ import { Effect } from "effect";
 import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
 import { toApprove } from "../../src/main/cv-approval.ts";
-import { cvToEdit, saveCvEdit } from "../../src/main/cv-edit.ts";
+import { cvToEdit, saveCvEdit, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
 import { testFolder } from "./folder.ts";
@@ -70,6 +70,7 @@ void test("a CV's form holds what the CV says, and every entry a CV may show", a
     summary: "Draws maps.",
     entries: [role],
     skillOrder: [],
+    template: "clean-classic",
     choices: [
       { id: role, name: "Cartographer", org: "Sample Geo", skills: ["QGIS", "SQL"] },
       { id: study, name: "BSc Geography", org: "Sample Geo", skills: ["Statistics"] },
@@ -87,6 +88,7 @@ void test("a save changes the CV's words, language, entries and the order of its
     summary: "Teaches maps.",
     entries: [study, role],
     skillOrder: ["SQL", "Statistics", "QGIS"],
+    template: "modern",
   });
   const [saved] = await workspace(listCvs);
   assert.deepEqual(
@@ -99,7 +101,7 @@ void test("a save changes the CV's words, language, entries and the order of its
       summary: "Teaches maps.",
       entryIds: [Number(study), Number(role)],
       skillOrder: ["SQL", "Statistics", "QGIS"],
-      template: "clean-classic",
+      template: "modern",
       lastUsedAt: null,
       updatedAt: "",
     },
@@ -138,6 +140,28 @@ void test("a save of an entry kept out of CVs, or of a CV that is gone, changes 
   await assert.rejects(save({ name: "Nights", entries: [role, nights] }), EntryKeptOut);
   await assert.rejects(save({ id: String(cv + 1), name: "Gone" }), CvNotFound);
   assert.deepEqual(await workspace(listCvs), before);
+});
+
+void test("a template chosen on the CV's page changes that CV's template and nothing else", async () => {
+  const { workspace, cv, role, study, save } = await withCv();
+  await save({ entries: [role, study], skillOrder: ["SQL", "Statistics", "QGIS"] });
+  const other = await workspace(addCv({ ...CV, name: "Teaching", entryIds: [Number(study)] }));
+  const cvs = async () =>
+    Object.fromEntries(
+      (await workspace(listCvs)).map(({ updatedAt: _updated, ...rest }) => [rest.id, rest]),
+    );
+  const before = await cvs();
+  await workspace(saveCvTemplate({ id: String(cv), template: "compact" }));
+  assert.deepEqual(await cvs(), { ...before, [cv]: { ...before[cv], template: "compact" } });
+  const gone = saveCvTemplate({ id: String(other + 1), template: "compact" });
+  await assert.rejects(workspace(gone), CvNotFound);
+});
+
+void test("a CV whose template the app does not have opens and saves as Classic", async () => {
+  const { workspace, role } = await withCv();
+  const cv = { ...CV, template: "from-a-newer-build", entryIds: [Number(role)] };
+  const id = await workspace(addCv(cv));
+  assert.equal((await workspace(cvToEdit(String(id))))?.template, "clean-classic");
 });
 
 /** An application whose agent proposed a new summary and a new order of skills for CV `cv`. */

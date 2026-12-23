@@ -146,7 +146,7 @@ function usePicks(cv: CvToEdit) {
   const [skillOrder, setSkillOrder] = useState<readonly string[]>(cv.skillOrder);
   const shown = entries.flatMap((id) => cv.choices.filter((choice) => choice.id === id));
   const skills = cvSkills(skillOrder, shown);
-  const picks = { id: cv.id, language, entries, skillOrder };
+  const picks = { id: cv.id, language, entries, skillOrder, template: cv.template };
   return { picks, shown, skills, setLanguage, setEntries, setSkillOrder };
 }
 

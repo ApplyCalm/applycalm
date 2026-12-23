@@ -88,6 +88,7 @@ export function previewCvToEdit(id: string | undefined): CvToEdit | undefined {
     summary: cv.summary,
     entries: cv.sections.flatMap((section) => section.lines.map((line) => line.entry)),
     skillOrder: [],
+    template: "clean-classic",
     choices: PROFILE.jobs.flatMap((job) =>
       job.entries
         .filter((entry) => entry.useInCvs)
