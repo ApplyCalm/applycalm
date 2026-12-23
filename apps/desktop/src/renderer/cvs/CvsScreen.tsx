@@ -3,7 +3,7 @@ import type { CvTemplate } from "@applycalm/resume-engine/templates";
 import type { CvRow } from "../../shared/cvs.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Cvs } from "./Cvs.tsx";
-import type { OwnFileActions } from "./SentFile.tsx";
+import { type OwnFileActions, thenRead } from "./own-file.ts";
 import { templateChoices } from "./template-choice.ts";
 import { inEachTemplate } from "./templates.ts";
 import type { CvItem, CvsView } from "./view.ts";
@@ -75,22 +75,11 @@ function choicesOn(setLoaded: Dispatch<SetStateAction<Loaded | undefined>>) {
   });
 }
 
-/**
- * What the page does with a CV's own file. Each step reads the CVs again, so the page shows what is
- * saved. A failed one is told to the person, over what was there.
- */
-function ownFileOn(setLoaded: Dispatch<SetStateAction<Loaded | undefined>>): OwnFileActions {
-  const thenRead = async <T,>(doing: Promise<T>): Promise<T> => {
-    const answer = await doing;
-    setLoaded(await readCvs());
-    return answer;
-  };
-  return {
-    choose: (id, own) => thenRead(window.applycalm.chooseCvSent({ id, own })),
-    add: (id) => thenRead(window.applycalm.addCvOwnFile(id)),
-    show: (id) => window.applycalm.showCvOwnFile(id),
-  };
-}
+const saving: OwnFileActions = {
+  choose: (id, own) => window.applycalm.chooseCvSent({ id, own }),
+  add: (id) => window.applycalm.addCvOwnFile(id),
+  show: (id) => window.applycalm.showCvOwnFile(id),
+};
 
 /** The CVs page on the workspace's own CVs, read once each time the page opens. */
 export function CvsScreen({
@@ -114,7 +103,7 @@ export function CvsScreen({
     };
   }, []);
   const [choose] = useState(() => choicesOn(setLoaded));
-  const [ownFile] = useState(() => ownFileOn(setLoaded));
+  const [ownFile] = useState(() => thenRead(saving, readCvs, setLoaded));
   const id = route.split("/")[1];
   // The view stays the same object while the CVs and the address do, so a sheet draws once.
   const view = useMemo(() => {

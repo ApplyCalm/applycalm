@@ -6,15 +6,9 @@ import type { OwnFileAdded } from "../../shared/cvs.ts";
 import { CV_FILE_BYTES_MAX } from "../../shared/import.ts";
 import { megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import type { OwnFileActions } from "./own-file.ts";
 import { SentFilePick } from "./SentFilePick.tsx";
 import type { OpenCv } from "./view.ts";
-
-/** What the page does with the person's own file of a CV. A preview page has none. */
-export interface OwnFileActions {
-  readonly choose: (cv: string, own: boolean) => Promise<void>;
-  readonly add: (cv: string) => Promise<OwnFileAdded>;
-  readonly show: (cv: string) => Promise<void>;
-}
 
 interface SentFileProps {
   readonly cv: OpenCv;
