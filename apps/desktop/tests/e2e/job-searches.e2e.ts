@@ -164,9 +164,23 @@ async function folds(page: Page, say: Say, names: Names, language: string) {
   await page.screenshot({ path: join(shots, `${language}-folded.png`) });
 }
 
+/** The open menu stands under its folder's heading or over it, whole and clear of it. */
+async function besideHeading(page: Page, search: string) {
+  const menu = page.getByRole("dialog");
+  const [held, open] = await Promise.all([heading(page, search).boundingBox(), menu.boundingBox()]);
+  assert.ok(held !== null && open !== null);
+  const under = open.y - (held.y + held.height);
+  const over = held.y - (open.y + open.height);
+  const gap = Math.max(under, over);
+  assert.ok(gap >= 0 && gap <= 8, `The folder's menu stands ${gap} px from its heading`);
+  const list = menu.getByRole("listbox");
+  assert.ok(await list.evaluate((one) => one.scrollHeight <= one.clientHeight));
+}
+
 async function renamed(page: Page, say: Say, names: Names, language: string) {
   await heading(page, names.gardens).click({ button: "right" });
   await shown(option(page, say("searches.moveUp")));
+  await besideHeading(page, names.gardens);
   assert.equal(await option(page, say("searches.moveDown")).count(), 0);
   await page.screenshot({ path: join(shots, `${language}-menu.png`) });
   await option(page, say("searches.moveUp")).click();
@@ -207,6 +221,7 @@ async function filtered(page: Page, say: Say, names: Names, language: string) {
   const record = page.locator("[data-part=record]");
   await record.getByRole("combobox", { name: say("searches.move") }).click();
   await page.getByRole("option", { name: names.renamed }).click();
+  await shown(crumb(page, "record", names.renamed));
   await list(page)
     .getByRole("combobox", { name: say("searches.label") })
     .click();
@@ -216,8 +231,9 @@ async function filtered(page: Page, say: Say, names: Names, language: string) {
     .getByRole("link", { name: /Seed Librarian/u })
     .click();
   await shown(record.getByRole("heading", { name: /Seed Librarian/u }));
-  await shown(crumb(page, "record", names.renamed));
   await shown(title(page).filter({ hasText: names.renamed }));
+  // The page's title names the search already.
+  assert.equal(await crumb(page, "record", names.renamed).count(), 0);
   assert.equal(await list(page).getByRole("listitem").count(), 2);
   await page.screenshot({ path: join(shots, `${language}-record.png`) });
 }
@@ -246,6 +262,13 @@ async function startsInside(page: Page, say: Say, names: Names, language: string
 
 /** Removing a search keeps its applications. With no search left the list is as it was. */
 async function removed(page: Page, say: Say, names: Names, language: string) {
+  await list(page)
+    .getByRole("link", { name: /Seed Librarian/u })
+    .click();
+  const move = page
+    .locator("[data-part=record]")
+    .getByRole("combobox", { name: say("searches.move") });
+  await shown(move);
   for (const each of [names.renamed, names.maps]) {
     await heading(page, each).click({ button: "right" });
     await option(page, say("searches.remove")).click();
@@ -254,6 +277,11 @@ async function removed(page: Page, say: Say, names: Names, language: string) {
     if (each === names.maps) await page.screenshot({ path: join(shots, `${language}-remove.png`) });
     await ask.getByRole("button", { name: say("searches.removeYes"), exact: true }).click();
     await shown(heading(page, each), { state: "hidden" });
+    if (each === names.maps) continue;
+    // The open record says at once that its application is in no search now.
+    await move.click();
+    await shown(page.getByRole("option", { name: say("searches.none"), selected: true }));
+    await page.keyboard.press("Escape");
   }
   assert.equal((await headings(page)).length, 0);
   assert.equal(await working(page).getByRole("listitem").count(), 4);

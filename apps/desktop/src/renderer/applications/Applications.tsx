@@ -375,7 +375,7 @@ function Find({ controls }: { readonly controls: ApplicationsControls }) {
   if (filter === undefined) return field;
   return (
     <div className="flex flex-wrap gap-2">
-      <div className="min-w-48 flex-1">{field}</div>
+      <div className="max-w-sm min-w-48 flex-1">{field}</div>
       <SearchFilter filter={filter} />
     </div>
   );
@@ -430,6 +430,7 @@ function ApplicationsBody(props: ApplicationsProps) {
           onMove={props.onMove}
           savedCv={props.savedCv}
           threadActions={controls?.threadActions}
+          shownSearch={filter?.shown?.id}
         />
       )}
     </div>

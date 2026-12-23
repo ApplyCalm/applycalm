@@ -28,8 +28,14 @@ export function SearchCrumb({ search }: { readonly search: string | null }) {
   );
 }
 
-/** The crumb of the job search that holds `application`. */
-export function ApplicationCrumb({ application }: { readonly application: string }) {
-  const { threads } = useFrameData();
-  return <SearchCrumb search={searchOf(threads, application)} />;
+interface ApplicationCrumbProps {
+  readonly application: string;
+  /** The job search the page names already. */
+  readonly named?: string | undefined;
+}
+
+/** The crumb of the job search that holds `application`, unless the page names it already. */
+export function ApplicationCrumb({ application, named }: ApplicationCrumbProps) {
+  const search = searchOf(useFrameData().threads, application);
+  return search === named ? null : <SearchCrumb search={search} />;
 }
