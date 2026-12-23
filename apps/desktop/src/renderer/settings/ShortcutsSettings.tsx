@@ -93,47 +93,60 @@ function useLabels() {
   return { chord: (of: Chord) => chordLabel(of, mac, words), held, enter, send, queue };
 }
 
+function Anywhere() {
+  const { t } = useTranslation();
+  const { chord, held } = useLabels();
+  return (
+    <SettingsSection
+      title={t("settings.shortcuts.anywhere")}
+      description={t("settings.shortcuts.anywhereNote")}
+    >
+      <Keys action={t("commands.search")} keys={chord(PALETTE)} />
+      <Keys
+        action={t("start.newApplication")}
+        keys={chord(NEW_APPLICATION)}
+        or={chord(NEW_APPLICATION_TOO)}
+      />
+      <Keys action={t("settings.shortcuts.previous")} keys={chord(PREVIOUS_APPLICATION)} />
+      <Keys action={t("settings.shortcuts.next")} keys={chord(NEXT_APPLICATION)} />
+      <Keys
+        action={t("settings.shortcuts.number")}
+        keys={held("1", true, false)}
+        to={held("9", true, false)}
+      />
+      <Keys action={t("settings.shortcuts.sidebar")} keys={chord(SIDEBAR_TOGGLE)} />
+      <Keys
+        action={t("settings.shortcuts.undo")}
+        keys={chord(UNDO)}
+        note={t("settings.shortcuts.undoNote")}
+      />
+      <Keys
+        action={t("settings.shortcuts.rename")}
+        keys={held("F2", false, false)}
+        note={t("settings.shortcuts.renameNote")}
+      />
+      <Keys action={t("settings.shortcuts.settings")} keys={chord(SETTINGS)} />
+      <Keys
+        action={t("settings.shortcuts.nextPart")}
+        keys={held("F6", false, false)}
+        or={held("F6", true, false)}
+      />
+      <Keys
+        action={t("settings.shortcuts.previousPart")}
+        keys={held("F6", false, true)}
+        or={held("F6", true, true)}
+      />
+    </SettingsSection>
+  );
+}
+
 export function ShortcutsSettings({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
   const { chord, held, enter, send, queue } = useLabels();
   const { sendKey } = choicesOf(state.settings);
   return (
     <>
-      <SettingsSection
-        title={t("settings.shortcuts.anywhere")}
-        description={t("settings.shortcuts.anywhereNote")}
-      >
-        <Keys action={t("commands.search")} keys={chord(PALETTE)} />
-        <Keys
-          action={t("start.newApplication")}
-          keys={chord(NEW_APPLICATION)}
-          or={chord(NEW_APPLICATION_TOO)}
-        />
-        <Keys action={t("settings.shortcuts.previous")} keys={chord(PREVIOUS_APPLICATION)} />
-        <Keys action={t("settings.shortcuts.next")} keys={chord(NEXT_APPLICATION)} />
-        <Keys
-          action={t("settings.shortcuts.number")}
-          keys={held("1", true, false)}
-          to={held("9", true, false)}
-        />
-        <Keys action={t("settings.shortcuts.sidebar")} keys={chord(SIDEBAR_TOGGLE)} />
-        <Keys
-          action={t("settings.shortcuts.undo")}
-          keys={chord(UNDO)}
-          note={t("settings.shortcuts.undoNote")}
-        />
-        <Keys action={t("settings.shortcuts.settings")} keys={chord(SETTINGS)} />
-        <Keys
-          action={t("settings.shortcuts.nextPart")}
-          keys={held("F6", false, false)}
-          or={held("F6", true, false)}
-        />
-        <Keys
-          action={t("settings.shortcuts.previousPart")}
-          keys={held("F6", false, true)}
-          or={held("F6", true, true)}
-        />
-      </SettingsSection>
+      <Anywhere />
       <SettingsSection title={t("settings.shortcuts.application")}>
         <Keys action={t("settings.shortcuts.address")} keys={chord(ADDRESS)} />
         <Keys action={t("settings.shortcuts.agent")} keys={chord(AGENT_PICKER)} />

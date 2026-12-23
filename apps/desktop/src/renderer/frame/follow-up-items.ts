@@ -11,7 +11,12 @@ import type { Command } from "./Commands.tsx";
 import type { RestAbout } from "./rest-items.ts";
 
 /** Done and a few days more for a due reminder, Remove for one to come, and the days to choose. */
-export function followUpItems({ t, locale, job, save }: Omit<RestAbout, "state" | "now">) {
+export function followUpItems({
+  t,
+  locale,
+  job,
+  save,
+}: Omit<RestAbout, "state" | "now">): Command[] {
   if (job.status !== "applied") return [];
   const today = new Date();
   const set = (day: string | null) => () =>

@@ -5,6 +5,7 @@ import { setFollowUp } from "@applycalm/core/follow-ups";
 import { setSettled } from "@applycalm/core/settle";
 import {
   listThreadStates,
+  renameApplication,
   searchApplications,
   setPinned,
   setSnoozed,
@@ -13,6 +14,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS, FollowUpInputSchema } from "../shared/follow-ups.ts";
 import {
   PinInputSchema,
+  RenameInputSchema,
   SearchQuerySchema,
   SettleInputSchema,
   SnoozeInputSchema,
@@ -44,6 +46,7 @@ export function serveApplications(
       snoozedUntil: state.snoozedUntil,
       settledAt: state.settledAt,
       searchId: state.searchId === null ? null : String(state.searchId),
+      name: state.name,
     }));
   });
   handle(window, CHANNELS.setPinned, PinInputSchema, async ({ application, pinned }) => {
@@ -61,5 +64,9 @@ export function serveApplications(
   handle(window, FOLLOW_UP_CHANNELS.set, FollowUpInputSchema, async ({ application, day }) => {
     await workspace(setFollowUp(Number(application), day));
     changed(Number(application));
+  });
+  handle(window, CHANNELS.renameApplication, RenameInputSchema, async ({ application, name }) => {
+    await workspace(renameApplication(Number(application), name));
+    if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
   });
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, listApplications } from "@applycalm/core/applications";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import type { Page } from "playwright-core";
@@ -114,6 +114,72 @@ for (const [language, appearance] of [
         await undoesSettling(page, say, `${language}-${appearance}`);
         await undoesArchiving(page, say);
         await leavesTyping(page, say);
+      } finally {
+        await close();
+      }
+    },
+  );
+
+const nameField = (page: Page, say: Say) =>
+  sidebar(page).getByRole("textbox", { name: say("commands.nameField") });
+const NAMES = { en: "Maps, my first pick", ar: "الخرائط، خياري الأول" } as const;
+
+/** The menu turns the row into a field, and the name given shows in the sidebar alone. */
+async function renames(page: Page, say: Say, language: "en" | "ar", shot: string): Promise<void> {
+  await open(page, "Map Editor");
+  await choose(page, "Map Editor", say("commands.rename"));
+  const field = nameField(page, say).and(page.locator(":focus"));
+  await shown(field);
+  assert.equal(await field.inputValue(), "Map Editor");
+  // The field starts with its text selected, so typing takes its place.
+  await page.keyboard.type(NAMES[language]);
+  await page.screenshot({ path: join(shots, `rename-${shot}.png`) });
+  await page.keyboard.press("Enter");
+  await shown(row(page, NAMES[language]).and(page.locator(":focus")));
+  await shown(page.getByRole("heading", { name: "Map Editor" }));
+  assert.equal(await row(page, "Map Editor").count(), 0);
+}
+
+/** Escape leaves the name, and an empty one brings the job's own role back. */
+async function namesBack(page: Page, say: Say, name: string): Promise<void> {
+  await page.keyboard.press("F2");
+  await shown(nameField(page, say).and(page.locator(":focus")));
+  await page.keyboard.type("Not this");
+  await page.keyboard.press("Escape");
+  await shown(row(page, name).and(page.locator(":focus")));
+  await page.keyboard.press("F2");
+  await shown(nameField(page, say).and(page.locator(":focus")));
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Enter");
+  await shown(row(page, "Map Editor"));
+}
+
+/** What the agent and the guard read of every job, which a name must never change. */
+const jobsIn = async (folder: string) =>
+  (
+    await Effect.runPromise(
+      Effect.provide(listApplications, storageLayer(join(folder, "workspace"))),
+    )
+  ).map(({ company, roleTitle }) => ({ company, roleTitle }));
+
+for (const [language, appearance] of [
+  ["en", "dark"],
+  ["ar", "light"],
+] as const)
+  void test(
+    `an application takes a name of the person's own in the sidebar in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`sidebar-conveniences-rename-${language}`);
+      await seed(folder);
+      const before = await jobsIn(folder);
+      const say = messagesOf(language);
+      const { page, close } = await startApp(folder, { language, appearance });
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await renames(page, say, language, `${language}-${appearance}`);
+        assert.deepEqual(await jobsIn(folder), before);
+        await namesBack(page, say, NAMES[language]);
       } finally {
         await close();
       }

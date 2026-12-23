@@ -1,9 +1,10 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { ErrorsSeen } from "../../shared/errors.ts";
 import type { SavedSearch } from "../../shared/searches.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Listed } from "../preview/model.ts";
+import { named } from "./names.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
@@ -53,6 +54,19 @@ export const FIRST_RUN: FrameData = {
 
 export const FrameDataContext = createContext<FrameData>(FIRST_RUN);
 
+/** The frame's data, each application by the name the person gave it, if they gave one. */
 export function useFrameData(): FrameData {
-  return useContext(FrameDataContext);
+  const data = useContext(FrameDataContext);
+  const { threads, workingOn, settled, search } = data;
+  return useMemo(() => {
+    const found = search?.found;
+    return {
+      ...data,
+      workingOn: named(workingOn, threads),
+      ...(settled === undefined ? {} : { settled: named(settled, threads) }),
+      ...(search === undefined || found === undefined
+        ? {}
+        : { search: { ...search, found: { ...found, rows: named(found.rows, threads) } } }),
+    };
+  }, [data, threads, workingOn, settled, search]);
 }

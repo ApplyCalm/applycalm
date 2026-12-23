@@ -14,6 +14,7 @@ import { type Folder, FolderGroup, shownRows } from "./FolderGroup.tsx";
 import { HideSidebarButton } from "./Frame.tsx";
 import { JobRow, type RowMenu } from "./JobRow.tsx";
 import { type Navigation, NavigationList } from "./NavigationList.tsx";
+import { RowName } from "./RowName.tsx";
 import { type Settled, SettledGroup } from "./SettledGroup.tsx";
 import {
   SidebarSearchField,
@@ -100,7 +101,7 @@ function Row({ row }: { readonly row: WorkingRow }) {
         )}
         {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
         {row.snoozed ? <Icon icon={Clock} className="text-ink-muted" /> : null}
-        <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
+        <RowName id={row.id} name={row.role} className="font-medium text-ink" />
         {row.unread === undefined ? null : <span className="sr-only">{row.unread}</span>}
         <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
           {row.when}

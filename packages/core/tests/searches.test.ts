@@ -77,6 +77,7 @@ void test("an application is in one search at most, and keeps its pin and its sn
         snoozedUntil: "2026-12-24T09:00:00.000Z",
         settledAt: null,
         searchId: design,
+        name: null,
       },
     ]);
     await inStore(folder, putInSearch(id, null));

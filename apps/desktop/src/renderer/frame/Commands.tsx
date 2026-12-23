@@ -35,14 +35,14 @@ import {
   SETTINGS,
   SIDEBAR_TOGGLE,
 } from "../shortcuts.ts";
-import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
+import { type Choice, focusAfter } from "./command-focus.ts";
 import { CommandDismissed } from "./covered.ts";
 import { FindRequest } from "./find-request.ts";
 import { useFrameData } from "./frame-data.ts";
 import { MENU_SIZE, menuPlace } from "./menu-place.ts";
 import { useFade } from "./use-fade.ts";
 import { commandOrder } from "./working-on.ts";
-import { type JobActions, returnToRow, useJobGroup } from "./JobActions.tsx";
+import { type JobActions, useJobGroup } from "./JobActions.tsx";
 import { type SearchActions, useSearchGroup } from "./SearchActions.tsx";
 
 interface Row {
@@ -105,7 +105,8 @@ interface CommandLook {
   readonly id?: string;
   readonly label: string;
   readonly icon: LucideIcon;
-  readonly keepRow?: boolean;
+  /** The row stays in view and takes the focus back, or gives it to the field it turns to. */
+  readonly keepRow?: true | "field";
   readonly shortcut?: Chord;
   readonly terms?: string;
   readonly detail?: string;
@@ -346,22 +347,6 @@ function Choices({ groups, search, query, setQuery, pick }: ChoicesProps) {
   );
 }
 
-type Choice = "stay" | "leave" | undefined;
-
-function focusAfter(menu: Menu, choice: Choice) {
-  if (choice === "leave") return false;
-  const settings = document.querySelector<HTMLElement>("[data-page-window]");
-  if (settings) return settings;
-  if (menu !== "palette" && !choice && menu.anchor.getClientRects().length)
-    return returnToRow(menu.anchor);
-  return (
-    document.querySelector<HTMLElement>("[data-overlay] a") ??
-    document.getElementById(COMPOSER_FIELD) ??
-    document.querySelector<HTMLElement>("[data-part=sidebar-button]") ??
-    true
-  );
-}
-
 const PALETTE_PLACE = "inset-x-0 top-1/6 mx-auto w-full max-w-xl max-h-2/3";
 
 export function Commands(props: Props) {
@@ -380,7 +365,7 @@ export function Commands(props: Props) {
       return;
     }
     const stay = item.run === frame.toggle || (item.id !== undefined && item.id === props.current);
-    chosen.current = item.keepRow ? undefined : stay ? "stay" : "leave";
+    chosen.current = item.keepRow ?? (stay ? "stay" : "leave");
     close(event);
     if (menu !== "palette") {
       if (!item.keepRow) menu.picked?.();
@@ -404,7 +389,7 @@ export function Commands(props: Props) {
           style={palette ? undefined : menuPlace(menu.anchor)}
           finalFocus={() => {
             release();
-            return focusAfter(menu, chosen.current);
+            return focusAfter(palette ? undefined : menu.anchor, chosen.current);
           }}
           className={`fixed z-50 flex flex-col rounded-card border border-line bg-raised text-ink shadow-menu outline-none ${palette ? PALETTE_PLACE : MENU_SIZE}`}
         >

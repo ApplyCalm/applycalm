@@ -31,6 +31,7 @@ const StoredThreadRow = Schema.Struct({
   snoozedUntil: Schema.NullOr(Schema.String),
   settledAt: Schema.NullOr(Schema.String),
   searchId: Schema.NullOr(Schema.Int),
+  name: Schema.NullOr(Schema.String),
 });
 
 export interface ThreadState {
@@ -41,6 +42,8 @@ export interface ThreadState {
   readonly settledAt: string | null;
   /** The saved search it is in, or null while it is in none. */
   readonly searchId: number | null;
+  /** The person's own name for it, or null while it goes by the job's role. */
+  readonly name: string | null;
 }
 
 export const ensureApplication = (applicationId: number) =>
@@ -64,7 +67,7 @@ export const listThreadStates = Effect.gen(function* () {
     Result: StoredThreadRow,
     execute: () => sql`
       SELECT application_id AS applicationId, pinned, snoozed_until AS snoozedUntil,
-        settled_at AS settledAt, search_id AS searchId
+        settled_at AS settledAt, search_id AS searchId, name
       FROM thread_state
       ORDER BY application_id
     `,
@@ -76,6 +79,7 @@ export const listThreadStates = Effect.gen(function* () {
     snoozedUntil: row.snoozedUntil,
     settledAt: row.settledAt,
     searchId: row.searchId,
+    name: row.name,
   }));
 });
 
@@ -104,8 +108,25 @@ export const setSnoozed = (applicationId: number, until: string | null) =>
     `;
   });
 
+/**
+ * Names an application in the sidebar, as the person asked. An empty name, or the job's own role,
+ * takes the name away. The employer and the role, which the agent works by, never change here.
+ */
+export const renameApplication = (applicationId: number, name: string) =>
+  Effect.gen(function* () {
+    yield* ensureApplication(applicationId);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO thread_state (application_id, name)
+      SELECT id, NULLIF(NULLIF(${name}, ''), role_title) FROM applications
+      WHERE id = ${applicationId}
+      ON CONFLICT(application_id) DO UPDATE SET name = excluded.name
+    `;
+  });
+
 const SearchRow = Schema.Struct({
   id: Schema.Int,
+  name: Schema.NullOr(Schema.String),
   company: Schema.NullOr(Schema.String),
   roleTitle: Schema.NullOr(Schema.String),
   location: Schema.NullOr(Schema.String),
@@ -145,6 +166,7 @@ async function applicationCorpus(
   messages: readonly string[],
 ): Promise<string> {
   const parts: string[] = [
+    row.name ?? "",
     row.company ?? "",
     row.roleTitle ?? "",
     row.location ?? "",
@@ -166,7 +188,8 @@ async function applicationCorpus(
 }
 
 /**
- * Searches applications across company, role, location, URL, messages, `job.md`, and `answers.json`.
+ * Searches applications across company, role, the name the person gave, location, URL, messages,
+ * `job.md`, and `answers.json`.
  * Every whitespace-separated word in `query` must appear somewhere in the application's text.
  */
 export const searchApplications = (workspaceFolder: string, query: string) =>
@@ -176,9 +199,9 @@ export const searchApplications = (workspaceFolder: string, query: string) =>
       Request: Schema.Void,
       Result: SearchRow,
       execute: () => sql`
-        SELECT id, company, role_title AS roleTitle, location,
+        SELECT id, name, company, role_title AS roleTitle, location,
                source_url AS sourceUrl, workspace_dir AS workspaceDir
-        FROM applications
+        FROM applications LEFT JOIN thread_state ON application_id = id
         ORDER BY updated_at DESC, id DESC
       `,
     });

@@ -48,6 +48,7 @@ void test("an application settles by hand, keeps its pin and comes back as it wa
       snoozedUntil: null,
       settledAt: iso(NOW),
       searchId: null,
+      name: null,
     });
     await atTime(folder, NOW, setSettled(id, false));
     const back = await atTime(folder, NOW, stateOf(id));
