@@ -193,4 +193,29 @@ for (const [language, appearance] of [
   );
 }
 
+void test("a refused call says so while the turn goes on, and does not spin", LIMIT, async () => {
+  const say = messagesOf("en");
+  // The page shows no such element, so the call is refused and the tab stays the agent's.
+  const lost = {
+    name: "ac_browser_act",
+    arguments: { action: { kind: "click", ref: "e99999" } },
+  };
+  const fill = { calls: [read, type("First name *", "Rana"), lost], waits: true };
+  const app = await appWith("activity-view-refused", "en", turnsIn("en", FORM, [fill]), "light");
+  try {
+    const { page } = app;
+    await toFill(page, say, FORM);
+    await pick(page, say, "detailed");
+    const run = page.locator("[data-part=run]").last();
+    const refused = run.locator("[data-part=step]").filter({ hasText: say("feed.came.readAgain") });
+    await shown(refused, { timeout: STEP_MS });
+    await shown(run.getByRole("button", { name: say("feed.working", { duration: "" }).trim() }));
+    assert.equal(await refused.filter({ hasText: say("feed.notDone") }).count(), 1);
+    assert.equal(await refused.locator("svg.animate-spin").count(), 0);
+    await attachmentShot(page, join(shots, "en-light-refused-live.png"));
+  } finally {
+    await app.close();
+  }
+});
+
 void test("the app never came to the front while the tests ran", neverInFront);

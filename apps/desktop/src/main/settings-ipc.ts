@@ -121,6 +121,8 @@ function serveCodexSignIn(
         sessions: signIns.sessions,
         method: apiKey === undefined ? "chatgpt" : "apiKey",
         signal,
+        // The next sign-in may be another person's, so none starts while an old yes stands.
+        forget: () => forgetDetails(services, account),
         env: () => loginEnv(services, target, signal),
         changed: () => homeChangedOverview(codexConfig(services)),
         recheck:
@@ -134,9 +136,7 @@ function serveCodexSignIn(
           offer(undefined);
           if (apiKey === undefined && !signal.aborted) tell({ account, opened: null });
         },
-        signIn: async (env, onRequest) => {
-          // The next sign-in may be another person's, so none starts while an old yes stands.
-          await forgetDetails(services, account);
+        signIn: (env, onRequest) => {
           const openBrowser = (link: string) =>
             openSignInPage(link, {
               signal,

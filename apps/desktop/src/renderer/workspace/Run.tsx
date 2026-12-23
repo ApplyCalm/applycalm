@@ -147,19 +147,19 @@ function useStepButton(
   return { button, opens, reading, onBlur: () => setReading(false) };
 }
 
-/** What stands before a step's words: that it is at work, or that its call did not go. */
+/** What stands before a step's words: that its call did not go, or that the turn is at work. */
 function StepMark({ live, failed }: { readonly live: boolean; readonly failed: boolean }) {
   const { t } = useTranslation();
-  if (live)
+  if (failed)
     return (
-      <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
+      <>
+        <Icon icon={CircleAlert} className="text-attention" />
+        <span className="sr-only">{t("feed.notDone")}</span>
+      </>
     );
-  if (!failed) return null;
+  if (!live) return null;
   return (
-    <>
-      <Icon icon={CircleAlert} className="text-attention" />
-      <span className="sr-only">{t("feed.notDone")}</span>
-    </>
+    <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
   );
 }
 

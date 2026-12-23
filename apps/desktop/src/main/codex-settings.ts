@@ -182,6 +182,8 @@ interface SignInSteps {
   readonly sessions: CodexSessions;
   readonly signal?: AbortSignal;
   readonly method: CodexLogin["kind"];
+  /** Takes back the yes to the account's email and plan, before the home is checked. */
+  readonly forget?: () => Promise<unknown>;
   /** Codex's environment in the account's home, or undefined when that home no longer holds. */
   readonly env: () => Promise<LoginEnv | "unavailable" | undefined>;
   readonly changed: () => CodexOverview;
@@ -199,6 +201,8 @@ async function signInAtHome(
   steps: SignInSteps,
   onKeyRequest: () => void,
 ): Promise<CodexSignInResult> {
+  // The save can wait on others, and the home can change meanwhile, so the check comes after it.
+  await steps.forget?.();
   const env = await steps.env();
   if (steps.signal?.aborted && env === undefined && steps.recheck)
     return { kind: "checkCancelled", overview: steps.changed() };
