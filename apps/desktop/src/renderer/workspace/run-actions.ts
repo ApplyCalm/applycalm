@@ -4,6 +4,7 @@ import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import { linkOnly } from "./live-agent.ts";
 import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
+import type { SentPicture } from "./attachment-preview.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host and the ask it showed. */
@@ -46,6 +47,8 @@ export interface RunActions {
   readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;
+  /** Opens the preview of a message's pictures on the one at `at`. */
+  readonly openPictures?: (sent: readonly SentPicture[], at: number) => void;
   /** The picture of the form run `run` handed over at its handoff `handoff`, or null when none is kept. */
   readonly formPicture?: (run: number, handoff: number) => Promise<string | null>;
 }

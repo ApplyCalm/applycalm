@@ -1,4 +1,4 @@
-import type { DraftPicture } from "./picture-draft.ts";
+import type { Preview } from "./attachment-preview.ts";
 
 export interface FolderFile {
   readonly file: File;
@@ -10,7 +10,7 @@ export interface FolderSource {
   readonly directories?: readonly FileSystemDirectoryEntry[];
 }
 
-type AttachmentDialog = FolderSource | DraftPicture | undefined;
+type AttachmentDialog = FolderSource | Preview | undefined;
 
 // A native chooser may finish after a drop or a preview has opened another dialog.
 export function attachmentDialog(current: AttachmentDialog, next: AttachmentDialog) {

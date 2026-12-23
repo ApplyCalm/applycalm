@@ -25,7 +25,8 @@ export interface DraftPicture extends ReadPicture {
   readonly address: string;
 }
 
-interface DraftDocument {
+/** A document of the draft, whose bytes stay in the page until Send. */
+export interface DraftDocument {
   readonly key: string;
   readonly name: string;
   readonly kind: "pdf" | "docx" | "locked";

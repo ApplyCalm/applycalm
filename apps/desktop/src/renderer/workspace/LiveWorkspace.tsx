@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useReducer,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -14,7 +13,6 @@ import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
-import { attachmentDialog } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
@@ -22,10 +20,11 @@ import { useShownAgent } from "../menu-models.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
+import { AttachmentPreview } from "./AttachmentPreview.tsx";
+import type { Preview } from "./attachment-preview.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
-import { PicturePreview } from "./ComposerPictures.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { hasDropped, onDropped } from "./dropped-pictures.ts";
@@ -34,10 +33,10 @@ import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
-import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
 import type { Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
+import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
 
 interface ReadFailure {
   readonly error: unknown;
@@ -295,28 +294,6 @@ const reviewOf = (view: JobView | undefined) => ({
   takesComments: view !== undefined && workOnIn(view),
 });
 
-// A second click on Close or the backdrop must not reach the employer's form.
-function useAttachmentDialogs() {
-  const [dialog, open] = useReducer(attachmentDialog, undefined);
-  const [press, hold] = useState<Event>();
-  useEffect(() => {
-    if (!press) return undefined;
-    const timer = setTimeout(() => hold(undefined), HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [press]);
-  const close = (event: Event) => {
-    if (pressed(event)) hold(event);
-    open(undefined);
-  };
-  return {
-    picture: dialog && "address" in dialog ? dialog : undefined,
-    picker: { source: dialog && "picked" in dialog ? dialog : undefined, choose: open, close },
-    covered: dialog !== undefined || press !== undefined,
-    open,
-    close,
-  };
-}
-
 function useLiveApplication(
   { view, activity, readAt }: ReturnType<typeof useJob>,
   settings: SettingsState["settings"],
@@ -331,7 +308,12 @@ function useLiveApplication(
 }
 
 /** The run actions of application `id`, where `handBack` says the browser pane offers Hand back. */
-function useRunActionsFor(id: string, view: JobView | undefined, handBack: boolean) {
+function useRunActionsFor(
+  id: string,
+  view: JobView | undefined,
+  handBack: boolean,
+  open: (preview: Preview) => void,
+) {
   const address = useContext(PageAddressContext);
   const searchModel =
     view?.application.sourceUrl === null && (view.agent.openCode || view.agent.cli)
@@ -339,14 +321,15 @@ function useRunActionsFor(id: string, view: JobView | undefined, handBack: boole
       : null;
   const retryOff = view !== undefined && retryOffFor(view);
   const agentWanted = view !== undefined && agentWantedFor(view);
-  return useMemo(
+  return useMemo<RunActions>(
     () => ({
       ...actionsFor(id, address, searchModel),
       retryOff,
       agentWanted,
       handBackOff: !handBack,
+      openPictures: (pictures, at) => open({ sent: pictures, at }),
     }),
-    [id, address, searchModel, retryOff, agentWanted, handBack],
+    [id, address, searchModel, retryOff, agentWanted, handBack, open],
   );
 }
 
@@ -360,7 +343,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const handBack = activity === undefined && application?.handBack === true;
-  const actions = useRunActionsFor(id, view, handBack);
+  const actions = useRunActionsFor(id, view, handBack, preview.open);
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (
@@ -400,7 +383,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
               <LiveBrowserPane handBack={handBack ? id : undefined} />
             </AppFrame>
           </CoveredContext>
-          <PicturePreview picture={preview.picture} onClose={preview.close} />
+          <AttachmentPreview preview={preview.shown} onClose={preview.close} />
         </DraftOwnerContext>
       </CvKeepContext>
     </RunActionsContext>

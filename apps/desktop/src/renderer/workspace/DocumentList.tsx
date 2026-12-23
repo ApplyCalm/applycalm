@@ -1,25 +1,58 @@
-import { CutText, Icon, IconButton } from "@applycalm/ui";
-import { FileText, X } from "lucide-react";
+import { CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Eye, FileText, X } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { kilobytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { SentDocument } from "./SentDocument.tsx";
 
+interface ListedFile {
+  readonly id: string | number;
+  readonly name: string;
+  readonly size: number;
+  /** Opens the preview of a draft's file, for a file that has one. */
+  readonly onOpen?: () => void;
+}
+
 interface Props {
-  readonly files: readonly {
-    readonly id: string | number;
-    readonly name: string;
-    readonly size: number;
-  }[];
+  readonly files: readonly ListedFile[];
   readonly onRemove?: (id: string) => void;
   readonly compact?: boolean;
   readonly children?: readonly ReactElement[];
 }
 
+/** A file of the draft by its name and size, which opens its preview where it has one. */
+function DraftFile({ name, size, onOpen }: Omit<ListedFile, "id">) {
+  const { t } = useTranslation();
+  const said = (
+    <>
+      <Icon icon={FileText} className="text-ink-muted" />
+      <CutText className="min-w-0 flex-1 text-start" text={name} title={name} />
+      <span className="shrink-0 text-ink-muted">
+        {kilobytes(Math.ceil(size / 1024), useLocale())}
+      </span>
+    </>
+  );
+  if (onOpen === undefined)
+    return <span className="flex min-w-0 flex-1 items-center gap-2">{said}</span>;
+  return (
+    <button
+      type="button"
+      aria-label={t("composer.previewPicture", { name })}
+      onClick={(event) => {
+        if (event.detail <= 1) onOpen();
+      }}
+      // The list scrolls and cuts at its edge, so the focus line lies inside.
+      className={`group flex h-7 min-w-0 flex-1 items-center gap-2 rounded-control focus-visible:-outline-offset-2! ${FOCUS}`}
+    >
+      {said}
+      <Icon icon={Eye} className="text-ink-muted group-hover:text-ink" />
+    </button>
+  );
+}
+
 export function DocumentList({ files, onRemove, compact, children }: Props) {
   const { t } = useTranslation();
-  const locale = useLocale();
   if (!files.length && !children?.length) return null;
   // A long draft must leave room to write. Sent files scroll with the feed.
   const height = compact ? "max-h-16" : "max-h-24";
@@ -29,16 +62,12 @@ export function DocumentList({ files, onRemove, compact, children }: Props) {
   return (
     <ul aria-label={t("composer.documents")} className={`flex min-w-0 flex-col ${layout}`}>
       {children}
-      {files.map(({ id, name, size }) =>
+      {files.map(({ id, name, size, onOpen }) =>
         typeof id === "number" ? (
           <SentDocument key={id} id={id} name={name} size={size} />
         ) : (
           <li key={id} className="flex min-w-0 shrink-0 items-center gap-2 text-small">
-            <Icon icon={FileText} className="text-ink-muted" />
-            <CutText className="min-w-0 flex-1" text={name} title={name} />
-            <span className="shrink-0 text-ink-muted">
-              {kilobytes(Math.ceil(size / 1024), locale)}
-            </span>
+            <DraftFile name={name} size={size} {...(onOpen ? { onOpen } : {})} />
             {onRemove ? (
               <IconButton
                 icon={X}

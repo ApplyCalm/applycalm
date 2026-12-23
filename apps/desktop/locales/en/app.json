@@ -1090,6 +1090,10 @@
     "previewPicture": "Preview {{name}}",
     "previewTitle": "Picture preview",
     "closePreview": "Close",
+    "previousPicture": "Previous picture",
+    "nextPicture": "Next picture",
+    "pictureAt": "{{at}} of {{of}}",
+    "pdfAbout": "The PDF you attached to this message.",
     "morePictures": "Show remaining pictures ({{remaining}})",
     "extraPictures": "+{{remaining}}",
     "refused": {

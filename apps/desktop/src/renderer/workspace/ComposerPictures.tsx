@@ -15,7 +15,7 @@ import { cancelWaiting } from "./box-draft.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { count, isolated, type Locale, megabytes } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-export { PicturePreview, PictureStrip } from "./PictureStrip.tsx";
+export { PictureStrip } from "./PictureStrip.tsx";
 import { SOURCE_BYTES } from "./photo.ts";
 import { PHOTO_PIXELS } from "./photo-size.ts";
 import type { Refused } from "./use-picture-draft.ts";
