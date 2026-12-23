@@ -90,6 +90,31 @@ const growNewest = (): void => {
   newest.style.paddingBottom = "200px";
 };
 
+/** Grows the feed's newest entry by 200 px in the frame in which a move to its end arrives. */
+const growOnArrival = (): void => {
+  const feed = document.querySelector("[data-part=feed]");
+  const newest = feed?.querySelector(":scope > ol > li:last-child");
+  if (!(feed instanceof HTMLElement) || !(newest instanceof HTMLElement))
+    throw new Error("The page has no feed with an entry");
+  const grow = () => {
+    if (feed.scrollHeight - feed.clientHeight - feed.scrollTop > 1) return;
+    document.removeEventListener("scrollend", grow, true);
+    newest.style.paddingBottom = "200px";
+    newest.dataset["grown"] = "true";
+  };
+  // The capture phase comes before the feed's own listener hears that the move has ended.
+  document.addEventListener("scrollend", grow, true);
+};
+
+/** Whether the entry has grown and the feed stands at the end that made. */
+const followedArrival = (): boolean => {
+  const feed = document.querySelector("[data-part=feed]");
+  const newest = feed?.querySelector(":scope > ol > li:last-child");
+  if (!(feed instanceof HTMLElement) || !(newest instanceof HTMLElement)) return false;
+  const left = feed.scrollHeight - feed.clientHeight - feed.scrollTop;
+  return newest.dataset["grown"] === "true" && left <= 1;
+};
+
 /** The id of the part of the page that has the focus. */
 const focused = (): string | undefined => document.activeElement?.id;
 
@@ -136,6 +161,28 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+// The end the feed was sent to had moved on by the time it arrived, and it stopped following.
+void test("Scroll to end follows an entry that comes as the feed arrives", LIMIT, async () => {
+  const app = await startApp(freshFolder("workspace-to-end-arrival"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    const { page } = app;
+    await setPageSize(page, SMALLEST);
+    await openScreen(page, "workspace/tallbird");
+    const toEnd = page.getByRole("button", { name: messagesOf("en")("feed.toEnd") });
+    await page.evaluate(readBack, 300);
+    await shown(toEnd);
+    await page.evaluate(growOnArrival);
+    await toEnd.click();
+    await shownWhen(page, followedArrival);
+    assert.equal(await toEnd.count(), 0);
+  } finally {
+    await app.close();
+  }
+});
 
 // A window that grows brings the feed's end into view without a scroll (the council on 10784683).
 void test(

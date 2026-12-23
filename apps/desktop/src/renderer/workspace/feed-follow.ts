@@ -123,6 +123,8 @@ function endsOf(feed: HTMLElement) {
 interface Press {
   /** The place, read again when a scroll ends, as the feed may have grown on the way. */
   place?: () => number;
+  /** Where the place was as the feed set off. */
+  aim?: number;
   /** A press on Scroll to end, whose feed follows its newest entry once there. */
   end: boolean;
   /** The end of a scroll from before the press is still to come. */
@@ -135,9 +137,12 @@ function pressOf(feed: HTMLElement, owed: () => boolean) {
   return {
     press,
     there: () => press.place === undefined || Math.abs(press.place() - feed.scrollTop) < 1,
+    // The feed can grow in the frame it arrives in, and is then short of its new end only.
+    arrived: () => press.aim !== undefined && Math.abs(press.aim - feed.scrollTop) < 1,
     send: (place: () => number, end: boolean, behavior: ScrollBehavior) => {
-      Object.assign(press, { place, end, owed: owed() });
-      feed.scrollTo({ top: place(), behavior });
+      const aim = place();
+      Object.assign(press, { place, aim, end, owed: owed() });
+      feed.scrollTo({ top: aim, behavior });
     },
     // Chromium drops a wheel's turn during a move and goes on with the move.
     halt: () => feed.scrollTo({ top: feed.scrollTop, behavior: "instant" }),
@@ -231,14 +236,14 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
   const { now, anchor, follow, toEnd, read } = place;
   const ends = endsOf(feed);
   const sent = pressOf(feed, ends.owed);
-  const { press, there, send } = sent;
+  const { press, there, arrived, send } = sent;
   const stopMove = stopOf(place, sent);
   const landed = () => {
-    const toNewest = now.going && press.end;
+    const toNewest = now.going && press.end && !now.held;
     now.going = false;
-    read();
     // A move stops on the pixel the scroll rounds to, and following takes the whole one.
-    if (toNewest && !now.held) toEnd();
+    if (toNewest) toEnd();
+    else read();
   };
   const arrive = () => {
     ends.ended();
@@ -247,7 +252,7 @@ export function followNewest(feed: HTMLElement, onFollow: (following: boolean) =
     // taken for that one, and the next end is the press's own.
     if (short && press.owed) press.owed = false;
     // A scroll that ends short of the end is the person's, by a key or the bar.
-    else if (short && press.end) stopMove();
+    else if (short && press.end && !arrived()) stopMove();
     else landed();
   };
   const scrolled = () => {
