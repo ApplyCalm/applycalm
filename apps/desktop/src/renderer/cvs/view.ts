@@ -1,6 +1,7 @@
 // What the CVs page draws, from made-up data on a preview page or from the workspace on the live
 // one (PRD, Screens; DESIGN.md, The CVs page).
 import type { PrintableCv } from "@applycalm/resume-engine/print";
+import type { CvRow } from "../../shared/cvs.ts";
 
 /** A row of the list. */
 export interface CvItem {
@@ -24,6 +25,7 @@ export interface CvEntryLink {
 export interface OpenCv extends CvItem {
   readonly entries: readonly CvEntryLink[];
   readonly printable: PrintableCv;
+  readonly original: CvRow["original"];
 }
 
 /** Every CV, the one used last first, and the one open, or none when there is no CV. */

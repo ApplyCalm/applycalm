@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { listOriginals } from "@applycalm/core/cv-originals";
 import { listEntries } from "@applycalm/core/profile";
 import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -17,7 +18,15 @@ import type { Settings } from "../../src/shared/settings.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const FILE = "rana-support.pdf";
-const FILES = [{ name: FILE, text: "Rana Example\nSupport engineer, Orchard Lane, 2021" }];
+const GIVEN = new TextEncoder().encode("%PDF-1.7 the file as Rana keeps it");
+const FILES = [
+  {
+    name: FILE,
+    kind: "pdf" as const,
+    bytes: GIVEN,
+    text: "Rana Example\nSupport engineer, Orchard Lane, 2021",
+  },
+];
 const PROPOSAL: ImportProposal = {
   cvs: [
     {
@@ -101,6 +110,7 @@ function flowOn(
     settings: settings.current,
     recipientRevision: settings.recipientRevision,
     workspace: read,
+    folder: join(folder, "workspace"),
   });
   const use = (next: Settings) => settings.edit(() => next);
   const storeOf = (account: string) =>
@@ -108,7 +118,7 @@ function flowOn(
   /** The provider kept for `account`. */
   const providerOf = (account: string) => storeOf(account).read();
   const keep = (account: string, provider: ConfirmedProvider) => storeOf(account).write(provider);
-  return { flow, workspace, use, providerOf, keep };
+  return { flow, workspace, folder: join(folder, "workspace"), use, providerOf, keep };
 }
 
 void test("Read my CVs hands back the review, and Save keeps what was ticked, once", async () => {
@@ -124,6 +134,22 @@ void test("Read my CVs hands back the review, and Save keeps what was ticked, on
   assert.deepEqual(await flow.save(SAVE), { kind: "saved" });
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" }, "a second Save adds nothing");
   assert.equal((await workspace(listEntries)).length, 2);
+});
+
+void test("Save keeps the file the run read, byte for byte, and the agent gets its text alone", async () => {
+  const { flow, workspace, folder } = flowOn(() => fakeHarness(PROPOSE));
+  const files = [...FILES];
+  await flow.find(files);
+  // What the person adds or removes after the run read the files changes nothing of this Save.
+  files.pop();
+  assert.deepEqual(await flow.save(SAVE), { kind: "saved" });
+  const [original] = [...(await workspace(listOriginals(folder))).values()];
+  assert.equal(original?.name, FILE);
+  assert.equal(original?.goes, true);
+  assert.deepEqual(
+    new Uint8Array(readFileSync(join(folder, "cvs", String(original?.cv), FILE))),
+    GIVEN,
+  );
 });
 
 void test("a run that ends after the import started again leaves nothing to save", async () => {

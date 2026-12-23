@@ -3,11 +3,11 @@
 import { listEntries, loadProfile } from "@applycalm/core/profile";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
-import type { ImportFileText } from "@applycalm/harness-bridge/tools/import-task";
 import { Effect, Result } from "effect";
 import type { FindResult, ImportSave, SaveResult } from "../shared/import-review.ts";
 import type { Settings } from "../shared/settings.ts";
 import type { TurnStop } from "./codex-provider.ts";
+import type { ReadCvFile } from "./cv-files.ts";
 import { reviewOf } from "./cv-import-review.ts";
 import {
   type ConfirmedProvider,
@@ -43,12 +43,14 @@ export interface ImportFlowOptions {
   readonly settings: () => Settings;
   readonly recipientRevision: () => number;
   readonly workspace: Workspace;
+  /** The workspace's folder, where each CV's own file is kept. */
+  readonly folder: string;
 }
 
 export interface ImportFlow {
-  readonly find: (files: readonly ImportFileText[]) => Promise<FindResult>;
+  readonly find: (files: readonly ReadCvFile[]) => Promise<FindResult>;
   /** Keeps the provider the last Read my CVs asked about, then finds again. */
-  readonly confirmProvider: (files: readonly ImportFileText[]) => Promise<FindResult>;
+  readonly confirmProvider: (files: readonly ReadCvFile[]) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
   /**
    * Ends the run at work, which then keeps nothing (owner, 2026-12-07), and forgets what a run
@@ -106,7 +108,7 @@ const refusedBy = (stop: TurnStop) => ({ kind: "refused", reason: reasonOf(stop)
 async function readEntries(
   options: ImportFlowOptions,
   agent: RunAgent,
-  files: readonly ImportFileText[],
+  files: readonly ReadCvFile[],
   { stop, unsaved, once }: Agreed & { readonly stop: AbortSignal },
 ) {
   if (unsaved) return refusedBy(unsaved);
@@ -114,7 +116,8 @@ async function readEntries(
   const confirmed = harnessOf(agent) !== "codex" ? undefined : await confirmedFor(agent, once);
   if (confirmed instanceof Error) return refusedBy(confirmed);
   const harness = options.harness(confirmed, false, setupOf(agent));
-  const outcome = await findEntries(files, harness, options.runs, stop);
+  const texts = files.map(({ name, text }) => ({ name, text }));
+  const outcome = await findEntries(texts, harness, options.runs, stop);
   if (outcome.kind === "provider") {
     if (revision !== options.recipientRevision()) return { kind: "cancelled" } as const;
     const { account, providerFile: file } = agent;
@@ -135,9 +138,28 @@ function currentQuestion(options: ImportFlowOptions, ask: PendingProvider, agent
   return ask.revision === options.recipientRevision() && acceptsConfirmation(agent, ask.file);
 }
 
+/** What a run found, with the files it read. */
+interface Found {
+  readonly proposal: ImportProposal;
+  readonly files: readonly ReadCvFile[];
+}
+
+/** Saves what the person kept of `found`, and each CV's own file with it. */
+async function saveFound(
+  { workspace, folder }: Pick<ImportFlowOptions, "workspace" | "folder">,
+  { proposal, files }: Found,
+  input: ImportSave,
+): Promise<SaveResult> {
+  const originals = { folder, files: files.map((file) => ({ ...file, hasText: true })) };
+  const saved = await workspace(Effect.result(saveImport(proposal, input, originals)));
+  if (Result.isSuccess(saved)) return { kind: "saved" };
+  if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
+  if (saved.failure instanceof NoName) return { kind: "noName" };
+  throw saved.failure;
+}
+
 export function importFlow(options: ImportFlowOptions): ImportFlow {
-  const { workspace } = options;
-  let proposal: ImportProposal | undefined;
+  let found: Found | undefined;
   // The provider a run asked about, kept for the account that run used.
   let asked: PendingProvider | undefined;
   // The run at work. A Stop or a new import ends it, and a run that ended keeps nothing.
@@ -145,7 +167,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
 
   const reset = () => {
     runs.stop();
-    proposal = undefined;
+    found = undefined;
     asked = undefined;
   };
 
@@ -156,7 +178,7 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   };
 
   const look = async (
-    files: readonly ImportFileText[],
+    files: readonly ReadCvFile[],
     stop: AbortSignal,
     confirmed?: PendingProvider,
     agreed: Agreed = {},
@@ -172,11 +194,11 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
       return providerQuestion(asked.provider);
     }
     if (answer.kind === "refused" || answer.kind === "nothing") return answer;
-    proposal = answer.proposal;
+    found = { proposal: answer.proposal, files: [...files] };
     return { kind: "found", review: answer.review };
   };
 
-  const confirmProvider = (files: readonly ImportFileText[]): Promise<FindResult> => {
+  const confirmProvider = (files: readonly ReadCvFile[]): Promise<FindResult> => {
     const ask = asked;
     const stop = begin();
     if (!ask || !currentQuestion(options, ask, options.agentOf(undefined)))
@@ -185,15 +207,10 @@ export function importFlow(options: ImportFlowOptions): ImportFlow {
   };
 
   const save = async (input: ImportSave): Promise<SaveResult> => {
-    if (proposal === undefined) return { kind: "refused" };
-    const saved = await workspace(Effect.result(saveImport(proposal, input)));
-    if (Result.isSuccess(saved)) {
-      proposal = undefined;
-      return { kind: "saved" };
-    }
-    if (saved.failure instanceof ChoiceRefused) return { kind: "refused" };
-    if (saved.failure instanceof NoName) return { kind: "noName" };
-    throw saved.failure;
+    if (found === undefined) return { kind: "refused" };
+    const result = await saveFound(options, found, input);
+    if (result.kind === "saved") found = undefined;
+    return result;
   };
 
   return {

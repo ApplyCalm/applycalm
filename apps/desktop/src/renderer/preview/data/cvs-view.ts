@@ -58,6 +58,12 @@ function printableOf(cv: MadeUpCv, t: TFunction): PrintableCv {
   };
 }
 
+/** The files Maya added two of the CVs from, one sent as it is and one since the CV was edited. */
+const ORIGINALS: Readonly<Record<string, OpenCv["original"]>> = {
+  frontend: { name: "Maya Haddad frontend CV.pdf", hasText: true, goes: true },
+  payments: { name: "maya-haddad-payments-2026.docx", hasText: true, goes: false },
+};
+
 const itemOf = (cv: MadeUpCv, lastUsed: Date | undefined): CvItem => ({
   id: cv.id,
   name: cv.name,
@@ -73,7 +79,8 @@ function openOf(cv: MadeUpCv, lastUsed: Date | undefined, t: TFunction): OpenCv 
       return { id: entry.id, name: entry.name, org: job.company };
     }),
   );
-  return { ...itemOf(cv, lastUsed), entries, printable: printableOf(cv, t) };
+  const original = ORIGINALS[cv.id] ?? null;
+  return { ...itemOf(cv, lastUsed), entries, printable: printableOf(cv, t), original };
 }
 
 /** The CV with this id as its form opens it, or undefined when the preview has none. */

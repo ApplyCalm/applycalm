@@ -9,7 +9,8 @@ import { POINT_CHANNELS, type PointCalls } from "./page-point.ts";
 import type { Preferences } from "@applycalm/core/preferences";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import type { SheetInput } from "./cv-sheet.ts";
-import type { CvEditInput, CvRow, CvTemplateInput, CvToEdit } from "./cvs.ts";
+import { CV_CHOICE_CHANNELS, type CvChoiceCalls } from "./cvs.ts";
+import type { CvEditInput, CvRow, CvToEdit } from "./cvs.ts";
 import type { ErrorsBridge } from "./errors.ts";
 import type { JobLinkBridge } from "./job-link.ts";
 import type { CvFileRow, DroppedFile } from "./import.ts";
@@ -184,8 +185,7 @@ export const CHANNELS = {
   listCvs: "cvs:list",
   cvToEdit: "cvs:edit",
   saveCv: "cvs:save",
-  chooseCvTemplate: "cvs:template",
-  removeCv: "cvs:remove",
+  ...CV_CHOICE_CHANNELS,
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
   searchApplications: "applications:search",
@@ -251,6 +251,7 @@ export interface ApplyCalmBridge
   extends
     ApprovalCalls,
     BackupBridge,
+    CvChoiceCalls,
     ErrorsBridge,
     JobLinkBridge,
     JobStops,
@@ -346,10 +347,6 @@ export interface ApplyCalmBridge
   readonly cvToEdit: (id: string) => Promise<CvToEdit | null>;
   /** Changes a saved CV. An application that has its file already keeps it. */
   readonly saveCv: (input: CvEditInput) => Promise<void>;
-  /** Saves the template one CV prints in from now on. */
-  readonly chooseCvTemplate: (input: CvTemplateInput) => Promise<void>;
-  /** Removes the CV with this id. An application that uses it keeps it (core's remove-cv.ts). */
-  readonly removeCv: (id: string) => Promise<void>;
   /** A picture of the CV's printed page at a scale, from the print template, as a data address. */
   readonly cvSheet: (input: SheetInput) => Promise<string>;
   /** Every application, the one changed last first. */

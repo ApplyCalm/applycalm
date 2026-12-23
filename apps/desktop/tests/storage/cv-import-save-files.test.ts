@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { listOriginals } from "@applycalm/core/cv-originals";
+import { storageLayer } from "@applycalm/core/storage";
+import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
+import { Effect } from "effect";
+import type { SqlClient } from "effect/sql";
+import { saveImport } from "../../src/main/cv-import-save.ts";
+
+// Made-up data only (AGENTS.md, rule 8): Maya imports an English and an Arabic design CV.
+const EN = "maya-design.pdf";
+const AR = "مايا-تصميم.docx";
+const cv = (file: string, language: string, entryIds: string[]) => ({
+  file,
+  language,
+  name: "Design",
+  title: "Web designer",
+  summary: "Designs and builds sites for small presses.",
+  contact: { fullName: "Maya Haddad", email: null, phone: null, location: null, links: [] },
+  entryIds,
+});
+const PROPOSAL: ImportProposal = {
+  cvs: [cv(EN, "en", ["handoff", "zines"]), cv(AR, "ar", ["zines"])],
+  entries: ["handoff", "zines"].map((id) => ({
+    id,
+    type: "project",
+    org: "Corvid Studio",
+    title: id === "handoff" ? "Design handoff kit" : "Zine archive",
+    startDate: null,
+    endDate: null,
+    bullets: ["Built it."],
+    skills: [],
+    files: [EN],
+  })),
+};
+const INPUT = {
+  cvs: [
+    { file: EN, name: "Design", title: "Web designer" },
+    { file: AR, name: "تصميم", title: "مصممة ويب" },
+  ],
+  contact: {},
+  keep: ["handoff", "zines"],
+};
+
+/** Runs `body` on the workspace's SQLite file in `folder`, as the app does. */
+const run = <A, E>(folder: string, body: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+  Effect.runPromise(Effect.provide(body, storageLayer(folder)));
+const fresh = () => mkdtempSync(join(tmpdir(), "applycalm-import-files-"));
+const bytesOf = (text: string) => new TextEncoder().encode(text);
+const GIVEN = [
+  { name: EN, kind: "pdf" as const, bytes: bytesOf("%PDF-1.7 Maya's own design"), hasText: true },
+  { name: AR, kind: "docx" as const, bytes: bytesOf("PK the Arabic one"), hasText: true },
+];
+/** Which files go to employers once `input` is saved, by the name the person gave each. */
+const going = async (input: Parameters<typeof saveImport>[1], proposal = PROPOSAL) => {
+  const folder = fresh();
+  await run(folder, saveImport(proposal, input, { folder, files: GIVEN }));
+  const kept = [...(await run(folder, listOriginals(folder))).values()];
+  return Object.fromEntries(kept.map(({ name, goes }) => [name, goes]));
+};
+
+void test("each CV keeps the file it came from, which goes to employers", async () => {
+  assert.deepEqual(await going(INPUT), { [EN]: true, [AR]: false }, "the Arabic title was edited");
+  assert.deepEqual(
+    await going({ ...INPUT, cvs: [{ file: AR, name: "تصميم", title: "Web designer" }] }),
+    { [AR]: true },
+    "a CV the person left out keeps no file",
+  );
+});
+
+void test("a CV the person changed in the review goes out as ApplyCalm's PDF, with its file kept", async () => {
+  const [english] = INPUT.cvs;
+  assert.ok(english);
+  const one = { ...INPUT, cvs: [english] };
+  const same = { id: "handoff", title: "Design handoff kit", bullets: ["Built it."], skills: [] };
+  assert.deepEqual(
+    await going({ ...one, keep: ["handoff"] }),
+    { [EN]: false },
+    "an unticked entry",
+  );
+  assert.deepEqual(
+    await going({ ...one, edits: [{ ...same, bullets: ["Built it for two teams."] }] }),
+    { [EN]: false },
+    "an edited entry",
+  );
+  assert.deepEqual(await going({ ...one, edits: [same] }), { [EN]: true }, "an edit undone");
+  assert.deepEqual(await going({ ...INPUT, cvs: [{ ...english, name: "Mine" }] }), { [EN]: true });
+});
+
+void test("a refused import keeps no file", async () => {
+  const folder = fresh();
+  const wrong = { ...INPUT, contact: { phone: "+1 555 0100" } };
+  await run(folder, Effect.flip(saveImport(PROPOSAL, wrong, { folder, files: GIVEN })));
+  assert.equal(existsSync(join(folder, "cvs")), false);
+  assert.equal((await run(folder, listOriginals(folder))).size, 0);
+});

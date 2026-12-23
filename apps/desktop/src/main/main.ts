@@ -388,9 +388,9 @@ async function start(): Promise<void> {
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
   serveCodexAccounts(window, setup.providers, settings, signIns);
-  const imports = importFlow({ ...setup, workspace });
+  const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
-  serveCvs(window, { workspace, messages: text, faces });
+  serveCvs(window, { workspace, folder, messages: text, faces, failed: caught.actionFailed });
   serveApplications(window, workspace, folder, changed);
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
