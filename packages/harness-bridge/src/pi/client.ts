@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { Data, Effect, Schema } from "effect";
 import type { HarnessTurn } from "../harness.ts";
+import { type Steers, steersOf } from "../steer.ts";
 import type { PiModel } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
@@ -47,6 +48,7 @@ const frame = Schema.decodeUnknownSync(
     }),
   ),
 );
+const queued = Schema.is(Schema.Struct({ disposition: Schema.Literal("queued") }));
 const role = Schema.decodeUnknownSync(Schema.Struct({ role: Schema.String }));
 const message = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -82,6 +84,18 @@ async function* frames(child: ChildProcessWithoutNullStreams) {
 
 function send(child: ChildProcessWithoutNullStreams, record: object) {
   child.stdin.write(JSON.stringify(record) + "\n");
+}
+
+/** Pi reads the words between two steps of the turn at work. */
+function steering(child: ChildProcessWithoutNullStreams) {
+  const steered = new Set<string>();
+  return {
+    steer: async (id: string, words: string) => {
+      steered.add(id);
+      send(child, { id, type: "prompt", message: words, streamingBehavior: "steer" });
+    },
+    steered: (id: string) => steered.has(id),
+  };
 }
 
 function launch(command: Command) {
@@ -122,6 +136,7 @@ function launch(command: Command) {
       active = true;
       send(child, { id: "prompt", type: "prompt", ...data });
     },
+    ...steering(child),
     settled() {
       active = false;
     },
@@ -166,10 +181,28 @@ export const piModels = (command: Command) =>
     call("models", async () => catalog(await rpc.request("get_available_models")).models),
   );
 
-async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal) {
+type Frame = ReturnType<typeof frame>;
+
+/** Notes what `event` says of the words sent into the turn, and whether it answers their sending. */
+function heedSteers(rpc: Rpc, steers: Steers, task: { begun: boolean }, event: Frame) {
+  if (event.type === "message_start" && role(event.message).role === "user") {
+    // Pi names no id, but it reads the task first and then the words in the order they came.
+    const [first] = steers.waiting();
+    if (task.begun && first !== undefined) steers.read(first);
+    task.begun = true;
+  }
+  const { id } = event;
+  if (event.type !== "response" || id === undefined || !rpc.steered(id)) return false;
+  if (!event.success || !queued(event.data)) steers.dropped(id);
+  return true;
+}
+
+async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers: Steers) {
   let reason: string | undefined;
   let acknowledged = false;
+  const task = { begun: false };
   for await (const event of rpc.events) {
+    if (heedSteers(rpc, steers, task, event)) continue;
     if (event.type === "response") {
       if (event.id === "clear" || event.id === "stop") continue;
       if (event.id !== "prompt" || event.command !== "prompt" || !event.success) {
@@ -180,9 +213,11 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal) {
       acknowledged = true;
       // Pi can take the task as it is told to stop, and a stopped turn never starts.
       if (!signal.aborted) turn.started?.();
+      if (!signal.aborted) steers.open();
     }
     if (event.type === "agent_settled") {
-      rpc.settled();
+      // Pi could start on words it has not read, so the end clears them as a stop does.
+      if (steers.waiting().length === 0) rpc.settled();
       if (acknowledged && event.aborted === false && reason === "stop") return "completed";
       throw new PiFailure({ step: "incomplete" });
     }
@@ -241,7 +276,11 @@ export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel, ef
       yield* call("extension", () => unlink(command.ready));
       const result = yield* call("reply", (signal) => {
         rpc.start({ message: "ApplyCalm task:\n" + turn.task, images });
-        return settled(rpc, turn, signal).finally(rpc.readDone);
+        const steers = steersOf(turn.takesWords, rpc.steer);
+        return settled(rpc, turn, signal, steers).finally(() => {
+          steers.end();
+          rpc.readDone();
+        });
       });
       return typeof result === "string" ? result : yield* Effect.die(result.error);
     }),

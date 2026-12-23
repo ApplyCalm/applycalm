@@ -37,6 +37,12 @@ const envOf = (setup: CliSetup) => ({
   CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
 });
 
+// Claude Code reads the words between two steps of the turn, as T3 Code sends them.
+const steer = (uuid: string, text: string) => {
+  const message = { role: "user", content: [{ type: "text", text }] };
+  return JSON.stringify({ type: "user", message, uuid, priority: "next" }) + "\n";
+};
+
 async function commandOf(setup: CliSetup, turn: CliTurn, model: string): Promise<CliCommand> {
   const search = "found" in turn;
   const file = join(turn.cwd, "mcp.json");
@@ -87,6 +93,7 @@ async function commandOf(setup: CliSetup, turn: CliTurn, model: string): Promise
           }),
     },
     input: JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n",
+    ...(search || turn.takesWords === undefined ? {} : { steer }),
   };
 }
 
@@ -103,6 +110,11 @@ const event = Schema.decodeUnknownSync(
       message: Schema.optionalKey(Schema.Unknown),
       is_error: Schema.optionalKey(Schema.Boolean),
       tool_use_result: Schema.optionalKey(Schema.Unknown),
+      terminal_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      command_uuid: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      state: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      user_message_uuid: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      user_message_uuids: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
     }),
   ),
 );
@@ -128,27 +140,48 @@ function locked(started: ReturnType<typeof event>, search: boolean): boolean {
   );
 }
 
+const DROPPED = ["cancelled", "discarded", "refused"];
+
+/** What a line says of words sent into the turn: Claude Code names each by the id it came under. */
+function sentWords(read: ReturnType<typeof event>): readonly Heard[] {
+  const { command_uuid: command, user_message_uuid: one, user_message_uuids: many } = read;
+  if (read.type === "command_lifecycle") {
+    if (!command) return [];
+    if (read.state === "started") return [{ kind: "read", ids: [command] }];
+    return DROPPED.includes(read.state ?? "") ? [{ kind: "dropped", ids: [command] }] : [];
+  }
+  const ids = many ?? (one ? [one] : []);
+  return ids.length > 0 ? [{ kind: "read", ids }] : [];
+}
+
+const CUT = ["aborted_streaming", "aborted_tools"];
+
 /** What each line of Claude Code's output says, for a turn that searches or one that works. */
 export const claudeReader =
   (search: boolean) =>
   (line: string): readonly Heard[] => {
     const read = event(line);
-    if (read.type === "system" && read.subtype === "init")
-      return [locked(read, search) ? { kind: "started" } : { kind: "failed", step: "lockdown" }];
-    if (read.type === "user") {
-      const addresses = search ? listed(read.tool_use_result) : [];
-      return addresses.length > 0 ? [{ kind: "found", addresses }] : [];
-    }
-    if (read.type === "result")
-      return read.subtype === "success" && read.is_error === false
-        ? [{ kind: "ended" }]
-        : [{ kind: "failed", step: "prompt" }];
-    if (read.type !== "assistant") return [];
-    const words = reply(read.message)
-      .content.flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
-      .join("");
-    return words.trim() === "" ? [] : [{ kind: "said", words }];
+    return [...sentWords(read), ...turnLine(read, search)];
   };
+
+function turnLine(read: ReturnType<typeof event>, search: boolean): readonly Heard[] {
+  if (read.type === "system" && read.subtype === "init")
+    return [locked(read, search) ? { kind: "started" } : { kind: "failed", step: "lockdown" }];
+  if (read.type === "user") {
+    const addresses = search ? listed(read.tool_use_result) : [];
+    return addresses.length > 0 ? [{ kind: "found", addresses }] : [];
+  }
+  if (read.type === "result" && CUT.includes(read.terminal_reason ?? "")) return [{ kind: "cut" }];
+  if (read.type === "result")
+    return read.subtype === "success" && read.is_error === false
+      ? [{ kind: "ended" }]
+      : [{ kind: "failed", step: "prompt" }];
+  if (read.type !== "assistant") return [];
+  const words = reply(read.message)
+    .content.flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
+    .join("");
+  return words.trim() === "" ? [] : [{ kind: "said", words }];
+}
 
 const status = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ loggedIn: Schema.Boolean })),

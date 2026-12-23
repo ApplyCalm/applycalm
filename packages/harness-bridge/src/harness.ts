@@ -3,6 +3,7 @@
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { Effect } from "effect";
 import type { ApplyCalmServer } from "./codex/lockdown.ts";
+import type { Steer } from "./steer.ts";
 
 /** A picture the person attached to a message, as a turn's input takes it: its kind and bytes. */
 export type TurnPicture = Pick<ToldPicture, "kind" | "bytes">;
@@ -24,14 +25,16 @@ export interface HarnessTurn {
    * A harness that fails before that never calls it.
    */
   readonly started?: () => void;
+  /** Gets the way to send words into the turn, from a harness that takes them while it works. */
+  readonly takesWords?: (steer: Steer) => void;
 }
 
 /**
  * A turn that only searches the web (ARCHITECTURE §3.3): the harness's own web search is its one
  * tool, so it has no tool server of ApplyCalm's. It comes before the site is confirmed, so it has
- * no picture either.
+ * no picture either. It reads the words it starts from alone, so it takes no others while it works.
  */
-export interface SearchTurn extends Omit<HarnessTurn, "server" | "pictures"> {
+export interface SearchTurn extends Omit<HarnessTurn, "server" | "pictures" | "takesWords"> {
   /** Hears the addresses each web search of the turn lists, as the search lists them. */
   readonly found: (addresses: readonly string[]) => Promise<void>;
 }

@@ -4,6 +4,7 @@ import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 import { Data, Effect, Exit, Option } from "effect";
 import { searchResults } from "./search.ts";
+import { acpSteers, type Asks, type SteersBy } from "./steer.ts";
 import type { HarnessTurn, SearchTurn } from "../harness.ts";
 
 export interface AcpCommand {
@@ -21,6 +22,8 @@ export interface AcpCommand {
    * say which tool it is. Any other call ends the turn.
    */
   readonly allows?: (call: acp.SessionUpdate) => boolean | undefined;
+  /** How the agent of this version takes words while it works, when it does. */
+  readonly steers?: (version: string | undefined) => SteersBy | undefined;
 }
 
 export type Selection = readonly [id: string, value: string];
@@ -148,7 +151,7 @@ const open = (agent: acp.ClientContext, command: AcpCommand) =>
       opened = { ...opened, configOptions };
     }
     const remove = can?.delete ? session.delete : can?.close ? session.close : undefined;
-    return { opened, remove };
+    return { opened, remove, version: hello.agentInfo?.version };
   });
 
 function choices(options: acp.SessionConfigSelectOptions) {
@@ -190,6 +193,7 @@ function content(turn: HarnessTurn | SearchTurn): acp.ContentBlock[] {
 interface Session {
   readonly agent: acp.ClientContext;
   readonly opened: acp.NewSessionResponse;
+  readonly version: string | undefined;
 }
 
 function withSession<A>(
@@ -206,9 +210,9 @@ function withSession<A>(
       );
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          const { opened, remove } = yield* restore(open(agent, command));
+          const { opened, remove, version } = yield* restore(open(agent, command));
           // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
-          const result = yield* Effect.exit(restore(work({ agent, opened })));
+          const result = yield* Effect.exit(restore(work({ agent, opened, version })));
           // That agent was killed, so nothing is left to close its session.
           if (Option.getOrUndefined(Exit.findErrorOption(result))?.step === LOCKDOWN)
             return yield* result;
@@ -301,6 +305,39 @@ function callsOf({ allows }: AcpCommand) {
   };
 }
 
+/** Sends the turn's task, and the person's words while the agent works on it. */
+function prompting(command: AcpCommand, turn: HarnessTurn | SearchTurn, at: Session) {
+  let steers: ReturnType<typeof acpSteers> | undefined;
+  let working = false;
+  return {
+    hear(update: acp.SessionUpdate) {
+      steers?.hear(update);
+      // The agent can take prompts in any order, so no words go before it is at work on the task.
+      if (!working) steers?.open();
+      working = true;
+    },
+    async run(cancellationSignal: AbortSignal) {
+      const { sessionId } = at.opened;
+      const limits = { ...bounded, cancellationSignal };
+      const ask = (prompt: acp.ContentBlock[]) =>
+        at.agent.request(session.prompt, { sessionId, prompt }, limits);
+      const asks: Asks = {
+        prompt: (text) => ask([{ type: "text", text }]),
+        request: (method, params) => at.agent.request(method, { sessionId, ...params }, limits),
+      };
+      const by = command.steers?.(at.version);
+      if (by && "takesWords" in turn) steers = acpSteers(by, asks, turn.takesWords);
+      try {
+        const { stopReason } = await ask(content(turn));
+        if (stopReason !== "end_turn" || !steers) return stopReason;
+        return await steers.settled();
+      } finally {
+        steers?.end();
+      }
+    },
+  };
+}
+
 export const runAcp = (
   command: AcpCommand,
   turn: HarnessTurn | SearchTurn,
@@ -310,19 +347,23 @@ export const runAcp = (
   Effect.suspend(() => {
     let active: string | undefined;
     const answers = replies(turn);
+    let prompts: ReturnType<typeof prompting> | undefined;
     const locked = new AbortController();
     const allowed = callsOf(command);
     const receive = ({ sessionId, update }: acp.SessionNotification) => {
       if (sessionId !== active || locked.signal.aborted) return true;
-      if (allowed(update)) answers.receive(update);
-      else locked.abort();
+      if (allowed(update)) {
+        answers.receive(update);
+        prompts?.hear(update);
+      } else locked.abort();
       return !locked.signal.aborted;
     };
     return withSession(
       command,
       receive,
-      ({ opened, agent }) =>
+      (at) =>
         Effect.gen(function* () {
+          const { opened } = at;
           if (!acceptsSelection(opened, model, command.select))
             return yield* Effect.fail(new AcpFailure({ step: "selection" }));
           if (command.searchReady) {
@@ -331,12 +372,10 @@ export const runAcp = (
           }
           active = opened.sessionId;
           turn.started?.();
+          const asked = prompting(command, turn, at);
+          prompts = asked;
           const result = yield* call("prompt", (signal) =>
-            agent.request(
-              session.prompt,
-              { sessionId: opened.sessionId, prompt: content(turn) },
-              { ...bounded, cancellationSignal: AbortSignal.any([signal, locked.signal]) },
-            ),
+            asked.run(AbortSignal.any([signal, locked.signal])),
           ).pipe(
             Effect.mapError((error) => (locked.signal.aborted ? lockdown() : error)),
             Effect.ensuring(
@@ -347,7 +386,7 @@ export const runAcp = (
             ),
           );
           if (locked.signal.aborted) return yield* Effect.fail(lockdown());
-          return result.stopReason === "end_turn" ? "completed" : result.stopReason;
+          return result === "end_turn" ? "completed" : result;
         }),
       deletionFailed,
     );

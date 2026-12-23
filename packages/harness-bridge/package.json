@@ -24,6 +24,7 @@
     "./pi/model-options": "./src/pi/model-options.ts",
     "./pi/harness": "./src/pi/harness.ts",
     "./playbooks": "./src/playbooks.ts",
+    "./steer": "./src/steer.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/job-task": "./src/tools/job-task.ts",

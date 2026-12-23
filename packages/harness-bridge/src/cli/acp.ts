@@ -60,6 +60,12 @@ const antigravityAllows = (results: string) => (update: unknown) => {
   return call.name === "call_mcp_tool" && call.rawInput?.ServerName === AGENT;
 };
 
+// The first version that reads a prompt sent while it works in the same turn (T3 Code's source).
+const steersFrom = (version = "") => {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  return major > 1 || (major === 1 && minor >= 5) ? ("prompt" as const) : undefined;
+};
+
 // An agent of the run's own lists one tool, so Antigravity has no shell, web, writing or helper tool.
 // It reads files because Antigravity saves a long result to one and shows the agent only its path.
 // A settings folder of the run's own leaves out the person's rules, servers and permissions, and
@@ -108,6 +114,7 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     // The tools' schemas go in the prompt, as the agent may not read the folder they are saved in.
     session: sessionOf(turn, turn && { antigravity: { forceAllToolsEager: true } }),
     allows: antigravityAllows(results),
+    steers: steersFrom,
   } satisfies AcpCommand;
 }
 
@@ -145,8 +152,18 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     // The v3 engine refuses `--agent` and takes the session's first agent here.
     session: sessionOf(turn, { kiro: { modeId: AGENT } }),
     allows: kiroAllows,
+    steers: () => "kiro",
   } satisfies AcpCommand;
 }
+
+// Kiro's agent notes for Kiro's own screen that it read the words, at the end of its reply.
+const withoutNotes = (turn: HarnessTurn): HarnessTurn => ({
+  ...turn,
+  said: async (words) => {
+    const said = words.replaceAll(/\s*\[STEERING steer-[^\]]*\]/g, "");
+    if (said.trim() !== "") await turn.said?.(said);
+  },
+});
 
 const commands = { antigravity, kiro };
 
@@ -157,7 +174,7 @@ const commandFor = (
   turn?: HarnessTurn,
 ): Effect.Effect<AcpCommand, CliFailure> =>
   Effect.tryPromise({
-    try: () => commands[provider](setup, cwd, turn),
+    try: (): Promise<AcpCommand> => commands[provider](setup, cwd, turn),
     catch: () => new CliFailure({ provider, step: "config" }),
   });
 
@@ -201,7 +218,8 @@ export const runAcpCli = (
       ...(provider === "kiro" ? [["mode", AGENT] as const, ["autopilot", "off"] as const] : []),
       ["model", model] as const,
     ];
-    const end = yield* runAcp({ ...command, select }, turn, model);
+    const shown = provider === "kiro" ? withoutNotes(turn) : turn;
+    const end = yield* runAcp({ ...command, select }, shown, model);
     if (end !== "completed")
       return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));
     return end;
