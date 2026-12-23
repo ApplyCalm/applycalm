@@ -97,7 +97,7 @@ export function personItem(
   message: Sent,
   steering: readonly number[] = [],
 ): Extract<FeedItem, { kind: "person" }> {
-  const { text, sentAt, pictures, documents, otherFiles, queued, steeredAt } = message;
+  const { text, sentAt, pictures, documents, otherFiles, fields, queued, steeredAt } = message;
   const onItsWay = queued !== undefined && steering.includes(queued);
   return {
     kind: "person",
@@ -106,6 +106,7 @@ export function personItem(
     ...(pictures.length === 0 ? {} : { pictures }),
     ...(documents === undefined ? {} : { documents }),
     ...(otherFiles === undefined ? {} : { otherFiles }),
+    ...(fields === undefined ? {} : { fields }),
     ...(queued === undefined
       ? {}
       : { queued: { message: queued, sentAt, ...(onItsWay ? { steering: true } : {}) } }),

@@ -33,12 +33,14 @@ export type OffReason =
   | "unavailable"
   | "sending"
   | "askFiles"
+  | "askFields"
   | "reading"
   | "interrupted"
   | "locked"
   | "room"
   | "long"
-  | "words";
+  | "words"
+  | "wrong";
 
 export interface OffWith {
   readonly off: "loading" | "unavailable" | undefined;
@@ -46,6 +48,8 @@ export interface OffWith {
   readonly busy: boolean;
   /** The box holds files and names a model, whose helper reads words alone. */
   readonly askFiles?: boolean;
+  /** The box names fields of the page and a model, whose helper is told of no field. */
+  readonly askFields?: boolean;
   /** A picture is still being read. */
   readonly reading: boolean;
   readonly interrupted?: boolean;
@@ -54,6 +58,8 @@ export interface OffWith {
   /** The draft holds more files than an application takes. */
   readonly pastRoom?: boolean;
   readonly pictured: boolean;
+  /** The message names fields of the page. */
+  readonly pointed?: boolean;
   /** The most characters a message holds, when the box has a limit. */
   readonly max: number | undefined;
 }
@@ -63,18 +69,24 @@ export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
   if (box.off) return box.off;
   if (box.busy) return "sending";
   if (box.askFiles) return "askFiles";
+  if (box.askFields) return "askFields";
   if (box.reading) return "reading";
   if (box.interrupted) return "interrupted";
   if (box.locked) return "locked";
   if (box.pastRoom) return "room";
   const { length } = text.trim();
   if (box.max !== undefined && length > box.max) return "long";
-  return box.pictured && length === 0 ? "words" : undefined;
+  if (length > 0) return undefined;
+  if (box.pointed) return "wrong";
+  return box.pictured ? "words" : undefined;
 }
 
-/** Whether the box holds something to send: words or a picture, in a box that sends. */
-export function writtenIn(box: { sends: boolean; pictured: boolean }, text: string): boolean {
-  return box.sends && (box.pictured || text.trim() !== "");
+/** Whether the box holds something to send: words, a picture or a field, in a box that sends. */
+export function writtenIn(
+  box: { sends: boolean; pictured: boolean; pointed?: boolean },
+  text: string,
+): boolean {
+  return box.sends && (box.pictured || box.pointed === true || text.trim() !== "");
 }
 
 export interface ButtonsWith {

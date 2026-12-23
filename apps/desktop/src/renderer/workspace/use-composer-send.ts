@@ -1,5 +1,7 @@
+import type { PointedField } from "@applycalm/core/message-fields";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import { type BoxDraft, boxes, setSending } from "./box-draft.ts";
+import { fieldsBack } from "./field-draft.ts";
 import { type DraftAttachment, restoredText } from "./picture-draft.ts";
 import type { PictureDraft, Refused } from "./use-picture-draft.ts";
 
@@ -11,13 +13,14 @@ export interface AgentChanged {
 type Refusal = PictureRefusal | AgentChanged;
 
 /**
- * Sends the box's words with its pictures. An answer that comes later says whether the message was
+ * Sends the box's words with its pictures and its fields. An answer that comes later says whether the message was
  * kept: undefined when it was, or why not. With `steer`, the turn at work takes it when it can.
  */
 export type Send = (
   text: string,
   pictures: readonly DraftAttachment[],
   steer: boolean,
+  fields: readonly PointedField[],
 ) => Promise<Refusal | undefined> | undefined;
 
 interface Box {
@@ -61,13 +64,13 @@ export function useComposerSend({ key, send, draft, change }: Box) {
   const submit = (text: string, steer = false, kept?: () => void): void => {
     // The file can disappear before the button has redrawn.
     if (send === undefined || boxes.get(key).sending || draft.blocked()) return;
-    const pictures = draft.take();
-    change((now) => ({ ...now, text: "", unsent: false }));
-    const answer = send(text, pictures, steer);
+    const [{ fields }, pictures] = [boxes.get(key), draft.take()];
+    change((now) => ({ ...now, text: "", fields: [], unsent: false }));
+    const answer = send(text, pictures, steer, fields);
     if (answer === undefined) return;
     setSending(key, true);
     const back = (why?: Refused) => {
-      change((now) => ({ ...now, text: restoredText(now.text, text) }));
+      change((now) => ({ ...fieldsBack(now, fields), text: restoredText(now.text, text) }));
       draft.putBack(pictures, why);
     };
     void settle(answer, back, kept);

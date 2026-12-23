@@ -77,17 +77,19 @@ export function foldStates(
 
 /**
  * Whether a message's bubble has another bubble of the person right before it, and right after
- * it. A message's pictures stand before its bubble, so it joins only the message after it.
+ * it. A message's files and fields stand before its bubble, so it joins only the message after it.
  */
 export interface Join {
   readonly before: boolean;
   readonly after: boolean;
 }
 
-/** Whether the entry is a message of the person's with files. */
+/** Whether the entry is a message of the person's with files, or with fields of the page. */
 export const hasFiles = (item: FeedItem): boolean =>
   item.kind === "person" &&
-  [item.pictures, item.documents, item.otherFiles].some((files) => (files?.length ?? 0) > 0);
+  [item.pictures, item.documents, item.otherFiles, item.fields].some(
+    (files) => (files?.length ?? 0) > 0,
+  );
 
 /** A message with no mark of its own. One queued, or sent into a run, stands over its mark. */
 const joinable = (item: FeedItem | undefined): boolean =>

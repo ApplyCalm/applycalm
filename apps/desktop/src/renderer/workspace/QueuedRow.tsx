@@ -127,7 +127,7 @@ interface QueuedRowProps {
   readonly of: Editing;
   /** The message is on its way into the turn at work, so nothing changes it any more. */
   readonly steering: boolean;
-  /** It holds files, which only the next turn reads. */
+  /** It holds files or names fields, which only the next turn reads. */
   readonly filed: boolean;
 }
 

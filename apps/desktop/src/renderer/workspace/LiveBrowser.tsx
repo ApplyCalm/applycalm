@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BookmarkPlus, CircleAlert, RotateCw } from "lucide-react";
+import { BookmarkPlus, CircleAlert, RotateCw } from "lucide-react";
 import { type RefObject, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
@@ -11,12 +11,15 @@ import { PageAddressContext } from "../frame/page-address.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
+import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
+import { PointButton, PointRow } from "./PointBar.tsx";
 import { canSavePage } from "./save-page.ts";
 import { tabWithPage } from "./tab-with-page.ts";
 import { type Control, useBrowserControl } from "./use-browser-control.ts";
+import { usePointing } from "./use-pointing.ts";
 
 /**
  * The tab's latest state, from the main process, or undefined before a page opens. The pane asks
@@ -300,8 +303,10 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
 }
 
 interface PaneProps {
-  /** Only a fresh view of the selected job can say its fill is due again. */
-  readonly handBack?: string | undefined;
+  /** The open application, whose message can name fields of the page. */
+  readonly application?: string;
+  /** Only a fresh view of the open application can say its fill is due again. */
+  readonly handBack?: boolean;
   /** Whether that Hand back fills the form again (live-fill.ts). */
   readonly refills?: boolean;
 }
@@ -381,8 +386,10 @@ function ActivityNotice() {
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
-export function LiveBrowserPane({ handBack, refills = false }: PaneProps) {
-  const { agent, reads, busy, control, outage } = useBrowserControl(handBack);
+export function LiveBrowserPane({ application, handBack = false, refills = false }: PaneProps) {
+  const { agent, reads, busy, control, outage } = useBrowserControl(
+    handBack ? application : undefined,
+  );
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -393,6 +400,7 @@ export function LiveBrowserPane({ handBack, refills = false }: PaneProps) {
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
+  const pointing = usePointing(application, placed, onTrouble);
   const area = { more, tab, onTrouble, refills: refills && offersBack(control) };
   return (
     <section
@@ -403,40 +411,17 @@ export function LiveBrowserPane({ handBack, refills = false }: PaneProps) {
     >
       <LiveTabs state={tabs} onTrouble={onTrouble} />
       <div className={TOOLBAR}>
-        <IconButton
-          icon={ArrowLeft}
-          pointing
-          name={t("browser.back")}
-          disabled={state?.canGoBack !== true}
-          onClick={() => {
-            void window.applycalm.goBack().catch(onTrouble);
-          }}
-        />
-        <IconButton
-          icon={ArrowRight}
-          pointing
-          name={t("browser.forward")}
-          disabled={state?.canGoForward !== true}
-          onClick={() => {
-            void window.applycalm.goForward().catch(onTrouble);
-          }}
-        />
-        <IconButton
-          icon={RotateCw}
-          name={t("browser.reload")}
-          disabled={state === undefined}
-          onClick={() => {
-            void window.applycalm.reload().catch(onTrouble);
-          }}
-        />
+        <HistoryButtons state={state} onTrouble={onTrouble} />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         {outage ? <ActivityNotice /> : null}
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
         {control === undefined ? null : <ControlButton control={control} />}
+        {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         <MoreMenu look={state?.look} more={more} onFind={find.ask} onTrouble={onTrouble} />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
+      <PointRow pointing={pointing} />
       <PageArea state={state} trouble={trouble} {...area} />
     </section>
   );

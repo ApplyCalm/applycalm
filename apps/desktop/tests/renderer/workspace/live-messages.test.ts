@@ -184,3 +184,10 @@ void test("the last line says a search has no words left, until the person write
   assert.deepEqual(wants({ ...job, application: base.application }), [false, false]);
   assert.deepEqual(wants({ ...job, agent: { ...base.agent, pi: true } }), [false, false]);
 });
+
+void test("a message about a field of the page stands in the feed with that field", () => {
+  const page = "https://jobs.example.com/apply";
+  const fields = [{ question: "City", kind: "textbox" as const, nth: 1, of: 1, page }];
+  const last = feedOf([run([])], [wrote("Should say Berlin.", 5, { queued: 3, fields })]).at(-1);
+  assert.deepEqual(last?.kind === "person" ? last.fields : undefined, fields);
+});

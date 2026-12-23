@@ -1,7 +1,9 @@
 // What the page sends with files: a message, and an answer on a question card. The main process
 // says whether it kept both the words and the files, or why it kept neither.
+import { type PointedField, withFields } from "@applycalm/core/message-fields";
 import type { PictureRefusal, PicturesAnswer, SentFiles } from "../../shared/job-pictures.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
+import type { Send } from "./use-composer-send.ts";
 
 const sentFiles = (files: readonly DraftAttachment[]): SentFiles =>
   files.map((file) =>
@@ -20,21 +22,30 @@ interface Message {
   readonly text: string;
   /** Whether it goes into the turn at work. One with files waits for the next turn. */
   readonly steer: boolean;
+  /** The fields of the page it is about. */
+  readonly fields: readonly PointedField[];
 }
 
 /** Sends the box's message, and fails when the main process did not keep it. */
 export async function sentMessage(
   application: string,
-  { text, steer }: Message,
+  { text, steer, fields }: Message,
   files: readonly DraftAttachment[],
 ): Promise<PictureRefusal | undefined> {
+  const pointed = withFields(fields.length === 0 ? undefined : fields);
   if (files.length === 0) {
-    await window.applycalm.sendJobMessage({ application, text, steer });
+    await window.applycalm.sendJobMessage({ application, text, steer, ...pointed });
     return undefined;
   }
-  const message = { application, text, pictures: sentFiles(files) };
+  const message = { application, text, pictures: sentFiles(files), ...pointed };
   return refusalOf(await window.applycalm.sendJobPictures(message));
 }
+
+/** The message box's way to send to `application`. */
+export const sendTo =
+  (application: string): Send =>
+  (text, pictures, steer, fields) =>
+    sentMessage(application, { text, steer, fields }, pictures);
 
 interface Answer {
   readonly application: string;

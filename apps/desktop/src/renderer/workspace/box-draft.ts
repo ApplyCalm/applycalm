@@ -1,6 +1,7 @@
 // The draft of a message box: its words, its pictures, the lines over them and the reads of its
 // files under way, kept per application in the page (kept.ts). A send that fails after the person
 // left comes back to its own box, and a picture read after they left joins it.
+import type { PointedField } from "@applycalm/core/message-fields";
 import { keptStore } from "./kept.ts";
 import type { AskedModel } from "./model-mention.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
@@ -26,6 +27,8 @@ export interface BoxDraft {
   /** The words are on their way to a helper, and stay as they are until the app says it started. */
   readonly held?: boolean;
   readonly pictures: readonly DraftAttachment[];
+  /** The fields of the page the person pointed at for the message. */
+  readonly fields: readonly PointedField[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
   /** The file a long paste became, until the draft's files change again. */
@@ -55,6 +58,7 @@ export const takesModel = ({ held = false, sending = false }: BoxDraft): boolean
 const EMPTY: BoxDraft = {
   text: "",
   pictures: [],
+  fields: [],
   interrupted: [],
   refused: undefined,
   unsent: false,
@@ -66,6 +70,7 @@ export const boxes = keptStore(
     box.text === "" &&
     box.asks === undefined &&
     box.pictures.length === 0 &&
+    box.fields.length === 0 &&
     box.interrupted.length === 0 &&
     !box.sending &&
     !box.preparing &&

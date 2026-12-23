@@ -118,6 +118,7 @@ void test("a box that sends holds something once it has words or a picture", () 
   assert.equal(writtenIn({ sends: true, pictured: false }, " Lead with it "), true);
   assert.equal(writtenIn({ sends: true, pictured: true }, ""), true);
   assert.equal(writtenIn({ sends: true, pictured: false }, "  \n"), false);
+  assert.equal(writtenIn({ sends: true, pictured: false, pointed: true }, ""), true);
 });
 
 void test("a drawn box, which sends nothing, keeps Stop whatever is written in it", () => {
@@ -143,6 +144,21 @@ void test("a message to a helper says that it takes no files, before what a file
   const filed = { ...BOX, askFiles: true, reading: true, locked: true };
   assert.equal(offReasonOf(filed, LINE), "askFiles");
   assert.equal(offReasonOf({ ...filed, busy: true }, LINE), "sending");
+});
+
+void test("a message to a helper says that it is told of no field", () => {
+  const pointed = { ...BOX, askFields: true, pointed: true };
+  assert.equal(offReasonOf(pointed, LINE), "askFields");
+  assert.equal(offReasonOf(pointed, ""), "askFields");
+  assert.equal(offReasonOf({ ...pointed, askFiles: true }, LINE), "askFiles");
+});
+
+void test("a message about a field asks what is wrong, before what its files are for", () => {
+  const pointed = { ...BOX, pointed: true };
+  assert.equal(offReasonOf(pointed, " "), "wrong");
+  assert.equal(offReasonOf({ ...pointed, pictured: true }, ""), "wrong");
+  assert.equal(offReasonOf({ ...BOX, pictured: true }, ""), "words");
+  assert.equal(offReasonOf(pointed, "Should say Berlin"), undefined);
 });
 
 void test("Send explains an interrupted attachment even when the message has words", () => {
