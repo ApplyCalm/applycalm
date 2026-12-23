@@ -160,12 +160,24 @@ async function approvedFiles(language: string): Promise<string[]> {
 }
 
 void test("a CV whose letters a PDF gives back wrong gets the Word file too", async () => {
-  for (const language of ["he", "fa", "ur-PK", "hi", "bn", "ta", "km", "ja", "zh-CN"])
+  for (const language of [
+    "ar_EG",
+    "he",
+    "fa",
+    "ur-PK",
+    "zh_Hans_CN",
+    "hi",
+    "bn",
+    "ta",
+    "km",
+    "ja",
+    "zh-CN",
+  ])
     assert.ok((await approvedFiles(language)).includes("resume.docx"), language);
 });
 
 void test("a CV whose PDF reads back whole gets no Word file", async () => {
-  for (const language of ["de", "zh-TW", "ko", "th", "el", "uk", "am"])
+  for (const language of ["de", "de_CH", "zh-TW", "ko", "th", "el", "uk", "am"])
     assert.ok(!(await approvedFiles(language)).includes("resume.docx"), language);
 });
 

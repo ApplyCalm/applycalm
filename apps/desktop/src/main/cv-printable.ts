@@ -1,7 +1,7 @@
 // A stored CV as the print template takes it (ARCHITECTURE §7, step 4). The owner chose on
 // 2026-12-02 that a CV prints as jobs with their entries, then education and certifications.
 import type { StoredCv } from "@applycalm/core/cvs";
-import { isLanguageCode } from "@applycalm/core/languages";
+import { codeOfTag } from "@applycalm/core/languages";
 import { cvSkills } from "@applycalm/core/cv-skills";
 import type { StoredEntry, StoredProfile } from "@applycalm/core/profile";
 import type { PrintableCv, PrintableEntry, PrintableSection } from "@applycalm/resume-engine/print";
@@ -124,11 +124,12 @@ export function printableCv(
   const shown = listed(cv, entries);
   const ofType = (type: StoredEntry["type"]) => shown.filter((found) => found.type === type);
   const unplaced = shown.filter((found) => isWork(found) && found.roleId === null);
+  const code = codeOfTag(cv.language);
   const contact = [profile?.email, profile?.phone, profile?.location, ...(profile?.links ?? [])];
   return {
     template: templateOf(cv.template),
     language: cv.language,
-    direction: isLanguageCode(cv.language) ? directionOf(cv.language) : "ltr",
+    direction: code === undefined ? "ltr" : directionOf(code),
     name: profile?.fullName ?? "",
     title: cv.title,
     contact: contact.filter(

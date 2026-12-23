@@ -206,10 +206,10 @@ void test("an Arabic CV prints right to left, and a section with no entry is lef
 });
 
 void test("a CV prints in its own language's direction, and one named in words left to right", () => {
-  const directions = ["fa", "ar-EG", "de", "Klingon, spoken"].map(
+  const directions = ["fa", "ar-EG", "ar_EG", "de", "Klingon, spoken"].map(
     (language) => printableCv({ ...cv([5]), language }, PROFILE, ENTRIES, WORDS).direction,
   );
-  assert.deepEqual(directions, ["rtl", "rtl", "ltr", "ltr"]);
+  assert.deepEqual(directions, ["rtl", "rtl", "rtl", "ltr", "ltr"]);
 });
 
 void test("a CV that lists an entry the profile no longer holds fails, naming it", () => {
@@ -225,6 +225,7 @@ void test("a CV's words are in its own language, and English's for a language wi
   );
   const read = [
     ["fr-CA", "Expérience professionnelle", "2019 à 2022", "2022 à aujourd’hui"],
+    ["pt_BR", "Experiência profissional", "2019 a 2022", "2022 até o momento"],
     ["pt-BR", "Experiência profissional", "2019 a 2022", "2022 até o momento"],
     ["pt-PT", "Experiência profissional", "2019 a 2022", "2022 até ao presente"],
     ["nb-NO", "Arbeidserfaring", "2019 til 2022", "2022 til nå"],
