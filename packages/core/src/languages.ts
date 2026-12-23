@@ -13,6 +13,12 @@ export const isLanguageCode = Schema.is(LanguageCode);
 /** The one spelling of a language's code, so "EN" and "en" are one language. */
 export const canonicalCode = (code: string): string => Intl.getCanonicalLocales(code)[0] ?? code;
 
+/** The code `tag` stands for, which may join its parts with an underscore, as ar_EG does. */
+export function codeOfTag(tag: string): string | undefined {
+  const code = tag.replaceAll("_", "-");
+  return isLanguageCode(code) ? code : undefined;
+}
+
 const ARABIC = /\p{Script=Arabic}/u;
 
 /** The standard code for a text whose language nobody knows. */
@@ -29,18 +35,56 @@ const lettersOf = (text: string) => {
   return /[^\P{L}\p{Script=Latin}]/u.test(text) ? "other" : "Latn";
 };
 
-const lettersIn = (code: string) => {
-  const { script } = new Intl.Locale(code).maximize();
-  return script === "Arab" || script === "Latn" ? script : "other";
-};
+// The letters of each script a language is mostly written in. Some engines call Urdu's Aran.
+const SCRIPTS: ReadonlyMap<string, RegExp> = new Map([
+  ["Latn", /\p{Script=Latin}/u],
+  ["Arab", /\p{Script=Arabic}/u],
+  ["Aran", /\p{Script=Arabic}/u],
+  ["Cyrl", /\p{Script=Cyrillic}/u],
+  ["Grek", /\p{Script=Greek}/u],
+  ["Hebr", /\p{Script=Hebrew}/u],
+  ["Armn", /\p{Script=Armenian}/u],
+  ["Geor", /\p{Script=Georgian}/u],
+  ["Ethi", /\p{Script=Ethiopic}/u],
+  ["Deva", /\p{Script=Devanagari}/u],
+  ["Beng", /\p{Script=Bengali}/u],
+  ["Guru", /\p{Script=Gurmukhi}/u],
+  ["Gujr", /\p{Script=Gujarati}/u],
+  ["Orya", /\p{Script=Oriya}/u],
+  ["Taml", /\p{Script=Tamil}/u],
+  ["Telu", /\p{Script=Telugu}/u],
+  ["Knda", /\p{Script=Kannada}/u],
+  ["Mlym", /\p{Script=Malayalam}/u],
+  ["Sinh", /\p{Script=Sinhala}/u],
+  ["Thai", /\p{Script=Thai}/u],
+  ["Laoo", /\p{Script=Lao}/u],
+  ["Khmr", /\p{Script=Khmer}/u],
+  ["Mymr", /\p{Script=Myanmar}/u],
+  ["Tibt", /\p{Script=Tibetan}/u],
+  ["Hans", /[\p{Script=Han}\p{Script=Bopomofo}]/u],
+  ["Hant", /[\p{Script=Han}\p{Script=Bopomofo}]/u],
+  ["Jpan", /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u],
+  ["Kore", /[\p{Script=Hangul}\p{Script=Han}]/u],
+]);
+
+const scriptOf = (code: string) => new Intl.Locale(code).maximize().script ?? "";
+const writtenInArabic = (code: string) => ["Arab", "Aran"].includes(scriptOf(code));
 
 const hasLetters = (text: string) => /\p{L}/u.test(text);
 // A letter Arabic's own alphabet lacks, as Persian, Urdu and Kurdish have.
 const BEYOND_ARABIC = /(?![\u0621-\u063A\u0641-\u064A])(?=\p{L})\p{Script=Arabic}/u;
 
-/** Whether `text` may be in the language with `code`: its letters are that one's, or it has none. */
-export const mayBeIn = (text: string, code: string): boolean =>
-  !hasLetters(text) || lettersOf(text) === lettersIn(code);
+/**
+ * Whether `text` may be in the language with `code`: its letters are that one's, beside Latin ones
+ * as in "React", or it has none. A script the table lacks may hold any but Latin and Arabic ones.
+ */
+export function mayBeIn(text: string, code: string): boolean {
+  if (!hasLetters(text)) return true;
+  const own = SCRIPTS.get(scriptOf(code));
+  const beyond = text.match(/[^\P{L}\p{Script=Latin}\p{Script=Common}]/gu) ?? [];
+  if (beyond.length === 0) return own?.test("a") === true;
+  return own === undefined ? !ARABIC.test(text) : beyond.every((letter) => own.test(letter));
+}
 
 /**
  * The language of `text`, which the person typed where `expected` is asked for. People answer in
@@ -53,6 +97,6 @@ export function languageIn(text: string, expected: string | null): string {
   const letters = lettersOf(text);
   if (letters === "Latn" && expected !== null && asked === "en") return expected;
   if (letters !== "Arab" || BEYOND_ARABIC.test(text.normalize("NFKC"))) return UNKNOWN_LANGUAGE;
-  if (expected === null || lettersIn(expected) !== "Arab") return "ar";
+  if (expected === null || !writtenInArabic(expected)) return "ar";
   return asked === "ar" ? expected : UNKNOWN_LANGUAGE;
 }

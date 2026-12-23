@@ -62,3 +62,12 @@ void test("a word is found inside a title of a language that writes no spaces", 
   // The other scripts still match from a word's start.
   assert.ok(!matchesWords({ title: "Инженер", place: "" }, "женер"));
 });
+
+void test("a mark that makes another Japanese letter keeps two words apart", () => {
+  const campus = { title: "キャンパス採用担当", place: "" };
+  assert.ok(!matchesWords(campus, "バス"));
+  assert.ok(!matchesWords({ title: "ハス栽培", place: "" }, "バス"));
+  for (const title of ["バス運転士", "\uFF8A\uFF9E\uFF7D運転士", "バス".normalize("NFD")])
+    assert.ok(matchesWords({ title, place: "" }, "バス"), title);
+  assert.ok(matchesWords(campus, "\uFF77\uFF6C\uFF9D\uFF8A\uFF9F\uFF7D"));
+});

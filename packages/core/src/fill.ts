@@ -12,6 +12,14 @@ import { append, atWork, changeStatus, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
+// Wide Latin letters and signs, the wide space and half-width kana, which a form in Japanese or
+// Chinese may ask for in place of the usual ones. No other letter is folded: H₂ is not H2.
+const OTHER_WIDTH = /[\uFF01-\uFF5E\u3000\uFF61-\uFF9F]+/gu;
+
+/** `text` as a filled value or a label is compared: its words alone, in letters of one width. */
+const comparedOf = (text: string) =>
+  plainOf(text.replaceAll(OTHER_WIDTH, (run) => run.normalize("NFKC")));
+
 /** The profile's facts a field may take: its contact lines, each part of the name, and each place. */
 const profileFacts = Effect.gen(function* () {
   const profile = yield* loadProfile;
@@ -31,7 +39,7 @@ const profileFacts = Effect.gen(function* () {
     ...preferenceFacts(profile?.preferences ?? {}),
     ...entries.flatMap((entry) => [entry.org, entry.title]),
   ];
-  return new Set(lines.flatMap((line) => (line ? [plainOf(line)] : [])));
+  return new Set(lines.flatMap((line) => (line ? [comparedOf(line)] : [])));
 });
 
 /** Adds `event` to run `id` while it is at work, at the time it happened. */
@@ -66,7 +74,7 @@ const REQUIRED = [
 const MARKS = new RegExp(`[(\\[【]\\s*(?:${REQUIRED})\\s*[)\\]】]|[*:?؟.。!]|\\p{Cf}`, "giu");
 
 /** A question or a field's label as the two are compared, without marks, case or extra spaces. */
-const askedOf = (label: string) => plainOf(label.normalize("NFKC").replace(MARKS, " "));
+const askedOf = (label: string) => plainOf(comparedOf(label).replace(MARKS, " "));
 
 /** A field the agent filled: its name, the named groups around it, and its value. */
 interface Filled {
@@ -84,15 +92,15 @@ interface Filled {
  */
 const sourceOf = (id: number, { field, value, groups = [] }: Filled) =>
   Effect.gen(function* () {
-    const plain = plainOf(value);
+    const plain = comparedOf(value);
     const application = yield* applicationOf(id);
     const given = application === undefined ? [] : yield* givenAnswers(application);
-    if (given.some(({ answer }) => plainOf(answer) === plain)) return "answered";
+    if (given.some(({ answer }) => comparedOf(answer) === plain)) return "answered";
     // A name of marks alone asks nothing, so no question of marks alone fits it.
     const asks = new Set([field, ...groups].map(askedOf).filter((asked) => asked !== ""));
     const saved = yield* savedAnswers;
     const fits = ({ question, answer }: (typeof saved)[number]) =>
-      plainOf(answer) === plain && asks.has(askedOf(question));
+      comparedOf(answer) === plain && asks.has(askedOf(question));
     if (saved.some(fits)) return "saved";
     return (yield* profileFacts).has(plain) ? "profile" : "other";
   });
