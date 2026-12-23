@@ -33,6 +33,7 @@ import {
   providerStatus,
   type ProvidersRead,
 } from "./provider-status.ts";
+import { useOtherAgent } from "./other-agent.ts";
 import { providerName } from "./provider-words.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
 
@@ -94,6 +95,8 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   /** The time the words for the last check count from. */
   readonly now: Date;
   readonly selected: ProviderId;
+  /** The agent that could not run, when the address asks for the others and names none to open. */
+  readonly failed?: ProviderId | undefined;
   /** The Codex account the address names, if any. */
   readonly selectedAccount: string | undefined;
   /** The Codex in the person's own home. */
@@ -342,6 +345,32 @@ function AddDialog({ section, onStartAdd, headingRef, stage, step, setStage }: A
   );
 }
 
+interface ToolDetailProps {
+  readonly section: ProvidersSectionProps;
+  readonly headingRef: RefObject<HTMLHeadingElement | null>;
+}
+
+/** The page of the chosen provider, for every provider but Codex. */
+function ToolDetail({ section, headingRef }: ToolDetailProps) {
+  const { selected, actions, pickerState } = section;
+  const installation = section.installations?.(selected);
+  const read = installation?.read ?? section.read;
+  return (
+    <ProviderDetail
+      pickerState={pickerState && { ...pickerState, headingRef }}
+      {...choicesOf(section)}
+      provider={overviewOf(read, selected)}
+      phase={phaseOf(read)}
+      refreshing={!!installation?.refreshing}
+      installing={section.installing.has(selected)}
+      notice={section.notices[selected]}
+      onInstall={() => actions.onInstall(selected)}
+      onCancelInstall={() => actions.onCancelInstall(selected)}
+      onGuide={() => actions.onGuide(selected)}
+    />
+  );
+}
+
 /** Settings' Providers: every provider the owner chose, found, installed and, for Codex, run. */
 export function ProvidersSection(props: ProvidersSectionProps) {
   const { t } = useTranslation();
@@ -356,9 +385,10 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   if (step === "done") setStage(shut);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onStartAdd = () => setStage(opened);
-  const { read, codex, actions } = props;
-  const installation = props.installations?.(props.selected);
-  const selected = installation?.read ?? read;
+  const { read, codex, actions, failed } = props;
+  const rows = rowsOf(props);
+  useOtherAgent(rows, failed);
+  const checking = read === "checking" || codex === "loading";
   const account =
     props.selected === "codex"
       ? props.accounts.list.find((candidate) => candidate.id === props.selectedAccount)
@@ -366,31 +396,24 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   return (
     <>
       <ProvidersPanel
-        rows={rowsOf(props)}
-        selected={account?.id ?? props.selected}
+        rows={rows}
+        selected={failed === undefined ? (account?.id ?? props.selected) : undefined}
         checked={checkedWords(t, checkedAtOf(read), props.now, locale)}
-        checking={read === "checking" || codex === "loading"}
+        checking={checking}
         onRefresh={actions.onRefresh}
       >
-        {props.selected === "codex" ? (
+        {failed !== undefined ? (
+          <p className="p-4 text-small text-ink-muted">
+            {checking ? null : t("settings.providers.noneOpen")}
+          </p>
+        ) : props.selected === "codex" ? (
           <CodexDetail
             {...codexPageProps(props, account, t, onStartAdd)}
             headingRef={headingRef}
             pickerState={props.pickerState}
           />
         ) : (
-          <ProviderDetail
-            pickerState={props.pickerState && { ...props.pickerState, headingRef }}
-            {...choicesOf(props)}
-            provider={overviewOf(selected, props.selected)}
-            phase={phaseOf(selected)}
-            refreshing={!!installation?.refreshing}
-            installing={props.installing.has(props.selected)}
-            notice={props.notices[props.selected]}
-            onInstall={() => actions.onInstall(props.selected)}
-            onCancelInstall={() => actions.onCancelInstall(props.selected)}
-            onGuide={() => actions.onGuide(props.selected)}
-          />
+          <ToolDetail section={props} headingRef={headingRef} />
         )}
       </ProvidersPanel>
       <AddDialog

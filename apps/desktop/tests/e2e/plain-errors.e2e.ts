@@ -1,7 +1,7 @@
 // The words and buttons of a run or an import that could not go on, for a person who can't debug:
 // each says what happened and what to do, and its button does it. Install opens the row that
 // installs, Open Codex in Settings the page with Add account, and Choose another agent the menu by
-// the message box, where a pick goes on. It keeps pictures in apps/desktop/dist/e2e/plain-errors.
+// the message box, where a pick goes on. An import's button opens another agent in Settings. It keeps pictures in apps/desktop/dist/e2e/plain-errors.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts plain-errors
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
@@ -37,6 +37,8 @@ const CASES = (["en", "ar"] as const).flatMap((language) =>
 
 const fixes = (page: Page) => page.locator("[data-part=run-fixes]");
 const detail = (page: Page) => page.locator("[data-part=provider-detail]");
+/** The provider whose settings are open beside the list. */
+const openRow = (page: Page) => page.locator("[data-part=providers] a[aria-current=true]");
 const picker = (page: Page) => page.locator("[data-part=agent-picker]");
 
 /** Closes Settings, which stands over the page the link was on. */
@@ -105,16 +107,55 @@ for (const { language, appearance } of CASES) {
         await page.getByRole("button", { name: say("import.find") }).click();
         await shown(page.getByText(say("import.refused.folderUnusable")), { timeout: STEP_MS });
         await attachmentShot(page, join(shots, `${name}-import.png`));
-        const agent = { name: say("run.fix.agent"), exact: true };
-        assert.match(
-          (await fixes(page).getByRole("link", agent).getAttribute("href")) ?? "",
-          /#settings$/,
-        );
+        // This computer has no other agent, so the list stands with none opened.
+        const all = { name: say("run.fix.all"), exact: true };
+        await fixes(page).getByRole("link", all).click();
+        await shown(detail(page).getByText(say("settings.providers.noneOpen")), {
+          timeout: STEP_MS,
+        });
+        assert.equal(await openRow(page).count(), 0);
+        await attachmentShot(page, join(shots, `${name}-list.png`));
+        await page.keyboard.press("Escape");
+        await shown(detail(page), { state: "detached", timeout: STEP_MS });
         const open = { name: say("run.fix.open", { name: "Codex" }), exact: true };
         await fixes(page).getByRole("link", open).click();
         const add = { name: say("settings.providers.addAccount"), exact: true };
         await shown(detail(page).getByRole("button", add), { timeout: STEP_MS });
         await attachmentShot(page, join(shots, `${name}-settings.png`));
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+  void test(
+    `an import Codex could not run opens an agent that is ready, in ${language} and ${appearance}`,
+    LIMIT,
+    async () => {
+      const folder = freshFolder(`plain-other-${name}`);
+      const bin = join(providerRootOf(folder), "bin");
+      mkdirSync(bin, { recursive: true });
+      plantCli(bin, "claude");
+      const app = await startApp(folder, { language, appearance }, NO_CODEX);
+      const { page } = app;
+      const say = messagesOf(language);
+      try {
+        await setPageSize(page, { width: 1280, height: 800 });
+        await page.goto("applycalm://app/index.html#cv/import");
+        await dropFile(page, "lina.pdf");
+        await page.getByRole("button", { name: say("import.find") }).click();
+        await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
+        const all = { name: say("run.fix.all"), exact: true };
+        await fixes(page).getByRole("link", all).click();
+        const title = { name: say("settings.providers.names.claude"), exact: true };
+        await shown(detail(page).getByRole("heading", title), { timeout: STEP_MS });
+        await shown(openRow(page).and(page.locator('[href$="settings/claude"]')));
+        const use = { name: say("settings.providers.useForApplications"), exact: true };
+        await shown(detail(page).getByRole("button", use), { timeout: STEP_MS });
+        await attachmentShot(page, join(shots, `${name}-other.png`));
+        // Close goes back to the import in one step.
+        await page.keyboard.press("Escape");
+        await shown(page.getByText(say("import.refused.codexMissing")), { timeout: STEP_MS });
       } finally {
         await app.close();
       }

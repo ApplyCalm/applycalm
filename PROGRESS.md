@@ -24,6 +24,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
+- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
+- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
 - 2026-12-23 Test what a tab hears of a phone's tap, text and key, which of them let a form leave, and which pictures it gives, with its window hidden, minimized, covered or in view.
 - 2026-12-23 Find the hyphenated words of a name in one pass, and count an apostrophe as one letter.
 - 2026-12-23 Show the top corner of a CV large enough to read on each template's card, and stop the window scrolling behind the CV's form.
@@ -33,8 +36,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose a CV's template on its page or in its form, from pictures of that CV in each one.
 - 2026-12-23 Keep the template a person chooses for a CV, and print the CVs tailored from it in that template.
 - 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.
-- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
-- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
 - 2026-12-23 Let the person hide Codex's own model from the agent menu once Settings starts new applications with another agent.
 - 2026-12-23 Keep the site in the browser's bar, the facts and a step's arrow in view at larger text, with scroll bars of 6 px as T3 Code's.
 - 2026-12-23 Announce the last step of a run that a screen reader missed when it came together with the run's end.
@@ -53,13 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let a job search pick the agent its new applications start with.
 - 2026-12-23 Name an application's job search over its header, where a press opens that search.
 - 2026-12-23 Group applications by job search in the sidebar, move them between searches, filter the Applications page by one and start a new application inside it.
-- 2026-12-23 Keep saved searches in the workspace, each a name and a place in the order, with an application in one at most.
-- 2026-12-23 Show a refused call's mark while the turn goes on, and check the Codex folder after the old yes to an email is taken back.
-- 2026-12-23 Name the button that stops asking Codex for what it does, and make each account's initial easy to read in the agent's menu.
-- 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
-- 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
-- 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.
-- 2026-12-23 Count the find shortcut pressed in the page, and Cmd or Ctrl alone, as no press there, so neither lets a form go nor takes the tab.
-- 2026-12-23 Close find on page as soon as another application takes the tab, and give the activity choice a place of its own in Settings.
-- 2026-12-23 Show a Codex account's email and plan once the person asks, and give each account a colour.
-- 2026-12-23 Show each call the agent made and what came of it, for a person who picks the detailed activity in Settings.
