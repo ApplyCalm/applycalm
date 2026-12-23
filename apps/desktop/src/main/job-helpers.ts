@@ -68,7 +68,10 @@ export interface HelperRunnerOptions {
 /** A `HelperRunner` with an awaited `stop()` hook that interrupts and drains all child sessions. */
 export interface ManagedHelperRunner extends HelperRunner {
   readonly stop: () => Promise<void>;
-  /** The person's Stop on one helper of this run. One that is over, or of another run, stays. */
+  /**
+   * The person's Stop on one helper of this run. One that is over, or of another run, stays. It
+   * fails when the app could not save it, though the helper ended.
+   */
   readonly stopOne: (taskId: number) => Promise<void>;
 }
 
@@ -107,48 +110,28 @@ interface BackgroundHelper {
   readonly task: string;
 }
 
-async function finishHelper(
-  workspace: Workspace,
-  childId: number,
-  state: "ended" | "failed",
-  answer?: string,
-): Promise<void> {
-  try {
-    await workspace(endHelperRun(childId, state, answer));
-  } catch {
-    // Best-effort DB update during teardown; parent's stopChildRuns sweeps any remaining row.
-  }
-}
-
-/** Keeps that helper `childId` was stopped, by the person or as its turn ended. */
-async function finishStopped({ options, byPerson, childId }: BackgroundHelper): Promise<void> {
-  try {
-    await options.workspace(stopHelperRun(childId, byPerson.aborted ? "byPerson" : "stopped"));
-  } catch {
-    // Best-effort DB update during teardown; parent's stopChildRuns sweeps any remaining row.
-  }
-}
-
 interface HelperOutcome {
   readonly timedOut: boolean;
   readonly exit: Exit.Exit<string, unknown>;
   readonly said: readonly string[];
 }
 
-async function settleHelperExit(
-  helper: BackgroundHelper,
-  { timedOut, exit, said }: HelperOutcome,
-): Promise<void> {
-  const { workspace } = helper.options;
-  const completed = !timedOut && Exit.isSuccess(exit) && exit.value === "completed";
+/** Keeps how the helper ended. Without an outcome its turn could not start, or was stopped before. */
+async function keepEnd(helper: BackgroundHelper, outcome?: HelperOutcome): Promise<void> {
+  const { options, byPerson, closing, childId } = helper;
+  const { workspace } = options;
+  const completed =
+    outcome?.timedOut === false &&
+    Exit.isSuccess(outcome.exit) &&
+    outcome.exit.value === "completed";
   // An answer that was ready as the person pressed Stop is kept. A turn that ended takes none.
-  if (completed && !helper.closing.aborted) {
-    const answer = said.join("\n\n").trim();
-    await finishHelper(workspace, helper.childId, "ended", answer === "" ? undefined : answer);
-  } else if (helper.closing.aborted || helper.byPerson.aborted) {
-    await finishStopped(helper);
+  if (completed && !closing.aborted) {
+    const answer = outcome.said.join("\n\n").trim();
+    await workspace(endHelperRun(childId, "ended", answer === "" ? undefined : answer));
+  } else if (closing.aborted || byPerson.aborted) {
+    await workspace(stopHelperRun(childId, byPerson.aborted ? "byPerson" : "stopped"));
   } else {
-    await finishHelper(workspace, helper.childId, "failed");
+    await workspace(endHelperRun(childId, "failed"));
   }
 }
 
@@ -189,23 +172,35 @@ async function helperTurn(
   }
 }
 
-async function runHelperSession(helper: BackgroundHelper): Promise<void> {
-  const { options, byPerson, closing, childId } = helper;
+/** Runs the helper in a folder and with tools of its own, which go with it. */
+async function helperOutcome(helper: BackgroundHelper): Promise<HelperOutcome | undefined> {
+  const { options, byPerson, closing } = helper;
   const stopped = AbortSignal.any([byPerson, closing]);
   let cwd: string | undefined;
   let tools: ToolServer | undefined;
   try {
     cwd = await mkdtemp(join(options.runs, "helper-"));
     tools = await startHelperSessionTools(options.folder);
-    if (stopped.aborted) await finishStopped(helper);
-    else await settleHelperExit(helper, await helperTurn(helper, stopped, { cwd, tools }));
+    return stopped.aborted ? undefined : await helperTurn(helper, stopped, { cwd, tools });
   } catch {
-    if (stopped.aborted) await finishStopped(helper);
-    else await finishHelper(options.workspace, childId, "failed");
+    // `keepEnd` saves a helper without an outcome as failed, or as stopped.
+    return undefined;
   } finally {
     await tools?.stop().catch(() => undefined);
     if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
-    options.onChanged?.();
+  }
+}
+
+/** Runs the helper to its end. It fails only where the app could not save the person's Stop. */
+async function runHelperSession(helper: BackgroundHelper): Promise<void> {
+  const outcome = await helperOutcome(helper);
+  try {
+    await keepEnd(helper, outcome);
+  } catch (error) {
+    // The end of the turn stops each helper still kept as working, so only a Stop has to fail.
+    if (helper.byPerson.aborted) throw error;
+  } finally {
+    helper.options.onChanged?.();
   }
 }
 
@@ -224,12 +219,56 @@ function validateDelegateInput(
   return undefined;
 }
 
+/** Keeps a new helper's run and what it is given, or answers why it may not start. */
+async function keepStart(
+  { workspace, application, parentRun, harnessId }: HelperRunnerOptions,
+  task: string,
+): Promise<Pick<BackgroundHelper, "childId" | "brief"> | { readonly refused: string }> {
+  let childId: number;
+  try {
+    childId = (await workspace(startHelperRun(parentRun, { harness: harnessId, task }))).id;
+  } catch (error) {
+    const refused = startFailureMessage(error);
+    if (refused !== undefined) return { refused };
+    throw error;
+  }
+  try {
+    const brief = await workspace(buildHandoverBrief(application));
+    await workspace(saveHandoverBrief(childId, brief));
+    return { childId, brief };
+  } catch (error) {
+    await workspace(endHelperRun(childId, "failed")).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** What the turn that asked hears of its helper `taskId`. */
+async function statusOf(
+  { workspace, parentRun }: HelperRunnerOptions,
+  taskId: number,
+): Promise<HelperStatusReply> {
+  try {
+    const found = await workspace(helperRunStatus(parentRun, taskId));
+    const result = found.byPerson ? STOPPED_BY_PERSON : found.result;
+    return { ok: true, taskId: found.taskId, status: found.status, result };
+  } catch (error) {
+    if (error instanceof HelperNotFound) {
+      return { ok: false, message: "No helper task with that id belongs to this run." };
+    }
+    throw error;
+  }
+}
+
 /**
  * Creates a `ManagedHelperRunner` scoped to one parent run. Calling `stop()` or aborting `ended`
  * interrupts all active helpers and waits for their tool servers and temp folders to close.
  */
 export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperRunner {
   const live = new Map<number, { person: AbortController; session: Promise<void> }>();
+  /** The helpers whose run may be kept, and so on the page, before `live` holds them. */
+  const starting = new Set<Promise<DelegateReply>>();
+  /** The helpers that ended by a Stop the app could not save, which a second press saves. */
+  const unsaved = new Set<number>();
   const closing = new AbortController();
   const close = () => closing.abort();
   options.ended.addEventListener("abort", close, { once: true });
@@ -237,56 +276,48 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
 
   const stop = async (): Promise<void> => {
     close();
+    await Promise.allSettled(starting);
     await Promise.allSettled([...live.values()].map(({ session }) => session));
   };
 
   const stopOne = async (taskId: number): Promise<void> => {
+    await Promise.allSettled(starting);
     const helper = live.get(taskId);
     helper?.person.abort();
     await helper?.session;
+    if (!unsaved.has(taskId)) return;
+    await options.workspace(stopHelperRun(taskId, "byPerson"));
+    unsaved.delete(taskId);
+    options.onChanged?.();
+  };
+
+  const start = async (task: string): Promise<DelegateReply> => {
+    const kept = await keepStart(options, task);
+    if ("refused" in kept) return { ok: false, message: kept.refused };
+    const { childId } = kept;
+    const person = new AbortController();
+    const signals = { byPerson: person.signal, closing: closing.signal };
+    const session = runHelperSession({ options, ...signals, ...kept, task });
+    live.set(childId, { person, session });
+    const leave = () => live.delete(childId);
+    void session.then(leave, () => {
+      leave();
+      unsaved.add(childId);
+    });
+    return { ok: true, taskId: childId, status: "working" };
   };
 
   const delegate = async (input: DelegateInput): Promise<DelegateReply> => {
     const refused = validateDelegateInput(options, input);
     if (refused !== undefined) return { ok: false, message: refused };
-    let childId: number;
+    const started = start(input.task);
+    starting.add(started);
     try {
-      const started = await options.workspace(
-        startHelperRun(options.parentRun, { harness: options.harnessId, task: input.task }),
-      );
-      childId = started.id;
-    } catch (error) {
-      const message = startFailureMessage(error);
-      if (message !== undefined) return { ok: false, message };
-      throw error;
-    }
-    try {
-      const brief = await options.workspace(buildHandoverBrief(options.application));
-      await options.workspace(saveHandoverBrief(childId, brief));
-      const person = new AbortController();
-      const signals = { byPerson: person.signal, closing: closing.signal };
-      const session = runHelperSession({ options, ...signals, childId, brief, task: input.task });
-      live.set(childId, { person, session });
-      void session.finally(() => live.delete(childId));
-      return { ok: true, taskId: childId, status: "working" };
-    } catch (error) {
-      await finishHelper(options.workspace, childId, "failed");
-      throw error;
+      return await started;
+    } finally {
+      starting.delete(started);
     }
   };
 
-  const status = async (taskId: number): Promise<HelperStatusReply> => {
-    try {
-      const found = await options.workspace(helperRunStatus(options.parentRun, taskId));
-      const result = found.byPerson ? STOPPED_BY_PERSON : found.result;
-      return { ok: true, taskId: found.taskId, status: found.status, result };
-    } catch (error) {
-      if (error instanceof HelperNotFound) {
-        return { ok: false, message: "No helper task with that id belongs to this run." };
-      }
-      throw error;
-    }
-  };
-
-  return { delegate, status, stop, stopOne };
+  return { delegate, status: (taskId) => statusOf(options, taskId), stop, stopOne };
 }
