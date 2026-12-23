@@ -19,6 +19,8 @@ import type { Kept, Listed, Route, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
+import { TINTS } from "../account-colour.tsx";
+import { companyColour } from "./company-colour.ts";
 import { NextStep } from "./NextStep.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { PostingMark } from "./PostingMark.tsx";
@@ -39,12 +41,12 @@ function firstLetter(text: string): string {
   return "";
 }
 
-/** The company's initial on a square from the neutrals. The app fetches no logos (DESIGN.md). */
+/** The company's initial on a tile of its own colour. The app fetches no logos (DESIGN.md). */
 function Initial({ company }: { readonly company: string }) {
   return (
     <span
       aria-hidden="true"
-      className="grid size-8 shrink-0 place-items-center rounded-control border border-line bg-raised text-small font-medium text-ink-muted"
+      className={`grid size-8 shrink-0 place-items-center rounded-control text-body font-medium in-data-[contrast=more]:text-ink! ${TINTS[companyColour(company)]}`}
     >
       {firstLetter(company)}
     </span>
@@ -132,7 +134,7 @@ function Row({ application, href, now, selected, narrow }: RowProps) {
       ref={row}
       href={href}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-lit ${FOCUS}`}
+      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-lit/60 aria-[current=true]:bg-lit ${FOCUS}`}
     >
       <Initial company={application.company} />
       <span className="flex min-w-0 flex-1 flex-col">

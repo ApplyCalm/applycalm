@@ -30,6 +30,14 @@
   --color-attention: var(--attention);
   --color-success: var(--success);
   --color-danger: var(--danger);
+  /* Three more statuses, so each group of the Applications list has a colour of its own. */
+  --color-progress: var(--progress);
+  --color-ready: var(--ready);
+  --color-interview: var(--interview);
+  /* The AI companies' own colours, on their marks alone. Codex and Grok are black and white. */
+  --color-mark-claude: var(--mark-claude);
+  --color-mark-antigravity: var(--mark-antigravity);
+  --color-mark-kiro: var(--mark-kiro);
   /* The colours a person can give a Codex account, to tell it from another. */
   --color-account-blue: var(--account-blue);
   --color-account-teal: var(--account-teal);
@@ -88,7 +96,7 @@
   background-color: var(--attention);
 }
 
-/* The values of the design brief (DESIGN.md), which the owner approved in step 6 on 2026-12-01. */
+/* T3 Code's clean greys with the peach of its picker, as the owner asked on 2026-12-23. */
 /* A site draws its page in its own colours, and most forms are light, so the stand-in stays light. */
 /* A CV's sheet is a printed page, which stays light in dark mode too. */
 :root,
@@ -96,185 +104,203 @@
 [data-site],
 [data-paper] {
   color-scheme: light;
-  --surface: #f7f6f2;
-  --sunken: #efede7;
-  --raised: #fbfaf7;
-  --paper: #fffdf8;
-  --ink: #1d1c1a;
-  --ink-muted: #5c5952;
-  --line: #dedad1;
-  --lit: #dedad1;
-  --line-strong: #8c877c;
-  --accent: #2b4a78;
-  --accent-soft: #e4e9f1;
-  --accent-ink: #1f3557;
-  --on-accent: #fffdf8;
-  --attention: #875400;
-  --success: #2f6b45;
-  --danger: #a3291f;
-  --account-blue: #2f5fa8;
-  --account-teal: #0f6b6b;
-  --account-green: #3c6e28;
-  --account-amber: #8a5a00;
-  --account-red: #a8322a;
-  --account-pink: #a12f6e;
-  --account-purple: #6b44a6;
-  --shade: rgb(29 28 26 / 0.12);
+  --surface: #fcfcfc;
+  --sunken: #f5f5f6;
+  --raised: #ffffff;
+  --paper: #fffefb;
+  --ink: #18181b;
+  --ink-muted: #55555e;
+  --line: #e4e4e7;
+  --lit: #e8e8eb;
+  --line-strong: #80808a;
+  --accent: #c84200;
+  --accent-soft: #fdebdf;
+  --accent-ink: #8f2f08;
+  --on-accent: #ffffff;
+  --attention: #9f6000;
+  --success: #0f6e3f;
+  --danger: #be123c;
+  --account-blue: #1f55c4;
+  --account-teal: #0b666b;
+  --account-green: #256b1c;
+  --account-amber: #865000;
+  --account-red: #ab1f15;
+  --account-pink: #a81a67;
+  --account-purple: #7034c4;
+  --shade: rgb(24 24 27 / 0.14);
+  --progress: #1d56c9;
+  --ready: #0b6a70;
+  --interview: #7436c9;
+  --mark-claude: #c8603f;
+  --mark-antigravity: #4a78b8;
+  --mark-kiro: #8a45f0;
 }
 
 /* The other colours a person can choose in Settings: the grounds and the accent change, and the
    colours of a status stay. A part that carries the attribute shows its colours on any theme. A dark
    look keeps its neutral grounds (DESIGN.md) and takes the accent alone. */
 [data-theme="slate"] {
-  --surface: #f4f6f7;
-  --sunken: #eaedef;
-  --raised: #fafbfb;
+  --surface: #f8fafb;
+  --sunken: #eff3f5;
+  --raised: #ffffff;
   --paper: #fdfefe;
-  --ink: #1a1c1e;
-  --ink-muted: #565b60;
-  --line: #d7dbdf;
-  --lit: #d7dbdf;
-  --line-strong: #80878e;
-  --accent: #1f5560;
-  --accent-soft: #dfebed;
-  --accent-ink: #153c44;
-  --on-accent: #fdfefe;
+  --ink: #17191c;
+  --ink-muted: #515860;
+  --line: #dde3e8;
+  --lit: #e2e8ec;
+  --line-strong: #78828c;
+  --accent: #0a6272;
+  --accent-soft: #dcf2f5;
+  --accent-ink: #0a4753;
+  --on-accent: #ffffff;
 }
 
 [data-theme="pine"] {
-  --surface: #f5f7f2;
-  --sunken: #ebefe6;
-  --raised: #fafbf7;
+  --surface: #f9fbf8;
+  --sunken: #f0f4ee;
+  --raised: #ffffff;
   --paper: #fdfefa;
-  --ink: #1a1d19;
-  --ink-muted: #575c53;
-  --line: #d8ddd1;
-  --lit: #d8ddd1;
-  --line-strong: #82897a;
-  --accent: #2c5a3c;
-  --accent-soft: #e1ede3;
-  --accent-ink: #1d3f29;
-  --on-accent: #fdfefa;
+  --ink: #171a16;
+  --ink-muted: #50584d;
+  --line: #dee5da;
+  --lit: #e2e9de;
+  --line-strong: #78826f;
+  --accent: #176a38;
+  --accent-soft: #def3e4;
+  --accent-ink: #114d28;
+  --on-accent: #ffffff;
 }
 
 [data-theme="plum"] {
-  --surface: #f8f5f6;
-  --sunken: #f0eaed;
-  --raised: #fcfafb;
+  --surface: #fcf9fb;
+  --sunken: #f6f0f4;
+  --raised: #ffffff;
   --paper: #fffdfe;
-  --ink: #1e1a1c;
-  --ink-muted: #5f565b;
-  --line: #e0d7db;
-  --lit: #e0d7db;
-  --line-strong: #8d8288;
-  --accent: #6b3350;
-  --accent-soft: #f0e2e9;
-  --accent-ink: #4a2137;
-  --on-accent: #fffdfe;
+  --ink: #1c171a;
+  --ink-muted: #5c5058;
+  --line: #e9dfe5;
+  --lit: #ece2e8;
+  --line-strong: #8a7a84;
+  --accent: #9c2a63;
+  --accent-soft: #fbe3ee;
+  --accent-ink: #721d48;
+  --on-accent: #ffffff;
 }
 
 /* More contrast, chosen in Settings: the same grounds, with text at 7 to 1 and lines at 3 to 1. A
    site's page and a CV's sheet keep their own colours. */
 :root[data-contrast="more"] {
   --ink: #000000;
-  --ink-muted: #3f3c37;
-  --line: #8c877c;
-  --line-strong: #5c5952;
-  --accent: #1f3a63;
-  --accent-ink: #14263f;
-  --attention: #623c00;
-  --success: #1c4a2e;
-  --danger: #841d14;
+  --ink-muted: #3a3a41;
+  --line: #85858e;
+  --line-strong: #55555e;
+  --accent: #8a2b05;
+  --accent-ink: #5e1d03;
+  --attention: #643a00;
+  --success: #0a4c2b;
+  --danger: #8c0d2c;
+  --progress: #133f96;
+  --ready: #074a4e;
+  --interview: #55239a;
 }
 
 :root[data-contrast="more"][data-theme="slate"] {
-  --accent: #143f48;
-  --accent-ink: #0e2a30;
+  --accent: #074652;
+  --accent-ink: #05323b;
 }
 
 :root[data-contrast="more"][data-theme="pine"] {
-  --accent: #1c4029;
-  --accent-ink: #122b1b;
+  --accent: #0f4b27;
+  --accent-ink: #0a351b;
 }
 
 :root[data-contrast="more"][data-theme="plum"] {
-  --accent: #4f2239;
-  --accent-ink: #351625;
+  --accent: #721b47;
+  --accent-ink: #501231;
 }
 
 @media (prefers-color-scheme: dark) {
   :root,
   [data-theme="paper"] {
     color-scheme: dark;
-    --surface: #161616;
-    --sunken: #111111;
-    --raised: #1c1c1c;
-    --paper: #20201e;
-    --ink: #ededeb;
-    --ink-muted: #a6a49f;
-    --line: #2e2e2e;
-    --lit: #2e2e2e;
-    --line-strong: #6e6e6e;
-    --accent: #93b2e0;
-    --accent-soft: #1f2733;
-    --accent-ink: #c9d8ef;
-    --on-accent: #111111;
-    --attention: #e0b45c;
-    --success: #7fc79a;
-    --danger: #e88a7a;
-    --account-blue: #8db4ee;
-    --account-teal: #6cc7c2;
-    --account-green: #9ccb7c;
-    --account-amber: #e3b65a;
-    --account-red: #f0958a;
-    --account-pink: #ee97c4;
-    --account-purple: #bda0ee;
+    --surface: #121212;
+    --sunken: #0c0c0c;
+    --raised: #1b1b1b;
+    --paper: #20201f;
+    --ink: #f4f4f5;
+    --ink-muted: #a6a6ae;
+    --line: #2a2a2c;
+    --lit: #2b2b2b;
+    --line-strong: #7a7a84;
+    --accent: #f8b07a;
+    --accent-soft: #35241a;
+    --accent-ink: #ffd6b5;
+    --on-accent: #17100b;
+    --attention: #fbbf24;
+    --success: #4ade80;
+    --danger: #fb7f93;
+    --account-blue: #7ab0ff;
+    --account-teal: #4fd9d0;
+    --account-green: #86d95e;
+    --account-amber: #f5bd4f;
+    --account-red: #ff9488;
+    --account-pink: #ff8fc6;
+    --account-purple: #c4a1ff;
     --shade: rgb(0 0 0 / 0.5);
+    --progress: #7ab0ff;
+    --ready: #4fd9d0;
+    --interview: #c4a1ff;
+    --mark-claude: #d97757;
+    --mark-antigravity: #6f9fdc;
+    --mark-kiro: #a77bff;
   }
 
   [data-theme="slate"] {
-    --accent: #8cc3cf;
-    --accent-soft: #1b292c;
-    --accent-ink: #c5e1e7;
+    --accent: #5fd0e0;
+    --accent-soft: #16292d;
+    --accent-ink: #b9ebf3;
   }
 
   [data-theme="pine"] {
-    --accent: #93c9a3;
-    --accent-soft: #1d2a20;
-    --accent-ink: #c9e6d1;
+    --accent: #6fdc96;
+    --accent-soft: #182a1e;
+    --accent-ink: #c2f2d2;
   }
 
   [data-theme="plum"] {
-    --accent: #dfa6c1;
-    --accent-soft: #2e2027;
-    --accent-ink: #f0d0df;
+    --accent: #f59bc6;
+    --accent-soft: #331f29;
+    --accent-ink: #fdd3e6;
   }
 
   :root[data-contrast="more"] {
     --ink: #ffffff;
-    --ink-muted: #cfccc6;
-    --line: #6e6e6e;
-    --line-strong: #a6a49f;
-    --accent: #b5ccee;
-    --accent-ink: #e6effc;
-    --attention: #f0cc80;
-    --success: #a3deb8;
-    --danger: #f5b3a7;
+    --ink-muted: #cfcfd6;
+    --line: #6f6f78;
+    --line-strong: #a6a6ae;
+    --accent: #ffc99c;
+    --accent-ink: #ffe8d6;
+    --attention: #fdd35f;
+    --success: #86efac;
+    --danger: #ffb3bf;
+    --progress: #aaccff;
+    --ready: #8aeae4;
+    --interview: #dcc6ff;
   }
 
   :root[data-contrast="more"][data-theme="slate"] {
-    --accent: #b2dce5;
-    --accent-ink: #e2f3f6;
+    --accent: #a2e6f0;
+    --accent-ink: #dff7fa;
   }
 
   :root[data-contrast="more"][data-theme="pine"] {
-    --accent: #b5dfc1;
-    --accent-ink: #e3f4e8;
+    --accent: #a8efc1;
+    --accent-ink: #e0f9e8;
   }
 
   :root[data-contrast="more"][data-theme="plum"] {
-    --accent: #efc5d8;
-    --accent-ink: #fae6ef;
+    --accent: #fbc4dd;
+    --accent-ink: #feeaf3;
   }
 }
 
@@ -342,7 +368,7 @@ body {
 }
 
 :where(:not(iframe))::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
+  background: color-mix(in oklab, var(--line-strong) 55%, transparent);
   border-radius: 3px;
 }
 

@@ -142,7 +142,7 @@ function SetupRow() {
       control={
         <a
           href={`${base}setup`}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-lit ${FOCUS}`}
         >
           <Icon icon={ListChecks} />
           {t("setup.open")}

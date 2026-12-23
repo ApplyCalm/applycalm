@@ -1,16 +1,15 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { Check, Star } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon, IconButton, SearchBox } from "@applycalm/ui";
+import { Button, SearchBox } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import { ColourDot } from "../account-colour.tsx";
 import { pickerWords } from "../picker-words.ts";
 import { ModelsStatus } from "./ModelsStatus.tsx";
 import { useModelHighlight } from "./model-highlight.ts";
-import { chordLabel, heldOrComposing, onMac } from "../shortcuts.ts";
-import { HEADING, Note, type PickPart, Words } from "./AgentTraits.tsx";
-import { type Marks, ModelMark, ProviderRail } from "./ProviderRail.tsx";
+import { heldOrComposing, onMac } from "../shortcuts.ts";
+import { AgentRow, type ListProps } from "./AgentRow.tsx";
+import type { PickPart } from "./AgentTraits.tsx";
+import { type Marks, ProviderRail } from "./ProviderRail.tsx";
 import { accountOf } from "./codex-catalogs.ts";
 import { isCodexSource } from "./pending-picks.ts";
 import {
@@ -20,97 +19,6 @@ import {
   type ModelBrowser,
   selected,
 } from "./picker-models.ts";
-
-interface ListProps {
-  readonly marks: Marks;
-  readonly label: string;
-  readonly chosen: readonly Item[];
-  readonly jumps: readonly Item[];
-  readonly browser: ModelBrowser;
-}
-
-function useJumpLabel(index: number) {
-  const { t } = useTranslation();
-  return index < 0
-    ? undefined
-    : chordLabel({ letter: String(index + 1), shift: false }, onMac(), {
-        ctrl: t("frame.keyCtrl"),
-        shift: t("frame.keyShift"),
-      });
-}
-
-/** What stands before an item's words: a model's mark, or the colour of an account. */
-function Lead({ item, list }: { readonly item: Item; readonly list: ListProps }) {
-  if (item.kind === "account") {
-    const { colour } = item.source;
-    if (colour !== undefined) return <ColourDot colour={colour} className="me-1" />;
-    // A plain account keeps the dot's room beside coloured ones, so the names start on one line.
-    const beside = list.browser.sources.some((source) => source.colour !== undefined);
-    return beside ? <span className="me-1 size-2 shrink-0" /> : null;
-  }
-  if (item.value === "") return null;
-  return (
-    <span className="hidden shrink-0 text-ink-muted @sm:block">
-      <ModelMark source={item.source} marks={list.marks} />
-    </span>
-  );
-}
-
-function ListItem({ item, list }: { readonly item: Item; readonly list: ListProps }) {
-  const { t } = useTranslation();
-  const picked = list.chosen.some((was) => was.key === item.key);
-  const index = list.jumps.findIndex((candidate) => item.key === candidate.key);
-  const shortcut = useJumpLabel(index);
-  const model = item.kind !== "account" && item.value !== "";
-  const favorite = favoriteOf(item);
-  const starred = list.browser.favorites.has(favorite);
-  const name = starred
-    ? t("composer.unfavorite", { model: item.label })
-    : t("composer.favorite", { model: item.label });
-  return (
-    <div className="flex h-8 items-center rounded-control hover:bg-sunken has-data-highlighted:bg-sunken">
-      <Combobox.Item
-        value={item}
-        disabled={item.unavailable}
-        aria-description={model ? name : undefined}
-        title={shortcut}
-        className="flex h-full min-w-0 flex-1 items-center gap-1 px-1 text-start text-body outline-none aria-selected:font-medium aria-disabled:text-ink-muted"
-      >
-        <Lead item={item} list={list} />
-        <Words grow choice={item} />
-        <Note choice={item} picked={picked} />
-        <Combobox.ItemIndicator>
-          <Icon icon={Check} />
-        </Combobox.ItemIndicator>
-        {shortcut ? (
-          <kbd
-            aria-hidden="true"
-            data-shortcut={shortcut}
-            className={`hidden shrink-0 rounded-chip bg-raised px-1 font-sans text-meta text-ink-muted after:content-[attr(data-shortcut)] ${onMac() ? "@min-[22.5rem]:inline" : "@sm:inline"}`}
-          />
-        ) : null}
-      </Combobox.Item>
-      {model ? (
-        <IconButton
-          size="small"
-          icon={Star}
-          name={name}
-          tabIndex={-1}
-          aria-pressed={starred}
-          title={t("frame.withShortcut", { name, shortcut: t("composer.starKey") })}
-          aria-keyshortcuts="Alt+ArrowDown"
-          disabled={list.browser.favorites.unreadable}
-          className="aria-pressed:text-accent-ink aria-pressed:[&_svg]:fill-current"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            list.browser.browse(list.browser.view);
-            list.browser.favorites.toggle(favorite);
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 interface AgentListProps {
   readonly marks: Marks;
@@ -168,23 +76,28 @@ const pickedOf = (chosen: readonly Item[], next: readonly Item[]): Item | undefi
   next.find((item) => !chosen.some((was) => was.key === item.key)) ??
   chosen.find((was) => !next.some((item) => item.key === was.key));
 
-/** The list's groups, each under its heading. The later group's rule is drawn in its heading. */
+const holdsAccounts = (group: ItemGroup) => group.items.some((item) => item.kind === "account");
+
+/**
+ * One flat list, as T3 Code's: a row's mark tells its provider, and a screen reader hears the
+ * name. Only the accounts have a heading in sight, as their names read like models.
+ */
 function Groups(list: ListProps) {
   return (
     <Combobox.List aria-label={list.label} className="min-h-0 overflow-y-auto not-empty:min-h-16">
       {(group: ItemGroup) => (
-        <Combobox.Group key={group.id} items={group.items} className="group/pick">
-          <Combobox.GroupLabel className={`${HEADING} border-line group-not-first/pick:border-t`}>
-            <span
-              dir={group.id.startsWith("codex-") ? "auto" : undefined}
-              className="truncate"
-              title={group.label}
-            >
-              {group.label}
-            </span>
+        <Combobox.Group
+          key={group.id}
+          items={group.items}
+          className={holdsAccounts(group) ? "not-last:pb-1" : ""}
+        >
+          <Combobox.GroupLabel
+            className={holdsAccounts(group) ? "px-2 pt-1 text-meta text-ink-muted" : "sr-only"}
+          >
+            {group.label}
           </Combobox.GroupLabel>
           <Combobox.Collection>
-            {(item: Item) => <ListItem key={item.key} item={item} list={list} />}
+            {(item: Item) => <AgentRow key={item.key} item={item} list={list} />}
           </Combobox.Collection>
         </Combobox.Group>
       )}
@@ -241,13 +154,12 @@ function useVisible(props: AgentListProps) {
     }))
     .filter((group) => group.items.length);
   const items = groups.flatMap((group) => group.items);
+  const models = items.filter((item) => item.kind !== "account");
   const chosen = items.filter((item) => selected(props.agent, item));
   const jumps =
     status === "loading"
       ? []
-      : items
-          .filter((item) => !item.unavailable && item.kind !== "account" && item.value !== "")
-          .slice(0, 9);
+      : models.filter((item) => !item.unavailable && item.value !== "").slice(0, 9);
   return {
     groups,
     searching: !!query,
@@ -303,19 +215,19 @@ function FavoriteStatus({
   return (
     <>
       {favorites.error ? (
-        <p role="alert" className="px-1 text-small text-danger">
+        <p role="alert" className="px-2 text-small text-danger">
           {favorites.unreadable ? t("composer.favoriteReadError") : t("composer.favoriteError")}
         </p>
       ) : null}
       {favorites.unreadable ? (
-        <Button size="small" className="mx-1 px-1!" onClick={favorites.retry}>
+        <Button size="small" className="mx-2 px-1!" onClick={favorites.retry}>
           {t("composer.retryFavorites")}
         </Button>
       ) : null}
       {missing ? (
         <Button
           size="small"
-          className="mx-1 h-auto! min-h-8 px-1! text-start"
+          className="mx-2 h-auto! min-h-8 px-1! text-start"
           onClick={() => {
             browser.browse("favorites");
             favorites.save(retained);
@@ -345,9 +257,9 @@ function EmptyModels({
     ? t("composer.missingFavorites")
     : t("composer.noFavorites");
   if (saved && browser.allUnavailable)
-    return <p className="px-1 py-1.5 text-small text-ink-muted">{empty}</p>;
+    return <p className="px-2 py-1.5 text-small text-ink-muted">{empty}</p>;
   return (
-    <Combobox.Empty className="px-1 py-1.5 text-small text-ink-muted empty:hidden">
+    <Combobox.Empty className="px-2 py-1.5 text-small text-ink-muted empty:hidden">
       {saved ? empty : pickerWords(t).none}
     </Combobox.Empty>
   );

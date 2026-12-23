@@ -25,7 +25,9 @@ const [, SIDE] = ACCOUNTS;
 const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
 const popupOf = (page: Page) => page.locator("[data-part=agent-popup]");
 /** The words of the accounts and models the open picker lists. */
-const choicesOf = (page: Page) => popupOf(page).getByRole("option").allInnerTexts();
+/** The names of the rows in sight. A row also draws its account's initial on its mark. */
+const choicesOf = (page: Page) =>
+  popupOf(page).getByRole("option").locator(".truncate").allInnerTexts();
 const effortOf = (say: Say, level: string) => say(`settings.providers.effort.${level}`);
 const heightOf = (page: Page) =>
   popupOf(page).evaluate((popup) => popup.getBoundingClientRect().height);

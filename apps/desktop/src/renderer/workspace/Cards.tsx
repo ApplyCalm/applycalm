@@ -392,7 +392,7 @@ export function ReadyCard({ item }: { readonly item: Item<"ready"> }) {
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
           <h2 className={`flex items-center gap-2 ${HEADING}`}>
-            <Icon icon={ClipboardCheck} className="text-accent" />
+            <Icon icon={ClipboardCheck} className="text-ready" />
             {t("status.ready")}
           </h2>
           <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-small">

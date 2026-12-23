@@ -161,7 +161,7 @@ function UsePi({
       kind="main"
       disabled={!available}
       aria-disabled={!onPi || !available}
-      className="aria-disabled:bg-sunken aria-disabled:text-line-strong aria-disabled:hover:bg-sunken"
+      className="aria-disabled:bg-sunken aria-disabled:text-line-strong aria-disabled:hover:bg-lit"
       onClick={() => {
         if (available) onPi?.(model.id, piEffort);
       }}

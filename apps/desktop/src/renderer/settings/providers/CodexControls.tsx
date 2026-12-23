@@ -57,7 +57,7 @@ export function ChoicePicker({
     <SearchPicker
       part={part}
       label={label}
-      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken disabled:bg-sunken disabled:text-ink-muted aria-disabled:bg-sunken aria-disabled:text-ink-muted"
+      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-lit disabled:bg-sunken disabled:text-ink-muted aria-disabled:bg-sunken aria-disabled:text-ink-muted"
       trigger={
         <>
           <span className="truncate">

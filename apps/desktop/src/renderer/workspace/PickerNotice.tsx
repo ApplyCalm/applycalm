@@ -37,7 +37,7 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
   const { tool } = browser;
   const retired = lostLevel(tool?.model?.reasoningEfforts, agent.effort ?? undefined);
   return (
-    <div className="px-2 py-1 text-small text-ink-muted">
+    <div className="px-2 py-1 text-meta text-ink-muted">
       {retired ? <p role="alert">{t("settings.providers.effortRetired")}</p> : null}
       {providers ? <p>{t("settings.providers.pi.sharing", { providers })}</p> : null}
       {direct ? <p>{t("settings.providers.openCode.sharing", { providers: direct })}</p> : null}

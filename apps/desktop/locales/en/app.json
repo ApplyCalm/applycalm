@@ -45,7 +45,7 @@
     "theme": {
       "label": "Colors",
       "description": "The colors of ApplyCalm's own screens, in light and dark. A site and a CV keep theirs.",
-      "paper": "Paper",
+      "paper": "Ember",
       "slate": "Slate",
       "pine": "Pine",
       "plum": "Plum"
@@ -396,8 +396,8 @@
           "grok": "xAI",
           "kiro": "Amazon"
         },
-        "sharing": "{{name}} sends application details to {{vendor}} under your own account. Usage limits or charges may apply.",
-        "sharingAny": "Application details go to the company whose model you pick ({{vendors}}), under your own account. Usage limits or charges may apply.",
+        "sharing": "{{name}} sends application details to {{vendor}} under your account. Charges may apply.",
+        "sharingAny": "Application details go to the model’s company: {{vendors}}. Charges may apply.",
         "notReady": "{{name}} isn’t ready. Open its tab to see why.",
         "failed": "{{name}} couldn’t list its models. Check your internet connection, then try again. If that doesn’t help, choose another provider.",
         "missing": "ApplyCalm can’t find {{name}} on this computer. Install it in Settings under Providers.",

@@ -458,6 +458,10 @@ The numbers from 443 to 459 are left for other branches.
 483. Find out whether Antigravity reports its usage after each step or only after each reply (`byPrompt` in `acp/steer.ts`). If it is after each step, words sent between two steps count as read before a handoff they came after, and the fill they ask for is not made due (council on `steer-queue`).
 484. Keep a tool's model when one of its reasoning levels has a name over 40 characters. `apps/desktop/src/shared/settings.ts` then drops the whole model, and OpenCode's whole list. Leave out the level alone.
 485. Move the focus to the reasoning levels of a tool's model picked before its list was read. `AgentPicker.tsx` looks once, before the column is there, and the focus stays on the model.
+486. Tell a screen reader that a CV template's card is being drawn again. Its picture keeps the old lines until the new ones come, and `aria-busy` stays false (`TemplatePicker.tsx`, council on `release-suite`).
+487. Show the owner the pictures of every screen in Ember's colours, then replace the ones in `docs/design/approved/`. Until then the measured pass finds every one of them changed.
+488. Check that a tool opened the model and the mode it was asked for before its reasoning level is set. Today `settled` in `acp/client.ts` sets the level first, so when a tool falls back to another model the person is told to pick another level, and the model was the fault (council on `effort-every-provider`).
+489. Refuse an empty reasoning level in the settings file and in `settings:change`. `Effort` in `apps/desktop/src/shared/settings.ts` lets one through, and each run then stops while Settings shows Default. The app itself never saves one (council on `effort-every-provider`).
 
 ## Crash recovery
 

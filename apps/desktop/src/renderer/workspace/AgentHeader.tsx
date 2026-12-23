@@ -36,7 +36,7 @@ export function StatusMenu({ status, onMove }: StatusMenuProps) {
     <SearchPicker
       part="status"
       label={t("workspace.status")}
-      triggerClass="-ms-2 inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-sunken"
+      triggerClass="-ms-2 inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-body hover:bg-lit"
       trigger={
         <>
           <Icon icon={mark.icon} className={mark.tone} />

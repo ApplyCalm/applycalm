@@ -223,7 +223,7 @@ function matches(groups: Group[], query: string) {
 
 type Pick = (item: Command, event?: Event) => void;
 
-const PLAIN = "data-highlighted:bg-accent-soft data-highlighted:text-accent-ink";
+const PLAIN = "data-highlighted:bg-lit";
 const DANGER = "text-danger data-highlighted:bg-danger/10";
 
 function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) {

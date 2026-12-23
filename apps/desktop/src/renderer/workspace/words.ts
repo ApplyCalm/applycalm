@@ -42,12 +42,12 @@ export const STATUSES: readonly Status[] = [
 
 const MARKS: Record<Status, { readonly icon: LucideIcon; readonly tone: string }> = {
   inbox: { icon: Inbox, tone: "text-ink-muted" },
-  inProgress: { icon: CircleDashed, tone: "text-ink-muted" },
+  inProgress: { icon: CircleDashed, tone: "text-progress" },
   needsYou: { icon: CircleAlert, tone: "text-attention" },
-  ready: { icon: ClipboardCheck, tone: "text-accent" },
+  ready: { icon: ClipboardCheck, tone: "text-ready" },
   // Not a paper plane: an icon that points would have to turn round in Arabic.
   applied: { icon: CheckCheck, tone: "text-success" },
-  interview: { icon: CalendarDays, tone: "text-ink-muted" },
+  interview: { icon: CalendarDays, tone: "text-interview" },
   offer: { icon: BadgeCheck, tone: "text-success" },
   archived: { icon: Archive, tone: "text-ink-muted" },
 };

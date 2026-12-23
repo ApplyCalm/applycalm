@@ -96,7 +96,7 @@ function CvEntries({ shown, choices, change }: EntriesProps) {
           <SearchPicker
             part="cv-entry"
             label={t("cvs.addEntry")}
-            triggerClass={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
+            triggerClass={`inline-flex h-8 items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-lit ${FOCUS}`}
             trigger={
               <>
                 <Icon icon={Plus} />

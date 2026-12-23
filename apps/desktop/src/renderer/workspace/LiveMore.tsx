@@ -129,7 +129,7 @@ export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
     <SearchPicker
       part="more"
       label={t("browser.more")}
-      triggerClass="data-popup-open:bg-sunken data-popup-open:text-ink"
+      triggerClass="data-popup-open:bg-lit data-popup-open:text-ink"
       render={<IconButton icon={EllipsisVertical} name={t("browser.more")} />}
       disabled={look === undefined}
       open={more.open}

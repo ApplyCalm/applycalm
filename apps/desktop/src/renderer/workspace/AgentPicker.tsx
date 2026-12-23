@@ -31,12 +31,25 @@ import { toolEffortRow } from "../settings/providers/codex-traits.ts";
 import { accountOf } from "./codex-catalogs.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 
+/** Each mark in its company's own colour. Codex and Grok Build are in the colour of the text. */
 const MARKS: Marks = {
   codex: <CodexMark />,
-  claude: <ClaudeMark />,
-  antigravity: <AntigravityMark />,
+  claude: (
+    <span className="contents text-mark-claude">
+      <ClaudeMark />
+    </span>
+  ),
+  antigravity: (
+    <span className="contents text-mark-antigravity">
+      <AntigravityMark />
+    </span>
+  ),
   grok: <GrokMark />,
-  kiro: <KiroMark />,
+  kiro: (
+    <span className="contents text-mark-kiro">
+      <KiroMark />
+    </span>
+  ),
 };
 
 /**
@@ -207,7 +220,7 @@ function PickerButton(props: ButtonProps) {
         event.preventDefault();
         onLetter(event.key);
       }}
-      className={`${field ? AS_FIELD : IN_FOOT} min-w-0 items-center gap-1 rounded-control px-2 text-small hover:bg-sunken data-popup-open:bg-sunken ${FOCUS}`}
+      className={`${field ? AS_FIELD : IN_FOOT} min-w-0 items-center gap-1 rounded-control px-2 text-small hover:bg-lit data-popup-open:bg-lit ${FOCUS}`}
     >
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}

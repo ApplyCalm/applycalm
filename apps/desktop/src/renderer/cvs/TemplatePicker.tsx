@@ -72,7 +72,7 @@ function TemplateCard({ template, printable }: TemplateCardProps) {
     <label className="flex min-w-0 cursor-pointer">
       <Radio.Root
         value={template}
-        className={`flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-card border border-line-strong bg-raised p-2 text-start hover:bg-sunken data-checked:border-accent data-checked:bg-accent-soft ${FOCUS}`}
+        className={`flex min-w-0 flex-1 cursor-pointer flex-col gap-2 rounded-card border border-line-strong bg-raised p-2 text-start hover:bg-lit data-checked:border-accent data-checked:bg-accent-soft ${FOCUS}`}
       >
         <Head printable={printable} />
         <span className="flex flex-col">
