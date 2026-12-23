@@ -25,6 +25,7 @@ export type Wrote = readonly Pick<JobView["messages"][number], "text" | "sentAt"
 interface Shape {
   readonly wrote?: Wrote;
   readonly working?: boolean;
+  readonly goingOn?: boolean;
   readonly drives?: boolean;
   readonly personsTab?: boolean;
   readonly fillDue?: boolean;
@@ -41,6 +42,7 @@ export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   appliedAt: shape.appliedAt ?? null,
   runs,
   working: shape.working ?? false,
+  goingOn: shape.goingOn ?? false,
   fit: null,
   language: "en",
   cvs: [],

@@ -717,7 +717,16 @@
     "changed": "This CV changed. Review it here and check your contact details in My profile before approving.",
     "reloadFailed": "This CV changed, but the updated version couldn’t load. Reload it to review the changes.",
     "reload": "Reload CV",
-    "saveFailed": "The PDF was not saved. Press Approve CV to try again."
+    "saveFailed": "The PDF was not saved. Press Approve CV to try again.",
+    "comment": "Comment on this change",
+    "commentLabel": "Comment for the agent",
+    "commentHint": "For example: shorter, or name the city.",
+    "commentCancel": "Cancel",
+    "commentAdd": "Comment",
+    "commentDelete": "Delete comment",
+    "sendComments": "Send comments",
+    "sendFailed": "The comments were not sent. Press Send comments to try again.",
+    "revising": "The agent is working on your comments. Its new changes will replace these."
   },
   "question": {
     "title": "A question for you",

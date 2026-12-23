@@ -8,7 +8,7 @@ import { applicationFolder } from "@applycalm/core/applications";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Schema } from "effect";
 import { PrintableCvSchema, SAVED_PDF_BYTES_MAX } from "../shared/cv-sheet.ts";
-import { type TailoredCv, TailoredCvSchema } from "../shared/job.ts";
+import { type TailoredCv, TailoredCvSchema } from "../shared/tailored-cv.ts";
 import { isMissing } from "./file-errors.ts";
 import type { Workspace } from "./workspace.ts";
 

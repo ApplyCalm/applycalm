@@ -33,7 +33,7 @@ import { DraftOwnerContext } from "./kept.ts";
 import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { applicationOf } from "./live-job.ts";
+import { applicationOf, proposalsIn } from "./live-job.ts";
 import type { DraftAttachment } from "./picture-draft.ts";
 import { HOLD_MS, pressed } from "./more-menu.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -298,6 +298,13 @@ const offeredBy = (view: JobView | undefined): number[] =>
     section.lines.flatMap((line) => (line.change === undefined ? [] : [line.change.index])),
   ) ?? [];
 
+/** What the person reads on the CV changes card of `view`. */
+const reviewOf = (view: JobView | undefined) => ({
+  offered: offeredBy(view),
+  revision: view?.tailored?.revision,
+  proposal: proposalsIn(view),
+});
+
 // A second click on Close or the backdrop must not reach the employer's form.
 function useAttachmentDialogs() {
   const [dialog, open] = useReducer(attachmentDialog, undefined);
@@ -352,10 +359,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const preview = useAttachmentDialogs();
   const handBack = activity === undefined && application?.handBack === true;
   const actions = useRunActionsFor(id, view, handBack);
-  const review = useMemo(
-    () => ({ offered: offeredBy(view), revision: view?.tailored?.revision }),
-    [view],
-  );
+  const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
   return (
     <RunActionsContext value={actions}>

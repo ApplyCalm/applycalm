@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { cvSkills } from "./cv-skills.ts";
 import { EntryKeptOut, everyCv } from "./cvs.ts";
 import { listEntries } from "./profile.ts";
-import type { KeptPatch } from "./run-events.ts";
+import type { KeptPatch, RunEvent } from "./run-events.ts";
 import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -14,7 +14,7 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 /** The person has not chosen a CV for the application, so there is nothing to tailor. */
 export class NoCvChosen extends Data.TaggedError("NoCvChosen")<{ readonly id: number }> {}
 
-/** The application's CV was tailored already: a job keeps one tailoring's changes. */
+/** The CV was tailored already, and the person has not asked for other changes. */
 export class TailoringKept extends Data.TaggedError("TailoringKept")<{ readonly id: number }> {}
 
 /** No tailored CV waits on the person's approval. */
@@ -87,24 +87,34 @@ export const tailoringOf = (application: number) =>
     };
   });
 
-/** The tailoring of `application` and the run it is in, the last one first. */
-const tailorings = (application: number) =>
+const ON_TAILORING = ["tailor", "tailorAsked", "tailorApproved"] as const;
+type OnTailoring = Extract<RunEvent, { kind: (typeof ON_TAILORING)[number] }>;
+const onTailoring = (event: RunEvent): event is OnTailoring =>
+  ON_TAILORING.some((kind) => kind === event.kind);
+
+/**
+ * The changes kept for `application`, the person's comments on them and their approval, each with
+ * the run it is in, the last one first.
+ */
+export const tailorings = (application: number) =>
   Effect.map(runsOf(application), (runs) =>
     runs
       .flatMap((run) => run.events.map((event) => ({ run: run.id, event })))
-      .flatMap(({ run, event }) =>
-        event.kind === "tailor" || event.kind === "tailorApproved" ? [{ run, event }] : [],
-      )
+      .flatMap(({ run, event }) => (onTailoring(event) ? [{ run, event }] : []))
       .toReversed(),
   );
 
-/** The changes a tailoring turn kept for `application` that wait on the person, with their run. */
+/**
+ * The changes a tailoring turn kept for `application` that wait on the person, with their run. They
+ * still wait after the person's comments, so a turn that stops before it proposes others loses none.
+ */
 export const waitingTailoring = (application: number) =>
-  Effect.map(tailorings(application), ([last]) =>
-    last?.event.kind === "tailor"
-      ? { run: last.run, cv: last.event.cv, patches: last.event.patches }
-      : undefined,
-  );
+  Effect.map(tailorings(application), (past) => {
+    const proposed = past.find(({ event }) => event.kind !== "tailorAsked");
+    return proposed?.event.kind === "tailor"
+      ? { run: proposed.run, cv: proposed.event.cv, patches: proposed.event.patches }
+      : undefined;
+  });
 
 /** The application of run `id`. */
 const applicationOfRun = (id: number) =>
@@ -132,7 +142,8 @@ export const keepTailoring = (id: number, patches: readonly KeptPatch[]) =>
     const keeping = Effect.gen(function* () {
       const application = yield* applicationOfRun(id);
       const cv = yield* chosenCv(application);
-      if ((yield* tailorings(application)).length > 0)
+      const [last] = yield* tailorings(application);
+      if (last !== undefined && last.event.kind !== "tailorAsked")
         yield* new TailoringKept({ id: application });
       yield* append(id, [{ kind: "tailor", cv, patches, at: happened }]);
       yield* changeStatus(application, "needs_you");
@@ -141,7 +152,7 @@ export const keepTailoring = (id: number, patches: readonly KeptPatch[]) =>
   });
 
 /** Fails unless `kept` names each change of `patches` at most once, by its place. */
-const keptOf = (patches: readonly KeptPatch[], kept: readonly number[]) =>
+export const keptOf = (patches: readonly KeptPatch[], kept: readonly number[]) =>
   Effect.forEach(kept, (index, at) =>
     Number.isInteger(index) && index >= 0 && index < patches.length && kept.indexOf(index) === at
       ? Effect.void
@@ -149,7 +160,7 @@ const keptOf = (patches: readonly KeptPatch[], kept: readonly number[]) =>
   );
 
 /** The tailoring that waits on the person, or the failure that none does. */
-const shownTailoring = (application: number) =>
+export const shownTailoring = (application: number) =>
   Effect.gen(function* () {
     const waiting = yield* waitingTailoring(application);
     if (waiting === undefined) return yield* new NoTailoringWaiting({ id: application });

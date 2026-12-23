@@ -1,12 +1,14 @@
 import { Switch } from "@base-ui/react/switch";
-import { FileCheck, RotateCw } from "lucide-react";
-import { Fragment, useId, useState } from "react";
+import { FileCheck, RotateCw, Send } from "lucide-react";
+import { Fragment, useId, useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { type Direction, directionOf } from "../../shared/settings.ts";
 import { clock } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
-import { useCvKeep } from "./cv-keep.ts";
+import { CommentButton, LineComment } from "./CvComment.tsx";
+import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
 
@@ -96,19 +98,22 @@ function Marked({ line, change, sheet }: Shown & { readonly change: Change }) {
   );
 }
 
+/** What the person can still do to the card's changes. */
+type Settled = "approved" | "revising" | undefined;
+
 function Keep({
   change,
-  approved,
+  settled,
   line,
 }: {
   readonly change: Change;
-  readonly approved: boolean;
+  readonly settled: Settled;
   readonly line: string;
 }) {
   const { t } = useTranslation();
   const live = useCvKeep();
   const [own, setOwn] = useState(change.kept);
-  if (approved) {
+  if (settled !== undefined) {
     return <span className="text-ink-muted">{change.kept ? t("cv.kept") : t("cv.dropped")}</span>;
   }
   const { index } = change;
@@ -129,10 +134,11 @@ function Keep({
   );
 }
 
-function Line({ line, approved, sheet }: Shown & { readonly approved: boolean }) {
+function Line({ line, settled, sheet }: Shown & { readonly settled: Settled }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const id = useId();
+  const opener = useRef<HTMLButtonElement>(null);
   const live = useCvKeep();
   if (line.change === undefined) {
     return (
@@ -144,9 +150,13 @@ function Line({ line, approved, sheet }: Shown & { readonly approved: boolean })
   // On the live card the person's switch keeps or drops the change, and its marks follow.
   const { index } = line.change;
   const change =
-    live === undefined || index === undefined || approved
+    live === undefined || index === undefined || settled === "approved"
       ? line.change
       : { ...line.change, kept: live.kept(index) };
+  const comment =
+    live === undefined || index === undefined || settled !== undefined
+      ? undefined
+      : { live, index, opener };
   return (
     <li className="-ms-3 border-s-2 border-accent ps-2.5">
       <span id={id}>
@@ -157,10 +167,19 @@ function Line({ line, approved, sheet }: Shown & { readonly approved: boolean })
         <span data-note="" lang={language} dir={directionOf(language)} className="text-accent">
           {t("cv.from", { entry: change.source })}
         </span>
-        <Keep change={change} approved={approved} line={id} />
+        <span className="flex shrink-0 items-center gap-2">
+          {comment === undefined ? null : <CommentButton {...comment} line={id} />}
+          <Keep change={change} settled={settled} line={id} />
+        </span>
       </span>
+      {comment === undefined ? null : <LineComment {...comment} />}
     </li>
   );
+}
+
+function failureWords(failure: CvKeep["failure"], t: TFunction) {
+  if (failure === "changed") return t("cv.changed");
+  return failure === "send" ? t("cv.sendFailed") : t("cv.saveFailed");
 }
 
 function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
@@ -182,30 +201,39 @@ function CvApproval({ saveFailed }: { readonly saveFailed: boolean }) {
     <>
       {saveFailed || live?.failure ? (
         <p role="alert" className="text-small text-danger">
-          {live?.failure === "changed" ? t("cv.changed") : t("cv.saveFailed")}
+          {failureWords(live?.failure ?? null, t)}
         </p>
       ) : null}
-      <Button
-        kind="main"
-        icon={FileCheck}
-        className="self-end"
-        onClick={live?.approve}
-        disabled={live?.saving === true}
-      >
-        {t("workspace.approveCv")}
-      </Button>
+      {/* Once the person wrote a comment, sending it is the step's one main action. */}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          kind={live?.commented ? "quiet" : "main"}
+          icon={FileCheck}
+          onClick={live?.approve}
+          disabled={live?.saving === true}
+        >
+          {t("workspace.approveCv")}
+        </Button>
+        {live?.commented ? (
+          <Button kind="main" icon={Send} pointing onClick={live.send} disabled={live.saving}>
+            {t("cv.sendComments")}
+          </Button>
+        ) : null}
+      </div>
     </>
   );
 }
 
 /**
  * The first moment: the tailored CV as a printed page, each change marked in the margin with
- * the profile entry it comes from, and a switch to keep or drop it until the CV is approved.
+ * the profile entry it comes from, a switch to keep or drop it until the CV is approved, and the
+ * person's comment on it, which asks the agent to propose its changes again.
  */
 export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const approved = item.approvedAt !== undefined;
+  const settled = approved ? "approved" : item.revising && "revising";
   const sheet = directionOf(item.language);
   const unchanged = item.sections.every((section) =>
     section.lines.every((line) => line.change === undefined),
@@ -245,7 +273,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
                 <Line
                   key={`${line.change?.index} ${line.text}`}
                   line={line}
-                  approved={approved}
+                  settled={settled}
                   sheet={sheet}
                 />
               ))}
@@ -253,7 +281,12 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           </section>
         ))}
       </div>
-      {approved ? null : <CvApproval saveFailed={item.saveFailed === true} />}
+      {settled === "revising" ? (
+        <p role="status" className="text-small text-ink-muted">
+          {t("cv.revising")}
+        </p>
+      ) : null}
+      {settled === undefined ? <CvApproval saveFailed={item.saveFailed === true} /> : null}
     </section>
   );
 }

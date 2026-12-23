@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { CvAsk } from "./cv-ask.ts";
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
 import type { Bounds, Look, TabState } from "./browser.ts";
@@ -178,6 +179,7 @@ export const CHANNELS = {
   chooseCv: "job:choose-cv",
   skipJob: "job:skip",
   approveCv: "job:approve-cv",
+  askCvChanges: "job:ask-cv-changes",
   takeControl: "job:take-control",
   handBack: "job:hand-back",
   sendHeldForm: "job:send-held-form",
@@ -322,6 +324,8 @@ export interface ApplyCalmBridge {
   readonly skipJob: (application: string) => Promise<void>;
   /** False means the CV changed and needs another review. */
   readonly approveCv: (approval: CvApproval) => Promise<boolean>;
+  /** The person's Send comments on the CV's changes. False means as it does for `approveCv`. */
+  readonly askCvChanges: (ask: CvAsk) => Promise<boolean>;
   readonly getBrowserActivity: () => Promise<BrowserActivity>;
   /** A late press must leave a later fill alone, even on the same job. */
   readonly takeControl: (application: string, turnId: number) => Promise<void>;

@@ -328,17 +328,17 @@ const fillDue = (runs: readonly StoredRun[], latest: string | null): DueTurn => 
 };
 
 /**
- * After a CV was proposed: tailoring once the person chose one, until its changes are kept, then
- * filling once the person approved them.
+ * After a CV was proposed: tailoring once the person chose one, until its changes are kept, and
+ * again once they commented on those (tailor-ask.ts), then filling once they approved them.
  */
 const tailorDue = (runs: readonly StoredRun[]): DueTurn => {
   const events = runs.flatMap((run) => run.events);
   const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
   if (answer?.kind !== "cvChoice") return "none";
-  const tailored = events.findLast(
-    (event) => event.kind === "tailor" || event.kind === "tailorApproved",
+  const tailored = events.findLast((event) =>
+    ["tailor", "tailorAsked", "tailorApproved"].includes(event.kind),
   );
-  if (tailored === undefined) return "tailor";
+  if (tailored === undefined || tailored.kind === "tailorAsked") return "tailor";
   return tailored.kind === "tailor" ? "none" : "fill";
 };
 

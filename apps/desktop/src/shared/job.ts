@@ -13,6 +13,7 @@ import {
   OpenCodeModelId,
   SafeSingleLine,
 } from "./settings.ts";
+import { TailoredCvSchema } from "./tailored-cv.ts";
 
 /** What the person sent from the box of a new application: a job link, or a company and role. */
 export const SentLinkSchema = Schema.String.check(
@@ -138,7 +139,7 @@ export const AgentPickSchema = Schema.Struct({
 });
 export type AgentPick = typeof AgentPickSchema.Type;
 
-const CvRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
+export const CvRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
 
 export const CvApprovalSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -257,6 +258,8 @@ export const FeedEventSchema = Schema.Union([
     patches: Schema.Array(PatchSchema),
     ...at,
   }),
+  /** The person sent comments on the changes. The thread shows their words as a message. */
+  Schema.Struct({ kind: Schema.Literal("tailorAsked"), ...at }),
   Schema.Struct({
     kind: Schema.Literal("tailorApproved"),
     kept: Schema.Array(Schema.Int),
@@ -374,35 +377,6 @@ export const JobRunSchema = Schema.Struct({
 });
 export type JobRun = typeof JobRunSchema.Type;
 
-/** A line of the tailored CV's card, with the change that wrote or removed it, if one did. */
-const CardLineSchema = Schema.Struct({
-  /** The line as the change leaves it, or the line that goes when the change removes it. */
-  text: Schema.String,
-  /** The line a rewriting change replaced. */
-  was: Schema.optionalKey(Schema.String),
-  change: Schema.optionalKey(
-    Schema.Struct({
-      /** None in a card an approval saved before 2026-12-08, whose changes removed no line. */
-      kind: Schema.optionalKey(Schema.Literals(["added", "removed", "rewritten"])),
-      /** The change's place in the tailoring's list, by which the person keeps it. */
-      index: Schema.Int,
-      /** The names of the profile entries the change draws on. */
-      sources: Schema.Array(Schema.String),
-    }),
-  ),
-});
-
-/** The tailored CV's card: the CV as it prints, each change on its line (ARCHITECTURE §7). */
-export const TailoredCvSchema = Schema.Struct({
-  language: Schema.String,
-  name: Schema.String,
-  headline: Schema.String,
-  sections: Schema.Array(
-    Schema.Struct({ heading: Schema.String, lines: Schema.Array(CardLineSchema) }),
-  ),
-});
-export type TailoredCv = typeof TailoredCvSchema.Type;
-
 /** Tab control must remain available even when the saved application cannot be read. */
 const JobActivitySchema = Schema.Struct({
   /** A pending Stop must follow the same turn across a reload, even without a saved feed. */
@@ -423,6 +397,8 @@ export const JobViewSchema = Schema.Struct({
   appliedAt: Schema.NullOr(Schema.String),
   runs: Schema.Array(JobRunSchema),
   ...JobActivitySchema.fields,
+  /** Whether a due turn was asked for and is not over, though it may not be at work yet. */
+  goingOn: Schema.Boolean,
   /** How the person fits the job, once the agent recorded it, which the fit card shows. */
   fit: Schema.NullOr(
     Schema.Struct({ strengths: Schema.Array(Schema.String), gaps: Schema.Array(Schema.String) }),

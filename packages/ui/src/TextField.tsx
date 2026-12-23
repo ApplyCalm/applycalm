@@ -67,7 +67,7 @@ export function TextField({
           dir={direction}
           defaultValue={defaultValue}
           onValueChange={change}
-          render={<textarea rows={rows} />}
+          render={<textarea rows={rows} maxLength={maxLength} />}
           className={`${BOX} resize-y py-2`}
         />
       ) : (

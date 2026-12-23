@@ -23,7 +23,6 @@ import {
   AgentMessageSchema,
   AgentPickSchema,
   ApplicationIdSchema,
-  CvApprovalSchema,
   type CvChoice,
   CvChoiceSchema,
   HeldSendSchema,
@@ -45,10 +44,11 @@ import { givenAnswer } from "./answer-words.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
-import { approveCv, type TailoredFiles } from "./cv-approve.ts";
+import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { handle } from "./ipc.ts";
+import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
@@ -56,7 +56,7 @@ import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { jobTurnOf, notePausedApproval } from "./job-next.ts";
+import { jobTurnOf } from "./job-next.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import type { RunAgent } from "./run-agent.ts";
@@ -130,7 +130,7 @@ async function againUnlessAtWork(
   void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
-type Ordered = ReturnType<typeof requestOrder>["ordered"];
+export type Ordered = ReturnType<typeof requestOrder>["ordered"];
 
 /**
  * The person's Hand back: their presses in the tab before it count no more, and every form still
@@ -366,7 +366,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
 /** Serves the runs of every application, each turn of which tells the page when its feed changes. */
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
-  const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
+  const [answering, savingTab] = [oneAtATime(), oneAtATime()];
   const { ordered, stop } = requestOrder(runs, runs.moves);
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
@@ -381,24 +381,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveJobActions(window, services, ordered);
-  // After a failed save the page reads the card again, which drops a change that no longer fits.
-  // A saved CV goes on to the fill turn, which is due on the site the person confirmed. Approvals
-  // go one at a time, so a second finds the first kept and writes no file over its CV.
-  handle(window, CHANNELS.approveCv, CvApprovalSchema, (request) => {
-    const id = Number(request.application);
-    const sameJob = runs.stillCurrent(id);
-    return ordered(request.application, async (current) => {
-      try {
-        const saved = await approving.inTurn(() => approveCv(services.files, request));
-        if (!saved) return false;
-        if (!current()) await services.workspace(notePausedApproval(id, !sameJob()));
-      } finally {
-        services.changed(id);
-      }
-      if (current() && !runs.working(id)) await againUnlessAtWork(services, id, current);
-      return true;
-    });
-  });
+  serveTailored(window, services, ordered, (id, current) =>
+    againUnlessAtWork(services, id, current),
+  );
   handle(window, CHANNELS.answerQuestion, QuestionAnswerSchema, (given) =>
     ordered(given.application, (current) => answeredQuestion(services, answering, given, current)),
   );

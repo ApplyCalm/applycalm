@@ -15,7 +15,7 @@ import {
   type TailorableCv,
 } from "@applycalm/resume-engine/patches";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
-import type { TailoredCv } from "../shared/job.ts";
+import type { TailoredCv } from "../shared/tailored-cv.ts";
 import { type CvWords, nameLine, printableCv } from "./cv-printable.ts";
 
 /** A CV of the person's, with the profile it is built on and its language's words. */
