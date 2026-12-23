@@ -65,6 +65,26 @@ export function asQueued(runs: Runs, scope: AnyScope): AnyScope {
   return { ...asked, unsent: () => unsent() && movesOf(runs) === before };
 }
 
+// The applications whose page waits for the person, or for the rest of its fill, in each app's runs.
+const waits = new WeakMap<Pick<Runs, "quitting">["quitting"], Set<number>>();
+
+function pageWaits({ quitting }: Pick<Runs, "quitting">, application: number): void {
+  const of = waits.get(quitting) ?? new Set();
+  waits.set(quitting, of.add(application));
+}
+
+/**
+ * Whether no other application's turn may use the tab of `application`: a fill worked on its page,
+ * the person has it, or it holds a form.
+ */
+export const holdsPage = (
+  runs: Pick<Runs, "quitting" | "driven" | "options">,
+  application: number,
+): boolean =>
+  waits.get(runs.quitting)?.has(application) === true ||
+  runs.driven.has(application) ||
+  runs.options.heldForms(application).size > 0;
+
 export interface FillOwner extends TabOwner {
   readonly refused: (reason: "button" | "post") => Promise<void>;
 }
@@ -83,6 +103,7 @@ export function keepPersonsTab(
   runs: Saves & { readonly options: Pick<JobRunOptions, "takeFailed"> },
   application: number,
 ): void {
+  pageWaits(runs, application);
   void save(runs, application, tabWithPerson(application)).catch(runs.options.takeFailed);
 }
 
@@ -107,6 +128,7 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
   // The page can post a form before the harness starts. A Send it or Take control before the tools
   // came up gave the person the tab, and their control stands (Next 335).
   if (!driven.owner.isPersons()) runs.control.set(application, { owner: "agent" });
+  pageWaits(runs, application);
   const pause = () => save(runs, application, pauseQuestions(application, run));
   driven.pause = pause;
   const refusal = async (reason: "button" | "post") => {

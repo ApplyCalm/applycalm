@@ -159,7 +159,8 @@ function handedBack(services: JobServices, application: string, ordered: Ordered
   return services.runs.handBack(id, () => {
     personHandsBack(services.tab());
     handedTo(services.tab(), id);
-    dropForms();
+    // The other applications' forms wait in tabs of their own.
+    dropForms(services.held.formsOf(id));
     const saved = services.workspace(handBack(id)).then(() => services.changed(id));
     const ready = ordered(application, async (current) => {
       await saved;

@@ -29,7 +29,8 @@ import {
  * tab passes on whether or not the page hears of it, as a turn's start and end need it to.
  */
 export function tabReaders(options: JobRunOptions): ReaderManager {
-  return readerManager(options.tab, (application) => refresh(options, application));
+  const changed = (application: number) => refresh(options, application);
+  return readerManager(options.tab, changed, options);
 }
 
 /**

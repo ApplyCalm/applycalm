@@ -57,10 +57,9 @@ import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
-import { type HeldTabs, heldTabs } from "./held-tabs.ts";
+import { type HeldTabs, heldTabs, type PagesKept, pagesKept } from "./held-tabs.ts";
 import {
   activityOf,
-  browserActivityOf,
   cancelWaiting,
   type Driven,
   launchTurn,
@@ -74,6 +73,7 @@ import {
 import { type Endings, endings } from "./job-remove.ts";
 import { type Resumed, resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
+import type { KeptPages } from "./kept-tabs.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { ownSetupAsks } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
@@ -99,8 +99,10 @@ export interface JobRunOptions extends HelperOptions {
   ) => Harness<unknown>;
   /** The agent a turn runs with: the application's pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
-  /** The app's one tab, made when a run first needs it. */
+  /** The tab the agent works in, made when a run first needs it. */
   readonly tab: () => WebContents;
+  /** The tabs kept for the applications whose page waits for the person. One tab without it. */
+  readonly kept?: KeptPages;
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
   /** The playbooks the app ships, which a fill turn's agent reads (ATS_PLAYBOOKS §1). */
@@ -203,7 +205,7 @@ interface Begun {
 }
 
 export interface JobRuns
-  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves {
+  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, PagesKept {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -262,7 +264,6 @@ export interface JobRuns
   readonly skip: (application: number) => Promise<void>;
   /** A button names its fill. Browser navigation takes the tab from its current driver. */
   readonly takeControl: (move?: Moved) => Promise<void>;
-  readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
   /**
    * Whether no turn is at work, or the tab the one that drives it is the person's: they took it,
    * the agent handed it over, or a button the guard refused gave it to them. A turn that does not
@@ -515,10 +516,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     takeControl: (move) => takeControl(runs, move),
     ...steeringOf(runs),
-    browserActivity: () => {
-      options.checkActivity?.();
-      return browserActivityOf(runs);
-    },
+    ...pagesKept(runs),
     ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
     personDrives: () => personDrives(runs),
