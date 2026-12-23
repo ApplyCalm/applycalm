@@ -9,6 +9,7 @@ import type { Page } from "playwright-core";
 import {
   freshFolder,
   LIMIT,
+  openScreen,
   type RunningApp,
   setPageSize,
   shown,
@@ -29,6 +30,7 @@ import {
   wide,
   widthOf,
 } from "./frame-steps.ts";
+import { SCREENS } from "./measured-screens.ts";
 
 const neverInFront = watchFront();
 
@@ -211,6 +213,34 @@ void test("mod+B in the middle of the agent pane's drag leaves the browser its r
     assert.ok((await widthOf(page.locator("[data-part=browser]"))) >= 480);
   }),
 );
+
+/** How far the window itself scrolls, which moves the frame and shows a bar beside it. */
+const windowScrolls = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollHeight, clientHeight } = document.documentElement;
+    return scrollHeight - clientHeight;
+  });
+
+// A label for a screen reader was placed by the window when nothing it scrolls with was, so a long
+// page made the window scroll. In Arabic the bar then pushed the whole frame 6 px from its edge.
+void test("no page makes the window itself scroll", LIMIT, async () => {
+  const app = await startApp(freshFolder("frame-edges-window"), {
+    language: "ar",
+    appearance: "light",
+  });
+  try {
+    await setPageSize(app.page, { width: 960, height: 640 });
+    const scrolls: string[] = [];
+    for (const screen of SCREENS) {
+      await openScreen(app.page, screen);
+      const by = await windowScrolls(app.page);
+      if (by > 0) scrolls.push(`${screen}: ${by} px`);
+    }
+    assert.deepEqual(scrolls, []);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the frame's edges never brought the app to the front", () => {
   neverInFront();

@@ -414,7 +414,8 @@ function ApplicationsBody(props: ApplicationsProps) {
       : held;
   return (
     <div className="flex min-h-0 flex-1">
-      <div data-part="list" className={`min-h-0 overflow-y-auto ${width}`}>
+      {/* Positioned, so the rows' hidden words scroll with their rows. */}
+      <div data-part="list" className={`relative min-h-0 overflow-y-auto ${width}`}>
         <div className="flex flex-col gap-4 p-4">
           {controls === undefined ? null : <Find controls={controls} />}
           {controls?.searchFailed === true ? (
