@@ -106,6 +106,9 @@ void test("a change that would write over a file nobody was shown gets no card",
     assert.deepEqual(await cards(moved(at("link.md"))), refused);
     // A place that cannot be looked up is no sign that nothing is there.
     assert.deepEqual(await cards({ ...add("Hello"), path: "new.md" }), refused);
+    // Windows signs in to the computer such a path names, only to look the file up.
+    assert.deepEqual(await cards({ ...add("Hello"), path: "//made-up/share/new.md" }), refused);
+    assert.deepEqual(await cards(moved("\\\\made-up\\share\\new.md")), refused);
   } finally {
     rmSync(folder, { recursive: true });
   }
