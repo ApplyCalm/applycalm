@@ -79,6 +79,17 @@ const scopeOf = ({ run }: Case) => ({
   ended: new AbortController().signal,
 });
 
+/** Each file field of the page that says the types it takes, with the line that says them. */
+async function typesOf(on: Case) {
+  await open(on, "files");
+  const lines = (await treeOf(on.reader)).split("\n");
+  return lines.flatMap((line, index) => {
+    if (!line.includes("- /accept:")) return [];
+    const field = /button "[^"]*"/.exec(lines[index - 1] ?? "")?.[0];
+    return [`${field}: ${line.trim()}`];
+  });
+}
+
 /** The choices the page `name` shows: those it hides, and those with no ref. */
 async function bothOf(on: Case, name: string) {
   const hidden = await hiddenOf(on, name);
@@ -268,6 +279,7 @@ async function casesOf(on: Case) {
       await keptBackOf(on, "Node.prototype.compareDocumentPosition"),
     ],
     files: await hiddenOf(on, "files"),
+    fileTypes: await typesOf(on),
     sendingFiles: await sendingFilesOf(on),
     parted: await partedOf(on),
     broken: await bothOf(on, "broken"),

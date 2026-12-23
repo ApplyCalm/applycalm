@@ -28,5 +28,6 @@ void test("the fill task names ApplyCalm's own files beside the person's CV, for
   const Files = Schema.Struct({ cv: Schema.String, otherCvs: Schema.Array(Schema.String) });
   const read = Schema.decodeUnknownSync(Schema.fromJsonString(Files));
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), { cv, otherCvs });
+  assert.match(prompt, /\/accept line under that field/);
   assert.match(prompt, /attach the first file under otherCvs whose type it takes instead/);
 });

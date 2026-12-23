@@ -9,6 +9,7 @@ import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "
 import { childPagesOf } from "./child-tabs.ts";
 import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
+import { withFileTypes } from "./file-types.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
@@ -300,16 +301,19 @@ async function readOnce(
   ]);
   if (asks === true || state.found.theirs.size > 0) boxes?.asksPerson();
   if (tree === undefined || asks === undefined) return undefined;
-  const links = await linksOf(tab, tree).catch(moved);
+  const [links, typed] = await Promise.all([
+    linksOf(tab, tree).catch(moved),
+    withFileTypes(tab, tree).catch(moved),
+  ]);
   // The tab may have left its page while it was read.
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
-  if (links === undefined) return undefined;
+  if (links === undefined || typed === undefined) return undefined;
   // The title is read before the frames are checked, so it is the title of the page read.
   const title = await tab.title().catch(moved);
   if (title === undefined || changed()) return undefined;
-  return { result: { read: { address, title, tree } }, links, seen: shown.seen, boxes };
+  return { result: { read: { address, title, tree: typed } }, links, seen: shown.seen, boxes };
 }
 
 interface Read {
