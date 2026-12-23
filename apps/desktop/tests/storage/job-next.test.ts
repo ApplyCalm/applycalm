@@ -66,7 +66,6 @@ void test("an application whose job is on LinkedIn runs its job turn as any othe
   }
 });
 
-// ApplyCalm cannot tell the address, so a run that goes on by itself asks again.
 /** The clock of the app, which tells `dated` each time a date is asked of it. */
 const telling = (clock: Clock.Clock, dated: () => void): Clock.Clock => ({
   currentTimeMillisUnsafe: () => clock.currentTimeMillisUnsafe(),
@@ -126,6 +125,7 @@ void test("a form held while a turn is noted as not started keeps its own note",
   }
 });
 
+// ApplyCalm cannot tell the address, so a run that goes on by itself asks again.
 void test("a yes for one run goes to the first turn alone", async () => {
   const once = { name: "corp", address: null, service: "Amazon Bedrock", hash: "made-up" };
   const heard: unknown[] = [];

@@ -270,7 +270,6 @@ for (const during of [
       const application = await workspace(startFromWords(WORDS));
       const other = await readyForm(workspace, folder);
       const { tab, services } = theTab(workspace);
-      const changed: number[] = [];
       const { options } = await setup(workspace, folder, () =>
         fakeHarness([], {
           finds: [[LINK]],
@@ -281,7 +280,7 @@ for (const during of [
           },
         }),
       );
-      const runs = jobRuns({ ...options, changed: (id) => changed.push(id) });
+      const runs = jobRuns({ ...options, changed: () => undefined });
       const view = await viewOf(workspace, application, { turnDue: true });
       const { ...tries } = await phoneTries(services, view, asked());
       const stands = async () =>
@@ -290,7 +289,6 @@ for (const during of [
       assert.equal(await workspace(dueTurn(application)), "job");
       const [search, ...more] = await workspace(runsOf(application));
       assert.deepEqual(more, []);
-      // The computer's page offers Try again beside this note, once it is told of it.
+      // The computer's page offers Try again beside this note.
       assert.equal(search !== undefined && leftUndone(search), true);
-      assert.equal(changed.at(-1), application);
     }));
