@@ -5,6 +5,7 @@ import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/c
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
 import { helpersOf } from "@applycalm/core/helpers";
+import { canClear, clearsOf } from "@applycalm/core/message-clear";
 import { leftOver } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
@@ -30,6 +31,8 @@ export const storedJob = (id: number) =>
       due,
       left,
       messages,
+      clears: yield* clearsOf(id),
+      canClear: yield* canClear(id),
       answerFiles: yield* shownAnswerFiles(id),
       takesPictures: yield* takesPictures(id),
       picked,

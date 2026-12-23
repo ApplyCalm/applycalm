@@ -38,6 +38,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
   "hidden",
   "tookOver",
   "helper",
+  "cleared",
 ];
 
 /** An entry that says on its own how the run ended, or what the person does next. */

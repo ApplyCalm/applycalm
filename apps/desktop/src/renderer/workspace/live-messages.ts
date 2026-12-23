@@ -12,25 +12,37 @@ export interface Placed {
   readonly shown: number;
 }
 
-/** A message, and the time it stands at. One that `opens` a run stands before that run's line. */
+/**
+ * A message, or the line of a clear, and the time it stands at. A message that `opens` a run stands
+ * before that run's line.
+ */
 export interface MessageAt {
-  readonly message: Sent;
+  readonly item: FeedItem;
   readonly at: string;
   readonly opens: boolean;
 }
 
-/** The messages but the first `words`, each at its place in the feed, the queued ones last. */
+/**
+ * The messages but the first `words`, each at its place in the feed with the clears among them, and
+ * none that is queued.
+ */
 export function placesOf(
-  { messages, runs }: Pick<JobView, "messages" | "runs">,
+  { messages, runs, clears = [] }: Pick<JobView, "messages" | "runs" | "clears">,
   words: number,
 ): MessageAt[] {
   const placed = messages.slice(words).flatMap((message): MessageAt[] => {
     if (message.queued !== undefined) return [];
-    if (message.steeredAt !== undefined) return [{ message, at: message.steeredAt, opens: false }];
+    const item = personItem(message);
+    if (message.steeredAt !== undefined) return [{ item, at: message.steeredAt, opens: false }];
     const reader = runs.find((run) => run.id === message.run);
-    return [{ message, at: reader?.startedAt ?? message.sentAt, opens: reader !== undefined }];
+    return [{ item, at: reader?.startedAt ?? message.sentAt, opens: reader !== undefined }];
   });
-  return placed.toSorted((one, other) => (one.at < other.at ? -1 : one.at > other.at ? 1 : 0));
+  const lines = clears.map((at): MessageAt => {
+    return { item: { kind: "cleared", at: new Date(at) }, at, opens: false };
+  });
+  return [...placed, ...lines].toSorted((one, other) =>
+    one.at < other.at ? -1 : one.at > other.at ? 1 : 0,
+  );
 }
 
 /** A message as the feed draws it. */
@@ -77,6 +89,6 @@ export function withMessages(
     before === undefined || at < before || (line && opens && at === before);
   const later = places.findIndex((place, index) => index >= placed.shown && !stands(place));
   const shown = later === -1 ? places.length : later;
-  const sent = places.slice(placed.shown, shown).map(({ message }) => personItem(message));
+  const sent = places.slice(placed.shown, shown).map(({ item }) => item);
   return { items: [...placed.items, ...sent], shown };
 }

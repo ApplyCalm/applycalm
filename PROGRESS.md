@@ -42,6 +42,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
 - 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
 - 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
+- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
 - 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
@@ -54,3 +55,21 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
 - 2026-12-23 Tell the next turn what was read after a handoff as new.
 - 2026-12-23 Count words as read by Antigravity only when their own prompt ends.
+- 2026-12-23 Tell a turn only the pictures of messages it took.
+- 2026-12-23 End a Claude Code turn that is cut off with no words waiting.
+- 2026-12-23 Wait up to two seconds for Kiro's answer about words sent as its turn ends.
+- 2026-12-23 Start a Claude Code turn once however often it lists its tools.
+- 2026-12-23 Keep a message queued when its files cannot be removed.
+- 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
+- 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
+- 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
+- 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
+- 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
+- 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
+- 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
+- 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
+- 2026-12-23 Fix the five marks of the attachments' screen review.
+- 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
+- 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
+- 2026-12-23 Keep every paste and file a person adds while a message or an answer is on its way, and let the Edit menu paste long text as it is.
+- 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.

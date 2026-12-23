@@ -31,6 +31,7 @@ function useEntryWords() {
     if (item.kind === "question") return t("announce.question", { question: brief(item.question) });
     if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
     if (item.kind === "held") return t("feed.held", { site: item.site });
+    if (item.kind === "cleared") return t("feed.cleared");
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");

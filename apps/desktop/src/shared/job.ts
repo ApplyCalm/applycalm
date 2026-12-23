@@ -477,6 +477,10 @@ export const JobViewSchema = Schema.Struct({
    * files they attached to it.
    */
   messages: Schema.Array(ShownMessageSchema),
+  /** When the person cleared what was said, the first first. */
+  clears: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Whether anything was said since, which /clear keeps from the next turn. */
+  canClear: Schema.optionalKey(Schema.Boolean),
   /** The files of each question the person answered with any, by the question's number. */
   answerFiles: Schema.optionalKey(
     Schema.Array(Schema.Struct({ question: Schema.Int, ...ShownFilesSchema.fields })),

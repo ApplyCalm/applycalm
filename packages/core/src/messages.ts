@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
-import { readsOf } from "./message-reads.ts";
+import { type MessageRead, readsOf } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
@@ -16,7 +16,7 @@ export type Message = typeof Message.Type;
  * Runs `step` in one transaction. No other fiber runs from its start to its end, as one let in
  * could write on another connection while this one holds the store (keepPictures).
  */
-const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
+export const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     return yield* sql
@@ -76,8 +76,19 @@ export const messagesOf = (application: number) =>
     return yield* findAll(application);
   });
 
+/** Each message a turn of `application` may be told, with how it was read: none the person cleared. */
+export const tellable = (application: number) =>
+  Effect.gen(function* () {
+    const reads = yield* readsOf(application);
+    return (yield* messagesOf(application)).flatMap((message, index) => {
+      const read = reads[index] ?? { run: null, steeredAt: null, clearedAt: null };
+      return read.clearedAt === null ? [{ ...message, ...read }] : [];
+    });
+  });
+
 /**
- * What the next turn of `application` reads: every message, the first first, and the new ones,
+ * What the next turn of `application` reads: every message since the person's last clear
+ * (message-clear.ts), the first first, and the new ones,
  * which no turn has answered yet: those still queued, and those only a stopped or failed turn
  * read, which gives no reply (PROGRESS, Questions 21 and 68), and one read after the last answering
  * run handed the tab over, as it makes the fill due again (fit.ts). A run still at work is the
@@ -85,14 +96,12 @@ export const messagesOf = (application: number) =>
  */
 export const toldMessages = (application: number) =>
   Effect.gen(function* () {
-    const sent = yield* messagesOf(application);
-    const reads = yield* readsOf(application);
+    const sent = yield* tellable(application);
     const runs = yield* runsOf(application);
     const last = runs.findLast((run) => run.state !== "working" && !endedEarly(run));
     const answered = last?.id ?? 0;
     const handed = last?.events.findLast((event) => event.kind === "handoff");
-    const isNew = (_message: Message, index: number) => {
-      const { run, steeredAt } = reads[index] ?? { run: null, steeredAt: null };
+    const isNew = ({ run, steeredAt }: MessageRead) => {
       if (run === null || run > answered) return true;
       return run === answered && handed !== undefined && (steeredAt ?? "") > handed.at;
     };
@@ -124,11 +133,14 @@ export const takeMessages = (application: number) =>
     // No message can come between the look and the read.
   }).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
 
-/** Queues again what `run` took, as its agent never heard its task. */
+/** Queues again what `run` took, as its agent never heard its task. None of it is cleared. */
 export const giveBackMessages = (run: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`UPDATE messages SET read_run = NULL, steered_at = NULL WHERE read_run = ${run}`;
+    yield* sql`
+      UPDATE messages SET read_run = NULL, steered_at = NULL, cleared_at = NULL
+      WHERE read_run = ${run}
+    `;
   });
 
 /** The ids of the messages of `application` no turn has taken yet, the first first. */

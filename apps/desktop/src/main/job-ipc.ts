@@ -56,6 +56,7 @@ import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
 import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
+import { clearSaid } from "./job-clear.ts";
 import { editQueued, removeQueued } from "./job-queued.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
@@ -213,6 +214,9 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
   );
   handle(window, CHANNELS.steerJobMessage, QueuedMessageSchema, ({ application, ...of }) =>
     services.runs.steer(Number(application), of),
+  );
+  handle(window, CHANNELS.clearJobMessages, ApplicationIdSchema, (application) =>
+    ordered(application, () => clearSaid(services, application)),
   );
   handle(window, CHANNELS.jobDocument, DocumentAskSchema, (ask) =>
     jobDocument(services.workspace, services.files.folder, ask, (text) =>

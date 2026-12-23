@@ -28,7 +28,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
-import type { QueuedEdit, QueuedMessage } from "./job-queued.ts";
+import type { MessageClear, QueuedEdit, QueuedMessage } from "./job-queued.ts";
 import type { ShownAgent } from "./shown-agent.ts";
 import type {
   DocumentAsk,
@@ -223,6 +223,7 @@ export const CHANNELS = {
   editJobMessage: "job:message-edit",
   removeJobMessage: "job:message-remove",
   steerJobMessage: "job:message-steer",
+  clearJobMessages: "job:messages-clear",
   jobDocument: "job:document",
   jobPicture: "job:picture",
   formPicture: "job:form-picture",
@@ -244,7 +245,7 @@ export const CHANNELS = {
   errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
-export interface ApplyCalmBridge extends JobStops {
+export interface ApplyCalmBridge extends JobStops, MessageClear {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
