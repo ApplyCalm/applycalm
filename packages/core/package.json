@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./cvs": "./src/cvs.ts",
+    "./cv-originals": "./src/cv-originals.ts",
     "./cv-skills": "./src/cv-skills.ts",
     "./form-pictures": "./src/form-pictures.ts",
     "./storage": "./src/storage.ts",

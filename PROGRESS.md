@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Have a place in the workspace for the file a person added a CV from.
 - 2026-12-24 Install the fixed `css-what` and `domutils` with `css-select` 7.0.0.
 - 2026-12-24 Move `css-select` to 7.0.0, out of reach of the advisories on two packages it brings to the phone app's icons.
 - 2026-12-24 Show a computer the phone could not forget after Cancel, so the person can forget it there.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Say in the specs and in PRIVACY.md what a permission card shows of a file change, which requests get no card, and that a secret question is refused.
 - 2026-12-24 Refuse a file change of Codex that would write over a file, as its card cannot say what is lost.
 - 2026-12-24 Open a tall permission card at its heading, say where a box has more text, keep its yes off for the first second, and say in plain words what a tool asks and how long access lasts.
-- 2026-12-24 Say that the agent has a question when its own setup asks one, where the app said it needs permission.

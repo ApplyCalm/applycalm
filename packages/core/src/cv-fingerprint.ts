@@ -1,0 +1,39 @@
+// The mark of what a CV says, which tells whether it changed since the person let their own file go
+// to employers (ARCHITECTURE §7). It is made of what is stored, so a new build that prints a CV in
+// another way changes no mark.
+import { createHash } from "node:crypto";
+import { Effect } from "effect";
+import { CvNotFound, everyCv } from "./cvs.ts";
+import { listEntries, loadProfile, type StoredEntry } from "./profile.ts";
+
+const said = ({ type, org, title, startDate, endDate, bullets, skills }: StoredEntry) => [
+  type,
+  org,
+  title,
+  startDate,
+  endDate,
+  bullets,
+  skills,
+];
+
+/**
+ * The mark of CV `id` as it is now: its own words and template, the person's contact facts, and each
+ * entry it shows with the job that entry is under. Its name is the person's label, and links are
+ * left out, as each file added brings its own to the profile.
+ */
+export const cvMark = (id: number) =>
+  Effect.gen(function* () {
+    const cv = (yield* everyCv).find((one) => one.id === id);
+    if (cv === undefined) return yield* new CvNotFound({ id });
+    const profile = yield* loadProfile;
+    const entries = new Map((yield* listEntries).map((entry) => [entry.id, entry]));
+    const shown = cv.entryIds.map((entryId) => {
+      const entry = entries.get(entryId);
+      const job = entry?.roleId ? entries.get(entry.roleId) : undefined;
+      return [entry && said(entry), job && said(job)];
+    });
+    const { language, title, summary, template, skillOrder } = cv;
+    const contact = [profile?.fullName, profile?.email, profile?.phone, profile?.location];
+    const content = [language, title, summary, template, skillOrder, contact, shown];
+    return createHash("sha256").update(JSON.stringify(content)).digest("hex");
+  });

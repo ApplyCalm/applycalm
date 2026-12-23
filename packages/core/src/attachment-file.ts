@@ -95,7 +95,8 @@ async function beforeOpen(expected: string) {
   return seen;
 }
 
-async function storedBytes(workspace: string, path: string, limit: number) {
+/** The bytes of a file two folders down in `workspace`, or null when it is gone. */
+export async function storedBytes(workspace: string, path: string, limit: number) {
   try {
     const expected = join(await realpath(workspace), relative(workspace, path));
     const before = await beforeOpen(expected);
