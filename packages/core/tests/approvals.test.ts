@@ -40,6 +40,7 @@ void test("a request waits on the person, and their yes puts the agent back to w
     assert.deepEqual(await waits(folder, application), {
       kind: "approval",
       key: `approval:${run}:1`,
+      request: true,
     });
     await atTime(folder, NOW, answerApproval(run, number, "allowed"));
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
@@ -55,9 +56,17 @@ void test("a question of the agent's own setup waits as a question, not as a per
     const { application, run, number } = await asked(folder);
     const second = await atTime(folder, NOW, askApproval(run, { asks: "questions" }));
     const [first, then] = [`approval:${run}:${number}`, `approval:${run}:${second}`];
-    assert.deepEqual(await waits(folder, application), { kind: "approval", key: first });
+    assert.deepEqual(await waits(folder, application), {
+      kind: "approval",
+      key: first,
+      request: true,
+    });
     await atTime(folder, NOW, answerApproval(run, number, "refused"));
-    assert.deepEqual(await waits(folder, application), { kind: "question", key: then });
+    assert.deepEqual(await waits(folder, application), {
+      kind: "question",
+      key: then,
+      request: true,
+    });
   }));
 
 void test("a yes its agent was gone for is corrected, also once the run is over", () =>

@@ -3,6 +3,7 @@
 // workspace. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { noteHeld } from "@applycalm/core/held-forms";
 import { startHelperRun } from "@applycalm/core/helpers";
@@ -71,6 +72,18 @@ const handsOver = (reason: "login_required" | "ready_to_submit") => (_: number, 
   Effect.andThen(handOff(run, { reason, message: "Over to you." }), endRun(run, "ended"));
 /** What a run can leave waiting, and whether only the computer answers it. */
 const WAITS = [
+  [
+    "a command its own setup asks to run",
+    "approval",
+    true,
+    (_: number, run: number) => askApproval(run, { asks: "command" }),
+  ],
+  [
+    "a question of its own setup, which is no question about the form",
+    "question",
+    true,
+    (_: number, run: number) => askApproval(run, { asks: "questions" }),
+  ],
   [
     "a provider to agree to",
     "agent",

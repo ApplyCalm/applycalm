@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
+import { askApproval, endTurn } from "@applycalm/core/approvals";
 import { listCvs } from "@applycalm/core/cvs";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { handOff } from "@applycalm/core/fill";
@@ -74,6 +75,38 @@ void test("a phone sees each question that waits, and nothing of the person's pr
     const moved = await phoneViewOf(workspace, await viewOf(workspace, application));
     assert.deepEqual([moved.waits, moved.questions, moved.retry], [null, [], null]);
   }));
+
+for (const [asks, waits] of [
+  ["command", "approval"],
+  ["questions", "question"],
+] as const)
+  void test(`a phone sees that the agent's own setup asks (${asks}), and that only the computer answers`, () =>
+    inWorkspace(async (workspace, folder) => {
+      const application = await approvedFill(workspace, folder, [ORCHARD]);
+      const earlier = await workspace(startRun(application, "codex"));
+      await workspace(askQuestion(earlier, { question: "Where will you work?" }));
+      await workspace(endRun(earlier, "ended"));
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(askApproval(run, { asks }));
+      const open = await viewOf(workspace, application, { working: true, turnId: 7 });
+      const ask = { kind: "command", command: "ls ~/Notes", cwd: "/stand-in", access: [] } as const;
+      const view = { ...open, approvals: [{ run, number: 1, ask }] };
+      const job = await phoneViewOf(workspace, view);
+      assert.deepEqual(
+        [job.waits, job.onComputer, job.busy, job.turn, job.retry],
+        [waits, true, true, 7, null],
+      );
+      // A question about the form keeps its own card, which the phone still answers.
+      assert.deepEqual(
+        job.questions.map(({ question }) => question),
+        ["Where will you work?"],
+      );
+      assert.doesNotMatch(JSON.stringify(job), /Notes|stand-in/u);
+      // The turn is over, so its request asks nothing more, and the question is the phone's again.
+      await workspace(endTurn(run, "ended", { kind: "ended", reason: "byPerson" }));
+      const after = await phoneViewOf(workspace, await viewOf(workspace, application));
+      assert.deepEqual([after.waits, after.onComputer], ["question", undefined]);
+    }));
 
 void test("a phone sees the employer's address that waits, and when the agent asked", () =>
   inWorkspace(async (workspace, folder) => {

@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Tell a phone that only the computer answers what Codex asks, also when Codex asks a question of its own.
 - 2026-12-24 Refuse what the agent of a skipped job still asks, which had stayed open on its card with a yes that worked.
 - 2026-12-24 Look for the first question's own text in its end-to-end test, which at times found the line for screen readers in its place.
 - 2026-12-24 Close a notification about the agent's request once it is answered, also when a helper told of before still waits for a yes.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Find the fields a person pointed at again when the turn starts.
 - 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
 - 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
-- 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.

@@ -5,7 +5,7 @@ import { type Attention, type AttentionKind, attentionOf } from "@applycalm/core
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { Workspace } from "./workspace.ts";
 
-// Whether no call of a phone answers what waits: what the agent wants to do with the person's own
+// What no call of a phone answers, by its kind: what the agent wants to do with the person's own
 // setup, the provider to use, the first CV, a helper's question where it may send, and a form in the
 // tab, for Send it or Hand back.
 const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
@@ -20,6 +20,10 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
   agent: true,
   failed: false,
 };
+
+/** Whether only the computer answers what waits. A question of the agent's own setup is one too. */
+export const onComputer = ({ kind, request }: Attention): { readonly onComputer?: true } =>
+  request === true || ON_COMPUTER[kind] ? { onComputer: true } : {};
 
 /**
  * Keeps what each application at work waits on. A turn at work changes its application many times a
@@ -51,11 +55,7 @@ export class PhoneNeeds {
       const waits = await this.#waitsOf(id);
       if (waits === undefined) continue;
       const named = { application: String(id), company, role: roleTitle };
-      waiting.push({
-        ...named,
-        ...waits,
-        ...(ON_COMPUTER[waits.kind] ? { onComputer: true } : {}),
-      });
+      waiting.push({ ...named, kind: waits.kind, key: waits.key, ...onComputer(waits) });
     }
     return { type: "needsYou", waiting };
   }

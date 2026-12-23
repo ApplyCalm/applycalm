@@ -85,6 +85,8 @@ export const PhoneJob = Schema.Struct({
   role: Schema.NullOr(Schema.String),
   /** What it waits on the person for, as the "Needs you" list names it. */
   waits: Schema.NullOr(NeedKind),
+  /** No call of a phone answers what waits, as the "Needs you" list says. */
+  onComputer: Schema.optionalKey(Schema.Literal(true)),
   /** Whether the agent works on it now, or is about to. */
   busy: Schema.Boolean,
   /**
