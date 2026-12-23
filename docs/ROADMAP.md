@@ -11,14 +11,14 @@ The phases are ordered by what must be proven first. Each ends with a test that 
 **Goal:** Prove the assumptions the design rests on, with throwaway code, before building features.
 
 - [x] Take an accessibility snapshot of an embedded Electron tab and act on it (Playwright over a relay, or plain CDP). Done on 2026-11-30 on macOS with Playwright, through a relay in the main process that opens no port, in a `WebContentsView` tab: 20 rounds out of 20, with a cross-site iframe and a file upload. Written answer in [spikes/electron-snapshot](../spikes/electron-snapshot/README.md). Still open: Windows and Linux, and the council's findings for Phase 1 in that README.
-- [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser.
+- [ ] Sign in to an employer site that uses Google or another single sign-on inside the embedded browser. Waits for the owner, who has to sign in with a real account.
 - [x] Drive OpenCode, the first harness before the owner dropped it on 2026-11-30, through ACP from an Effect service: start a session, give it ApplyCalm's MCP server, pause and cancel. Done on 2026-11-30 under Bun and Node, not yet inside Electron. ACP has no pause, so a held tool call is the pause. Written answer in [spikes/effect-harness](../spikes/effect-harness/README.md).
 - [x] Run the lockdown probe on OpenCode ([ARCHITECTURE §3.3](./ARCHITECTURE.md)): built-in tools off, ApplyCalm's prompt, and the user's global configuration, skills and plugins kept out. Done on 2026-11-30 with OpenCode 2.4.3: it passes. Written answer in [spikes/opencode-lockdown](../spikes/opencode-lockdown/README.md). OpenCode's free models refused a session with every built-in tool switched off.
 - [x] Send the Claude Code questions to Anthropic. Dropped by the owner on 2026-12-22 ([ARCHITECTURE §3.5](./ARCHITECTURE.md)).
-- [ ] Record the request that submits a real Greenhouse application, and hold and release it.
+- [ ] Record the request that submits a real Greenhouse application, and hold and release it. Waits for the owner, who has to send a real application.
 - [x] Drive Codex from the Effect service: start a session, call ApplyCalm's MCP tool, and cancel. Choose the MCP transport for Codex. Done on 2026-11-30 under Bun against a scripted model, not yet inside Electron. Codex runs through `codex app-server` with T3 Code's client, after `codex-acp` gave no setting per thread and cut a held call off at 300 seconds. The transport is loopback HTTP with a token per run. Written answer in [spikes/codex-lockdown](../spikes/codex-lockdown/README.md).
 - [x] Run the lockdown probe on Codex ([ARCHITECTURE §3.3](./ARCHITECTURE.md)). Run against a scripted model on 2026-11-30: every built-in tool refused, with two gaps the owner accepted, three MCP resource tools and the user's global `~/.codex/AGENTS.md`. One round trip with a real model on 2026-12-01, from the owner's `~/.codex` on a ChatGPT plan: OpenAI's backend accepted ApplyCalm's prompt, `ac_ping` ran after ApplyCalm's approval, and the turn completed. Written answer in [spikes/codex-lockdown](../spikes/codex-lockdown/README.md).
-- [ ] Have the first harness's cheapest model fill a real form from a snapshot.
+- [ ] Have the first harness's cheapest model fill a real form from a snapshot. Waits for the owner, as it needs a real model on a real form.
 - [ ] Reserve the name. Done on 2026-11-30: `applycalm.com`, the `ApplyCalm` organisation on GitHub and the public repository `ApplyCalm/applycalm`. Still to do: register `applycalm.app` and `applycalm.dev`, and reserve the `applycalm` name on npm.
 - [x] Read the first harness's terms against the checklist in [ARCHITECTURE §3.5](./ARCHITECTURE.md). Done for Codex on 2026-12-01. OpenAI allows Codex's own sign-in through the app server for a local or open-source app, and recommends its Sign in with ChatGPT instead. The owner chose both, as T3 Code offers them.
 - [x] Install, bundle and package a minimal Electron app with Bun, and note every step that still needs Node. Done on 2026-11-30 on macOS with Bun 1.4.5 and `electron-builder` 26.18.0: install, bundling, packaging an unsigned `.app` and running it all worked with no Node on the `PATH`. Written answer in [spikes/electron-package](../spikes/electron-package/README.md). Still open: signing, notarization, an installer file, Windows and Linux.
@@ -43,36 +43,36 @@ Built in three steps, each usable on its own.
 
 ### Step 1: Fill and stop
 
-- [ ] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). The merge gates of [ENGINEERING §6](./ENGINEERING.md) that need app code, `tests-changed`, `red-check` and `coverage`, were built on 2026-12-22.
-- [ ] The design, before any screen is built: references, the design brief, one design on preview pages, the measured pass, and the owner's yes from screenshots ([DESIGN.md](./DESIGN.md)). Light, dark and follow-the-system are in from the first screen.
-- [ ] The checks that need app code, one at a time, each seen to fail on a planted violation: message files, tokens, entry points, the measured pass and a journey for every screen ([CHECKS.md](./CHECKS.md)).
-- [ ] A fake harness and a local server of made-up forms, so end-to-end tests need no AI and no live site.
-- [ ] Council review on every pull request, run from the author's machine.
-- [ ] Electron shell with one built-in browser tab and a saved profile.
-- [ ] Languages from the first screen: message files for Arabic and English, direction set from the language, logical layout properties only, and lint rules against hardcoded text and left or right styles ([ARCHITECTURE §12](./ARCHITECTURE.md)).
-- [ ] Browser engine: snapshot, act, tab ownership with **Take control**.
-- [ ] Action guard, layers 1, 2 and 4, with the first recorded-form tests. Layer 5, the restricted-site list, was removed on 2026-12-08.
-- [ ] The Codex client and the Codex profile, locked down as in [ARCHITECTURE §3.3](./ARCHITECTURE.md), with the lockdown probe as a test.
-- [ ] ApplyCalm's MCP tool server with the profile, question, playbook, browser and handoff tools.
-- [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several.
-- [ ] Greenhouse playbook checked against live forms.
+- [x] Repository set up with Bun workspaces and one pinned Effect 4 version. Done on 2026-11-30: the formatter, the linter, the type check, the repository rules, the commit hooks and the security jobs ([CHECKS.md](./CHECKS.md)). The merge gates of [ENGINEERING §6](./ENGINEERING.md) that need app code, `tests-changed`, `red-check` and `coverage`, were built on 2026-12-22.
+- [x] The design, before any screen is built: references, the design brief, one design on preview pages, the measured pass, and the owner's yes from screenshots ([DESIGN.md](./DESIGN.md)). Light, dark and follow-the-system are in from the first screen.
+- [x] The checks that need app code, one at a time, each seen to fail on a planted violation: message files, tokens, entry points, the measured pass and a journey for every screen ([CHECKS.md](./CHECKS.md)).
+- [x] A fake harness and a local server of made-up forms, so end-to-end tests need no AI and no live site.
+- [ ] Council review on every pull request, run from the author's machine. Since 2026-12-21 the council reads only security-sensitive pull requests (AGENTS.md, rule 31), so the owner decides whether this item closes.
+- [x] Electron shell with one built-in browser tab and a saved profile.
+- [x] Languages from the first screen: message files for Arabic and English, direction set from the language, logical layout properties only, and lint rules against hardcoded text and left or right styles ([ARCHITECTURE §12](./ARCHITECTURE.md)).
+- [x] Browser engine: snapshot, act, tab ownership with **Take control**.
+- [x] Action guard, layers 1, 2 and 4, with the first recorded-form tests. Layer 5, the restricted-site list, was removed on 2026-12-08.
+- [x] The Codex client and the Codex profile, locked down as in [ARCHITECTURE §3.3](./ARCHITECTURE.md), with the lockdown probe as a test.
+- [x] ApplyCalm's MCP tool server with the profile, question, playbook, browser and handoff tools.
+- [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several. Still missing: uploading the person's own file. ApplyCalm keeps a CV's text and uploads a PDF it prints itself.
+- [ ] Greenhouse playbook checked against live forms. Checked so far on local copies of ten public forms. A live form waits for the owner's own application.
 
 ### Step 2: Tailoring
 
-- [ ] Import of one or more CVs into the profile's entries, each kept as one of the user's CVs, confirmed by the user.
-- [ ] For each job the agent proposes the CV that matches it best, and the user confirms or picks another.
-- [ ] Tailoring patches with citations, and the before-and-after view with a switch per change.
-- [ ] One left-to-right and one right-to-left template, printed to PDF.
+- [x] Import of one or more CVs into the profile's entries, each kept as one of the user's CVs, confirmed by the user.
+- [x] For each job the agent proposes the CV that matches it best, and the user confirms or picks another.
+- [x] Tailoring patches with citations, and the before-and-after view with a switch per change.
+- [x] One left-to-right and one right-to-left template, printed to PDF.
 - [x] The application language follows the job posting, separately from the interface language.
 
 ### Step 3: Routes and tracking
 
 - [x] Find the employer's page from a company and role.
-- [ ] Site confirmation before personal data is typed (guard layer 6).
-- [ ] Applications list with statuses, and the archived job description.
-- [ ] Network hold (guard layer 3) for Greenhouse.
-- [ ] Saved answers screen.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P1**, as the owner chose on 2026-12-01.
+- [x] Site confirmation before personal data is typed (guard layer 6).
+- [x] Applications list with statuses, and the archived job description.
+- [x] Network hold (guard layer 3) for Greenhouse.
+- [x] Saved answers screen.
+- [x] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P1**, as the owner chose on 2026-12-01.
 
 ### Exit test
 
@@ -89,22 +89,22 @@ Built in three steps, each usable on its own.
 **Goal:** Other developers can install it, connect the harness they already use, and apply to jobs at tech companies.
 
 - [x] Claude Code, Antigravity, Grok Build and Kiro run applications, pulled in by the owner on 2026-12-22. Grok Build and Kiro still need a run with a signed-in account ([ARCHITECTURE §3.2](./ARCHITECTURE.md)).
-- [ ] Decide how harnesses published only as npm packages run for users without Node ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
-- [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads.
+- [ ] Decide how harnesses published only as npm packages run for users without Node ([ARCHITECTURE §3.4](./ARCHITECTURE.md)). Waits for the owner's decision.
+- [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads. Built for Codex. Still missing: showing Codex's own approval requests to the person, which ApplyCalm refuses today, and a switch for the other providers.
 - [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Settings' Providers, as T3 Code's, were pulled in on 2026-12-06 by owner decision: seven providers found as a CLI or with their desktop app, the vendor's install script, and Codex's browser sign-in, model and path. Sign in and Sign out for Claude Code, Antigravity, Grok Build and Kiro were built on 2026-12-22 on stand-ins, and wait for a try with real accounts. OpenAI's managed-token flow remains in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
-- [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)).
-- [ ] Helper agents: `ac_delegate` and `@model`, read-only.
-- [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart.
+- [ ] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)). The next turn runs on the agent the person picked, and a test covers two Codex accounts. Still missing: a test that changes from one provider to another within an application.
+- [ ] Helper agents: `ac_delegate` and `@model`, read-only. Both tools run and are tested, on the application's own harness and model. Still missing: a helper on another provider or model, `@model` in the message box, the helper's own card, and the notice of which provider gets the data.
+- [ ] Thread basics from T3 Code: queue or steer a follow-up, pin, settle, snooze, archive, search, resume after restart. Still missing: queue or steer. The rest is built and tested.
 - [ ] The posting watch: a posting that closes before the user applied marks the application **Posting closed** and settles its thread ([ARCHITECTURE §6.3](./ARCHITECTURE.md)). Each primary playbook records its `posting_closed` answers. Greenhouse's and Lever's come from postings that had closed. Ashby's comes from an address with no posting, until one that closed is seen.
 - [x] Forms on any site, with no playbook: Next, Continue and Add another behind a hold on what the page sends, scored on employers' own forms (the owner, 2026-12-22).
-- [ ] Lever and Ashby playbooks, tested, with network hold.
-- [ ] **Save this job** in the toolbar.
-- [ ] Prepared pack for job-board-only applications, and email drafts.
-- [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions).
-- [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video.
-- [ ] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents.
-- [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md).
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01.
+- [ ] Lever and Ashby playbooks, tested, with network hold. The network hold works on both. Both playbooks are still drafts, checked on local copies of ten public forms each and on no live form.
+- [x] **Save this job** in the toolbar.
+- [x] Prepared pack for job-board-only applications, and email drafts.
+- [ ] Packaged builds for macOS, Windows and Linux (unsigned, with instructions). The release job has built and started the app on all three systems, and the README has the instructions. Still missing: a release job that passes to its end, and a published release.
+- [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
+- [ ] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents. Still missing: the merge gates, which [CONTRIBUTING.md](../CONTRIBUTING.md) does not explain.
+- [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). Not started. It needs the owner's API keys.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: Sign in with ChatGPT, preparing several applications one after another, queue or steer, `/clear` and `/compact`, slash commands, `@model`, a link to an application, related threads, force stop, undo, rename and Send and go to next, files in answers, long pastes and locked PDFs, **Ask before each step**, helpers on another provider and their cards, pointing at a field, Claude's compaction settings and the command line tool.
 
 ### Exit test
 
@@ -121,12 +121,12 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 
 - [x] On first run, offer **Use what you have**, **I have ChatGPT**, **I have Claude** and **Start free**. Built on 2026-12-22 with the CV import and the preferences after it.
 - [ ] Under **Start free**, ask the person to choose OpenCode’s free models or Gemini through Google Antigravity. The set-up offers Gemini and says OpenCode's models are on hold. Retest OpenCode with built-in tools off and verify Antigravity’s free allowance through ACP. Check each provider against [ARCHITECTURE §§3.3 and 3.5](./ARCHITECTURE.md) before offering it.
-- [ ] Signed and notarized macOS builds, signed Windows installer, auto-update.
-- [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems.
-- [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields. The [desk research](./research/application-systems.md) of 2026-12-23 says which systems come first.
-- [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV. The [desk research](./research/arabic-job-boards.md) of 2026-12-23 proposes a route for each board, and the owner has not decided yet.
-- [ ] Error messages and recovery written for people who cannot debug.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01.
+- [ ] Signed and notarized macOS builds, signed Windows installer, auto-update. The release job can sign and notarize. Still missing: the certificates, which the owner buys, and auto-update.
+- [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems. On twenty forms with no playbook it fills 257 of 263 questions ([ENGINEERING §2.4](./ENGINEERING.md)). Still missing: the other six, and a try on live forms.
+- [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields. The [desk research](./research/application-systems.md) of 2026-12-23 says which systems come first. Workday, iCIMS, Taleo and SuccessFactors have draft playbooks and made-up test forms. Still missing: a check on their real forms, which stand behind accounts, so it waits for the owner.
+- [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV. The [desk research](./research/arabic-job-boards.md) of 2026-12-23 proposes a route for each board, and the owner has not decided yet. Still missing: the test of an Arabic CV.
+- [ ] Error messages and recovery written for people who cannot debug. The messages say what to do, with a button where the app can help. Still missing: recovery when a page or the window crashes.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01. Built so far: project agents, model order and hiding, colours, text size and the fixed shortcuts. Still missing: forks and merging back, one task to two models, edit from here, side chats, usage limits and the usage page, a fallback model, context chips, citing a reply, prompt recall, dictation, the bug report card, more browser profiles, cookie import, recordings, the floating preview, WSL, the update button, the text model, background activity, traces, and a listen by a person who uses a screen reader.
 
 ### Exit test
 
@@ -138,11 +138,11 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 
 **Goal:** Review, answer, take control and submit from a phone.
 
-- [ ] Decide the transport (see [ARCHITECTURE §8](./ARCHITECTURE.md)).
-- [ ] Pairing by QR code, with approval on the desktop and per-device revocation.
-- [ ] **Needs you** list on the phone.
-- [ ] Live tab view with touch, keyboard and **Take control**.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01.
+- [ ] Decide the transport (see [ARCHITECTURE §8](./ARCHITECTURE.md)). Waits for the owner's decision.
+- [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Not on `main` yet.
+- [ ] **Needs you** list on the phone. Not started, as there is no phone app yet.
+- [ ] Live tab view with touch, keyboard and **Take control**. Tests show what a tab does with a phone's taps, text and pictures. Still missing: the view itself and the phone app.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Not started.
 
 ### Exit test
 
@@ -152,15 +152,15 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 
 ## Phase 5: Community and reach
 
-- [ ] More community playbooks.
-- [ ] Scheduled tasks: a job scout for employers the user follows, using public job feeds where a system offers one, and follow-up reminders.
-- [ ] Thread tools for agents (`ac_thread_list`, `ac_thread_read`, `ac_thread_launch`).
-- [ ] An MCP endpoint for outside agents, under the same guard.
-- [ ] An "Open in ApplyCalm" link that carries a job address.
-- [ ] Optional status tracking from the user's inbox.
+- [ ] More community playbooks. Six drafts wait for a check on real forms. None has come from outside yet.
+- [ ] Scheduled tasks: a job scout for employers the user follows, using public job feeds where a system offers one, and follow-up reminders. Not started. Only the posting watch runs on its own.
+- [ ] Thread tools for agents (`ac_thread_list`, `ac_thread_read`, `ac_thread_launch`). Not started.
+- [ ] An MCP endpoint for outside agents, under the same guard. Not started.
+- [ ] An "Open in ApplyCalm" link that carries a job address. Not started.
+- [ ] Optional status tracking from the user's inbox. Not started.
 - [x] More CV templates. Compact and Modern stand beside Classic, and each CV keeps the one the user picks.
-- [ ] Add profiles for more agents from the ACP registry.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01.
+- [ ] Add profiles for more agents from the ACP registry. OpenCode, Antigravity and Kiro use ACP today. Still missing: other agents of the registry.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P5**, as the owner chose on 2026-12-01. Not started, apart from the parts that other phases built.
 
 ---
 
