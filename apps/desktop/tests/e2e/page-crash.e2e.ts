@@ -229,6 +229,29 @@ void test(
   },
 );
 
+void test("a crash that stops a run's first page on its way ends that run", LIMIT, async () => {
+  // The site never answers, and both jobs are on it, so one process shows the one and loads the other.
+  const [form, other] = [
+    forms.pageUrl("greenhouse"),
+    new URL("/never", forms.pageUrl("employer")).href,
+  ];
+  const turn = { calls: [read, ...firstTurnCalls(other)] };
+  const { page, say, close } = await withNewJob("page-crash-way", form, [turn]);
+  // A tab names its browser in its hints. The app's own look at the posting names none.
+  const visits = () =>
+    forms.requests.filter(({ path, hints }) => path === "/never" && hints[0] !== "").length;
+  try {
+    await send(page, say, other);
+    await until("the job's page on its way", () => visits() > 0 || undefined);
+    await endTabs(page);
+    await untilEnded(page, "ended: tabCrashed");
+    await shown(crashNotice(page, say).text, { timeout: STEP_MS });
+    assert.equal(visits(), 1);
+  } finally {
+    await close();
+  }
+});
+
 void test("a job's page that crashes ends no run of another job", LIMIT, async () => {
   const [form, other] = [forms.pageUrl("greenhouse"), forms.pageUrl("employer")];
   const turn = { calls: [read], waits: true };
@@ -258,6 +281,8 @@ void test(
     const each = {
       crashed: { address: "", crashed: true },
       letGo: false,
+      // The crash ends the work of the job whose page was on its way, and of no other.
+      stops: [true, false],
       back: { address: "the form" },
       visits: 2,
     };

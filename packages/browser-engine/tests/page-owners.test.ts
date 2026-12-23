@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 import {
   agentWorksOn,
+  crashStops,
   followPages,
   handedTo,
   inheritPage,
@@ -253,4 +254,25 @@ void test("a tab that showed no page is told by what ApplyCalm opened in it, not
   assert.deepEqual([lastOpened(tab), ownPage(tab, 1, [APPLY])], [undefined, false]);
   tab.starts(REVIEW);
   assert.equal(lastOpened(tab), undefined);
+});
+
+void test("a crash stops the job whose page it ends, or whose opening it cuts off", () => {
+  const first = new Tab();
+  followPages(first);
+  tabOwners.bindPrimary(first.id, 1);
+  opensPage(first, APPLY, "agent");
+  // Chromium says that the load stopped, and then that the page crashed.
+  first.starts(APPLY).emit("did-stop-loading");
+  assert.deepEqual([crashStops(first, 1), crashStops(first, 2)], [true, false]);
+  const next = filling(1);
+  tabOwners.bindPrimary(next.id, 2);
+  assert.equal(crashStops(next, 2), false);
+  opensPage(next, OTHER, "agent");
+  next.starts(OTHER);
+  // A load in a process of its own goes on as the page before crashes.
+  assert.equal(crashStops(next, 2), false);
+  next.emit("did-stop-loading");
+  assert.equal(crashStops(next, 2), true);
+  next.goes(REVIEW);
+  assert.deepEqual([crashStops(next, 1), crashStops(next, 2)], [true, false]);
 });
