@@ -12,7 +12,7 @@ import {
   shownDocument,
   shownMessages,
   shownPicture,
-  toldPictures,
+  toldAfterSite,
 } from "../src/attachments.ts";
 import { keepMessage, messagesOf } from "../src/messages.ts";
 import {
@@ -43,6 +43,9 @@ const PDF = filled([0x25, 0x50, 0x44, 0x46, 0x2d], 64);
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
 const MIB = 1024 * 1024;
 const ASKS = "The form asks this, in the picture.";
+/** The pictures the run at work is told, once it took what was queued. */
+const toldPictures = (folder: string, application: number) =>
+  Effect.map(toldAfterSite(folder, application), ({ pictures }) => pictures);
 const NOT_STARTED = {
   company: null,
   roleTitle: null,

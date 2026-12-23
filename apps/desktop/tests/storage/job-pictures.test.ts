@@ -74,8 +74,13 @@ const documentFile = (name: string) => ({
 });
 
 /** What a turn tells the agent, read as the turn reads it once it is at work. */
-const wordsOf = async ({ turn }: TurnScope): Promise<TurnWords> =>
-  typeof turn === "function" ? turn(new AbortController().signal) : turn;
+const wordsOf = async (workspace: Workspace, scope: TurnScope): Promise<TurnWords> => {
+  const { application, turn } = scope;
+  const run = await workspace(startRun(application, "codex"));
+  const words = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+  await workspace(endRun(run, "ended"));
+  return words;
+};
 /** The data on the last line of a turn's task. */
 const dataOf = ({ task }: TurnWords): unknown => JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
 const named = (words: TurnWords) => {
@@ -89,15 +94,8 @@ async function ready(
   workspace: Workspace,
   route: typeof ON_SITE | typeof BY_EMAIL | typeof ON_BOARD,
 ) {
-  const application = await workspace(
-    addApplication({
-      company: null,
-      roleTitle: null,
-      location: null,
-      sourceUrl: LINK,
-      status: "in_progress",
-    }),
-  );
+  const unnamed = { company: null, roleTitle: null, location: null, sourceUrl: LINK };
+  const application = await workspace(addApplication({ ...unnamed, status: "in_progress" }));
   await workspace(recordJob(folder, application, JOB));
   const run = await workspace(startRun(application, "codex"));
   await workspace(proposeRoute(run, route));
@@ -177,7 +175,7 @@ void test("the fit, tailoring and fill turns on a confirmed site are each sent t
     await workspace(endRun(run, "ended"));
     const filling = await fillingTurn(next, application, LINK);
     for (const scope of [...ran, tailoring.scope, filling]) {
-      const words = await wordsOf(scope);
+      const words = await wordsOf(workspace, scope);
       assert.deepEqual(words.pictures, SENT);
       assert.deepEqual(named(words), [NAME]);
     }
@@ -190,17 +188,17 @@ void test("the pack turn and the email turn are each sent the person's picture, 
     await approve(workspace, board.application, board.cv);
     await workspace(keepPictures(folder, board.application, ASKS, [PICTURE]));
     const { next } = noting(folder, workspace);
-    const pack = await wordsOf(await packTurnScope(next, board.application, LINK));
+    const pack = await wordsOf(workspace, await packTurnScope(next, board.application, LINK));
     assert.deepEqual(pack.pictures, SENT);
     assert.deepEqual(named(pack), [NAME]);
     const mail = await ready(folder, workspace, BY_EMAIL);
     await approve(workspace, mail.application, board.cv);
     // The other application's picture is not this one's.
-    const none = await wordsOf(await emailTurnScope(next, mail.application, LINK));
+    const none = await wordsOf(workspace, await emailTurnScope(next, mail.application, LINK));
     assert.deepEqual(none.pictures, []);
     assert.equal(named(none), "none");
     await workspace(keepPictures(folder, mail.application, ASKS, [PICTURE]));
-    const email = await wordsOf(await emailTurnScope(next, mail.application, LINK));
+    const email = await wordsOf(workspace, await emailTurnScope(next, mail.application, LINK));
     assert.deepEqual(email.pictures, SENT);
     assert.deepEqual(named(email), [NAME]);
   }));
@@ -244,7 +242,7 @@ void test("once the site's yes is taken back, the job turn is sent no picture an
     await goOn(next, application, LINK);
     const [scope] = ran;
     assert.ok(scope !== undefined);
-    const job = await wordsOf(scope);
+    const job = await wordsOf(workspace, scope);
     assert.equal(job.pictures, undefined);
     assert.equal(named(job), "none");
     assert.doesNotMatch(`${job.prompt}${job.task}`, /picture|question-on-the-form/i);
@@ -280,6 +278,7 @@ void test("PDF and Word attachments keep only local text and reach the agent aft
       { id: 1, name: pdf.name, size: pdf.bytes.length },
       { id: 3, name: word.name, size: word.bytes.length },
     ]);
+    await workspace(startRun(application, "codex"));
     const seen = await workspace(toldAfterSite(folder, application));
     assert.deepEqual(seen.documents, documents);
     assert.deepEqual(seen.pictures, SENT);
@@ -305,6 +304,7 @@ void test("a long document is refused whole and one at the limit keeps its full 
       new PictureRefused({ reason: "longText", picture: name }),
     );
     await workspace(send(text));
+    await workspace(startRun(application, "codex"));
     const told = await workspace(toldAfterSite(folder, application));
     assert.deepEqual(told.documents, [{ name, text }]);
     assert.deepEqual(told.messages, [ASKS]);

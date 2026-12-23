@@ -7,7 +7,13 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { addApplication } from "../src/applications.ts";
-import { folderOf, keepPictures, removeMessage, shownMessages } from "../src/attachments.ts";
+import {
+  folderOf,
+  keepPictures,
+  removeMessage,
+  shownMessages,
+  toldPictures,
+} from "../src/attachments.ts";
 import {
   editMessage,
   giveBackMessages,
@@ -157,7 +163,7 @@ const withPicture = async (folder: string) => {
   const files = folderOf(folder, application);
   const queued = async () =>
     (await shown(folder, application)).map((sent) => [sent.queued, sent.pictures.length]);
-  return { keep, id, remove, files, queued };
+  return { application, keep, id, remove, files, queued };
 };
 
 void test("a message whose file can't be removed stays queued, and goes on the next try", () =>
@@ -194,6 +200,18 @@ void test("a message is not removed through a folder that is a link", () =>
     await assert.rejects(remove());
     assert.equal(readdirSync(other).length, 1);
     assert.deepEqual(await queued(), [[id, 1]]);
+  }));
+
+void test("the pictures of a message no run took are told to no turn", () =>
+  inFolder(async (folder) => {
+    const { application, keep } = await withPicture(folder);
+    const told = () => inStore(folder, toldPictures(folder, application));
+    assert.equal((await told()).length, 0);
+    await reader(folder, application, NOW + MINUTE);
+    assert.equal((await told()).length, 1);
+    // Sent once the turn had its messages, so its row still offers Remove.
+    await atTime(folder, NOW + 2 * MINUTE, keep);
+    assert.equal((await told()).length, 1);
   }));
 
 void test("the words a search starts from are never queued, so they stand as sent", () =>

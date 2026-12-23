@@ -286,10 +286,11 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
 }
 
 /**
- * The files the next turn of `application` reads, those of messages before those of answers, or
- * none while the job, its route or its site is not ready, as after the person took their yes to
- * the site back. `missing` names those whose file is gone, also when a later one has its name, as
- * pasted pictures share one. A file replaced by a link or another file stops the turn.
+ * The files the turn at work for `application` reads, those of messages before those of answers,
+ * or none while the job, its route or its site is not ready, as after the person took their yes to
+ * the site back. A queued message can still be taken back, so its files wait with it. `missing`
+ * names those whose file is gone, also when a later one has its name, as pasted pictures share
+ * one. A file replaced by a link or another file stops the turn.
  */
 const toldAttachments = (workspace: string, application: number) =>
   Effect.gen(function* () {
@@ -303,7 +304,10 @@ const toldAttachments = (workspace: string, application: number) =>
       Request: Schema.Int,
       Result: AttachedRow,
       execute: (key) => sql`
-        SELECT id, name, kind, bytes AS size FROM (${filesOf(sql, key)}) ORDER BY id
+        SELECT id, name, kind, bytes AS size FROM (${filesOf(sql, key)}) WHERE id NOT IN (
+          SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id
+          WHERE m.application_id = ${key} AND m.read_run IS NULL
+        ) ORDER BY id
       `,
     });
     const rows = yield* findAll(application);
