@@ -413,7 +413,11 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   handle(window, CHANNELS.stopHelper, StopHelperSchema, ({ application, helper }) =>
-    runs.stopHelper(Number(application), helper),
+    runs.stopHelper(Number(application), helper).catch((error: unknown) => {
+      services.actionFailed(error);
+      // The row takes its Stop button back at once.
+      throw error;
+    }),
   );
   serveJobActions(window, services, ordered);
   serveTailored(window, services, ordered, (id, current) =>

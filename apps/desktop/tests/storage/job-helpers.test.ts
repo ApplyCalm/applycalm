@@ -102,10 +102,7 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
     const { workspace } = at;
     const ended = new AbortController();
     let seenTask = "";
-    let resolveSettled: (() => void) | undefined;
-    const settled = new Promise<void>((resolve) => {
-      resolveSettled = resolve;
-    });
+    const settled = Promise.withResolvers<void>();
     const runner = runnerIn(at, {
       harness: () =>
         fakeHarness(
@@ -116,7 +113,7 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
           },
         ),
       ended: ended.signal,
-      onChanged: () => resolveSettled?.(),
+      onChanged: settled.resolve,
     });
 
     assert.equal((await runner.delegate({ task: "Review CV", harness: "other" })).ok, false);
@@ -127,7 +124,7 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
     assert.equal(started.ok, true);
     if (!started.ok) return;
 
-    await settled;
+    await settled.promise;
     const done = await runner.status(started.taskId);
     assert.equal(done.ok, true);
     if (!done.ok) return;
@@ -142,19 +139,16 @@ void test("createHelperRunner runs a read-only helper, refuses unsupported harne
 void test("non-completed helper turn status is stored as failed without partial output", () =>
   withHelperWorkspace("applycalm-job-helpers-fail", async (at) => {
     const ended = new AbortController();
-    let resolveSettled: (() => void) | undefined;
-    const settled = new Promise<void>((resolve) => {
-      resolveSettled = resolve;
-    });
+    const settled = Promise.withResolvers<void>();
     const runner = runnerIn(at, {
       harness: () => fakeHarness([], { says: "partial output", ended: "failed" }),
       ended: ended.signal,
-      onChanged: () => resolveSettled?.(),
+      onChanged: settled.resolve,
     });
     const started = await runner.delegate({ task: "Check gaps" });
     assert.equal(started.ok, true);
     if (!started.ok) return;
-    await settled;
+    await settled.promise;
     const status = await runner.status(started.taskId);
     assert.equal(status.ok, true);
     if (!status.ok) return;
@@ -166,9 +160,7 @@ void test("aborting the parent turn and calling stop drains in-flight helpers cl
   withHelperWorkspace("applycalm-job-helpers-abort", async (at) => {
     const { workspace, parentRun } = at;
     const ended = new AbortController();
-    const runner = runnerIn(at, {
-      ended: ended.signal,
-    });
+    const runner = runnerIn(at, { ended: ended.signal });
 
     const started = await runner.delegate({ task: "Slow review task" });
     assert.equal(started.ok, true);
@@ -273,6 +265,75 @@ void test("a Stop the app could not save fails for the person, ends the helper, 
     }
   }));
 
+void test("a Stop on a helper whose own end was not saved keeps that the person stopped it", () =>
+  withHelperWorkspace("applycalm-job-helpers-unsaved-end", async (at) => {
+    const { workspace, app } = at;
+    const over = Promise.withResolvers<void>();
+    const runner = runnerIn(at, {
+      harness: () => fakeHarness([], { says: "Reviewed" }, () => workspace(refuseStop)),
+      onChanged: over.resolve,
+    });
+    try {
+      const helper = await runner.delegate({ task: "Check the gaps." });
+      assert.ok(helper.ok);
+      await over.promise;
+      assert.deepEqual(await statesIn(workspace, app), ["working"]);
+      await assert.rejects(runner.stopOne(helper.taskId), "it is still not saved");
+
+      await workspace(allowStop);
+      await runner.stopOne(helper.taskId);
+      assert.deepEqual(await statesIn(workspace, app), ["byPerson"]);
+    } finally {
+      await runner.stop();
+    }
+  }));
+
+void test("a Stop reaches its helper while another one is still starting", () =>
+  withHelperWorkspace("applycalm-job-helpers-stop-beside", async (at) => {
+    const [asked, reads, held] = [
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+    ];
+    let holds = false;
+    let started = 0;
+    const runner = runnerIn(at, {
+      workspace: async (effect) => {
+        if (holds) await held.promise;
+        return at.workspace(effect);
+      },
+      harness: () => {
+        started += 1;
+        return fakeHarness([], { waits: true });
+      },
+      providers: {
+        read: async () => {
+          asked.resolve();
+          await reads.promise;
+          return undefined;
+        },
+      },
+    });
+    try {
+      const first = await runner.delegate({ task: "Check the gaps." });
+      assert.ok(first.ok);
+      await asked.promise;
+      holds = true;
+      const second = runner.delegate({ task: "Compare the roles." });
+      const pressed = runner.stopOne(first.taskId);
+      reads.resolve();
+      // The first helper's read answers before the second one is kept.
+      await setImmediate();
+      assert.equal(started, 0);
+      held.resolve();
+      await Promise.all([pressed, second]);
+      assert.deepEqual(await statesIn(at.workspace, at.app), ["byPerson", "working"]);
+    } finally {
+      held.resolve();
+      await runner.stop();
+    }
+  }));
+
 void test("a Stop pressed while a helper is still starting holds, and the helper does no work", () =>
   withHelperWorkspace("applycalm-job-helpers-early-stop", async (at) => {
     const { workspace, app, parentRun } = at;
@@ -362,9 +423,7 @@ void test("a helper at work as the app quits is kept as cut off by it, and the p
   withHelperWorkspace("applycalm-job-helpers-quit", async (at) => {
     const { workspace, app } = at;
     let quits = false;
-    const runner = runnerIn(at, {
-      quitting: () => quits,
-    });
+    const runner = runnerIn(at, { quitting: () => quits });
     const first = await runner.delegate({ task: "Check the gaps." });
     await runner.delegate({ task: "Compare the roles." });
     assert.ok(first.ok);

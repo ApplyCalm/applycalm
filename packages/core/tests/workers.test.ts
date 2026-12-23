@@ -8,6 +8,7 @@ import { addApplication } from "@applycalm/core/applications";
 import { startHelperRun } from "@applycalm/core/helpers";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
+import { keepDecision } from "@applycalm/core/tailor";
 import { workedOn } from "@applycalm/core/workers";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -29,6 +30,7 @@ const APP = {
   status: "in_progress" as const,
 };
 const TASK = "Check the gaps.";
+const AT = "2026-12-23T09:00:00.000Z";
 
 void test("who worked on an application names each agent once with its helpers, and nobody where none helped", () =>
   withFolder(async (folder) => {
@@ -83,6 +85,9 @@ void test("an agent whose turn ended before its AI could run did not work on the
     };
     const signedOut = await runWith("signed-out");
     await store(folder, endRun(signedOut, "failed", { kind: "ended", reason: "signedOut" }));
+    // The person goes on without it, and what they decide is kept on the last run.
+    const approved = { kind: "tailorApproved" as const, kept: [], file: "cv.pdf", at: AT };
+    await store(folder, keepDecision(application, approved));
     const asks = await runWith("asks-provider");
     await store(folder, endRun(asks, "failed", { kind: "provider", provider: "Example" }));
     // It worked before it was signed out.

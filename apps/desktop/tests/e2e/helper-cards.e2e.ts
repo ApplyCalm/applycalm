@@ -5,9 +5,11 @@
 // It keeps pictures in apps/desktop/dist/e2e/helper-cards.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts helper-cards
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
+import { DATABASE_FILE } from "@applycalm/core/storage";
 import { Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -300,6 +302,45 @@ for (const language of ["en", "ar"] as const)
       }
     },
   );
+
+void test(
+  "a Stop the app could not save shows its notice, and the next press stops the helper",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const { slow } = WORDS.en;
+    const app = await appWith("helpers-unsaved-stop", "en", [
+      IMPORT_TURN,
+      { calls: firstTurnCalls(FORM) },
+      { calls: [delegate(slow)], waits: true },
+      { calls: [], waits: true },
+    ]);
+    const db = new DatabaseSync(join(app.userData, "workspace", DATABASE_FILE));
+    try {
+      const { page } = app;
+      await toFitTurn(page, say);
+      const row = rowOf(page, slow);
+      await stands(row, say, "feed.helper.working");
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.exec(`CREATE TRIGGER refuse_stop BEFORE UPDATE ON agent_runs
+      WHEN NEW.id = ${String(SLOW_TASK)} BEGIN SELECT RAISE(ABORT, 'Stop refused'); END`);
+      const stop = row.getByRole("button", { name: say("feed.helper.stop") });
+      await stop.click();
+      await shown(page.locator('[data-part="error-notice"]'), { timeout: STEP_MS });
+      await stands(row, say, "feed.helper.working");
+      await picture(page, row, "en-stop-not-saved");
+      db.exec("DROP TRIGGER refuse_stop");
+      await stop.click();
+      await stands(row, say, "feed.helper.stoppedByYou");
+      const log = join(freshFolder("helpers-unsaved-stop-log"), "expected.log");
+      renameSync(join(app.userData, "logs", "errors.log"), log);
+      assert.match(readFileSync(log, "utf8"), / jobAction\n.*Stop refused/s);
+    } finally {
+      db.close();
+      await app.close();
+    }
+  },
+);
 
 /** How far the last line of `text` begins from the left edge of its own box. */
 const lastLineInset = (text: Locator) =>

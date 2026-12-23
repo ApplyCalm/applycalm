@@ -210,14 +210,13 @@ async function helperOutcome(helper: BackgroundHelper): Promise<HelperOutcome | 
   }
 }
 
-/** Runs the helper to its end. It fails only where the app could not save the person's Stop. */
+/** Runs the helper to its end. */
 async function runHelperSession(helper: BackgroundHelper): Promise<void> {
   const outcome = await helperOutcome(helper);
   try {
     await keepEnd(helper, outcome);
-  } catch (error) {
-    // The end of the turn stops each helper still kept as working, so only a Stop has to fail.
-    if (helper.byPerson.aborted) throw error;
+  } catch {
+    // The run stays kept as working, until a Stop (`stopOne`) or the end of its turn saves an end.
   } finally {
     helper.options.onChanged?.();
   }
@@ -286,8 +285,6 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
   const live = new Map<number, { person: AbortController; session: Promise<void> }>();
   /** The helpers whose run may be kept, and so on the page, before `live` holds them. */
   const starting = new Set<Promise<DelegateReply>>();
-  /** The helpers that ended by a Stop the app could not save, which a second press saves. */
-  const unsaved = new Set<number>();
   const closing = new AbortController();
   const close = () => closing.abort();
   options.ended.addEventListener("abort", close, { once: true });
@@ -300,13 +297,15 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
   };
 
   const stopOne = async (taskId: number): Promise<void> => {
-    await Promise.allSettled(starting);
+    // A helper already in `live` hears of it at once, whatever others are starting.
+    if (!live.has(taskId)) await Promise.allSettled(starting);
     const helper = live.get(taskId);
     helper?.person.abort();
     await helper?.session;
-    if (!unsaved.has(taskId)) return;
+    // A helper that is over and still kept as working ended with an end the app could not save.
+    const kept = await statusOf(options, taskId);
+    if (!kept.ok || kept.status !== "working") return;
     await options.workspace(stopHelperRun(taskId, "byPerson"));
-    unsaved.delete(taskId);
     options.onChanged?.();
   };
 
@@ -318,11 +317,7 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
     const signals = { byPerson: person.signal, closing: closing.signal };
     const session = runHelperSession({ options, ...signals, ...kept, task });
     live.set(childId, { person, session });
-    const leave = () => live.delete(childId);
-    void session.then(leave, () => {
-      leave();
-      unsaved.add(childId);
-    });
+    void session.then(() => live.delete(childId));
     return { ok: true, taskId: childId, status: "working" };
   };
 
