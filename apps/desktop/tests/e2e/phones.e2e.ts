@@ -3,6 +3,10 @@
 // one and removes the first. A used code, an old one, a wrong key and a removed phone get nothing.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phones
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdirSync, rmdirSync } from "node:fs";
+import { createServer } from "node:net";
+import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
@@ -98,13 +102,15 @@ async function allowed(phone: ScriptedPhone): Promise<void> {
 const phoneRow = (page: Page, name: string) =>
   page.locator("[data-section=phones]").getByRole("group", { name, exact: true });
 
+const accessChoice = (page: Page, say: Say, choice: "on" | "off") =>
+  page
+    .getByRole("radiogroup", { name: say("settings.phones.access") })
+    .getByRole("radio", { name: say(`settings.phones.${choice}`), exact: true });
+
 /** Turns Phone access on and allows a phone, whose code is good for no other one. */
 async function pairFirst(page: Page, say: Say, name: string) {
   await openSettings(page, "phones");
-  const on = page
-    .getByRole("radiogroup", { name: say("settings.phones.access") })
-    .getByRole("radio", { name: say("settings.phones.on"), exact: true });
-  await on.click();
+  await accessChoice(page, say, "on").click();
   await shown(page.getByText(say("settings.phones.none")));
   const invite = await codeShown(page, say);
   const phone = await asks(page, say, invite, name);
@@ -202,6 +208,68 @@ void test("with no network of its own the app says so and shows no code", LIMIT,
     await app.close();
   }
 });
+
+void test(
+  "an Off that cannot be saved is not shown as Off, and one that can is",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("phones-off");
+    const settings = { language: "en", appearance: "light", phones: { on: true } } as const;
+    const app = await startApp(folder, settings, HERE);
+    try {
+      await openSettings(app.page, "phones");
+      const [on, off] = [accessChoice(app.page, say, "on"), accessChoice(app.page, say, "off")];
+      await shown(app.page.getByRole("button", { name: say("settings.phones.showCode") }));
+      // A folder where the settings are written first.
+      const inTheWay = join(folder, "settings.json.next");
+      mkdirSync(inTheWay);
+      await off.click();
+      await shown(app.page.getByText(say("settings.phones.offNotSaved")));
+      assert.deepEqual([await on.isChecked(), await off.isChecked()], [true, false]);
+      rmdirSync(inTheWay);
+      await off.click();
+      await shown(app.page.getByText(say("settings.phones.offNotSaved")), { state: "detached" });
+      assert.equal(await off.isChecked(), true);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a port taken on one network is said, and another port opens on both",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const other = createServer().unref();
+    other.listen(0, "::1");
+    await once(other, "listening");
+    const at = other.address();
+    assert.ok(typeof at === "object" && at !== null);
+    const app = await startApp(
+      freshFolder("phones-partly"),
+      { language: "ar", appearance: "dark", phones: { on: true, port: at.port } },
+      { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1 ::1" },
+    );
+    try {
+      await openSettings(app.page, "phones");
+      const says = app.page.getByText(
+        say("settings.phones.portTakenPartly", { port: String(at.port) }),
+      );
+      await shown(says);
+      assert.deepEqual((await codeShown(app.page, say)).hosts, ["127.0.0.1"]);
+      await press(app.page, say("settings.phones.close"));
+      await press(app.page, say("settings.phones.otherPort"));
+      await shown(says, { state: "detached" });
+      const invite = await codeShown(app.page, say);
+      assert.deepEqual([invite.hosts, invite.port === at.port], [["127.0.0.1", "::1"], false]);
+    } finally {
+      await app.close();
+      other.close();
+    }
+  },
+);
 
 void test(
   "with larger text in the smallest window, a copy that failed says so in view",

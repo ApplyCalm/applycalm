@@ -39,7 +39,7 @@ export interface Cues extends SystemsCue {
   readonly APPLYCALM_FAIL?: "start" | "moves";
   readonly CODEX_HOME?: string;
   /** Where phones reach the app. Without it the app is on no network. */
-  readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1";
+  readonly APPLYCALM_PHONE_ADDRESSES?: "127.0.0.1" | "127.0.0.1 ::1";
   /** How long a provider's sign-in may take, in milliseconds. */
   readonly APPLYCALM_SIGN_IN_MS?: string;
 }

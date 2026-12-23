@@ -28,6 +28,8 @@ const VIEWS: Readonly<Record<string, PhonesView>> = {
   none: { ...ON, phones: [] },
   "no-address": { ...ON, access: { state: "noAddress" }, phones: AWAY },
   "port-taken": { ...ON, access: { state: "portTaken", port: 24_817 }, phones: AWAY },
+  "port-taken-partly": { ...ON, access: { state: "on", taken: 24_817 } },
+  "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
   "not-started": { ...ON, access: { state: "failed" }, phones: AWAY },
   code: { ...ON, pairing: CODE },
   ended: { ...ON, pairing: CODE },

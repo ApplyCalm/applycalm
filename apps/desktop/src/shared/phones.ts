@@ -35,8 +35,12 @@ export type PairingShown = typeof PairingSchema.Type;
 
 const PhonesSchema = Schema.Struct({
   access: Schema.Union([
-    Schema.Struct({ state: Schema.Literals(["off", "noAddress", "failed"]) }),
-    Schema.Struct({ state: Schema.Literal("on") }),
+    Schema.Struct({ state: Schema.Literals(["off", "offNotSaved", "noAddress", "failed"]) }),
+    Schema.Struct({
+      state: Schema.Literal("on"),
+      /** The port, when another program holds it on some of this computer's networks. */
+      taken: Schema.optionalKey(Schema.Int),
+    }),
     Schema.Struct({ state: Schema.Literal("portTaken"), port: Schema.Int }),
   ]),
   phones: Schema.Array(PhoneSchema),
@@ -66,7 +70,7 @@ export interface PhonesBridge {
   /** Whether phones may connect, the ones allowed, and how adding one stands. */
   readonly getPhones: () => Promise<PhonesView>;
   readonly turnPhoneAccess: (on: boolean) => Promise<void>;
-  /** Leaves a port another program holds. Each phone then has to read a new code. */
+  /** Leaves a port another program holds on any network. Each phone then has to read a new code. */
   readonly otherPhonePort: () => Promise<void>;
   /** Shows a code for one phone. It does nothing while no phone can reach this computer. */
   readonly showPhoneCode: () => Promise<void>;
