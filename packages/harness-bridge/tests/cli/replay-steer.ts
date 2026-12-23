@@ -70,12 +70,14 @@ export function steeredAgent(folder: string) {
   const asSteer = (first: number, id: number) => {
     if (scenario === "refused")
       print({ jsonrpc: "2.0", id, error: { code: -32601, message: "Unknown" } });
-    if (scenario === "early") injected();
-    if (scenario !== "refused")
+    if (scenario === "early" || scenario === "late") injected();
+    const took = () =>
       print({ jsonrpc: "2.0", id, result: { queued: true, messageId: "steer-1" } });
+    if (!["refused", "late", "silent"].includes(scenario ?? "")) took();
     if (scenario === "read") injected();
     says("Done\n\n[STEERING steer-1: read]");
     end(first);
+    if (scenario === "late") took();
   };
   return {
     info: { version },

@@ -1,5 +1,6 @@
 // How an agent takes the person's words while it works, as T3 Code steers Antigravity and Kiro. The
 // Agent Client Protocol has no request for it, so each agent has a way of its own.
+import { setTimeout as wait } from "node:timers/promises";
 import * as acp from "@agentclientprotocol/sdk";
 import { Option, Schema } from "effect";
 import { type Steer, steersOf } from "../steer.ts";
@@ -81,6 +82,9 @@ function byPrompt(asks: Asks, takesWords: TakesWords): AcpSteers {
   };
 }
 
+/** How long a turn that ended waits for Kiro's answer about words it was sent. */
+const ANSWER_MS = 2000;
+
 const queued = Schema.decodeUnknownSync(
   Schema.Struct({ queued: Schema.Literal(true), messageId: Schema.String }),
 );
@@ -94,8 +98,11 @@ const injected = Schema.decodeUnknownOption(Injected);
 function byKiro(asks: Asks, takesWords: TakesWords): AcpSteers {
   const ids = new Map<string, string>();
   const early = new Map<string, number>();
+  const asked: Promise<unknown>[] = [];
   const steers = steersOf(takesWords, async (id, message) => {
-    const { messageId } = queued(await asks.request("_session/steer", { message }));
+    const request = asks.request("_session/steer", { message });
+    asked.push(request);
+    const { messageId } = queued(await request);
     const at = early.get(messageId);
     if (at === undefined) ids.set(messageId, id);
     else steers.read(id, at);
@@ -111,8 +118,12 @@ function byKiro(asks: Asks, takesWords: TakesWords): AcpSteers {
       if (id === undefined) early.set(read, Date.now());
       else steers.read(id);
     },
-    // Words Kiro has not read when the turn ends stay queued in ApplyCalm.
-    settled: () => Promise.resolve("end_turn" as const),
+    // Words Kiro has not read when the turn ends stay queued in ApplyCalm. Only the answer to a
+    // request says which words it named as read, so one still on its way gets a moment to come.
+    async settled() {
+      await Promise.race([Promise.allSettled(asked), wait(ANSWER_MS, undefined, { ref: false })]);
+      return "end_turn";
+    },
   };
 }
 
