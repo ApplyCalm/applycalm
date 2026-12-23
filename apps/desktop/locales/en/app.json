@@ -1025,6 +1025,8 @@
     "helper": {
       "name": "Helper",
       "noTask": "What it was asked was not kept",
+      "asking": "Waiting for your OK",
+      "declined": "Not started, as you said no",
       "working": "Working for {{duration}}",
       "workingNow": "Working",
       "finished": "Finished in {{duration}}",
@@ -1034,6 +1036,7 @@
       "stoppedWithApp": "Stopped when ApplyCalm closed",
       "unknown": "How it ended was not kept",
       "outOfTime": "It ran out of time",
+      "notReady": "Its AI wasn’t ready. Check it in Settings under Providers.",
       "noAnswer": "It ended without an answer",
       "stop": "Stop this helper"
     },

@@ -48,6 +48,9 @@ const AgentUsed = Schema.Struct({
   serviceTier: Schema.NullOr(Schema.String),
 });
 
+/** An agent as a run names it. */
+export type AgentUsed = Omit<typeof AgentUsed.Type, "kind">;
+
 /** A call the agent made of one of ApplyCalm's tools, which only the detailed view shows. */
 const Call = Schema.Struct({ kind: Schema.Literal("call"), did: CallDid, came: CallCame });
 

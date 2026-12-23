@@ -11,13 +11,28 @@ import {
 import { everyCv } from "./cvs.ts";
 import { agentWords } from "./message-clear.ts";
 import { tellable } from "./messages.ts";
+import {
+  asksFor,
+  givenTo,
+  type HelperEvents,
+  type HelperFailure,
+  type HelperStop,
+  isFailure,
+  isNo,
+  isTask,
+  type NewHelperRun,
+  stopOf,
+} from "./helper-events.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
-import { isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
+import { type AgentUsed, isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
 import { confirmedHosts, rewrite, RunEnded, RunNotFound, runsOf, RunState } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** Maximum helper runs allowed per parent run, preventing unbounded delegation fan-out. */
+/**
+ * How many helpers one run may ask, and how many the person's own may work at once on an
+ * application, preventing unbounded delegation fan-out.
+ */
 export const MAX_HELPERS_PER_RUN = 5;
 
 const MAX_RECENT_MESSAGES = 20;
@@ -178,36 +193,6 @@ export const readHandoverBrief = (runId: number) =>
     return found.value.brief;
   });
 
-export interface NewHelperRun {
-  readonly harness: string;
-  readonly modelLabel?: string | undefined;
-  /** What the helper was asked to do, which the feed shows. */
-  readonly task?: string | undefined;
-}
-
-/**
- * The first event a helper's run is saved with. It is no event of a feed, so an application's own
- * runs never hold one, and a build from before it leaves it as saved.
- */
-const TaskGiven = Schema.Struct({
-  kind: Schema.Literal("helperTask"),
-  task: Schema.String,
-  at: Schema.String,
-});
-const isTask = Schema.is(TaskGiven);
-
-/** Why a helper failed: it ran out of time, or its AI ended without an answer. */
-export const HelperFailure = Schema.Literals(["outOfTime", "noAnswer"]);
-export type HelperFailure = typeof HelperFailure.Type;
-
-/** Kept with a failed helper, as `TaskGiven` is with every one. */
-const Failed = Schema.Struct({
-  kind: Schema.Literal("helperFailed"),
-  why: HelperFailure,
-  at: Schema.String,
-});
-const isFailure = Schema.is(Failed);
-
 const ParentRow = Schema.Struct({
   id: Schema.Int,
   applicationId: Schema.Int,
@@ -215,9 +200,28 @@ const ParentRow = Schema.Struct({
   parentRunId: Schema.NullOr(Schema.Int),
 });
 
+/** The helpers that count towards the limit of the one who asks for another. */
+const countedFor = (by: NewHelperRun["by"], parent: typeof ParentRow.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const asker = sql`json_extract(events_json, '$[0].by')`;
+    const [counted] =
+      by === "person"
+        ? yield* sql<{ count: number }>`
+            SELECT COUNT(*) AS count FROM agent_runs
+            WHERE application_id = ${parent.applicationId} AND parent_run_id IS NOT NULL
+              AND state = 'working' AND ${asker} = 'person'
+          `
+        : yield* sql<{ count: number }>`
+            SELECT COUNT(*) AS count FROM agent_runs
+            WHERE parent_run_id = ${parent.id} AND ${asker} IS NOT 'person'
+          `;
+    return counted?.count ?? 0;
+  });
+
 /**
- * Starts a child helper run under `parentRunId`. Refuses ended parents, nested delegation from a
- * helper run, and exceeding `MAX_HELPERS_PER_RUN`.
+ * Starts a child helper run under `parentRunId`. Refuses nested delegation from a helper run,
+ * exceeding `MAX_HELPERS_PER_RUN` and, unless the person asks, a parent that ended.
  */
 export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
   Effect.gen(function* () {
@@ -235,17 +239,12 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
       const parentOpt = yield* findParent(parentRunId);
       if (Option.isNone(parentOpt)) return yield* new RunNotFound({ id: parentRunId });
       const parent = parentOpt.value;
-      if (parent.state !== "working") return yield* new RunEnded({ id: parentRunId });
+      if (parent.state !== "working" && input.by !== "person")
+        return yield* new RunEnded({ id: parentRunId });
       if (parent.parentRunId !== null) return yield* new NestedHelperRefused({ parentRunId });
-      const [counted] = yield* sql<{ count: number }>`
-        SELECT COUNT(*) AS count FROM agent_runs WHERE parent_run_id = ${parentRunId}
-      `;
-      if ((counted?.count ?? 0) >= MAX_HELPERS_PER_RUN) {
+      if ((yield* countedFor(input.by, parent)) >= MAX_HELPERS_PER_RUN) {
         return yield* new HelperLimitReached({ parentRunId, limit: MAX_HELPERS_PER_RUN });
       }
-      const { task } = input;
-      const given: (typeof TaskGiven.Type)[] =
-        task === undefined ? [] : [{ kind: "helperTask", task, at: started }];
       const insert = SqlSchema.findOne({
         Request: Schema.Void,
         Result: Schema.Struct({ id: Schema.Int }),
@@ -256,7 +255,7 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
             model_label: input.modelLabel ?? null,
             parent_run_id: parentRunId,
             state: "working",
-            events_json: JSON.stringify(given),
+            events_json: JSON.stringify(givenTo(input, started)),
             started_at: started,
           })} RETURNING id
         `,
@@ -266,8 +265,6 @@ export const startHelperRun = (parentRunId: number, input: NewHelperRun) =>
     });
     return yield* sql.withTransaction(creating);
   });
-
-type HelperEvents = (typeof SavedEventsJson)["Type"];
 
 /** Moves the working helper run `id` to `state` at `at`, with `events` as its last. */
 const endWith = (id: number, state: "ended" | "failed", events: HelperEvents, at: string) =>
@@ -308,24 +305,9 @@ export const failHelperRun = (helperRunId: number, why: HelperFailure) =>
     endWith(helperRunId, "failed", [{ kind: "helperFailed", why, at }], at),
   );
 
-/** What stops a helper: the person, the end of the turn that asked it, or the app's quit. */
-export type HelperStop = "byPerson" | "stopped" | "appClosed";
-
-/** Ends the working helper run `id` at `at`, keeping that it was stopped and by what. */
-const cutShort = (id: number, by: HelperStop, at: string) =>
-  // A quit is kept as the next start keeps a crash (resume.ts).
-  endWith(
-    id,
-    "ended",
-    by === "appClosed"
-      ? [{ kind: "ended", reason: "stopped", cutOff: "agent", at }]
-      : [{ kind: "ended", reason: by, at }],
-    at,
-  );
-
 /** Stops helper run `helperRunId` if it still works. */
 export const stopHelperRun = (helperRunId: number, by: HelperStop) =>
-  ending(helperRunId, (at) => cutShort(helperRunId, by, at));
+  ending(helperRunId, (at) => endWith(helperRunId, "ended", stopOf(by, at), at));
 
 const knownOf = (saved: HelperEvents): RunEvent[] => saved.filter(isKnownEvent);
 
@@ -372,10 +354,12 @@ export const helperRunStatus = (parentRunId: number, helperRunId: number) =>
       modelLabel: row.modelLabel,
       result: answerOf(events),
       byPerson: stoppedByPerson(events),
+      asking: row.state === "working" && asksFor(row.events) !== undefined,
+      declined: row.events.some(isNo),
     };
   });
 
-/** Stops every still-working helper run belonging to `parentRunId`. Returns the count stopped. */
+/** Stops every helper run `parentRunId` asked that still works. Returns the count stopped. */
 export const stopChildRuns = (parentRunId: number, by: HelperStop) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -383,9 +367,10 @@ export const stopChildRuns = (parentRunId: number, by: HelperStop) =>
     const stopping = Effect.gen(function* () {
       const rows = yield* sql<{ id: number }>`
         SELECT id FROM agent_runs WHERE parent_run_id = ${parentRunId} AND state = 'working'
+          AND json_extract(events_json, '$[0].by') IS NOT 'person'
       `;
       for (const { id } of rows) {
-        yield* cutShort(id, by, ended);
+        yield* endWith(id, "ended", stopOf(by, ended), ended);
       }
       return rows.length;
     });
@@ -393,13 +378,16 @@ export const stopChildRuns = (parentRunId: number, by: HelperStop) =>
   });
 
 /**
- * How a helper stands: at work, finished, failed, stopped by the person, stopped as the turn that
- * asked it ended, or cut off as the app closed. `unknown` is over, and nothing kept says how.
+ * How a helper stands: waiting for the person's yes, at work, finished, failed, refused by the
+ * person, stopped by them, stopped as the turn that asked it ended, or cut off as the app closed.
+ * `unknown` is over, and nothing kept says how.
  */
 export const HelperState = Schema.Literals([
+  "asking",
   "working",
   "finished",
   "failed",
+  "declined",
   "byPerson",
   "turnEnded",
   "appClosed",
@@ -410,13 +398,22 @@ export type HelperState = typeof HelperState.Type;
 function helperState(state: typeof RunState.Type, saved: HelperEvents): HelperState {
   const events = knownOf(saved);
   const end = endedBy(events);
-  if (state === "working") return "working";
+  if (state === "working") return asksFor(saved) === undefined ? "working" : "asking";
   if (end !== undefined && "cutOff" in end) return "appClosed";
+  if (saved.some(isNo)) return "declined";
   if (stoppedByPerson(events)) return "byPerson";
   if (end !== undefined) return "turnEnded";
   if (state === "failed") return "failed";
   // An earlier build kept no task and no stop, so a helper it cut off looks like a silent one.
   return saved.some(isTask) || answerOf(events) !== null ? "finished" : "unknown";
+}
+
+/** The agent a run's first `agentUsed` names, or null. */
+export function agentOf(events: readonly RunEvent[]): AgentUsed | null {
+  const used = events.find((event) => event.kind === "agentUsed");
+  if (used?.kind !== "agentUsed") return null;
+  const { kind: _kind, at: _at, ...agent } = used;
+  return agent;
 }
 
 const HelperOfRow = Schema.Struct({
@@ -429,8 +426,8 @@ const HelperOfRow = Schema.Struct({
 });
 
 /**
- * The helpers of `application`, the first first, each with the run that asked it. A helper kept
- * before its task was saved has a null task, and one that failed before `why` was has a null `why`.
+ * The helpers of `application`, the first first, each with the run that asked it, or the last one
+ * when the person asked. A null task, agent or `why` is of a helper from before that was kept.
  */
 export const helpersOf = (application: number) =>
   Effect.gen(function* () {
@@ -447,6 +444,8 @@ export const helpersOf = (application: number) =>
     return (yield* findAll(application)).map(({ events, state, ...helper }) => ({
       ...helper,
       task: events.find(isTask)?.task ?? null,
+      asker: events.find(isTask)?.by ?? ("agent" as const),
+      agent: agentOf(knownOf(events)),
       state: helperState(state, events),
       why: events.find(isFailure)?.why ?? null,
       result: answerOf(knownOf(events)),

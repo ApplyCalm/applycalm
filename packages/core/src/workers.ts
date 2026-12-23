@@ -1,16 +1,15 @@
 // Who worked on an application, for its record: the agents its runs name and the helpers they asked
 // (ARCHITECTURE §3.7).
 import { Effect } from "effect";
-import { helpersOf } from "./helpers.ts";
-import type { RunEndReason, RunEvent } from "./run-events.ts";
+import { agentOf, helpersOf } from "./helpers.ts";
+import type { AgentUsed, RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf } from "./runs.ts";
 
 type Helper = Effect.Success<ReturnType<typeof helpersOf>>[number];
-type AgentUsed = Extract<RunEvent, { readonly kind: "agentUsed" }>;
 
 /** An agent as its runs name it, with the helpers those runs asked. */
 interface Worker {
-  readonly agent: Omit<AgentUsed, "kind" | "at">;
+  readonly agent: AgentUsed;
   readonly helpers: readonly Helper[];
 }
 
@@ -55,22 +54,29 @@ const neverRan = (events: readonly RunEvent[]): boolean => {
 };
 
 /**
- * Each agent that worked on `application`, once and the first first, with the helpers it asked.
- * Empty where none asked a helper. A run names its agent before it can ask one.
+ * Each agent that worked on `application`, once and the first first, with the helpers it asked,
+ * then each the person asked as a helper themselves. Empty where there was no helper. A run names
+ * its agent before it can ask one.
  */
 export const workedOn = (application: number) =>
   Effect.gen(function* () {
     const helpers = yield* helpersOf(application);
     if (helpers.length === 0) return [];
     const agents = new Map<string, Worker>();
-    for (const run of yield* runsOf(application)) {
-      const used = run.events.find((event): event is AgentUsed => event.kind === "agentUsed");
-      if (used === undefined || neverRan(run.events)) continue;
-      const { kind: _kind, at: _at, ...agent } = used;
+    const add = (agent: AgentUsed, asked: readonly Helper[]) => {
       // A renamed account is still the same agent, and goes by its latest name.
       const key = JSON.stringify({ ...agent, accountName: null });
-      const asked = helpers.filter((helper) => helper.run === run.id);
       agents.set(key, { agent, helpers: [...(agents.get(key)?.helpers ?? []), ...asked] });
+    };
+    for (const run of yield* runsOf(application)) {
+      const agent = agentOf(run.events);
+      if (agent === null || neverRan(run.events)) continue;
+      add(
+        agent,
+        helpers.filter((helper) => helper.run === run.id && helper.asker === "agent"),
+      );
     }
+    for (const helper of helpers)
+      if (helper.asker === "person" && helper.agent !== null) add(helper.agent, [helper]);
     return [...agents.values()];
   });

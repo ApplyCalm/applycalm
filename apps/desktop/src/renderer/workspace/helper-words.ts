@@ -11,13 +11,20 @@ export const taskOf = (t: TFunction, { task }: HelperRow): string =>
 /** What the helper ended with: its answer, or why it has none where the app kept that. */
 export function answerOf(t: TFunction, { result, why }: HelperRow): string | undefined {
   if (result !== undefined || why === undefined) return result;
-  return why === "outOfTime" ? t("feed.helper.outOfTime") : t("feed.helper.noAnswer");
+  const words = {
+    outOfTime: t("feed.helper.outOfTime"),
+    noAnswer: t("feed.helper.noAnswer"),
+    notReady: t("feed.helper.notReady"),
+  };
+  return words[why];
 }
 
 /** How the helper stands and for how long, as a run's line says it of the agent. */
 export function standingOf(t: TFunction, { state, seconds }: HelperRow, locale: Locale): string {
   if (state === "appClosed") return t("feed.helper.stoppedWithApp");
   if (state === "unknown") return t("feed.helper.unknown");
+  if (state === "asking") return t("feed.helper.asking");
+  if (state === "declined") return t("feed.helper.declined");
   if (seconds === null) return t("feed.helper.workingNow");
   // The line can wrap, and must not part a number from its unit.
   const time = { duration: duration(seconds, locale).replaceAll(/\s/gu, NO_BREAK) };
@@ -36,7 +43,7 @@ export function helperEnd(
   brief: (text: string) => string,
 ): string | undefined {
   const task = brief(taskOf(t, helper));
-  if (helper.state === "working") return undefined;
+  if (helper.state === "working" || helper.state === "asking") return undefined;
   if (helper.state === "finished") return t("announce.helperFinished", { task });
   return helper.state === "failed"
     ? t("announce.helperFailed", { task })

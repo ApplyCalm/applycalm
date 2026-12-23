@@ -3,6 +3,7 @@
 // account names only what changed, as T3 Code's model switch line does.
 import { STANDARD_SPEED } from "@applycalm/harness-bridge/codex/traits";
 import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
+import type { AgentUsed } from "@applycalm/core/run-events";
 import type { FeedEvent, JobRun } from "../../shared/job.ts";
 import { sourceOf } from "./pending-picks.ts";
 import type { AgentPart, AgentWords, FeedItem } from "../preview/model.ts";
@@ -31,7 +32,7 @@ export const wordsOf = ({
   model,
   effort,
   serviceTier,
-}: Omit<Used, "kind" | "at" | "account">): AgentWords => ({
+}: Omit<AgentUsed, "account">): AgentWords => ({
   ...(pi ? { pi } : {}),
   ...(openCode ? { openCode } : {}),
   ...(cli ? { cli } : {}),
