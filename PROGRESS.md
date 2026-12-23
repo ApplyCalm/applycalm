@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script.
+- 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script and know more Arabic buttons and receipts.
 - 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
 - 2026-12-23 Read a job's view in a file of its own.
 - 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.

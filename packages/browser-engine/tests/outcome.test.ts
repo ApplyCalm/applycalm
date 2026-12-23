@@ -124,6 +124,56 @@ void test("a greeting, a name or a plain start before the words changes nothing"
     assert.equal(after(text), "applied", text);
 });
 
+void test("the usual ways an Arabic page says that the application arrived are applied", () => {
+  for (const text of [
+    "يسرّنا أن نؤكد أننا استلمنا طلبك.",
+    "يسرنا إعلامك بأننا استلمنا طلبك",
+    "يسعدنا إبلاغك بأنه تم استلام طلبك بنجاح",
+    "نود أن نعلمك أننا تلقينا طلبك",
+    "نؤكد لكم أننا استلمنا طلبكم",
+    "نؤكد استلام طلبك، وسنراجعه قريبًا",
+    "يسرنا أن نؤكد لكم استلامنا لطلبكم",
+    "هذه الرسالة لتأكيد استلام طلبك",
+    "نشكرك على تقديم طلبك",
+    "نود أن نشكركم على تقدمكم للوظيفة",
+    "شكرًا جزيلًا لك على تقديم طلبك",
+    "شكرًا لاهتمامك بالعمل معنا، لقد استلمنا طلبك",
+    "لقد تلقينا طلب التوظيف الخاص بك",
+    "وصل طلبك إلينا",
+    "تم استلام الطلب",
+    "تم التقديم على الوظيفة بنجاح",
+    "لقد تقدمت للوظيفة بنجاح",
+    "مرحبًا أحمد، لقد استلمنا طلبك",
+    "عزيزي المتقدم، تم استلام طلبك",
+    "أهلًا بك، تم استلام طلبك",
+  ])
+    assert.equal(after(text), "applied", text);
+});
+
+void test("the same Arabic words with a denial, a condition or another application are unclear", () => {
+  for (const text of [
+    "يسرنا أن نؤكد أننا لم نستلم طلبك",
+    "لا يمكننا أن نؤكد أننا استلمنا طلبك",
+    "سنؤكد لك أننا استلمنا طلبك",
+    "سيسرنا أن نؤكد استلام طلبك",
+    "نؤكد استلام طلبك خلال يومين",
+    "نؤكد استلام طلبك عند وصوله",
+    "نود إعلامك متى تم استلام طلبك",
+    "يسرنا أن نراك بعد أن استلمنا طلبك",
+    "نشكرك على تقديم طلبك بعد التسجيل",
+    "مرحبًا، إذا استلمنا طلبك نتصل بك",
+    "مرحبًا أحمد، بعد أن استلمنا طلبك نتصل بك",
+    "مرحبًا إذا أكملت النموذج، استلمنا طلبك",
+    "عزيزي المتقدم، لم نستلم طلبك",
+    "يرجى التأكد من أنه تم استلام طلبك",
+    "وصل طلبك إلى المرحلة الثانية",
+    "لقد استلمنا طلبك السابق",
+    "شكرًا لتقديمك طلبك الأول",
+    "هل يسرنا أن نؤكد أننا استلمنا طلبك؟",
+  ])
+    assert.equal(after(text), "unclear", text);
+});
+
 void test("a step of a form that goes on is unclear, in Arabic digits and words too", () => {
   const thanks = "شكرًا لتقديمك";
   for (const text of [
@@ -137,9 +187,20 @@ void test("a step of a form that goes on is unclear, in Arabic digits and words 
     "Thank you for applying\nPage 2 of 3",
   ])
     assert.equal(after(text), "unclear", text);
-  for (const name of ["Continue", "Next", "Save and continue", "متابعة", "التالي"])
+  for (const name of [
+    "Continue",
+    "Next",
+    "Save and continue",
+    "متابعة",
+    "التالي",
+    "التالية",
+    "الخطوة التالية",
+    "الصفحة التالية",
+    "القسم التالي",
+    "حفظ والانتقال إلى الخطوة التالية",
+  ])
     assert.equal(after(thanks, { buttons: [name] }), "unclear", name);
-  for (const name of ["Continue browsing jobs", "Close"])
+  for (const name of ["Continue browsing jobs", "Close", "الوظيفة التالية"])
     assert.equal(after(thanks, { buttons: [name] }), "applied", name);
 });
 
