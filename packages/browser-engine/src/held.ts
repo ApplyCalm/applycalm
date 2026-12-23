@@ -373,6 +373,9 @@ export function dropForms(forms?: ReadonlySet<string>): void {
   }
 }
 
+/** Whether `page` holds something it sent, which waits for the person's Send it. */
+export const holdsAny = (page: WebContents): boolean => !page.isDestroyed() && heldIn.has(page.id);
+
 /**
  * Whether a load of `page`, or of a frame of it, waits since `from` for the person's Send it. Until
  * it ends, Chromium answers nothing the engine asks of what is loaded there.

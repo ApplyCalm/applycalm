@@ -61,8 +61,8 @@
       <p id="told"></p>
     </main>
     <script>
-      // The kind of form, where it goes, and where a tick in it saves itself.
-      const [kind, to, saves = "/sent/json"] = location.hash.slice(1).split("=");
+      // The kind of form, where it goes, where a tick in it saves itself and how often it tries to.
+      const [kind, to, saves = "/sent/json", tries] = location.hash.slice(1).split("=");
       // An address where nothing listens has no name a test can know.
       const action = to === "nowhere" ? "{{nowhere}}" : to;
       for (const form of document.forms) form.hidden = form.id !== kind;
@@ -175,7 +175,13 @@
           : "Something went wrong. Your application was not submitted. Please try again.";
       });
       // A page may save each answer as it is given.
-      script.elements.remote.addEventListener("change", () => post(saves));
+      script.elements.remote.addEventListener("change", async () => {
+        if (tries === undefined) return void post(saves);
+        // Or send the whole form, again while it hears no answer, and give thanks for any.
+        await Promise.any(Array.from({ length: Number(tries) }, () => post(saves)));
+        script.remove();
+        said.textContent = "Thank you! Your application has been submitted.";
+      });
 
       const steps = document.forms.steps;
       steps.addEventListener("submit", async (event) => {

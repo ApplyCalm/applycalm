@@ -25,9 +25,9 @@ const act = (action: object) => ({ name: "ac_browser_act", arguments: { action }
 /** Types `text` into the textbox the latest read names `name`. */
 export const type = (name: string, text: unknown, nth = 0) =>
   act({ kind: "type", ref: named("textbox", name, nth), text });
-/** Checks the radio the latest read names `name`, or the `nth` of that name. */
-export const tick = (name: string, nth = 0) =>
-  act({ kind: "check", ref: named("radio", name, nth), checked: true });
+/** Checks the radio the latest read names `name`, or the `nth` of that name, or a box of `role`. */
+export const tick = (name: string, nth = 0, role = "radio") =>
+  act({ kind: "check", ref: named(role, name, nth), checked: true });
 export const upload = (name: string, path: string) =>
   act({ kind: "upload", ref: named("button", name), path });
 /** Clicks the element the latest read names `name`, a button unless `role` says otherwise. */
