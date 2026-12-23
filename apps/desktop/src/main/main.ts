@@ -13,7 +13,6 @@ import {
   session,
   shell,
 } from "electron";
-import { Schema } from "effect";
 import type { i18n } from "i18next";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { allowLocalSites } from "@applycalm/browser-engine/guard/public";
@@ -22,7 +21,7 @@ import { parsePlaybooks, type Playbook } from "@applycalm/harness-bridge/playboo
 import type { FontFile } from "@applycalm/resume-engine/print";
 import { CHANNELS } from "../shared/bridge.ts";
 import { FillTurnSchema } from "../shared/job.ts";
-import { type Language, SettingsChangeSchema } from "../shared/settings.ts";
+import type { Language } from "../shared/settings.ts";
 import { APP_ADDRESS, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { serveFilesOf } from "./app-files.ts";
 import { serveAnswers } from "./answers-ipc.ts";
@@ -54,7 +53,7 @@ import {
 } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
 import { hearJobLinks } from "./job-links.ts";
-import { followLanguage, startMainI18n } from "./main-i18n.ts";
+import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
@@ -73,6 +72,7 @@ import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { showMenu } from "./show-menu.ts";
 import { serveSettingsInfo } from "./settings-ipc.ts";
+import { serveSettings } from "./settings-change-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
 import { type Telling, telling, type TellingOptions } from "./telling.ts";
@@ -318,32 +318,6 @@ function serveJobRuns(
   watchDaily(watch);
   serveScout(window, { workspace, start: runs.start, changed });
   return runs;
-}
-
-function serveSettings(
-  window: BrowserWindow,
-  loaded: Awaited<ReturnType<typeof startSettings>>,
-  settings: ReturnType<typeof settingsKeeper>,
-  {
-    text,
-    browser,
-    tell,
-  }: { readonly text: i18n; readonly browser: ServedBrowser; readonly tell: Telling },
-): void {
-  handle(window, CHANNELS.getSettings, Schema.Undefined, () => ({
-    ...loaded,
-    settings: settings.current(),
-  }));
-  handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
-    const saved = await settings.change(change);
-    nativeTheme.themeSource = saved.appearance;
-    if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
-    await followLanguage(text, saved.language, {
-      moved: () => showMenu(text),
-      after: tell.settingsChanged,
-    });
-    return saved;
-  });
 }
 
 /** What each change tells the page and the person. A hidden test run draws no notification. */
