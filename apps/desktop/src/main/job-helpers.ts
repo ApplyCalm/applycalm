@@ -140,8 +140,10 @@ async function helperTurn(
   { options, brief, task }: BackgroundHelper,
   stopped: AbortSignal,
   at: { readonly cwd: string; readonly tools: ToolServer },
-): Promise<HelperOutcome> {
+): Promise<HelperOutcome | undefined> {
   const provider = await options.providers?.read();
+  // No text goes to the AI provider once the helper or its turn was stopped.
+  if (stopped.aborted) return undefined;
   const said: string[] = [];
   let timedOut = false;
   const fiber = Effect.runFork(
@@ -162,7 +164,6 @@ async function helperTurn(
     interrupt();
   }, options.deadlineMs ?? HELPER_TURN_DEADLINE_MS);
   stopped.addEventListener("abort", interrupt, { once: true });
-  if (stopped.aborted) interrupt();
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
     return { timedOut, exit, said };
@@ -176,12 +177,13 @@ async function helperTurn(
 async function helperOutcome(helper: BackgroundHelper): Promise<HelperOutcome | undefined> {
   const { options, byPerson, closing } = helper;
   const stopped = AbortSignal.any([byPerson, closing]);
+  if (stopped.aborted) return undefined;
   let cwd: string | undefined;
   let tools: ToolServer | undefined;
   try {
     cwd = await mkdtemp(join(options.runs, "helper-"));
     tools = await startHelperSessionTools(options.folder);
-    return stopped.aborted ? undefined : await helperTurn(helper, stopped, { cwd, tools });
+    return await helperTurn(helper, stopped, { cwd, tools });
   } catch {
     // `keepEnd` saves a helper without an outcome as failed, or as stopped.
     return undefined;
