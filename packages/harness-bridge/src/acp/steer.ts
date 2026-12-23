@@ -25,24 +25,25 @@ type TakesWords = ((steer: Steer) => void) | undefined;
 
 const REPLIES = ["agent_message_chunk", "agent_thought_chunk", "tool_call"];
 
-/** Words sent as a prompt, from its sending until the agent began and ended a reply that has them. */
+/** Words sent as a prompt, until it ends. */
 interface Sent {
-  readonly id: string;
   /** Whether the reply at work as the words came is over. */
   after: boolean;
-  /** When the next reply began. */
+  /** When the next reply began, the first that can have the words. */
   at?: number;
 }
 
-// Antigravity ends the reply at work and then reads the words. It ends each reply with its usage.
+// Antigravity ends the reply at work and then reads the words. It ends each reply with its usage. It
+// takes prompts in any order, as T3 Code notes, so only the end of their own shows words were read.
 function byPrompt(asks: Asks, takesWords: TakesWords): AcpSteers {
   const prompts = new Set<Promise<unknown>>();
   const sent = new Set<Sent>();
-  let replying = false;
+  // The agent is at work on the task from the start, so its first reply is to that.
+  let replying = true;
   let ended: acp.StopReason = "end_turn";
   let gone: unknown;
   const steers = steersOf(takesWords, async (id, words) => {
-    const one: Sent = { id, after: !replying };
+    const one: Sent = { after: !replying };
     sent.add(one);
     const prompt = asks.prompt(words);
     prompts.add(prompt);
@@ -69,10 +70,7 @@ function byPrompt(asks: Asks, takesWords: TakesWords): AcpSteers {
       }
       if (sessionUpdate !== "usage_update") return;
       replying = false;
-      for (const one of sent) {
-        if (one.at !== undefined) steers.read(one.id, one.at);
-        one.after = true;
-      }
+      for (const one of sent) one.after = true;
     },
     async settled() {
       while (prompts.size > 0) await Promise.allSettled(prompts);

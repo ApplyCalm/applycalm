@@ -52,6 +52,21 @@ const cancelled = (first: number, id: number) => {
   end(id, "cancelled");
   end(first);
 };
+/** The reply to the task itself comes after the words, which are then cancelled unread. */
+const cancelledLate = (first: number, id: number) => {
+  says("Working");
+  used();
+  cancelled(first, id);
+};
+/** Of two words sent at once, a reply has the first, and the second is cancelled unread. */
+const oneOfTwo = (first: number, [id = 0, other]: readonly number[]) => {
+  if (other === undefined) return;
+  used();
+  says("Read");
+  used();
+  end(id);
+  cancelled(first, other);
+};
 const injected = () => {
   const kiro = { kind: "steering_injected", messageId: "steer-1" };
   tell({ sessionUpdate: "session_info_update", _meta: { kiro } });
@@ -63,6 +78,7 @@ export function steeredAgent(folder: string) {
   if (!existsSync(file)) return undefined;
   const [scenario, version] = readFileSync(file, "utf8").split(" ");
   let task: number | undefined;
+  const words: number[] = [];
   const asPrompt = (first: number, id: number) => {
     used();
     end(first);
@@ -90,10 +106,15 @@ export function steeredAgent(folder: string) {
     takes(id: number, method: string) {
       if (method === "session/prompt" && task === undefined) {
         task = id;
-        says("Working");
-      } else if (method === "session/prompt" && task !== undefined)
-        (scenario === "cancelled" ? cancelled : asPrompt)(task, id);
-      else if (method === "_session/steer" && task !== undefined) asSteer(task, id);
+        // Words can come before the agent's first reply, once any line of it did.
+        if (scenario === "cancelled-late") tell({ sessionUpdate: "session_info_update" });
+        else says("Working");
+      } else if (method === "session/prompt" && task !== undefined) {
+        words.push(id);
+        if (scenario === "one-of-two") oneOfTwo(task, words);
+        else if (scenario === "cancelled-late") cancelledLate(task, id);
+        else (scenario === "cancelled" ? cancelled : asPrompt)(task, id);
+      } else if (method === "_session/steer" && task !== undefined) asSteer(task, id);
       else return false;
       return true;
     },

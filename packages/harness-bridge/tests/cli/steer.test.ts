@@ -64,17 +64,25 @@ void test("Antigravity reads the words as a prompt of the same turn, which goes 
     assert.equal(asked.filter((line) => line.includes('"session/prompt"')).length, 2);
   }));
 
-void test("words count as told once Antigravity ended a reply that has them, whatever comes after", async () => {
-  for (const [scenario, told] of [
-    ["read-then-lost", true],
-    ["lost", false],
-  ] as const)
+// Antigravity takes prompts in any order, so no reply says which words it has.
+void test("words count as told only once Antigravity ended their own prompt", async () => {
+  for (const scenario of ["read-then-lost", "lost"])
     await withTool("antigravity", async (tool) => {
       const { end, at } = await tool.steer("two", WORDS, `${scenario} 1.5.0`);
-      assert.equal(end, "prompt", scenario);
-      assert.equal(at !== undefined, told, scenario);
+      assert.deepEqual([end, at], ["prompt", undefined], scenario);
     });
+  await withTool("antigravity", async (tool) => {
+    const both = [WORDS, "Keep the letter short."];
+    const { at, later } = await tool.steer("two", both, "one-of-two 1.5.0");
+    assert.deepEqual([typeof at, later], ["number", undefined]);
+  });
 });
+
+void test("the reply to the task itself is no reading of words Antigravity cancels after it", () =>
+  withTool("antigravity", async (tool) => {
+    const { end, taken, at } = await tool.steer("two", WORDS, "cancelled-late 1.5.0");
+    assert.deepEqual([end, taken, at], ["completed", true, undefined]);
+  }));
 
 void test("words Antigravity cancels are not told, and one before 1.5 takes none", async () => {
   await withTool("antigravity", async (tool) => {
