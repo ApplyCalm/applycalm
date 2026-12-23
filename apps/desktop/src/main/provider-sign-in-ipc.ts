@@ -1,0 +1,45 @@
+// Serves the sign-in and sign-out of the providers whose own tool ApplyCalm runs.
+import type { BrowserWindow } from "electron";
+import { CHANNELS } from "../shared/bridge.ts";
+import { ProviderSignInSchema } from "../shared/providers.ts";
+import { CliProviderSchema } from "../shared/settings.ts";
+import type { CodexSignInLinkResult } from "../shared/settings-info.ts";
+import type { CliCatalogs, CliServices } from "./cli-catalog.ts";
+import { cliRuns } from "./cli-runs.ts";
+import { handle } from "./ipc.ts";
+import { copied, opened } from "./open-link.ts";
+import { providerSignIns } from "./provider-sign-ins.ts";
+import { signInLimit } from "./test-run.ts";
+import { CLOSED } from "./vendor-sign-in.ts";
+
+export function serveProviderSignIns(
+  window: BrowserWindow,
+  services: CliServices & { readonly cliCatalog: CliCatalogs },
+): void {
+  const closed = new AbortController();
+  window.once("closed", () => closed.abort(CLOSED));
+  const signIns = providerSignIns({
+    ...services,
+    ...signInLimit(process.env, APPLYCALM_TEST_BUILD),
+    runs: cliRuns,
+    closed: closed.signal,
+    open: opened,
+    tell: (page) => {
+      if (!window.isDestroyed()) window.webContents.send(CHANNELS.providerSignInPage, page);
+    },
+  });
+  handle(window, CHANNELS.signInProvider, ProviderSignInSchema, signIns.run);
+  handle(window, CHANNELS.cancelProviderSignIn, CliProviderSchema, signIns.cancel);
+  handle(window, CHANNELS.signOutProvider, CliProviderSchema, signIns.signOut);
+  // The page names the provider and never holds its link.
+  handle(window, CHANNELS.openProviderSignIn, CliProviderSchema, async (provider) => {
+    const link = signIns.link(provider);
+    if (link === undefined) return "ended" satisfies CodexSignInLinkResult;
+    return (await opened(link)) ? "opened" : ("notOpened" satisfies CodexSignInLinkResult);
+  });
+  handle(window, CHANNELS.copyProviderSignInLink, CliProviderSchema, async (provider) => {
+    const link = signIns.link(provider);
+    if (link === undefined) return "ended" satisfies CodexSignInLinkResult;
+    return (await copied(link)) ? "copied" : ("notCopied" satisfies CodexSignInLinkResult);
+  });
+}

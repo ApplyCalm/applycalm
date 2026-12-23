@@ -26,6 +26,7 @@ import {
   RunsRow,
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
+import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
@@ -34,7 +35,7 @@ import { EffortPicker, SpeedPicker } from "./TraitPickers.tsx";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
-function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps): string {
+export function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps): string {
   const { t } = useTranslation();
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
@@ -112,7 +113,7 @@ export interface AccountPlace {
   readonly inUseName: string;
 }
 
-export interface CodexDetailProps {
+export interface CodexDetailProps extends PickerAccess {
   readonly provider: ProviderOverview;
   readonly codex: CodexView;
   readonly savedPath: string;
@@ -370,6 +371,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
       </LocationRow>
       {use}
       <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
+      <PickerRow pickerState={props.pickerState} provider="codex" available />
     </>
   );
 }

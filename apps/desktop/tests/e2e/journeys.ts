@@ -23,6 +23,10 @@ const ANSWERS: Journey = {
   title:
     "in ${language}, answers saved on question cards are found, changed and removed on Saved answers",
 };
+const FIRST_RUN: Journey = {
+  file: "setup.e2e.ts",
+  title: "a new person goes from the first page to a job link in ${language}",
+};
 const LIVE_SETTINGS: Journey = {
   file: "settings.e2e.ts",
   title:
@@ -88,6 +92,10 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     title: "in ${language}, keeping an entry out of CVs names the CV that loses it and asks first",
   },
   "profile/<id>/remove": ROWS,
+  setup: FIRST_RUN,
+  "setup/ai": FIRST_RUN,
+  "setup/cvs": FIRST_RUN,
+  "setup/preferences": FIRST_RUN,
   "settings/providers": LIVE_SETTINGS,
   "settings/general": {
     file: "workspace-read.e2e.ts",

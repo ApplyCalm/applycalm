@@ -278,6 +278,29 @@ void test("keeping providers in the job menu leaves the default and its consent 
   assert.throws(() => read({ directInPicker: 1 }));
 });
 
+void test("a provider taken out of the job menu stays out until the person puts it back", async () => {
+  const file = freshFile();
+  const initial = { language: "en", appearance: "light", cliModel: "grok/one" } as const;
+  const keeper = settingsKeeper(file, initial);
+  const read = Schema.decodeUnknownSync(SettingsChangeSchema);
+  await keeper.change(read({ menu: { provider: "claude", shown: false } }));
+  await keeper.change(read({ menu: { provider: "codex", shown: false } }));
+  await keeper.change(read({ menu: { provider: "claude", shown: false } }));
+  await keeper.change({ appearance: "dark" });
+  const saved = async () => (await readSettings(file, [])).settings;
+  assert.deepEqual(await saved(), {
+    ...initial,
+    appearance: "dark",
+    offMenu: ["codex", "claude"],
+  });
+  assert.equal(keeper.recipientRevision(), 0);
+  for (const provider of ["codex", "claude"])
+    await keeper.change(read({ menu: { provider, shown: true } }));
+  assert.deepEqual(await saved(), { ...initial, appearance: "dark" });
+  assert.throws(() => read({ menu: { provider: "pi", shown: false } }));
+  assert.throws(() => read({ menu: { provider: "claude" } }));
+});
+
 void test("a model of a provider's own tool replaces the default before it, and only of a known provider", async () => {
   const file = freshFile();
   const keeper = settingsKeeper(file, {

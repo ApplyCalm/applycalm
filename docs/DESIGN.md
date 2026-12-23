@@ -222,11 +222,19 @@ After the person marks it as applied, the application shows the CV that was sent
 
 ### A first run
 
-Before the person has an application or a profile, the app opens on the Workspace with no application open. The owner chose this and approved its pictures on 2026-12-01.
+A new data folder opens on the set-up. Without it, before the person has an application or a profile, the app opens on the Workspace with no application open. The owner chose the Workspace and approved its pictures on 2026-12-01. Claude added the set-up on 2026-12-22, and the owner has not seen it.
+
+- The set-up sits in the frame, under the title "Set up ApplyCalm". Its four steps stand in a numbered list at the start edge: Welcome, Your AI, Your CVs and Preferences. The person can press any of them. "Skip set-up" in the header goes to the Workspace, and on the first step the language stands beside it.
+- Each step has a heading, one line under it, its content and its buttons at the start edge: the main action, then "Skip this step". The heading takes the focus when the step changes.
+- Welcome says what ApplyCalm does in three lines, then what stays on the computer, what the AI gets and what the employer gets. The training note stands with the AI.
+- Your AI shows one card a row. Programs on the computer come first, under "Use what you have", each with its status. "I have ChatGPT", "I have Claude" and "Start free" follow for the programs that are missing. One card is open at a time, with an accent border, and holds what to know, then the install, the sign-in and the model. The signed-in program opens by itself. The main action names it: "Use Claude Code".
+- Your CVs is the import page inside the step. Preferences holds the language, the appearance and what applications ask about the person's work.
+- Settings' General has "Open set-up", which shows the same steps with "Close set-up" in the header.
 
 - "Working on" keeps its heading with no count, and one muted line under it: "Nothing in progress".
 - The person menu shows a person icon in place of the initial and "You" in place of the name. It still holds the language and the appearance.
 - Settings opens as a window over the page, as The frame says, on Providers. Its General section holds the language and the appearance, and in Arabic the digits, 0123 or ٠١٢٣, which every number and date of the app then takes. Its Browser section holds "Pages in the browser" and the sites the person confirmed. "Pages in the browser" offers Light, Dark and "Same as the app", in the order of the appearance. A choice there goes to every tab at once and is the look the first tab starts in, and More's Appearance then changes one tab. A press on the choice already made changes nothing, so a tab keeps a look of its own until the choice changes. Claude added this choice on 2026-12-09 (Questions 68), and the owner approved its pictures in the window on 2026-12-14.
+- A provider with its own tool has an Account row: its status, Sign in or Sign out, and Claude Code's kinds of account. While it signs in, the row names the site, shows the code to compare in heading size, and offers Open sign-in page, Copy sign-in link and Cancel sign-in. The agent menu, the import and a run that ended signed out show the same sign-in in place.
 - In the Codex status row, put Sign-in method after Sign in or Change account so the picker lines up with Model in both languages. Offer ChatGPT first. With API key selected, the button opens a masked field below the row. The key reads from left to right in both languages. Explain where Codex keeps it, what it replaces and how OpenAI bills usage. Offer Connect and Cancel sign-in (Question 71).
 - A destination whose real screen is not built yet stays in the navigation and opens a page in the frame that says "This page is not built yet."
 

@@ -1,11 +1,13 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type {
   BaseWindow,
+  Dialog,
   MessageBoxOptions,
   MessageBoxReturnValue,
   OpenDialogReturnValue,
+  Shell,
 } from "electron";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
@@ -62,6 +64,25 @@ export function folderByFile(folder: string) {
   };
 }
 
+interface SystemParts {
+  readonly dialog: Pick<Dialog, "showMessageBox" | "showOpenDialog">;
+  readonly shell: Pick<Shell, "openExternal">;
+}
+
+/**
+ * Keeps a hidden run from the owner's screen: its boxes and choosers go to files, and a link for the
+ * person's browser is written to "opened-links" in `folder`. A file named "no-browser" makes
+ * opening fail.
+ */
+export function hideSystem({ dialog, shell }: SystemParts, folder: string): void {
+  dialog.showMessageBox = boxesByFile(folder);
+  dialog.showOpenDialog = folderByFile(folder);
+  shell.openExternal = async (link) => {
+    if (existsSync(join(folder, "no-browser"))) throw new Error("No browser opened");
+    appendFileSync(join(folder, "opened-links"), `${link}\n`);
+  };
+}
+
 /** How the end-to-end tests run the app: hidden, and in a folder of their own. */
 export interface TestRun {
   readonly background: boolean;
@@ -114,4 +135,13 @@ export function testRun(
     providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
     localSites: (env["APPLYCALM_LOCAL_SITES"] ?? "").split(/\s+/).filter((site) => site !== ""),
   };
+}
+
+/** How long a provider's sign-in may take in a test, which cannot wait the whole ten minutes. */
+export function signInLimit(
+  env: Readonly<Record<string, string | undefined>>,
+  testBuild: boolean,
+): { readonly limitMs?: number } {
+  const limitMs = testBuild ? Number(env["APPLYCALM_SIGN_IN_MS"] ?? "") : 0;
+  return limitMs > 0 ? { limitMs } : {};
 }

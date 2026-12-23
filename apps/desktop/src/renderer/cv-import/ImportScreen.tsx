@@ -2,8 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { CvFileRow } from "../../shared/import.ts";
 import type { FindResult, ImportSave } from "../../shared/import-review.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
-import type { SettingsState } from "../use-settings.ts";
-import { ImportPage } from "./ImportPage.tsx";
+import { ImportPage, type ImportPageProps } from "./ImportPage.tsx";
 import { droppedFile, filesOf, viewOf } from "./live.ts";
 import { forProvider, type ImportActions, type ImportView } from "./view.ts";
 
@@ -76,14 +75,16 @@ function useVisit(setPhase: (phase: Phase) => void): { readonly current: boolean
   return open;
 }
 
-/** CV import on the main process's files, run and save (ARCHITECTURE §7, step 1). */
-export function ImportScreen({
-  route,
-  state,
-}: {
-  readonly route: string;
-  readonly state: SettingsState;
-}) {
+interface ImportScreenProps extends Pick<ImportPageProps, "route" | "state" | "around"> {
+  /** Where the person goes once the entries are saved. Left out, to My profile. */
+  readonly onSaved?: () => void;
+}
+
+/** The import on the main process's files: what its page shows and what its buttons do. */
+function useImport({ route, state, onSaved }: ImportScreenProps): {
+  readonly view: ImportPageProps["view"];
+  readonly actions: ImportActions;
+} {
   const address = useContext(PageAddressContext);
   const [rows, setRows] = useState<readonly CvFileRow[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "files" });
@@ -121,7 +122,9 @@ export function ImportScreen({
     const result = await window.applycalm.saveCvImport(input);
     if (result.kind !== "saved") throw new Error(`The import's Save was ${result.kind}`);
     // A Save that ends after the person left the page takes them nowhere.
-    if (open.current && address.current() === `#${route}`) address.go("#profile");
+    if (!open.current || address.current() !== `#${route}`) return;
+    if (onSaved === undefined) address.go("#profile");
+    else onSaved();
   };
 
   const actions: ImportActions = {
@@ -143,5 +146,12 @@ export function ImportScreen({
     save: (input) => attempt(() => saved(input)),
   };
 
-  return <ImportPage route={route} view={viewFor(rows, phase)} actions={actions} state={state} />;
+  return { view: viewFor(rows, phase), actions };
+}
+
+/** CV import on the main process's files, run and save (ARCHITECTURE §7, step 1). */
+export function ImportScreen(props: ImportScreenProps) {
+  const { view, actions } = useImport(props);
+  const { route, state, around } = props;
+  return <ImportPage route={route} view={view} actions={actions} state={state} around={around} />;
 }

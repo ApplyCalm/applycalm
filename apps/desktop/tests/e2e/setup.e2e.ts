@@ -1,0 +1,192 @@
+// The first run of a new data folder, from its first page to the first job link, in English and
+// Arabic. The AI programs, the install script and the AI's answers are stand-ins (setup-steps.ts).
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts setup
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import type { Page } from "playwright-core";
+import { LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { dropFiles } from "./cv-drop.ts";
+import { attachmentShot, LUMEN } from "./fit-steps.ts";
+import { send, shownId } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import {
+  aiCard,
+  button,
+  claudeOnOffer,
+  hasTool,
+  newPerson,
+  onStep,
+  openCard,
+  startNewPerson,
+  toAiStep,
+} from "./setup-steps.ts";
+
+const neverInFront = watchFront();
+const shots = join(import.meta.dirname, "../../dist/e2e/setup");
+rmSync(shots, { recursive: true, force: true });
+mkdirSync(shots, { recursive: true });
+
+const settingsOf = (folder: string): unknown =>
+  JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
+
+interface Walk {
+  readonly page: Page;
+  readonly say: Say;
+  readonly shot: (name: string) => Promise<void>;
+}
+
+/** Installs Claude Code in its card, signs in to it and takes it. */
+async function getClaude({ page, say, shot }: Walk, vendor: string): Promise<void> {
+  const name = "Claude Code";
+  assert.equal(await page.locator("[data-part=ai-card]").count(), 3);
+  await shot("ai-none");
+  const card = await openCard(page, "claude", say("setup.ai.claude"));
+  await shown(card.getByText(say("setup.ai.claudePlans"), { exact: true }));
+  await shot("ai-install");
+  await card.getByRole("button", { name: say("settings.providers.install"), exact: true }).click();
+  const signedOut = say("settings.providers.tool.signedOut", { name });
+  await shown(card.getByText(signedOut), { timeout: STEP_MS });
+  await card.getByRole("button", { name: say("settings.providers.signIn"), exact: true }).click();
+  const site = "\u2068claude.com\u2069";
+  await shown(card.getByText(say("settings.providers.tool.waiting", { site })), {
+    timeout: STEP_MS,
+  });
+  await shot("ai-waiting");
+  writeFileSync(join(vendor, "let-in"), "");
+  const use = button(page, say("setup.ai.use", { name }));
+  await shown(use, { timeout: STEP_MS });
+  await shot("ai-ready");
+  await use.click();
+}
+
+/** Drops two CVs, reads what the AI found in them and saves it. */
+async function addCvs({ page, say, shot }: Walk, language: "en" | "ar"): Promise<void> {
+  await onStep(page, "setup/cvs", say("setup.cvs.title"));
+  await shot("cvs");
+  await dropFiles(page, ["maps.pdf", "support.pdf"]);
+  await shown(page.getByText(say("import.read"), { exact: true }).first(), { timeout: STEP_MS });
+  await shot("cvs-files");
+  await button(page, say("import.find")).click();
+  const found = page.getByRole("heading", { name: new RegExp(LUMEN[language].org, "u") });
+  await shown(found.first(), { timeout: STEP_MS });
+  await shot("cvs-found");
+  await button(page, say("import.save")).click();
+}
+
+for (const language of ["en", "ar"] as const)
+  void test(
+    `a new person goes from the first page to a job link in ${language}`,
+    LIMIT,
+    async () => {
+      const folder = newPerson(`setup-${language}`, language);
+      const vendor = claudeOnOffer(folder);
+      const app = await startNewPerson(folder, language);
+      const { page } = app;
+      const say = messagesOf(language);
+      const shot = (name: string) => attachmentShot(page, join(shots, `${language}-${name}.png`));
+      const walk = { page, say, shot };
+      try {
+        await page.evaluate(
+          (dark) => window.applycalm.changeSettings({ appearance: dark ? "dark" : "light" }),
+          language === "ar",
+        );
+        await onStep(page, "setup", say("setup.welcome.title"));
+        await shown(page.getByText(say("training.note"), { exact: true }));
+        await shot("welcome");
+        await toAiStep(page, say);
+        await getClaude(walk, vendor);
+        await addCvs(walk, language);
+        await onStep(page, "setup/preferences", say("setup.preferences.title"));
+        const place = page.getByRole("textbox", { name: say("profile.place") });
+        await shown(place);
+        await shot("preferences");
+        await place.fill("Lisbon");
+        await button(page, say("setup.preferences.finish")).click();
+        await shown(page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
+        await shot("workspace");
+        const profile = await page.evaluate(() => window.applycalm.getProfile());
+        assert.equal(profile.contact?.place, "Lisbon");
+        assert.equal(profile.jobs[0]?.company, LUMEN[language].org);
+        await send(page, say, "https://sample.example/jobs/7");
+        await shown(page.getByText("I opened the posting."), { timeout: STEP_MS });
+        assert.notEqual(shownId(page), "");
+        await shot("job");
+        assert.equal(Object.hasOwn(Object(settingsOf(folder)), "setup"), false);
+      } finally {
+        await app.close();
+      }
+      const again = await startApp(folder);
+      try {
+        await shown(again.page.locator('[data-screen^="workspace"]'), { timeout: STEP_MS });
+      } finally {
+        await again.close();
+      }
+    },
+  );
+
+for (const language of ["en", "ar"] as const)
+  void test(`the program a person signed in to is chosen in ${language}`, LIMIT, async () => {
+    const folder = newPerson(`setup-have-${language}`, language);
+    hasTool(folder, "claude", true);
+    hasTool(folder, "grok", false);
+    const appearance = language === "en" ? "dark" : "light";
+    const app = await startApp(folder, { language, appearance, setup: "ai" });
+    const { page } = app;
+    const say = messagesOf(language);
+    try {
+      await setPageSize(page, { width: 1280, height: 800 });
+      await onStep(page, "setup/ai", say("setup.ai.title"));
+      const use = button(page, say("setup.ai.use", { name: "Claude Code" }));
+      await shown(use, { timeout: STEP_MS });
+      await shown(aiCard(page, "claude").and(page.locator("[data-open]")));
+      await attachmentShot(page, join(shots, `${language}-have.png`));
+      const free = await openCard(page, "antigravity", say("setup.ai.free"));
+      await shown(free.getByText(say("setup.ai.geminiAccount"), { exact: true }));
+      await attachmentShot(page, join(shots, `${language}-free.png`));
+      assert.equal(await use.count(), 0);
+      await openCard(page, "claude", "Claude Code");
+      await use.click();
+      await onStep(page, "setup/cvs", say("setup.cvs.title"));
+      const settings = await page.evaluate(() => window.applycalm.changeSettings({}));
+      assert.match(settings.cliModel ?? "", /^claude\//u);
+      assert.equal(settings.setup, "cvs");
+    } finally {
+      await app.close();
+    }
+  });
+
+void test("each step can be skipped, left and opened again from Settings", LIMIT, async () => {
+  const say = messagesOf("en");
+  const folder = newPerson("setup-skip", "en");
+  const app = await startApp(folder, { language: "en", appearance: "light", setup: "welcome" });
+  const { page } = app;
+  try {
+    await toAiStep(page, say);
+    await button(page, say("setup.skip")).click();
+    await onStep(page, "setup/cvs", say("setup.cvs.title"));
+    const title = page.getByRole("heading", { name: say("setup.cvs.title") });
+    assert.equal(await title.evaluate((heading) => heading === document.activeElement), true);
+    await button(page, say("setup.skip")).click();
+    await onStep(page, "setup/preferences", say("setup.preferences.title"));
+    await button(page, say("setup.leave")).click();
+    await shown(page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
+    await page.goto("applycalm://app/index.html#settings/general");
+    await shown(page.locator("[data-part=setup]"));
+    await attachmentShot(page, join(shots, "en-settings.png"));
+    await page.getByRole("link", { name: say("setup.open"), exact: true }).click();
+    await onStep(page, "setup", say("setup.welcome.title"));
+    // The person has finished once, so the app does not open on these pages again.
+    await button(page, say("setup.welcome.next")).click();
+    await onStep(page, "setup/ai", say("setup.ai.title"));
+    const settings = await page.evaluate(() => window.applycalm.changeSettings({}));
+    assert.equal(settings.setup, undefined);
+    await button(page, say("setup.close")).click();
+    await shown(page.locator('[data-screen="workspace"]'), { timeout: STEP_MS });
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the app never came to the front while the tests ran", neverInFront);

@@ -21,7 +21,8 @@ import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
-import type { OpenCodeChoice } from "../shared/settings.ts";
+import { cliOf, type OpenCodeChoice } from "../shared/settings.ts";
+import { cliRuns } from "./cli-runs.ts";
 import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts";
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
@@ -362,8 +363,9 @@ export function importHarness(
     }
     if (picked?.cliModel) {
       const cli = cliHarness((id) => callbacks.cli?.(id), picked.cliModel);
-      if (!cli) throw new Error("The saved model names no provider ApplyCalm runs.");
-      return turns ? nextFake(turns) : cli;
+      const provider = cliOf(picked.cliModel);
+      if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
+      return cliRuns.counting(provider, turns ? nextFake(turns) : cli);
     }
     if (picked?.openCode)
       return turns

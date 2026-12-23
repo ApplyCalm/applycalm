@@ -62,9 +62,9 @@ for (const language of ["en", "ar"] as const) {
       await shown(popup.getByText(say("settings.providers.cli.notReady", { name: "Kiro" })));
       await attachmentShot(page, join(shots, language + "-all.png"));
       await popup.getByRole("button", { name: "Kiro", exact: true }).click();
-      await shown(popup.getByText(say("settings.providers.cli.signIn", { name: "Kiro" })));
-      await shown(popup.getByText("kiro-cli login", { exact: true }));
-      await shown(popup.getByRole("button", { name: say("pack.copy"), exact: true }));
+      await shown(popup.getByText(say("settings.providers.tool.signedOut", { name: "Kiro" })));
+      const signIn = { name: say("settings.providers.signIn"), exact: true };
+      await shown(popup.getByRole("button", signIn));
       // Nothing in this tab can be picked, so the foot still speaks of the agent in use.
       const words = { name: "Claude Code", vendor: "Anthropic" };
       await shown(popup.getByText(say("settings.providers.cli.sharing", words)));

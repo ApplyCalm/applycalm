@@ -74,6 +74,12 @@ function trimmedOptional(
   return clean === "" ? undefined : clean;
 }
 
+function offMenuAfter({ offMenu = [] }: Settings, { menu }: SettingsChange) {
+  if (menu === undefined) return offMenu;
+  const others = offMenu.filter((id) => id !== menu.provider);
+  return menu.shown ? others : [...others, menu.provider];
+}
+
 function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
@@ -87,13 +93,17 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const digits = change.digits ?? current.digits;
   const browserLook = change.browserLook ?? current.browserLook;
   const { codexAccounts, codexAccount } = current;
+  const offMenu = offMenuAfter(current, change);
+  const setup = change.setup ?? current.setup;
   return {
     language: change.language ?? current.language,
     appearance: change.appearance ?? current.appearance,
     ...(digits === undefined ? {} : { digits }),
+    ...(setup === undefined || setup === "done" ? {} : { setup }),
     ...(browserLook === undefined ? {} : { browserLook }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
+    ...(offMenu.length > 0 ? { offMenu } : {}),
     ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
     ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
     ...(piModel === undefined ? {} : { piModel }),

@@ -60,6 +60,11 @@ export function cliCatalog(now: () => number = Date.now) {
 
   return {
     read,
+    /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
+    recheck: async (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
+      await Promise.allSettled([pending.get(provider)]);
+      return read(services, signal, { provider, fresh: true });
+    },
     found: (services: CliServices) =>
       cliProviders.filter((provider) => cliSetup(provider, services) !== undefined),
     /** Whether the last answer of its provider lists `model`. */

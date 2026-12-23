@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { CliCatalog } from "../../../shared/settings.ts";
 import { CliStatusLine } from "../../workspace/ModelsStatus.tsx";
+import { CliAccount } from "./CliAccount.tsx";
 import { useCliModels } from "./cli-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
+import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { cliWords } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
@@ -14,33 +16,36 @@ export interface CliProps {
   readonly onCli?: ((model: string) => void) | undefined;
 }
 
-interface CliRowsProps extends CliProps {
+interface CliRowsProps extends CliProps, PickerAccess {
   readonly provider: CliProvider;
   readonly installed: boolean;
 }
 
 /** The models of a provider with its own command line tool, and the one ApplyCalm uses by default. */
-export function CliRows({ provider, installed, cliModel, onCli }: CliRowsProps) {
+export function CliRows({ provider, installed, cliModel, onCli, pickerState }: CliRowsProps) {
   const { t } = useTranslation();
   const { viewOf, retry } = useCliModels([provider], installed);
   const view = viewOf(provider);
-  const title = t("settings.providers.modelRow");
   if (!installed) return null;
-  if (view === "loading")
-    return <SettingsRow title={title} description={t("settings.providers.checking")} />;
-  if (view.models.length === 0)
-    return (
-      <SettingsRow
-        title={title}
-        description={<CliStatusLine provider={provider} state={view.state} empty />}
-        control={
-          <Button size="small" onClick={() => retry(provider)}>
-            {t("settings.providers.openCode.retry")}
-          </Button>
-        }
-      />
-    );
-  return <LoadedCli provider={provider} models={view.models} cliModel={cliModel} onCli={onCli} />;
+  return (
+    <>
+      <CliAccount provider={provider} view={view} />
+      {view === "loading" || view.state === "signedOut" ? null : view.models.length === 0 ? (
+        <SettingsRow
+          title={t("settings.providers.modelRow")}
+          description={<CliStatusLine provider={provider} state={view.state} empty />}
+          control={
+            <Button size="small" onClick={() => retry(provider)}>
+              {t("settings.providers.openCode.retry")}
+            </Button>
+          }
+        />
+      ) : (
+        <LoadedCli provider={provider} models={view.models} cliModel={cliModel} onCli={onCli} />
+      )}
+      <PickerRow pickerState={pickerState} provider={provider} available />
+    </>
+  );
 }
 
 function LoadedCli({

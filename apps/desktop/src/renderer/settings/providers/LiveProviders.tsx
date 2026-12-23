@@ -6,9 +6,9 @@ import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { followUp } from "./after-answer.ts";
-import type { CodexView } from "./provider-status.ts";
+import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
-import { checkedAtOf, type ProvidersRead, ProvidersSection } from "./ProvidersSection.tsx";
+import { checkedAtOf, ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
 import { currentNotices, useInstallations } from "./use-installations.ts";
 import { useSignOut } from "./use-sign-out.ts";
@@ -354,7 +354,13 @@ const agentChoices = ({ settings, choose }: SettingsState) => ({
   onOpenCode: (openCode: OpenCodeChoice) => choose({ openCode }),
 });
 
-function CheckedProviders({ state, selected, selectedAccount, visible }: LiveProvidersProps) {
+/** The providers' checks, installs and sign-ins, for Settings and for the set-up's choice of an AI. */
+export function useLiveProviders({
+  state,
+  selected,
+  selectedAccount,
+  visible,
+}: LiveProvidersProps): ProvidersSectionProps {
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks();
@@ -368,48 +374,50 @@ function CheckedProviders({ state, selected, selectedAccount, visible }: LivePro
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
   const notice = notices["codex"];
   const checking = notice === "signInChecking" || notice === "signInCancelling";
-  return (
-    <ProvidersSection
-      read={checks.read}
-      installations={installations}
-      now={useCheckedNow(checks.read)}
-      selected={selected}
-      selectedAccount={selectedAccount}
-      codex={checking ? "loading" : checks.codex}
-      accounts={{ list, inUse: settings.codexAccount ?? null, ...accountViews.known }}
-      pickerState={state}
-      {...agentChoices(state)}
-      savedPath={settings.codexPath ?? ""}
-      savedModel={settings.codexModel ?? ""}
-      savedEffort={settings.codexEffort ?? ""}
-      savedSpeed={settings.codexServiceTier ?? ""}
-      signingIn={signIns.signingIn}
-      signingOut={signingOut}
-      signInPage={signIns.signInPage}
-      installing={installs.installing}
-      notices={visibleNotices(notices, installs.installing)}
-      actions={{
-        onRefresh: () => {
-          checks.checkProviders();
-          checks.checkCodex();
-          accountViews.checkAll();
-        },
-        onInstall: installs.onInstall,
-        onCancelInstall: installs.onCancelInstall,
-        onGuide: installs.onGuide,
-        ...signIns.actions,
-        onSignOut,
-        onPickModel: (model) => state.choose({ codexModel: model }),
-        onPickEffort: (codexEffort) => state.choose({ codexEffort }),
-        onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
-        onSavePath: (codexPath) => state.choose({ codexPath }),
-        onBrowse: () => void browse(state),
-        onReset: () => state.choose(CODEX_DEFAULTS),
-        ...accountActions,
-      }}
-    />
-  );
+  return {
+    read: checks.read,
+    installations,
+    now: useCheckedNow(checks.read),
+    selected,
+    selectedAccount,
+    codex: checking ? "loading" : checks.codex,
+    accounts: { list, inUse: settings.codexAccount ?? null, ...accountViews.known },
+    pickerState: state,
+    ...agentChoices(state),
+    savedPath: settings.codexPath ?? "",
+    savedModel: settings.codexModel ?? "",
+    savedEffort: settings.codexEffort ?? "",
+    savedSpeed: settings.codexServiceTier ?? "",
+    signingIn: signIns.signingIn,
+    signingOut,
+    signInPage: signIns.signInPage,
+    installing: installs.installing,
+    notices: visibleNotices(notices, installs.installing),
+    actions: {
+      onRefresh: () => {
+        checks.checkProviders();
+        checks.checkCodex();
+        accountViews.checkAll();
+      },
+      onInstall: installs.onInstall,
+      onCancelInstall: installs.onCancelInstall,
+      onGuide: installs.onGuide,
+      ...signIns.actions,
+      onSignOut,
+      onPickModel: (model) => state.choose({ codexModel: model }),
+      onPickEffort: (codexEffort) => state.choose({ codexEffort }),
+      onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
+      onSavePath: (codexPath) => state.choose({ codexPath }),
+      onBrowse: () => void browse(state),
+      onReset: () => state.choose(CODEX_DEFAULTS),
+      ...accountActions,
+    },
+  };
 }
+
+const CheckedProviders = (props: LiveProvidersProps) => (
+  <ProvidersSection {...useLiveProviders(props)} />
+);
 
 /**
  * A saved Codex path or model starts the checks again, since both change what Codex answers.

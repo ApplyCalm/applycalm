@@ -3,8 +3,8 @@ import { Button } from "@applycalm/ui";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
+import { ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
-import { SignInCommand } from "./SignInCommand.tsx";
 
 interface StatusProps {
   readonly browser: ModelBrowser;
@@ -13,7 +13,7 @@ interface StatusProps {
   readonly searchRef: RefObject<HTMLInputElement | null>;
 }
 
-/** Why a provider's own tab has no models to pick, with the sign-in its tool takes. */
+/** Why a provider's own tab has no models to pick, with the sign-in of its tool. */
 export function CliStatusLine({
   provider,
   state,
@@ -23,13 +23,7 @@ export function CliStatusLine({
 }) {
   const { t } = useTranslation();
   const words = cliWords(t, provider);
-  if (state === "signedOut")
-    return (
-      <div className="flex flex-col gap-1">
-        <p>{t("settings.providers.cli.signIn", words)}</p>
-        <SignInCommand command={words.command} />
-      </div>
-    );
+  if (state === "signedOut") return <ToolSignIn provider={provider} />;
   if (state === "failed") return <p>{t("settings.providers.cli.failed", words)}</p>;
   if (state === "missing") return <p>{t("settings.providers.cli.missing", words)}</p>;
   return empty ? <p>{t("settings.providers.cli.empty", words)}</p> : null;

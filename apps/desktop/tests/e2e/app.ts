@@ -357,6 +357,8 @@ export interface Cues {
   readonly MISTRAL_API_KEY?: "synthetic";
   readonly APPLYCALM_FAIL?: "start" | "moves";
   readonly CODEX_HOME?: string;
+  /** How long a provider's sign-in may take, in milliseconds. */
+  readonly APPLYCALM_SIGN_IN_MS?: string;
 }
 
 function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
@@ -489,6 +491,12 @@ export async function startDevApp(
   if (!existsSync(main))
     throw new Error("No dev build. Run bun apps/desktop/scripts/build.ts --test");
   reviewPagesAt(new URL("/", devUrl).href);
+  // A dev build keeps its data in a folder of its own, which would open on the set-up when new.
+  const saved = join(`${userData} Dev`, "settings.json");
+  if (!existsSync(saved)) {
+    mkdirSync(dirname(saved), { recursive: true });
+    writeFileSync(saved, `${JSON.stringify({ language: "en", appearance: "light" })}\n`);
+  }
   const child = spawn(process.execPath, [main, ...FRESH_PROFILE_ARGS], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...backgroundEnv(userData, cues), APPLYCALM_DEV_URL: devUrl },

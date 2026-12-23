@@ -1,6 +1,6 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { FileSearch } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ImportReview } from "../../shared/import-review.ts";
 import { cliOf } from "../../shared/settings.ts";
@@ -18,7 +18,7 @@ import { NothingFound, ProviderQuestion, RunRefused, StepFailed } from "./RunNot
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { BEFORE_RUN, FIELD, type ImportActions, type ImportView, startingFields } from "./view.ts";
 
-interface ImportPageProps {
+export interface ImportPageProps {
   readonly route: string;
   readonly view: ImportView;
   /** What the buttons do, or undefined on a preview page, whose buttons do nothing. */
@@ -26,6 +26,14 @@ interface ImportPageProps {
   /** The entry open for editing as the page starts, for the preview's picture of one. */
   readonly opened?: string | undefined;
   readonly state: SettingsState;
+  /** Another page the import is a part of, as the set-up's. Left out, it has the CVs' own page. */
+  readonly around?: ((parts: ImportParts) => ReactNode) | undefined;
+}
+
+export interface ImportParts {
+  /** The step's main action, or null when the step has it in its body or has none. */
+  readonly action: ReactNode;
+  readonly body: ReactNode;
 }
 
 interface Edits {
@@ -124,6 +132,8 @@ function unnamedEntry(review: ImportReview, problems: Readonly<Record<string, "r
   return entries.find((entry) => problems[FIELD.entryName(entry.id)] !== undefined)?.id;
 }
 
+const canAct = (view: ImportView): boolean => view.step === "review" || canFind(view);
+
 function MainAction({ view, actions, editing, fields }: StepProps) {
   const { t } = useTranslation();
   if (view.step === "review") {
@@ -140,7 +150,6 @@ function MainAction({ view, actions, editing, fields }: StepProps) {
       </Button>
     );
   }
-  if (!canFind(view)) return null;
   return (
     <Button kind="main" icon={FileSearch} onClick={actions?.find}>
       {t("import.find")}
@@ -148,34 +157,45 @@ function MainAction({ view, actions, editing, fields }: StepProps) {
   );
 }
 
-/** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
-export function ImportPage(props: ImportPageProps) {
-  const { route, actions, opened, state, view } = props;
+function CvsPage({
+  route,
+  state,
+  action,
+  body,
+}: ImportParts & Pick<ImportPageProps, "route" | "state">) {
   const { t } = useTranslation();
   const { base } = useFrameData();
-  const fields = useReviewFields(view.step === "review" ? view.review : undefined);
-  const [open, setOpen] = useState(opened);
-  const editing = { open, toggle: setOpen };
   return (
     <AppFrame screen={route} current="cv" state={state}>
       <div className="flex min-w-0 flex-1 flex-col">
         <PageHeader title={t("import.title")} parent={{ name: t("frame.cv"), href: `${base}cv` }}>
-          <MainAction view={view} actions={actions} editing={editing} fields={fields} />
+          {action}
         </PageHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">
-            <StepBody
-              cli={cliOf(state.settings.cliModel)}
-              piModel={state.settings.piModel}
-              openCodeModel={state.settings.openCode?.model}
-              view={view}
-              actions={actions}
-              editing={editing}
-              fields={fields}
-            />
-          </div>
+          <div className="mx-auto flex max-w-2xl flex-col px-6 py-6">{body}</div>
         </div>
       </div>
     </AppFrame>
   );
+}
+
+/** Adding CVs from files: the person's PDF or DOCX files become CVs and profile entries. */
+export function ImportPage(props: ImportPageProps) {
+  const { route, actions, opened, state, view, around } = props;
+  const fields = useReviewFields(view.step === "review" ? view.review : undefined);
+  const [open, setOpen] = useState(opened);
+  const step = {
+    cli: cliOf(state.settings.cliModel),
+    piModel: state.settings.piModel,
+    openCodeModel: state.settings.openCode?.model,
+    view,
+    actions,
+    editing: { open, toggle: setOpen },
+    fields,
+  };
+  const parts = {
+    action: canAct(view) ? <MainAction {...step} /> : null,
+    body: <StepBody {...step} />,
+  };
+  return around === undefined ? <CvsPage route={route} state={state} {...parts} /> : around(parts);
 }

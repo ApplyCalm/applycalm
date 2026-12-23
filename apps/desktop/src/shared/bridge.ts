@@ -60,6 +60,10 @@ import type {
 import type {
   ProviderId,
   ProviderInstallResult,
+  ProviderSignIn,
+  ProviderSignInPage,
+  ProviderSignInResult,
+  ProviderSignOutResult,
   ProvidersOverview,
   ReturnScan,
 } from "./providers.ts";
@@ -93,6 +97,12 @@ export const CHANNELS = {
   cancelProviderInstall: "settings:provider-install-cancel",
   openProviderGuide: "settings:provider-guide",
   openDataControls: "settings:data-controls",
+  signInProvider: "settings:provider-sign-in",
+  cancelProviderSignIn: "settings:provider-sign-in-cancel",
+  providerSignInPage: "settings:provider-sign-in-page",
+  openProviderSignIn: "settings:provider-sign-in-open",
+  copyProviderSignInLink: "settings:provider-sign-in-copy",
+  signOutProvider: "settings:provider-sign-out",
   signOutCodex: "settings:codex-sign-out",
   signInCodex: "settings:codex-sign-in",
   signInCodexKey: "settings:codex-sign-in-key",
@@ -362,6 +372,16 @@ export interface ApplyCalmBridge {
   readonly openProviderGuide: (id: ProviderId) => Promise<void>;
   /** Opens ChatGPT's data controls, where training on what Codex sends is turned off. */
   readonly openDataControls: () => Promise<void>;
+  /** Runs the vendor's own sign-in for a provider, and answers once the tool has the account. */
+  readonly signInProvider: (request: ProviderSignIn) => Promise<ProviderSignInResult>;
+  /** Ends the provider's running sign-in, which then answers cancelled. Nothing when none runs. */
+  readonly cancelProviderSignIn: (provider: CliProvider) => Promise<void>;
+  /** Hears where a running sign-in stands: the site it opened and the code to type there. */
+  readonly onProviderSignInPage: (listener: (page: ProviderSignInPage) => void) => () => void;
+  readonly openProviderSignIn: (provider: CliProvider) => Promise<CodexSignInLinkResult>;
+  readonly copyProviderSignInLink: (provider: CliProvider) => Promise<CodexSignInLinkResult>;
+  /** Runs the vendor's own sign-out, which waits for no work: a working tool answers busy. */
+  readonly signOutProvider: (provider: CliProvider) => Promise<ProviderSignOutResult>;
   /** Starts Codex's own sign-in in `account`'s home, in the person's browser, and waits for it. */
   readonly signInCodex: (
     account: CodexAccountRef,

@@ -1,0 +1,178 @@
+// What the person does to get one AI program ready, inside its card: install it, then sign in.
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import { Button } from "@applycalm/ui";
+import type { CliCatalog } from "../../shared/settings.ts";
+import { CliAccount } from "../settings/providers/CliAccount.tsx";
+import type { CliView } from "../settings/providers/cli-models.ts";
+import { ChoicePicker } from "../settings/providers/CodexControls.tsx";
+import {
+  type CodexDetailProps,
+  StatusRow,
+  useCodexWords,
+} from "../settings/providers/CodexDetail.tsx";
+import { foundWords, InstallButtons, NoticeLine } from "../settings/providers/ProviderDetail.tsx";
+import { overviewOf } from "../settings/providers/provider-status.ts";
+import { cliWords } from "../settings/providers/provider-words.ts";
+import {
+  codexPageProps,
+  type ProvidersSectionProps,
+} from "../settings/providers/ProvidersSection.tsx";
+import { CliStatusLine } from "../workspace/ModelsStatus.tsx";
+import { SettingsRow } from "../settings/providers/SettingsRow.tsx";
+import { type AiTool, codexState } from "./ai-tools.ts";
+
+function notesOf(t: TFunction, tool: AiTool): readonly string[] {
+  if (tool === "codex") return [t("setup.ai.codexPlans")];
+  if (tool === "antigravity")
+    return [
+      t("setup.ai.geminiAccount"),
+      t("setup.ai.geminiData"),
+      t("setup.ai.geminiLinks"),
+      t("setup.ai.openCodeWaits"),
+    ];
+  const words = cliWords(t, tool);
+  const sharing = t("settings.providers.cli.sharing", words);
+  if (tool === "claude") return [t("setup.ai.claudePlans"), sharing];
+  return [sharing, t("settings.providers.cli.link", words)];
+}
+
+/** What the person should know before they install the program or sign in to it. */
+export function ToolNotes({ tool }: { readonly tool: AiTool }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3 text-small text-ink-muted">
+      {notesOf(t, tool).map((note) => (
+        <p key={note}>{note}</p>
+      ))}
+    </div>
+  );
+}
+
+function CodexAccountRow({ page }: { readonly page: CodexDetailProps }) {
+  const { t } = useTranslation();
+  const words = useCodexWords(page);
+  if (codexState(page.codex) !== "ready" || page.busy !== "none") return <StatusRow props={page} />;
+  return (
+    <SettingsRow
+      title={t("settings.providers.tool.account")}
+      part="codex-account"
+      description={words}
+    />
+  );
+}
+
+/** Codex's install and sign-in, as Settings has them. */
+export function CodexSetup({ live }: { readonly live: ProvidersSectionProps }) {
+  const { t } = useTranslation();
+  // Accounts are added in Settings, so no page here opens that dialog.
+  return <CodexAccountRow page={codexPageProps(live, undefined, t, () => undefined)} />;
+}
+
+function InstallRow({ live, tool }: CliSetupProps) {
+  const { t } = useTranslation();
+  const read = live.installations?.(tool)?.read ?? live.read;
+  const provider = overviewOf(read, tool);
+  const installing = live.installing.has(tool);
+  const notice = live.notices[tool];
+  const missing = read !== "checking" && provider.state !== "found";
+  const words =
+    read === "checking"
+      ? t("settings.providers.checking")
+      : read === "failed"
+        ? t("settings.providers.checkFailed")
+        : foundWords(t, provider);
+  return (
+    <SettingsRow
+      title={t("settings.providers.statusRow")}
+      part="status"
+      description={
+        <div className="flex flex-col gap-1">
+          {installing ? null : <p>{words}</p>}
+          {notice === undefined ? null : (
+            <NoticeLine notice={notice} name={cliWords(t, tool).name} />
+          )}
+        </div>
+      }
+      control={
+        installing || missing ? (
+          <InstallButtons
+            installable={installing || (provider.state === "missing" && provider.installable)}
+            installing={installing}
+            onInstall={() => live.actions.onInstall(tool)}
+            onCancel={() => live.actions.onCancelInstall(tool)}
+            onGuide={() => live.actions.onGuide(tool)}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+interface CliSetupProps {
+  readonly live: ProvidersSectionProps;
+  readonly tool: CliProvider;
+}
+
+interface CliModelProps {
+  readonly view: CliView;
+  readonly retry: () => void;
+  readonly model: string | undefined;
+  readonly onModel: (model: string) => void;
+}
+
+/** The install, the sign-in and then the model of a provider with its own tool. */
+export function CliSetup(props: CliSetupProps & CliModelProps) {
+  const { live, tool, view } = props;
+  const read = live.installations?.(tool)?.read ?? live.read;
+  if (live.installing.has(tool) || overviewOf(read, tool).state !== "found")
+    return <InstallRow live={live} tool={tool} />;
+  return (
+    <>
+      <CliAccount provider={tool} view={view} signOut={false} />
+      {view === "loading" || view.state === "signedOut" ? null : (
+        <ModelRow {...props} view={view} />
+      )}
+    </>
+  );
+}
+
+function ModelRow({
+  tool,
+  view,
+  model,
+  onModel,
+  retry,
+}: CliSetupProps & Omit<CliModelProps, "view"> & { readonly view: CliCatalog }) {
+  const { t } = useTranslation();
+  const title = t("settings.providers.modelRow");
+  if (view.models.length === 0)
+    return (
+      <SettingsRow
+        title={title}
+        description={<CliStatusLine provider={tool} state={view.state} empty />}
+        control={
+          <Button size="small" onClick={retry}>
+            {t("settings.providers.openCode.retry")}
+          </Button>
+        }
+      />
+    );
+  return (
+    <SettingsRow
+      title={title}
+      description={t("setup.ai.modelHelp")}
+      control={
+        <ChoicePicker
+          label={title}
+          part="setup-model"
+          disabled={false}
+          selected={model ?? null}
+          onPick={onModel}
+          choices={view.models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
+        />
+      }
+    />
+  );
+}

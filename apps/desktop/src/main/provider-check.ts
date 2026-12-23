@@ -1,5 +1,5 @@
 // Checks each provider's tool, and installs a missing one through its vendor's own script.
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harnes
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
 import { scriptEnv, toolPaths } from "./provider-install-env.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import { endGroup } from "./program-group.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
 import {
   findTool,
@@ -15,7 +16,7 @@ import {
   readToolVersion,
   type SearchRoots,
 } from "./provider-find.ts";
-import { endTree, powershell } from "./windows-tools.ts";
+import { powershell } from "./windows-tools.ts";
 
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
 
@@ -88,33 +89,6 @@ export async function checkProvider(
   };
 }
 
-/** Ends a script and every program it started, which share its process group on a Mac and Linux. */
-function stopScript(child: ChildProcess, { platform, env }: Script): void {
-  if (child.pid === undefined) {
-    child.kill();
-    return;
-  }
-  if (platform === "win32") {
-    const { command, args } = endTree(env, child.pid);
-    // taskkill fails for a script that has just ended, and for one it may not end.
-    execFile(command, args, { env }, (error) => error !== null && child.kill());
-    return;
-  }
-  try {
-    process.kill(-child.pid, "SIGKILL");
-  } catch (error) {
-    const code = error instanceof Error && "code" in error ? error.code : undefined;
-    // The group is gone once every program in it has ended.
-    if (code === "ESRCH") return;
-    // A Mac answers EPERM for a group whose script has ended but is not yet reaped.
-    if (code === "EPERM") {
-      child.kill("SIGKILL");
-      return;
-    }
-    throw error;
-  }
-}
-
 interface Script {
   readonly command: string;
   readonly args: readonly string[];
@@ -136,7 +110,7 @@ function runScript(script: Script, signal: AbortSignal): Promise<boolean> {
       stdio: "ignore",
       detached: script.platform !== "win32",
     });
-    const stop = () => stopScript(child, script);
+    const stop = () => endGroup(child, script);
     limit.addEventListener("abort", stop, { once: true });
     const end = (ok: boolean) => {
       limit.removeEventListener("abort", stop);
