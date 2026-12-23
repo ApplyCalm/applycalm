@@ -44,6 +44,8 @@ export interface JobStops {
   readonly stopJob: (application: string, turnId?: number) => Promise<void>;
   /** The person's Stop on one helper, by its id. It fails when the helper could not be stopped. */
   readonly stopHelper: (application: string, helper: number) => Promise<void>;
+  /** A late press must leave a later fill alone, even on the same job. */
+  readonly takeControl: (application: string, turnId: number) => Promise<void>;
 }
 
 export const FillTurnSchema = Schema.Struct({

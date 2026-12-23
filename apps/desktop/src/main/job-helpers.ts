@@ -190,35 +190,36 @@ async function helperTurn(
   }
 }
 
-/** Runs the helper in a folder and with tools of its own, which go with it. */
-async function helperOutcome(helper: BackgroundHelper): Promise<HelperOutcome | undefined> {
-  const { options, byPerson, closing } = helper;
-  const stopped = AbortSignal.any([byPerson, closing]);
-  if (stopped.aborted) return undefined;
-  let cwd: string | undefined;
-  let tools: ToolServer | undefined;
-  try {
-    cwd = await mkdtemp(join(options.runs, "helper-"));
-    tools = await startHelperSessionTools(options.folder);
-    return await helperTurn(helper, stopped, { cwd, tools });
-  } catch {
-    // `keepEnd` saves a helper without an outcome as failed, or as stopped.
-    return undefined;
-  } finally {
-    await tools?.stop().catch(() => undefined);
-    if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
-/** Runs the helper to its end. */
-async function runHelperSession(helper: BackgroundHelper): Promise<void> {
-  const outcome = await helperOutcome(helper);
+/** Keeps how the helper ended, as `keepEnd` does. It never fails. */
+async function settle(helper: BackgroundHelper, outcome?: HelperOutcome): Promise<void> {
   try {
     await keepEnd(helper, outcome);
   } catch {
     // The run stays kept as working, until a Stop (`stopOne`) or the end of its turn saves an end.
+  }
+}
+
+/**
+ * Runs the helper to its end, in a folder and with tools of its own, which go with it. Its end is
+ * kept before they go, so a turn that ends meanwhile takes no answer from it.
+ */
+async function runHelperSession(helper: BackgroundHelper): Promise<void> {
+  const { options, byPerson, closing } = helper;
+  const stopped = AbortSignal.any([byPerson, closing]);
+  let cwd: string | undefined;
+  let tools: ToolServer | undefined;
+  try {
+    if (stopped.aborted) return await settle(helper);
+    cwd = await mkdtemp(join(options.runs, "helper-"));
+    tools = await startHelperSessionTools(options.folder);
+    await settle(helper, await helperTurn(helper, stopped, { cwd, tools }));
+  } catch {
+    // A helper without an outcome is kept as failed, or as stopped.
+    await settle(helper);
   } finally {
-    helper.options.onChanged?.();
+    await tools?.stop().catch(() => undefined);
+    if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
+    options.onChanged?.();
   }
 }
 
