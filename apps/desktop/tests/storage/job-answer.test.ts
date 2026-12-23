@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { shownAnswerFiles } from "@applycalm/core/answer-files";
 import { applicationFolder } from "@applycalm/core/applications";
-import { askQuestion, givenAnswers } from "@applycalm/core/questions";
+import { askQuestion, givenAnswers, QuestionAnswered } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
@@ -17,6 +17,7 @@ import { testFolder } from "./folder.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = "Why do you want to work at Orchard Lane?";
+const START = "When can you start?";
 const ANSWER = "I run a community garden. The picture and the notes show it.";
 const PICTURE = {
   name: "garden.png",
@@ -33,6 +34,7 @@ async function asked(folder: string, workspace: Workspace) {
   const application = await approvedFill(workspace, folder, [ORCHARD]);
   const fill = await workspace(startRun(application, "codex"));
   await workspace(askQuestion(fill, { question: WHY }));
+  await workspace(askQuestion(fill, { question: START }));
   await workspace(endRun(fill, "ended"));
   const changed: number[] = [];
   const services = { workspace, files: { folder }, changed: (id: number) => changed.push(id) };
@@ -59,8 +61,9 @@ void test("the fill turn after an answer is sent its picture and the text of its
   const cv = documentFile("cv.pdf");
   assert.deepEqual(await keep({ ...reply, pictures: [PICTURE, cv] }), { kept: true });
   assert.deepEqual(changed, [application]);
-  const given = [{ question: WHY, answer: ANSWER, files: ["garden.png", "cv.pdf"] }];
-  assert.deepEqual(await answersFile(folder, workspace, application), given);
+  assert.deepEqual(await answersFile(folder, workspace, application), [
+    { question: WHY, answer: ANSWER },
+  ]);
   assert.deepEqual(await workspace(shownAnswerFiles(application)), [
     {
       question: 1,
@@ -81,10 +84,45 @@ void test("the fill turn after an answer is sent its picture and the text of its
   const words = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
   assert.deepEqual(words.pictures, [{ ...PICTURE, kind: "png" }]);
   const data = JSON.parse(words.task.slice(words.task.lastIndexOf("\n") + 1));
-  assert.deepEqual(data.answers, given);
+  assert.deepEqual(data.answers, [
+    { question: WHY, answer: ANSWER, files: ["garden.png", "cv.pdf"] },
+  ]);
   assert.deepEqual(data.pictures, ["garden.png"]);
   assert.equal(data.documents[0].name, "cv.pdf");
   assert.match(data.documents[0].text, /Rana Example/);
+});
+
+void test("an answer without files is kept while another's document is still read", async () => {
+  const folder = testFolder("applycalm-job-answer-");
+  const workspace = openWorkspace(folder);
+  const { application, keep, reply } = await asked(folder, workspace);
+  const order: string[] = [];
+  const document = keep({ ...reply, pictures: [documentFile("cv.pdf")] });
+  const words = keep({ ...reply, number: 2, text: "In May" });
+  await Promise.all([
+    document.then(() => order.push("document")),
+    words.then(() => order.push("words")),
+  ]);
+  assert.deepEqual(order, ["words", "document"]);
+  // The answer kept last wrote both to answers.json.
+  assert.deepEqual(await answersFile(folder, workspace, application), [
+    { question: WHY, answer: ANSWER },
+    { question: START, answer: "In May" },
+  ]);
+});
+
+void test("a question answered while a document is read keeps that answer and none of the files", async () => {
+  const folder = testFolder("applycalm-job-answer-");
+  const workspace = openWorkspace(folder);
+  const { application, keep, reply } = await asked(folder, workspace);
+  const document = keep({ ...reply, pictures: [documentFile("cv.pdf")] });
+  const refused = assert.rejects(document, QuestionAnswered);
+  assert.deepEqual(await keep({ ...reply, text: "In a word: gardens." }), { kept: true });
+  await refused;
+  assert.deepEqual(await workspace(givenAnswers(application)), [
+    { question: WHY, answer: "In a word: gardens." },
+  ]);
+  assert.deepEqual(await workspace(shownAnswerFiles(application)), []);
 });
 
 void test("a file that cannot be read keeps no part of the answer, and says why", async () => {

@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
 - 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
 - 2026-12-23 Tick what is built and tested on `main` in the roadmap, say under each open item what is missing, and name the jobs the branch rules require.
+- 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
 - 2026-12-23 Keep every paste and file a person adds while a message or an answer is on its way, and let the Edit menu paste long text as it is.
 - 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add text size, contrast, motion, time format, the send key and two confirmations to Settings, General.
 - 2026-12-23 Type-check the tests of the shared components.
 - 2026-12-23 Open a job search's menu clear of its heading, make its agent one full-width field, and show at once on an open record that its search was removed.
-- 2026-12-23 Let a job search pick the agent its new applications start with.
