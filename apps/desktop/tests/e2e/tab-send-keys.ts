@@ -6,6 +6,7 @@ import { once } from "node:events";
 import type { SendEnd } from "@applycalm/browser-engine/send-watch";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { WebContents } from "electron";
+import { takesFind } from "../../src/main/page-find.ts";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
 
 const ends: ((end: SendEnd) => void)[] = [];
@@ -21,6 +22,14 @@ async function presses(page: WebContents, key: string, then: string, held = fals
   const again = once(page, "before-input-event");
   page.sendInputEvent({ type: "keyDown", keyCode: key, modifiers: ["isautorepeat"] });
   await again;
+}
+
+/** The person presses the find shortcut in the page, which the app takes from it. */
+async function finds(page: WebContents): Promise<void> {
+  const mod = process.platform === "darwin" ? "meta" : "control";
+  const heard = once(page, "before-input-event");
+  page.sendInputEvent({ type: "keyDown", keyCode: "f", modifiers: [mod] });
+  await heard;
 }
 
 /** Opens the form `form` names on a page of its own, runs `send`, and gives how the form ended. */
@@ -46,6 +55,12 @@ const SENDS = 'document.querySelector("form:not([hidden])").requestSubmit()';
 async function sendsIn(tab: Tab) {
   const { page } = tab;
   return {
+    // The app takes the find shortcut, which changes nothing on the page.
+    finds: await endOf(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+      await finds(page);
+    }),
     enter: await endOf(tab, "loads=/sent/redirect", async () => {
       await inPage(page, FOCUS_EMAIL);
       await presses(page, "Enter", SENDS);
@@ -73,4 +88,7 @@ async function sendsIn(tab: Tab) {
 }
 
 export const sendKeysOfTab = (run: Run): Promise<void> =>
-  pressesOf(run, sendsIn, { begins: () => (end) => ends.shift()?.(end) });
+  pressesOf(run, sendsIn, {
+    sends: { begins: () => (end) => ends.shift()?.(end) },
+    takesKey: takesFind(() => undefined),
+  });

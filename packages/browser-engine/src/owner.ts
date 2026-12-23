@@ -9,6 +9,7 @@ import {
   type Heard,
   personTakes,
   pressesIn,
+  type Seen,
 } from "./presses.ts";
 
 /** What an act or a move of the agent's throws once the tab is the person's. */
@@ -64,8 +65,8 @@ export function agentDrives(page: WebContents, onTaken: () => void): TabOwner {
   const taken = new AbortController();
   const watch = {};
   agentDrivesPresses(page, watch);
-  const input = (event: Heard, seen: { readonly type: string }) => {
-    if (agentPresses(page) || !pressesIn(event, seen.type)) return;
+  const input = (event: Heard, seen: Seen) => {
+    if (agentPresses(page) || !pressesIn(event, seen)) return;
     // A tab theirs since a form was held may still have an act, a load or a read of the agent's.
     if (persons) {
       taken.abort();

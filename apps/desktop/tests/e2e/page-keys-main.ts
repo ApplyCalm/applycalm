@@ -1,0 +1,20 @@
+// The app's own main process, with a person's keys for the pages of its browser. A key sent over the
+// DevTools port skips Electron's before-input-event, so a page of app-shortcuts.e2e.ts asks for its
+// next press by a line on its console, and it comes as one from the keyboard does.
+import { join } from "node:path";
+import { app } from "electron";
+
+const ASK = /^press (\S+) ?(\S*)$/;
+
+app.on("web-contents-created", (_event, page) => {
+  page.on("console-message", ({ message }) => {
+    const [, keyCode, held] = ASK.exec(message) ?? [];
+    if (keyCode === undefined) return;
+    const modifiers: ("meta" | "control")[] =
+      held === "mod" ? [process.platform === "darwin" ? "meta" : "control"] : [];
+    page.sendInputEvent({ type: "keyDown", keyCode, modifiers });
+    page.sendInputEvent({ type: "keyUp", keyCode, modifiers });
+  });
+});
+
+await import(join(import.meta.dirname, "../../dist/app/main.js"));

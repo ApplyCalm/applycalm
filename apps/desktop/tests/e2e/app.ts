@@ -23,6 +23,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
+import { resolverRules, type StartOptions } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -430,27 +431,24 @@ export function assertNoShaderData(userData: string): void {
 /** Starts one more copy of the app on `userData`, and gives its exit code once it quits. */
 export const runSecondCopy = (userData: string): Promise<number | null> => exitCodeOf(userData);
 
-const resolverRules = (site: string): string =>
-  `--host-resolver-rules=MAP ${site} 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`;
-
 /**
  * Starts the app on `userData`, and waits until its page has rendered its first screen. With
- * `settings`, the app starts from them, whatever this Mac's own language and appearance. The
- * site named `siteHere` is this computer, and no other site is found then.
+ * `settings`, the app starts from them, whatever this Mac's own language and appearance.
  */
 export async function startApp(
   userData: string,
   settings?: Settings,
-  options: Cues & { readonly preserveTabScheme?: boolean; readonly siteHere?: string } = {},
+  options: Cues & StartOptions = {},
   shaderCache: "default" | "off" = "off",
 ): Promise<RunningApp> {
-  const { preserveTabScheme = false, siteHere, ...cues } = options;
+  const { preserveTabScheme = false, siteHere, main, ...cues } = options;
   if (settings !== undefined) {
     writeFileSync(join(userData, "settings.json"), `${JSON.stringify(settings)}\n`);
   }
   const args = shaderCache === "default" ? [DEBUG_PORT] : FRESH_PROFILE_ARGS;
   const sites = siteHere === undefined ? [] : [resolverRules(siteHere)];
-  const child = spawn(appExecutable(), [...args, ...sites], {
+  const from = main === undefined ? [] : [main];
+  const child = spawn(main ? process.execPath : appExecutable(), [...from, ...args, ...sites], {
     stdio: ["ignore", "ignore", "pipe"],
     env: backgroundEnv(userData, cues),
   });

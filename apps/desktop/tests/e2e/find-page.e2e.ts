@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -18,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { browserBar, read, toFill, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { fieldOf } from "./find-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings } from "./job-steps.ts";
@@ -176,5 +177,65 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+/** Waits until the page has drawn its first words, since Chromium drops every key before that. */
+const drawn = (tab: Page) =>
+  tab.evaluate(async () => {
+    await new Promise<void>((done) => {
+      new PerformanceObserver((list) => {
+        if (list.getEntriesByName("first-contentful-paint").length > 0) done();
+      }).observe({ type: "paint", buffered: true });
+    });
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+
+/** Asks the app's own main process for a person's press in the page (page-keys-main.ts). */
+const press = (tab: Page, keys: string) =>
+  tab.evaluate((asked) => {
+    console.log(`press ${asked}`);
+  }, keys);
+
+/** The page's own script sends a form, as on a timer, to a frame of its own so the page stays. */
+const sendsForm = (tab: Page) =>
+  tab.evaluate(async () => {
+    const [frame, form] = [document.createElement("iframe"), document.createElement("form")];
+    frame.name = "answer";
+    form.method = "post";
+    form.action = "/applications";
+    form.target = frame.name;
+    document.body.append(frame, form);
+    form.submit();
+    // An answer comes after a form that left, and a form ApplyCalm refuses stops this load too.
+    await Promise.allSettled([fetch(location.href)]);
+  });
+const sent = () => forms.requests.filter((request) => request.submit).length;
+
+// Without this, a page could send its form for the five seconds after a shortcut it never saw.
+void test("a page's form stays after the find shortcut pressed in the page", LIMIT, async () => {
+  const say = messagesOf("en");
+  const main = join(import.meta.dirname, "page-keys-main.ts");
+  const settings = { language: "en", appearance: "light" } as const;
+  const app = await startApp(freshFolder("find-page-form"), settings, { main });
+  const { page } = app;
+  try {
+    await openWords(app, say);
+    const tab = tabPage(app, WORDS);
+    await drawn(tab);
+    const before = sent();
+    // A person's Cmd or Ctrl goes down before the F does.
+    await press(tab, `${process.platform === "darwin" ? "meta" : "control"} mod`);
+    await press(tab, "F mod");
+    await shown(pageField(page, say));
+    await sendsForm(tab);
+    assert.equal(sent() - before, 0);
+    await press(tab, "A");
+    await sendsForm(tab);
+    const deadline = Date.now() + STEP_MS;
+    while (sent() === before && Date.now() < deadline) await setImmediate();
+    assert.equal(sent() - before, 1);
+  } finally {
+    await app.close();
+  }
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

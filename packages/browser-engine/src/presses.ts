@@ -29,14 +29,26 @@ let running = 0;
 /** A pressed button or key is the person's. Moving the pointer, or the wheel to read, is not. */
 export const presses = (type: string): boolean => type === "mouseDown" || type === "keyDown";
 
-/** An input of a page, which keys.ts keeps from the page when its key was pressed elsewhere. */
+/**
+ * An input of a page. keys.ts keeps a key pressed elsewhere from it, and the app keeps the find
+ * shortcut from it, before anything here hears the input.
+ */
 export interface Heard {
   readonly defaultPrevented: boolean;
 }
 
-/** Whether an input `event` of the `type` is a press that reaches the page. */
-export const pressesIn = (event: Heard, type: string): boolean =>
-  !event.defaultPrevented && presses(type);
+/** What an input is: its type, and for a key which one. */
+export interface Seen {
+  readonly type: string;
+  readonly key?: string;
+}
+
+/**
+ * Whether an input `event` is a press that reaches the page. Cmd or Ctrl alone is none: the find
+ * shortcut starts with it, and what it does with another key, that key's press or a click tells.
+ */
+export const pressesIn = (event: Heard, { type, key }: Seen): boolean =>
+  !event.defaultPrevented && presses(type) && key !== "Meta" && key !== "Control";
 
 /** Whether an act of the agent's runs now, on any tab. */
 export const agentActing = (): boolean => running > 0;
@@ -125,9 +137,8 @@ export function personTakes(page: WebContents, by: object, press?: object): void
  * press that takes the tab from the agent, which the watch of who drives it may hear first.
  */
 export function watchPresses(page: WebContents, now: () => number): void {
-  const input = (event: Heard, seen: { readonly type: string }) => {
-    if (!pressesIn(event, seen.type) || agentActing() || driven.has(page) || taking.has(seen))
-      return;
+  const input = (event: Heard, seen: Seen) => {
+    if (!pressesIn(event, seen) || agentActing() || driven.has(page) || taking.has(seen)) return;
     pressed.set(page, { at: now(), acts: started });
     personActs(page);
   };

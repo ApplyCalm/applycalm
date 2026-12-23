@@ -3,7 +3,7 @@
 // The presses a form may leave on are the guard's, and presses.ts counts them apart from these.
 import type { WebContents } from "electron";
 import { agentWorksOn } from "./page-owners.ts";
-import { agentActsOn, agentPresses, type Heard, pressesIn } from "./presses.ts";
+import { agentActsOn, agentPresses, type Heard, pressesIn, type Seen } from "./presses.ts";
 
 /** Whose hands a page was in. */
 interface Hands {
@@ -34,8 +34,8 @@ export function byPerson(page: WebContents): void {
 
 /** Hears the person's presses in `page` from now on, also those that count for no form. */
 export function followHands(page: WebContents): void {
-  const input = (event: Heard, { type }: { readonly type: string }) => {
-    if (pressesIn(event, type) && !agentPresses(page)) byPerson(page);
+  const input = (event: Heard, seen: Seen) => {
+    if (pressesIn(event, seen) && !agentPresses(page)) byPerson(page);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
