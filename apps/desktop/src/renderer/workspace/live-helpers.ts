@@ -4,9 +4,9 @@ import type { Helper } from "../../shared/helpers.ts";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import type { FeedItem, HelperRow } from "../preview/model.ts";
 
-/** How long `helper` worked by `now`, or null where nothing tells: the app closed on it, or no clock. */
+/** How long `helper` worked by `now`, or null where nothing tells: its end is not known, or no clock. */
 function secondsOf({ state, startedAt, endedAt }: Helper, now: Date | null): number | null {
-  if (state === "appClosed") return null;
+  if (state === "appClosed" || state === "unknown") return null;
   const ended = endedAt === null ? now : new Date(endedAt);
   if (ended === null) return null;
   return Math.max(0, Math.round((ended.getTime() - new Date(startedAt).getTime()) / 1000));
@@ -21,6 +21,7 @@ export function helperRow(helper: Helper, now: Date | null): HelperRow {
     state: helper.state,
     seconds: secondsOf(helper, now),
     ...(task === "" ? {} : { task }),
+    ...(helper.why === null ? {} : { why: helper.why }),
     ...(result === "" ? {} : { result }),
   };
 }

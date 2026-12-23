@@ -12,6 +12,7 @@ const helper = (second: number, change: Partial<Helper> = {}): Helper => ({
   endedAt: at(second + 5),
   task: "Check the gaps.",
   state: "finished",
+  why: null,
   result: "One gap: no Rust.",
   ...change,
 });
@@ -68,4 +69,24 @@ void test("a helper the app closed on gives no length, as its end is the app's n
     state: "appClosed",
     seconds: null,
   });
+});
+
+void test("a helper of an earlier build whose end is not known gives no length", () => {
+  const [, , item] = feedOf([run([])], {
+    helpers: [helper(10, { state: "unknown", task: null, result: null })],
+  });
+  assert.deepEqual(item, {
+    kind: "helper",
+    at: new Date(at(10)),
+    id: 30,
+    state: "unknown",
+    seconds: null,
+  });
+});
+
+void test("a failed helper keeps why it failed", () => {
+  const [, , item] = feedOf([run([])], {
+    helpers: [helper(10, { state: "failed", why: "outOfTime", result: null })],
+  });
+  assert.equal(item?.kind === "helper" ? item.why : undefined, "outOfTime");
 });

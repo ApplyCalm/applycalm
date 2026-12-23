@@ -7,6 +7,7 @@ import { join } from "node:path";
 import {
   buildHandoverBrief,
   endHelperRun,
+  failHelperRun,
   type HandoverBrief,
   HelperLimitReached,
   HelperNotFound,
@@ -61,6 +62,8 @@ export interface HelperRunnerOptions {
   readonly ended: AbortSignal;
   /** Tells that a helper ended. The answer to its `ac_delegate` tells that it started. */
   readonly onChanged?: () => void;
+  /** Whether the app quits now, which a helper its turn takes with it keeps as why it ended. */
+  readonly quitting?: () => boolean;
   /** Override helper turn deadline in milliseconds (defaults to 180s). */
   readonly deadlineMs?: number;
 }
@@ -73,6 +76,19 @@ export interface ManagedHelperRunner extends HelperRunner {
    * fails when the app could not save it, though the helper ended.
    */
   readonly stopOne: (taskId: number) => Promise<void>;
+}
+
+interface HelpersOf {
+  readonly application: number;
+  readonly made: { helpers?: ManagedHelperRunner };
+  readonly runs: { readonly helpers: Map<number, ManagedHelperRunner> };
+}
+
+/** `runner`, once its turn can end it and the person's Stop can reach it. */
+export function heldHelpers(runner: ManagedHelperRunner, { application, made, runs }: HelpersOf) {
+  made.helpers = runner;
+  runs.helpers.set(application, runner);
+  return runner;
 }
 
 function helperTaskText(brief: HandoverBrief, task: string): string {
@@ -127,11 +143,12 @@ async function keepEnd(helper: BackgroundHelper, outcome?: HelperOutcome): Promi
   // An answer that was ready as the person pressed Stop is kept. A turn that ended takes none.
   if (completed && !closing.aborted) {
     const answer = outcome.said.join("\n\n").trim();
-    await workspace(endHelperRun(childId, "ended", answer === "" ? undefined : answer));
+    await workspace(endHelperRun(childId, answer));
   } else if (closing.aborted || byPerson.aborted) {
-    await workspace(stopHelperRun(childId, byPerson.aborted ? "byPerson" : "stopped"));
+    const withTurn = options.quitting?.() === true ? "appClosed" : "stopped";
+    await workspace(stopHelperRun(childId, byPerson.aborted ? "byPerson" : withTurn));
   } else {
-    await workspace(endHelperRun(childId, "failed"));
+    await workspace(failHelperRun(childId, outcome?.timedOut === true ? "outOfTime" : "noAnswer"));
   }
 }
 
@@ -239,7 +256,7 @@ async function keepStart(
     await workspace(saveHandoverBrief(childId, brief));
     return { childId, brief };
   } catch (error) {
-    await workspace(endHelperRun(childId, "failed")).catch(() => undefined);
+    await workspace(failHelperRun(childId, "noAnswer")).catch(() => undefined);
     throw error;
   }
 }

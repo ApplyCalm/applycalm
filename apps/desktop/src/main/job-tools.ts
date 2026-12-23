@@ -14,7 +14,7 @@ import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
-import { createHelperRunner, type ManagedHelperRunner } from "./job-helpers.ts";
+import { createHelperRunner, heldHelpers, type ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -52,7 +52,7 @@ export interface Runs {
   readonly latestRun: Map<number, { run: number; over: AbortSignal }>;
   /** A retry must wait until the previous tailoring proposal reaches the workspace. */
   readonly tailoring: Set<number>;
-  /** The helpers of each application's latest turn that could ask any. One over stops nothing. */
+  /** The helpers of each application's turn at work that can ask any, for the person's Stop. */
   readonly helpers: Map<number, ManagedHelperRunner>;
   /** The question about its provider each application's last turn ended with. */
   readonly asked: Map<number, ProviderQuestion>;
@@ -378,10 +378,9 @@ async function toolsOf(
       parentRun: run,
       ended: scope.ended,
       onChanged: () => options.changed(application),
+      quitting: () => runs.quitting.now,
     });
-    made.helpers = runner;
-    runs.helpers.set(application, runner);
-    return runner;
+    return heldHelpers(runner, { application, made, runs });
   };
   const drive = () => {
     const driven = (made.owner ??= watchFill(runs, application));

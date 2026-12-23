@@ -6,6 +6,7 @@ import { stopChildRuns } from "@applycalm/core/helpers";
 import { giveBackMessages } from "@applycalm/core/messages";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { endRun } from "@applycalm/core/runs";
+import type { ManagedHelperRunner } from "./job-helpers.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
 import {
   cancelWaiting,
@@ -137,9 +138,20 @@ export async function stopByPerson(runs: Runs, application: number) {
   ]);
 }
 
+/** Ends the `helpers` of a turn of `application`, which can then ask no more, and lets them go. */
+export async function endHelpers(
+  runs: Pick<Runs, "helpers">,
+  application: number,
+  helpers: ManagedHelperRunner | undefined,
+): Promise<void> {
+  await helpers?.stop();
+  // A newer turn's helpers may stand in their place by now.
+  if (runs.helpers.get(application) === helpers) runs.helpers.delete(application);
+}
+
 // The pending fill refreshes the page when it releases the tab.
 export function lastSteps(
-  options: JobRunOptions,
+  { options, quitting }: Pick<Runs, "options" | "quitting">,
   scope: AnyScope,
   run: number,
   made: Pick<Made, "cwd" | "heard">,
@@ -152,7 +164,10 @@ export function lastSteps(
         ? undefined
         : options.workspace(giveBackMessages(run)).catch(options.cleanupFailed),
     // The parent may already have a confirmed CV choice. Keep its follow-up due.
-    () => options.workspace(stopChildRuns(run)).catch(options.cleanupFailed),
+    () =>
+      options
+        .workspace(stopChildRuns(run, quitting.now ? "appClosed" : "stopped"))
+        .catch(options.cleanupFailed),
     () =>
       made.cwd === undefined
         ? undefined

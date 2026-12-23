@@ -6,9 +6,16 @@ import type { HelperRow } from "../preview/model.ts";
 export const taskOf = (t: TFunction, { task }: HelperRow): string =>
   task ?? t("feed.helper.noTask");
 
+/** What the helper ended with: its answer, or why it has none where the app kept that. */
+export function answerOf(t: TFunction, { result, why }: HelperRow): string | undefined {
+  if (result !== undefined || why === undefined) return result;
+  return why === "outOfTime" ? t("feed.helper.outOfTime") : t("feed.helper.noAnswer");
+}
+
 /** How the helper stands and for how long, as a run's line says it of the agent. */
 export function standingOf(t: TFunction, { state, seconds }: HelperRow, locale: Locale): string {
   if (state === "appClosed") return t("feed.helper.stoppedWithApp");
+  if (state === "unknown") return t("feed.helper.unknown");
   if (seconds === null) return t("feed.helper.workingNow");
   const time = { duration: duration(seconds, locale) };
   if (state === "working") return t("feed.helper.working", time);

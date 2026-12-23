@@ -9,6 +9,7 @@ import { addCv } from "@applycalm/core/cvs";
 import {
   buildHandoverBrief,
   endHelperRun,
+  failHelperRun,
   HelperLimitReached,
   HelperNotFound,
   helperRunStatus,
@@ -20,7 +21,6 @@ import {
   startHelperRun,
   stopChildRuns,
   stopHelperRun,
-  workedOn,
 } from "@applycalm/core/helpers";
 import { keepMessage, toldMessages } from "@applycalm/core/messages";
 import { addEntry, type Entry } from "@applycalm/core/profile";
@@ -197,7 +197,7 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     assert.equal(working.status, "working");
     assert.equal(working.result, null);
 
-    await store(folder, endHelperRun(child.id, "ended", "Summary looks concise and factual."));
+    await store(folder, endHelperRun(child.id, "Summary looks concise and factual."));
     const done = await store(folder, helperRunStatus(parentA, child.id));
     assert.equal(done.status, "ended");
     assert.equal(done.result, "Summary looks concise and factual.");
@@ -213,7 +213,7 @@ void test("helper runs stay scoped to parent run, refuse nesting and over-limit,
     assert.equal(limitErr instanceof HelperLimitReached, true);
 
     // Stopping parentA stops all remaining working child helpers.
-    const stopped = await store(folder, stopChildRuns(parentA));
+    const stopped = await store(folder, stopChildRuns(parentA, "stopped"));
     assert.equal(stopped, MAX_HELPERS_PER_RUN - 1);
 
     // Ended parent run cannot start new helpers.
@@ -230,7 +230,7 @@ void test("a helper run holding an event of a kind this build doesn't know still
     const application = await store(folder, addApplication(APP));
     const parent = await store(folder, startRun(application, "codex"));
     const child = await store(folder, startHelperRun(parent, { harness: "codex" }));
-    await store(folder, endHelperRun(child.id, "ended", "Summary looks concise and factual."));
+    await store(folder, endHelperRun(child.id, "Summary looks concise and factual."));
     // An event a newer build saved, of a kind this build has no schema for.
     const later = JSON.stringify({
       kind: "laterKind",
@@ -266,26 +266,26 @@ void test("an application's helpers keep their task, how they ended, who stopped
     const withTurn = await start(parent, "Read the education.");
     const unnamed = await start(parent);
     await start(elsewhere, "Another application's.");
-    await store(folder, endHelperRun(done, "ended", "No gap."));
-    await store(folder, endHelperRun(failed, "failed"));
+    await store(folder, endHelperRun(done, "No gap."));
+    await store(folder, failHelperRun(failed, "outOfTime"));
     await store(folder, stopHelperRun(byPerson, "byPerson"));
     // A second stop, as the turn's end makes, leaves the person's as it was.
     await store(folder, stopHelperRun(byPerson, "stopped"));
     const before = await store(folder, helpersOf(application));
     assert.deepEqual(
-      before.map(({ id, run, task, state, result }) => ({ id, run, task, state, result })),
+      before.map(({ id, run, task, state, why, result }) => [id, run, task, state, why, result]),
       [
-        { id: done, run: parent, task: TASK, state: "finished", result: "No gap." },
-        { id: failed, run: parent, task: "Compare the roles.", state: "failed", result: null },
-        { id: byPerson, run: parent, task: "Read the skills.", state: "byPerson", result: null },
-        { id: withTurn, run: parent, task: "Read the education.", state: "working", result: null },
-        { id: unnamed, run: parent, task: null, state: "working", result: null },
+        [done, parent, TASK, "finished", null, "No gap."],
+        [failed, parent, "Compare the roles.", "failed", "outOfTime", null],
+        [byPerson, parent, "Read the skills.", "byPerson", null, null],
+        [withTurn, parent, "Read the education.", "working", null, null],
+        [unnamed, parent, null, "working", null, null],
       ],
     );
     assert.equal(before[3]?.endedAt, null);
     assert.notEqual(before[0]?.endedAt, null);
 
-    await store(folder, stopChildRuns(parent));
+    await store(folder, stopChildRuns(parent, "stopped"));
     const later = await store(folder, helpersOf(application));
     assert.deepEqual(
       later.map(({ state }) => state),
@@ -315,44 +315,56 @@ void test("the asking run hears that the person stopped its helper, and no other
     assert.equal(missing instanceof HelperNotFound, true);
   }));
 
-void test("who worked on an application names each agent once with its helpers, and nobody where none helped", () =>
+/** Keeps helper `id` as a build from before the app kept a helper's task and end left it. */
+const keptBefore = (id: number, state: "ended" | "failed", events: readonly unknown[] = []) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const ended = { state, events_json: JSON.stringify(events), ended_at: "2026-12-20T09:00:00Z" };
+    yield* sql`UPDATE agent_runs SET ${sql.update(ended)} WHERE id = ${id}`;
+  });
+
+void test("a helper an earlier build kept with no answer and no end does not read as finished", () =>
   withFolder(async (folder) => {
     const application = await store(folder, addApplication(APP));
-    const runWith = async (model: string) => {
-      const run = await store(folder, startRun(application, "codex"));
-      const agent = { account: null, accountName: null, model, effort: "high", serviceTier: null };
-      await store(folder, addRunEvent(run, { kind: "agentUsed", ...agent }));
-      return run;
-    };
-    await runWith("gpt-6.2-sol");
-    assert.deepEqual(await store(folder, workedOn(application)), []);
-    await runWith("gpt-6.2-luna");
-    const third = await runWith("gpt-6.2-sol");
-    const helper = await store(folder, startHelperRun(third, { harness: "codex", task: TASK }));
-    const worked = await store(folder, workedOn(application));
+    const parent = await store(folder, startRun(application, "codex"));
+    const start = async () =>
+      (await store(folder, startHelperRun(parent, { harness: "codex" }))).id;
+    const at = "2026-12-20T09:00:00Z";
+    await store(folder, keptBefore(await start(), "ended"));
+    await store(
+      folder,
+      keptBefore(await start(), "ended", [{ kind: "agent", text: "No gap.", at }]),
+    );
+    await store(folder, keptBefore(await start(), "failed"));
+    // This build keeps the task, so a helper it finished with no answer is known to have finished.
+    const silent = await store(folder, startHelperRun(parent, { harness: "codex", task: TASK }));
+    await store(folder, endHelperRun(silent.id));
     assert.deepEqual(
-      worked.map(({ agent, helpers }) => [agent.model, helpers.map(({ id }) => id)]),
+      (await store(folder, helpersOf(application))).map(({ state, why }) => [state, why]),
       [
-        ["gpt-6.2-sol", [helper.id]],
-        ["gpt-6.2-luna", []],
+        ["unknown", null],
+        ["finished", null],
+        ["failed", null],
+        ["finished", null],
       ],
     );
   }));
 
-void test("an account renamed between two runs is one agent, under its latest name", () =>
+void test("a helper cut off as the app quits says so, unless the person stopped it before", () =>
   withFolder(async (folder) => {
     const application = await store(folder, addApplication(APP));
-    const runAs = async (accountName: string) => {
-      const run = await store(folder, startRun(application, "codex"));
-      const traits = { model: "gpt-6.2-sol", effort: null, serviceTier: null };
-      const account = { account: "made-up-account", accountName };
-      await store(folder, addRunEvent(run, { kind: "agentUsed", ...account, ...traits }));
-      return store(folder, startHelperRun(run, { harness: "codex", task: TASK }));
-    };
-    const [first, second] = [await runAs("Work"), await runAs("Garden work")];
-    const worked = await store(folder, workedOn(application));
+    const parent = await store(folder, startRun(application, "codex"));
+    const input = { harness: "codex", task: TASK };
+    const [first, second] = [
+      await store(folder, startHelperRun(parent, input)),
+      await store(folder, startHelperRun(parent, input)),
+    ];
+    await store(folder, startHelperRun(parent, input));
+    await store(folder, stopHelperRun(first.id, "byPerson"));
+    await store(folder, stopHelperRun(second.id, "appClosed"));
+    assert.equal(await store(folder, stopChildRuns(parent, "appClosed")), 1);
     assert.deepEqual(
-      worked.map(({ agent, helpers }) => [agent.accountName, helpers.map(({ id }) => id)]),
-      [["Garden work", [first.id, second.id]]],
+      (await store(folder, helpersOf(application))).map(({ state }) => state),
+      ["byPerson", "appClosed", "appClosed"],
     );
   }));

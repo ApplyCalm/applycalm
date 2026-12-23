@@ -6,7 +6,7 @@ import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { moveApplication } from "@applycalm/core/tracking";
-import { startHelperRun } from "@applycalm/core/helpers";
+import { helpersOf, startHelperRun } from "@applycalm/core/helpers";
 import { keepMessageStarts } from "@applycalm/core/messages";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect, Layer } from "effect";
@@ -15,7 +15,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { SqlClient, SqlError, Statement } from "effect/sql";
 import { errorLog } from "../../src/main/error-log.ts";
-import { stopTurn } from "../../src/main/job-cleanup.ts";
+import { quitRuns, stopTurn } from "../../src/main/job-cleanup.ts";
 import { jobTurnOf, type NextTurns, turnThenFit } from "../../src/main/job-next.ts";
 import { jobRuns, nextTurnsOf, type JobRunOptions } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -152,6 +152,46 @@ void test("a failed child update still lets a successful parent continue", () =>
     assert.equal(completed, true);
     assert.equal(reported.length, 1);
     assert.ok(SqlError.isSqlError(reported[0]));
+  }));
+
+void test("a quit leaves the helper of its turn cut off by the app, and the turn's end lets its helpers go", () =>
+  inWorkspace(async (workspace, folder) => {
+    const working = Promise.withResolvers<void>();
+    const turns = [
+      fakeHarness([]),
+      fakeHarness([], { waits: true, released: async () => working.resolve() }),
+    ];
+    const { options, application, link } = await setup(
+      workspace,
+      folder,
+      () => turns.shift() ?? assert.fail("A third turn started"),
+    );
+    const runs = sharedRuns(options, readerManager(options.tab, options.changed));
+    const starting = oneAtATime();
+    const { next } = nextTurnsOf(runs, starting);
+    const turn = () =>
+      next.runTurn({
+        application,
+        link,
+        turn: words(link),
+        tools: async ({ run, helpers }) => {
+          helpers();
+          await workspace(startHelperRun(run, { harness: "codex", task: "Check the gaps." }));
+          return serveTools(Layer.empty);
+        },
+      });
+    assert.equal(await turn(), true);
+    assert.equal(runs.helpers.size, 0);
+    const second = turn();
+    await working.promise;
+    assert.equal(runs.helpers.size, 1);
+    await quitRuns(runs, starting);
+    await second;
+    assert.equal(runs.helpers.size, 0);
+    assert.deepEqual(
+      (await workspace(helpersOf(application))).map(({ state }) => state),
+      ["turnEnded", "appClosed"],
+    );
   }));
 
 void test("Quit and a failed save log the shutdown failure once in either order", () =>

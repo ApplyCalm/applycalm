@@ -8,11 +8,22 @@ export const HelperSchema = Schema.Struct({
   /** The run that asked it. */
   run: Schema.Int,
   startedAt: Schema.String,
-  /** The app's next start, for a helper the app closed on. */
+  /** The app's next start, for a helper a crash cut off. */
   endedAt: Schema.NullOr(Schema.String),
   /** What it was asked to do, or null for a helper from before the app kept that. */
   task: Schema.NullOr(Schema.String),
-  state: Schema.Literals(["working", "finished", "failed", "byPerson", "turnEnded", "appClosed"]),
+  /** `unknown` is over, and nothing an earlier build kept says how. */
+  state: Schema.Literals([
+    "working",
+    "finished",
+    "failed",
+    "byPerson",
+    "turnEnded",
+    "appClosed",
+    "unknown",
+  ]),
+  /** Why a failed one failed, or null where that was not kept. */
+  why: Schema.NullOr(Schema.Literals(["outOfTime", "noAnswer"])),
   result: Schema.NullOr(Schema.String),
 });
 export type Helper = typeof HelperSchema.Type;

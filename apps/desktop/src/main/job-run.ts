@@ -33,6 +33,7 @@ import {
   closedOn,
   type FillSequence,
   idleFor,
+  endHelpers,
   lastSteps,
   leaveWork,
   releaseTurn,
@@ -330,9 +331,9 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     return cleanup(
       [
         () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
-        () => made.helpers?.stop(),
+        () => endHelpers(runs, scope.application, made.helpers),
         () => workspace(endRun(run, "failed", stoppedEnd(closedOn(runs, scope)).note)),
-        ...lastSteps(options, scope, run, made),
+        ...lastSteps(runs, scope, run, made),
       ],
       error,
     );
@@ -385,8 +386,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     () => {
       if ("keepTailoring" in scope) runs.tailoring.delete(scope.application);
     },
-    () => helpers?.stop(),
-    ...lastSteps(runs.options, scope, run, begun.made),
+    () => endHelpers(runs, scope.application, helpers),
+    ...lastSteps(runs, scope, run, begun.made),
   ]);
   // Stop can arrive during the save. Take control can still be checking for a handoff.
   return (

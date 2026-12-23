@@ -5,9 +5,22 @@ import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
 import type { HelperRow } from "../../../src/renderer/preview/model.ts";
-import { helperEnd, standingOf, taskOf } from "../../../src/renderer/workspace/helper-words.ts";
+import {
+  answerOf,
+  helperEnd,
+  standingOf,
+  taskOf,
+} from "../../../src/renderer/workspace/helper-words.ts";
 
-const STATES = ["working", "finished", "failed", "byPerson", "turnEnded", "appClosed"] as const;
+const STATES = [
+  "working",
+  "finished",
+  "failed",
+  "byPerson",
+  "turnEnded",
+  "appClosed",
+  "unknown",
+] as const;
 const i18n = createInstance();
 await i18n.init({
   lng: "en",
@@ -33,6 +46,18 @@ for (const language of ["en", "ar"] as const) {
     assert.equal(new Set(words).size, STATES.length);
     for (const said of words) assert.doesNotMatch(said, /feed\.helper|\{\{/);
   });
+
+  void test(`in ${language}, a failed helper says why in place of an answer, and an old one says nothing`, () => {
+    const failed = row("failed");
+    const words = [
+      answerOf(t, { ...failed, why: "outOfTime" }),
+      answerOf(t, { ...failed, why: "noAnswer" }),
+    ];
+    const { outOfTime, noAnswer } = { en, ar }[language].feed.helper;
+    assert.deepEqual(words, [outOfTime, noAnswer]);
+    assert.equal(answerOf(t, failed), undefined);
+    assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
+  });
 }
 
 void test("a screen reader hears nothing of a helper at work, then its end with its task made brief", () => {
@@ -40,7 +65,7 @@ void test("a screen reader hears nothing of a helper at work, then its end with 
   assert.equal(helperEnd(t, row("working"), brief), undefined);
   assert.equal(helperEnd(t, row("finished"), brief), "A helper finished: Check");
   assert.equal(helperEnd(t, row("failed"), brief), "A helper failed: Check");
-  for (const state of ["byPerson", "turnEnded", "appClosed"] as const)
+  for (const state of ["byPerson", "turnEnded", "appClosed", "unknown"] as const)
     assert.equal(helperEnd(t, row(state), brief), "A helper stopped: Check");
 });
 

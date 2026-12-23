@@ -48,6 +48,7 @@
     "./delete": "./src/delete.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",
+    "./workers": "./src/workers.ts",
     "./agent-choices": "./src/agent-choices.ts",
     "./search-agents": "./src/search-agents.ts"
   },
