@@ -34,6 +34,7 @@ async function runHost(
     | "holds"
     | "hold-gaps"
     | "steps"
+    | "send-keys"
     | "settles"
     | "labelled"
     | "labelled-cases"
@@ -118,6 +119,10 @@ export const gapsInHost = (folder: string, address: string) =>
 
 /** Runs tab-host.ts's presses of a form's step buttons, which no playbook knows, on `address`. */
 export const stepsInHost = (folder: string, address: string) => runHost(folder, address, "steps");
+
+/** Runs tab-host.ts's forms the person sends with a key, on `address`, and gives how each ended. */
+export const sendKeysInHost = (folder: string, address: string) =>
+  runHost(folder, address, "send-keys");
 
 /** Runs tab-host.ts's reads of a page that takes no press for a moment, on `address`. */
 export const settlesInHost = (folder: string, address: string) =>

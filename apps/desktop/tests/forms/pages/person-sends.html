@@ -49,10 +49,16 @@
         <button type="button">Back</button>
         <input type="submit" value="Submit application" />
       </form>
+      <form id="orders">
+        <label>Find an application <input name="find" autocomplete="off" /></label>
+        <button>Submit search</button>
+      </form>
       <button id="goes" hidden>Continue</button>
       <button id="note" hidden>Add a note</button>
+      <button id="older" hidden>Older applications</button>
       <iframe id="inside" title="Application form" width="600" height="400" hidden></iframe>
       <p id="said" role="status"></p>
+      <p id="told"></p>
     </main>
     <script>
       // The kind of form, where it goes, and where a tick in it saves itself.
@@ -76,6 +82,27 @@
         inside.hidden = false;
         inside.srcdoc = document.forms.review.outerHTML.replace("hidden", "");
       }
+      // A frame of the account stands beside the form. Once the form left, it asks the site for the
+      // person's older applications, as long after as the address says, and shows one.
+      if (kind === "beside") {
+        document.forms.loads.hidden = false;
+        document.forms.loads.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          await post("/sent/json");
+          document.forms.loads.remove();
+          said.textContent = "Please wait";
+          inside.contentWindow.postMessage("left", "*");
+        });
+        framed(`/person-sends#orders=${action}`);
+      }
+      if (kind === "orders")
+        addEventListener("message", () =>
+          setTimeout(async () => {
+            await post("/sent/json");
+            document.forms.orders.remove();
+            said.textContent = "Your application has been submitted.";
+          }, Number(action)),
+        );
       // The page around the form counts the press before the form in the frame leaves.
       addEventListener("message", async ({ data, source }) => {
         if (data !== "pressed") return;
@@ -111,8 +138,25 @@
       });
 
       const script = document.forms.script;
+      // The page shows an older application with no request and at the same address.
+      const older = document.getElementById("older");
+      older.hidden = action !== "/sent/slow";
+      older.addEventListener("click", () => {
+        script.remove();
+        said.textContent = "Your application has been submitted.";
+      });
       script.addEventListener("submit", async (event) => {
         event.preventDefault();
+        // The page gives thanks before the site refuses the form, then tells the site of the error.
+        if (action === "/sent/refused") {
+          script.remove();
+          said.textContent = "Thank you! Your application has been submitted.";
+          await post(action);
+          await post("/sent/json");
+          await fetch("/sent/slow");
+          document.getElementById("told").textContent = "Reported.";
+          return;
+        }
         // A second request of the same press refuses what the page already gave thanks for.
         if (action === "/sent/late-refusal") {
           void post("/sent/json");
@@ -124,6 +168,7 @@
         said.textContent = "Sending your application";
         await counted();
         const { ok } = await post(action).catch(() => ({ ok: false }));
+        if (!script.isConnected) return;
         if (ok) script.remove();
         said.textContent = ok
           ? "Thank you! Your application has been submitted."

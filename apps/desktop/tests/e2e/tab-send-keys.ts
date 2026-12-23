@@ -1,0 +1,76 @@
+// What tab-host.ts runs for send-keys.e2e.ts: forms of person-sends.html the person sends with the
+// keyboard, and how the watch of sent forms says that each ended. DevTools sends no key the app
+// hears as a person's, so Electron sends these. A window that never shows passes none on to its
+// page, so the page then does what the key would have it do.
+import { once } from "node:events";
+import type { SendEnd } from "@applycalm/browser-engine/send-watch";
+import { navigateTab } from "@applycalm/browser-engine/navigate";
+import type { WebContents } from "electron";
+import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
+
+const ends: ((end: SendEnd) => void)[] = [];
+const nextEnd = () => new Promise<SendEnd>((done) => ends.push(done));
+
+/** The person presses `key`, or keeps it down when `held`, after which the page runs `then`. */
+async function presses(page: WebContents, key: string, then: string, held = false): Promise<void> {
+  const heard = once(page, "before-input-event");
+  page.sendInputEvent({ type: "keyDown", keyCode: key });
+  await heard;
+  await inPage(page, `${then}; null`);
+  if (!held) return page.sendInputEvent({ type: "keyUp", keyCode: key });
+  const again = once(page, "before-input-event");
+  page.sendInputEvent({ type: "keyDown", keyCode: key, modifiers: ["isautorepeat"] });
+  await again;
+}
+
+/** Opens the form `form` names on a page of its own, runs `send`, and gives how the form ended. */
+async function endOf({ page, reader, run }: Tab, form: string, send: () => Promise<void>) {
+  const address = `${run.page}?form=${form.replaceAll(/\W/g, "")}#${form}`;
+  await navigateTab(page, reader, address, { kind: "job-link" });
+  page.focus();
+  const end = nextEnd();
+  await send();
+  return (await end).outcome;
+}
+
+const FOCUS_EMAIL = 'document.querySelector("form:not([hidden]) [name=email]").focus()';
+const FOCUS_BESIDE =
+  'document.querySelector("#inside").contentDocument.querySelector("[name=find]").focus()';
+
+/** Ends once the frame beside the form shows its box. */
+const BESIDE_LOADED =
+  'new Promise((done) => { const inside = document.querySelector("#inside"); const ready = () => inside.contentDocument.querySelector("[name=find]") !== null; if (ready()) done(true); else inside.addEventListener("load", () => done(true)); })';
+
+const SENDS = 'document.querySelector("form:not([hidden])").requestSubmit()';
+
+async function sendsIn(tab: Tab) {
+  const { page } = tab;
+  return {
+    enter: await endOf(tab, "loads=/sent/redirect", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+    }),
+    // A key that stays down, and Shift alone, are no other press.
+    stays: await endOf(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS, true);
+      await presses(page, "Shift", "null");
+    }),
+    // A box in the frame had the focus before.
+    beside: await endOf(tab, "beside=0", async () => {
+      await inPage(page, BESIDE_LOADED);
+      await inPage(page, FOCUS_BESIDE);
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+    }),
+    // The key shows an older application while the site has yet to answer.
+    older: await endOf(tab, "script=/sent/slow", async () => {
+      await inPage(page, FOCUS_EMAIL);
+      await presses(page, "Enter", SENDS);
+      await presses(page, "o", 'document.querySelector("#older").click()');
+    }),
+  };
+}
+
+export const sendKeysOfTab = (run: Run): Promise<void> =>
+  pressesOf(run, sendsIn, { begins: () => (end) => ends.shift()?.(end) });
