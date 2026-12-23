@@ -141,6 +141,7 @@ function CvRecord({ cv }: { readonly cv: OpenCv }) {
       <div className="flex max-w-2xl flex-col gap-6 px-6 py-6">
         <Section title={t("cvs.entries")}>
           <Entries entries={cv.entries} />
+          <p className="text-small text-pretty text-ink-muted">{t("cvs.entriesHint")}</p>
         </Section>
         <Section title={t("cvs.preview")}>
           <Sheet printable={cv.printable} name={cv.name} />
