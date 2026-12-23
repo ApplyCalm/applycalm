@@ -79,18 +79,22 @@ export const messagesOf = (application: number) =>
 /**
  * What the next turn of `application` reads: every message, the first first, and the new ones,
  * which no turn has answered yet: those still queued, and those only a stopped or failed turn
- * read, which gives no reply (PROGRESS, Questions 21 and 68). A run still at work is the reader's
- * own and has answered nothing.
+ * read, which gives no reply (PROGRESS, Questions 21 and 68), and one read after the last answering
+ * run handed the tab over, as it makes the fill due again (fit.ts). A run still at work is the
+ * reader's own and has answered nothing.
  */
 export const toldMessages = (application: number) =>
   Effect.gen(function* () {
     const sent = yield* messagesOf(application);
     const reads = yield* readsOf(application);
     const runs = yield* runsOf(application);
-    const answered = runs.findLast((run) => run.state !== "working" && !endedEarly(run))?.id ?? 0;
+    const last = runs.findLast((run) => run.state !== "working" && !endedEarly(run));
+    const answered = last?.id ?? 0;
+    const handed = last?.events.findLast((event) => event.kind === "handoff");
     const isNew = (_message: Message, index: number) => {
-      const run = reads[index]?.run ?? null;
-      return run === null || run > answered;
+      const { run, steeredAt } = reads[index] ?? { run: null, steeredAt: null };
+      if (run === null || run > answered) return true;
+      return run === answered && handed !== undefined && (steeredAt ?? "") > handed.at;
     };
     return {
       messages: sent.map(({ text }) => text),
