@@ -414,7 +414,7 @@ The numbers from 402 to 410 are left for other branches.
 427. Changing a job's skills on My profile leaves a removed skill in the kept skill order of a saved CV until that CV is saved again (`saveJobWork` in `profile-store.ts` never calls `dropGoneSkills`). The CV does not print it.
 428. Deleting an application in the moment its due turn starts can show an error, as the request still reads the deleted application (`withGoing` in `job-going.ts`, `removeJob` in `job-remove.ts`).
 
-The numbers from 424 to 459 are left for other branches.
+The numbers from 429 to 459 are left for other branches.
 
 460. Let the agent open a closed part of a form. A press on "Expand all sections", or on a heading with `aria-expanded="false"` such as "Profile Information", goes to the person with `button_needs_human`, on any site. On the made-up SuccessFactors form (`apps/desktop/tests/saved/shapes/successfactors.html`) all 19 questions stand in closed parts, so the person presses once before the agent can fill any. The fix is in the guard (`steps.ts`): a `type="button"` that says `aria-expanded="false"`, opens a part of its own page and names no sending.
 461. Say in the read that a button opens a list. The read shows `button "Country Canada Required"` and `button "Select One Required"` on the made-up Workday form, though each has `aria-haspopup="listbox"`, so the agent must guess that `select` works there. A `click` instead hands the tab to the person with `button_needs_human`. The fix is in `snapshot.ts`, and the guard could answer such a click with a refusal that names `select`.

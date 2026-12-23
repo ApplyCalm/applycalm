@@ -35,9 +35,10 @@ async function draft(page: Page, count: number) {
   await holds(page, say, count);
 }
 
-// Measure in the page so a slow test driver cannot count toward the double-click interval.
-function timeUntilPageReturns(): Promise<number> {
-  return new Promise((resolve) => {
+// Measure in the page so a slow test driver cannot count toward the double-click interval. The time
+// comes in an object, which the page answers with as soon as it listens for the click.
+function timeUntilPageReturns(): { readonly away: Promise<number> } {
+  const away = new Promise<number>((resolve) => {
     addEventListener(
       "pointerdown",
       (press) => {
@@ -51,6 +52,7 @@ function timeUntilPageReturns(): Promise<number> {
       { capture: true, once: true },
     );
   });
+  return { away };
 }
 
 for (const how of ["close", "backdrop"] as const) {
@@ -68,12 +70,12 @@ for (const how of ["close", "backdrop"] as const) {
         const dialog = page.getByRole("dialog");
         await shown(dialog);
         assert.equal(await area.count(), 0);
-        const [away] = await Promise.all([
-          page.evaluate(timeUntilPageReturns),
-          how === "close"
-            ? dialog.getByRole("button", { name: say("composer.closePreview") }).click()
-            : page.mouse.click(12, 12),
-        ]);
+        const timed = await page.evaluateHandle(timeUntilPageReturns);
+        if (how === "close")
+          await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
+        else await page.mouse.click(12, 12);
+        const away = await timed.evaluate((time) => time.away);
+        await timed.dispose();
         await shown(area);
         assert.ok(away >= HOLD_MS - 1, `The page returned after ${away} ms`);
       } finally {
