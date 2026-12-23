@@ -6,6 +6,7 @@ import {
   type BrowserWindow,
   type HandlerDetails,
   type OnBeforeRequestListenerDetails,
+  type Rectangle,
   type Session,
   session,
   type WebContents,
@@ -39,6 +40,7 @@ import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { mayPost, watchPresses } from "./presses.ts";
+import { giveKeys, keepKeys, type KeyOptions, type KeyTab } from "./tab-keys.ts";
 import { watchKeys } from "./keys.ts";
 import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
@@ -74,14 +76,9 @@ export interface TabState {
 }
 
 /** Where the view sits in the window, in the window's own pixels. */
-export interface Bounds {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+export type Bounds = Readonly<Rectangle>;
 
-export interface BrowserTab {
+export interface BrowserTab extends KeyTab {
   /** The first tab's page, which the agent reads through the relay (snapshot.ts). */
   readonly page: WebContents;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
@@ -105,11 +102,8 @@ export interface BrowserTab {
   readonly picture: () => Promise<string | undefined>;
 }
 
-export interface TabOptions {
-  /**
-   * Called with the tabs' state after each change, and the page of the tab on show. The titles set
-   * while one waits share it.
-   */
+export interface TabOptions extends KeyOptions {
+  /** Called with the tabs' state after each change. The titles set while one waits share it. */
   readonly onState: (state: TabState, shown: WebContents) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
   readonly downloads: PlaceDownload;
@@ -406,8 +400,10 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
 /** What every tab's page gets: its downloads' place, its new windows, the schemes it may open. */
 function lockPage(tabs: Tabs, page: WebContents): void {
   placing.set(page, tabs.options.downloads);
-  watchSent(page, tabs.options.forms, tabs.options.sends);
   watchKeys(page);
+  // Before anything hears the person's presses, as one the app takes is none of the page's.
+  keepKeys(page, tabs.options.takesKey);
+  watchSent(page, tabs.options.forms, tabs.options.sends);
   watchPresses(page, Date.now);
   followHands(page);
   // The agent uses the first tab alone, so another one on show is where the person looks.
@@ -505,6 +501,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       tabs.bounds = bounds;
       arrange(tabs);
     },
+    focus: () => tabs.bounds !== undefined && onShown((shown) => giveKeys(window, shown)) === true,
     show: (index) => {
       if (index < 0 || index >= tabs.views.length) return;
       tabs.shown = index;

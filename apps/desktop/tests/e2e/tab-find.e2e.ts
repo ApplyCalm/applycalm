@@ -11,6 +11,13 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
 
+/** What came of Cmd or Ctrl alone, the find shortcut, its repeat and F alone, in that order. */
+const PRESSED = {
+  asked: 1,
+  lost: [false, true, true, false],
+  counted: [false, false, false, true],
+};
+
 void test("a search leaves the tab with the agent and waits for its act", LIMIT, async () => {
   const seen = await findInHost(freshFolder("tab-find"), forms.pageUrl("find-words"));
   assert.deepEqual(seen, {
@@ -30,8 +37,11 @@ void test("a search leaves the tab with the agent and waits for its act", LIMIT,
     during: { focus: "name", found: 0 },
     between: { focus: "name", found: 0 },
     guard: { taken: 0, persons: false, mayPost: false },
-    // The page keeps F alone, and loses the shortcut and its repeat while it is held.
-    shortcut: { asked: 1, lost: [true, true, false] },
+    // The page keeps F alone, which takes the tab, and later lets a form go. It loses the shortcut
+    // and its repeat while it is held, and those do neither, as Cmd or Ctrl alone does not.
+    takes: PRESSED,
+    waits: PRESSED,
+    posts: PRESSED,
   });
 });
 

@@ -8,7 +8,7 @@ import { agentDrives } from "@applycalm/browser-engine/owner";
 import { agentMoves, asAgent, mayPost } from "@applycalm/browser-engine/presses";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
-import { hearFind } from "../../src/main/page-find.ts";
+import { takesFind } from "../../src/main/page-find.ts";
 
 const SIZE = { width: 1000, height: 800 };
 
@@ -28,54 +28,52 @@ function asker(page: WebContents) {
   return { ask, heard: () => heard, stop: finder.stop };
 }
 
-/**
- * Presses the find shortcut in `page`, again as a key held down does, then F alone, as Electron
- * sends the person's keys. It gives how often find was asked for, and which presses the page lost.
- */
-async function pressFind(page: WebContents) {
+/** The find shortcut's taker, as the app has it, and how often it was asked for. */
+function shortcut() {
   let asked = 0;
-  hearFind(page, () => {
+  const takesKey = takesFind(() => {
     asked += 1;
   });
-  const lost: boolean[] = [];
+  return { takesKey, asked: () => asked };
+}
+
+/** Gives how often `press` asked for find on page and which of its keys `page` lost. */
+function finds(page: WebContents, askedFor: () => number) {
+  let lost: boolean[] = [];
   page.on("before-input-event", (event, { type }) => {
     if (type === "keyDown") lost.push(event.defaultPrevented);
   });
-  const mod = process.platform === "darwin" ? "meta" : "control";
-  for (const modifiers of [[mod], [mod, "isautorepeat"], []] as const) {
-    const heard = once(page, "before-input-event");
-    page.sendInputEvent({ type: "keyDown", keyCode: "f", modifiers: [...modifiers] });
-    await heard;
-    page.sendInputEvent({ type: "keyUp", keyCode: "f" });
-  }
-  return { asked, lost };
+  /**
+   * Presses the shortcut, its first key alone before it, again as a key held down does, then F
+   * alone, as Electron sends the person's keys. `counted` is what `counts` says after each.
+   */
+  const press = async (counts: () => boolean) => {
+    const before = askedFor();
+    lost = [];
+    const counted: boolean[] = [];
+    const mod = process.platform === "darwin" ? "meta" : "control";
+    for (const [keyCode, ...modifiers] of [
+      [mod, mod],
+      ["f", mod],
+      ["f", mod, "isautorepeat"],
+      ["f"],
+    ] as const) {
+      const heard = once(page, "before-input-event");
+      page.sendInputEvent({ type: "keyDown", keyCode, modifiers: [...modifiers] });
+      await heard;
+      counted.push(counts());
+      page.sendInputEvent({ type: "keyUp", keyCode });
+    }
+    return { asked: askedFor() - before, lost, counted };
+  };
+  return { press };
 }
 
 const inPage = (page: WebContents, code: string): Promise<unknown> => page.executeJavaScript(code);
 const FOCUS = "document.activeElement.id";
 
-export async function findOnTab(run: { readonly page: string; readonly result: string }) {
-  const window = new BrowserWindow({
-    show: false,
-    ...SIZE,
-    webPreferences: { backgroundThrottling: false },
-  });
-  const tab = openTab(window, {
-    onState: () => undefined,
-    downloads: () => undefined,
-    personDrives: () => false,
-    agentHas: () => true,
-    noMoreBoxes: () => "",
-    forms: { takes: () => false, held: () => undefined, ended: () => undefined },
-  });
-  tab.place({ x: 0, y: 0, ...SIZE });
-  const { page } = tab;
-  await tab.open(new URL(run.page));
-  if (page.isLoading()) await once(page, "did-stop-loading");
-  let taken = 0;
-  const owner = agentDrives(page, () => {
-    taken += 1;
-  });
+/** What each search and step on `page` found, and what those asked for during an act left alone. */
+async function searchesOn(page: WebContents) {
   const { ask, heard, stop } = asker(page);
   const words = await ask({ text: "HIVE", forward: true, fresh: true });
   const next = await ask({ text: "HIVE", forward: true, fresh: false });
@@ -100,18 +98,53 @@ export async function findOnTab(run: { readonly page: string; readonly result: s
   const reopened = await ask({ text: "HIVE", forward: true, fresh: true });
   const onward = await ask({ text: "HIVE", forward: true, fresh: false });
   stop();
-  const seen = {
+  return {
     searches: [words, next, back, around, none, waited, waitedAgain, reopened, onward],
     during: { focus: during.focus, found: during.found },
     between: { focus: between.focus, found: between.found },
+  };
+}
+
+export async function findOnTab(run: { readonly page: string; readonly result: string }) {
+  const window = new BrowserWindow({
+    show: false,
+    ...SIZE,
+    webPreferences: { backgroundThrottling: false },
+  });
+  const { takesKey, asked } = shortcut();
+  const tab = openTab(window, {
+    takesKey,
+    onState: () => undefined,
+    downloads: () => undefined,
+    personDrives: () => false,
+    agentHas: () => true,
+    noMoreBoxes: () => "",
+    forms: { takes: () => false, held: () => undefined, ended: () => undefined },
+  });
+  tab.place({ x: 0, y: 0, ...SIZE });
+  const { page } = tab;
+  const { press } = finds(page, asked);
+  await tab.open(new URL(run.page));
+  if (page.isLoading()) await once(page, "did-stop-loading");
+  let taken = 0;
+  const owner = agentDrives(page, () => {
+    taken += 1;
+  });
+  const seen = {
+    ...(await searchesOn(page)),
     guard: {
       taken,
       persons: owner.isPersons(),
       mayPost: mayPost(page, Date.now()),
     },
   };
+  const takes = await press(owner.isPersons);
   owner.stop();
-  const shortcut = await pressFind(page);
-  writeFileSync(run.result, JSON.stringify({ ...seen, shortcut }));
+  // An act that only waits sends no press, so the shortcut then is the person's as well.
+  const again = agentDrives(page, () => undefined);
+  const waits = await asAgent(page, () => press(again.isPersons));
+  again.stop();
+  const posts = await press(() => mayPost(page, Date.now()));
+  writeFileSync(run.result, JSON.stringify({ ...seen, takes, waits, posts }));
   window.destroy();
 }

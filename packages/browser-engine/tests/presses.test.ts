@@ -2,7 +2,7 @@
 // The presses themselves, and the forms a real tab sends, are tested in apps/desktop/tests/e2e.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PRESS_COUNTS_MS, postMayLeave, presses } from "../src/presses.ts";
+import { PRESS_COUNTS_MS, postMayLeave, presses, pressesIn } from "../src/presses.ts";
 
 void test("a form leaves only within the time a press counts after the person's own press", () => {
   assert.equal(postMayLeave(0, false), true);
@@ -28,4 +28,16 @@ void test("a pressed button or key is a press, and moving the pointer or the whe
     ["mouseDown", "keyDown", "mouseMove", "mouseUp", "mouseWheel", "keyUp", "char"].filter(presses),
     ["mouseDown", "keyDown"],
   );
+});
+
+const reaches = (key: string, defaultPrevented = false) =>
+  pressesIn({ defaultPrevented }, { type: "keyDown", key });
+
+void test("Cmd or Ctrl on its own, or a key ApplyCalm took, is no press in the page", () => {
+  assert.deepEqual(
+    ["Meta", "Control", "f", "Enter", " "].filter((key) => reaches(key)),
+    ["f", "Enter", " "],
+  );
+  assert.equal(reaches("f", true), false);
+  assert.equal(pressesIn({ defaultPrevented: false }, { type: "mouseDown" }), true);
 });

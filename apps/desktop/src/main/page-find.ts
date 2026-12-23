@@ -1,7 +1,6 @@
 // The main process's side of find on page: the find bar's searches of the tab on show, and the
 // find shortcut pressed in the tab's page, which the app's own page never hears.
 import { findOn, type PageFinder } from "@applycalm/browser-engine/find";
-import { agentActsOn } from "@applycalm/browser-engine/presses";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserWindow, Input, WebContents } from "electron";
 import { Schema } from "effect";
@@ -28,14 +27,14 @@ const asksFind = (input: Input): boolean =>
     FIND,
   );
 
-/** Calls `onAsk` for the person's find shortcut in `page`, which then never hears it. */
-export function hearFind(page: WebContents, onAsk: () => void): void {
-  page.on("before-input-event", (event, input) => {
-    if (agentActsOn(page) || !asksFind(input)) return;
-    event.preventDefault();
+/** Takes the find shortcut from a tab's page, which then never hears it, and calls `onAsk` for it. */
+export const takesFind =
+  (onAsk: () => void) =>
+  (input: Input): boolean => {
+    if (!asksFind(input)) return false;
     if (!input.isAutoRepeat) onAsk();
-  });
-}
+    return true;
+  };
 
 /** The page the open find bar searches, and the application it belonged to as the bar opened. */
 interface Searched {
@@ -44,14 +43,29 @@ interface Searched {
   readonly finder: PageFinder;
 }
 
-/** Answers the find bar's calls, and gives what to call with the page on show at each change. */
-export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
+/** Gives the app's own page the keys that a tab's page has. */
+function takeKeys(window: BrowserWindow): void {
+  // On macOS Electron brings the window forward with the keys, so one the person left stays.
+  if (!window.isDestroyed() && window.isFocused()) window.webContents.focus();
+}
+
+const teller = (window: BrowserWindow) => (event: PageFindEvent) => {
+  if (!window.isDestroyed()) window.webContents.send(CHANNELS.pageFind, event);
+};
+
+export interface ServedFind {
+  /** Hears the page on show at each change of the tabs. */
+  readonly shows: (page: WebContents) => void;
+  /** Whether find on page takes a key pressed in a tab's page. */
+  readonly takesKey: (input: Input) => boolean;
+}
+
+/** Answers the find bar's calls, and the find shortcut pressed in the page. */
+export function serveFind(window: BrowserWindow): ServedFind {
   const finders = new WeakMap<WebContents, PageFinder>();
   let shown: WebContents | undefined;
   let searched: Searched | undefined;
-  const tell = (event: PageFindEvent) => {
-    if (!window.isDestroyed()) window.webContents.send(CHANNELS.pageFind, event);
-  };
+  const tell = teller(window);
   const end = () => {
     searched?.finder.stop();
     searched = undefined;
@@ -62,16 +76,10 @@ export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
     end();
     tell({ kind: "closed" });
   };
-  const hear = (page: WebContents) => {
-    hearFind(page, () => {
-      // On macOS Electron brings the window forward with the keys, so one the person left stays.
-      if (window.isFocused()) window.webContents.focus();
-      tell({ kind: "asked" });
-    });
-    page.on("did-navigate", () => {
-      if (searched?.page === page) close();
-    });
-  };
+  const takesKey = takesFind(() => {
+    takeKeys(window);
+    tell({ kind: "asked" });
+  });
   handle(window, CHANNELS.findOnPage, PageAskSchema, (ask) => {
     if (shown === undefined || shown.isDestroyed()) return;
     const finder = finders.get(shown);
@@ -96,7 +104,7 @@ export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
   };
   // Another application's turn takes the tab before it opens a page there.
   window.once("closed", tabOwners.onBind(check));
-  return (page) => {
+  const shows = (page: WebContents) => {
     if (!finders.has(page)) {
       finders.set(
         page,
@@ -104,9 +112,12 @@ export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
           if (searched?.page === page) tell({ kind: "found", ...found });
         }),
       );
-      hear(page);
+      page.on("did-navigate", () => {
+        if (searched?.page === page) close();
+      });
     }
     shown = page;
     check();
   };
+  return { shows, takesKey };
 }

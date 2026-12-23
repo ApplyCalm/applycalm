@@ -124,9 +124,9 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     goesOn();
     if (!agentActing()) lookBefore(page, "pointer");
   });
-  page.on("before-input-event", (_event, { type, key, isAutoRepeat }) => {
-    // A key held down is one press, and Shift or its like alone does nothing.
-    if (type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
+  page.on("before-input-event", ({ defaultPrevented }, { type, key, isAutoRepeat }) => {
+    // One the app takes never reaches the page. One held down is one press. Shift alone is none.
+    if (defaultPrevented || type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
     goesOn();
     if (agentActing()) return;
     if (key !== "Enter" && key !== " ") forgetLook(page);
