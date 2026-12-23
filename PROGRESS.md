@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Say in the specs and in PRIVACY.md how a permission card works, what gets none and what the history keeps.
 - 2026-12-24 Show what the agent asks before it acts as a card with Allow once and Don't allow, in a run with the person's own setup. The feed keeps to its end when an answered card folds as the next one comes.
 - 2026-12-24 Show what a yes sends a person's own tool server, also when the server's request names what its tool gets.
 - 2026-12-24 Name the agent's request for permission among the needs a phone can hear of.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show in the sidebar and in a notification that a helper waits for a yes, name the place a Codex helper sends to, hold a question to a model in the box until its helper starts, keep a helper asked during Stop within reach of Stop, and follow the feed as the message box shrinks, after a designer and the council's second round.
 - 2026-12-23 Send nothing with Enter while the @ list is open, list starred models first, keep Stop beside Ask a helper, and give a message that could not go back with its own model.
 - 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
-- 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
