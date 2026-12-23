@@ -2,10 +2,10 @@
 // (ARCHITECTURE §4.5).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handOff, refusedSite } from "../src/fill.ts";
+import { handBack, handOff, refusedSite } from "../src/fill.ts";
 import { dueByAnswers, dueTurn } from "../src/fit.ts";
 import { askFrame, FrameNotAsked } from "../src/frame-ask.ts";
-import { answerQuestion, askQuestion, lastRunAsked } from "../src/questions.ts";
+import { answerQuestion, askQuestion, lastRunAsked, pauseQuestions } from "../src/questions.ts";
 import {
   confirmedHosts,
   confirmedSite,
@@ -92,13 +92,53 @@ void test("an answer to a frame's card waits on for a question and for the perso
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
   }));
 
-void test("a form handed over as ready waits for the frame's card first", () =>
+const READY = { reason: "ready_to_submit" as const, message: "The rest is filled." };
+
+void test("a form handed over as ready waits for the frame's card, and a yes fills the frame", () =>
   inFolder(async (folder) => {
     const { application, run } = await met(folder);
-    const ready = { reason: "ready_to_submit" as const, message: "The rest is filled." };
-    await atTime(folder, LATER, handOff(run, ready));
+    await atTime(folder, LATER, handOff(run, READY));
     assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
     await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: true }));
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    assert.equal(await inStore(folder, dueByAnswers(application)), "fill");
+  }));
+
+void test("a no to the frame's card leaves a form handed over as ready to the person", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await met(folder);
+    await atTime(folder, LATER, handOff(run, READY));
+    await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: false }));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
+    assert.equal(await inStore(folder, dueTurn(application)), "none");
+  }));
+
+void test("a card asked after an earlier turn's ready form goes on with the fill at any answer", () =>
+  inFolder(async (folder) => {
+    for (const confirmed of [true, false]) {
+      const application = await approved(folder);
+      const first = await atTime(folder, NOW, startRun(application, "codex"));
+      await atTime(folder, NOW, handOff(first, READY));
+      await atTime(folder, NOW, endRun(first, "ended"));
+      const next = await atTime(folder, LATER, startRun(application, "codex"));
+      await atTime(folder, LATER, askFrame(next, FRAME));
+      await atTime(folder, LATER, endRun(next, "ended"));
+      await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed }));
+      assert.equal(await inStore(folder, dueByAnswers(application)), "fill");
+    }
+  }));
+
+void test("a late takeover after the frame's card leaves its answer for Hand back", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await met(folder);
+    await atTime(folder, LATER, endRun(run, "ended"));
+    await inStore(folder, pauseQuestions(application, run));
+    await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: true }));
+    assert.deepEqual(await status(folder), [{ status: "needs_you" }]);
+    assert.equal(await inStore(folder, lastRunAsked(application)), false);
+    assert.equal(await inStore(folder, dueTurn(application)), "fill");
+    await inStore(folder, handBack(application));
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
   }));
 
@@ -117,5 +157,19 @@ void test("a frame's long address is kept to its page", () =>
     const run = await atTime(folder, NOW, startRun(application, "codex"));
     await atTime(folder, LATER, askFrame(run, `${FRAME}?token=${"a".repeat(2000)}`));
     const asked = { kind: "site", address: FRAME, domain: FRAMED, framed: true, at: iso(LATER) };
+    assert.deepEqual(await lastEvents(folder, application, 1), [asked]);
+  }));
+
+void test("a host written with its final dot is the host itself, so it is asked about once", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await met(folder);
+    await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: false }));
+    for (const host of [HOST, FRAMED])
+      assert.ok(
+        (await failure(folder, askFrame(run, `https://${host}./other`))) instanceof FrameNotAsked,
+      );
+    await atTime(folder, LATER, askFrame(run, "https://another.example./form"));
+    const card = { address: "https://another.example/form", domain: "another.example" };
+    const asked = { kind: "site", ...card, framed: true, at: iso(LATER) };
     assert.deepEqual(await lastEvents(folder, application, 1), [asked]);
   }));

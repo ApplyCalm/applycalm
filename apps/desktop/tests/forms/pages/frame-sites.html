@@ -18,6 +18,7 @@
     <script>
       const drawn = document.createElement("iframe");
       drawn.title = "Drawn";
+      drawn.src = "about:blank#drawn";
       document.body.append(drawn);
       drawn.contentDocument.body.innerHTML = "<label>Drawn name <input name='drawn' /></label>";
     </script>

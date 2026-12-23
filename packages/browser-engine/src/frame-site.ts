@@ -5,7 +5,7 @@ import type { Frame } from "playwright-core";
 import type { ActResult } from "./act.ts";
 import { onConfirmedSite, siteOf } from "./guard/site.ts";
 
-const BLANK = new Set(["about:blank", "about:srcdoc"]);
+const BLANK = /^about:(?:blank|srcdoc)(?:[?#]|$)/;
 
 /** Whether its page may read into the frame `node`, which gives nothing of one of another site. */
 const readsInto = (node: unknown): boolean =>
@@ -16,11 +16,12 @@ const readsInto = (node: unknown): boolean =>
 
 /**
  * The address whose site `frame` is on. A blank frame its page writes itself, which that page may
- * read into, is part of that page. One no page may read into, as in a sandbox, keeps its own.
+ * read into, is part of that page. One no page may read into, as in a sandbox, keeps its own. The
+ * page's own script answers, and one that lies says only that the frame is as much its site as it is.
  */
 export async function addressOf(frame: Frame): Promise<string> {
   const parent = frame.parentFrame();
-  if (parent === null || !BLANK.has(frame.url())) return frame.url();
+  if (parent === null || !BLANK.test(frame.url())) return frame.url();
   const element = await frame.frameElement();
   try {
     return (await element.evaluate(readsInto)) ? await addressOf(parent) : frame.url();

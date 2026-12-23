@@ -45,6 +45,7 @@ const opened: FeedEvent = {
   at: at(6),
 };
 const ask: FeedEvent = { kind: "site", address: FORM, domain: HOST, at: at(20) };
+const frame: FeedEvent = { ...ask, domain: "forms.example", framed: true, at: at(24) };
 const sent = { kind: "person", at: new Date(at(0)), text: LINK };
 
 void test("a run at work before it read the job is a new application, with the link sent first", () => {
@@ -91,8 +92,9 @@ void test("the person's answer folds the card into one line, and only a yes keep
     domain: HOST,
     answer: "no",
   });
-  const confirmed = applicationOf(view([run([opened, ask, answer(true)])]), WORDS, NOW);
-  assert.deepEqual([confirmed.site, confirmed.siteConfirmed], [HOST, true]);
+  const yes = applicationOf(view([run([opened, ask, answer(true)])]), WORDS, NOW);
+  const inside = applicationOf(view([run([opened, ask, answer(true), frame])]), WORDS, NOW);
+  assert.deepEqual([yes.site, yes.siteConfirmed, inside.waiting], [HOST, true, "frameSite"]);
 });
 
 void test("a run that ended early says why", () => {

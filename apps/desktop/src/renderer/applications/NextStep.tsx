@@ -17,6 +17,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
   const words: Record<Waiting, string> = {
     savedStatus: statusWord(t, application.status),
     site: t("waiting.site"),
+    frameSite: t("waiting.frameSite"),
     fit: t("waiting.fit"),
     question: t("waiting.question"),
     cvChanges: t("waiting.cvChanges"),

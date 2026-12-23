@@ -29,6 +29,7 @@ export type Route = "site" | "board" | "email";
 /** What a row that waits on the person names as the next step. */
 export type Waiting =
   | "site"
+  | "frameSite"
   | "fit"
   | "question"
   | "cvChanges"

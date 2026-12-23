@@ -377,7 +377,7 @@ const cvWaits = (view: JobView): boolean =>
 function siteOf(view: JobView): Pick<Application, "site" | "siteConfirmed" | "waiting"> {
   const events = view.runs.flatMap((run) => run.events);
   const last = events.findLast((event) => event.kind === "site" || event.kind === "siteAnswer");
-  const waits = last?.kind === "site" && last.framed ? { waiting: "site" as const } : {};
+  const waits = last?.kind === "site" && last.framed ? { waiting: "frameSite" as const } : {};
   const at = events.findLastIndex((event) => event.kind === "site" && !event.framed);
   const ask = events[at];
   if (ask?.kind !== "site") return { siteConfirmed: false };
@@ -407,14 +407,16 @@ const ranWithOwnSetup = (view: JobView): boolean =>
 export function applicationOf(view: JobView, words: FeedWords, now: Date | null): Application {
   const { application } = view;
   const unanswered = unansweredQuestions(view);
+  const site = siteOf(view);
   return withReadyWaiting({
     id: application.id,
     role: application.role ?? words.newApplication,
     company: application.company ?? "",
-    ...siteOf(view),
+    ...site,
     ...(fitWaits(view) ? { waiting: "fit" as const } : {}),
     ...(cvWaits(view) ? { waiting: "cvChanges" as const } : {}),
     ...drivingOf(view),
+    ...(site.waiting === "frameSite" ? { waiting: site.waiting } : {}),
     ...(readyByPack(view) ? { waiting: "ready" as const } : {}),
     ...(unanswered.size > 0 ? { waiting: "question" as const } : {}),
     ...(ranWithOwnSetup(view) ? { ownSetup: true as const } : {}),

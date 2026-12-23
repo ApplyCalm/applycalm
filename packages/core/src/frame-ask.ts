@@ -36,6 +36,8 @@ export const askFrame = (id: number, address: string) =>
     const sql = yield* SqlClient.SqlClient;
     const at = new Date(yield* Clock.currentTimeMillis).toISOString();
     const url = new URL(address);
+    // As the guard reads it: a name written with its final dot is the same host.
+    url.hostname = url.hostname.replace(/\.$/, "");
     const domain = url.hostname;
     const asking = Effect.gen(function* () {
       yield* atWork(id);
