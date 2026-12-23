@@ -89,12 +89,31 @@ void test("a code and a name arrive, and the code does not print", () => {
 
 const named = (name: string) => () => readPairAsk(packed({ type: "pair", code: CODE, name }));
 
+// Two people joined into one emoji by U+200D, which shows nothing when it stands alone.
+const JOINED = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
+
 void test("a phone's name that could disguise itself beside Allow is refused", () => {
-  for (const name of ["هاتف رنا", "Rana’s 📱"]) assert.equal(named(name)().name, name);
+  for (const name of ["هاتف رنا", "Rana’s 📱", JOINED]) assert.equal(named(name)().name, name);
   const marks = [0x00, 0x0a, 0x85, 0x2028, 0x202e, 0x2066].map((code) =>
     String.fromCodePoint(code),
   );
-  for (const name of ["", "  ", "a".repeat(61), ...marks.map((mark) => `Rana${mark}phone`)])
+  // Each of these shows nothing, so the person would see no name at all.
+  const blanks = [
+    [0x200b],
+    [0x200f, 0x20, 0x200e],
+    [0x061c],
+    [0x3164],
+    [0x2800],
+    [0xfe0f],
+    [0xe0041],
+  ];
+  for (const name of [
+    "",
+    "  ",
+    "a".repeat(61),
+    ...marks.map((mark) => `Rana${mark}phone`),
+    ...blanks.map((codes) => String.fromCodePoint(...codes)),
+  ])
     assert.throws(named(name), refusedAs("notUnderstood"));
 });
 

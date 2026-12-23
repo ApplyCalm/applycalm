@@ -3,6 +3,7 @@
 import { Option, Schema } from "effect";
 import type { Packed } from "./channel.ts";
 import { join } from "./noise.ts";
+import { PhoneName } from "./phone-name.ts";
 import { LinkRefused } from "./refused.ts";
 
 /** The version of these messages this app speaks, and the oldest it still understands. */
@@ -36,24 +37,6 @@ export const Place = Schema.Struct({
   port: Between(1, 65_535),
 });
 export type Place = typeof Place.Type;
-
-// Control characters, line breaks and the marks that turn the direction of words. The computer
-// shows a phone's name beside Allow, where these could make it read as something else.
-const DISGUISES = [
-  [0x00, 0x1f],
-  [0x7f, 0x9f],
-  [0x2028, 0x202e],
-  [0x2066, 0x2069],
-] as const;
-const isPlain = (text: string) =>
-  !Array.from(text, (letter) => letter.codePointAt(0) ?? 0).some((code) =>
-    DISGUISES.some(([first, last]) => code >= first && code <= last),
-  );
-const PhoneName = Schema.String.check(
-  Schema.isBetweenLength(1, 60),
-  Schema.isPattern(/\S/),
-  Schema.makeFilter(isPlain),
-);
 
 const PairAsk = Schema.Struct({
   type: Schema.Literal("pair"),
