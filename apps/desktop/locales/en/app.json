@@ -1231,6 +1231,8 @@
     "siteLabel": "Site",
     "access": "Access it asks for",
     "filesLabel": "Files",
+    "changesLabel": "What changes in the files",
+    "noText": "No text changes. The file is empty, or it only moves.",
     "tool": "Tool",
     "message": "Message",
     "toolGets": "What the tool gets",

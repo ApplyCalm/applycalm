@@ -8,7 +8,7 @@ const PATH = `/${"p".repeat(800)}`;
 const access = [{ to: "read", path: "/notes" }, { to: "network" }] as const;
 const command = { kind: "command", command: "ls", cwd: "/run", access } as const;
 const server = { kind: "server", server: "notes", message: "May it?" } as const;
-const file = { change: "add", path: "/run/a" } as const;
+const file = { change: "add", path: "/run/a", diff: "+a" } as const;
 
 void test("a request a card shows whole leaves nothing out", () => {
   const short: readonly Judged[] = [
@@ -31,6 +31,8 @@ void test("a cut in any part of a request leaves something out, until there is r
     { kind: "files", changes: Array.from({ length: 201 }, () => file) },
     { kind: "files", changes: [{ ...file, path: PATH }] },
     { kind: "files", changes: [{ ...file, movedTo: PATH }] },
+    { kind: "files", changes: [{ ...file, diff: LONG }] },
+    { kind: "files", changes: [file, { ...file, diff: "a".repeat(9_999) }] },
     { kind: "files", changes: [file], reason: LONG },
     { kind: "permissions", cwd: PATH, access },
     { kind: "permissions", cwd: "/run", access: Array.from({ length: 201 }, () => access[0]) },
