@@ -5,13 +5,16 @@ import {
   fstatSync,
   fsyncSync,
   lstatSync,
+  mkdirSync,
   openSync,
   realpathSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { MADE_DOCX, OWN_CV_FOLDER, ownCvPath } from "@applycalm/core/approved-files";
+import { type CvOriginal, originalBytes, originalOf } from "@applycalm/core/cv-originals";
 import { PRIVATE_FILE_MODE, removeFilesSync } from "@applycalm/core/private-file";
 import { loadProfile } from "@applycalm/core/profile";
 import {
@@ -32,21 +35,31 @@ import { cvWords, printableCv } from "./cv-printable.ts";
 import { folderOf, SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { type CvSource, tailoredCard, tailoredPrint } from "./cv-tailored.ts";
 import { isLoop, isMissing, isNotFolder } from "./file-errors.ts";
+import type { Workspace } from "./workspace.ts";
 
-interface Approval {
+/** A CV as the person read it on the card, with the changes they kept. */
+interface Reviewed {
   readonly application: number;
   readonly revision: string;
   readonly kept: readonly number[];
   readonly entryIds: readonly number[];
   readonly printed: PrintableCv;
   readonly card: TailoredCv;
+  /** The file the person gave for the CV, by its record alone. */
+  readonly original: CvOriginal | undefined;
+}
+
+interface Approval extends Reviewed {
+  /** The person's own file, when it goes to the employer in place of ApplyCalm's PDF. */
+  readonly own?: { readonly name: string; readonly bytes: Uint8Array };
 }
 
 const readSource = (id: number, messages: i18n) =>
   Effect.gen(function* () {
     const { cv, entries } = yield* cvForTailoring(id);
     const profile = yield* loadProfile;
-    return { cv, profile, entries, words: cvWords(messages, cv.language) };
+    const original = yield* originalOf(cv.id);
+    return { cv, profile, entries, words: cvWords(messages, cv.language), original };
   });
 
 // One save can remove an entry from the CV and give it private wording.
@@ -59,13 +72,19 @@ export const sourceOf = (id: number, messages: i18n) =>
       .pipe(Effect.provideService(SqlClient.BeginTransaction, "BEGIN"));
   });
 
-function reviewOf(source: CvSource, patches: readonly BoundPatch[]) {
-  const { cv, profile, entries, words } = source;
+interface Source extends CvSource {
+  readonly original: CvOriginal | undefined;
+}
+
+function reviewOf(source: Source, patches: readonly BoundPatch[]) {
+  const { cv, profile, entries, words, original: given } = source;
   const card = tailoredCard(source, patches);
   // The card omits contact details and the person can turn off any proposed change.
   // Include the original print so the revision covers both.
   const original = printableCv(cv, profile, entries, words);
-  const content = JSON.stringify([cv.id, cv.entryIds, original, patches, card]);
+  // The person chooses between their file and the print, so another file is another review.
+  const file = given && [given.file, given.digest];
+  const content = JSON.stringify([cv.id, cv.entryIds, original, patches, card, file]);
   return { card, revision: createHash("sha256").update(content).digest("hex") };
 }
 
@@ -99,22 +118,48 @@ export const toApprove = (
     const { card, revision } = reviewOf(source, waiting.patches);
     if (reviewed !== undefined && revision !== reviewed) return yield* Effect.fail(new CvChanged());
     const printed = tailoredPrint(source, waiting.patches, kept);
-    return { application, kept, entryIds: source.cv.entryIds, printed, card, revision };
+    const { cv, original } = source;
+    return { application, kept, entryIds: cv.entryIds, printed, card, revision, original };
   });
+
+/** Where the workspace keeps its files, and what reads its database. */
+interface Place {
+  readonly workspace: Workspace;
+  readonly folder: string;
+}
+
+/**
+ * The approval of `reviewed` that sends the person's own file, read as they gave it. A file that is
+ * gone, or is another than they gave, is a change since they read the card.
+ */
+export async function withOwnFile(
+  { workspace, folder }: Place,
+  reviewed: Reviewed,
+): Promise<Approval> {
+  const { kept, original } = reviewed;
+  if (kept.length > 0) throw new Error("The person's own file has none of the changes they kept.");
+  const bytes = original && (await workspace(originalBytes(folder, original)));
+  if (!original || !bytes) throw new CvChanged();
+  return { ...reviewed, own: { name: original.file, bytes } };
+}
 
 function sameFile(file: string, opened: BigIntStats) {
   const now = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   return now?.isFile() && now.dev === opened.dev && now.ino === opened.ino;
 }
 
-/** Tells whether a file is in an application's own folder in `folder`, with no link on the way. */
+/**
+ * Tells whether a file is in an application's own folder in `folder`, or in the folder there of the
+ * person's own file, with no link on the way.
+ */
 export function applicationPaths(folder: string) {
   const root = realpathSync(folder);
   return (file: string) => {
     const dir = dirname(resolve(file));
-    if (dirname(dir) !== resolve(folder, "applications")) return false;
+    const at = basename(dir) === OWN_CV_FOLDER ? dirname(dir) : dir;
+    if (dirname(at) !== resolve(folder, "applications")) return false;
     try {
-      return realpathSync(dir) === join(root, "applications", basename(dir));
+      return realpathSync(dir) === join(root, relative(resolve(folder), dir));
     } catch (error) {
       // Rollback cannot identify our files through a missing folder or a broken link.
       if (isMissing(error) || isNotFolder(error) || isLoop(error)) return false;
@@ -197,11 +242,26 @@ export function approvalFiles(folder: string) {
   return { prepare, undo, finish };
 }
 
+/** The person's own file as the approval of the application whose folder is `at` writes it. */
+function ownFile(files: ReturnType<typeof approvalFiles>, at: string, { own }: Approval) {
+  if (own === undefined) return undefined;
+  const dir = join(at, OWN_CV_FOLDER);
+  if (!lstatSync(dir, { throwIfNoEntry: false })) mkdirSync(dir, { mode: 0o700 });
+  const save = files.prepare(join(dir, own.name));
+  return () => {
+    save(own.bytes);
+    syncFolder(dir);
+  };
+}
+
 export const saveApproval = (folder: string, messages: i18n, approval: Approval, pdf: Uint8Array) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const { application, kept, printed, card } = approval;
-    const docx = needsWordCopy(printed.language) ? cvDocx(printed) : undefined;
+    const { own, ...reviewed } = approval;
+    const { application, kept, printed, card } = reviewed;
+    // A form that doesn't take the type of the person's file gets one of ApplyCalm's two.
+    const word = own !== undefined || needsWordCopy(printed.language);
+    const docx = word ? cvDocx(printed) : undefined;
     const record = Buffer.from(`${JSON.stringify({ printed, card }, null, 2)}\n`);
     // Rollback may only remove files this approval created, even if a write failed partway.
     const files = approvalFiles(folder);
@@ -209,12 +269,14 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
     const saving = Effect.gen(function* () {
       // A profile save can finish while Chromium prints. Reject the old copy before writing it.
       const current = yield* toApprove(application, kept, messages, approval.revision);
-      if (!isDeepStrictEqual(current, approval)) yield* Effect.fail(new CvChanged());
+      if (!isDeepStrictEqual(current, reviewed)) yield* Effect.fail(new CvChanged());
       const at = yield* folderOf(folder, application);
+      const saveOwn = ownFile(files, at, approval);
       const savePdf = files.prepare(join(at, SAVED_PDF));
-      const saveDocx = docx && files.prepare(join(at, "resume.docx"));
+      const saveDocx = docx && files.prepare(join(at, MADE_DOCX));
       const saveRecord = files.prepare(join(at, SAVED));
-      yield* approveTailoring(application, kept, SAVED_PDF);
+      yield* approveTailoring(application, kept, own ? ownCvPath(own.name) : SAVED_PDF);
+      saveOwn?.();
       savePdf(pdf);
       if (saveDocx && docx) saveDocx(docx);
       saveRecord(record);

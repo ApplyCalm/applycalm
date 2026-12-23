@@ -284,6 +284,7 @@ const reviewOf = (view: JobView | undefined) => ({
   proposal: proposalsIn(view),
   off: turnedOff(view),
   takesComments: view !== undefined && workOnIn(view),
+  ownGoes: view?.tailored?.original?.goes,
 });
 
 function useLiveApplication(

@@ -8,6 +8,7 @@ import { clock } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import type { CvLine, FeedItem } from "../preview/model.ts";
 import { CommentButton, LineComment } from "./CvComment.tsx";
+import { CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
@@ -194,7 +195,7 @@ function Unanswered({ press }: { readonly press: NonNullable<CvItem["unanswered"
   return <p className="text-small text-ink-muted">{words[press]}</p>;
 }
 
-function CvApproval({ item }: { readonly item: CvItem }) {
+function CvApproval({ item, unchanged }: { readonly item: CvItem; readonly unchanged: boolean }) {
   const { t } = useTranslation();
   const live = useCvKeep();
   if (live?.reload) {
@@ -212,6 +213,9 @@ function CvApproval({ item }: { readonly item: CvItem }) {
   return (
     <>
       {item.unanswered === undefined ? null : <Unanswered press={item.unanswered} />}
+      {live === undefined || item.original === undefined ? null : (
+        <CvFile original={item.original} unchanged={unchanged} live={live} />
+      )}
       {item.saveFailed || live?.failure ? (
         <p role="alert" className="text-small text-danger">
           {failureWords(live?.failure ?? null, t)}
@@ -299,7 +303,7 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
           {t("cv.revising")}
         </p>
       ) : null}
-      {settled === undefined ? <CvApproval item={item} /> : null}
+      {settled === undefined ? <CvApproval item={item} unchanged={unchanged} /> : null}
     </section>
   );
 }

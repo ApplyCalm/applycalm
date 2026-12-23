@@ -1,0 +1,118 @@
+// Approve CV with the person's own file (ARCHITECTURE §7, step 4): the form gets the bytes they
+// gave, ApplyCalm's PDF and Word file stand beside them, and nothing goes when either changed.
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { type GivenCvFile, keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
+import { runsOf } from "@applycalm/core/runs";
+import { waitingTailoring } from "@applycalm/core/tailor";
+import { CvChanged, saveApproval, toApprove, withOwnFile } from "../../src/main/cv-approval.ts";
+import { recoverApprovals } from "../../src/main/cv-recover.ts";
+import { folderOf, showCvFile } from "../../src/main/cv-saved.ts";
+import { waiting } from "./approval-setup.ts";
+
+// Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
+const fixtures = new URL("../../../../packages/resume-engine/tests/fixtures/", import.meta.url);
+const BYTES = readFileSync(fileURLToPath(new URL("cv.pdf", fixtures)));
+const OTHER = readFileSync(fileURLToPath(new URL("blank.pdf", fixtures)));
+// ApplyCalm's own PDF has this name, so the person's file must not take its place.
+const GIVEN: GivenCvFile = { name: "resume.pdf", kind: "pdf", bytes: BYTES, hasText: true };
+const PRINT = Buffer.from("the PDF ApplyCalm printed");
+
+/** An application whose CV waits on the person, with the file they gave for it. */
+async function withFile(given = GIVEN) {
+  const made = await waiting();
+  const { folder, workspace, application, cv, messages } = made;
+  await workspace(withOriginals(folder, keepOriginal(folder, cv, given)));
+  const at = await workspace(folderOf(folder, application));
+  const review = (revision?: string) => workspace(toApprove(application, [], messages, revision));
+  const approve = async () =>
+    workspace(saveApproval(folder, messages, await withOwnFile(made, await review()), PRINT));
+  return { ...made, at, review, approve };
+}
+
+const eventsOf = async ({ workspace, application }: Awaited<ReturnType<typeof withFile>>) =>
+  (await workspace(runsOf(application))).flatMap((run) => run.events);
+
+void test("the person's own file is approved byte for byte, with ApplyCalm's two files beside it", async () => {
+  const made = await withFile();
+  await made.approve();
+  assert.deepEqual(readFileSync(join(made.at, "original", "resume.pdf")), BYTES);
+  assert.deepEqual(readFileSync(join(made.at, "resume.pdf")), PRINT);
+  assert.deepEqual(readdirSync(made.at).toSorted(), [
+    "job.md",
+    "original",
+    "resume.docx",
+    "resume.json",
+    "resume.pdf",
+  ]);
+  const approved = (await eventsOf(made)).at(-1);
+  assert.ok(approved?.kind === "tailorApproved");
+  assert.deepEqual([approved.file, approved.kept], ["original/resume.pdf", []]);
+});
+
+void test("Show CV file reveals the person's own file once they approved it", async () => {
+  const made = await withFile();
+  await made.approve();
+  const shown: string[] = [];
+  await showCvFile(made.workspace, made.folder, made.application, (file) => shown.push(file));
+  assert.deepEqual(shown, [join(made.at, "original", "resume.pdf")]);
+});
+
+void test("the person's own file goes with no change of the agent's kept", async () => {
+  const made = await withFile();
+  const reviewed = await made.review();
+  await assert.rejects(withOwnFile(made, { ...reviewed, kept: [0] }), /none of the changes/);
+});
+
+void test("a file changed or gone since the card was read is a changed CV, and saves nothing", async () => {
+  const made = await withFile();
+  const kept = join(made.folder, "cvs", String(made.cv), "resume.pdf");
+  const reviewed = await made.review();
+  writeFileSync(kept, OTHER);
+  await assert.rejects(withOwnFile(made, reviewed), CvChanged);
+  rmSync(kept);
+  await assert.rejects(withOwnFile(made, reviewed), CvChanged);
+  assert.deepEqual(readdirSync(made.at), ["job.md"]);
+});
+
+void test("another file given for the CV is another review, during the print too", async () => {
+  const made = await withFile();
+  const { folder, workspace, application, cv, messages } = made;
+  const reviewed = await made.review();
+  const approval = await withOwnFile(made, reviewed);
+  await workspace(
+    withOriginals(folder, keepOriginal(folder, cv, { ...GIVEN, bytes: OTHER, hasText: false })),
+  );
+  await assert.rejects(made.review(reviewed.revision), CvChanged);
+  await assert.rejects(workspace(saveApproval(folder, messages, approval, PRINT)), CvChanged);
+  assert.ok(await workspace(waitingTailoring(application)));
+  assert.equal(existsSync(join(made.at, "resume.pdf")), false);
+});
+
+void test("an approval that fails takes the person's own file back out of the application's folder", async () => {
+  const made = await withFile();
+  mkdirSync(join(made.at, "original"));
+  writeFileSync(join(made.at, "original", "resume.pdf"), "of an earlier approval");
+  mkdirSync(join(made.at, "resume.json"));
+  await assert.rejects(made.approve(), /link or special file/);
+  assert.equal(
+    readFileSync(join(made.at, "original", "resume.pdf"), "utf8"),
+    "of an earlier approval",
+  );
+  assert.ok(await made.workspace(waitingTailoring(made.application)));
+});
+
+void test("power lost during a second approval brings back the person's file it set aside", async () => {
+  const made = await withFile();
+  const dir = join(made.at, "original");
+  mkdirSync(dir);
+  const temp = "Rana CV.docx.0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp";
+  writeFileSync(join(dir, `${temp}.previous`), "the file of before");
+  writeFileSync(join(dir, temp), "half a fi");
+  assert.deepEqual(await made.workspace(recoverApprovals(made.folder)), []);
+  assert.deepEqual(readdirSync(dir), ["Rana CV.docx"]);
+  assert.equal(readFileSync(join(dir, "Rana CV.docx"), "utf8"), "the file of before");
+});

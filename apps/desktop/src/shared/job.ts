@@ -6,6 +6,7 @@ import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import { CvIdSchema, OwnFileSchema } from "./cvs.ts";
 import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, WaitingApprovalSchema } from "./approvals.ts";
@@ -164,6 +165,10 @@ export const agentParts = {
 export const AgentPickSchema = Schema.Struct({ application: ApplicationIdSchema, ...agentParts });
 export type AgentPick = typeof AgentPickSchema.Type;
 
+/** The person's own file on the card of their CV's changes, with the CV it is of. */
+export const CardFileSchema = Schema.Struct({ ...OwnFileSchema.fields, cv: CvIdSchema });
+export type CardFile = typeof CardFileSchema.Type;
+
 export const CvRevision = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
 
 export const CvApprovalSchema = Schema.Struct({
@@ -172,6 +177,8 @@ export const CvApprovalSchema = Schema.Struct({
   kept: Schema.Array(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).check(
     Schema.isMaxLength(100),
   ),
+  /** Sends the person's own file of the CV, which has none of the changes. */
+  own: Schema.Boolean,
 });
 export type CvApproval = typeof CvApprovalSchema.Type;
 
@@ -464,7 +471,12 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** The card of the CV the last tailoring changed, once one did. */
   tailored: Schema.NullOr(
-    Schema.Struct({ ...TailoredCvSchema.fields, revision: Schema.optionalKey(CvRevision) }),
+    Schema.Struct({
+      ...TailoredCvSchema.fields,
+      revision: Schema.optionalKey(CvRevision),
+      /** The person's own file of the CV, which they may send in place of ApplyCalm's PDF. */
+      original: Schema.optionalKey(CardFileSchema),
+    }),
   ),
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,

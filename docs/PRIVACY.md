@@ -18,7 +18,7 @@ The folder holds:
 
 - your profile, CVs, saved answers, applications and messages, with the files you attached
 - the PDF or Word file each CV came from, unchanged
-- a copy of each job description, and the tailored CV and answers you used for it
+- a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one
 - the day of each follow-up reminder. Its notification names no company or role
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
@@ -114,6 +114,6 @@ You can remove a saved answer, a profile entry, a confirmed site or a phone in t
 
 To delete an employer you follow, open **Applications**, then **Employers you follow**, and press **Stop following**. This removes the employer and the jobs found on its list. Applications you started stay.
 
-When you remove a CV, the PDF or Word file it came from goes with it. If an application still uses that CV, both stay until you delete the application.
+When you remove a CV, the PDF or Word file it came from goes with it. If an application still uses that CV, both stay until you delete the application. The copy in an application goes with that application.
 
 To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.

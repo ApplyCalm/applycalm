@@ -60,12 +60,13 @@ export async function siteCard(page: Page, say: Say, form: string) {
 /** The application the page shows, by its id. */
 export const shownId = (page: Page) => /workspace\/(\d+)/.exec(page.url())?.[1] ?? "";
 
+/** Approves the waiting CV of the page with the changes `kept`, as ApplyCalm's PDF. */
 export async function approvalOf(page: Page, kept: number[]) {
   const application = shownId(page);
   const view = await page.evaluate((id) => window.applycalm.getJob(id), application);
   const revision = view.tailored?.revision;
   if (!revision) throw new Error("No CV waits for approval.");
-  return { application, kept, revision };
+  return { application, kept, revision, own: false };
 }
 
 /** The runs of the application the page shows, read from the workspace. */

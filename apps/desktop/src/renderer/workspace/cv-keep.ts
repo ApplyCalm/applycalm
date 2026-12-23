@@ -9,6 +9,10 @@ export interface CvKeep {
   /** Whether the person keeps the change at `index`, as they do until they drop it. */
   readonly kept: (index: number) => boolean;
   readonly keep: (index: number, kept: boolean) => void;
+  /** Whether the person's own file goes, which has none of the changes. */
+  readonly own: boolean;
+  /** Sends the person's own file, with every change turned off, or ApplyCalm's PDF, with them back. */
+  readonly sendOwn: (own: boolean) => void;
   /** Saves the CV with the changes kept. */
   readonly approve: () => void;
   /** Whether a tailoring turn can answer comments now, without which the card takes none. */
@@ -38,11 +42,17 @@ interface Review {
   /** The changes the app keeps as off, once the person sent comments no turn has answered. */
   readonly off: readonly number[] | undefined;
   readonly takesComments: boolean;
+  /** Whether the person's own file goes while no change is kept, or undefined without one. */
+  readonly ownGoes: boolean | undefined;
 }
 
 interface Keeping {
   /** The switches the person moved, each by its change's place. The others stand as the app keeps them. */
   readonly moved: ReadonlyMap<number, boolean>;
+  /** The file the person chose on the card, if they chose one. */
+  readonly own: boolean | undefined;
+  /** The switches as they stood before that choice turned them all off, for the way back. */
+  readonly before: ReadonlyMap<number, boolean> | undefined;
   readonly comments: CvComments;
   readonly saving: boolean;
   readonly failure: "save" | "send" | Review | null;
@@ -50,6 +60,8 @@ interface Keeping {
 
 const FRESH: Keeping = {
   moved: new Map(),
+  own: undefined,
+  before: undefined,
   comments: NO_COMMENTS,
   saving: false,
   failure: null,
@@ -57,8 +69,11 @@ const FRESH: Keeping = {
 
 const keeps = keptStore(
   FRESH,
-  ({ moved, comments, saving, failure }) =>
-    moved.size + comments.drafts.size + comments.finished.size === 0 && !saving && !failure,
+  ({ moved, own, comments, saving, failure }) =>
+    moved.size + comments.drafts.size + comments.finished.size === 0 &&
+    own === undefined &&
+    !saving &&
+    !failure,
 );
 
 type Change = (by: (now: Keeping) => Keeping) => void;
@@ -68,6 +83,18 @@ const isKept = ({ off }: Review, { moved }: Pick<Keeping, "moved">, index: numbe
 
 const droppedIn = (review: Review, now: Pick<Keeping, "moved">): number[] =>
   review.offered.filter((index) => !isKept(review, now, index));
+
+/** Whether the person's own file goes. It has none of the changes, so one kept sends the PDF. */
+const ownGoes = (review: Review, now: Pick<Keeping, "moved" | "own">): boolean =>
+  review.ownGoes !== undefined &&
+  droppedIn(review, now).length === review.offered.length &&
+  (now.own ?? review.ownGoes);
+
+/** The switches once the person's own file goes, all off, or once ApplyCalm's PDF does, as before. */
+const switchesFor = (review: Review, { moved, before }: Keeping, own: boolean) =>
+  own
+    ? { moved: new Map(review.offered.map((index) => [index, false])), before: before ?? moved }
+    : { moved: before ?? moved, before: undefined };
 
 /** The card's two actions for application `id`: Approve CV and Send comments. */
 function actionsOf(id: string, review: Review, current: Keeping, change: Change) {
@@ -90,7 +117,12 @@ function actionsOf(id: string, review: Review, current: Keeping, change: Change)
   const approve = () => {
     const kept = offered.filter((index) => isKept(review, current, index));
     return run("save", (read) =>
-      window.applycalm.approveCv({ application: id, kept, revision: read }),
+      window.applycalm.approveCv({
+        application: id,
+        kept,
+        revision: read,
+        own: ownGoes(review, current),
+      }),
     );
   };
   const send = () => {
@@ -110,16 +142,20 @@ export function useCvKeepOf(id: string, review: Review, reload: (() => void) | u
   return useMemo<CvKeep>(() => {
     const { approve, send } = actionsOf(id, review, current, change);
     const { failure } = current;
+    const move = (by: (now: Keeping) => Pick<Keeping, "moved"> & Partial<Keeping>) => {
+      const { moved } = by(current);
+      change((now) => ({ ...now, ...by(now) }));
+      // The next try on comments already sent reads the switches. The page may not know of the
+      // comments yet, and without any the app keeps nothing.
+      const dropped = droppedIn(review, { moved });
+      void window.applycalm.keepCvSwitches({ application: id, dropped });
+    };
     return {
       kept: (index) => isKept(review, current, index),
-      keep: (index, kept) => {
-        const moved = new Map([...current.moved, [index, kept]]);
-        change((now) => ({ ...now, moved: new Map([...now.moved, [index, kept]]) }));
-        // The next try on comments already sent reads the switches. The page may not know of the
-        // comments yet, and without any the app keeps nothing.
-        const dropped = droppedIn(review, { moved });
-        void window.applycalm.keepCvSwitches({ application: id, dropped });
-      },
+      keep: (index, kept) =>
+        move(({ moved }) => ({ moved: new Map([...moved, [index, kept]]), before: undefined })),
+      own: ownGoes(review, current),
+      sendOwn: (own) => move((now) => ({ own, ...switchesFor(review, now, own) })),
       takesComments: review.takesComments,
       comments: current.comments,
       comment: (by) => change((now) => ({ ...now, comments: by(now.comments) })),
