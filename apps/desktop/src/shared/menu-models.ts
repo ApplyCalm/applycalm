@@ -50,3 +50,46 @@ export function moved(ids: readonly string[], id: string, step: -1 | 1): readonl
   if (at < 0 || other === undefined) return ids;
   return ids.map((one, index) => (index === at ? other : index === at + step ? id : one));
 }
+
+/** `entry` with `id` one place on among the `listed` models, and the others where they are. */
+export function withMove(
+  entry: MenuModels,
+  listed: readonly string[],
+  { id, step }: { readonly id: string; readonly step: -1 | 1 },
+): MenuModels {
+  const now = inOrder(listed, (one) => one, entry.order);
+  const next = moved(now, id, step);
+  if (next === now) return entry;
+  // A model the provider does not list now keeps its place for when it comes back.
+  return { ...entry, order: [...next, ...entry.order.filter((one) => !listed.includes(one))] };
+}
+
+const none = (): boolean => false;
+
+/**
+ * Which of the `listed` models the menu leaves out, in the person's order. One that `stays` never
+ * is, and neither is the first when the person hid all that are listed, or the menu had none.
+ */
+export function hiddenOf(
+  listed: readonly string[],
+  { hidden, order }: MenuModels,
+  stays: (id: string) => boolean = none,
+): readonly string[] {
+  const out = inOrder(listed, (id) => id, order).filter((id) => hidden.includes(id) && !stays(id));
+  return out.length < listed.length ? out : out.slice(1);
+}
+
+/** `entry` with one of the `listed` models shown or hidden. The last one shown is never hidden. */
+export function withModel(
+  entry: MenuModels,
+  listed: readonly string[],
+  { id, shown }: { readonly id: string; readonly shown: boolean },
+  stays: (id: string) => boolean = none,
+): MenuModels {
+  const out = hiddenOf(listed, entry, stays);
+  if (!shown && (out.includes(id) || out.length + 1 === listed.length)) return entry;
+  const kept = entry.hidden.filter(
+    (one) => one !== id && (!listed.includes(one) || out.includes(one) || stays(one)),
+  );
+  return { ...entry, hidden: shown ? kept : [...kept, id] };
+}

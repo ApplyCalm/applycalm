@@ -4,15 +4,18 @@ import type { Settings, SettingsChange } from "../shared/settings.ts";
 import { showChoices } from "./choices.ts";
 import { showLanguage } from "./i18n.ts";
 
+type Save = (latest: Settings) => Promise<Settings | undefined>;
+
 export interface SettingsState {
   readonly settings: Settings;
   readonly saveFailed: boolean;
   readonly choose: (change: SettingsChange) => void;
   /**
    * Shows the settings `save` answers with, as an account action saves them in the main process,
-   * or nothing new when it answers with none. Answers whether the save was kept.
+   * or nothing new when it answers with none. `save` gets the settings every save before it left,
+   * which the page may not show yet. Answers whether the save was kept.
    */
-  readonly saveWith: (save: () => Promise<Settings | undefined>) => Promise<boolean>;
+  readonly saveWith: (save: Save) => Promise<boolean>;
 }
 
 /** The person's settings, and a way to change them that the main process saves. */
@@ -21,10 +24,12 @@ export function useSettings(initial: Settings): SettingsState {
   const [settings, setSettings] = useState(initial);
   const [saveFailed, setSaveFailed] = useState(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef(initial);
 
-  async function show(save: () => Promise<Settings | undefined>): Promise<void> {
-    const saved = await save();
+  async function show(save: Save): Promise<void> {
+    const saved = await save(latest.current);
     if (saved === undefined) return;
+    latest.current = saved;
     if (saved.language !== i18n.language) {
       await i18n.changeLanguage(saved.language);
       showLanguage(i18n, saved.language);
@@ -35,7 +40,7 @@ export function useSettings(initial: Settings): SettingsState {
   }
 
   // One change at a time, so the page shows each answer in the order the choices were made.
-  function saveWith(save: () => Promise<Settings | undefined>): Promise<boolean> {
+  function saveWith(save: Save): Promise<boolean> {
     const kept = pending.current
       .then(async () => {
         await show(save);

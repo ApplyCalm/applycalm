@@ -18,6 +18,7 @@ import { attachmentDialog } from "./folder-files.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
+import { useShownAgent } from "../menu-models.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
@@ -263,6 +264,7 @@ function LiveAgentPicker({
   readonly view: JobView;
   readonly state: SettingsState;
 }) {
+  useShownAgent(view.agent);
   return (
     <SettingsAgentPicker
       agent={view.agent}

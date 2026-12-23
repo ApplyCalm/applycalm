@@ -2,12 +2,21 @@
 // model row: its name, a button to move it up and one to move it down, and a box that shows it.
 import { Button, CheckboxField, IconButton, SearchField } from "@applycalm/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import type { TFunction } from "i18next";
 import { use, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { inOrder, type MenuModels as Entry, moved } from "../../../shared/menu-models.ts";
+import {
+  hiddenOf,
+  inOrder,
+  type MenuModels as Entry,
+  withModel,
+  withMove,
+} from "../../../shared/menu-models.ts";
 import { count } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
-import { MenuModelsContext } from "../../menu-models.ts";
+import { entryOf, MenuModelsContext, useAgentInUse } from "../../menu-models.ts";
+import { type Stays, staysIn } from "../../workspace/in-menu.ts";
+import { useFavorites } from "../../workspace/model-favorites.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 /** A longer list gets a search field, as T3 Code's does. */
@@ -27,27 +36,31 @@ interface MenuModelsProps {
   readonly models: readonly Model[];
   /** Whether each row also shows the model's id, where two models can have one name. */
   readonly ids?: boolean;
+  /** The model the provider runs when Settings names none. */
+  readonly own?: string | null;
 }
 
 /**
  * Keeps the focus on the button that moved a row. The browser drops it when the row's own element
- * is the one that changes place, which comes only once the main process saved the new order.
+ * is the one that changes place, which comes only once the main process saved the new order. Focus
+ * the person has moved on since stays where it is.
  */
 function useMoves(order: string) {
   const list = useRef<HTMLUListElement>(null);
-  const pressed = useRef<{ readonly id: string; readonly step: Step; readonly from: string }>(
-    undefined,
-  );
+  const pressed = useRef<{ readonly id: string; readonly step: Step }>(undefined);
+  const drawn = useRef(order);
   useLayoutEffect(() => {
+    if (drawn.current === order) return;
+    drawn.current = order;
     const last = pressed.current;
-    if (last === undefined || last.from === order) return;
-    pressed.current = undefined;
-    const row = list.current?.querySelector(`[data-model="${CSS.escape(last.id)}"]`);
-    row?.scrollIntoView({ block: "nearest" });
-    row?.querySelector<HTMLElement>(`[data-step="${String(last.step)}"]`)?.focus();
+    const row = last && list.current?.querySelector(`[data-model="${CSS.escape(last.id)}"]`);
+    const { activeElement } = document;
+    if (!row || (activeElement !== document.body && !row.contains(activeElement))) return;
+    row.scrollIntoView({ block: "nearest" });
+    row.querySelector<HTMLElement>(`[data-step="${String(last.step)}"]`)?.focus();
   });
   const keep = (id: string, step: Step) => {
-    pressed.current = { id, step, from: order };
+    pressed.current = { id, step };
   };
   return { list, keep };
 }
@@ -56,14 +69,28 @@ interface RowProps {
   readonly model: Model;
   readonly ids: boolean;
   readonly shown: boolean;
-  readonly only: boolean;
+  /** Why the menu always lists it, which its box cannot change. */
+  readonly stays: Stays | "last" | undefined;
   readonly canMove: (step: Step) => boolean;
   readonly onShow: (shown: boolean) => void;
   readonly onMove: (step: Step) => void;
 }
 
-function ModelRow({ model, ids, shown, only, canMove, onShow, onMove }: RowProps) {
+/** What a row says of a model that stays: a word for its reason, and a sentence on hover. */
+function staysWords(t: TFunction, stays: Stays | "last") {
+  if (stays === "default")
+    return { word: t("settings.menuModels.default"), why: t("settings.menuModels.defaultWhy") };
+  if (stays === "inUse")
+    return { word: t("settings.menuModels.inUse"), why: t("settings.menuModels.inUseWhy") };
+  if (stays === "favorite")
+    return { word: t("settings.menuModels.favorite"), why: t("settings.menuModels.favoriteWhy") };
+  return { word: undefined, why: t("settings.menuModels.lastWhy") };
+}
+
+function ModelRow({ model, ids, shown, stays, canMove, onShow, onMove }: RowProps) {
   const { t } = useTranslation();
+  const said = useId();
+  const words = stays === undefined ? undefined : staysWords(t, stays);
   const arrow = (step: Step) => (
     <IconButton
       icon={step < 0 ? ArrowUp : ArrowDown}
@@ -82,10 +109,11 @@ function ModelRow({ model, ids, shown, only, canMove, onShow, onMove }: RowProps
   );
   return (
     <li data-model={model.id} className="flex items-center gap-2 px-3 py-1">
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2" title={words?.why}>
         <CheckboxField
           checked={shown}
-          disabled={only}
+          disabled={words !== undefined}
+          describedBy={words === undefined ? undefined : said}
           onCheckedChange={onShow}
           label={
             <>
@@ -98,6 +126,14 @@ function ModelRow({ model, ids, shown, only, canMove, onShow, onMove }: RowProps
             </>
           }
         />
+        {words?.word === undefined ? null : (
+          <span aria-hidden="true" className="ms-auto shrink-0 text-meta text-ink-muted">
+            {words.word}
+          </span>
+        )}
+        <span id={said} hidden>
+          {words?.why}
+        </span>
       </div>
       {arrow(-1)}
       {arrow(1)}
@@ -110,32 +146,40 @@ interface ListProps {
   readonly entry: Entry;
   readonly models: readonly Model[];
   readonly ids: boolean;
+  readonly stays: (model: string) => Stays | undefined;
 }
 
-/** The rows of the list in the person's order, and what the box and the arrows of one do. */
-function useRows({ entry, models }: Pick<ListProps, "entry" | "models">) {
+/**
+ * The rows of the list in the person's order, and what the box and the arrows of one do. Each
+ * changes the entry as it is saved by then, so two presses at once both count.
+ */
+function useRows({ entry, models, stays }: Pick<ListProps, "entry" | "models" | "stays">) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { save } = use(MenuModelsContext);
+  const { change } = use(MenuModelsContext);
+  const { source } = entry;
   const [said, say] = useState("");
   const rows = inOrder(models, (model) => model.id, entry.order);
   const order = rows.map((model) => model.id);
   const { list, keep } = useMoves(order.join("\n"));
-  const show = (model: string, shown: boolean) => {
-    const others = entry.hidden.filter((hidden) => hidden !== model);
-    save({ ...entry, hidden: shown ? others : [...others, model] });
-  };
-  const move = (model: Model, step: Step) => {
-    const next = moved(order, model.id, step);
-    keep(model.id, step);
-    // A model the provider does not list now keeps its place for when it comes back.
-    save({ ...entry, order: [...next, ...entry.order.filter((one) => !order.includes(one))] });
-    const place = count(next.indexOf(model.id) + 1, locale);
-    say(
-      t("settings.menuModels.moved", { model: model.name, place, all: count(next.length, locale) }),
+  const listed = models.map((model) => model.id);
+  const show = (id: string, shown: boolean) =>
+    void change(source, (latest) =>
+      withModel(latest, listed, { id, shown }, (one) => stays(one) !== undefined),
     );
+  const move = async ({ id, name }: Model, step: Step) => {
+    keep(id, step);
+    let place = 0;
+    const kept = await change(source, (latest) => {
+      const next = withMove(latest, listed, { id, step });
+      place = inOrder(listed, (one) => one, next.order).indexOf(id) + 1;
+      return next;
+    });
+    const all = count(listed.length, locale);
+    if (kept)
+      say(t("settings.menuModels.moved", { model: name, place: count(place, locale), all }));
   };
-  const reset = () => save({ ...entry, hidden: [], order: [] });
+  const reset = () => void change(source, () => ({ source, hidden: [], order: [] }));
   return { rows, order, list, said, show, move, reset };
 }
 
@@ -158,11 +202,12 @@ function useSearched(rows: readonly Model[]) {
   return { field, found, searching: wanted !== "" };
 }
 
-function ModelList({ id, entry, models, ids }: ListProps) {
+function ModelList({ id, entry, models, ids, stays }: ListProps) {
   const { t } = useTranslation();
-  const { rows, order, list, said, show, move, reset } = useRows({ entry, models });
+  const { rows, order, list, said, show, move, reset } = useRows({ entry, models, stays });
   const { field, found, searching } = useSearched(rows);
-  const visible = rows.filter((model) => !entry.hidden.includes(model.id));
+  const hidden = hiddenOf(order, entry, (model) => stays(model) !== undefined);
+  const last = hidden.length + 1 === order.length;
   return (
     <div id={id} className="flex flex-col gap-3">
       {field}
@@ -177,7 +222,7 @@ function ModelList({ id, entry, models, ids }: ListProps) {
           className="max-h-96 divide-y divide-line overflow-y-auto rounded-control border border-line"
         >
           {found.map((model) => {
-            const shown = visible.includes(model);
+            const shown = !hidden.includes(model.id);
             const at = order.indexOf(model.id);
             return (
               <ModelRow
@@ -185,10 +230,10 @@ function ModelList({ id, entry, models, ids }: ListProps) {
                 model={model}
                 ids={ids}
                 shown={shown}
-                only={shown && visible.length === 1}
+                stays={stays(model.id) ?? (shown && last ? "last" : undefined)}
                 canMove={(step) => !searching && order[at + step] !== undefined}
                 onShow={(next) => show(model.id, next)}
-                onMove={(step) => move(model, step)}
+                onMove={(step) => void move(model, step)}
               />
             );
           })}
@@ -205,15 +250,20 @@ function ModelList({ id, entry, models, ids }: ListProps) {
 }
 
 /** The row of a provider's page that opens the list. One model leaves nothing to hide or order. */
-export function MenuModels({ source, models, ids = false }: MenuModelsProps) {
+export function MenuModels({ source, models, ids: withIds = false, own }: MenuModelsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { entries } = use(MenuModelsContext);
+  const { entries, defaults } = use(MenuModelsContext);
+  const agent = useAgentInUse();
+  const favorites = useFavorites();
   const [open, setOpen] = useState(false);
   const list = useId();
   if (models.length < 2) return null;
-  const entry = entries.find((one) => one.source === source) ?? { source, hidden: [], order: [] };
-  const hidden = models.filter((model) => entry.hidden.includes(model.id)).length;
+  const entry = entryOf(entries, source);
+  const why = staysIn(defaults, agent, favorites.entries);
+  const stays = (model: string) => why(source, model, model === own);
+  const ids = models.map((model) => model.id);
+  const hidden = hiddenOf(ids, entry, (model) => stays(model) !== undefined).length;
   const everyAccount = source === "codex";
   return (
     <SettingsRow
@@ -240,7 +290,9 @@ export function MenuModels({ source, models, ids = false }: MenuModelsProps) {
         </>
       }
     >
-      {open ? <ModelList id={list} entry={entry} models={models} ids={ids} /> : null}
+      {open ? (
+        <ModelList id={list} entry={entry} models={models} ids={withIds} stays={stays} />
+      ) : null}
     </SettingsRow>
   );
 }

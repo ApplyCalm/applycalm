@@ -1,10 +1,10 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { choicesOf } from "../shared/choices.ts";
-import type { MenuModels } from "../shared/menu-models.ts";
+import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
 import { directionOf, type Settings } from "../shared/settings.ts";
 import { ChoicesContext } from "./choices.ts";
-import { MenuModelsContext } from "./menu-models.ts";
+import { defaultModels, entryOf, MenuModelsContext } from "./menu-models.ts";
 import { AnswersScreen } from "./answers/AnswersScreen.tsx";
 import { ApplicationsScreen } from "./applications/ApplicationsScreen.tsx";
 import { searchOfNew } from "./applications/search-route.ts";
@@ -173,11 +173,15 @@ function useBehind() {
 
 /** What the person chose in Settings, for every part of the page that follows it. */
 function Chosen({ state, children }: { state: SettingsState; readonly children: ReactNode }) {
-  const { settings, choose } = state;
+  const { settings, saveWith } = state;
   const choices = useMemo(() => choicesOf(settings), [settings]);
   const menu = {
     entries: settings.menuModels ?? NO_ENTRIES,
-    save: (entry: MenuModels) => choose({ menuModels: entry }),
+    defaults: useMemo(() => defaultModels(settings), [settings]),
+    change: (source: MenuSource, edit: (entry: MenuModels) => MenuModels) =>
+      saveWith(({ menuModels }) =>
+        window.applycalm.changeSettings({ menuModels: edit(entryOf(menuModels, source)) }),
+      ),
   };
   return (
     <DirectionProvider direction={directionOf(settings.language)}>

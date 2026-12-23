@@ -243,6 +243,7 @@ function ModelRows({
       <MenuModels
         source="codex"
         models={overview.models.map(({ id, displayName }) => ({ id, name: displayName }))}
+        own={overview.ownModel}
       />
       {rows.effort === null ? null : (
         <SettingsRow
