@@ -15,9 +15,9 @@ void test(
   async () => {
     const page = forms.pageUrl("person-sends");
     assert.deepEqual(await sendKeysInHost(freshFolder("send-keys"), page), {
-      finds: "applied",
       enter: "applied",
       stays: "applied",
+      shortcut: "applied",
       beside: "unclear",
       older: "unclear",
     });

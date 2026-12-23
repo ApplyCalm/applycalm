@@ -6,7 +6,7 @@ import { counts } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
-import { agentActing, carryPress } from "./presses.ts";
+import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
   forgetLook,
@@ -102,8 +102,6 @@ const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
 const byRequest = new Map<number, Sending>();
-
-const MODIFIERS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Fn"]);
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
 

@@ -30,8 +30,8 @@ let running = 0;
 export const presses = (type: string): boolean => type === "mouseDown" || type === "keyDown";
 
 /**
- * An input of a page. keys.ts keeps a key pressed elsewhere from it, and the app keeps the find
- * shortcut from it, before anything here hears the input.
+ * An input of a page. keys.ts keeps a key pressed elsewhere from it, and the app keeps its own
+ * shortcuts from it, before anything here hears the input.
  */
 export interface Heard {
   readonly defaultPrevented: boolean;
@@ -43,12 +43,23 @@ export interface Seen {
   readonly key?: string;
 }
 
+/** The keys that do nothing alone. */
+export const MODIFIERS: ReadonlySet<string> = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "AltGraph",
+  "Meta",
+  "CapsLock",
+  "Fn",
+]);
+
 /**
- * Whether an input `event` is a press that reaches the page. Cmd or Ctrl alone is none: the find
- * shortcut starts with it, and what it does with another key, that key's press or a click tells.
+ * Whether an input `event` is a press that reaches the page. Cmd or its like alone is none: a
+ * shortcut of the app's starts with it, and with another key or a click, that press tells.
  */
-export const pressesIn = (event: Heard, { type, key }: Seen): boolean =>
-  !event.defaultPrevented && presses(type) && key !== "Meta" && key !== "Control";
+export const pressesIn = (event: Heard, { type, key = "" }: Seen): boolean =>
+  !event.defaultPrevented && presses(type) && !MODIFIERS.has(key);
 
 /** Whether an act of the agent's runs now, on any tab. */
 export const agentActing = (): boolean => running > 0;

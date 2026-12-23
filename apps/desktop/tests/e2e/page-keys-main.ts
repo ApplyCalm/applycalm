@@ -10,10 +10,13 @@ app.on("web-contents-created", (_event, page) => {
   page.on("console-message", ({ message }) => {
     const [, keyCode, held] = ASK.exec(message) ?? [];
     if (keyCode === undefined) return;
-    const modifiers: ("meta" | "control")[] =
-      held === "mod" ? [process.platform === "darwin" ? "meta" : "control"] : [];
+    const mod: "meta" | "control" = process.platform === "darwin" ? "meta" : "control";
+    const modifiers = held === "mod" ? [mod] : [];
+    // A keyboard sends the held key by itself first, and its release last.
+    for (const alone of modifiers) page.sendInputEvent({ type: "keyDown", keyCode: alone });
     page.sendInputEvent({ type: "keyDown", keyCode, modifiers });
     page.sendInputEvent({ type: "keyUp", keyCode, modifiers });
+    for (const alone of modifiers) page.sendInputEvent({ type: "keyUp", keyCode: alone });
   });
 });
 
