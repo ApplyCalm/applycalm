@@ -191,11 +191,11 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
  */
 async function messaged(
   services: JobServices,
-  { application, text, steer }: AgentMessage,
+  { application, text, steer, fields }: AgentMessage,
   current: Current,
 ) {
   const id = Number(application);
-  const starts = await services.workspace(keepMessageStarts(id, text));
+  const starts = await services.workspace(keepMessageStarts(id, { text, fields }));
   services.changed(id);
   if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
   if (steer !== true) return;

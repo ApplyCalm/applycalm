@@ -37,7 +37,7 @@ export const takesFind =
   };
 
 /** A page's address without the part of it in view, which a page can change as it scrolls. */
-const documentOf = (address: string): string => address.split("#", 1)[0] ?? address;
+export const documentOf = (address: string): string => address.split("#", 1)[0] ?? address;
 
 /** The page the open find bar searches, with its address and its application as the bar opened. */
 interface Searched {
@@ -48,7 +48,7 @@ interface Searched {
 }
 
 /** Calls `left` as `page` goes elsewhere: with no address for a page it loads, and else with it. */
-function followMoves(page: WebContents, left: (address?: string) => void): void {
+export function followMoves(page: WebContents, left: (address?: string) => void): void {
   page.on("did-navigate", () => left());
   // Many job sites change the job on show with no load, as on Back.
   page.on("did-navigate-in-page", (_event, address, mainFrame) => {
@@ -57,7 +57,7 @@ function followMoves(page: WebContents, left: (address?: string) => void): void 
 }
 
 /** Gives the app's own page the keys that a tab's page has. */
-function takeKeys(window: BrowserWindow): void {
+export function takeKeys(window: BrowserWindow): void {
   // On macOS Electron brings the window forward with the keys, so one the person left stays.
   if (!window.isDestroyed() && window.isFocused()) window.webContents.focus();
 }

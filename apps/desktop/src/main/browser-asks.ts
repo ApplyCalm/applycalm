@@ -1,6 +1,7 @@
 // What the browser asks of the rest of the app.
 import type { i18n } from "i18next";
 import type { JobRuns } from "./job-run.ts";
+import type { PersonReads } from "./page-point.ts";
 import type { settingsKeeper } from "./settings-store.ts";
 
 /**
@@ -17,5 +18,7 @@ export const askedByBrowser = (
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
+  personReads: ((application) =>
+    runs()?.personReads(application) ?? Promise.resolve(undefined)) satisfies PersonReads,
   personMoves: async (move?: "reload") => runs()?.takeControl(move).catch(takeFailed),
 });

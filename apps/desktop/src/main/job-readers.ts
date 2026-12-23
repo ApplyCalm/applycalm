@@ -4,6 +4,8 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
+import { oneAtATime } from "./one-at-a-time.ts";
+import type { PersonReads } from "./page-point.ts";
 
 export interface ReaderManager {
   readonly currentApplication: () => number | undefined;
@@ -16,6 +18,8 @@ export interface ReaderManager {
    */
   readonly sendsOn: (tabId: number) => number | undefined;
   readonly readerFor: (application: number) => Promise<PageReader>;
+  /** The tab's reader for the person of `application`, which takes no tab, or none while it has none. */
+  readonly personReads: PersonReads;
   /** Gives the tab `application`'s turn opened back to the application that had it before. */
   readonly giveBack: (application: number) => void;
   /** Names `application` the tab's last user no more, nor gives the tab back to it, as it left work. */
@@ -35,7 +39,9 @@ export interface ReaderManager {
 function oneReader() {
   const hostsByApp = new Map<number, Set<string>>();
   let reading: { readonly application: number; readonly reader: PageReader } | undefined;
-  return async (page: WebContents, application: number) => {
+  // A turn that starts as the person's reader opens waits, or it would get the one closing.
+  const { inTurn } = oneAtATime();
+  const open = async (page: WebContents, application: number) => {
     if (reading?.application === application) return reading.reader;
     // A form held for another application stays on its line until this turn's harness hands the
     // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
@@ -48,6 +54,15 @@ function oneReader() {
       reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? [], application),
     };
     return reading.reader;
+  };
+  return (page: WebContents, application: number) => inTurn(() => open(page, application));
+}
+
+/** Reads the tab for the person of an application that has it. */
+function forPerson(tab: () => WebContents, open: ReturnType<typeof oneReader>): PersonReads {
+  return async (application) => {
+    const page = tab();
+    return tabOwners.ownerOf(page.id) === application ? open(page, application) : undefined;
   };
 }
 
@@ -100,6 +115,7 @@ export function readerManager(
       lend(application);
       return open(page, application);
     },
+    personReads: forPerson(tab, open),
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;
@@ -136,10 +152,12 @@ export interface TabUsers {
    * unless another application used them since.
    */
   readonly returnToWork: (application: number) => void;
+  readonly personReads: PersonReads;
 }
 
-export const tabUsers = ({ userOf, sendsOn, returns }: ReaderManager): TabUsers => ({
-  tabUser: userOf,
-  sendsOn,
-  returnToWork: returns,
+export const tabUsers = (readers: ReaderManager): TabUsers => ({
+  tabUser: readers.userOf,
+  sendsOn: readers.sendsOn,
+  returnToWork: readers.returns,
+  personReads: readers.personReads,
 });

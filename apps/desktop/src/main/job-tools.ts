@@ -2,6 +2,7 @@
 // of a turn on the application's tab, and the work its harness runs. A search turn has none of
 // ApplyCalm's tools.
 import { agentDrives, personsFromStart, type TabOwner } from "@applycalm/browser-engine/owner";
+import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { tabWithPerson } from "@applycalm/core/resume";
@@ -15,6 +16,7 @@ import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
 import { type PersonHelpers, personHelpers, turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
+import { fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -356,6 +358,7 @@ async function toolsOf(
   const { application, run } = scope;
   // A turn that drives the tab moves it only while the tab is still the agent's.
   const owner = () => made.owner?.owner;
+  let reader: PageReader | undefined;
   const openPages = async () => {
     made.onTab = true;
     const offWeb = () => offTheWeb(runs, application, scope.ended);
@@ -363,7 +366,7 @@ async function toolsOf(
     // A fill's own tools ask who drives before each step. A first turn has only these.
     const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
-    const reader = await runs.readers.readerFor(application);
+    reader = await runs.readers.readerFor(application);
     return browserRun(options, reader, scope, { owner, offWeb, crashed, theirs });
   };
   const drive = () => {
@@ -385,7 +388,7 @@ async function toolsOf(
       site: () => hostOf(options.tab().getURL()),
     });
   }
-  return scope.tools({ run, ...reach });
+  return scope.tools({ run, ...reach, fields: () => fieldsNow(reader) });
 }
 
 /**
