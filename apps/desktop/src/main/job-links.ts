@@ -1,7 +1,8 @@
 // Hears the "Open in ApplyCalm" links the system hands the app, and gives the page the address one
 // carries (ARCHITECTURE §9). Any web page can send one, so shared/job-link.ts reads it first.
 import { afterEveryBox } from "@applycalm/browser-engine/boxes";
-import { app, type BrowserWindow } from "electron";
+import { agentPresses, pressesIn } from "@applycalm/browser-engine/presses";
+import { app, type BrowserWindow, type WebContents } from "electron";
 import { Schema } from "effect";
 import {
   JOB_BOOKMARK,
@@ -26,6 +27,60 @@ export interface JobLinks {
   readonly serve: (window: BrowserWindow, served: ServedLinks) => void;
 }
 
+interface KeysInApp {
+  /** Keeps the keyboard out of every tab, until the person's next press. */
+  readonly hold: () => void;
+  /** Names the app's own page, which holds the keyboard meanwhile. */
+  readonly own: (page: WebContents) => void;
+}
+
+/**
+ * A page that opens in a tab takes the keyboard by itself, and an Enter meant for the browser would
+ * press its Submit. So after a link the tabs give it back, until the person presses a key, the
+ * mouse or a finger in the app's own page, or the mouse or a finger in a tab.
+ */
+function keysInApp(): KeysInApp {
+  let held = false;
+  let own: WebContents | undefined;
+  const pressedIn = (page: WebContents) => {
+    if (!held || agentPresses(page)) return;
+    held = false;
+    // The keyboard may have gone back to the app as this press began.
+    if (page !== own) page.focus();
+  };
+  const giveBack = () => {
+    if (held && own?.isDestroyed() === false) own.focus();
+  };
+  app.on("web-contents-created", (_event, page) => {
+    // In a turn of its own, as the system is still moving the keyboard here.
+    page.on("focus", () => {
+      if (page !== own) setImmediate(() => afterEveryBox(giveBack));
+    });
+    page.on("before-input-event", (event) => {
+      if (held && page !== own && !agentPresses(page)) event.preventDefault();
+    });
+    page.on("before-mouse-event", (event, mouse) => {
+      if (pressesIn(event, mouse)) pressedIn(page);
+    });
+    // A finger on the screen makes no mouse event here.
+    page.on("input-event", (_input, { type }) => {
+      if (type === "touchStart") pressedIn(page);
+    });
+  });
+  return {
+    hold: () => {
+      held = true;
+    },
+    own: (page) => {
+      own = page;
+      page.on("before-input-event", (event, key) => {
+        // A key held down since the browser is no press here.
+        if (!key.isAutoRepeat && pressesIn(event, key)) pressedIn(page);
+      });
+    },
+  };
+}
+
 /**
  * Hears links from now on. macOS sends one before the app is ready when the link started it, so
  * this runs as the main file loads. Windows and Linux start a program with the link among its
@@ -35,8 +90,11 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
   // The link the page has not taken, which waits for a window or a reload.
   let waiting = jobLinkIn(words);
   let tell: (() => void) | undefined;
+  const keys = keysInApp();
+  if (waiting !== undefined) keys.hold();
   const heard = (link: JobLink) => {
     waiting = keepLink(waiting, link);
+    keys.hold();
     tell?.();
   };
   app.on("open-url", (event, link) => {
@@ -69,6 +127,7 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
       window.webContents.on("before-input-event", (event, { type }) => {
         if (waiting !== undefined && type === "keyDown") event.preventDefault();
       });
+      keys.own(window.webContents);
       handle(window, LINK_CHANNELS.take, Schema.Undefined, () => {
         const link = waiting ?? null;
         waiting = undefined;

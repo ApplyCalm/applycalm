@@ -36,14 +36,39 @@ export const openUrl = (page: Page, link: string) => tell(page, `open-url ${link
 /** Makes the next call for the bookmark's copy fail. */
 export const breakCopy = (page: Page) => tell(page, "no-copy");
 
+/** Presses the mouse in the tab at `address`, as the person does. */
+export const clickTab = (page: Page, address: string) => tell(page, `click-in ${address}`);
+
+/** Presses the app's shortcut for Settings in the tab at `address`. */
+export const askSettingsInTab = (page: Page, address: string) =>
+  tell(page, `settings-in ${address}`);
+
+/** Puts a finger on the page of a tab, or on the app's own. */
+export async function touch(page: Page): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 2, y: 2 }],
+  });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
+/** Presses Enter as `pressEnter` does, in the tab at `address`. */
+export const enterInTab = (page: Page, userData: string, address: string) =>
+  entered(page, userData, `enter-in ${address}`);
+
 /**
  * Presses Enter as a keyboard does, right behind `link` when there is one, and gives whether the
  * app stopped it before the page.
  */
-export async function pressEnter(page: Page, userData: string, link?: string) {
+export const pressEnter = (page: Page, userData: string, link?: string) =>
+  entered(page, userData, link === undefined ? "press-enter" : `open-url-enter ${link}`);
+
+async function entered(page: Page, userData: string, line: string): Promise<string> {
   const file = join(userData, "enter");
   rmSync(file, { force: true });
-  await tell(page, link === undefined ? "press-enter" : `open-url-enter ${link}`);
+  await tell(page, line);
   return until("answer to the Enter", () =>
     existsSync(file) ? readFileSync(file, "utf8") || undefined : undefined,
   );
@@ -53,11 +78,14 @@ export async function pressEnter(page: Page, userData: string, link?: string) {
 export const nothingFocused = (page: Page): Promise<boolean> =>
   page.evaluate(() => document.activeElement === document.body);
 
-/** The address of the page the keyboard went to last. */
-export function keysNow(userData: string): string | undefined {
+/** The addresses of the pages the keyboard went to, in turn. */
+function keysWent(userData: string): readonly string[] {
   const file = join(userData, "keys-at");
-  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").at(-1) : undefined;
+  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
 }
+
+/** The address of the page the keyboard went to last. */
+export const keysNow = (userData: string): string | undefined => keysWent(userData).at(-1);
 
 /** Waits until the last page the keyboard went to is one whose address starts with `address`. */
 export const keysAt = (userData: string, address: string): Promise<true> =>
@@ -67,6 +95,16 @@ export const keysAt = (userData: string, address: string): Promise<true> =>
 export async function tabTakesKeys(page: Page, userData: string, address: string): Promise<void> {
   await tell(page, `keys-to ${address}`);
   await keysAt(userData, address);
+}
+
+/** Gives the tab at `address` the keyboard, and waits until the app's own page has it again. */
+export async function tabGivesKeysBack(page: Page, userData: string, address: string) {
+  const before = keysWent(userData).length;
+  await tell(page, `keys-to ${address}`);
+  await until("the keyboard back in the app", () => {
+    const [tab, back] = keysWent(userData).slice(before);
+    return (tab === address && back?.startsWith("applycalm://")) || undefined;
+  });
 }
 
 /** The page of the tab at `address`. */

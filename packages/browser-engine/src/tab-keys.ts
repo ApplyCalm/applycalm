@@ -17,7 +17,8 @@ export interface KeyTab {
 export function keepKeys(page: WebContents, takes: KeyOptions["takesKey"]): void {
   page.on("before-input-event", (event, press) => {
     // A press an act of the agent's sends is the page's, and none of those reaches the app.
-    if (agentPresses(page) || takes?.(press) !== true) return;
+    // One a job's link holds back (main/job-links.ts) does nothing in the app either.
+    if (event.defaultPrevented || agentPresses(page) || takes?.(press) !== true) return;
     event.preventDefault();
     // The page never sees it, so it counts for no form the page sends. It names no watch, so
     // the tab stays whose it is.

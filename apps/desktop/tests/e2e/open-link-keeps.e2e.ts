@@ -182,6 +182,8 @@ void test("an Enter goes to no form and no draft once a link comes", LIMIT, asyn
       assert.equal(await field.inputValue(), "Rana");
       if (ends !== undefined) await press(page, say, "errors.dismiss");
       await noticeGone(page);
+      // A key of the person's in the app, so a tab may have the keyboard again.
+      assert.equal(await pressEnter(page, userData), "passed");
     }
   } finally {
     await app.close();

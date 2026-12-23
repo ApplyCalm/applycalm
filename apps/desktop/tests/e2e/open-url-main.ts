@@ -3,9 +3,9 @@
 // --open-url=<link> comes before the app is ready, as when the link started it, and a page asks for
 // the next with a line on its console. It also gives a tab the keyboard when asked, and writes the
 // address of each page the keyboard goes to in the file keys-at. A line can also press Enter, by
-// itself or right after its link, before the page took it, or take the bookmark's copy away, so
-// the call for it fails. The window is never shown, so Electron moves the keys inside it and
-// leaves the owner's own window alone.
+// itself or right after its link, before the page took it, press Enter or the mouse in a tab, or
+// take the bookmark's copy away, so the call for it fails. The window is never shown, so Electron
+// moves the keys inside it and leaves the owner's own window alone.
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, ipcMain, type WebContents, webContents } from "electron";
@@ -16,6 +16,9 @@ const ASK = "open-url ";
 const ASK_ENTER = "open-url-enter ";
 const PRESS_ENTER = "press-enter";
 const KEYS = "keys-to ";
+const ENTER_IN = "enter-in ";
+const SETTINGS_IN = "settings-in ";
+const CLICK_IN = "click-in ";
 const NO_COPY = "no-copy";
 
 const hand = (link: string): void => {
@@ -34,13 +37,28 @@ const enter = (page: WebContents): void => {
   page.sendInputEvent({ type: "keyDown", keyCode: "Enter" });
 };
 
+const tabAt = (address: string): WebContents => {
+  const tab = webContents.getAllWebContents().find((page) => page.getURL() === address);
+  if (tab === undefined) throw new Error(`No tab shows ${address}`);
+  return tab;
+};
+
+const click = (page: WebContents): void => {
+  for (const type of ["mouseDown", "mouseUp"] as const)
+    page.sendInputEvent({ type, x: 2, y: 2, button: "left", clickCount: 1 });
+};
+
+/** Presses the app's shortcut for Settings in `page`. */
+const askSettings = (page: WebContents): void => {
+  const modifiers = [process.platform === "darwin" ? ("meta" as const) : ("control" as const)];
+  page.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers });
+};
+
 const giveKeys = (address: string): void => {
   // Electron would bring a shown window forward with them.
   if (BrowserWindow.getAllWindows().some((window) => window.isVisible()))
     throw new Error("The window is shown");
-  const tab = webContents.getAllWebContents().find((page) => page.getURL() === address);
-  if (tab === undefined) throw new Error(`No tab shows ${address}`);
-  tab.focus();
+  tabAt(address).focus();
 };
 
 app.on("web-contents-created", (_event, page) => {
@@ -55,6 +73,9 @@ app.on("web-contents-created", (_event, page) => {
     }
     if (message === PRESS_ENTER) enter(page);
     if (message.startsWith(KEYS)) giveKeys(message.slice(KEYS.length));
+    if (message.startsWith(ENTER_IN)) enter(tabAt(message.slice(ENTER_IN.length)));
+    if (message.startsWith(SETTINGS_IN)) askSettings(tabAt(message.slice(SETTINGS_IN.length)));
+    if (message.startsWith(CLICK_IN)) click(tabAt(message.slice(CLICK_IN.length)));
     if (message === NO_COPY) ipcMain.removeHandler(LINK_CHANNELS.copyBookmark);
   });
 });
