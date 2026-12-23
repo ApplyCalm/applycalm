@@ -16,6 +16,13 @@ void test("every word must begin a word of the title or the place, in any order"
     assert.ok(!matchesWords(KEEPER, words), words);
 });
 
+void test("a word may begin after a hyphen or a dash", () => {
+  for (const title of ["UX-Designer", "Lead\u2013Designer"])
+    assert.ok(matchesWords({ title, place: "" }, "designer"), title);
+  assert.ok(matchesWords(KEEPER, "time"));
+  assert.ok(!matchesWords(KEEPER, "part-timer"));
+});
+
 void test("a comma in either script gives another choice", () => {
   for (const words of ["designer, keeper", "designer، keeper", "york,,leeds"])
     assert.ok(matchesWords(KEEPER, words), words);

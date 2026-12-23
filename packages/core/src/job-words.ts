@@ -11,6 +11,10 @@ const wordsOf = (text: string): string[] =>
     .map((word) => word.replace(/^ال(?=\p{L}{2})/u, ""))
     .filter((word) => word !== "");
 
+/** Whether `word` begins with `asked`, or a part of it after a hyphen or a dash does. */
+const begins = (word: string, asked: string): boolean =>
+  [word, ...word.split(/\p{Pd}+/u)].some((part) => part.startsWith(asked));
+
 /**
  * Whether a job is one the person's words ask for. Each word must begin a word of its title or its
  * place, and a comma starts another choice. No words ask for every job.
@@ -25,7 +29,5 @@ export function matchesWords(
     .filter((choice) => choice.length > 0);
   if (choices.length === 0) return true;
   const own = wordsOf(`${job.title} ${job.place}`);
-  return choices.some((choice) =>
-    choice.every((asked) => own.some((word) => word.startsWith(asked))),
-  );
+  return choices.some((choice) => choice.every((asked) => own.some((word) => begins(word, asked))));
 }

@@ -253,11 +253,11 @@ void test(
     await scout.follow(listOf("again"), "");
     await sweepAt(NOW);
     await scout.stop((await employer()).id);
+    answers.set(feedOf("Again"), { body: '{"jobs":[]}' });
     await scout.follow(listOf("Again"), "");
     await sweepAt(NOW + HOUR);
-    assert.equal(timesAsked("again"), 1);
+    assert.deepEqual([timesAsked("again"), timesAsked("Again")], [1, 0]);
     assert.equal((await employer()).readAt, null);
-    answers.set(feedOf("Again"), { body: '{"jobs":[]}' });
     await sweepAt(NOW + DAY);
     assert.equal(timesAsked("Again"), 1);
   },
