@@ -6,11 +6,21 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { addActiveTime } from "@applycalm/core/active-time";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addCv } from "@applycalm/core/cvs";
+import {
+  append,
+  askSite,
+  answerSite,
+  endRun,
+  proposeRoute,
+  startRun,
+  waitingAsk,
+} from "@applycalm/core/runs";
+import { appliedByItself, lastMoveOf } from "@applycalm/core/sent-forms";
 import { storageLayer } from "@applycalm/core/storage";
-import { moveApplication } from "@applycalm/core/tracking";
 import { Effect } from "effect";
-import type { SqlClient } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { minutesLong } from "../../src/renderer/format.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { messagesOf } from "./messages.ts";
@@ -22,7 +32,7 @@ mkdirSync(shots, { recursive: true });
 /** A made-up application in the app's own workspace in `folder`, after `more` on it. */
 async function seed(
   folder: string,
-  more: (id: number) => Effect.Effect<void, unknown, SqlClient.SqlClient>,
+  more: (id: number, workspace: string) => Effect.Effect<void, unknown, SqlClient.SqlClient>,
 ) {
   const workspace = join(folder, "workspace");
   mkdirSync(workspace);
@@ -32,9 +42,50 @@ async function seed(
     location: "Leeds",
     sourceUrl: "http://127.0.0.1:1/orchard-lane/support-engineer",
     status: "in_progress",
-  }).pipe(Effect.tap(more));
+  }).pipe(Effect.tap((id) => more(id, workspace)));
   return Effect.runPromise(Effect.provide(adding, storageLayer(workspace)));
 }
+
+const SITE = "jobs.orchardlane.example";
+const DAY_MS = 24 * 60 * 60_000;
+
+/** What application `id`, saved three days ago, keeps once its site said that it arrived. */
+const sentByItself = (id: number, workspace: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const at = new Date(Date.now() - 3 * DAY_MS).toISOString();
+    yield* sql`UPDATE applications SET created_at = ${at} WHERE id = ${id}`;
+    yield* recordJob(workspace, id, {
+      company: "Orchard Lane",
+      role: "Support Engineer",
+      description:
+        "Orchard Lane makes stock software for fruit growers.\n\nYou answer growers by phone and email, and tell the engineers what breaks.",
+      language: "en",
+    });
+    const cv = yield* addCv({
+      name: "Support",
+      language: "en",
+      title: "Support Engineer",
+      summary: "Six years of support for shop software.",
+      entryIds: [],
+      template: "clean-classic",
+    });
+    const run = yield* startRun(id, "codex");
+    const url = `https://${SITE}/support-engineer/apply`;
+    yield* proposeRoute(run, { kind: "employer_site", url, evidence: "The employer's own form." });
+    yield* askSite(run, SITE);
+    const asked = (yield* waitingAsk(id))?.ask.at ?? "";
+    yield* answerSite(id, { domain: SITE, asked, confirmed: true });
+    yield* sql.withTransaction(
+      append(run, [
+        { kind: "tailor", cv, patches: [], at },
+        { kind: "tailorApproved", kept: [], file: "resume.pdf", at },
+      ]),
+    );
+    yield* endRun(run, "ended");
+    yield* addActiveTime(id, 14 * 60_000 + 9000);
+    assert.equal(yield* appliedByItself(id, SITE, yield* lastMoveOf(id)), "applied");
+  });
 
 void test(
   "the person's moves in an application's Workspace count as its active time",
@@ -80,12 +131,7 @@ for (const language of ["en", "ar"] as const)
       LIMIT,
       async () => {
         const folder = freshFolder(`active-record-${language}-${appearance}`);
-        const id = await seed(folder, (added) =>
-          Effect.andThen(
-            moveApplication(added, "applied"),
-            addActiveTime(added, 14 * 60_000 + 9000),
-          ),
-        );
+        const id = await seed(folder, sentByItself);
         const app = await startApp(folder, { language, appearance });
         try {
           const { page } = app;
@@ -94,9 +140,9 @@ for (const language of ["en", "ar"] as const)
             location.hash = `#applications/${of}`;
           }, String(id));
           const time = minutesLong(14, language);
-          await shown(page.getByText(messagesOf(language)("record.active", { time })), {
-            timeout: STEP_MS,
-          });
+          const say = messagesOf(language);
+          await shown(page.getByText(say("record.active", { time })), { timeout: STEP_MS });
+          await shown(page.getByText(say("record.appliedByItself", { site: SITE })));
           await page.screenshot({ path: join(shots, `record-${language}-${appearance}.png`) });
         } finally {
           await app.close();
