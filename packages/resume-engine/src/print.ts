@@ -101,11 +101,11 @@ const SURE_TO_FIT = 20;
  * a line of two directions, so a word that is sure to fit gets none.
  */
 const wholeWords = (html: string) =>
-  html.replace(/[^\s<>]+-[^\s<>]+/g, (word) =>
-    word.length > SURE_TO_FIT
-      ? `<span class="roomy">${word}</span>`
-      : `<span class="whole">${word}</span>`,
-  );
+  html.replace(/[^\s<>]+/g, (word) => {
+    if (!word.slice(1, -1).includes("-")) return word;
+    const letters = word.replace(/&#?\w+;/g, "'").length;
+    return `<span class="${letters > SURE_TO_FIT ? "roomy" : "whole"}">${word}</span>`;
+  });
 
 // Each part of the head is a flex item, which lays out as a line of its own.
 function entryHtml(entry: PrintableEntry, line: (item: string) => string): string {
