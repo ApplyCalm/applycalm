@@ -3,7 +3,7 @@ import type { ArrivedWords } from "./words.ts";
 
 export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedWords>> = {
   fr: {
-    says: "(?:(?:un grand )?merci(?: beaucoup)?|nous vous remercions) (?:pour|de) (?:votre|ta) candidature|merci d avoir (?:postulé|candidaté)|(?:votre|ta) candidature a (?:bien )?été (?:bien )?(?:envoyée|reçue|transmise|enregistrée|soumise|déposée)(?: avec succès)?|(?:votre|ta) candidature est bien (?:envoyée|arrivée|enregistrée)|nous avons bien reçu (?:votre|ta) candidature|candidature (?:envoyée|transmise|soumise|déposée)(?: avec succès)?|vous avez postulé avec succès",
+    says: "(?:votre|ta) candidature a (?:bien )?été (?:bien )?(?:envoyée|reçue|transmise|enregistrée|soumise|déposée)(?: avec succès)?|(?:votre|ta) candidature est bien (?:envoyée|arrivée|enregistrée)|nous avons bien reçu (?:votre|ta) candidature|candidature (?:envoyée|transmise|soumise|déposée)(?: avec succès)?|vous avez postulé avec succès",
     leads: "merci|merci beaucoup|félicitations|bravo|c est fait|parfait",
     greets: "bonjour|bonsoir|cher|chère|madame|monsieur",
     at: "chez|auprès de|à",
@@ -13,14 +13,14 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     moves:
       "suivant|suivante|étape suivante|page suivante|continuer|poursuivre|(?:enregistrer|sauvegarder) et (?:continuer|poursuivre)|passer à (?:l étape suivante|la suite)",
     not: "ne|n|pas|jamais|aucune?|sans|personne|rien",
-    got: "envoyée?s?|reçue?s?|transmise?s?|enregistrée?s?|soumise?s?|déposée?s?|parvenue?s?|arrivée?s?",
+    got: "envoyée?s?|reçue?s?|transmise?s?|enregistrée?s?|soumise?s?|déposée?s?|parvenue?s?|arrivée?s?|envoyer|transmettre|recevoir|enregistrer|soumettre|déposer|aboutir|parvenir|terminée?s?|finalisée?s?|complète?s?|achevée?s?|finie?s?",
     denies:
-      "erreurs?|échoué|échec|invalides?|réessayer|réessayez|nouvelle tentative|incomplète?s?|finaliser|finalisez|compléter|complétez|brouillon|expirée?|clôturée?|fermée|plus disponible|plus en ligne|confirmez|vérifiez|saisissez le code|déjà (?:postulé|candidaté)|presque (?:fini|terminé)|étape \\p{N}+ (?:sur )?\\p{N}+|champs? obligatoires?",
+      "erreurs?|échoué|échec|invalides?|réessayer|réessayez|nouvelle tentative|incomplète?s?|finaliser|finalisez|compléter|complétez|brouillon|expirée?|clôturée?|fermée|plus disponible|plus en ligne|confirmez|vérifiez|saisissez le code|déjà (?:postulé|candidaté)|presque (?:fini|terminé)|étape \\p{N}+ (?:sur )?\\p{N}+|champs? obligatoires?|terminer|terminez|achever|achevez|finir|finissez|(?:confirmer|vérifier|valider)(?! (?:la )?(?:bonne )?réception)|confirme (?:ton|ta)|vérifie (?:ton|ta)|validez|réessaye|impossible d\\p{L}*|n a pas pu|malheureusement",
     alone:
       "(?:entretien|premier entretien|entretien téléphonique|offre|proposition|embauche|présélection)|(?:mes|vos|toutes les|anciennes) candidatures(?: \\p{N}+)?|candidatures|retirer(?: ma| la)?(?: candidature)?",
   },
   es: {
-    says: "(?:muchas )?gracias por (?:tu|su|la) (?:solicitud|candidatura|postulación)|(?:muchas )?gracias por (?:postularte|postularse|postular|(?:inscribirte|inscribirse) (?:en|a) (?:esta|la|nuestra) oferta)|(?:tu|su|la) (?:solicitud|candidatura|postulación) (?:ha sido|fue|se ha|se) (?:enviada|recibida|registrada|presentada|enviado|recibido|registrado|presentado|envió|recibió|registró)(?: correctamente| con éxito| exitosamente)?|hemos recibido (?:correctamente )?(?:tu|su) (?:solicitud|candidatura|postulación)|(?:solicitud|candidatura|postulación) (?:enviada|presentada)(?: correctamente| con éxito| exitosamente)?|te has postulado (?:correctamente|con éxito)|te has inscrito (?:correctamente |con éxito )?en (?:esta|la) oferta|te postulaste (?:correctamente|con éxito|exitosamente)",
+    says: "(?:tu|su|la) (?:solicitud|candidatura|postulación) (?:ha sido|fue|se ha|se) (?:enviada|recibida|registrada|presentada|enviado|recibido|registrado|presentado|envió|recibió|registró)(?: correctamente| con éxito| exitosamente)?|hemos recibido (?:correctamente )?(?:tu|su) (?:solicitud|candidatura|postulación)|(?:solicitud|candidatura|postulación) (?:enviada|presentada)(?: correctamente| con éxito| exitosamente)?|te has postulado (?:correctamente|con éxito)|te has inscrito (?:correctamente |con éxito )?en (?:esta|la) oferta|te postulaste (?:correctamente|con éxito|exitosamente)",
     leads: "gracias|muchas gracias|enhorabuena|felicidades|felicitaciones|listo|perfecto|genial",
     greets: "hola|estimado|estimada|buenos días",
     at: "en|a",
@@ -31,14 +31,14 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     moves:
       "siguiente|siguiente paso|página siguiente|continuar|seguir|avanzar|guardar y (?:continuar|seguir)",
     not: "no|nunca|ningun\\p{L}*|ningún|sin|nadie|nada|tampoco",
-    got: "enviad\\p{L}*|envió|recibid\\p{L}*|recibimos|recibió|registrad\\p{L}*|registró|presentad\\p{L}*",
+    got: "enviad\\p{L}*|envió|recibid\\p{L}*|recibimos|recibió|registrad\\p{L}*|registró|presentad\\p{L}*|enviar|enviarse|recibir|registrar|registrarse|presentar|terminad\\p{L}*|completad\\p{L}*|finalizad\\p{L}*|complet[ao]|list[ao]",
     denies:
-      "error|errores|falló|fallado|fallida|ha ido mal|salió mal|inválid\\p{L}*|vuelve a intentarlo|inténtalo de nuevo|intente de nuevo|inténtelo de nuevo|incomplet\\p{L}*|completar|completa (?:tu|su)|borrador|caducad\\p{L}*|expirad\\p{L}*|expiró|cerrad\\p{L}*|ya no está disponible|confirma tu|confirme su|verifica tu|verifique su|introduce el código|ingresa el código|ya te has (?:inscrito|postulado)|ya te postulaste|casi (?:listo|terminado|has terminado)|paso \\p{N}+ (?:de )?\\p{N}+|campos? obligatorios?",
+      "error|errores|falló|fallado|fallida|ha ido mal|salió mal|inválid\\p{L}*|vuelve a intentarlo|inténtalo de nuevo|intente de nuevo|inténtelo de nuevo|incomplet\\p{L}*|completar|completa (?:tu|su)|borrador|caducad\\p{L}*|expirad\\p{L}*|expiró|cerrad\\p{L}*|ya no está disponible|confirma tu|confirme su|verifica tu|verifique su|introduce el código|ingresa el código|ya te has (?:inscrito|postulado)|ya te postulaste|casi (?:listo|terminado|has terminado)|paso \\p{N}+ (?:de )?\\p{N}+|campos? obligatorios?|no (?:se )?(?:ha|han|hemos) podido|no se pudo|no pudimos|no (?:es|fue|ha sido) posible|terminar|termina (?:tu|su)|termine su|finalizar|finaliza (?:tu|su)|finalice|complete (?:tu|su|el|la|los|las)|concluir|(?:confirmar|verificar|validar)(?! (?:la )?recepción)|confirma|confirme|verifica|verifique|valid[ae] (?:tu|su)|lamentablemente",
     alone:
       "(?:entrevista|primera entrevista|entrevista telefónica|oferta|propuesta|contratación|preselección)|(?:mis|tus|sus|todas las) (?:solicitudes|candidaturas|postulaciones)(?: \\p{N}+)?|solicitudes|candidaturas|postulaciones|retirar(?: (?:mi |la )?(?:candidatura|solicitud|postulación))?",
   },
   pt: {
-    says: "(?:muito )?obrigad[oa] (?:pela|por) (?:sua |tua |a sua |a tua )?candidatura|(?:muito )?obrigad[oa] por (?:se candidatar|te candidatares|concorrer)|agradecemos (?:a )?(?:sua|tua) candidatura|(?:a )?(?:sua|tua) candidatura foi (?:enviada|recebida|submetida|registrada|registada|concluída|realizada)(?: com sucesso)?|recebemos (?:a )?(?:sua|tua) candidatura|candidatura (?:enviada|submetida|realizada)(?: com sucesso)?|(?:você se candidatou|candidatou se) com sucesso",
+    says: "(?:a )?(?:sua|tua) candidatura foi (?:enviada|recebida|submetida|registrada|registada|concluída|realizada)(?: com sucesso)?|recebemos (?:a )?(?:sua|tua) candidatura|candidatura (?:enviada|submetida|realizada)(?: com sucesso)?|(?:você se candidatou|candidatou se) com sucesso",
     leads: "obrigado|obrigada|muito obrigado|muito obrigada|parabéns|pronto|sucesso|tudo certo",
     greets: "olá|oi|prezado|prezada|caro|cara|bom dia",
     at: "na|no|à|ao|em",
@@ -49,14 +49,14 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     moves:
       "próximo|próxima|próximo passo|próxima etapa|seguinte|passo seguinte|continuar|avançar|prosseguir|(?:salvar|guardar) e (?:continuar|avançar)",
     not: "não|nunca|nenhum\\p{L}*|sem|ninguém|nada",
-    got: "enviad\\p{L}*|recebid\\p{L}*|recebemos|submetid\\p{L}*|registrad\\p{L}*|registad\\p{L}*|concluíd\\p{L}*|realizad\\p{L}*",
+    got: "enviad\\p{L}*|recebid\\p{L}*|recebemos|submetid\\p{L}*|registrad\\p{L}*|registad\\p{L}*|concluíd\\p{L}*|realizad\\p{L}*|enviar|receber|registrar|registar|submeter|pront[ao]|complet[ao]|terminad\\p{L}*|finalizad\\p{L}*",
     denies:
-      "erro|erros|falhou|falha|deu errado|correu mal|inválid\\p{L}*|tente novamente|tentar novamente|incomplet\\p{L}*|completar|complete (?:a |o )?(?:sua|seu)|concluir (?:a )?sua|rascunho|expirad\\p{L}*|expirou|encerrad\\p{L}*|já não está disponível|não está mais|confirme (?:o )?(?:seu|teu)|verifique (?:o )?(?:seu|sua)|(?:digite|insira|introduza) o código|já se candidatou|quase (?:lá|pronto)|(?:passo|etapa) \\p{N}+ (?:de )?\\p{N}+|campos? obrigatórios?",
+      "erro|erros|falhou|falha|deu errado|correu mal|inválid\\p{L}*|tente novamente|tentar novamente|incomplet\\p{L}*|completar|complete (?:a |o )?(?:sua|seu)|concluir (?:a )?sua|rascunho|expirad\\p{L}*|expirou|encerrad\\p{L}*|já não está disponível|não está mais|confirme (?:o )?(?:seu|teu)|verifique (?:o )?(?:seu|sua)|(?:digite|insira|introduza) o código|já se candidatou|quase (?:lá|pronto)|(?:passo|etapa) \\p{N}+ (?:de )?\\p{N}+|campos? obrigatórios?|não foi possível|não conseguimos|não pôde|finalizar|finalize (?:a |o )?(?:sua|seu)|terminar|termine (?:a |o )?(?:sua|seu)|concluir|conclua|(?:confirmar|verificar|validar)(?! (?:o )?recebimento)|confirme|verifique|valide|infelizmente",
     alone:
       "(?:entrevista|primeira entrevista|proposta|oferta|contratação|triagem)|(?:minhas|as minhas|suas|as suas|todas as) candidaturas(?: \\p{N}+)?|candidaturas|(?:retirar|cancelar)(?: (?:a )?candidatura)?",
   },
   it: {
-    says: "grazie (?:mille )?per (?:la tua|la sua|la|esserti|aver inviato la tua|aver inviato la sua) ?(?:candidatura|candidat[oa])|la (?:tua|sua) candidatura è stata (?:inviata|ricevuta|trasmessa|registrata|presentata)(?: correttamente| con successo)?|abbiamo ricevuto (?:correttamente )?la (?:tua|sua) candidatura|candidatura (?:inviata|trasmessa|presentata)(?: correttamente| con successo)?|ti sei candidat[oa] (?:correttamente|con successo)",
+    says: "la (?:tua|sua) candidatura è stata (?:inviata|ricevuta|trasmessa|registrata|presentata)(?: correttamente| con successo)?|abbiamo ricevuto (?:correttamente )?la (?:tua|sua) candidatura|candidatura (?:inviata|trasmessa|presentata)(?: correttamente| con successo)?|ti sei candidat[oa] (?:correttamente|con successo)",
     leads: "grazie|grazie mille|congratulazioni|complimenti|fatto|perfetto|ottimo",
     greets: "ciao|gentile|buongiorno|salve|caro|cara",
     at: "presso|a|in|da",
@@ -66,14 +66,14 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     moves:
       "avanti|successivo|prossimo|passo successivo|pagina successiva|continua|prosegui|procedi|salva e (?:continua|prosegui)",
     not: "non|mai|nessun\\p{L}*|senza|nulla|niente",
-    got: "inviat\\p{L}*|ricevut\\p{L}*|trasmess\\p{L}*|registrat\\p{L}*|presentat\\p{L}*",
+    got: "inviat\\p{L}*|ricevut\\p{L}*|trasmess\\p{L}*|registrat\\p{L}*|presentat\\p{L}*|inviare|ricevere|trasmettere|registrare|presentare|complet[ao]|completat\\p{L}*|terminat\\p{L}*|conclus\\p{L}*|finit\\p{L}*",
     denies:
-      "errore|errori|fallit\\p{L}*|andato storto|non valid\\p{L}*|riprova|riprovare|incomplet\\p{L}*|completare|completa (?:la|il)|bozza|scadut\\p{L}*|chius\\p{L}*|non è più disponibile|conferma (?:la tua|il tuo|l)|verifica (?:la tua|il tuo|l)|inserisci il codice|già candidat\\p{L}*|quasi (?:finito|fatto)|(?:passo|passaggio|fase) \\p{N}+ (?:di )?\\p{N}+|camp[oi] obbligator\\p{L}*",
+      "errore|errori|fallit\\p{L}*|andato storto|non valid\\p{L}*|riprova|riprovare|incomplet\\p{L}*|completare|completa (?:la|il)|bozza|scadut\\p{L}*|chius\\p{L}*|non è più disponibile|conferma (?:la tua|il tuo|l)|verifica (?:la tua|il tuo|l)|inserisci il codice|già candidat\\p{L}*|quasi (?:finito|fatto)|(?:passo|passaggio|fase) \\p{N}+ (?:di )?\\p{N}+|camp[oi] obbligator\\p{L}*|non è stato possibile|impossibile|non siamo riusciti|non è possibile|concludere|concludi|terminare|finire|finisci|ultimare|completi|(?:confermare|verificare)(?! (?:la )?ricezione)|confermi|conferma (?:la|il) su[ao]|verifichi|verifica|convalid\\p{L}*|purtroppo",
     alone:
       "(?:colloquio|primo colloquio|colloquio telefonico|offerta|proposta|assunzione|selezione)|(?:le mie|le tue|tutte le) candidature(?: \\p{N}+)?|candidature|(?:ritira|ritirare)(?: (?:la )?candidatura)?",
   },
   ro: {
-    says: "(?:îți |vă )?mulțumi(?:m|m mult) pentru (?:aplicație|aplicația ta|aplicația dumneavoastră|candidatura ta|candidatura dumneavoastră|candidatură|că ai aplicat|că ați aplicat)|(?:aplicația|candidatura) (?:ta|dumneavoastră|dvs) a fost (?:trimisă|primită|înregistrată|transmisă|depusă)(?: cu succes)?|am primit (?:aplicația|candidatura) (?:ta|dumneavoastră|dvs)|(?:ai|ați) aplicat cu succes|(?:aplicație|candidatură) trimisă(?: cu succes)?",
+    says: "(?:aplicația|candidatura) (?:ta|dumneavoastră|dvs) a fost (?:trimisă|primită|înregistrată|transmisă|depusă)(?: cu succes)?|am primit (?:aplicația|candidatura) (?:ta|dumneavoastră|dvs)|(?:ai|ați) aplicat cu succes|(?:aplicație|candidatură) trimisă(?: cu succes)?",
     leads: "mulțumim|îți mulțumim|vă mulțumim|felicitări|gata|succes",
     greets: "bună|bună ziua|salut|stimate|stimată|dragă",
     at: "la",
@@ -82,9 +82,9 @@ export const ROMANCE: Readonly<Record<"fr" | "es" | "pt" | "it" | "ro", ArrivedW
     moves:
       "următorul|următoarea|înainte|pasul următor|pagina următoare|continuă|continuați|mai departe|salvează și continuă",
     not: "nu|n|niciodată|nici|fără|nimeni|nimic|niciun|nicio",
-    got: "trimis\\p{L}*|primit\\p{L}*|înregistrat\\p{L}*|transmis\\p{L}*|depus\\p{L}*",
+    got: "trimis\\p{L}*|primit\\p{L}*|înregistrat\\p{L}*|transmis\\p{L}*|depus\\p{L}*|trimite|primi|înregistra|transmite|depune|finalizat\\p{L}*|complet|completă|gata|încheiat\\p{L}*|terminat\\p{L}*",
     denies:
-      "eroare|erori|eșuat|greșit|nevalid\\p{L}*|invalid\\p{L}*|încearcă din nou|încercați din nou|reîncearcă|incomplet\\p{L}*|finaliza|finalizează|completează|completați|ciornă|schiță|expirat\\p{L}*|închis\\p{L}*|nu mai este|confirmă|confirmați|verifică|verificați|introdu codul|introduceți codul|ai aplicat deja|ați aplicat deja|aproape gata|pasul \\p{N}+ (?:din )?\\p{N}+|câmp\\p{L}* obligatori\\p{L}*",
+      "eroare|erori|eșuat|greșit|nevalid\\p{L}*|invalid\\p{L}*|încearcă din nou|încercați din nou|reîncearcă|incomplet\\p{L}*|finaliza|finalizează|completează|completați|ciornă|schiță|expirat\\p{L}*|închis\\p{L}*|nu mai este|confirmă|confirmați|verifică|verificați|introdu codul|introduceți codul|ai aplicat deja|ați aplicat deja|aproape gata|pasul \\p{N}+ (?:din )?\\p{N}+|câmp\\p{L}* obligatori\\p{L}*|nu am putut|nu s a putut|nu a putut|nu (?:este|a fost) posibil|a încheia|încheie|încheiați|a termina|termină|a completa|finalizați|definitiva|(?:confirma|verifica)(?! primirea)|confirmi|verifici|validează|validați|din păcate",
     alone:
       "(?:interviu|primul interviu|interviu telefonic|ofertă|angajare)|(?:aplicațiile|candidaturile) (?:mele|tale)(?: \\p{N}+)?|aplicații|candidaturi|(?:retrage|retrageți)(?: (?:aplicația|candidatura))?",
   },

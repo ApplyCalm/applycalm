@@ -6,7 +6,7 @@ export interface ArrivedCase {
   /** The button that sends the application, and "Next". */
   readonly sendApplication: string;
   readonly next: string;
-  /** "Thank you for your application", "we received it", "it was sent". */
+  /** "We received your application", "it was sent" and "it is complete". */
   readonly arrived: readonly string[];
   /** "We did not receive your application" or "it was not sent". */
   readonly notReceived: string;
@@ -29,8 +29,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Bewerbung absenden",
     next: "Weiter",
     arrived: [
-      "Vielen Dank für Ihre Bewerbung!",
-      "Vielen Dank für deine Bewerbung bei der Obstgasse GmbH.",
+      "Deine Bewerbung ist eingegangen bei der Obstgasse GmbH.",
       "Ihre Bewerbung wurde erfolgreich übermittelt.",
       "Hallo Rana, wir haben Ihre Bewerbung erhalten.",
       "Bewerbung erfolgreich versendet",
@@ -47,12 +46,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   nl: {
     sendApplication: "Sollicitatie versturen",
     next: "Volgende",
-    arrived: [
-      "Bedankt voor je sollicitatie!",
-      "We hebben je sollicitatie ontvangen.",
-      "Uw sollicitatie is succesvol verzonden",
-      "Bedankt voor je sollicitatie bij Boomgaard",
-    ],
+    arrived: ["We hebben je sollicitatie ontvangen.", "Uw sollicitatie is succesvol verzonden"],
     notReceived: "We hebben je sollicitatie niet ontvangen.",
     failed: "Er ging iets mis.",
     draft: "Je sollicitatie is als concept opgeslagen.",
@@ -64,11 +58,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   sv: {
     sendApplication: "Skicka ansökan",
     next: "Nästa",
-    arrived: [
-      "Tack för din ansökan!",
-      "Vi har tagit emot din ansökan.",
-      "Din ansökan har skickats",
-    ],
+    arrived: ["Vi har tagit emot din ansökan.", "Din ansökan har skickats"],
     notReceived: "Vi har inte tagit emot din ansökan.",
     failed: "Något gick fel. Försök igen.",
     draft: "Din ansökan är sparad som utkast.",
@@ -80,7 +70,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   no: {
     sendApplication: "Send søknad",
     next: "Neste",
-    arrived: ["Takk for søknaden!", "Vi har mottatt søknaden din.", "Søknaden din er sendt inn"],
+    arrived: ["Vi har mottatt søknaden din.", "Søknaden din er sendt inn"],
     notReceived: "Vi har ikke mottatt søknaden din.",
     failed: "Noe gikk galt. Prøv igjen.",
     draft: "Søknaden din er lagret som utkast.",
@@ -92,7 +82,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   da: {
     sendApplication: "Send ansøgning",
     next: "Næste",
-    arrived: ["Tak for din ansøgning!", "Vi har modtaget din ansøgning.", "Din ansøgning er sendt"],
+    arrived: ["Vi har modtaget din ansøgning.", "Din ansøgning er sendt"],
     notReceived: "Vi har ikke modtaget din ansøgning.",
     failed: "Noget gik galt. Prøv igen.",
     draft: "Din ansøgning er gemt som kladde.",
@@ -104,11 +94,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   fi: {
     sendApplication: "Lähetä hakemus",
     next: "Seuraava",
-    arrived: [
-      "Kiitos hakemuksestasi!",
-      "Olemme vastaanottaneet hakemuksesi.",
-      "Hakemuksesi on lähetetty onnistuneesti",
-    ],
+    arrived: ["Olemme vastaanottaneet hakemuksesi.", "Hakemuksesi on lähetetty onnistuneesti"],
     notReceived: "Hakemustasi ei ole lähetetty.",
     failed: "Jokin meni pieleen.",
     draft: "Hakemuksesi on tallennettu luonnoksena.",
@@ -121,10 +107,9 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Envoyer ma candidature",
     next: "Suivant",
     arrived: [
-      "Merci pour votre candidature !",
       "Votre candidature a bien été envoyée.",
       "Bonjour Rana, nous avons bien reçu votre candidature.",
-      "Merci d’avoir postulé chez Le Verger",
+      "Votre candidature a été envoyée à Le Verger",
       "Candidature envoyée avec succès",
     ],
     notReceived: "Votre candidature n’a pas été envoyée.",
@@ -139,10 +124,9 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Enviar solicitud",
     next: "Siguiente",
     arrived: [
-      "¡Gracias por tu solicitud!",
       "Tu candidatura se ha enviado correctamente.",
       "Hemos recibido tu candidatura.",
-      "Gracias por postularte en El Huerto",
+      "Te has postulado con éxito en El Huerto",
       "Su postulación fue enviada con éxito",
     ],
     notReceived: "No hemos recibido tu candidatura.",
@@ -157,11 +141,9 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Enviar candidatura",
     next: "Próximo",
     arrived: [
-      "Obrigado pela sua candidatura!",
       "Sua candidatura foi enviada com sucesso.",
       "A tua candidatura foi submetida com sucesso",
       "Olá Rana, recebemos sua candidatura.",
-      "Obrigada por se candidatar",
     ],
     notReceived: "Sua candidatura não foi enviada.",
     failed: "Ocorreu um erro. Tente novamente.",
@@ -175,7 +157,6 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Invia candidatura",
     next: "Avanti",
     arrived: [
-      "Grazie per la tua candidatura!",
       "La tua candidatura è stata inviata con successo.",
       "Abbiamo ricevuto la tua candidatura.",
       "Candidatura inviata",
@@ -191,11 +172,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   ro: {
     sendApplication: "Trimite aplicația",
     next: "Pasul următor",
-    arrived: [
-      "Mulțumim pentru aplicație!",
-      "Aplicația ta a fost trimisă cu succes.",
-      "Am primit aplicația ta.",
-    ],
+    arrived: ["Aplicația ta a fost trimisă cu succes.", "Am primit aplicația ta."],
     notReceived: "Aplicația ta nu a fost trimisă.",
     failed: "A apărut o eroare.",
     draft: "Aplicația ta a fost salvată ca ciornă.",
@@ -208,7 +185,6 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Wyślij aplikację",
     next: "Dalej",
     arrived: [
-      "Dziękujemy za aplikację!",
       "Twoja aplikacja została wysłana.",
       "Otrzymaliśmy Twoje zgłoszenie.",
       "Aplikacja wysłana",
@@ -224,11 +200,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   cs: {
     sendApplication: "Odeslat přihlášku",
     next: "Další",
-    arrived: [
-      "Děkujeme za zaslání životopisu!",
-      "Vaše přihláška byla úspěšně odeslána.",
-      "Přijali jsme vaši přihlášku.",
-    ],
+    arrived: ["Vaše přihláška byla úspěšně odeslána.", "Přijali jsme vaši přihlášku."],
     notReceived: "Vaše přihláška nebyla odeslána.",
     failed: "Něco se pokazilo, zkuste to znovu.",
     draft: "Vaše přihláška byla uložena jako koncept.",
@@ -240,11 +212,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   sk: {
     sendApplication: "Odoslať žiadosť",
     next: "Ďalej",
-    arrived: [
-      "Ďakujeme za vašu žiadosť!",
-      "Vaša žiadosť bola úspešne odoslaná.",
-      "Prijali sme vašu žiadosť.",
-    ],
+    arrived: ["Vaša žiadosť bola úspešne odoslaná.", "Prijali sme vašu žiadosť."],
     notReceived: "Vaša žiadosť nebola odoslaná.",
     failed: "Vyskytla sa chyba.",
     draft: "Vaša žiadosť bola uložená ako koncept.",
@@ -256,11 +224,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   hu: {
     sendApplication: "Jelentkezés elküldése",
     next: "Következő",
-    arrived: [
-      "Köszönjük a jelentkezését!",
-      "Jelentkezését sikeresen megkaptuk.",
-      "Kedves Rana, megkaptuk a jelentkezésedet.",
-    ],
+    arrived: ["Jelentkezését sikeresen megkaptuk.", "Kedves Rana, megkaptuk a jelentkezésedet."],
     notReceived: "Jelentkezését nem kaptuk meg.",
     failed: "Hiba történt. Próbálja újra.",
     draft: "Jelentkezését piszkozatként mentettük.",
@@ -272,11 +236,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   hr: {
     sendApplication: "Pošalji prijavu",
     next: "Dalje",
-    arrived: [
-      "Hvala na prijavi!",
-      "Vaša prijava je uspješno poslana.",
-      "Zaprimili smo vašu prijavu.",
-    ],
+    arrived: ["Vaša prijava je uspješno poslana.", "Zaprimili smo vašu prijavu."],
     notReceived: "Vaša prijava nije poslana.",
     failed: "Došlo je do pogreške.",
     draft: "Vaša prijava je spremljena kao skica.",
@@ -288,7 +248,7 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
   sr: {
     sendApplication: "Пошаљи пријаву",
     next: "Даље",
-    arrived: ["Хвала на пријави!", "Vaša prijava je uspešno poslata.", "Примили смо вашу пријаву."],
+    arrived: ["Vaša prijava je uspešno poslata.", "Примили смо вашу пријаву."],
     notReceived: "Ваша пријава није послата.",
     failed: "Дошло је до грешке.",
     draft: "Ваша пријава је сачувана као нацрт.",
@@ -302,7 +262,6 @@ export const WESTERN: Readonly<Record<string, ArrivedCase>> = {
     next: "İleri",
     arrived: [
       "BAŞVURUNUZ ALINDI",
-      "Başvurunuz için teşekkür ederiz.",
       "Başvurunuz başarıyla gönderilmiştir.",
       "Merhaba Rana, başvurunuzu aldık.",
     ],

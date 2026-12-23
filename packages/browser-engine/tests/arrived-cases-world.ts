@@ -6,11 +6,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   bg: {
     sendApplication: "Изпрати кандидатурата",
     next: "Напред",
-    arrived: [
-      "Благодарим за кандидатурата!",
-      "Вашата кандидатура е изпратена успешно.",
-      "Получихме вашата кандидатура.",
-    ],
+    arrived: ["Вашата кандидатура е изпратена успешно.", "Получихме вашата кандидатура."],
     notReceived: "Вашата кандидатура не е изпратена.",
     failed: "Възникна грешка. Опитайте отново.",
     draft: "Вашата кандидатура е запазена като чернова.",
@@ -23,10 +19,9 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Отправить отклик",
     next: "Далее",
     arrived: [
-      "Спасибо за отклик!",
       "Ваш отклик успешно отправлен.",
       "Мы получили вашу заявку.",
-      "Здравствуйте, Рана! Ваше резюме отправлено.",
+      "Здравствуйте, Рана! Ваша заявка принята.",
     ],
     notReceived: "Ваш отклик не отправлен.",
     failed: "Произошла ошибка. Попробуйте ещё раз.",
@@ -39,11 +34,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   uk: {
     sendApplication: "Надіслати відгук",
     next: "Далі",
-    arrived: [
-      "Дякуємо за ваш відгук!",
-      "Ваш відгук успішно надіслано.",
-      "Ми отримали вашу заявку.",
-    ],
+    arrived: ["Ваш відгук успішно надіслано.", "Ми отримали вашу заявку."],
     notReceived: "Ваш відгук не надіслано.",
     failed: "Сталася помилка. Спробуйте ще раз.",
     draft: "Ваш відгук збережено як чернетку.",
@@ -56,7 +47,6 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Υποβολή αίτησης",
     next: "Επόμενο",
     arrived: [
-      "Ευχαριστούμε για την αίτησή σας!",
       "Η ΑΙΤΗΣΗ ΣΑΣ ΥΠΟΒΛΗΘΗΚΕ",
       "Λάβαμε την αίτησή σας.",
       "Η αίτησή σας υποβλήθηκε με επιτυχία.",
@@ -72,12 +62,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   he: {
     sendApplication: "שליחת מועמדות",
     next: "הבא",
-    arrived: [
-      "תודה על הגשת המועמדות!",
-      "מועמדותך התקבלה בהצלחה.",
-      "קיבלנו את קורות החיים שלך.",
-      "המועמדות שלך נשלחה",
-    ],
+    arrived: ["מועמדותך התקבלה בהצלחה.", "קיבלנו את המועמדות שלך.", "המועמדות שלך נשלחה"],
     notReceived: "מועמדותך לא נשלחה.",
     failed: "אירעה שגיאה. נסו שוב.",
     draft: "מועמדותך נשמרה כטיוטה. זוהי טיוטה.",
@@ -91,9 +76,8 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     next: "مرحله بعد",
     arrived: [
       "درخواست شما با موفقیت ثبت شد.",
-      "رزومه شما ارسال شده‌است.",
+      "درخواست شما ارسال شده‌است.",
       "درخواست شما را دریافت کردیم.",
-      "با تشکر از ارسال رزومه",
     ],
     notReceived: "درخواست شما ارسال نشد.",
     failed: "خطایی رخ داد. دوباره تلاش کنید.",
@@ -106,11 +90,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   ur: {
     sendApplication: "درخواست جمع کریں",
     next: "اگلا",
-    arrived: [
-      "آپ کی درخواست موصول ہو گئی ہے۔",
-      "درخواست دینے کا شکریہ",
-      "آپ کی درخواست کامیابی سے جمع ہو گئی ہے",
-    ],
+    arrived: ["آپ کی درخواست موصول ہو گئی ہے۔", "آپ کی درخواست کامیابی سے جمع ہو گئی ہے"],
     notReceived: "آپ کی درخواست موصول نہیں ہوئی۔",
     failed: "ایک خرابی پیش آ گئی۔ دوبارہ کوشش کریں۔",
     draft: "آپ کی درخواست مسودہ کے طور پر محفوظ ہو گئی ہے۔",
@@ -122,11 +102,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   hi: {
     sendApplication: "आवेदन जमा करें",
     next: "अगला",
-    arrived: [
-      "आवेदन करने के लिए धन्यवाद!",
-      "आपका आवेदन सफलतापूर्वक जमा हो गया है।",
-      "हमें आपका आवेदन प्राप्त हो गया है।",
-    ],
+    arrived: ["आपका आवेदन सफलतापूर्वक जमा हो गया है।", "हमें आपका आवेदन प्राप्त हो गया है।"],
     notReceived: "आपका आवेदन जमा नहीं हुआ है।",
     failed: "एक त्रुटि हुई। फिर से प्रयास करें।",
     draft: "आपका आवेदन ड्राफ्ट के रूप में सहेजा गया है।",
@@ -138,7 +114,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   bn: {
     sendApplication: "আবেদন জমা দিন",
     next: "পরবর্তী",
-    arrived: ["আবেদন করার জন্য ধন্যবাদ!", "আপনার আবেদন সফলভাবে জমা হয়েছে।", "আমরা আপনার আবেদনটি পেয়েছি।"],
+    arrived: ["আপনার আবেদন সফলভাবে জমা হয়েছে।", "আমরা আপনার আবেদনটি পেয়েছি।"],
     notReceived: "আপনার আবেদন জমা হয়নি।",
     failed: "একটি ত্রুটি হয়েছে। আবার চেষ্টা করুন।",
     draft: "আপনার আবেদন খসড়া হিসেবে সংরক্ষিত হয়েছে।",
@@ -151,7 +127,6 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Kirim Lamaran",
     next: "Selanjutnya",
     arrived: [
-      "Terima kasih telah melamar!",
       "Lamaran Anda telah berhasil dikirim.",
       "Kami telah menerima lamaran Anda.",
       "Lamaran Anda telah terkirim",
@@ -167,11 +142,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   ms: {
     sendApplication: "Hantar permohonan",
     next: "Seterusnya",
-    arrived: [
-      "Terima kasih kerana memohon!",
-      "Permohonan anda telah berjaya dihantar.",
-      "Kami telah menerima permohonan anda.",
-    ],
+    arrived: ["Permohonan anda telah berjaya dihantar.", "Kami telah menerima permohonan anda."],
     notReceived: "Permohonan anda tidak dihantar.",
     failed: "Ralat berlaku. Cuba lagi.",
     draft: "Permohonan anda disimpan sebagai draf.",
@@ -184,9 +155,8 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "Nộp đơn ứng tuyển",
     next: "Tiếp theo",
     arrived: [
-      "Cảm ơn bạn đã ứng tuyển!",
-      "Hồ sơ của bạn đã được gửi thành công.",
-      "Chúng tôi đã nhận được hồ sơ của bạn.",
+      "Đơn ứng tuyển của bạn đã được gửi thành công.",
+      "Chúng tôi đã nhận được hồ sơ ứng tuyển của bạn.",
       "Ứng tuyển thành công",
     ],
     notReceived: "Hồ sơ của bạn chưa được gửi.",
@@ -200,7 +170,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   th: {
     sendApplication: "ส่งใบสมัคร",
     next: "ถัดไป",
-    arrived: ["ขอบคุณที่สมัครงาน", "เราได้รับใบสมัครของคุณแล้ว", "ส่งใบสมัครเรียบร้อยแล้ว"],
+    arrived: ["เราได้รับใบสมัครของคุณแล้ว", "ส่งใบสมัครเรียบร้อยแล้ว"],
     notReceived: "ใบสมัครของคุณยังไม่ถูกส่ง",
     failed: "เกิดข้อผิดพลาด กรุณาลองใหม่",
     draft: "บันทึกใบสมัครของคุณเป็นฉบับร่างแล้ว",
@@ -212,12 +182,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   ja: {
     sendApplication: "この内容で応募する",
     next: "次へ",
-    arrived: [
-      "ご応募ありがとうございます。",
-      "この度はご応募いただき、誠にありがとうございます。",
-      "応募が完了しました",
-      "ご応募を受け付けました。担当者よりご連絡いたします。",
-    ],
+    arrived: ["応募が完了しました", "ご応募を受け付けました。担当者よりご連絡いたします。"],
     notReceived: "応募は送信されていません。",
     failed: "エラーが発生しました。もう一度お試しください。",
     draft: "応募内容を下書き保存しました。",
@@ -230,7 +195,6 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
     sendApplication: "지원서 제출",
     next: "다음",
     arrived: [
-      "지원해 주셔서 감사합니다.",
       "지원서가 성공적으로 제출되었습니다.",
       "귀하의 지원서가 접수되었습니다.",
       "입사지원이 완료되었습니다",
@@ -246,13 +210,7 @@ export const WORLD: Readonly<Record<string, ArrivedCase>> = {
   zh: {
     sendApplication: "提交申请",
     next: "下一步",
-    arrived: [
-      "感谢您的申请！",
-      "您的简历已投递成功。",
-      "我们已收到您的申请。",
-      "投遞成功",
-      "您的申請已成功送出",
-    ],
+    arrived: ["您的申请已提交成功。", "我们已收到您的申请。", "投遞成功", "您的申請已成功送出"],
     notReceived: "您的申请未提交。",
     failed: "提交失败，请重试。",
     draft: "您的申请已保存为草稿。",

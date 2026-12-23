@@ -42,15 +42,15 @@ export function inShiftJis(text: string): Buffer {
 
 /** What each form's site says once the form reached it. */
 export const THANKS: Readonly<Record<WorldPage, string>> = {
-  de: "Vielen Dank für Ihre Bewerbung!",
+  de: "Ihre Bewerbung wurde erfolgreich übermittelt.",
   fr: "Votre candidature a bien été envoyée.",
   es: "Hemos recibido tu candidatura.",
   "pt-br": "Recebemos sua candidatura.",
-  ja: "ご応募ありがとうございます。",
+  ja: "ご応募を受け付けました。",
   he: "מועמדותך התקבלה בהצלחה.",
   fa: "درخواست شما با موفقیت ثبت شد.",
   hi: "आपका आवेदन सफलतापूर्वक जमा हो गया है।",
-  zh: "您的简历已投递成功。",
+  zh: "您的申请已提交成功。",
   ko: "지원서가 성공적으로 제출되었습니다.",
 };
 /** What the button that sends each form says, or its first one for a form it shows again. */
