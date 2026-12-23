@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { addApplication, statusOf } from "@applycalm/core/applications";
-import { runsOf } from "@applycalm/core/runs";
+import { changeStatus, runsOf } from "@applycalm/core/runs";
 import { waitingLine } from "@applycalm/core/waiting-line";
 import { pageEmptied, readableFor } from "@applycalm/browser-engine/page-owners";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
@@ -101,6 +101,20 @@ async function usedAsItStarts(page: WebContents, folder: string) {
   assert.equal(await held.workspace(statusOf(application)), "needs_you");
 }
 
+/** A turn that ran as soon as the line came free leaves its application as its end left it. */
+async function freeAsItSaves(page: WebContents, folder: string) {
+  const { workspace, application, jobs, line, current, ...held } = await lined(page, folder);
+  const release = line.holds(application + 1);
+  await jobs.handBack(application, async () => {
+    await workspace(changeStatus(application, "in_progress"));
+    release();
+    return { link: LINK, current };
+  });
+  await held.over();
+  assert.equal(await held.ran(), 1);
+  assert.equal(await workspace(statusOf(application)), "in_progress");
+}
+
 /** An application asked for while a Hand back saves waits for the turn of the Hand back. */
 async function askedDuringHandBack(page: WebContents, folder: string) {
   const { workspace, application, jobs, current, ...held } = await lined(page, folder);
@@ -138,5 +152,6 @@ export async function handedBackInLine(page: WebContents, folder: string) {
   await handedBackBefore(page, join(folder, "before"));
   await handedBackThenMoved(page, join(folder, "moves"));
   await usedAsItStarts(page, join(folder, "used"));
+  await freeAsItSaves(page, join(folder, "free"));
   await askedDuringHandBack(page, join(folder, "asked"));
 }

@@ -159,7 +159,7 @@ function AfterRestart() {
   );
 }
 
-/** Says what makes room for the next one, while every tab holds a form that waits for the person. */
+/** Says what makes room for one that has none, while every tab holds a form for the person. */
 function NoRoom() {
   const { t } = useTranslation();
   return <p className="px-2 pb-2 text-small text-pretty text-ink-muted">{t("line.noRoom")}</p>;
@@ -187,7 +187,7 @@ function Line({ rows, openId, onPick }: WaitingLineProps & { readonly rows: read
         <span className="font-normal tabular-nums">{count(rows.length, locale)}</span>
       </p>
       {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
-      {rows.some(({ why }) => why === "forms") ? <NoRoom /> : null}
+      {rows.some(({ room }) => !room) ? <NoRoom /> : null}
       <div
         ref={list}
         onScroll={(event) => measureEdges(event.currentTarget)}

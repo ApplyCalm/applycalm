@@ -105,6 +105,7 @@ export async function watchHandBack(
   if (given !== undefined) givesLater(given, application);
   dropsForms(runs, application);
   const unused = line.unusedSince(application);
+  const before = runs.latestRun.get(application);
   const request = await ready();
   const stands = request && currentWhile(request.current, unused);
   if (stands?.() === true) {
@@ -113,7 +114,9 @@ export async function watchHandBack(
       if (stands()) await start(application, unused);
     });
   }
-  if (request) await waitsAgain(runs, application, line);
+  // The line can come free meanwhile, and a turn that ran leaves the application as it ended.
+  if (request && runs.latestRun.get(application) === before)
+    await waitsAgain(runs, application, line);
 }
 
 /**

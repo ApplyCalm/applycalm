@@ -3,9 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import { waitingLine } from "@applycalm/core/waiting-line";
-import type { Workspace } from "../../src/main/workspace.ts";
-import { LIMIT, lineOf, order, three } from "./job-line-setup.ts";
+import { LIMIT, lineOf, order, pressing, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 
 void test("a page the person used after Hand back is theirs, and its entry leaves", LIMIT, (t) =>
@@ -26,19 +24,6 @@ void test("a page the person used after Hand back is theirs, and its entry leave
     (await nth(2, t.signal)).end();
   }),
 );
-
-/** `workspace`, which runs what `then` holds, once, right after the line is read. */
-const pressing =
-  (workspace: Workspace, then: { press?: (() => void) | undefined }): Workspace =>
-  async (effect) => {
-    const read = await workspace(effect);
-    if (Object.is(effect, waitingLine)) {
-      const { press } = then;
-      then.press = undefined;
-      press?.();
-    }
-    return read;
-  };
 
 void test("a press in the page while its entry is about to start keeps the page", LIMIT, (t) =>
   inWorkspace(async (workspace) => {

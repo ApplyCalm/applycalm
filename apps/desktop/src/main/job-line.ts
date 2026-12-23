@@ -126,7 +126,7 @@ const wakes =
 /** The line as the workspace keeps it, less the entries whose turn is over or never began. */
 function lineKept(
   { workspace, changed }: LineOptions,
-  { asked, left, unstarted }: ReturnType<typeof lineKnown>,
+  { chains, asked, left, unstarted }: ReturnType<typeof lineKnown>,
 ) {
   const drop = async (application: number, noted = true) => {
     await workspace(leaveLine(application));
@@ -144,6 +144,8 @@ function lineKept(
       if (!waiting.has(application) && asked.delete(application)) left.add(application);
     // Dropped here and not as the start failed, since the workspace may have failed it.
     for (const application of over) {
+      // It starts or was asked for again since, which is not this start's to take out.
+      if (chains.has(application) || !unstarted.has(application)) continue;
       if (waiting.delete(application)) await drop(application);
       else left.add(application);
       unstarted.delete(application);
@@ -204,11 +206,13 @@ type Entries = ReturnType<typeof lineEntries>;
 
 /** Counts the chains of turns of each application, and calls `free` once those of one are over. */
 function lineChains({ chains, asked, left, unstarted }: Entries, free: () => void) {
+  const count = (application: number) =>
+    void chains.set(application, (chains.get(application) ?? 0) + 1);
   const enter = (application: number) => {
     asked.delete(application);
     left.delete(application);
     unstarted.delete(application);
-    chains.set(application, (chains.get(application) ?? 0) + 1);
+    count(application);
   };
   const leave = (application: number) => {
     const others = (chains.get(application) ?? 1) - 1;
@@ -217,7 +221,7 @@ function lineChains({ chains, asked, left, unstarted }: Entries, free: () => voi
     chains.delete(application);
     free();
   };
-  return { enter, leave };
+  return { count, enter, leave };
 }
 
 /** Starts the turns of the entries, one chain of turns at a time. */
@@ -225,7 +229,7 @@ function lineTurns(options: LineOptions, entries: Entries) {
   const { kept, changed, quitting } = options;
   const { chains, asked, takesPage, uses, sends, unstarted } = entries;
   const steps = oneAtATime();
-  const { enter, leave } = lineChains(entries, () => void next().catch(options.failed));
+  const { count, enter, leave } = lineChains(entries, () => void next().catch(options.failed));
   const begin = (one: Waiting) => {
     const { application } = one;
     const asks = asked.get(application) ?? {};
@@ -249,6 +253,8 @@ function lineTurns(options: LineOptions, entries: Entries) {
     steps.inTurn(async () => {
       if (quitting.now || chains.size > 0) return;
       const line = await entries.line();
+      // A Hand back or a delete can have taken the line meanwhile, and its end asks for the next.
+      if (quitting.now || chains.size > 0) return;
       const one = line.find(({ application }) => asked.has(application) && kept.room(application));
       if (one !== undefined) begin(one);
       else if (line[0] !== undefined) changed(line[0].application);
@@ -271,8 +277,9 @@ function lineTurns(options: LineOptions, entries: Entries) {
       leave(application);
     }
   };
+  // One that waits keeps its place, as a delete can fail and a Hand back can start nothing.
   const holds = (application: number) => {
-    enter(application);
+    count(application);
     return () => leave(application);
   };
   return { steps, begin, next, up, holds };
@@ -305,7 +312,8 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
   const { chains, asked } = entries;
   const calls: LineCalls = {
     view: async () => {
-      const shown = await lineShown(options, entries);
+      // One step at a time, so no request joins between the read and what it takes out.
+      const shown = await steps.inTurn(() => lineShown(options, entries));
       // The step that was to start the next can have failed with the workspace.
       const stands = shown.running === null && shown.entries.some(({ why }) => why === "turn");
       if (stands) void next().catch(failed);
@@ -332,12 +340,14 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
       });
     },
     goOn: async () => {
-      for (const one of await entries.line()) {
-        if (asked.has(one.application) || chains.has(one.application)) continue;
-        await entries.wake(one, {});
-        // While another turn works none starts yet, and the page says they wait for it.
-        changed(one.application);
-      }
+      await steps.inTurn(async () => {
+        for (const one of await entries.line()) {
+          if (asked.has(one.application) || chains.has(one.application)) continue;
+          await entries.wake(one, {});
+          // While another turn works none starts yet, and the page says they wait for it.
+          changed(one.application);
+        }
+      });
       await next();
     },
   };
@@ -357,7 +367,8 @@ export function jobLine(options: LineOptions): JobLine {
     waits: (application) => asked.has(application),
     placeOf: async (application) => {
       if (chains.has(application)) return undefined;
-      if ((await entries.entry(application)) !== undefined) return "waits";
+      const entry = await turns.steps.inTurn(() => entries.entry(application));
+      if (entry !== undefined) return "waits";
       return left.has(application) ? "out" : undefined;
     },
     used: async (application, sent) => {

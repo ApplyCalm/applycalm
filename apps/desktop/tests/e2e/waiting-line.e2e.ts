@@ -282,6 +282,17 @@ for (const [language, appearance] of looks)
 // A page the agent handed over waits for the person as a filled form does, and is quicker to get to.
 const TABS = ["alder", "birch", "cedar", "dune", "elm", "fir"];
 
+/** Waits until `count` turns began and the agent works on `running`, or on none. */
+const untilAt = (
+  { page, userData }: Awaited<ReturnType<typeof appWith>>,
+  count: number,
+  running: string | null = null,
+) =>
+  until(`${count} turns`, async () => {
+    const line = await page.evaluate(() => window.applycalm.getLine());
+    return line.running === running && toldTasks(userData).length === count ? true : undefined;
+  });
+
 for (const [language, appearance] of looks)
   void test(
     `in ${language}, the line says what makes room once six pages wait, and goes on once one is done with`,
@@ -290,24 +301,21 @@ for (const [language, appearance] of looks)
       const waits = {
         calls: [...firstTurnCalls(OTHER_FORM).slice(0, 2), handoff("login_required", "Sign in.")],
       };
-      const turns = [...TABS.map(() => waits), firstTurn("Gorse Tea", "Buyer")];
+      // One of them works again in its own tab, so the seventh still has none.
+      const again = { calls: [], waits: true };
+      const turns = [...TABS.map(() => waits), again, firstTurn("Gorse Tea", "Buyer")];
       const app = await appWith(`line-room-${language}`, language, turns, appearance);
       const { page } = app;
       const say = messagesOf(language);
-      const over = (count: number) =>
-        until(`${count} pages that wait`, async () => {
-          const { running } = await page.evaluate(() => window.applycalm.getLine());
-          return running === null && toldTasks(app.userData).length === count ? true : undefined;
-        });
       try {
         await setPageSize(page, { width: 1280, height: 800 });
         await send(page, say, linkOf("alder"));
-        await over(1);
+        await untilAt(app, 1);
         const first = shownId(page);
         for (const [at, name] of TABS.entries()) {
           if (at === 0) continue;
           await sendNew(page, say, linkOf(name));
-          await over(at + 1);
+          await untilAt(app, at + 1);
         }
         await sendNew(page, say, linkOf("gorse"));
         await untilLine(page, [shortOf("gorse")]);
@@ -318,6 +326,14 @@ for (const [language, appearance] of looks)
         assert.equal(await start.isDisabled(), true);
         assert.equal(toldTasks(app.userData).length, TABS.length);
         await attachmentShot(page, join(shots, `room-${language}-${appearance}.png`));
+        await page.evaluate((id) => window.applycalm.handBack(id), first);
+        await untilAt(app, TABS.length + 1, first);
+        await until("the seventh to wait for it", async () =>
+          (await reasons(page))[0] === say("line.waitsForForm") ? undefined : true,
+        );
+        assert.equal(await start.isDisabled(), true);
+        await shown(lineOf(page).getByText(say("line.noRoom")));
+        await attachmentShot(page, join(shots, `room-beside-${language}-${appearance}.png`));
         // A deleted one's page is emptied before the next takes its tab.
         await page.evaluate(
           async ({ application, deletes }) => {
@@ -329,7 +345,7 @@ for (const [language, appearance] of looks)
         await siteCard(page, say, OTHER_FORM);
         assert.ok(tabPage(app, linkOf("gorse")));
         assert.equal(await lineOf(page).count(), 0);
-        assert.equal(toldTasks(app.userData).length, TABS.length + 1);
+        assert.equal(toldTasks(app.userData).length, TABS.length + 2);
       } finally {
         await app.close();
       }
