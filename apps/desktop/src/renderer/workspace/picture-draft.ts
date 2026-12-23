@@ -9,7 +9,9 @@ import {
   PICTURES_MAX,
 } from "@applycalm/core/picture-kind";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
+import type { BoxDraft } from "./box-draft.ts";
 import { canShrink } from "./photo.ts";
+import type { Refused } from "./use-picture-draft.ts";
 
 /** A picture as it goes to the main process. */
 export interface ReadPicture {
@@ -167,23 +169,22 @@ export async function joinEach<F extends Unread, P extends ReadFile>(
   return refused;
 }
 
+/** Whether a draft of `files` holds more than an application takes, so one must go before it is sent. */
+export const pastRoom = (files: readonly ReadFile[]): boolean =>
+  fitting(
+    [],
+    files.map((file) => ({ name: file.name, size: sizeOf(file) })),
+  ).refused !== undefined;
+
 /**
- * The draft once the pictures of a message that was not kept come back: they stand first, and
- * those attached since stay while they fit beside them.
+ * The draft once the pictures of a message that was not kept come back, for the reason `why`: they
+ * stand first, and all attached since stay after them, more than an application takes or not.
  */
-export function restored<P extends ReadFile>(
-  back: readonly P[],
-  since: readonly P[],
-): { readonly pictures: P[]; readonly refused?: PictureRefusal } {
-  const sized = since.map((picture) => ({
-    picture,
-    name: picture.name,
-    size: sizeOf(picture),
-  }));
-  const { taken, refused } = fitting(back, sized);
-  const pictures = [...back, ...taken.map(({ picture }) => picture)];
-  return refused === undefined ? { pictures } : { pictures, refused };
-}
+export const putBackInto = (
+  now: BoxDraft,
+  back: readonly DraftAttachment[],
+  why: Refused | undefined,
+): BoxDraft => ({ ...now, pictures: [...back, ...now.pictures], refused: why ?? now.refused });
 
 export type AttachmentBlock = "early" | "unopened";
 

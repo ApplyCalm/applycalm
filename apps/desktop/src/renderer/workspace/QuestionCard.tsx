@@ -19,6 +19,7 @@ import { KeepPlace } from "./feed-follow.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 import { useDraftKey } from "./kept.ts";
 import { isLockedFile } from "./locked-pdf.ts";
+import { pastRoom } from "./picture-draft.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { SentFiles } from "./SentFiles.tsx";
@@ -124,14 +125,15 @@ function AnswerFiles({ files }: { readonly files: DraftFilesOf }) {
 }
 
 /** Why the answer cannot go now, for the hover text of its button. */
-function whyOff({ reading, interrupted, pictures }: PictureDraft, text: string) {
+function whyOff({ reading, interrupted, pictures }: PictureDraft, text: string, busy: boolean) {
   return offReasonOf(
     {
       off: undefined,
-      busy: false,
+      busy,
       reading,
       interrupted: interrupted.length > 0,
       locked: pictures.some(isLockedFile),
+      pastRoom: pastRoom(pictures),
       pictured: pictures.length > 0,
       max: ANSWER_MAX,
     },
@@ -143,12 +145,13 @@ interface AnswerButtonsProps {
   readonly files: DraftFilesOf;
   readonly text: string;
   readonly off: boolean;
+  readonly sending: boolean;
 }
 
 /** The paperclip, and the button that sends the answer. */
-function AnswerButtons({ files, text, off }: AnswerButtonsProps) {
+function AnswerButtons({ files, text, off, sending }: AnswerButtonsProps) {
   const { t } = useTranslation();
-  const why = useOffReason(whyOff(files.draft, text), ANSWER_MAX);
+  const why = useOffReason(whyOff(files.draft, text, sending), ANSWER_MAX);
   return (
     <div className="ms-auto flex items-center gap-2">
       {files.takes ? <AttachButton {...files.chooser} /> : null}
@@ -160,7 +163,7 @@ function AnswerButtons({ files, text, off }: AnswerButtonsProps) {
         title={why}
         disabled={off || why !== undefined || text.trim() === ""}
       >
-        {t("question.send")}
+        {sending ? t("question.sending") : t("question.send")}
       </Button>
     </div>
   );
@@ -171,7 +174,8 @@ function AnswerButtons({ files, text, off }: AnswerButtonsProps) {
  * which a question about this job only does not offer. The header's Go to question finds it. Both
  * stay as the person left them when they open another application and come back. Where the form
  * offers options, a press on one sends it, and the field takes any other answer. The files the
- * person attached go with either, as T3 Code's question panel sends them.
+ * person attached go with either, as T3 Code's question panel sends them. The whole form is off
+ * while the answer is on its way.
  */
 function AnswerForm({ item, prompt }: AnswerProps) {
   const { t } = useTranslation();
@@ -179,12 +183,12 @@ function AnswerForm({ item, prompt }: AnswerProps) {
   const { text, save, write, tick, sent } = useAnswerDraft(number, item.draft);
   const files = useAnswerFiles(number);
   const { draft, draftKey } = files;
-  const { send, off } = useAnswerSend({ number, save, draft, draftKey, sent });
+  const { send, sending, off } = useAnswerSend({ number, save, draft, draftKey, sent });
   const unsaid = draft.pictures.length > 0 && text.trim() === "";
   return (
     <div
-      {...files.drop}
-      data-over={files.over ? "" : undefined}
+      {...(sending ? {} : files.drop)}
+      data-over={files.over && !sending ? "" : undefined}
       className="mt-3 outline-offset-4 outline-accent data-over:rounded-control data-over:outline-2"
     >
       <form
@@ -194,37 +198,39 @@ function AnswerForm({ item, prompt }: AnswerProps) {
           event.preventDefault();
           send(text);
         }}
-        className="flex flex-col gap-3"
       >
-        {options.length === 0 ? null : (
-          <QuestionOptions
-            labelledBy={prompt}
-            options={options}
-            chosen={text}
-            disabled={off}
-            onPick={send}
-          />
-        )}
-        <TextField
-          label={options.length === 0 ? t("question.answer") : t("question.other")}
-          defaultValue={options.includes(text) ? "" : text}
-          multiline
-          rows={options.length === 0 ? 5 : 2}
-          onChange={write}
-          area={{ onPaste: files.onPaste, onKeyDown: files.onKeyDown }}
-          {...(unsaid ? { description: t("composer.placeholderPictures") } : {})}
-        />
-        <AnswerFiles files={files} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {item.saveable === false ? null : (
-            <CheckboxField
-              label={t("question.save")}
-              defaultChecked={save}
-              onCheckedChange={tick}
+        <fieldset disabled={sending} className="flex min-w-0 flex-col gap-3">
+          {options.length === 0 ? null : (
+            <QuestionOptions
+              labelledBy={prompt}
+              options={options}
+              chosen={text}
+              disabled={off}
+              onPick={send}
             />
           )}
-          <AnswerButtons files={files} text={text} off={off} />
-        </div>
+          <TextField
+            label={options.length === 0 ? t("question.answer") : t("question.other")}
+            defaultValue={options.includes(text) ? "" : text}
+            multiline
+            rows={options.length === 0 ? 5 : 2}
+            onChange={write}
+            area={{ onPaste: files.onPaste, onKeyDown: files.onKeyDown }}
+            {...(unsaid ? { description: t("composer.placeholderPictures") } : {})}
+          />
+          <AnswerFiles files={files} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {item.saveable === false ? null : (
+              <CheckboxField
+                label={t("question.save")}
+                defaultChecked={save}
+                disabled={sending}
+                onCheckedChange={tick}
+              />
+            )}
+            <AnswerButtons {...{ files, text, off, sending }} />
+          </div>
+        </fieldset>
       </form>
     </div>
   );

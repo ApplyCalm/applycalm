@@ -31,6 +31,11 @@ void test("a paste is long once the message would hold more than its limit", () 
   assert.equal(pasteIsLong(at("Hello"), "a".repeat(MAX - 4), MAX), true);
 });
 
+void test("a line break of Windows counts as the one character the field makes of it", () => {
+  assert.equal(pasteIsLong(at(""), "a\r\n".repeat(MAX / 2), MAX), false);
+  assert.equal(pasteIsLong(at(""), `${"a\r\n".repeat(MAX / 2)}a`, MAX), true);
+});
+
 void test("a paste over a selection counts what is left of the message", () => {
   assert.equal(pasteIsLong(at("Hello", 0, 5), "a".repeat(MAX), MAX), false);
   assert.equal(pasteIsLong(at("Hello", 1, 5), "a".repeat(MAX), MAX), true);

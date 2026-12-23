@@ -9,7 +9,9 @@ import {
 } from "./ComposerPictures.tsx";
 import { DocumentList } from "./DocumentList.tsx";
 import { LockedRow } from "./LockedPdf.tsx";
+import { pastRoom } from "./picture-draft.ts";
 import type { useDraftFiles } from "./use-draft-files.ts";
+import { useOffReason } from "./use-off-reason.ts";
 
 interface DraftFilesProps {
   readonly files: ReturnType<typeof useDraftFiles>;
@@ -23,6 +25,7 @@ interface DraftFilesProps {
 export function DraftFiles({ files, warning, note }: DraftFilesProps) {
   const { t } = useTranslation();
   const { draft, draftKey, pictures, documents, remove, takes } = files;
+  const past = useOffReason(pastRoom(draft.pictures) ? "room" : undefined, undefined);
   return (
     <>
       <PictureStrip pictures={pictures} onRemove={remove} onPreview={files.onPreview} />
@@ -54,6 +57,9 @@ export function DraftFiles({ files, warning, note }: DraftFilesProps) {
         className={files.locked.length > 0 ? "text-small text-ink-muted" : "sr-only"}
       >
         {files.locked.length > 0 ? t("composer.off.locked") : null}
+      </p>
+      <p role="alert" className={past === undefined ? "sr-only" : "text-small text-danger"}>
+        {past}
       </p>
       <DraftFilesNote id={note} attached={files.attached} />
       {files.waiting ? <CancelWaiting draftKey={draftKey} /> : null}

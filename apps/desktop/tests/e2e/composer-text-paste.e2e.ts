@@ -1,11 +1,11 @@
 // A paste too long for a message becomes a text file of the draft, as in T3 Code, and goes with the
 // message (docs/t3/composer.md). A test makes the paste event, so no test touches the clipboard.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Page } from "playwright-core";
-import { count } from "../../src/renderer/format.ts";
+import { count, megabytes } from "../../src/renderer/format.ts";
 import { chordLabel, PASTE_INLINE } from "../../src/renderer/shortcuts.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { sendButton, toFit, toSiteCard, TURNS, WORDS } from "./composer-picture-steps.ts";
@@ -13,7 +13,7 @@ import { appWith, attachmentShot } from "./fit-steps.ts";
 import { toldData, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import type { Say } from "./messages.ts";
-import { refusal } from "./picture-steps.ts";
+import { drawnPng, holds, pick, png, refusal } from "./picture-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/composer-text-paste");
@@ -125,6 +125,68 @@ void test(
       await refusal(page, say("composer.refused.pasteLong", { max: count(20_000, "en") }));
       assert.equal(await files.getByRole("listitem").count(), 2);
       await attachmentShot(page, join(shots, "en-refused.png"));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** Presses Send and pastes `text` in one task, so the paste comes before the app answers. */
+const sendThenPaste = (page: Page, text: string) =>
+  page.locator("#composer").evaluate((field, pasted) => {
+    const send = field.closest("form")?.querySelector("button[type=submit]");
+    if (!(send instanceof HTMLButtonElement)) throw new Error("The box has no Send");
+    send.click();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", pasted);
+    const once = { bubbles: true, cancelable: true };
+    field.dispatchEvent(new ClipboardEvent("paste", { ...once, clipboardData }));
+  }, text);
+
+void test(
+  "a long paste made while a full message is refused stays beside its files, and Send waits for room",
+  LIMIT,
+  async () => {
+    const app = await appWith("text-paste-refused", "en", TURNS);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await toFit(page, say);
+      const drawn = await drawnPng(page, "Garden plan");
+      const scan = {
+        name: "scan.pdf",
+        type: "application/pdf",
+        bytes: [
+          ...readFileSync(
+            join(
+              import.meta.dirname,
+              "../../../../packages/resume-engine/tests/fixtures/blank.pdf",
+            ),
+          ),
+        ],
+      };
+      await pick(page, [
+        ...Array.from({ length: 19 }, (_, at) => png(`plan-${at}.png`, drawn)),
+        scan,
+      ]);
+      const files = page.getByRole("list", { name: say("composer.documents") });
+      await shown(files.getByText(scan.name, { exact: true }), { timeout: STEP_MS });
+      await page.locator("#composer").fill(WORDS.en);
+      await sendThenPaste(page, LONG.en);
+      await refusal(page, say("composer.refused.noText", { name: scan.name }));
+      await holds(page, say, 19);
+      await shown(files.getByText(NAME, { exact: true }));
+      const why = say("composer.off.room", { max: count(20, "en"), size: megabytes(20, "en") });
+      await shown(page.getByText(why, { exact: true }));
+      assert.equal(await sendButton(page, say).isDisabled(), true);
+      assert.equal(await sendButton(page, say).getAttribute("title"), why);
+      await attachmentShot(page, join(shots, "en-past-room.png"));
+      const remove = say("composer.removePicture", { name: scan.name });
+      await page.getByRole("button", { name: remove }).click();
+      await sendButton(page, say).click();
+      const sent = page.locator("[data-part=feed]");
+      const name = say("feed.previewDocument", { name: NAME });
+      await shown(sent.getByRole("button", { name }), { timeout: STEP_MS });
     } finally {
       await app.close();
     }

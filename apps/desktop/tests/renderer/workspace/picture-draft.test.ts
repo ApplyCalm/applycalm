@@ -21,8 +21,9 @@ import {
 import {
   fitting,
   joinEach,
+  pastRoom,
   pictureOf,
-  restored,
+  putBackInto,
   restoredText,
   told,
 } from "../../../src/renderer/workspace/picture-draft.ts";
@@ -291,20 +292,28 @@ void test("a file whose read fails keeps the pictures read before it in the draf
   );
 });
 
-void test("the pictures of a message that was not kept come back first, and those attached since stay while they fit", () => {
-  const back = Array.from({ length: PICTURES_MAX - 1 }, (_, at) => picture(`back-${at}.png`));
-  const [first, second] = [picture("a.png"), picture("b.png")];
-  assert.deepEqual(restored(back, [first, second]), {
-    pictures: [...back, first],
-    refused: { reason: "count" },
-  });
-  assert.deepEqual(restored(back, [first]), { pictures: [...back, first] });
+const EMPTY = { text: "", pictures: [], interrupted: [], refused: undefined, unsent: false };
+const attached = (name: string) => ({ ...picture(name), key: name, address: "" });
+
+void test("the pictures of a message that was not kept come back first, and every one attached since stays", () => {
+  const back = Array.from({ length: PICTURES_MAX }, (_, at) => attached(`back-${at}.png`));
+  const pasted = attached("pasted-text.txt");
+  const now = { ...EMPTY, pictures: [pasted], folded: pasted.name };
+  const why = { reason: "unreadable", picture: "back-3.png" } as const;
+  const box = putBackInto(now, back, why);
+  assert.deepEqual(box.pictures, [...back, pasted]);
+  assert.deepEqual(box.refused, why);
+  // The line that names the pasted file stays true.
+  assert.equal(box.folded, pasted.name);
+  assert.equal(pastRoom(box.pictures), true);
+  assert.equal(pastRoom(back), false);
+});
+
+void test("files past the size an application may hold are past its room", () => {
   const half = PICTURES_BYTES_MAX / 2;
-  const heavy = [picture("one.png", half), picture("two.png", half - 64)];
-  assert.deepEqual(restored(heavy, [picture("over.png", 65), picture("fits.png", 64)]), {
-    pictures: [...heavy, picture("fits.png", 64)],
-    refused: { reason: "total" },
-  });
+  const heavy = [picture("one.png", half), picture("two.png", half)];
+  assert.equal(pastRoom(heavy), false);
+  assert.equal(pastRoom([...heavy, picture("over.png", 1)]), true);
 });
 
 void test("while the application takes no picture yet, that is the reason told before any other", () => {

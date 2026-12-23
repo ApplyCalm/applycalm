@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { boxes, cancelWaiting, setSending } from "./box-draft.ts";
+import { boxes, setSending } from "./box-draft.ts";
 import { pressOnce } from "./choice-press.ts";
 import { useKept } from "./kept.ts";
 import { useRunActions } from "./run-actions.ts";
@@ -17,7 +17,8 @@ interface Answered {
 
 /**
  * Sends the answer on a question card with its files. The card keeps both until the main process
- * has them, so one that failed or was refused is still there to send again.
+ * has them, so one that failed or was refused is still there to send again. It takes nothing more
+ * while `sending`, which lasts until the card shows the answer.
  */
 export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered) {
   const actions = useRunActions();
@@ -35,8 +36,6 @@ export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered)
           draft.refuse(refusal);
           return "refused";
         }
-        // A file dropped on the card meanwhile has no answer to go with.
-        cancelWaiting(draftKey);
         draft.take();
         sent();
         return "kept";
@@ -46,5 +45,5 @@ export function useAnswerSend({ number, save, draft, draftKey, sent }: Answered)
     });
   };
   const waits = draft.reading || draft.blocked();
-  return { send, off: off || sending || waits };
+  return { send, sending: off || sending, off: off || sending || waits };
 }

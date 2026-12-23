@@ -1,8 +1,9 @@
 // The application menu, in the language the person chose (ARCHITECTURE §12.2, native parts).
-// Every item names a role and a label: a role without a label shows Electron's English name.
+// Every item names a label, and a role where one does all of its work: a role without a label shows Electron's English name.
 // It has no Reload and no developer tools, which Electron's default menu gives a person's build.
-import type { MenuItemConstructorOptions } from "electron";
+import type { KeyboardInputEvent, MenuItemConstructorOptions } from "electron";
 import type { i18n } from "i18next";
+import { isAppAddress } from "./app-address.ts";
 
 type Translate = i18n["t"];
 
@@ -31,11 +32,29 @@ function fileMenu(t: Translate): MenuItemConstructorOptions {
   };
 }
 
-function editMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
+/** What the item needs of a page. */
+interface Pastes {
+  readonly getURL: () => string;
+  readonly sendInputEvent: (key: KeyboardInputEvent) => void;
+  readonly pasteAndMatchStyle: () => void;
+}
+
+/**
+ * Pastes as plain text into the page that has the focus. A press of the item itself gives the app's
+ * page no key, which it reads to keep a long paste in the message, so the page gets the key first.
+ */
+export function pasteInline(page: Pastes | null): void {
+  if (page === null) return;
+  if (isAppAddress(page.getURL()))
+    page.sendInputEvent({ type: "keyDown", keyCode: "V", modifiers: ["cmd", "shift"] });
+  page.pasteAndMatchStyle();
+}
+
+function editMenu(t: Translate, mac: boolean, inline: () => void): MenuItemConstructorOptions {
   const matchStyle: MenuItemConstructorOptions[] = mac
     ? [
         {
-          role: "pasteAndMatchStyle",
+          click: inline,
           label: t("menu.edit.pasteAndMatchStyle"),
           // T3 Code's key, which Chromium takes by itself on the other systems.
           accelerator: "Shift+Cmd+V",
@@ -91,7 +110,13 @@ function windowMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
 export function menuTemplate(
   t: Translate,
   platform: NodeJS.Platform,
+  inline: () => void,
 ): MenuItemConstructorOptions[] {
   const mac = platform === "darwin";
-  return [mac ? appMenu(t) : fileMenu(t), editMenu(t, mac), viewMenu(t), windowMenu(t, mac)];
+  return [
+    mac ? appMenu(t) : fileMenu(t),
+    editMenu(t, mac, inline),
+    viewMenu(t),
+    windowMenu(t, mac),
+  ];
 }

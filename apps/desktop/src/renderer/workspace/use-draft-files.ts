@@ -6,7 +6,7 @@ import { draftField } from "./draft-field.ts";
 import type { FolderPicker } from "./FolderDialog.tsx";
 import { useKept } from "./kept.ts";
 import { isLockedFile } from "./locked-pdf.ts";
-import { type AttachmentBlock, sizeOf } from "./picture-draft.ts";
+import { type AttachmentBlock, pastRoom, sizeOf } from "./picture-draft.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
 
@@ -78,7 +78,8 @@ export function useDraftFiles(
         draft.refused !== undefined ||
         draft.folded !== undefined ||
         draft.interrupted.length > 0 ||
-        locked.length > 0),
+        locked.length > 0 ||
+        pastRoom(draft.pictures)),
     pictures,
     documents,
     locked,

@@ -61,6 +61,40 @@ const dropOn = (page: Page, file: Sent) =>
       form.dispatchEvent(new DragEvent("drop", once));
     }, file);
 
+/**
+ * Sends the answer, and in the same task, before the app can answer, tries to take `name` out and
+ * to drop another file. It gives what the card shows by then.
+ */
+const whileSending = (page: Page, say: Say, name: string) =>
+  cardOf(page)
+    .locator("[data-part=answer]")
+    .evaluate(
+      async (form, remove) => {
+        const named = (label: string) =>
+          [...form.querySelectorAll("button")].find((button) => button.ariaLabel === label);
+        form.querySelector<HTMLButtonElement>("button[type=submit]")?.click();
+        // React draws the press in a microtask, and the answer comes in a later task.
+        await Promise.resolve();
+        const data = new DataTransfer();
+        data.items.add(new File(["Bulbs"], "late.pdf", { type: "application/pdf" }));
+        const once = { bubbles: true, cancelable: true, dataTransfer: data };
+        form.dispatchEvent(new DragEvent("dragover", once));
+        form.dispatchEvent(new DragEvent("drop", once));
+        named(remove)?.click();
+        await Promise.resolve();
+        const on = [...form.querySelectorAll("button, textarea, input, [role=checkbox]")].filter(
+          (control) => !control.matches(":disabled, [aria-disabled=true], [aria-hidden=true]"),
+        );
+        return {
+          on: on.map((control) => control.ariaLabel ?? control.outerHTML),
+          files: [...form.querySelectorAll("li")].map((row) => row.textContent),
+          waiting: form.querySelector("[data-part=cancel-waiting]") !== null,
+          button: form.querySelector("button[type=submit]")?.textContent,
+        };
+      },
+      say("composer.removePicture", { name }),
+    );
+
 /** How far a file's name stands from the icon before it, whichever way the page runs. */
 const nameGap = (row: Locator) =>
   row.evaluate((button) => {
@@ -208,9 +242,17 @@ void test(
         name: say("composer.removePicture", { name: "scan.pdf" }),
       });
       await shown(remove, { timeout: STEP_MS });
-      await sendOf(page, say).click();
+      const sending = await whileSending(page, say, "scan.pdf");
+      assert.deepEqual(sending.on, []);
+      assert.equal(sending.files.length, 1);
+      assert.equal(sending.waiting, false);
+      assert.equal(sending.button, say("question.sending"));
       await shown(card.locator("[data-part=attach-refused]:not(:empty)"), { timeout: STEP_MS });
       await shown(remove);
+      assert.equal(await sendOf(page, say).isEnabled(), true);
+      assert.equal(await card.getByRole("textbox").isEnabled(), true);
+      assert.equal(await card.getByRole("checkbox").isEnabled(), true);
+      assert.equal(await card.getByText("late.pdf").count(), 0);
       assert.equal(await card.getByRole("textbox").inputValue(), ANSWER);
       await card.scrollIntoViewIfNeeded();
       await attachmentShot(page, join(shots, "en-refused.png"));
