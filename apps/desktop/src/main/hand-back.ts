@@ -3,38 +3,73 @@
 import { dropForms } from "@applycalm/browser-engine/held";
 import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
+import { changeStatus } from "@applycalm/core/runs";
 import type { WebContents } from "electron";
 import { currentWhile } from "./fill-control.ts";
 import type { JobLine } from "./job-line.ts";
 import { goOn, type NextTurns } from "./job-next.ts";
 import type { Current, JobRuns } from "./job-run.ts";
-import { cancelWaiting, type Driven, type Runs, stopDriving, watchFill } from "./job-tools.ts";
+import {
+  cancelWaiting,
+  type Driven,
+  refresh,
+  type Runs,
+  stopDriving,
+  watchFill,
+} from "./job-tools.ts";
 
 type Ready = Parameters<JobRuns["handBack"]>[1];
 
 /** What Hand back starts its turn with, and the line it joins while another turn is at work. */
 export interface HandsBack {
   readonly unlessAtWork: (current: Current, driven: Driven) => NextTurns;
-  readonly line?: Pick<JobLine, "full" | "up" | "unusedSince">;
-  /** Starts the turn of an application whose page the person gave back before. */
-  readonly start?: (application: number) => Promise<void>;
+  readonly line?: Pick<JobLine, "full" | "up" | "unusedSince" | "holds" | "waits">;
+  /**
+   * Starts the turn of an application whose page the person gave back before, while `unused` says
+   * they left that page alone since.
+   */
+  readonly start?: (application: number, unused: () => boolean) => Promise<void>;
 }
 
-/**
- * The person's presses in `page` before Hand back count no more, and every form still held is
- * dropped at once (ARCHITECTURE §4.4).
- */
-function givenBack(runs: Runs, application: number, page: WebContents | undefined): void {
-  if (page !== undefined) {
-    personHandsBack(page);
-    handedTo(page, application);
-  }
-  // The other applications' forms wait in tabs of their own.
-  dropForms(runs.options.heldForms(application));
+// The application each page was given back for while its turn waits, as long as it shows. A page
+// the site leads to meanwhile is one the person never saw as they gave the tab back.
+const givenLater = new WeakMap<WebContents, number>();
+
+/** The person's presses in `page` before Hand back count no more. Its turn may read it later. */
+function givesLater(page: WebContents, application: number): void {
+  personHandsBack(page);
+  givenLater.set(page, application);
+  page.once("did-navigate", () => givenLater.delete(page));
 }
+
+/** Makes `page` the application's to read if it still shows what the person gave back before. */
+function gaveEarlier(page: WebContents, application: number): void {
+  if (givenLater.get(page) === application) handedTo(page, application);
+  givenLater.delete(page);
+}
+
+/** The person's presses in `page` before Hand back count no more, and its turn may read it. */
+function givesNow(page: WebContents, application: number): void {
+  personHandsBack(page);
+  handedTo(page, application);
+}
+
+// Every form still held is dropped at once (ARCHITECTURE §4.4). The other applications' forms wait
+// in tabs of their own.
+const dropsForms = ({ options }: Runs, application: number) =>
+  dropForms(options.heldForms(application));
 
 const othersDrive = (runs: Runs) =>
   [...runs.driven.values()].some((other) => !other.owner.isPersons());
+
+/** A Hand back that starts nothing leaves the application waiting on the person, as it did before. */
+async function waitsAgain(runs: Runs, application: number, line: HandsBack["line"]): Promise<void> {
+  const { quitting, working, driven, going, options } = runs;
+  if (quitting.now || quitting.deleted.has(application) || line?.waits(application)) return;
+  if (working.has(application) || driven.has(application) || going.goingOn(application)) return;
+  await options.workspace(changeStatus(application, "needs_you", ["in_progress"]));
+  refresh(options, application);
+}
 
 /** The person's Hand back of `application`, whose turn starts at once or waits in the line. */
 export async function watchHandBack(
@@ -47,25 +82,35 @@ export async function watchHandBack(
   if (runs.working.has(application) || runs.driven.has(application)) return;
   const { line, start } = hands;
   if (line === undefined || start === undefined || !(line.full(application) || othersDrive(runs))) {
-    await handedBackTurns(runs, application, ready, hands);
+    // Until its turn has its own place, one asked for meanwhile waits for it.
+    const over = line?.holds(application);
+    try {
+      const begun = await handedBackTurns(runs, application, ready, hands);
+      if (begun === undefined) await waitsAgain(runs, application, line);
+    } finally {
+      over?.();
+    }
     return;
   }
-  givenBack(runs, application, runs.options.kept?.pageOf(application));
+  const given = runs.options.kept?.pageOf(application);
+  if (given !== undefined) givesLater(given, application);
+  dropsForms(runs, application);
   const unused = line.unusedSince(application);
   const request = await ready();
-  if (!request) return;
-  const stands = currentWhile(request.current, unused);
-  if (!stands()) return;
-  const asks = { front: true, handedBack: true, stands };
-  await line.up(application, asks, async () => {
-    if (stands()) await start(application);
-  });
+  const stands = request && currentWhile(request.current, unused);
+  if (stands?.() === true) {
+    const asks = { front: true, handedBack: true, stands };
+    await line.up(application, asks, async () => {
+      if (stands()) await start(application, unused);
+    });
+  }
+  await waitsAgain(runs, application, line);
 }
 
 /**
  * Watches the tab for input from Hand back until the turn it starts takes over or falls through,
  * and answers with its turns, once they are asked for. With `gaveBack`, the Hand back came before,
- * for the page of then, and the tab may show another page now that nobody gave the agent.
+ * for the page of then, and the tab may show another page now, which nobody gave the agent.
  */
 export async function handedBackTurns(
   runs: Runs,
@@ -82,7 +127,9 @@ export async function handedBackTurns(
   };
   let queuedFill = false;
   try {
-    givenBack(runs, application, gaveBack ? undefined : runs.options.tab());
+    const gives = gaveBack ? gaveEarlier : givesNow;
+    gives(runs.options.tab(), application);
+    dropsForms(runs, application);
     const request = await ready();
     if (!request || driven.stopped) return undefined;
     const current = currentWhile(request.current, () => runs.driven.get(application) === driven);

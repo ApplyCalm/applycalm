@@ -7,6 +7,7 @@ import { LINE_CHANNELS, LineMoveSchema } from "../shared/waiting-line.ts";
 import { handle } from "./ipc.ts";
 import type { LineCalls } from "./job-line.ts";
 
+/** Serves `line`, as `reported` gives it, since the page awaits none of its presses. */
 export function serveLine(window: BrowserWindow, line: LineCalls): void {
   handle(window, LINE_CHANNELS.get, Schema.Undefined, line.view);
   handle(window, LINE_CHANNELS.move, LineMoveSchema, ({ application, before }) =>

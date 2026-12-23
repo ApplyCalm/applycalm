@@ -5,7 +5,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AgentChoice } from "./agent-choices.ts";
 import { AT_WORK } from "./applications.ts";
-import { changeStatus } from "./runs.ts";
+import { changeStatus, startRun } from "./runs.ts";
 import { wake } from "./settle.ts";
 
 /** What the page showed as the person asked for the turn, which it starts with. */
@@ -113,8 +113,18 @@ export const moveInLine = (application: number, before: number | null) =>
     yield* sql.withTransaction(moving);
   });
 
-export const leaveLine = (application: number) =>
+export const waitsInLine = (application: number) =>
+  Effect.map(waitingLine, (line) => line.some((one) => one.application === application));
+
+/**
+ * Starts the run of `application`, whose turn in the line came, or nothing once it waits no more:
+ * the person can settle, snooze or archive it after the line picked it, and a run would undo that.
+ */
+export const startWaiting = (application: number, harness: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`DELETE FROM waiting_line WHERE application_id = ${application}`;
+    const starting = Effect.gen(function* () {
+      return (yield* waitsInLine(application)) ? yield* startRun(application, harness) : undefined;
+    });
+    return yield* sql.withTransaction(starting);
   });

@@ -6,7 +6,7 @@ import { currentWhile } from "./fill-control.ts";
 import { stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
 import { type JobLine, jobLine, type LineOptions } from "./job-line.ts";
-import { type Current, nextTurnsOf } from "./job-run.ts";
+import { type AnyScope, nextTurnsOf } from "./job-run.ts";
 import { firstTurnWith } from "./job-start.ts";
 import type { Runs } from "./job-tools.ts";
 import { resumed } from "./job-resume.ts";
@@ -20,6 +20,19 @@ const agreedTo = (
 ): Confirmed | undefined =>
   confirmed ?? (searchModel === undefined ? undefined : { recipient: { searchModel } });
 
+/** `next`, whose first turn starts only while the line still has its application. */
+function pickedTurns(next: NextTurns): NextTurns {
+  let first = true;
+  return {
+    ...next,
+    runTurn: (scope) => {
+      const asked: AnyScope = first ? { ...scope, fromLine: true } : scope;
+      first = false;
+      return next.runTurn(asked);
+    },
+  };
+}
+
 /**
  * Starts the turns of `application`, whose page the person gave back before. The other turn loses
  * its tab at once and may end slowly, so Take control works meanwhile, as in job-handover.ts.
@@ -29,6 +42,39 @@ async function afterHandBack(...given: Parameters<typeof handedBackTurns>): Prom
   const stopping = stopPrevious(runs, { application });
   const begun = handedBackTurns(...given);
   await Promise.all([stopping, begun.then((of) => of?.turns)]);
+}
+
+/** How the runs start the turns an entry of the line is due. */
+function entryStarts(
+  runs: Runs,
+  turns: ReturnType<typeof nextTurnsOf>,
+  noted: ReturnType<typeof noting>,
+) {
+  const { workspace } = runs.options;
+  const { unlessAtWork, retry, stillCurrent } = turns;
+  const linkOf = async (application: number) =>
+    (await workspace(storedJob(application))).application.sourceUrl;
+  return async (
+    ...[one, { confirmed, again }, unused, picked]: [
+      ...Parameters<LineOptions["start"]>,
+      picked: (next: NextTurns) => NextTurns,
+    ]
+  ) => {
+    const { application, handedBack, chosen, searchModel } = one;
+    const current = currentWhile(stillCurrent(application), unused);
+    if (handedBack && confirmed === undefined) {
+      const ready = async () => ({ link: await linkOf(application), current });
+      const turnsOf: HandsBack["unlessAtWork"] = (...of) => picked(unlessAtWork(...of));
+      return afterHandBack(runs, application, ready, { unlessAtWork: turnsOf, gaveBack: true });
+    }
+    const link = await linkOf(application);
+    const agreed = agreedTo(confirmed, searchModel);
+    const base: NextTurns =
+      again === true || agreed !== undefined ? retry(current) : unlessAtWork(current);
+    const asked = agreed === undefined ? base : confirmedTurns(base, agreed);
+    const next = picked(chosen === undefined ? asked : firstTurnWith(asked, chosen));
+    return noted(application, () => goOn(next, application, link, handedBack));
+  };
 }
 
 /**
@@ -46,10 +92,11 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       changed,
       failed,
       quitting,
-      start: (...entry) => start(...entry),
+      latestRun: (application) => runs.latestRun.get(application),
+      start: (one, asks, unused) => start(one, asks, unused, pickedTurns),
     });
   const turns = nextTurnsOf(runs, starting, line?.up);
-  const { unlessAtWork, retry } = turns;
+  const { unlessAtWork } = turns;
   const resumes = resumed(runs, turns);
   const { stillCurrent } = resumes;
   const waits = (application: number) => line?.waits(application) === true;
@@ -58,31 +105,16 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
     working: (application) => runs.working.has(application),
     waits,
   });
-  const linkOf = async (application: number) =>
-    (await workspace(storedJob(application))).application.sourceUrl;
-  const start: LineOptions["start"] = async (one, { confirmed, again }, unused) => {
-    const { application, handedBack, chosen, searchModel } = one;
-    if (handedBack && confirmed === undefined) {
-      const ready = async () => ({
-        link: await linkOf(application),
-        current: stillCurrent(application),
-      });
-      return afterHandBack(runs, application, ready, { unlessAtWork, gaveBack: true });
-    }
-    const current: Current = currentWhile(stillCurrent(application), unused);
-    const link = await linkOf(application);
-    const agreed = agreedTo(confirmed, searchModel);
-    const base: NextTurns =
-      again === true || agreed !== undefined ? retry(current) : unlessAtWork(current);
-    const asked = agreed === undefined ? base : confirmedTurns(base, agreed);
-    const next = chosen === undefined ? asked : firstTurnWith(asked, chosen);
-    return noted(application, () => goOn(next, application, link, handedBack));
-  };
+  const start = entryStarts(runs, { ...turns, stillCurrent }, noted);
   const handsBack: HandsBack = {
     unlessAtWork,
     ...(line === undefined
       ? {}
-      : { line, start: (application) => start({ application, handedBack: true }, {}, () => true) }),
+      : {
+          line,
+          start: (application, unused) =>
+            start({ application, handedBack: true }, {}, unused, (next) => next),
+        }),
   };
   /** Keeps `change`, after which a tab may have come free for the next in the line. */
   const freeing = async <T>(change: Promise<T>): Promise<T> => {
@@ -92,6 +124,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       await line?.next();
     }
   };
-  const used = (application: number) => void line?.used(application).catch(failed);
+  const used = (application: number, sent?: "sent") =>
+    void line?.used(application, sent).catch(failed);
   return { ...turns, resumes, line, handsBack, freeing, used };
 }

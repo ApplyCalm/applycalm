@@ -17,6 +17,7 @@ import { filesHeld, heldCvFile } from "./approved-files.ts";
 import { recordedJob } from "./fit.ts";
 import { followMove, giveBack, reminderOf } from "./follow-ups.ts";
 import { languageOf } from "./languages.ts";
+import { leaveLine } from "./leave-line.ts";
 import { givenAnswers } from "./questions.ts";
 import { ownHost } from "./confirmed.ts";
 import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
@@ -46,6 +47,7 @@ export const moveApplication = (
       yield* followMove(application, status, followUpOn);
       if (AT_WORK.includes(status))
         yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
+      else yield* leaveLine(application);
     });
     yield* sql.withTransaction(moving);
   });

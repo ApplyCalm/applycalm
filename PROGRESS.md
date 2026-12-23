@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The waiting line goes on after the disk failed, keeps a Settle, Snooze or Send it pressed as a turn starts, and a Hand back that waits gives the agent only the page it was pressed on.
 - 2026-12-24 Tests of two applications press Start now where they need both turns, and expect the first form to stay in its own tab.
 - 2026-12-24 Ask whose tab it is where a form is held, so the person's own Submit, a refused form and a download stay with their application.
 - 2026-12-24 Keep a page the person uses theirs while its application joins the line or is about to start.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
 - 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
 - 2026-12-24 Take the picture of a yes that came too late again, with its new words.
-- 2026-12-24 Name on the card of a file change the place each path leads to, and refuse the yes when a link leads elsewhere by then.

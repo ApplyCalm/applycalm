@@ -101,19 +101,19 @@ export const pagesKept = (runs: Runs): PagesKept => ({
 
 /**
  * What the held lines ask of the turns, the last tab user read from `lastUser`. `used` hears that
- * the page of an application is the person's again.
+ * the person sent a form of an application, whose page is theirs again.
  */
 export function heldTabs(
   runs: Runs,
   lastUser: () => number | undefined,
-  used?: (application: number) => void,
+  used?: (application: number, sent: "sent") => void,
 ): HeldTabs {
   return {
     heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId, runs.options.kept),
     givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
     sentByPerson: (application: number) => {
       sentByPerson(runs, application);
-      used?.(application);
+      used?.(application, "sent");
     },
     personHasTab: (application: number) => {
       const control = runs.control.get(application);

@@ -52,6 +52,7 @@ import type { HeldLines } from "./held-lines.ts";
 import { serveHelpers } from "./helper-ipc.ts";
 import { handle } from "./ipc.ts";
 import { serveLine } from "./line-ipc.ts";
+import { reported } from "./job-line.ts";
 import { keepAnswer, type Reply } from "./job-answer.ts";
 import { serveTailored } from "./job-cv-ipc.ts";
 import { jobDocument } from "./job-document.ts";
@@ -445,5 +446,5 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveMessages(window, services, ordered);
   serveRecord(window, services);
   serveSearches(window, services);
-  if (runs.line !== undefined) serveLine(window, runs.line);
+  if (runs.line !== undefined) serveLine(window, reported(runs.line, services.actionFailed));
 }

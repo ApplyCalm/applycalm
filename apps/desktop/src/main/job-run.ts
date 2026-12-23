@@ -17,7 +17,7 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import { addRunEvent, answerSite, startRun } from "@applycalm/core/runs";
+import { addRunEvent, answerSite } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -55,6 +55,7 @@ import { type Going, withGoing } from "./job-going.ts";
 import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
 import { runsLeaveTab, startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
+import { leftLine, type PickedByLine, runKept } from "./line-runs.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
@@ -184,7 +185,7 @@ export interface TurnScope extends Pick<HandoverChecks, "allowed"> {
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed & Asked>;
+export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed & Asked> & PickedByLine;
 
 /**
  * Whether a request still stands, as a save asks, and whether the person pressed no Send it on its
@@ -210,8 +211,8 @@ export interface JobRuns
   extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, PagesKept {
   /** The applications that wait for the one the agent works on. None with one tab for all. */
   readonly line?: JobLine | undefined;
-  /** The person pressed in a page of `application`, or moved it from the browser bar. */
-  readonly used: (application: number) => void;
+  /** The person pressed in a page of `application`, moved it from the browser bar or sent its form. */
+  readonly used: (application: number, sent?: "sent") => void;
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -274,11 +275,12 @@ export interface JobRuns
 }
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
-async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begun> {
+async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
   const { options } = runs;
   const { workspace, changed } = options;
   const harnessId = harnessOf(agent);
-  const run = await workspace(startRun(scope.application, harnessId));
+  const run = await runKept(workspace, scope, harnessId);
+  if (run === undefined) return undefined;
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();
   closeQuestion(runs, scope.application);
@@ -393,6 +395,8 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
+    // One that left the line is no longer asked for, so a refusal says nothing of it.
+    if (await leftLine(workspace, scope)) return undefined;
     if (!(await runsLeaveTab(runs, scope))) return undefined;
     if ("search" in scope && (await scope.search.turn()) === undefined) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
