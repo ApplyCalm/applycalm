@@ -1,6 +1,7 @@
 // A tab whose page crashed: what the pane hears of it, and how it opens again. Neither the crash nor
 // the reload after it sends a form (ARCHITECTURE §4.5).
 import type { WebContents } from "electron";
+import { letGoEnds } from "./agent-press.ts";
 import { pageName } from "./first-page.ts";
 import { personHandsBack } from "./presses.ts";
 
@@ -18,8 +19,10 @@ export function followCrash(
     if (isMainFrame && !isSameDocument && url !== "about:blank") sentTo.set(page, url);
   });
   page.on("render-process-gone", () => {
-    // A press before the crash was for the page that is gone, so what opens next sends no form on it.
+    // A press or a Send it before the crash was for the page that is gone, so what opens next sends
+    // no form on it.
     personHandsBack(page);
+    letGoEnds(page);
     if (!page.isCrashed()) return;
     changed();
     crashed?.(page.id);

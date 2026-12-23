@@ -3,6 +3,7 @@
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
+import { letGoJust, personLetsGo } from "@applycalm/browser-engine/agent-press";
 import { openTab, type TabState } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
 import { HIDDEN, NO_LINE, type Run } from "./tab-scheme.ts";
@@ -78,7 +79,10 @@ async function crashesFirst(look: "system" | "light") {
     if (look === "light") void tab.look("light");
     void tab.open(site.address);
     await site.asked;
+    // As the person's Send it does, just before the page crashes.
+    personLetsGo(tab.page, Date.now());
     await endsBeforeShown(tab.page, site.answer);
+    const letGo = letGoJust(tab.page, Date.now());
     const crashed = seen();
     let loaded = false;
     // A tab with a look opens an empty page first.
@@ -88,7 +92,7 @@ async function crashesFirst(look: "system" | "light") {
     void tab.reload();
     const deadline = Date.now() + BACK_MS;
     await until(() => loaded || Date.now() > deadline);
-    return { crashed, back: loaded ? seen() : "no page", visits: site.visits() };
+    return { crashed, letGo, back: loaded ? seen() : "no page", visits: site.visits() };
   } finally {
     site.close();
   }
