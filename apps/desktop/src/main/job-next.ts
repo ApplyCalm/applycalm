@@ -142,12 +142,12 @@ const noteIncomplete = (application: number, reason: "stopped" | "otherApplicati
     yield* append(last.id, [{ kind: "ended", reason, at }]);
   });
 
-// The employer form has Hand back. Changes asked for again, a pack and an email need Try again.
-export const notePausedApproval = (application: number, otherJob: boolean) =>
+// The employer form has Hand back, and a missing CV its own note. Every other turn needs Try again.
+export const noteNotStarted = (application: number, otherJob: boolean) =>
   Effect.gen(function* () {
     const due = yield* dueTurn(application);
     yield* markAsked(application, "needs_you");
-    if (due === "tailor" || due === "pack" || due === "email")
+    if (due !== "none" && due !== "fill" && due !== "noCv")
       yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
   });
 
@@ -155,7 +155,7 @@ export const notePausedApproval = (application: number, otherJob: boolean) =>
 export const noteUnanswered = (application: number, otherJob: boolean) =>
   Effect.gen(function* () {
     if ((yield* askedTailoring(application)) !== undefined)
-      yield* notePausedApproval(application, otherJob);
+      yield* noteNotStarted(application, otherJob);
   });
 
 /**

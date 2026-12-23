@@ -1,12 +1,13 @@
 // Send comments on the CV changes card (docs/T3_FEATURES.md §6): each of the person's comments is
 // kept with the line it is about, and they ask the agent for its changes again.
 import { NoSuchChange } from "@applycalm/core/tailor";
-import { askForChanges, NoTailoringNow } from "@applycalm/core/tailor-ask";
+import { askForChanges, keepSwitches, NoTailoringNow } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
-import type { CvAsk } from "../shared/cv-ask.ts";
+import type { CvAsk, CvSwitches } from "../shared/cv-ask.ts";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
 import { CvChanged, toApprove } from "./cv-approval.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
+import type { JobServices } from "./job-ipc.ts";
 
 /** Each comment with the card's line it is about, which the page shows but does not send. */
 const withLines = (card: TailoredCv, comments: CvAsk["comments"]) => {
@@ -36,4 +37,13 @@ export async function askCvChanges(files: TailoredFiles, ask: CvAsk): Promise<bo
     if (error instanceof CvChanged || error instanceof NoTailoringNow) return false;
     throw error;
   }
+}
+
+/** Keeps the switches moved since the comments, and tells the page, as they can move on a phone. */
+export async function keepCvSwitches(
+  { workspace, changed }: Pick<JobServices, "workspace" | "changed">,
+  { application, dropped }: CvSwitches,
+): Promise<void> {
+  await workspace(keepSwitches(Number(application), dropped));
+  changed(Number(application));
 }

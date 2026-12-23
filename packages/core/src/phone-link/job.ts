@@ -87,7 +87,10 @@ export const PhoneJob = Schema.Struct({
   waits: Schema.NullOr(NeedKind),
   /** Whether the agent works on it now, or is about to. */
   busy: Schema.Boolean,
-  /** The turn at work, which Stop names, so a late press stops no later turn. */
+  /**
+   * The turn at work, which Stop names, so a late press stops no later turn. While one only waits
+   * to start it is null and `busy` is true: the phone has no Stop yet.
+   */
   turn: Schema.NullOr(Schema.Int),
   /** What Try again repeats, or null while nothing is due. */
   retry: Schema.NullOr(Schema.Struct({ searchModel: Schema.NullOr(Schema.String) })),

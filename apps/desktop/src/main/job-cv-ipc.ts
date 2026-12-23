@@ -1,16 +1,16 @@
 // The IPC handlers of the CV changes card: Approve CV, Send comments and the switches moved after
 // it. Each parses what the page sends before it is used (rule 26).
-import { askedTailoring, keepSwitches } from "@applycalm/core/tailor-ask";
+import { askedTailoring } from "@applycalm/core/tailor-ask";
 import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { CvAskSchema, CvSwitchesSchema } from "../shared/cv-ask.ts";
 import { CvApprovalSchema } from "../shared/job.ts";
 import { type Asker, queueOf } from "./asker.ts";
 import { approveCv } from "./cv-approve.ts";
-import { askCvChanges } from "./cv-ask.ts";
+import { askCvChanges, keepCvSwitches } from "./cv-ask.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
-import { notePausedApproval } from "./job-next.ts";
+import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
@@ -39,7 +39,7 @@ export function serveTailored(
           async () => !(await agents(id)) && decide(),
         );
         if (!kept) return false;
-        if (!current()) await services.workspace(notePausedApproval(id, !sameJob()));
+        if (!current()) await services.workspace(noteNotStarted(id, !sameJob()));
       } finally {
         services.changed(id);
       }
@@ -56,9 +56,7 @@ export function serveTailored(
   );
   // It asks for no turn, so it is no request on the application, which would take Continue away. A
   // turn at work read the switches as it started, so one moved since is for the next try.
-  handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, ({ application, dropped }, asker) =>
-    services
-      .workspace(keepSwitches(Number(application), dropped))
-      .catch(asker.failed(services.actionFailed)),
+  handle(window, CHANNELS.keepCvSwitches, CvSwitchesSchema, (switches, asker) =>
+    keepCvSwitches(services, switches).catch(asker.failed(services.actionFailed)),
   );
 }

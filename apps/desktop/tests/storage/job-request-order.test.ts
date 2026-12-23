@@ -8,7 +8,7 @@ import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Layer } from "effect";
-import { phoneAsker } from "../../src/main/asker.ts";
+import { type Asker, phoneAsker } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
 import { moved, requestOrder } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
@@ -89,52 +89,109 @@ void test("no turn starts for a phone removed since, and one starts for a phone 
     assert.equal(await begun(), 1);
   }));
 
-void test("Mark as applied that waits as its phone is removed moves nothing", () =>
-  withPhone(async ({ runs, workspace, application, phone, remove }) => {
-    const services = {
-      runs,
-      workspace,
-      settings: () => ({ language: "en", appearance: "system" }) as const,
-      changed: () => undefined,
-      actionFailed: assert.ifError,
-    };
-    const other = await workspace(
-      addApplication({
-        company: null,
-        roleTitle: null,
-        location: null,
-        sourceUrl: "https://jobs.example.org/2",
-        status: "in_progress",
-      }),
-    );
-    // The move of another application is still being saved, so this one waits behind it.
-    const saving = Promise.withResolvers<void>();
-    const before = runs.leaveWork(
-      other,
-      () => saving.promise,
-      () => true,
-    );
-    const move = { application: String(application), status: "applied" } as const;
-    const marked = moved(services, runs.moves, move, phone);
-    remove();
+/** What a move needs, and the applications the page is told of. */
+function movesOf(runs: ReturnType<typeof jobRuns>, workspace: Workspace) {
+  const changed: number[] = [];
+  const services = {
+    runs,
+    workspace,
+    settings: () => ({ language: "en", appearance: "system" }) as const,
+    changed: (id: number) => changed.push(id),
+    actionFailed: assert.ifError,
+  };
+  const move = (application: number, status: "applied" | "interview", by?: Asker) =>
+    moved(services, runs.moves, { application: String(application), status }, by);
+  return { move, changed };
+}
+
+/** Makes every later move wait, behind one of another application that is still being saved. */
+async function moveInTheWay(runs: ReturnType<typeof jobRuns>, workspace: Workspace) {
+  const other = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://jobs.example.org/2",
+      status: "in_progress",
+    }),
+  );
+  const saving = Promise.withResolvers<void>();
+  const before = runs.leaveWork(
+    other,
+    () => saving.promise,
+    () => true,
+  );
+  return async () => {
     saving.resolve();
     await before;
+  };
+}
+
+void test("Mark as applied that waits as its phone is removed moves nothing", () =>
+  withPhone(async ({ runs, workspace, application, phone, remove }) => {
+    const { move } = movesOf(runs, workspace);
+    const letGo = await moveInTheWay(runs, workspace);
+    const marked = move(application, "applied", phone);
+    remove();
+    await letGo();
     assert.equal(await marked, false);
     assert.equal(await workspace(statusOf(application)), "in_progress");
   }));
 
+void test("what the person did on the computer stands when a later Mark as applied is dropped", () =>
+  withPhone(async ({ runs, workspace, application, phone, remove }) => {
+    const { move } = movesOf(runs, workspace);
+    const { ordered } = requestOrder(runs, runs.moves);
+    const letGo = await moveInTheWay(runs, workspace);
+    const reading = Promise.withResolvers<void>();
+    const step = ordered(String(application), async (current) => {
+      await reading.promise;
+      return current();
+    });
+    const marked = move(application, "applied", phone);
+    remove();
+    reading.resolve();
+    assert.equal(await step, true);
+    await letGo();
+    assert.equal(await marked, false);
+  }));
+
+void test("a status chosen on the computer stands when a later Mark as applied is dropped", () =>
+  withPhone(async ({ runs, workspace, application, phone, remove }) => {
+    const { move } = movesOf(runs, workspace);
+    const letGo = await moveInTheWay(runs, workspace);
+    const chosen = move(application, "interview");
+    const marked = move(application, "applied", phone);
+    remove();
+    await letGo();
+    assert.deepEqual(await Promise.all([chosen, marked]), [true, false]);
+    assert.equal(await workspace(statusOf(application)), "interview");
+  }));
+
+void test("a status chosen on the computer after a phone's Mark as applied wins", () =>
+  withPhone(async ({ runs, workspace, application, phone }) => {
+    const { move } = movesOf(runs, workspace);
+    const letGo = await moveInTheWay(runs, workspace);
+    const marked = move(application, "applied", phone);
+    const chosen = move(application, "interview");
+    await letGo();
+    assert.deepEqual(await Promise.all([marked, chosen]), [false, true]);
+    assert.equal(await workspace(statusOf(application)), "interview");
+  }));
+
 void test("a phone's Mark as applied moves the application, as the page's does", () =>
   withPhone(async ({ runs, workspace, application, phone }) => {
-    const changed: number[] = [];
-    const services = {
-      runs,
-      workspace,
-      settings: () => ({ language: "en", appearance: "system" }) as const,
-      changed: (id: number) => changed.push(id),
-      actionFailed: assert.ifError,
-    };
-    const move = { application: String(application), status: "applied" } as const;
-    assert.equal(await moved(services, runs.moves, move, phone), true);
+    const { move, changed } = movesOf(runs, workspace);
+    const { ordered } = requestOrder(runs, runs.moves);
+    const reading = Promise.withResolvers<void>();
+    const step = ordered(String(application), async (current) => {
+      await reading.promise;
+      return current();
+    });
+    assert.equal(await move(application, "applied", phone), true);
     assert.equal(await workspace(statusOf(application)), "applied");
     assert.deepEqual(changed, [application]);
+    // A step that waited belongs to the work the application left.
+    reading.resolve();
+    assert.equal(await step, false);
   }));

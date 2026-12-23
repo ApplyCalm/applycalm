@@ -12,8 +12,8 @@ import { askedTailoring, keepSwitches } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
 import { Schema } from "effect";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
-import { askCvChanges } from "../../src/main/cv-ask.ts";
-import { type NextTurns, notePausedApproval } from "../../src/main/job-next.ts";
+import { askCvChanges, keepCvSwitches } from "../../src/main/cv-ask.ts";
+import { type NextTurns, noteNotStarted } from "../../src/main/job-next.ts";
 import type { TurnScope } from "../../src/main/job-run.ts";
 import { tailoringTurn } from "../../src/main/job-tailor.ts";
 import { first, link, SUMMARY, waiting } from "./cv-changes.ts";
@@ -100,6 +100,19 @@ void test("the next try reads the switches as the person left them after a stopp
     { change: held.patches[1], comment: "Name the city.\nIt was Porto." },
     { change: held.patches[2] },
   ]);
+});
+
+void test("switches moved on a phone reach the card the computer shows, and refused ones do not", async () => {
+  const held = await waiting();
+  await askCvChanges(held.files, held.ask);
+  const changed: number[] = [];
+  const services = { workspace: held.workspace, changed: (id: number) => changed.push(id) };
+  const application = String(held.application);
+  await keepCvSwitches(services, { application, dropped: [0] });
+  assert.deepEqual(changed, [held.application]);
+  assert.deepEqual((await held.workspace(askedTailoring(held.application)))?.dropped, [0]);
+  await assert.rejects(keepCvSwitches(services, { application, dropped: [99] }));
+  assert.deepEqual(changed, [held.application]);
 });
 
 const unused = () => assert.fail("Tailoring reached outside its CV tool");
@@ -205,7 +218,7 @@ void test("the CV the person approved while the turn ended stands over its late 
 void test("comments whose turn another application took over note it, so Try again shows", async () => {
   const { workspace, application, files, ask } = await waiting();
   await askCvChanges(files, ask);
-  await workspace(notePausedApproval(application, true));
+  await workspace(noteNotStarted(application, true));
   const last = (await workspace(runsOf(application))).at(-1)?.events.at(-1);
   assert.equal(last?.kind === "ended" && last.reason, "otherApplication");
   assert.equal(await workspace(statusOf(application)), "needs_you");
