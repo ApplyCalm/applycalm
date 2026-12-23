@@ -1,7 +1,9 @@
 // What a language's table holds for telling that an application arrived (../arrived-in.ts). Each
 // value is the source of a pattern, over letters as `folded` writes them: small, with one form of
 // each letter, words parted by one space and no sentence marks.
-export interface ArrivedWords {
+import type { GoesOn } from "./goes-on.ts";
+
+export interface ArrivedWords extends GoesOn {
   /** A whole sentence that says plainly that the application is with the employer. */
   readonly says: string;
   /** What may stand before it, as words of thanks do. A greeting may name the person after it. */

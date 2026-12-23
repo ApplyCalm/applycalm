@@ -2,11 +2,13 @@
 // outcome.ts. arrived.ts reads English and Arabic. A false "applied" is worse than a missed one, so
 // here a whole sentence must be one the table holds, and one that denies it anywhere ends it.
 import { GERMANIC } from "./arrived-in/germanic.ts";
+import { ENGLISH_ARABIC, goesOnBy, type Leads } from "./arrived-in/goes-on.ts";
 import { JOINED } from "./arrived-in/joined.ts";
 import { OTHERS } from "./arrived-in/others.ts";
 import { ROMANCE } from "./arrived-in/romance.ts";
 import { SLAVIC } from "./arrived-in/slavic.ts";
 import type { ArrivedWords } from "./arrived-in/words.ts";
+import { wordsOf } from "./guard/words.ts";
 
 export const ARRIVED_IN: Readonly<Record<string, ArrivedWords>> = {
   ...GERMANIC,
@@ -72,17 +74,22 @@ interface Read {
   readonly sends: RegExp;
   readonly applies: RegExp;
   readonly moves: RegExp;
+  readonly leads: Leads;
   readonly alone: RegExp;
   readonly denies: RegExp;
   readonly not: RegExp | undefined;
   readonly got: RegExp | undefined;
 }
 
-// A greeting names the person in up to four words. A condition there is no name.
+// A greeting names the person in up to four words.
 const NAMED = "((?: [\\p{L}\\p{M}]+){0,4})";
 const NAMED_JOINED = "()[\\p{L}\\p{M}]{0,16}";
-const CONDITION =
-  /(?<!\p{L})(?:אם|כאשר|כש\p{L}*|לאחר|אחרי|לפני|ברגע|اگر|وقتی|هنگامی|زمانی|چنانچه|پس|بعد|قبلا|جب|پهلے|अगर|यदि|जब|बाद|पहले|যদি|যখন|পরে|আগে)(?![\p{L}\p{M}])|如果|若|当|當|一旦|之后|之後|以后|以後|以前|之前|ถ้า|หาก|เมื่อ|หลัง|ก่อน/u;
+// Words that make a condition, a time or a cause of what follows, so it is no name. A writing with
+// no capital letters shows a name by nothing else, so in doubt a word stands here.
+const NO_NAME =
+  "אם|עם|כאשר|כש\\p{L}*|לאחר|אחרי|לפני|ברגע|בסיום|בתום|במידה|עד|רק|כדי|על|את|של|מרגע|מיד|اگر|با|وقتی|هنگام\\p{L}*|زمان\\p{L}*|چنانچه|پس|بعد|قبل|قبلا|تا|در|از|برای|بدون|چون|به|که|را|محض|جب|پہلے|کے|کی|کو|سے|پر|تک|میں|نے|لیے|بغیر|अगर|यदि|जब|बाद|पहले|के|की|को|से|पर|में|तक|ने|लिए|बिना|साथ|যদি|যখন|পর|পরে|আগে|হলে|করলে|পেলে|দিলে|সঙ্গে|সাথে|থেকে|জন্য|ছাড়া|দিয়ে";
+const NO_NAME_JOINED =
+  "如果|如您|如你|若|当|當|一旦|后|後|前|时|時|等|待|经|經|请|請|收到|已|未|并|並|随|隨|凭|憑|邮|郵|ถ้า|หาก|เมื่อ|หลัง|ก่อน|พอ|ตอน|ขณะ|ได้รับ|แล้ว|จาก|กับ|โดย|ด้วย";
 // A name of a few words after "at", each with a capital letter, which only the page's own text has.
 const AT_NAME =
   "(?: (?:\\p{Lu}[\\p{L}\\p{M}]*|&|und|and|et|y|e|og|och|en|i|de|der|von|van|di)){1,6}";
@@ -106,12 +113,26 @@ function readOf(of: ArrivedWords): Read {
     sends: whole(of.sends),
     applies: whole(of.applies),
     moves: whole(of.moves),
+    leads: goesOnBy(
+      {
+        ...(of.goes === undefined ? {} : { goes: lettersOf(of.goes) }),
+        ...(of.goesLast === undefined ? {} : { goesLast: lettersOf(of.goesLast) }),
+        to: lettersOf(of.to),
+        ends: lettersOf(of.ends),
+      },
+      gap,
+    ),
     alone: whole(of.alone),
     denies: words(of.denies),
     not: of.not === undefined ? undefined : words(of.not),
     got: of.got === undefined ? undefined : words(of.got),
   };
 }
+
+const NAMELESS = new RegExp(
+  `(?<![\\p{L}\\p{M}])(?:${lettersOf(NO_NAME)})(?![\\p{L}\\p{M}])|${lettersOf(NO_NAME_JOINED)}`,
+  "u",
+);
 
 const TABLES: readonly Read[] = Object.values(ARRIVED_IN).map(readOf);
 
@@ -134,7 +155,9 @@ const GREEK = /\p{Script=Greek}/u;
 /** The sentences of `text`, ended by the marks of any writing. A line ends one too. */
 const sentencesOf = (text: string): readonly Sentence[] =>
   [
-    ...text.matchAll(/([^\n.!?؟:;؛。！？｡．：；।॥…\u037E]+)([\n.!?؟:;؛。！？｡．：；।॥…\u037E]*)/g),
+    ...text.matchAll(
+      /((?:[^\n.!?؟:;؛。！？｡．：；।॥…\u037E]|(?<=\p{N})[.．](?=\p{N}))+)([\n.!?؟:;؛。！？｡．：；।॥…\u037E]*)/gu,
+    ),
   ].map(([, raw = "", mark = ""]) => ({
     raw: raw.trim(),
     asks: /[?؟？\u037E]/.test(mark) || (mark.startsWith(";") && GREEK.test(raw)),
@@ -147,7 +170,9 @@ const UNNAMED = /^(?!(?:van|von|der|den|de|del|di|da|dos|du|la|el|al|bin|ben|zu)
 function onlyGreets(table: Read, head: string): boolean {
   const words = readBy(table, head);
   const greeting = table.greets?.exec(words) ?? null;
-  if (greeting === null || CONDITION.test(words)) return false;
+  if (greeting === null || NAMELESS.test(words)) return false;
+  // With no capital letters, words after a comma of their own may say anything.
+  if (/[,:،、，：]/u.test(head) && !/\p{Lu}/u.test(head)) return false;
   const count = (greeting[1] ?? "").split(" ").length - 1;
   return (
     count === 0 ||
@@ -208,6 +233,20 @@ function freshOf(before: string, after: string): readonly Sentence[] {
   return sentencesOf(after).filter(({ raw }) => folded(raw) !== "" && !shown.has(folded(raw)));
 }
 
+// Words of a denial in another language that are ordinary ones in English, in an English sentence or
+// alone on a line. arrived.ts judges what English says, and "invalid" stays a denial in both.
+const ALSO_ENGLISH = /\b(?:error|expiration|in concept)\b/g;
+const IN_ENGLISH =
+  /\b(?:the|and|of|to|for|from|with|your|you|we|our|us|it|are|was|been|this|that|any|if|at|by|please|date|report)\b/;
+const ENGLISH_LINE = /^(?:contract|proposition|candidature)$/;
+
+/** `raw` without the English words that another language reads as a denial. */
+function lessEnglish(raw: string): string {
+  const words = folded(raw);
+  if (ENGLISH_LINE.test(words)) return "";
+  return IN_ENGLISH.test(words) ? words.replaceAll(ALSO_ENGLISH, " ") : raw;
+}
+
 // Persian and Urdu share most letters with Arabic, and words that mean something else in it.
 const NOT_ARABIC = /[پچژگکیہۀەےںٹڈڑۓۂ]/u;
 const ARABIC = /\p{Script=Arabic}/u;
@@ -221,7 +260,8 @@ export function deniedElsewhere(before: string, after: string, plain: boolean): 
   return freshOf(before, after).some(({ raw }) => {
     if (!plain && isStep(raw)) return true;
     const arabic = plain && ARABIC.test(raw) && !NOT_ARABIC.test(raw);
-    return TABLES.some((table) => !(arabic && SHARED.has(table.of)) && deniesIt(table, raw));
+    const said = plain ? lessEnglish(raw) : raw;
+    return TABLES.some((table) => !(arabic && SHARED.has(table.of)) && deniesIt(table, said));
   });
 }
 
@@ -240,5 +280,19 @@ export const sendsElsewhere = (name: string): boolean => named("sends", name);
 /** The same of a button that applies, as "Jetzt bewerben" does. A page of thanks may keep one. */
 export const appliesElsewhere = (name: string): boolean => named("applies", name);
 
-/** Whether a button named `name` only moves a form on, in a language of the tables. */
-export const movesElsewhere = (name: string): boolean => named("moves", name);
+/**
+ * Whether a button named `name` goes on to a part of the form, in any language. Two languages may
+ * share the word for it, so a place that ends the form in one of them ends it.
+ */
+function goesOn(name: string): boolean {
+  const words = wordsOf(name).join(" ");
+  const led = [
+    ...ENGLISH_ARABIC.map((leads) => leads(words)),
+    ...TABLES.map((table) => table.leads(readBy(table, name))),
+  ];
+  return led.includes("on") && !led.includes("ends");
+}
+
+/** Whether a button named `name` only moves a form on, as "Next", "Next: Test" and "To the test". */
+export const movesElsewhere = (name: string): boolean =>
+  named("moves", name) || named("moves", name.split(/[:：]/)[0] ?? "") || goesOn(name);

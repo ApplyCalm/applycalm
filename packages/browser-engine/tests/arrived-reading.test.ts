@@ -87,3 +87,94 @@ void test("a span of days or hours is no step, and asking not to send twice is n
   ])
     assert.equal(after(`${receipt}\n${more}`), "applied", more);
 });
+
+void test("words after a greeting that say when or with what are no name", () => {
+  for (const text of [
+    "您好，收到确认邮件后，您的申请已提交成功。",
+    "您好收到确认邮件后，您的申请已提交成功。",
+    "您好，收到確認郵件時，您的申请已提交成功。",
+    "שלום עם קבלת המייל, המועמדות שלך התקבלה.",
+    "שלום, עם קבלת המייל, המועמדות שלך התקבלה.",
+    "سلام با دریافت ایمیل، درخواست شما ثبت شد.",
+    "سلام، با دریافت ایمیل، درخواست شما ثبت شد.",
+    "محترم ای میل ملنے پر، آپ کی درخواست موصول ہو گئی ہے",
+    "नमस्ते ईमेल मिलने पर, आपका आवेदन प्राप्त हो गया है।",
+    "প্রিয় ইমেইল পেলে, আপনার আবেদন জমা হয়েছে।",
+    "สวัสดี เมื่อได้รับอีเมล, ส่งใบสมัครเรียบร้อยแล้ว",
+    "مرحبا مع استلام الرسالة، تم استلام طلبك",
+  ])
+    assert.equal(after(text), "unclear", text);
+});
+
+void test("a date is no step, however a page writes it", () => {
+  const dates = [
+    "1/5/2027",
+    "2027/1/5",
+    "2026/9/5",
+    "1.5/2027",
+    "2027-1/5",
+    "1/5.2027",
+    "1/5-2027",
+  ];
+  for (const receipt of [
+    "Thank you for applying.",
+    "Ihre Bewerbung ist eingegangen.",
+    "지원서가 접수되었습니다.",
+    "您的申请已提交成功。",
+    "ส่งใบสมัครเรียบร้อยแล้ว",
+    "ご応募ありがとうございます。応募が完了しました。",
+  ])
+    for (const date of dates)
+      for (const line of [date, `Obstgasse ${date}`])
+        assert.equal(after(`${receipt}\n${line}`), "applied", `${receipt} ${line}`);
+  for (const step of ["진행 상태 2/3", "进度 2/3", "ความคืบหน้า 2/3"])
+    assert.equal(after(`Thank you for applying.\n${step}`), "unclear", step);
+});
+
+void test("only a request not to do it is no denial, in the words of a language that can say both", () => {
+  const applied = "応募が完了しました。";
+  for (const [receipt, text] of [
+    [applied, "応募を送信できないようです。"],
+    [applied, "応募を送信できないようになっています。"],
+    [applied, "応募が送信されないでしょう。"],
+    ["Votre candidature a été envoyée.", "Nous ne pouvons pas confirmer la réception."],
+    ["Tu solicitud ha sido enviada.", "No podemos confirmar la recepción."],
+    ["Sua candidatura foi enviada.", "Não podemos confirmar o recebimento."],
+    ["La tua candidatura è stata inviata.", "Non possiamo confermare la ricezione."],
+    ["Candidatura ta a fost trimisă.", "Nu putem confirma primirea."],
+    ["המועמדות שלך התקבלה.", "איננו יכולים לאשר את קבלת הטופס."],
+  ]) {
+    assert.equal(after(receipt ?? ""), "applied", receipt);
+    assert.equal(after(`${receipt}\n${text}`), "unclear", text);
+  }
+  for (const text of [
+    "二重に応募しないようにお願いします。",
+    "二重に応募しないようご注意ください。",
+    "再び応募しないでください。",
+  ])
+    assert.equal(after(`${applied}\n${text}`), "applied", text);
+});
+
+void test("an English word that another language shares denies nothing in English", () => {
+  const thanks = "Thank you for applying.";
+  for (const text of [
+    "Contract",
+    "Job type: Contract",
+    "If you received this in error, contact us",
+    "The date of expiration of this offer is 1 May",
+  ])
+    assert.equal(after(`${thanks}\n${text}`), "applied", text);
+  for (const text of [
+    "Se ha producido un error",
+    "Terjadi error saat mengirim lamaran",
+    "Error",
+    "Server error",
+    "Error 500, please contact us",
+    "Error while sending your application",
+    "There was some error with your form",
+    "Your email address is invalid",
+    "Bewerbung fehlgeschlagen",
+    "Je sollicitatie is nog een concept",
+  ])
+    assert.equal(after(`${thanks}\n${text}`), "unclear", text);
+});

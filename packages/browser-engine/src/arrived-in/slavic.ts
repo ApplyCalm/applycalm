@@ -14,6 +14,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     applies: "aplikuj|aplikuj teraz|aplikuję",
     moves:
       "dalej|następny|następna|następny krok|następna strona|kontynuuj|przejdź dalej|zapisz i kontynuuj",
+    goes: "(?:zapisz i )?(?:kontynuuj|przejdź|dalej)",
+    to: "dalej|do|z|na|swojego|swoich|mojego|moich|twojego|twoich|naszej|innych|wszystkich",
+    ends: "stron(?:y|ę) (?:głównej|główną|startowej|kariery|firmy)|serwisu|witryny|ofert(?: pracy)?|pracy|ogłoszeń|stanowisk|(?:wyszukiwania|wyszukiwanie|wyszukiwarki|przeglądania|przeglądanie)(?: (?:ofert|ogłoszeń))?(?: pracy)?|listy (?:ofert|ogłoszeń|stanowisk|aplikacji|zgłoszeń)(?: pracy)?|konta|(?:moich|swoich|twoich|wszystkich) (?:aplikacji|zgłoszeń)",
     not: "nie|nigdy|bez|nikt|nic|żad\\p{L}*",
     got: "wysłan\\p{L}*|przesłan\\p{L}*|przyjęt\\p{L}*|złożon\\p{L}*|otrzyma\\p{L}*|dotarł\\p{L}*|wysłać|przesłać|złożyć|odebrać|przyjąć|ukończon\\p{L}*|dokończon\\p{L}*|kompletn\\p{L}*|gotow\\p{L}*",
     denies:
@@ -29,6 +32,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
       "odeslat (?:přihlášku|žádost|životopis|odpověď|formulář)|odeslat|poslat (?:přihlášku|životopis)",
     applies: "odpovědět na inzerát|odpovědět|mám zájem|přihlásit se na pozici",
     moves: "další|další krok|další strana|pokračovat|dále|uložit a pokračovat",
+    goes: "(?:uložit a )?(?:pokračovat|pokračujte|přejít|přejděte)|dále",
+    to: "na|do|k|ke|v|ve|s|se|zpět|všechny|všem|další|dalším|můj|mého|mým|moje|svůj|svého|svým|vaše|vašim",
+    ends: "(?:hlavní|domovsk\\p{L}*|úvodní|kariérní) strán\\p{L}*|web|webu|nabíd(?:ky|kám|ce)(?: práce)?|pozic(?:e|ím|ích)|pracovní(?:m|ch)? (?:nabídk\\p{L}*|míst\\p{L}*|pozic\\p{L}*)|voln\\p{L}* míst\\p{L}*|(?:hledání|vyhledávání|procházení)(?: (?:práce|nabídek|pozic))?|seznam(?:u)? (?:nabídek|pozic|přihlášek|žádostí)(?: práce)?|účet|účtu|přihláškám|(?:mých|svých|vašich) přihlášek",
     not: "ne\\p{L}*|nikdy|bez|nikdo|nic|žádn\\p{L}*",
     got: "\\p{L}*(?:odeslán\\p{L}*|přijat\\p{L}*|přijali|doručen\\p{L}*|obdržel\\p{L}*|dorazil\\p{L}*)|odeslat|přijmout|doručit|dokončen\\p{L}*|hotov\\p{L}*|kompletní",
     denies:
@@ -43,6 +49,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     sends: "odoslať (?:žiadosť|prihlášku|životopis|formulár)|odoslať|poslať (?:žiadosť|životopis)",
     applies: "reagovať na ponuku|mám záujem|prihlásiť sa na pozíciu",
     moves: "ďalej|ďalší|ďalší krok|ďalšia strana|pokračovať|uložiť a pokračovať",
+    goes: "(?:uložiť a )?(?:pokračovať|pokračujte|prejsť|prejdite)|ďalej",
+    to: "na|do|k|ku|v|vo|s|so|späť|všetky|všetkým|ďalšie|ďalším|môj|môjho|môjmu|moje|mojim|svoj|svojho|svojim|vaše|vašim",
+    ends: "(?:hlavn\\p{L}*|domovsk\\p{L}*|úvodn\\p{L}*|kariérn\\p{L}*) stránk\\p{L}*|web|webu|ponuk(?:y|ám)(?: práce)?|pozície|pozíciám|pracovn\\p{L}* (?:ponuk\\p{L}*|miest\\p{L}*|pozíci\\p{L}*)|voľn\\p{L}* miest\\p{L}*|(?:hľadan|vyhľadávan|prehliadan|prezeran)(?:ie|í|ia|iu)(?: (?:práce|ponúk|pozícií))?|zoznam(?:u)? (?:ponúk|pozícií|prihlášok|žiadostí)(?: práce)?|účet|účtu|prihláškam|(?:mojich|svojich|vašich) prihlášok",
     not: "ne\\p{L}*|nie|nikdy|bez|nikto|nič|žiadn\\p{L}*",
     got: "\\p{L}*(?:odoslan\\p{L}*|prijat\\p{L}*|prijali|doručen\\p{L}*|dostali|obdržali)|odoslať|prijať|doručiť|dokončen\\p{L}*|hotov\\p{L}*|kompletn\\p{L}*",
     denies:
@@ -59,6 +68,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
       "(?:изпрати|изпратете|изпращане на) (?:кандидатурата|кандидатура|cv|формуляра)|изпрати|изпратете|изпращане",
     applies: "кандидатствай|кандидатствайте|кандидатствам|кандидатстване",
     moves: "напред|следващ|следваща|следваща стъпка|продължи|продължете|запази и продължи",
+    goes: "(?:запази и )?(?:продължи|продължете|преминете|премини|отиди|отидете)|напред|към",
+    to: "към|с|до|в|на|моя|моите|вашия|вашите|всички|други|нашия|обратно|разглеждане|търсене",
+    ends: "начална(?:та)? страница|начало|началото|сайт|сайта|уебсайт|уебсайта|обяви(?:те)?(?: за работа)?|свободни(?:те)? (?:позиции|места)|работни(?:те)? места|позиции(?:те)?|търсене(?:то)?(?: на (?:работа|обяви))?|списък(?:а)? (?:с|на|със) (?:обяви(?:те)?|позиции(?:те)?|кандидатури(?:те)?)|разглеждане(?:то)?|акаунт|акаунта|профила си|кандидатури(?:те)?",
     not: "не|никога|без|никой|нищо|никак\\p{L}*",
     got: "изпратен\\p{L}*|получен\\p{L}*|получихме|приет\\p{L}*|пристигна\\p{L}*|изпратим|изпрати|изпратите|изпращане\\p{L}*|получим|завършен\\p{L}*|готов\\p{L}*|пълна",
     denies:
@@ -76,6 +88,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     applies: "откликнуться|откликнуться на вакансию|откликнуться сейчас",
     moves:
       "далее|дальше|следующий|следующий шаг|следующая страница|продолжить|вперед|сохранить и продолжить",
+    goes: "(?:сохранить и )?(?:продолжить|продолжите|перейти|перейдите)|далее|дальше|вперед",
+    to: "к|ко|на|в|с|со|мой|мои|моим|моему|свой|свои|своим|своему|вашим|нашему|всем|другим|просмотр|поиск",
+    ends: "главн\\p{L}*(?: страниц\\p{L}*)?|сайт|сайту|карьерн\\p{L}* (?:сайт\\p{L}*|страниц\\p{L}*|портал\\p{L}*)|(?:список |списку )?ваканси(?:ям|и|й)|(?:поиск|поиску|просмотр|просмотру)(?: (?:ваканси\\p{L}*|работы))?|(?:личн\\p{L}* )?кабинет\\p{L}*|аккаунт|аккаунту|учетн\\p{L}* запис\\p{L}*|(?:список |списку )?(?:откликам|откликов|заявкам|заявок|отклики)",
     not: "не|ни|нет|никогда|без|никто|ничего",
     got: "отправлен\\p{L}*|получен\\p{L}*|получили|принят\\p{L}*|приняли|доставлен\\p{L}*|дош\\p{L}*|отправить|получить|принять|доставить|завершен\\p{L}*|закончен\\p{L}*|готов\\p{L}*|полн\\p{L}*",
     denies:
@@ -93,6 +108,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     applies: "відгукнутися|відгукнутися на вакансію",
     moves:
       "далі|наступний|наступний крок|наступна сторінка|продовжити|вперед|зберегти і продовжити",
+    goes: "(?:зберегти (?:і|й|та) )?(?:продовжити|продовжте|перейти|перейдіть)|далі|вперед",
+    to: "до|на|в|у|з|із|мій|мої|моїх|мого|свій|свої|своїх|свого|ваших|нашого|всіх|інших|перегляд|пошук",
+    ends: "головн\\p{L}*(?: сторін\\p{L}*)?|сайт|сайту|кар єрн\\p{L}* (?:сайт\\p{L}*|сторін\\p{L}*)|(?:список |списку )?вакансі(?:й|ям|ї)|(?:пошук|пошуку|перегляд|перегляду)(?: (?:вакансі\\p{L}*|роботи))?|(?:особист\\p{L}* )?кабінет\\p{L}*|акаунт|акаунту|облікового запису|(?:список |списку )?(?:відгуків|заявок)",
     not: "не|ні|ніколи|без|ніхто|нічого",
     got: "надіслан\\p{L}*|відправлен\\p{L}*|отриман\\p{L}*|отримали|прийнят\\p{L}*|надійш\\p{L}*|надіслати|відправити|отримати|прийняти|завершен\\p{L}*|закінчен\\p{L}*|готов\\p{L}*|повн\\p{L}*",
     denies:
@@ -107,6 +125,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     sends: "(?:pošalji|pošaljite|predaj) (?:prijavu|životopis|molbu|obrazac)|pošalji|pošaljite",
     applies: "prijavi se|prijavi se na (?:posao|oglas)|prijavite se",
     moves: "dalje|sljedeće|sljedeći korak|sljedeća stranica|nastavi|nastavite|spremi i nastavi",
+    goes: "(?:spremi i )?(?:nastavi|nastavite)|(?:idi|idite|prijeđi|prijeđite)(?= (?:na|u|do) )|dalje",
+    to: "na|s|sa|u|do|prema|dalje|moj|mog|svoj|svim|sve|druge|naše|pregledavanje|traženje",
+    ends: "(?:početn|naslovn)\\p{L}* stranic\\p{L}*|web ?stranic\\p{L}*|stranic\\p{L}* karijer\\p{L}*|karijere|oglas(?:e|ima|i)(?: za posao)?|poslov(?:e|ima|i)|radn\\p{L}* mjest\\p{L}*|pretragu|pregledavanje|traženje|(?:popis|pretragu|pregled|pregledavanje|traženje) (?:poslova|oglasa|posla|radnih mjesta|prijava)|(?:korisnički )?račun|(?:moje|svoje|vaše|sve) prijave|prijavama",
     not: "ne|nije|nisu|nismo|niste|nisi|nikad\\p{L}*|bez|nitko|ništa|nema",
     got: "poslan\\p{L}*|zaprimljen\\p{L}*|primljen\\p{L}*|predan\\p{L}*|zaprimili|primili|stigl\\p{L}*|poslati|primiti|zaprimiti|predati|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:
@@ -123,6 +144,9 @@ export const SLAVIC: Readonly<Record<Slavic, ArrivedWords>> = {
     sends: "(?:pošalji|pošaljite|podnesi) (?:prijavu|biografiju|cv|obrazac)|pošalji|pošaljite",
     applies: "prijavi se|prijavite se|konkuriši|konkurišite",
     moves: "dalje|sledeće|sledeći korak|sledeća strana|nastavi|nastavite|sačuvaj i nastavi",
+    goes: "(?:sačuvaj i )?(?:nastavi|nastavite)|(?:idi|idite|pređi|pređite)(?= (?:na|u|do) )|dalje",
+    to: "na|s|sa|u|do|prema|dalje|moj|mog|svoj|svim|sve|druge|naše|pregledanje|traženje",
+    ends: "(?:početn|naslovn)\\p{L}* stran\\p{L}*|sajt|sajta|stran\\p{L}* (?:za )?karijer\\p{L}*|karijere|oglas(?:e|ima|i)(?: za posao)?|poslov(?:e|ima|i)|konkurs(?:e|ima|i)|radn\\p{L}* mest\\p{L}*|pretragu|pregledanje|traženje|(?:spisak|listu|pretragu|pregled|pregledanje|traženje) (?:poslova|oglasa|posla|radnih mesta|prijava)|(?:korisnički )?nalog|(?:moje|svoje|vaše|sve) prijave|prijavama",
     not: "ne|nije|nisu|nismo|niste|nisi|nikad\\p{L}*|bez|niko|ništa|nema",
     got: "poslat\\p{L}*|primljen\\p{L}*|zaprimljen\\p{L}*|podnet\\p{L}*|primili|dobili|stigl\\p{L}*|poslati|pošaljemo|primiti|primimo|podneti|dovršen\\p{L}*|završen\\p{L}*|gotova|potpun\\p{L}*",
     denies:

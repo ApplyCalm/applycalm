@@ -37,6 +37,11 @@ const MOVES_ON =
 // A thank-you page may keep a box for news. More fields than these are a form that goes on.
 const MOST_LEFT = 2;
 
+/** Whether a button named `name` moves a form on: "Next", "Next: Test" or "Continue to test". */
+const movesOn = (name: string): boolean =>
+  [name, name.split(/[:：]/)[0] ?? ""].some((one) => MOVES_ON.test(wordsOf(one).join(" "))) ||
+  movesElsewhere(name);
+
 /** Whether `after` still shows a form to fill: one `before` had, a longer one, or its last button. */
 function stillAsks(before: PageSaid, after: PageSaid): boolean {
   if (after.file || after.invalid || after.fields.length > MOST_LEFT) return true;
@@ -45,8 +50,7 @@ function stillAsks(before: PageSaid, after: PageSaid): boolean {
   if (kept.length > 0 && kept.length * 2 >= before.fields.length) return true;
   return after.buttons.some((name) => {
     const words = wordsOf(name);
-    if (words.some((word) => SUBMITS.has(word)) || MOVES_ON.test(words.join(" "))) return true;
-    return sendsElsewhere(name) || movesElsewhere(name);
+    return words.some((word) => SUBMITS.has(word)) || sendsElsewhere(name) || movesOn(name);
   });
 }
 
