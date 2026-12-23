@@ -1,0 +1,113 @@
+// The line of applications that wait for the one the agent works on (T3_FEATURES §2), kept so a
+// restart loses no place in it. T3 Code keeps a thread's queued runs in the same way: each has a
+// position, and a move names the run it goes before.
+import { Clock, Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { AgentChoice } from "./agent-choices.ts";
+import { AT_WORK } from "./applications.ts";
+
+/** What the page showed as the person asked for the turn, which it starts with. */
+const Asked = Schema.Struct({
+  /** The agent a new job was sent with, for its first turn. */
+  chosen: Schema.optionalKey(AgentChoice),
+  /** The model the person agreed to send a search's words to. */
+  searchModel: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+
+export interface Waiting extends Schema.Schema.Type<typeof Asked> {
+  readonly application: number;
+  /** Whether the person gave the tab back, which the turn is told. */
+  readonly handedBack: boolean;
+}
+
+export interface Joins extends Schema.Schema.Type<typeof Asked> {
+  /** Before every other entry, as an answer of the person's is. The end without it. */
+  readonly front?: boolean;
+  readonly handedBack?: boolean;
+}
+
+const Row = Schema.Struct({
+  application: Schema.Int,
+  handedBack: Schema.Int,
+  asked: Schema.fromJsonString(Asked),
+});
+const askedJson = Schema.encodeSync(Schema.fromJsonString(Asked));
+
+/** Takes out each entry whose turn began, or whose application rests, left work or closed. */
+const dropDone = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+  yield* sql`
+    DELETE FROM waiting_line WHERE application_id NOT IN (
+      SELECT a.id FROM applications a
+      JOIN waiting_line w ON w.application_id = a.id
+      LEFT JOIN thread_state s ON s.application_id = a.id
+      WHERE ${sql.in("a.status", AT_WORK)} AND a.posting_closed_at IS NULL
+        AND s.settled_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
+        AND NOT EXISTS (
+          SELECT 1 FROM agent_runs r WHERE r.application_id = a.id AND r.id > w.after_run
+        )
+    )
+  `;
+});
+
+/** The line, the next to start first. */
+export const waitingLine = Effect.gen(function* () {
+  yield* dropDone;
+  const sql = yield* SqlClient.SqlClient;
+  const list = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: Row,
+    execute: () => sql`
+      SELECT application_id AS application, handed_back AS handedBack, asked_json AS asked
+      FROM waiting_line ORDER BY position
+    `,
+  });
+  return (yield* list()).map(({ application, handedBack, asked }): Waiting => ({
+    application,
+    handedBack: handedBack !== 0,
+    ...asked,
+  }));
+});
+
+/** Puts `application` in the line. One already in it keeps its place, and a Hand back it had. */
+export const joinLine = (application: number, { front, handedBack, ...asked }: Joins) =>
+  Effect.gen(function* () {
+    yield* dropDone;
+    const sql = yield* SqlClient.SqlClient;
+    const place = front === true ? sql`MIN(position) - 1` : sql`MAX(position) + 1`;
+    yield* sql`
+      INSERT INTO waiting_line (application_id, position, after_run, handed_back, asked_json)
+      VALUES (
+        ${application},
+        (SELECT COALESCE(${place}, 0) FROM waiting_line),
+        (SELECT COALESCE(MAX(id), 0) FROM agent_runs WHERE application_id = ${application}),
+        ${handedBack === true ? 1 : 0},
+        ${askedJson(asked)}
+      )
+      ON CONFLICT(application_id) DO UPDATE SET
+        handed_back = MAX(handed_back, excluded.handed_back),
+        asked_json = CASE excluded.asked_json WHEN '{}' THEN asked_json ELSE excluded.asked_json END
+    `;
+  });
+
+/** Moves `application` to right before the entry `before`, or to the end when it is null. */
+export const moveInLine = (application: number, before: number | null) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const moving = Effect.gen(function* () {
+      const line = (yield* waitingLine).map((one) => one.application);
+      const others = line.filter((one) => one !== application);
+      const at = before === null ? others.length : others.indexOf(before);
+      if (others.length === line.length || at === -1) return;
+      for (const [position, one] of others.toSpliced(at, 0, application).entries())
+        yield* sql`UPDATE waiting_line SET position = ${position} WHERE application_id = ${one}`;
+    });
+    yield* sql.withTransaction(moving);
+  });
+
+export const leaveLine = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM waiting_line WHERE application_id = ${application}`;
+  });

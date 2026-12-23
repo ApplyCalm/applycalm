@@ -52,6 +52,7 @@
     "./searches": "./src/searches.ts",
     "./followed-employers": "./src/followed-employers.ts",
     "./paired-devices": "./src/paired-devices.ts",
+    "./waiting-line": "./src/waiting-line.ts",
     "./settle": "./src/settle.ts",
     "./follow-ups": "./src/follow-ups.ts",
     "./calendar-day": "./src/calendar-day.ts",

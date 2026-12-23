@@ -37,6 +37,7 @@ import { addRunEvent, proposeRoute, startRun } from "../src/runs.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
+import { joinLine } from "../src/waiting-line.ts";
 import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
 import { ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
@@ -65,6 +66,7 @@ async function full(folder: string): Promise<number> {
   const words = { number, text: "The one in the picture.", save: false };
   const garden = [{ name: "garden.png", bytes: PNG }];
   await atTime(folder, NOW, answerWithFiles(folder, id, words, garden));
+  await atTime(folder, NOW, joinLine(id, {}));
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
   return id;
 }
