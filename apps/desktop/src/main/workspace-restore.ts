@@ -4,10 +4,10 @@
 import { randomUUID } from "node:crypto";
 import { constants, existsSync, readFileSync } from "node:fs";
 import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { listApplications } from "@applycalm/core/applications";
-import { isApprovedFile, isOwnCv } from "@applycalm/core/approved-files";
+import { isApprovedFile, isOwnCv, MADE_DOCX, OWN_CV_FOLDER } from "@applycalm/core/approved-files";
 import { forgetPhones } from "@applycalm/core/paired-devices";
 import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
 import { endWorkingRuns, waitForContinue } from "@applycalm/core/resume";
@@ -15,6 +15,7 @@ import { DATABASE_FILE, MIGRATION_NAMES, storageLayer } from "@applycalm/core/st
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import type { BackupTrouble } from "../shared/backup.ts";
+import { namesIn } from "./cv-approval.ts";
 import { SAVED, SAVED_PDF } from "./cv-saved.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
 import { isSameOrInside } from "./workspace-export.ts";
@@ -104,6 +105,14 @@ const APPROVED = `
   WHERE a.workspace_dir IS NOT NULL AND r.events_json LIKE '%"kind":"tailorApproved"%'
 `;
 
+// The Word file ApplyCalm makes stands in some folders only, so it counts where a form got it.
+const WORD_HELD = `
+  SELECT DISTINCT a.workspace_dir AS path FROM applications a
+  JOIN agent_runs r ON r.application_id = a.id JOIN json_each(r.events_json) e
+  WHERE a.workspace_dir IS NOT NULL AND json_extract(e.value, '$.kind') = 'attached'
+    AND json_extract(e.value, '$.file') = 'resume.docx'
+`;
+
 // The person's own file, when their last approval of an application sent it. Later rows come last.
 const SENT = `
   SELECT a.workspace_dir AS dir, json_extract(e.value, '$.file') AS file FROM applications a
@@ -112,11 +121,14 @@ const SENT = `
   ORDER BY r.id, e.key
 `;
 
+/** Each file the person sent as their own, with the Word file the approval made beside it. */
 function ownSentIn(database: DatabaseSync): string[] {
   const approved = readSent(database.prepare(SENT).all());
   if (!approved.every(({ file }) => isApprovedFile(file))) throw new BackupRefused("damaged");
   const last = new Map(approved.map(({ dir, file }) => [dir, file]));
-  return [...last].flatMap(([dir, file]) => (isOwnCv(file) ? [join(dir, file)] : []));
+  return [...last].flatMap(([dir, file]) =>
+    isOwnCv(file) ? [join(dir, file), join(dir, MADE_DOCX)] : [],
+  );
 }
 
 /** Every path in the workspace that the database names: each application's folder and each file. */
@@ -131,7 +143,16 @@ function pathsIn(database: DatabaseSync): string[] {
   )
     throw new BackupRefused("damaged");
   const saved = read(APPROVED).flatMap((folder) => [join(folder, SAVED), join(folder, SAVED_PDF)]);
-  return [...folders, ...attached, ...originals, ...saved, ...ownSentIn(database)];
+  const word = read(WORD_HELD).map((folder) => join(folder, MADE_DOCX));
+  const all = [...folders, ...attached, ...originals, ...saved, ...ownSentIn(database), ...word];
+  return [...new Set(all)];
+}
+
+/** Whether `folder` has `path`. A copy on another disk may write é in a name as two characters. */
+function isThere(folder: string, path: string): boolean {
+  if (existsSync(join(folder, path))) return true;
+  const name = basename(path).normalize("NFC");
+  return namesIn(join(folder, dirname(path))).some((other) => other.normalize("NFC") === name);
 }
 
 /** Runs `read` on the database in `folder`. */
@@ -164,12 +185,16 @@ async function copyOne(from: string, to: string): Promise<void> {
   }
 }
 
-/** Copies `from` into the new folder `to`. A workspace holds no links, so one is refused. */
+/**
+ * Copies `from` into the new folder `to`. A workspace holds no links, so one is refused. A file the
+ * person sent gets the letters of its name as the approval wrote them, by which a form gets it.
+ */
 async function copyFolder(from: string, to: string, leave: ReadonlySet<string>): Promise<void> {
   await mkdir(to, { mode: 0o700 });
   for (const entry of await readdir(from, { withFileTypes: true })) {
     if (leave.has(entry.name)) continue;
-    const [source, target] = [join(from, entry.name), join(to, entry.name)];
+    const name = basename(from) === OWN_CV_FOLDER ? entry.name.normalize("NFC") : entry.name;
+    const [source, target] = [join(from, entry.name), join(to, name)];
     if (entry.isDirectory()) await copyFolder(source, target, new Set());
     else if (entry.isFile()) await copyOne(source, target);
     else throw new BackupRefused("notWorkspace");
@@ -249,7 +274,7 @@ export async function readBackup(data: string, chosen: string): Promise<Backup> 
     for (const name of files) await copyOne(join(folder, name), join(look, name));
     const paths = await opens(data, look);
     const applications = (await inDatabaseOf(look, listApplications)).length;
-    const missing = paths.filter((path) => !existsSync(join(folder, path))).length;
+    const missing = paths.filter((path) => !isThere(folder, path)).length;
     return { folder, applications, missing };
   });
 }

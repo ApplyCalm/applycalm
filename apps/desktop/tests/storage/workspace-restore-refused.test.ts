@@ -216,16 +216,48 @@ void test("the person's own CV file an application sent is counted when the copy
   const approve = (file: string) =>
     workspace(append(run, [{ kind: "tailorApproved", kept: [], file, at: AT }]));
   await approve("original/Rana Example CV.pdf");
-  assert.equal((await readBackup(data, copy)).missing, 3);
+  // ApplyCalm's PDF and Word file always stand beside the person's own.
+  const files = ["resume.json", "resume.pdf", "resume.docx", "original/Rana Example CV.pdf"];
+  assert.equal((await readBackup(data, copy)).missing, files.length);
   mkdirSync(join(copy, dir, "original"));
-  for (const file of ["resume.json", "resume.pdf", "original/Rana Example CV.pdf"])
-    writeFileSync(join(copy, dir, file), "made up");
+  for (const file of files) writeFileSync(join(copy, dir, file), "made up");
   assert.equal((await readBackup(data, copy)).missing, 0);
   await approve("original/../../../elsewhere.pdf");
   assert.equal(await refusal(data, copy), "damaged");
   // One name that leads elsewhere is enough, also in an approval that a later one replaced.
   await approve("resume.pdf");
   assert.equal(await refusal(data, copy), "damaged");
+});
+
+void test("the Word file a form holds is counted when the copy misses it", async () => {
+  const { data, copy, dir } = await exported();
+  const workspace = openWorkspace(copy);
+  const run = await workspace(startRun(1, "codex"));
+  await workspace(append(run, [{ kind: "tailorApproved", kept: [], file: "resume.pdf", at: AT }]));
+  for (const file of ["resume.json", "resume.pdf"]) writeFileSync(join(copy, dir, file), "made up");
+  // An approval of an English CV made no Word file, so nothing is missing without one.
+  assert.equal((await readBackup(data, copy)).missing, 0);
+  await workspace(append(run, [{ kind: "attached", field: "CV", file: "resume.docx", at: AT }]));
+  assert.equal((await readBackup(data, copy)).missing, 1);
+  writeFileSync(join(copy, dir, "resume.docx"), "made up");
+  assert.equal((await readBackup(data, copy)).missing, 0);
+});
+
+void test("a copy that writes a sent file's letters in another way is whole, and gets its name back", async () => {
+  const { data, folder, copy, dir } = await exported();
+  const workspace = openWorkspace(copy);
+  const name = "René.pdf".normalize("NFC");
+  const sent = { kind: "tailorApproved", kept: [], file: `original/${name}`, at: AT } as const;
+  await workspace(append(await workspace(startRun(1, "codex")), [sent]));
+  mkdirSync(join(copy, dir, "original"));
+  for (const file of ["resume.json", "resume.pdf", "resume.docx"])
+    writeFileSync(join(copy, dir, file), "made up");
+  writeFileSync(join(copy, dir, "original", name.normalize("NFD")), "made up");
+  // Mac treats both spellings as one file, so only another system can fail here.
+  assert.equal((await readBackup(data, copy)).missing, 0);
+  await stageBackup(data, copy, TIME);
+  await workspaceFolder(data);
+  assert.deepEqual(readdirSync(join(folder, dir, "original")), [name]);
 });
 
 void test("a copy with a file missing says how many, and one with a link is not used", async () => {
