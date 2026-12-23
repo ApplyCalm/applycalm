@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
 - 2026-12-23 An agent that starts to forget things in a long thread moves to a fresh one at once (the owner).
 - 2026-12-23 Mend what the council found in the job scout: a list of another employer's jobs is unreadable, a job taken down starts nothing, a hyphenated Arabic title matches, and a list never read says which jobs will be new.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
 - 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
 - 2026-12-23 Follow-up reminders have their screens: a mark on due rows, a line on the record, menu commands and a setting.
-- 2026-12-23 Mark the words a search is told after a clear as read, so the person can clear them too.
