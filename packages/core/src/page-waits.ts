@@ -38,19 +38,21 @@ export const needsHandBack = (run: ShownRun | undefined) =>
   );
 
 /**
- * Whether the last handoff of `events` stands as a form ready to submit. An answer, a yes to a
- * frame's card or a card a later turn asked leaves more to fill.
+ * Whether the last handoff of `runs`, the first first, stands as a form ready to submit. An answer
+ * or a card a later turn asked leaves more to fill. So does a yes to a frame's card, before the
+ * handoff too, as only the turn after the one that asked fills the frame.
  */
-export function readyStands(events: readonly RunEvent[]): boolean {
+export function readyStands(runs: readonly ShownRun[]): boolean {
   let ready = false;
-  let framed = false;
-  for (const event of events) {
-    if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
-    else if (event.kind === "answer") ready = false;
-    else if (event.kind === "site") {
-      framed = event.framed === true;
-      if (framed) ready = false;
-    } else if (event.kind === "siteAnswer" && framed && event.confirmed) ready = false;
+  for (const { events } of runs) {
+    let framed = false;
+    let allowed = false;
+    for (const event of events) {
+      if (event.kind === "site") framed = event.framed === true;
+      if (event.kind === "siteAnswer" && framed && event.confirmed) allowed = true;
+      if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
+      if (event.kind === "answer" || (event.kind === "site" && framed) || allowed) ready = false;
+    }
   }
   return ready;
 }

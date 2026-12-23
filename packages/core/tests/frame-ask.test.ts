@@ -105,6 +105,21 @@ void test("a form handed over as ready waits for the frame's card, and a yes fil
     assert.equal(await inStore(folder, dueByAnswers(application)), "fill");
   }));
 
+void test("a yes before the same turn hands the form over as ready still fills the frame", () =>
+  inFolder(async (folder) => {
+    const { application, run } = await met(folder);
+    await atTime(folder, LATER, answerCard(application, { domain: FRAMED, confirmed: true }));
+    await atTime(folder, LATER, handOff(run, READY));
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    await atTime(folder, LATER, endRun(run, "ended"));
+    assert.equal(await inStore(folder, dueByAnswers(application)), "fill");
+    // The next turn may fill the frame, so its handoff stands.
+    const next = await atTime(folder, LATER, startRun(application, "codex"));
+    await atTime(folder, LATER, handOff(next, READY));
+    assert.deepEqual(await status(folder), [{ status: "ready" }]);
+    assert.equal(await inStore(folder, dueByAnswers(application)), "none");
+  }));
+
 void test("a no to the frame's card leaves a form handed over as ready to the person", () =>
   inFolder(async (folder) => {
     const { application, run } = await met(folder);

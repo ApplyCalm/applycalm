@@ -9,9 +9,9 @@ import { Schema } from "effect";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, type RunningApp, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { handoff, read, SUMMARY, tabPage, turnsIn, type } from "./fill-steps.ts";
+import { handoff, read, SUMMARY, tabPage, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
-import { endings, heard, untilKind } from "./job-steps.ts";
+import { endings, heard, send, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -67,11 +67,11 @@ const inFrame = (app: RunningApp) =>
 const statusOf = async (page: Page) =>
   (await page.evaluate(() => window.applycalm.listApplications()))[0]?.status;
 
-const start = (language: "en" | "ar", next: object) =>
+const start = (language: "en" | "ar", next: object, last: readonly object[] = []) =>
   appWith(
     `fill-framed-${language}`,
     language,
-    turnsIn(language, EMPLOYER, [{ calls: [read, name] }, next]),
+    turnsIn(language, EMPLOYER, [{ calls: [read, name, ...last] }, next]),
   );
 
 void test(
@@ -122,6 +122,31 @@ void test(
       assert.deepEqual(replies, [ASKED, REFUSED]);
       assert.equal(await inFrame(app), "");
       assert.equal(await statusOf(page), "needsYou");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a no after the rest is ready leaves the tab with the person, also with a message unread, in en",
+  LIMIT,
+  async () => {
+    const ready = handoff("ready_to_submit", READY);
+    const app = await start("en", { calls: [read, ready] }, [ready]);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      const card = await toFrameCard(app, say);
+      await shown(page.getByText(READY), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      const before = await endings(page);
+      await send(page, say, "I will read it tonight.");
+      await card.getByRole("button", { name: say("site.framedReject") }).click();
+      await shown(page.getByText(say("site.framedRefused")));
+      await shown(page.getByRole("button", { name: say("browser.handBack") }).first());
+      assert.deepEqual(await endings(page), before);
+      assert.equal(await statusOf(page), "ready");
     } finally {
       await app.close();
     }
