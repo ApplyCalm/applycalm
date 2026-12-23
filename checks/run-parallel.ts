@@ -38,6 +38,7 @@ const GROUPS: ReadonlyMap<string, readonly Task[]> = new Map([
     [
       tsc("root"),
       tsc("desktop", "apps/desktop"),
+      tsc("mobile", "apps/mobile"),
       tsc("ui", "packages/ui"),
       tsc("browser-engine", "packages/browser-engine"),
       tsc("core", "packages/core"),

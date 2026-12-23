@@ -2,9 +2,11 @@ import { lineOf, withoutComments, type Finding } from "./lib.ts";
 import type { TextFile } from "./messages.ts";
 
 // Rule 25: a screen takes its colours and sizes from the tokens, and its icons from lucide.
-const tokenCode = /^(?:apps\/[^/]+\/src\/renderer|packages\/[^/]+\/src)\/.*\.(?:tsx?|css)$/;
-// The one sheet where the tokens' own values are written.
+const tokenCode =
+  /^(?:apps\/[^/]+\/src\/renderer|apps\/mobile\/src|packages\/[^/]+\/src)\/.*\.(?:tsx?|css)$/;
+// The one sheet where the tokens' own values are written, and the phone app's, as it has no CSS.
 const TOKEN_SHEET = "packages/ui/src/styles.css";
+const PHONE_SHEET = "apps/mobile/src/theme/tokens.ts";
 // Question 70 allows the provider's own mark on the agent picker.
 const PROVIDER_MARKS = "apps/desktop/src/renderer/workspace/ProviderMark.tsx";
 const AGENT_PICKER = "apps/desktop/src/renderer/workspace/AgentPicker.tsx";
@@ -59,7 +61,8 @@ const WORDS: Record<Kind, string> = {
   fill: "leaves the provider mark without the text colour",
 };
 
-const ICON_FIX = "Use an icon from lucide-react through the `Icon` part of @applycalm/ui.";
+const ICON_FIX =
+  "Use an icon from lucide-react through the `Icon` part of @applycalm/ui, or from lucide-react-native in the phone app.";
 const FIXES: Record<Kind, string> = {
   colour: `Use a colour token, such as \`text-ink\` or \`var(--ink)\`. A new colour goes into ${TOKEN_SHEET} with a light and a dark value.`,
   pixel: `Use one of Tailwind's steps, such as \`w-4\`, or a token from ${TOKEN_SHEET}.`,
@@ -105,6 +108,7 @@ function iconImport(match: RegExpExecArray, path: string): Found[] {
     return [{ offset, kind: "drawn", text: name }];
   // A path such as "./Icon.tsx" is the project's own code. Only a package can be another set.
   if (/^[./]/.test(name) || !/icon/i.test(name) || name === "lucide-react") return [];
+  if (path.startsWith("apps/mobile/") && name.startsWith("lucide-react-native/")) return [];
   return [{ offset, kind: "set", text: name }];
 }
 
@@ -168,7 +172,8 @@ function codeFaults(code: string, path: string): Found[] {
   return path === PROVIDER_MARKS && faults.length === 0 ? missingFill(code) : faults;
 }
 
-export const isTokenCode = (path: string): boolean => tokenCode.test(path) && path !== TOKEN_SHEET;
+export const isTokenCode = (path: string): boolean =>
+  tokenCode.test(path) && path !== TOKEN_SHEET && path !== PHONE_SHEET;
 
 /** Rule 25: no raw colour or pixel value in a screen, and icons from the one set. */
 export function findTokenFaults(files: readonly TextFile[]): Finding[] {

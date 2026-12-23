@@ -59,6 +59,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
 - 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
 - 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
 - 2026-12-24 The phone's side of the phone link, in `apps/mobile`: it pairs with the computer, finds it again after a lost connection and keeps only the keys, the addresses and the port. No screen yet.
 - 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
 - 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
@@ -88,4 +89,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
 - 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
 - 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
-- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
