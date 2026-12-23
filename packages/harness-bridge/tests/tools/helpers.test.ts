@@ -65,6 +65,7 @@ async function withHelperServer(
   const runner: HelperRunner = {
     delegate: async (input) => {
       delegated.push(input);
+      if (input.harness === "claude") return { ok: true, taskId: 78, status: "waitingForPerson" };
       if (input.harness !== undefined && input.harness !== "codex") {
         return { ok: false, message: `Harness ${input.harness} is not configured.` };
       }
@@ -146,6 +147,12 @@ void test("ac_delegate and ac_task_status enforce schemas, runner replies, and p
     assert.equal(delOk.isError, false);
     assert.deepEqual(delOk.structuredContent, { taskId: 77, status: "working" });
     assert.equal(delegated.length, 1);
+
+    // A provider the person has not agreed to yet starts nothing, and the agent hears so.
+    const asked = { task: "Compare the roles.", harness: "claude", model: "opus", effort: "high" };
+    const waits = await callTool(server, "ac_delegate", asked);
+    assert.deepEqual(waits.structuredContent, { taskId: 78, status: "waitingForPerson" });
+    assert.deepEqual(delegated.at(-1), asked);
 
     const delBad = await callTool(server, "ac_delegate", {
       task: "Check with unknown harness",

@@ -68,6 +68,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
 - 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
 - 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
+- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
 - 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
@@ -97,4 +98,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Take the pictures of waiting messages again, with the changed words, the narrow pane and the new shortcut.
 - 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
 - 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
-- 2026-12-23 Tell the next turn what was read after a handoff as new.

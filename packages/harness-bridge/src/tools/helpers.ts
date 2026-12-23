@@ -10,7 +10,11 @@ import { profileHandlers, ProfileToolkit } from "./profile.ts";
 import { type RunScope, serveTools, type ToolServer } from "./server.ts";
 
 const ToolFailure = Schema.Struct({ message: Schema.String });
-const HelperStatus = Schema.Literals(["working", "ended", "failed"]);
+/** `waitingForPerson` is a helper that starts once the person agrees to its provider. */
+const HelperStatus = Schema.Literals(["waitingForPerson", "working", "ended", "failed"]);
+/** The id of a provider, a model or a level, as the app names it in a refusal. */
+const named = (longest: number, description: string) =>
+  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(longest)).annotate({ description });
 
 const SendToUser = Tool.make("ac_send_to_user", {
   description:
@@ -27,11 +31,12 @@ const SendToUser = Tool.make("ac_send_to_user", {
 
 const Delegate = Tool.make("ac_delegate", {
   description:
-    "Ask a read-only helper agent to review a CV draft, draft a cover note, or double-check facts against the profile. The helper has no browser tools and cannot modify workspace records. Poll its result with ac_task_status.",
+    "Ask a read-only helper agent to review a CV draft, draft a cover note, or double-check facts against the profile. The helper has no browser tools and cannot modify workspace records. It runs on your own provider and model. You may name another provider the person added to their menu, and a model and effort level it offers; a refusal lists the ones you can use. The person must agree before a new provider gets the application's details. Until then the status is waitingForPerson, so go on with your work. Poll its result with ac_task_status.",
   parameters: Schema.Struct({
     task: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
-    harness: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
-    model: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))),
+    harness: Schema.optionalKey(named(64, "The provider's id. Leave it out to use your own.")),
+    model: Schema.optionalKey(named(128, "The model's id at that provider.")),
+    effort: Schema.optionalKey(named(32, "A reasoning level that model offers.")),
   }),
   success: Schema.Struct({
     taskId: Schema.Int,
@@ -72,17 +77,18 @@ export interface DelegateInput {
   readonly task: string;
   readonly harness?: string | undefined;
   readonly model?: string | undefined;
+  readonly effort?: string | undefined;
 }
 
 export type DelegateReply =
-  | { readonly ok: true; readonly taskId: number; readonly status: "working" | "ended" | "failed" }
+  | { readonly ok: true; readonly taskId: number; readonly status: typeof HelperStatus.Type }
   | { readonly ok: false; readonly message: string };
 
 export type HelperStatusReply =
   | {
       readonly ok: true;
       readonly taskId: number;
-      readonly status: "working" | "ended" | "failed";
+      readonly status: typeof HelperStatus.Type;
       readonly result: string | null;
     }
   | { readonly ok: false; readonly message: string };
