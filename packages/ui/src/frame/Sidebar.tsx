@@ -25,6 +25,8 @@ import {
 interface WorkingRow {
   readonly pinned: boolean;
   readonly snoozed: boolean;
+  /** The word for a row that holds news the person has not seen, which its dot stands for. */
+  readonly unread?: string;
   readonly id: string;
   readonly href: string;
   readonly role: string;
@@ -80,6 +82,11 @@ function Row({ row }: { readonly row: WorkingRow }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-small">
       <span className="flex items-center gap-1">
+        {row.unread === undefined ? null : (
+          <span data-unread="" className="me-0.5 size-1.5 shrink-0 rounded-full bg-accent">
+            <span className="sr-only">{row.unread}</span>
+          </span>
+        )}
         {row.pinned ? <Icon icon={Pin} className="text-ink-muted" /> : null}
         {row.snoozed ? <Icon icon={Clock} className="text-ink-muted" /> : null}
         <CutText data-role="" text={row.role} className="min-w-0 flex-1 font-medium text-ink" />
