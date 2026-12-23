@@ -16,7 +16,7 @@ import { drawnOver } from "./covered.ts";
 import { drawnAtFile } from "./drawn-file.ts";
 import type { Seen } from "./elements.ts";
 import { giveFocus } from "./focus.ts";
-import { heldChange, holdOnFile, leftChange, typedChange } from "./held-step.ts";
+import { heldChange, holdOnFile, leaveLast, leftChange, typedChange } from "./held-step.ts";
 import {
   type Act,
   answerButton,
@@ -194,8 +194,8 @@ async function choose(
   if (control.tag.toLowerCase() !== "select") {
     if (!opensDrawnList(control)) return { refused: "drawn_list" };
     const working = workingOf(state);
-    const picks = () => chooseCombobox(element, control, option, { ...working, timeout: ACT_MS });
-    return leftChange(working, picks, element);
+    await leaveLast(working, element);
+    return chooseCombobox(element, control, option, { ...working, timeout: ACT_MS });
   }
   const options = await element.evaluate((node: PageNode) =>
     Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
