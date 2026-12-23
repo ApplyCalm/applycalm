@@ -1,4 +1,4 @@
-import { constants, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { constants, lstatSync, mkdirSync, realpathSync, renameSync } from "node:fs";
 import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { DOCUMENT_TEXT_MAX, PICTURE_BYTES_MAX } from "./picture-kind.ts";
@@ -23,15 +23,49 @@ export function prepareFolder(workspace: string, dir: string) {
   }
 }
 
-/** Removes the `files` of `dir` that are there, and none when the folder leads elsewhere. */
-export function removeStored(workspace: string, dir: string, files: readonly string[]) {
+/** Files moved out of the way, which `restore` puts back and `remove` deletes. */
+export interface SetAside {
+  readonly restore: () => void;
+  readonly remove: () => void;
+}
+
+const aside = (file: string) => `${file}.removed`;
+
+/** Whether `file` is there. Only a file can be set aside, never a folder in its place. */
+function isThere(file: string) {
+  try {
+    if (lstatSync(file).isDirectory()) throw new Error("A folder is in an attachment's place");
+    return true;
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * Sets the `files` of `dir` that are there aside, all or none, and none when the folder leads
+ * elsewhere. Their rows can still come back, which a deleted file could not.
+ */
+export function setAside(workspace: string, dir: string, files: readonly string[]): SetAside {
+  const moved: string[] = [];
+  const restore = () => moved.splice(0).forEach((file) => renameSync(aside(file), file));
+  const remove = () => removeFilesSync(moved.splice(0).map(aside));
   try {
     foldersOf(workspace, dir).forEach(checkFolder);
   } catch (error) {
-    if (isMissing(error)) return;
+    if (isMissing(error)) return { restore, remove };
     throw error;
   }
-  removeFilesSync(files);
+  try {
+    for (const file of files.filter(isThere)) {
+      renameSync(file, aside(file));
+      moved.push(file);
+    }
+  } catch (error) {
+    restore();
+    throw error;
+  }
+  return { restore, remove };
 }
 
 async function bounded(file: FileHandle, size: number, limit: number) {

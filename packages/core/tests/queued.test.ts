@@ -183,6 +183,29 @@ void test("a message whose file can't be removed stays queued, and goes on the n
     assert.deepEqual(readdirSync(files), [name]);
   }));
 
+void test("a message keeps all its files when one of them can't be removed", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const two = [PICTURE, { ...PICTURE, name: "second.png" }];
+    const id = await atTime(folder, NOW, keepPictures(folder, application, LEAD, two));
+    const files = folderOf(folder, application);
+    const [, second = ""] = readdirSync(files).toSorted();
+    const away = join(folder, "away");
+    renameSync(join(files, second), away);
+    mkdirSync(join(files, second));
+    const remove = () =>
+      inStore(folder, removeMessage(folder, application, { message: id, sentAt: iso(NOW) }));
+    await assert.rejects(remove());
+    rmSync(join(files, second), { recursive: true });
+    renameSync(away, join(files, second));
+    await reader(folder, application, NOW + MINUTE);
+    const told = await inStore(folder, toldPictures(folder, application));
+    assert.deepEqual(
+      told.map(({ name }) => name),
+      [PICTURE.name, "second.png"],
+    );
+  }));
+
 void test("a message whose folder is gone can still be removed", () =>
   inFolder(async (folder) => {
     const { remove, files, queued } = await withPicture(folder);

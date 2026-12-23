@@ -1,6 +1,12 @@
 // The AI provider receives attachments. Keep and share them only once the job, route and site
 // are ready (Question 68). For documents only the extracted text leaves the desktop reader.
-import { documentText, pictureBytes, prepareFolder, removeStored } from "./attachment-file.ts";
+import {
+  documentText,
+  pictureBytes,
+  prepareFolder,
+  type SetAside,
+  setAside,
+} from "./attachment-file.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
@@ -338,6 +344,7 @@ export const toldPictures = (workspace: string, application: number) =>
 export const removeMessage = (workspace: string, application: number, of: QueuedMessage) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const aside: SetAside[] = [];
     const removing = Effect.gen(function* () {
       const queued = yield* sql`
         SELECT id FROM messages WHERE id = ${of.message} AND application_id = ${application}
@@ -353,14 +360,20 @@ export const removeMessage = (workspace: string, application: number, of: Queued
       const known = files.flatMap(({ id, kind }) =>
         knownKind(kind) ? [fileOf(dir, id, kind)] : [],
       );
-      // The files go before the rows are gone for good, so one that can't keeps its message. SQLite
-      // gives a removed row's number out again, and a file left under it would stop the next one.
-      if (known.length > 0) yield* Effect.sync(() => removeStored(workspace, dir, known));
+      // The files leave their names before the rows are gone for good, so one that can't keeps its
+      // message. SQLite gives a removed row's number out again, and a file under it would stop that.
+      yield* Effect.sync(() => aside.push(setAside(workspace, dir, known)));
       return true;
     });
-    return yield* sql
-      .withTransaction(removing)
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    // As in `keepFiles`, SQLite can also refuse COMMIT itself.
+    const undo = Effect.sync(() => aside.splice(0).forEach(({ restore }) => restore()));
+    const removed = yield* sql.withTransaction(removing.pipe(Effect.onError(() => undo))).pipe(
+      Effect.onError(() => undo),
+      Effect.uninterruptible,
+      Effect.provideService(Scheduler.PreventSchedulerYield, true),
+    );
+    yield* Effect.sync(() => aside.forEach(({ remove }) => remove()));
+    return removed;
   });
 
 const Sent = Schema.Struct({
