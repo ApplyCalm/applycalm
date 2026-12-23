@@ -300,6 +300,40 @@ void test("a Stop pressed while a helper is still starting holds, and the helper
     }
   }));
 
+void test("a Stop on one of two helpers that are starting holds, though the other takes longer", () =>
+  withHelperWorkspace("applycalm-job-helpers-stop-first", async (at) => {
+    const held = Promise.withResolvers<void>();
+    const first = Promise.withResolvers<string>();
+    let calls = 0;
+    const runner = runnerIn(at, {
+      workspace: async (effect) => {
+        calls += 1;
+        // Each helper's first call goes out as it is asked, so the second call is the other one's.
+        if (calls === 2) await held.promise;
+        return at.workspace(effect);
+      },
+      harness: () => {
+        first.resolve("its AI started");
+        return fakeHarness([], { waits: true });
+      },
+      onChanged: () => first.resolve("over"),
+    });
+    try {
+      const starting = ["Check the gaps.", "Compare the roles."].map((task) =>
+        runner.delegate({ task }),
+      );
+      const pressed = runner.stopOne(at.parentRun + 1);
+      assert.equal(await first.promise, "over");
+      assert.deepEqual(await statesIn(at.workspace, at.app), ["byPerson"]);
+      held.resolve();
+      await Promise.all([pressed, ...starting]);
+      assert.deepEqual(await statesIn(at.workspace, at.app), ["byPerson", "working"]);
+    } finally {
+      held.resolve();
+      await runner.stop();
+    }
+  }));
+
 void test("a helper its turn ended while starting makes no folder and starts no AI", () =>
   withHelperWorkspace("applycalm-job-helpers-late-start", async (at) => {
     const { runsDir, workspace, app } = at;
