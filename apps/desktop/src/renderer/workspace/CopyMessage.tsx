@@ -26,7 +26,7 @@ export function CopyMessage({ text, className }: CopyMessageProps) {
   }, [state]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await window.applycalm.copyText(text);
       setState("copied");
     } catch (error) {
       console.error(error);

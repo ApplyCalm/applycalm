@@ -78,14 +78,16 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
 
 type Rows = Extract<Loaded, { readonly rows: readonly ListedApplication[] }>;
 
+interface Marks extends Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> {
+  /** When its last snooze ends or ended, or null. */
+  readonly until: string | null;
+  readonly now: Date;
+}
+
 /** What the record's buttons do to the chosen application. A closed posting settled it for good. */
 function threadActionsOf(
   application: Listed,
-  {
-    pinnedIds,
-    snoozedIds,
-    now,
-  }: Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> & { readonly now: Date },
+  { pinnedIds, snoozedIds, until: before, now }: Marks,
   settledIds: ReadonlySet<string>,
   searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
@@ -100,7 +102,7 @@ function threadActionsOf(
       void pin(application, !pinnedIds.has(id)).catch(console.error);
     },
     onSnooze: (until) => {
-      void snooze(application, until).catch(console.error);
+      void snooze(application, until, before).catch(console.error);
     },
     onSettle: (settled) => {
       void settle(application, settled).catch(console.error);
@@ -145,12 +147,13 @@ function useThreadControls(
     );
   }, [rows, nowMs]);
   const settledIds = useMemo(() => settledIn(rows?.states ?? []), [rows]);
+  const until = rows?.states.find((s) => s.applicationId === selected?.id)?.snoozedUntil ?? null;
   const threadActions =
     selected === undefined
       ? undefined
       : threadActionsOf(
           selected,
-          { pinnedIds, snoozedIds, now: new Date(nowMs) },
+          { pinnedIds, snoozedIds, until, now: new Date(nowMs) },
           settledIds,
           searches?.length ? { searches, now: searchOf(rows?.states, selected.id) } : undefined,
         );

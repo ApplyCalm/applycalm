@@ -48,7 +48,6 @@ export class BackupRefused extends Error {
 const Migrations = Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.String }));
 const readMigrations = Schema.decodeUnknownSync(Migrations);
 const readCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Int }));
-const readLast = Schema.decodeUnknownSync(Schema.Struct({ last: Schema.NullOr(Schema.Int) }));
 const readPaths = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ path: Schema.String })));
 const readSound = Schema.decodeUnknownSync(Schema.Struct({ quick_check: Schema.String }));
 // SQLite's own numbers for what the computer refuses, such as a full disk. The low byte of a longer
@@ -73,12 +72,17 @@ function hasMigrations(database: DatabaseSync): boolean {
   return readCount(database.prepare(table).get()).count > 0;
 }
 
+/** The migrations the database has had, oldest first, by the names this build gives its own. */
+function migrationsIn(database: DatabaseSync): string[] {
+  const all = "SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id";
+  return readMigrations(database.prepare(all).all()).map(({ id, name }) => named(id, name));
+}
+
 /** Whether the database has exactly the first migrations this build knows, so the rest can run. */
 function madeByKnownBuild(database: DatabaseSync): boolean {
   if (!hasMigrations(database)) throw new BackupRefused("notWorkspace");
-  const all = "SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id";
-  const ran = readMigrations(database.prepare(all).all());
-  return ran.length > 0 && ran.every(({ id, name }, at) => named(id, name) === MIGRATION_NAMES[at]);
+  const ran = migrationsIn(database);
+  return ran.length > 0 && ran.every((name, at) => name === MIGRATION_NAMES[at]);
 }
 
 const FOLDERS = "SELECT workspace_dir AS path FROM applications WHERE workspace_dir IS NOT NULL";
@@ -235,11 +239,9 @@ export function refuseNewer(folder: string): void {
   const database = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
   try {
     if (!hasMigrations(database)) return;
-    const last = "SELECT MAX(migration_id) AS last FROM effect_sql_migrations";
-    const ran = readLast(database.prepare(last).get()).last;
-    // A number may be left out of the list, so its length says nothing about the newest one.
-    const known = ran === null || MIGRATION_NAMES.some((name) => Number.parseInt(name, 10) >= ran);
-    if (!known) throw new BackupRefused("otherVersion");
+    // A number may be left out of the list, so neither its length nor the newest number tells.
+    if (migrationsIn(database).some((name) => !MIGRATION_NAMES.includes(name)))
+      throw new BackupRefused("otherVersion");
   } finally {
     database.close();
   }

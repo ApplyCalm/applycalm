@@ -49,6 +49,17 @@ void test("a workspace of a newer build is refused before anything of it changes
   assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), before);
 });
 
+void test("a migration this build does not know is refused wherever its number stands", async () => {
+  for (const change of [
+    "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (30, 'later')",
+    "UPDATE effect_sql_migrations SET name = 'later' WHERE migration_id = 20",
+  ]) {
+    const { folder } = await closed();
+    inDatabase(folder, change);
+    assert.throws(() => refuseNewer(folder), { reason: "otherVersion" }, change);
+  }
+});
+
 void test("a workspace that is whole, new or missing is not why a start failed", async () => {
   const { data } = await closed();
   assert.equal(await workspaceTrouble(data), undefined);

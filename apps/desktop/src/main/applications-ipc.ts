@@ -1,5 +1,5 @@
 // IPC handlers for the Applications page: listing, search, and thread state (rule 26).
-import type { BrowserWindow } from "electron";
+import { type BrowserWindow, clipboard } from "electron";
 import { Schema } from "effect";
 import { setFollowUp } from "@applycalm/core/follow-ups";
 import { setSettled } from "@applycalm/core/settle";
@@ -13,6 +13,7 @@ import {
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS, FollowUpInputSchema } from "../shared/follow-ups.ts";
 import {
+  CopyTextSchema,
   PinInputSchema,
   RenameInputSchema,
   SearchQuerySchema,
@@ -69,4 +70,5 @@ export function serveApplications(
     await workspace(renameApplication(Number(application), name));
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
   });
+  handle(window, CHANNELS.copyText, CopyTextSchema, (text) => clipboard.writeText(text));
 }

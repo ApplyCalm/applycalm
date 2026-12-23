@@ -176,7 +176,7 @@ export function useJobGroup(
     ...restItems({ t, locale, now, job, state, save: saved }),
     ...followUpItems({ t, locale, job, save: saved }),
     renameItem(t, () => renaming.onStart(application)),
-    ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
+    ...(workingOn.some(({ id }) => id === application) ? [unreadItem(t, application)] : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
     copyIdItem(t, application),
   );

@@ -22,10 +22,12 @@ export const NAME_FIELD = "[data-part=name-field]";
 function NameField({ name, renaming }: { readonly name: string; readonly renaming: Renaming }) {
   // Enter and Escape take the field away, and the blur that brings must not save again.
   const ended = useRef(false);
+  // The agent can give the job its role meanwhile, so words left as they were name nothing.
+  const opened = useRef(name);
   const end = (typed: string | undefined) => {
     if (ended.current) return;
     ended.current = true;
-    renaming.onEnd(typed);
+    renaming.onEnd(typed === opened.current ? undefined : typed);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     event.stopPropagation();

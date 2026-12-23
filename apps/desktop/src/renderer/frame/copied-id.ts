@@ -22,7 +22,7 @@ function say(next: typeof now): void {
 
 export async function copyId(id: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(id);
+    await window.applycalm.copyText(id);
     say("copied");
   } catch (error) {
     console.error(error);
