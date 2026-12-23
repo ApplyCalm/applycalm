@@ -1,5 +1,6 @@
 // What the attachment preview shows, as T3 Code's `ExpandedImageDialog` and `AttachmentFilePreview`
 // do: a file of the draft, or the pictures of a message already sent, one at a time.
+import type { LockedFile } from "./locked-pdf.ts";
 import type { DraftDocument, DraftPicture, DraftText } from "./picture-draft.ts";
 
 export interface SentPicture {
@@ -13,7 +14,15 @@ export interface SentPictures {
   readonly at: number;
 }
 
-export type Preview = DraftPicture | DraftDocument | DraftText | SentPictures;
+/** A locked PDF, and the box whose draft holds it, which takes its text once it opens. */
+export interface LockedPreview {
+  readonly file: LockedFile;
+  readonly draft: string;
+}
+
+export type Preview = DraftPicture | DraftDocument | DraftText | SentPictures | LockedPreview;
+
+export const isLockedPreview = (preview: Preview): preview is LockedPreview => "file" in preview;
 
 export const isSentPictures = (preview: Preview): preview is SentPictures => "sent" in preview;
 

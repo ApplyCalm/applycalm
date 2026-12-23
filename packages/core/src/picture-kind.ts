@@ -38,6 +38,7 @@ const RELATIONSHIPS = [...new TextEncoder().encode("_rels/.rels")];
 const CONTENT_TYPES = [...new TextEncoder().encode("[Content_Types].xml")];
 // An encrypted Office package has a UTF-16 stream name in a compound file.
 const ENCRYPTED = [...new TextEncoder().encode("EncryptedPackage")].flatMap((byte) => [byte, 0]);
+const PDF_ENCRYPTION = [...new TextEncoder().encode("/Encrypt")];
 const PDF_OBJECT = [...new TextEncoder().encode("obj")];
 
 // PDF.js can recover objects even when the file has lost its final marker. A bare header
@@ -53,6 +54,12 @@ export function documentKind(bytes: Uint8Array): "pdf" | "docx" | "locked" | nul
     return "docx";
   return null;
 }
+
+/**
+ * Whether a PDF says it is encrypted. Its trailer names that in the clear, and most PDFs do not, so
+ * the page opens only these to see whether they ask for a password.
+ */
+export const namesEncryption = (bytes: Uint8Array): boolean => has(bytes, PDF_ENCRYPTION);
 
 /** The kind of picture `bytes` start as, or null for anything else. Only its first bytes are read. */
 export function pictureKind(bytes: Uint8Array): PictureKind | null {

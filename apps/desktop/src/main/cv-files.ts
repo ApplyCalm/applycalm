@@ -1,6 +1,7 @@
 // The files of one CV import, read in the main process (ARCHITECTURE §7, step 1). The page sees
 // each file's name, kind, size and state. The text stays here, for the agent's run.
 import { type CvKind, textOf } from "@applycalm/resume-engine/extract";
+import { isBrokenPdf } from "@applycalm/resume-engine/pdf-text";
 import { CV_FILES_MAX, type CvFileRow, type CvFileState } from "../shared/import.ts";
 
 /** A file the import read, with the text the agent will sort into CVs and entries. */
@@ -52,23 +53,8 @@ export function kindOf(bytes: Uint8Array): CvKind | undefined {
   return undefined;
 }
 
-// PDF.js's errors for a PDF that is damaged or locked with a password. Any other error, such as a
-// missing worker, is the app's own and rises. mammoth reads only the bytes it is given, so a DOCX
-// that fails is the file's fault.
-const BROKEN_PDF: ReadonlySet<string> = new Set(["InvalidPDFException", "PasswordException"]);
-
-function isBrokenFile(kind: CvKind, error: unknown) {
-  if (kind === "docx") return true;
-  if (!(error instanceof Error)) return false;
-  if (BROKEN_PDF.has(error.name)) return true;
-  // PDF.js wraps page format errors when they cross its worker boundary.
-  return (
-    error.name === "UnknownErrorException" &&
-    "details" in error &&
-    typeof error.details === "string" &&
-    error.details.startsWith("FormatError:")
-  );
-}
+// mammoth reads only the bytes it is given, so a DOCX that fails is the file's fault.
+const isBrokenFile = (kind: CvKind, error: unknown) => kind === "docx" || isBrokenPdf(error);
 
 interface Outcome {
   readonly state: CvFileState;
