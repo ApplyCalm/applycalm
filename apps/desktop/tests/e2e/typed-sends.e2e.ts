@@ -11,6 +11,8 @@ const forms = await startFormServer();
 after(() => forms.close());
 
 const HELD = { answer: { handoff: "button_needs_human", pagePosted: true }, held: 1 };
+// The page leaves before the tick can be read.
+const LEFT = { answer: { ...HELD.answer, kept: false }, held: 1 };
 const GOES = { answer: { acted: true }, held: 0 };
 
 void test(
@@ -38,11 +40,16 @@ void test(
         aroundPart: HELD,
         inPart: HELD,
         ticks: GOES,
-        leaves: { typed: GOES, byKey: HELD, byField: HELD },
+        leaves: { typed: GOES, byKey: HELD, stuck: true, byField: HELD },
         opens: { typed: GOES, opened: GOES },
+        off: HELD,
+        several: HELD,
+        short: GOES,
+        looks: GOES,
         unmarked: GOES,
         unmarkedLast: GOES,
         works: { first: GOES, last: GOES },
+        again: { left: HELD, old: { still: HELD, moving: LEFT } },
       },
     );
     const sent = forms.requests.filter(({ method }) => method !== "GET").map(({ path }) => path);
@@ -56,6 +63,8 @@ void test(
         "clears",
         "ticks",
         "suggests",
+        "short",
+        "looks",
         "unmarked",
         "unmarked",
         "works",

@@ -55,6 +55,12 @@
         <label>Shown town <input name="shown_town" required /></label>
         <label>Shown skills <input role="combobox" name="shown_skills" required /></label>
         <label>Shown visa <input name="shown_visa" aria-required="true" disabled /></label>
+        <div
+          role="textbox"
+          aria-label="Shown grade"
+          aria-required="true"
+          aria-disabled="true"
+        ></div>
         <div hidden>
           <label>Last bakery <input name="last_bakery" required /></label>
           <div contenteditable role="textbox" aria-label="Last why" aria-required="true"></div>
@@ -91,11 +97,43 @@
         <label>Mill code <input name="mill_code" value="10115 Mill End" required /></label>
         <label>Mill street <input role="combobox" name="mill_street" required /></label>
       </form>
+      <!-- Sends itself once whole, without the answer it holds in a field that is off. -->
+      <form data-sends="off" method="post" action="/applications">
+        <label>Off role <input name="off_role" value="Senior Baker" disabled /></label>
+        <label>Off phone <input name="off_phone" required /></label>
+      </form>
+      <!-- Stands still until its site answers, once it is whole and the last answer is left. -->
+      <form data-sends="freezes" data-hears="change" method="post" action="/applications">
+        <label>Still name <input name="still_name" required /></label>
+      </form>
+      <!-- Goes to an address with its answers, once it is whole and the last answer is left. -->
+      <form data-sends="moves" data-hears="change" method="post" action="/applications">
+        <label>Moving name <input name="moving_name" required /></label>
+      </form>
+      <!-- Sends itself once whole, where one tick of several answers a question. -->
+      <form data-sends="several" method="post" action="/applications">
+        <label>Several name <input name="several_name" value="Mira Haddad" required /></label>
+        <label>Several town <input name="several_town" required /></label>
+        <fieldset>
+          <legend>Shifts</legend>
+          <label><input type="checkbox" name="dawn" aria-required="true" checked /> At dawn</label>
+          <label><input type="checkbox" name="dusk" aria-required="true" /> At dusk</label>
+        </fieldset>
+      </form>
+      <!-- Tells its site of an answer too short to tell the form by, or of words for its list. -->
+      <form data-sends="short" method="post" action="/applications">
+        <label>Baking years <input name="baking_years" required /></label>
+      </form>
+      <form data-sends="looks" method="post" action="/applications">
+        <label>Baking town <input role="combobox" name="baking_town" required /></label>
+      </form>
       <!-- Marks no field as required, so nothing tells when it is whole. -->
       <form data-sends="unmarked" method="post" action="/applications">
         <label>Favourite loaf <input name="loaf" /></label>
         <label>Favourite oven <input name="oven" /></label>
+        <label>Stuck oven <input name="stuck_oven" readonly /></label>
       </form>
+      <label><input type="checkbox" name="fresh" /> Fresh bread</label>
     </main>
     <script>
       customElements.define(
@@ -123,10 +161,20 @@
         const { sends, hears = "input" } = form.dataset;
         if (type !== hears) return;
         const said = target.value ?? target.textContent;
-        if (["whole", "shown", "left"].includes(sends) && !filled(form)) return;
+        if (["whole", "shown", "left", "off", "several"].includes(sends) && !filled(form)) return;
+        if (sends === "moves")
+          return location.assign(`/links?${new URLSearchParams(new FormData(form))}`);
+        if (sends === "freezes") {
+          const asks = new XMLHttpRequest();
+          asks.open("POST", "/typed/freezes", false);
+          try {
+            asks.send(new FormData(form));
+          } catch {}
+          return;
+        }
         if (sends === "checks" && target.name !== "town") return;
         if (sends === "clears" && said !== "") return;
-        const body = ["checks", "alone", "drawn"].includes(sends)
+        const body = ["checks", "alone", "drawn", "short", "looks"].includes(sends)
           ? JSON.stringify({ value: said })
           : sends === "parts"
             ? partsOf(form)

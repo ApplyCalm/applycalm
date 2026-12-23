@@ -4,12 +4,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { unlessGone } from "../src/held-step.ts";
 
+const [open, closed] = [() => true, () => false];
 const fails = () => Promise.reject(new Error("It could not be read"));
 
 void test("a form whose page is still there but can't be read holds all its page sends", async () => {
-  assert.equal(await unlessGone(fails, () => Promise.resolve(true)), null);
+  assert.equal(await unlessGone(fails, () => Promise.resolve(true), open), null);
 });
 
 void test("a form whose page is gone holds nothing", async () => {
-  assert.equal(await unlessGone(fails, fails), undefined);
+  assert.equal(await unlessGone(fails, fails, open), undefined);
+});
+
+void test("a form read over a connection that closed since holds all its page sends", async () => {
+  assert.equal(await unlessGone(fails, fails, closed), null);
 });

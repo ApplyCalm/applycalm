@@ -10,6 +10,8 @@ const Read = Schema.Struct({
   whole: Schema.Boolean,
   /** What the field answers now. */
   own: Schema.String,
+  /** Whether that is long enough to tell the form by, and no words that only look up a list. */
+  tells: Schema.Boolean,
   names: Schema.Array(Schema.String),
   /** What the other fields answer. */
   values: Schema.Array(Schema.String),
@@ -98,12 +100,20 @@ function wholeOnPage(node: unknown, { kit, kinds, fields, typed, worded, least }
   // A question the page hides is asked of no one, though one drawn for its field shows its label.
   const asked = (one: unknown, kind: string) =>
     shows(one) || listOf(call(kind, "labels", one)).some(shows);
+  const isOff = (one: unknown) =>
+    ["aria-disabled", "aria-readonly"].some((name) => said(one, name) === "true");
+  const groupOf = (one: unknown) =>
+    call("Element", "closest", one, "fieldset, [role=group], [role=radiogroup]") ?? null;
+  // A page may ask for one tick among several, and mark each box of them.
+  const together = (one: unknown, each: unknown) =>
+    said(each, "name") === said(one, "name") ||
+    (groupOf(one) !== null && groupOf(each) === groupOf(one));
   const misses = (one: unknown): boolean => {
     const kind = kindOf(one);
     if (one === node) return own.trim() === "";
     // A list drawn over a text box keeps its answer elsewhere, so its empty box tells nothing.
     if (said(one, "role") === "combobox") return false;
-    if (kind === undefined) return shows(one) && answerOf(one).trim() === "";
+    if (kind === undefined) return shows(one) && !isOff(one) && answerOf(one).trim() === "";
     // The browser asks nothing of a field that is off or only read, so a form can go without it.
     if (call(kind, "willValidate", one) !== true || !asked(one, kind)) return false;
     // What the browser asks for covers a file, a tick and a choice among several.
@@ -112,9 +122,7 @@ function wholeOnPage(node: unknown, { kit, kinds, fields, typed, worded, least }
     const type = typeOf(one);
     if (type !== "checkbox" && type !== "radio") return answerOf(one).trim() === "";
     const ticked = (each: unknown) => call("HTMLInputElement", "checked", each) === true;
-    const same = (each: unknown) =>
-      typeOf(each) === "radio" && said(each, "name") === said(one, "name");
-    return type === "checkbox" ? !ticked(one) : !fields.some((each) => same(each) && ticked(each));
+    return !fields.some((each) => typeOf(each) === type && ticked(each) && together(one, each));
   };
   const marked = fields.filter((one) => {
     const kind = kindOf(one);
@@ -125,13 +133,16 @@ function wholeOnPage(node: unknown, { kit, kinds, fields, typed, worded, least }
   const texts = fields.filter((one) => {
     const type = typeOf(one);
     const kind = kindOf(one);
-    return one !== node && (type === "" ? kind !== "HTMLSelectElement" : worded.includes(type));
+    // A form goes without what a field that is off holds.
+    if (one === node || call("Element", "matches", one, ":disabled") === true) return false;
+    return type === "" ? kind !== "HTMLSelectElement" : worded.includes(type);
   });
   const names = named.map((one) => said(one, "name"));
   const here = call("Node", "isConnected", node) === true;
   return {
     whole: here && marked.length > 0 && !marked.some(misses),
     own,
+    tells: own.trim().length >= least && said(node, "role") !== "combobox",
     names: names.filter((one) => typeof one === "string" && one !== ""),
     values: texts.map(answerOf).filter((one) => one.trim().length >= least),
     unread: state.unread,
@@ -152,7 +163,7 @@ export async function wholeForm(
     const fields = await field.evaluateHandle(fieldsOnPage, { kit, kinds: KINDS });
     try {
       const asked = { kit, kinds: KINDS, fields, typed, worded: WORDED, least: LEAST_CHARS };
-      const { whole, own, names, values, unread } = readForm(
+      const { whole, own, tells, names, values, unread } = readForm(
         await field.evaluate(wholeOnPage, asked),
       );
       if (unread) return null;
@@ -160,7 +171,8 @@ export async function wholeForm(
       // A page may ask its site about the one answer it just heard, such as whether a street
       // exists. That answer tells of the form only when no other does.
       const others = values.filter((one) => one.trim() !== own.trim());
-      return { names: [...new Set(names)], values: others.length > 0 ? others : [own] };
+      const alone = tells ? [own] : [];
+      return { names: [...new Set(names)], values: others.length > 0 ? others : alone };
     } finally {
       await fields.dispose();
     }

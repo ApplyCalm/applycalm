@@ -3,12 +3,14 @@
 import { personActs } from "@applycalm/browser-engine/agent-press";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
+import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { inPage, pressesOf, type Run, sitesOf, type Tab, takeOn, WORKS } from "./tab-press.ts";
 
 async function acts(tab: Tab, name: string, asked: (ref: string) => Act) {
   const answer = await takeOn(tab, name, asked);
   // What the page asks of its site is answered once what it sent before has left.
-  await inPage(tab.page, 'fetch("/links").then(() => null)');
+  // Electron asks a page nothing while a load of it waits, but its own frame answers.
+  await tab.page.mainFrame.executeJavaScript('fetch("/links").then(() => null)');
   const held = sitesOf(tab).length;
   dropForms();
   personActs(tab.page);
@@ -18,13 +20,46 @@ async function acts(tab: Tab, name: string, asked: (ref: string) => Act) {
 const types = (tab: Tab, name: string, text: string) =>
   acts(tab, name, (ref) => ({ kind: "type", ref, text }));
 
+const tabOut = (ref: string): Act => ({ kind: "press", ref, key: "Tab" });
+
 /** Types the last answer of a form that sends itself once that field is left, and leaves it. */
 async function leaves(tab: Tab) {
   await types(tab, "Left name", "Mira Haddad");
   const typed = await types(tab, "Left town", "Orchard Lane");
-  const byKey = await acts(tab, "Left town", (ref) => ({ kind: "press", ref, key: "Tab" }));
+  const byKey = await acts(tab, "Left town", tabOut);
   await types(tab, "Left town", "Old Mill Town");
-  return { typed, byKey, byField: await types(tab, "Favourite loaf", "Rye") };
+  // This field takes no text, so the focus stays where it is.
+  const stuck = await types(tab, "Stuck oven", "Rye");
+  return {
+    typed,
+    byKey,
+    stuck: "failed" in stuck.answer,
+    byField: await types(tab, "Favourite loaf", "Rye"),
+  };
+}
+
+/** Leaves a field typed in over a connection that ended since, and goes on over the new one. */
+async function overAgain(tab: Tab) {
+  await types(tab, "Left town", "New Mill Town");
+  await tab.reader.close();
+  const reader = pageReaderFor(tab.page);
+  try {
+    const again = { ...tab, reader };
+    return { left: await acts(again, "Left town", tabOut), old: await sendsOld(again) };
+  } finally {
+    await reader.close();
+  }
+}
+
+/** Leaves forms whose pages stand still or go elsewhere as they send. */
+async function sendsOld(tab: Tab) {
+  await types(tab, "Still name", "Mira Haddad");
+  const still = await acts(tab, "Still name", tabOut);
+  await types(tab, "Moving name", "Mira Haddad");
+  return {
+    still,
+    moving: await acts(tab, "Fresh bread", (ref) => ({ kind: "check", ref, checked: true })),
+  };
 }
 
 const opening = (ref: string): Act => ({ kind: "press", ref, key: "ArrowDown" });
@@ -70,9 +105,14 @@ async function typedIn(tab: Tab) {
     ticks: await types(tab, "Tick name", "Samir Khoury"),
     leaves: await leaves(tab),
     opens: await opens(tab),
+    off: await types(tab, "Off phone", "0100 555 0100"),
+    several: await types(tab, "Several town", "Orchard Lane"),
+    short: await types(tab, "Baking years", "7"),
+    looks: await types(tab, "Baking town", "Cairo"),
     unmarked: await types(tab, "Favourite loaf", "Sourdough"),
     unmarkedLast: await types(tab, "Favourite oven", "Wood fired"),
     works: await works(tab),
+    again: await overAgain(tab),
   };
 }
 
