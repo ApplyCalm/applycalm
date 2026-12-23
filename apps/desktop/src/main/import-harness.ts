@@ -9,6 +9,7 @@ import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { providerAt } from "@applycalm/harness-bridge/codex/provider";
 import { CodexNotFound } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
+import { FakeAskSchema } from "@applycalm/harness-bridge/fake-asks";
 import {
   FakeCallSchema,
   fakeHarness,
@@ -40,10 +41,12 @@ const Calls = Schema.Array(FakeCallSchema);
  * with `startsWhen` makes the file `startAsked` names as its harness starts, so the test knows
  * the turn's tools are up, and starts once the file `startsWhen` names exists. A turn with
  * `unconfirmedProvider`, an address, or `unconfirmedService`, the service of one ApplyCalm cannot
- * tell the address of, fails as Codex's check of a provider nobody confirmed does.
+ * tell the address of, fails as Codex's check of a provider nobody confirmed does. A turn makes the
+ * requests of `asks`, in Codex's own shapes, before its calls.
  */
 const FakeTurnSchema = Schema.Struct({
   calls: Calls,
+  asks: Schema.optionalKey(Schema.Array(FakeAskSchema)),
   unconfirmedProvider: Schema.optionalKey(Schema.String),
   unconfirmedService: Schema.optionalKey(Schema.String),
   textOnly: Schema.optionalKey(Schema.Boolean),
@@ -349,7 +352,7 @@ export function importHarness(
   picked?: PickedCodex,
 ) => Harness<unknown> {
   let made = 0;
-  const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]]) => {
+  const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]], ownSetup = false) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
     made += 1;
     const { calls, unconfirmedProvider: address, unconfirmedService: service, ...script } = turn;
@@ -358,7 +361,8 @@ export function importHarness(
       const provider = Effect.runSync(providerAt(to));
       return fakeHarness([], { fails: new ProviderNotConfirmed(provider) });
     }
-    return fakeHarness(calls, fakeEnd(script, callbacks.quitting), callbacks.told, callbacks.heard);
+    const end = { ...fakeEnd(script, callbacks.quitting), ownSetup };
+    return fakeHarness(calls, end, callbacks.told, callbacks.heard);
   };
   return (confirmed, ownSetup = false, picked) => {
     if (picked?.piModel) {
@@ -389,7 +393,7 @@ export function importHarness(
         : { ...picked, program: settings.program };
     if (!turns && !choice?.program?.trim()) return noCodex;
     const make = () =>
-      turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns);
+      turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns, ownSetup);
     // A home that no longer holds gets no check file, so its own check comes first.
     const checked = () => sessionChecked(make(), env, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);

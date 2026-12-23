@@ -149,7 +149,7 @@ export const lastRunAsked = (application: number) =>
   });
 
 /** The application of run `id`, which is at work. */
-const applicationOf = (id: number) =>
+export const applicationOf = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ application: number }>`

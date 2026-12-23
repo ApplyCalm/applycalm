@@ -5,12 +5,14 @@ import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
 import { closedBeforeApplying } from "./postings.ts";
+import { waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 import { waitingTailoring } from "./tailor.ts";
 
 export type AttentionKind =
+  | "approval"
   | "question"
   | "site"
   | "fit"
@@ -66,23 +68,19 @@ function ofRuns(runs: readonly StoredRun[]) {
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 
-/**
- * What `application` waits on the person for now, if anything. One that left work waits on nothing,
- * nor does one whose posting closed before the person applied, which settled it.
- */
-export const attentionOf = (application: number) =>
+/** The first thing that waits on the person in `application` beside its agent's own requests. */
+const firstWait = (application: number, { helpers }: { readonly helpers: boolean }) =>
   Effect.gen(function* () {
-    if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
-    if (yield* closedBeforeApplying(application)) return undefined;
     const runs = yield* runsOf(application);
-    const asked = (yield* waitingQuestions(application)).map(({ number }) => number);
+    const questions = (yield* waitingQuestions(application)).map(({ number }) => number);
     // One run's questions are one thing to answer, however many it asks.
     const asking = runs.findLast((run) =>
-      run.events.some((event) => event.kind === "question" && asked.includes(event.number)),
+      run.events.some((event) => event.kind === "question" && questions.includes(event.number)),
     );
     if (asking !== undefined) return attention("question", asking.id);
     // One yes covers each that waits for the same provider, so they are one thing too.
-    const helper = (yield* helpersOf(application)).find(({ state }) => state === "asking");
+    const asked = helpers ? yield* helpersOf(application) : [];
+    const helper = asked.find(({ state }) => state === "asking");
     if (helper !== undefined) return attention("helper", helper.id);
     const site = yield* waitingAsk(application);
     if (site !== undefined) return attention("site", site.run);
@@ -91,6 +89,30 @@ export const attentionOf = (application: number) =>
     const tailoring = yield* waitingTailoring(application);
     if (tailoring !== undefined) return attention("cvChanges", tailoring.run);
     return ofRuns(runs);
+  });
+
+/** What holds the agent of `application` up beside its requests. It works on while a helper asks. */
+export const waitsFor = (application: number) => firstWait(application, { helpers: false });
+
+/** The first request of the run at work that waits on the person's yes or no. */
+function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
+  const run = runs.find((each) => each.state === "working" && waitingApprovals(each).length > 0);
+  if (run === undefined) return undefined;
+  return { kind: "approval", key: `approval:${run.id}:${String(waitingApprovals(run)[0])}` };
+}
+
+/**
+ * What `application` waits on the person for now, if anything. One that left work waits on nothing,
+ * nor does one whose posting closed before the person applied, which settled it.
+ */
+export const attentionOf = (application: number) =>
+  Effect.gen(function* () {
+    if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
+    if (yield* closedBeforeApplying(application)) return undefined;
+    // The agent stands still until the person answers it, so its request comes first.
+    return (
+      approvalOf(yield* runsOf(application)) ?? (yield* firstWait(application, { helpers: true }))
+    );
   }).pipe(
     // One the person deleted meanwhile waits on nothing either.
     Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),

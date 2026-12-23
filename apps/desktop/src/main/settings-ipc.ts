@@ -71,6 +71,8 @@ export interface SettingsInfoServices {
   readonly editSettings: SettingsKeeper["edit"];
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
+  /** The person took a confirmed site back, so no run on it goes on with their own setup's requests. */
+  readonly siteTakenBack: () => Promise<void>;
 }
 
 /** Settings copies the running sign-in's link or opens it again. The page never holds the link. */
@@ -290,7 +292,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
     }));
   });
   handle(window, CHANNELS.revokeConfirmedSite, SiteIdSchema, (id) =>
-    services.workspace(revokeConfirmedSite(Number(id))),
+    services.workspace(revokeConfirmedSite(Number(id))).then(services.siteTakenBack),
   );
   handle(window, CHANNELS.copyDiagnostics, Schema.Undefined, async () => {
     const codex = await probe();

@@ -395,14 +395,14 @@ async function start(): Promise<void> {
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
   const { endVendors, targets } = serveProviders(window, {
-    workspace,
-    folder,
+    ...last,
     runsDir: setup.runs,
     deletionFailed: () => caught.deletionFailed("openCodeCleanupModels"),
     ...setup.providers,
     settings: () => settings.current(),
     editSettings: settings.edit,
     signIns,
+    siteTakenBack: async () => runs?.siteTakenBack(),
   });
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });

@@ -11,6 +11,7 @@ interface Named {
 /** The title and the words of a notification about an application that waits on `kind`. */
 export function noticeWords(t: TFunction, kind: AttentionKind, { role, company }: Named) {
   const titles: Record<AttentionKind, string> = {
+    approval: t("notice.approval"),
     question: t("notice.question"),
     site: t("notice.site"),
     fit: t("notice.fit"),

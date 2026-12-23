@@ -222,6 +222,7 @@ void test("the older app is told to update when the newer one no longer understa
 void test("the phone hears of every kind of need the desktop knows", () => {
   const kinds: Record<AttentionKind, true> = {
     question: true,
+    approval: true,
     site: true,
     fit: true,
     cvChanges: true,

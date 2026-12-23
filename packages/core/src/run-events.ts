@@ -198,6 +198,24 @@ export type PauseReason = typeof PauseReason.Type;
  */
 export const FilledFrom = Schema.Literals(["answered", "saved", "profile", "other"]);
 
+/**
+ * What the agent of a run with the person's own setup asks before it acts: to run a command, change
+ * files, use folders or the network, use a tool of the person's own MCP server, or have words of
+ * theirs.
+ */
+export const ApprovalKind = Schema.Literals([
+  "command",
+  "files",
+  "permissions",
+  "server",
+  "questions",
+]);
+export type ApprovalKind = typeof ApprovalKind.Type;
+
+/** The person's yes or no to a request, or that its turn ended or took it back before either. */
+export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered"]);
+export type ApprovalAnswer = typeof ApprovalAnswer.Type;
+
 const at = { at: Schema.String };
 /** A status of an application at work, which it moved to Applied from by itself. */
 export const WorkStatus = Schema.Literals(["in_progress", "needs_you", "ready"]);
@@ -327,6 +345,24 @@ export const NewRunEvent = Schema.Union([
     number: Schema.Int,
     text: Schema.String,
     saved: Schema.Boolean,
+    ...at,
+  }),
+  /**
+   * The `number`th time the run asked the person before it acted, and the name of the MCP server
+   * that asked. What it wanted to do is kept nowhere (approvals.ts).
+   */
+  Schema.Struct({
+    kind: Schema.Literal("approval"),
+    number: Schema.Int,
+    asks: ApprovalKind,
+    server: Schema.optionalKey(Schema.String),
+    ...at,
+  }),
+  /** How request `number` of the run ended. */
+  Schema.Struct({
+    kind: Schema.Literal("approvalAnswer"),
+    number: Schema.Int,
+    answer: ApprovalAnswer,
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),

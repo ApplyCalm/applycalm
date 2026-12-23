@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { AskPerson, HarnessAsk } from "../src/asks.ts";
+import { type FakeAsk, makeAsks } from "../src/fake-asks.ts";
+
+const COMMAND: FakeAsk = {
+  method: "item/commandExecution/requestApproval",
+  params: { threadId: "t", turnId: "u", itemId: "i", startedAtMs: 0, command: "pwd", cwd: "/run" },
+};
+const FILES: FakeAsk = {
+  method: "item/fileChange/requestApproval",
+  params: { threadId: "t", turnId: "u", itemId: "change", startedAtMs: 0 },
+  starts: {
+    type: "fileChange",
+    id: "change",
+    changes: [{ path: "/run/notes.md", kind: { type: "add" }, diff: "made up" }],
+    status: "inProgress",
+  },
+};
+const never = new AbortController().signal;
+
+/** What each of `asks` was answered, and what the person was shown, who answers as `person` says. */
+async function answersTo(asks: readonly FakeAsk[], person?: AskPerson) {
+  const answers: unknown[] = [];
+  const shown: HarnessAsk[] = [];
+  const watched: AskPerson | undefined =
+    person &&
+    ((ask, gone) => {
+      shown.push(ask);
+      return person(ask, gone);
+    });
+  await makeAsks(asks, watched, never, async ({ tool, reply }) => {
+    answers.push([tool, reply]);
+  });
+  return { answers, shown };
+}
+
+void test("a scripted request waits for the person and logs what Codex would hear", async () => {
+  const { answers, shown } = await answersTo([COMMAND, FILES], async ({ kind }) => ({
+    allowed: kind === "files",
+  }));
+  assert.deepEqual(shown, [
+    { kind: "command", command: "pwd", cwd: "/run", access: [] },
+    { kind: "files", changes: [{ change: "add", path: "/run/notes.md" }] },
+  ]);
+  assert.deepEqual(answers, [
+    [COMMAND.method, { result: { decision: "decline" } }],
+    [FILES.method, { result: { decision: "accept" } }],
+  ]);
+});
+
+void test("a locked turn's scripted request is refused with no one asked", async () => {
+  const { answers } = await answersTo([COMMAND, { method: "account/unknown", params: {} }]);
+  assert.deepEqual(answers, [
+    [COMMAND.method, { result: { decision: "decline" } }],
+    [
+      "account/unknown",
+      { error: { code: -32601, message: "ApplyCalm answers no account/unknown" } },
+    ],
+  ]);
+});
+
+void test("a stopped turn's scripted request ends with it", async () => {
+  const stop = new AbortController();
+  let gone: AbortSignal | undefined;
+  const waits: AskPerson = (_ask, over) => {
+    gone = over;
+    stop.abort();
+    return new Promise(() => undefined);
+  };
+  await assert.rejects(makeAsks([COMMAND], waits, stop.signal, undefined));
+  assert.equal(gone?.aborted, true);
+});

@@ -18,6 +18,7 @@
     "./runs": "./src/runs.ts",
     "./resume": "./src/resume.ts",
     "./attention": "./src/attention.ts",
+    "./approvals": "./src/approvals.ts",
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",
     "./run-calls": "./src/run-calls.ts",

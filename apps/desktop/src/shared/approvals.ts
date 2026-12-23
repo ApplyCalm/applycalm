@@ -1,0 +1,35 @@
+// What the agent asks before it acts, in a run with the person's own setup, as the page shows it
+// while it waits, and what its feed keeps (ARCHITECTURE §3.3).
+import { ApprovalAnswer, ApprovalKind } from "@applycalm/core/run-events";
+import { HarnessAsk } from "@applycalm/harness-bridge/asks";
+import { Schema } from "effect";
+
+/** What names a request. */
+export const ApprovalRequest = {
+  /** The run that asks, and the request's number in it. */
+  run: Schema.Int.check(Schema.isGreaterThan(0)),
+  number: Schema.Int.check(Schema.isGreaterThan(0)),
+};
+
+/** A request that waits on the person now, with what the agent wants to do. */
+export const WaitingApprovalSchema = Schema.Struct({ ...ApprovalRequest, ask: HarnessAsk });
+export type WaitingApproval = typeof WaitingApprovalSchema.Type;
+
+const at = { at: Schema.String };
+
+/** The run asked the person before it acted, and how that ended (core's approvals.ts). */
+export const ApprovalEventSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("approval"),
+    number: Schema.Int,
+    asks: ApprovalKind,
+    server: Schema.optionalKey(Schema.String),
+    ...at,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("approvalAnswer"),
+    number: Schema.Int,
+    answer: ApprovalAnswer,
+    ...at,
+  }),
+]);

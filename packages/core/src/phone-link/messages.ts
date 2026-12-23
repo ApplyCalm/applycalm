@@ -63,6 +63,7 @@ const Application = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 /** What an application waits on the person for, as `AttentionKind` in attention.ts names it. */
 export const NeedKind = Schema.Literals([
   "question",
+  "approval",
   "site",
   "fit",
   "cvChanges",
