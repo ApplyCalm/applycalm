@@ -8,7 +8,16 @@ import type { Page } from "playwright-core";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
-import { freshFolder, LIMIT, openSettings, shown, startApp, watchFront } from "./app.ts";
+import { qrSquares } from "../../src/renderer/settings/phones/qr-squares.ts";
+import {
+  freshFolder,
+  LIMIT,
+  openSettings,
+  setPageSize,
+  shown,
+  startApp,
+  watchFront,
+} from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -24,10 +33,33 @@ async function codeShown(page: Page, say: Say): Promise<Invite> {
   return codeInPanel(page, say);
 }
 
+/**
+ * The code's picture as a camera sees it, true for a dark square. It is drawn dark on light in
+ * dark mode too, so a square in between fits neither and fails here.
+ */
+const squaresDrawn = (page: Page) =>
+  page.locator("canvas[data-part=phone-qr]").evaluate((canvas: HTMLCanvasElement) => {
+    const context = canvas.getContext("2d");
+    if (context === null) throw new Error("The picture has no canvas");
+    const square = 8;
+    return Array.from({ length: canvas.height / square }, (_row, y) =>
+      Array.from({ length: canvas.width / square }, (_square, x) => {
+        const middle = [(x + 0.5) * square, (y + 0.5) * square, 1, 1] as const;
+        const light = context.getImageData(...middle).data.slice(0, 3);
+        if (light.every((part) => part > 240)) return false;
+        if (light.every((part) => part < 50)) return true;
+        throw new Error(`The square ${x}, ${y} is neither dark nor light`);
+      }),
+    );
+  });
+
 async function codeInPanel(page: Page, say: Say): Promise<Invite> {
   const panel = page.getByRole("dialog", { name: say("settings.phones.add"), exact: true });
   await shown(panel);
-  const invite = readInvite(await panel.locator("[data-part=phone-code]").innerText());
+  const text = await panel.locator("[data-part=phone-code]").innerText();
+  await shown(panel.getByRole("img", { name: say("settings.phones.codePicture"), exact: true }));
+  assert.deepEqual(await squaresDrawn(page), qrSquares(text));
+  const invite = readInvite(text);
   assert.ok(invite !== undefined);
   return invite;
 }
@@ -171,11 +203,64 @@ void test("with no network of its own the app says so and shows no code", LIMIT,
   }
 });
 
+void test(
+  "with larger text in the smallest window, a copy that failed says so in view",
+  LIMIT,
+  async () => {
+    const say = messagesOf("ar");
+    const app = await startApp(
+      freshFolder("phones-small"),
+      { language: "ar", appearance: "dark", textSize: "larger", phones: { on: true } },
+      HERE,
+    );
+    try {
+      await setPageSize(app.page, { width: 960, height: 640 });
+      await openSettings(app.page, "phones");
+      await codeShown(app.page, say);
+      const panel = app.page.getByRole("dialog", { name: say("settings.phones.add"), exact: true });
+      await app.page.evaluate(() => {
+        navigator.clipboard.writeText = () => Promise.reject(new Error("The system said no"));
+      });
+      await press(app.page, say("settings.phones.copyCode"));
+      const failed = await panel.getByRole("alert").boundingBox();
+      const close = await panel
+        .getByRole("button", { name: say("settings.phones.close"), exact: true })
+        .boundingBox();
+      assert.ok(failed !== null && close !== null);
+      assert.ok(failed.y + failed.height <= close.y, "The person has to scroll to see it");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a contrast theme of the system leaves the code's picture dark on light",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const app = await startApp(
+      freshFolder("phones-contrast"),
+      { language: "en", appearance: "dark", phones: { on: true } },
+      HERE,
+    );
+    try {
+      await openSettings(app.page, "phones");
+      await app.page.emulateMedia({ colorScheme: "dark", forcedColors: "active" });
+      await press(app.page, say("settings.phones.showCode"));
+      const text = await app.page.locator("[data-part=phone-code]").innerText();
+      assert.deepEqual(await squaresDrawn(app.page), qrSquares(text));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("a code past its time leaves the panel, which asks for a new one", LIMIT, async () => {
   const say = messagesOf("en");
   const app = await startApp(
     freshFolder("phones-ended"),
-    { language: "en", appearance: "light", phones: { on: true } },
+    { language: "en", appearance: "dark", phones: { on: true } },
     HERE,
   );
   try {
@@ -186,7 +271,7 @@ void test("a code past its time leaves the panel, which asks for a new one", LIM
     await app.page.clock.fastForward(5 * 60_000 + 1000);
     const panel = app.page.getByRole("dialog", { name: say("settings.phones.add"), exact: true });
     await shown(panel.getByText(say("settings.phones.codeEnded")));
-    assert.equal(await panel.locator("[data-part=phone-code]").count(), 0);
+    assert.equal(await panel.locator("[data-part=phone-code], [data-part=phone-qr]").count(), 0);
     assert.equal(await panel.getByText(say("settings.phones.codeDescription")).count(), 0);
     await shown(panel.getByRole("button", { name: say("settings.phones.newCode") }));
   } finally {
