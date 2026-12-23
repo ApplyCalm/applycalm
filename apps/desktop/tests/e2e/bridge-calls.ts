@@ -1,8 +1,5 @@
-import type { ApplyCalmBridge } from "../../src/shared/bridge.ts";
-import type { FollowUpBridge } from "../../src/shared/follow-ups.ts";
-
-// The bridge's calls. The compiler refuses a list that leaves one out, as #159 and #160 each did.
-export const CALLS: Record<keyof (ApplyCalmBridge & FollowUpBridge), true> = {
+// The bridge's calls. The compiler refuses a list that leaves one out, as #159, #160 and #450 did.
+export const CALLS: Record<keyof Window["applycalm"], true> = {
   addCodexAccount: true,
   addCvFiles: true,
   addSearch: true,
@@ -107,6 +104,15 @@ export const CALLS: Record<keyof (ApplyCalmBridge & FollowUpBridge), true> = {
   answerPhone: true,
   removePhone: true,
   onPhonesChanged: true,
+  listFollowed: true,
+  followEmployer: true,
+  followState: true,
+  followFrom: true,
+  changeFollowedWords: true,
+  stopFollowing: true,
+  startFoundJob: true,
+  dismissFoundJob: true,
+  onFollowedChanged: true,
   pickJobAgent: true,
   pickSearchAgent: true,
   pictureTab: true,
