@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
+import { duration } from "../../../src/renderer/format.ts";
 import type { HelperRow } from "../../../src/renderer/preview/model.ts";
 import {
   answerOf,
@@ -45,6 +46,11 @@ for (const language of ["en", "ar"] as const) {
     const words = STATES.map((state) => standingOf(t, row(state), language));
     assert.equal(new Set(words).size, STATES.length);
     for (const said of words) assert.doesNotMatch(said, /feed\.helper|\{\{/);
+    // A line that wraps must not part a number from its unit.
+    const time = duration(75, language);
+    assert.match(time, /\s/u);
+    for (const said of words.slice(0, 5))
+      assert.ok(said.includes(time.replaceAll(/\s/gu, String.fromCharCode(160))), said);
   });
 
   void test(`in ${language}, a failed helper says why in place of an answer, and an old one says nothing`, () => {

@@ -3,8 +3,15 @@
 // one starts, and a fold the person opened stays open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FeedItem } from "../../../src/renderer/preview/model.ts";
-import { foldOpen, foldsOf, joinsOf, keysOf } from "../../../src/renderer/workspace/feed-parts.ts";
+import type { FeedItem, HelperRow } from "../../../src/renderer/preview/model.ts";
+import {
+  foldOpen,
+  foldsOf,
+  foldStates,
+  joinsOf,
+  keysOf,
+  type Press,
+} from "../../../src/renderer/workspace/feed-parts.ts";
 
 const at = new Date("2026-03-02T09:00:00Z");
 const run: FeedItem = { kind: "run", at, seconds: 4, steps: [] };
@@ -66,6 +73,45 @@ void test("a finished fold the person opened stays open when a newer run starts,
   assert.equal(foldOpen({ live: false, stopped: false, latest: false }, opened), true);
   const closed = { live: false, open: false };
   assert.equal(foldOpen({ live: false, stopped: true, latest: true }, closed), false);
+});
+
+const helper = (state: HelperRow["state"]): FeedItem => ({
+  kind: "helper",
+  at,
+  id: 3,
+  state,
+  seconds: 5,
+});
+const HELPERS = [
+  helper("working"),
+  helper("failed"),
+  helper("finished"),
+  helper("byPerson"),
+  helper("turnEnded"),
+  helper("appClosed"),
+  helper("unknown"),
+];
+const stateOf = (items: readonly FeedItem[], presses: ReadonlyMap<string, Press> = new Map()) => {
+  const { open, hidden } = foldStates(items, foldsOf(items), presses);
+  return { open: [...open], hidden: [...hidden] };
+};
+
+void test("a folded run hides its helpers that are over, and keeps those at work or failed", () => {
+  assert.deepEqual(stateOf([run, ...HELPERS, said]), { open: [], hidden: [3, 4, 5, 6, 7] });
+});
+
+void test("an open run shows every helper, and a fold hides no other run's", () => {
+  const items = [run, helper("finished"), live, helper("finished"), said];
+  assert.deepEqual(stateOf(items), { open: [2], hidden: [1] });
+  const [first] = keysOf(items);
+  const pressed = new Map([[first ?? "", { live: false, open: true }]]);
+  assert.deepEqual(stateOf(items, pressed), { open: [0, 2], hidden: [] });
+});
+
+void test("the helpers of a run the person stopped stay until a newer run starts", () => {
+  const stopped = [run, helper("turnEnded"), ended("byPerson")];
+  assert.deepEqual(stateOf(stopped), { open: [0], hidden: [] });
+  assert.deepEqual(stateOf([...stopped, live]), { open: [3], hidden: [1] });
 });
 
 void test("messages of the person one after another join, and nothing else does", () => {

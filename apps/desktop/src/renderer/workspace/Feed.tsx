@@ -1,5 +1,6 @@
 import { ChevronDown, CircleSlash, EyeOff, FileDown, FileX, Globe } from "lucide-react";
 import {
+  type ComponentProps,
   type RefObject,
   use,
   useCallback,
@@ -37,7 +38,7 @@ import { AppliedByItself, MaybeSent, SentSaid } from "./SentForm.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
-import { foldsOf, joinsOf, keysOf, type Fold, type Join } from "./feed-parts.ts";
+import { foldsOf, foldStates, joinsOf, keysOf, type Join, type Press } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
@@ -130,16 +131,16 @@ function MissingFile({ item }: { readonly item: Extract<FeedItem, { kind: "missi
 
 interface EntryProps {
   readonly item: FeedItem;
-  /** A run's fold, by how the run stands in the feed. */
-  readonly fold: Fold | undefined;
+  /** How a run stands in the feed, whether it is open, and what a press on it does. */
+  readonly run: Omit<ComponentProps<typeof Run>, "item"> | undefined;
   /** The person's messages around one of theirs, which it joins. */
   readonly join: Join | undefined;
 }
 
-function Item({ item, fold, join }: EntryProps) {
+function Item({ item, run, join }: EntryProps) {
   if (item.kind === "tookOver") return <AgentChanged item={item} />;
   if (item.kind === "helper") return <HelperNote item={item} />;
-  if (item.kind === "run") return fold === undefined ? null : <Run item={item} fold={fold} />;
+  if (item.kind === "run") return run === undefined ? null : <Run item={item} {...run} />;
   if (item.kind === "agent") return <AgentText item={item} />;
   if (item.kind === "person") return <PersonText item={item} join={join} />;
   if (item.kind === "site") return <SiteCard item={item} />;
@@ -162,10 +163,12 @@ function Item({ item, fold, join }: EntryProps) {
 }
 
 /** One entry of the feed. Find looks through each but a run, whose steps T3 Code leaves out too. */
-function Entry({ item, fold, join }: EntryProps) {
+function Entry({ item, run, join, hidden }: EntryProps & { readonly hidden: boolean }) {
+  // The rail finds an entry by its place, so a hidden one leaves an empty item.
+  if (hidden) return <li hidden />;
   return (
     <li data-find-text={item.kind === "run" ? undefined : ""}>
-      <Item item={item} fold={fold} join={join} />
+      <Item item={item} run={run} join={join} />
     </li>
   );
 }
@@ -181,13 +184,32 @@ function Entries({ feed, finding }: EntriesProps) {
   const folds = useMemo(() => foldsOf(feed), [feed]);
   const joins = useMemo(() => joinsOf(feed), [feed]);
   const keys = useMemo(() => keysOf(feed), [feed]);
+  // The person's last press on each run's fold.
+  const [presses, setPresses] = useState<ReadonlyMap<string, Press>>(new Map());
+  const { open, hidden } = useMemo(() => foldStates(feed, folds, presses), [feed, folds, presses]);
+  const runAt = (index: number, key: string): EntryProps["run"] => {
+    const fold = folds.get(index);
+    if (fold === undefined) return undefined;
+    const onPress = (now: boolean) =>
+      setPresses((before) => new Map(before).set(key, { live: fold.live, open: now }));
+    return { fold, open: open.has(index), onPress };
+  };
   return (
     // The find bar lies over the feed's top, so the first entry starts under it. The room is a
     // part of its own: a change of the list's padding would move what the person reads.
     <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
-      {feed.map((item, index) => (
-        <Entry key={keys[index]} item={item} fold={folds.get(index)} join={joins.get(index)} />
-      ))}
+      {keys.map((key, index) => {
+        const item = feed[index];
+        return item === undefined ? null : (
+          <Entry
+            key={key}
+            item={item}
+            run={runAt(index, key)}
+            join={joins.get(index)}
+            hidden={hidden.has(index)}
+          />
+        );
+      })}
     </ol>
   );
 }

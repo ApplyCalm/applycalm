@@ -1,6 +1,7 @@
 // The helpers an agent asks, as the person sees them (ARCHITECTURE §3.7): a row in the feed where
-// each started, Stop for one alone, the words a screen reader hears at its end, the same rows after
-// a restart, and the record's list of who worked. The agent and its helpers are scripted.
+// each started, Stop for one alone, the words a screen reader hears at its end, the rows a finished
+// run folds away and shows again, also after a restart or a quit, and the record's list of who
+// worked. The agent and its helpers are scripted.
 // It keeps pictures in apps/desktop/dist/e2e/helper-cards.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts helper-cards
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ import { Schema } from "effect";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
+  fakeHarnessFile,
   freshFolder,
   LIMIT,
   openSettings,
@@ -89,6 +91,14 @@ const rowOf = (page: Page, task: string) =>
 /** `key`'s words before the length of time in them, which a clock decides. */
 const beforeTime = (say: Say, key: string) => say(key, { duration: "|" }).split("|")[0] ?? "";
 
+/** Waits until every run is folded with the helpers that are over, then opens the newest. */
+async function openLastRun(page: Page, gone: readonly Locator[]) {
+  const folded = page.locator("[data-part=run] > button[aria-expanded=false]").last();
+  await shown(folded, { timeout: STEP_MS });
+  for (const row of gone) assert.equal(await row.count(), 0, "a folded run hides its helper");
+  await folded.click();
+}
+
 const stands = (row: Locator, say: Say, key: string) =>
   shown(row.getByText(beforeTime(say, key)), { timeout: STEP_MS });
 
@@ -152,6 +162,15 @@ const Status = Schema.Struct({
   }),
 });
 
+/** The agent asked how the helper the person stopped stands, and heard of the Stop. */
+function agentHeardOfStop(userData: string) {
+  const [status] = heard(userData, "ac_task_status");
+  const told = Schema.decodeUnknownSync(Status)(status).structuredContent;
+  assert.equal(told.taskId, SLOW_TASK);
+  assert.equal(told.status, "ended");
+  assert.match(told.result ?? "", /^The person stopped this helper/);
+}
+
 /** Skips the application, opens its record and checks who the record says worked on it. */
 async function readRecord(page: Page, say: Say, language: "en" | "ar") {
   const { slow, quick } = WORDS[language];
@@ -206,28 +225,37 @@ for (const language of ["en", "ar"] as const) {
         await stands(first, say, "feed.helper.stoppedByYou");
         await hears(page, say("announce.helperStopped", { task: slow }));
 
-        // The turn works on: it asks how the helper stands, hears of the Stop and proposes a CV.
-        writeFileSync(cues.agentAsks, "");
-        await fitCard(page, say);
-        const [status] = heard(userData, "ac_task_status");
-        const told = Schema.decodeUnknownSync(Status)(status).structuredContent;
-        assert.equal(told.taskId, SLOW_TASK);
-        assert.equal(told.status, "ended");
-        assert.match(told.result ?? "", /^The person stopped this helper/);
-        assert.equal(await timesSaid(page, say("announce.helperFinished", { task: quick })), 1);
-        assert.equal(await timesSaid(page, say("announce.helperStopped", { task: slow })), 1);
-
+        await picture(page, second, `${language}-closed`);
         await second.locator("button[aria-expanded=false]").click();
         const whole = second.getByText(answer.split("\n").at(-1) ?? "");
         await shown(whole);
         await picture(page, whole, `${language}-open`);
+
+        // The turn works on: it asks how the helper stands, hears of the Stop and proposes a CV.
+        writeFileSync(cues.agentAsks, "");
+        await fitCard(page, say);
+        agentHeardOfStop(userData);
+        assert.equal(await timesSaid(page, say("announce.helperFinished", { task: quick })), 1);
+        assert.equal(await timesSaid(page, say("announce.helperStopped", { task: slow })), 1);
+
+        // The turn is over, so its run folds with both helpers, and shows them again.
+        const card = page.locator("article").filter({ hasText: say("fit.title") });
+        await shown(page.locator("[data-part=run] > button[aria-expanded=false]").nth(1), {
+          timeout: STEP_MS,
+        });
+        await picture(page, card, `${language}-folded`);
+        await openLastRun(page, [first, second]);
+        await stands(first, say, "feed.helper.stoppedByYou");
+        await stands(second, say, "feed.helper.finished");
         const address = page.url();
         await app.close();
 
         app = { ...(await startApp(userData)), userData };
         await app.page.goto(address);
-        await stands(rowOf(app.page, slow), say, "feed.helper.stoppedByYou");
-        await stands(rowOf(app.page, quick), say, "feed.helper.finished");
+        const again = [rowOf(app.page, slow), rowOf(app.page, quick)] as const;
+        await openLastRun(app.page, again);
+        await stands(again[0], say, "feed.helper.stoppedByYou");
+        await stands(again[1], say, "feed.helper.finished");
         assert.equal(await app.page.locator("[data-part=helper]").count(), 2);
         await readRecord(app.page, say, language);
       } finally {
@@ -237,34 +265,93 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+for (const language of ["en", "ar"] as const)
+  void test(
+    `in ${language}, a helper that fails says why, and stopping the turn stops the helper still at work with it`,
+    LIMIT,
+    async () => {
+      const cues = cuesIn(`helper-cues-stop-${language}`);
+      const { slow, quick } = WORDS[language];
+      const say = messagesOf(language);
+      const [imported, read] = helperTurns(language, cues);
+      const asks = {
+        calls: [delegate(slow), { ...delegate(quick), when: cues.slowStarted }],
+        waits: true,
+      };
+      const app = await appWith(`helpers-stop-${language}`, language, [
+        imported ?? {},
+        read ?? {},
+        asks,
+        { calls: [], waits: true, startAsked: cues.slowStarted },
+        { calls: [], failsWith: "The model is not available." },
+      ]);
+      try {
+        const { page } = app;
+        await toFitTurn(page, say);
+        await stands(rowOf(page, quick), say, "feed.helper.failed");
+        await shown(rowOf(page, quick).getByText(say("feed.helper.noAnswer"), { exact: true }));
+        await stands(rowOf(page, slow), say, "feed.helper.working");
+        await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+        await shown(stopNote(page, say), { timeout: STEP_MS });
+        await stands(rowOf(page, slow), say, "feed.helper.stoppedWithRun");
+        await picture(page, rowOf(page, slow), `${language}-stopped-with-turn`);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+/** How far the last line of `text` begins from the left edge of its own box. */
+const lastLineInset = (text: Locator) =>
+  text.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const line = [...range.getClientRects()].at(-1);
+    return line === undefined ? null : line.left - element.getBoundingClientRect().left;
+  });
+
 void test(
-  "a helper that fails says so, and stopping the turn stops the helper still at work with it",
+  "a quit takes the helper at work with it, and the row says so after the next start",
   LIMIT,
   async () => {
-    const cues = cuesIn("helper-cues-stop");
-    const { slow, quick } = WORDS.en;
     const say = messagesOf("en");
-    const [imported, read] = helperTurns("en", cues);
-    const asks = {
-      calls: [delegate(slow), { ...delegate(quick), when: cues.slowStarted }],
-      waits: true,
-    };
-    const app = await appWith("helpers-stop", "en", [
-      imported ?? {},
-      read ?? {},
-      asks,
-      { calls: [], waits: true, startAsked: cues.slowStarted },
-      { calls: [], failsWith: "The model is not available." },
+    const { slow } = WORDS.ar;
+    let app = await appWith("helpers-quit", "en", [
+      IMPORT_TURN,
+      { calls: firstTurnCalls(FORM) },
+      { calls: [delegate(slow)], waits: true },
+      { calls: [], waits: true },
     ]);
+    const { userData } = app;
     try {
+      await toFitTurn(app.page, say);
+      await stands(rowOf(app.page, slow), say, "feed.helper.working");
+      const address = app.page.url();
+      await app.close();
+
+      // The turn the quit cut off goes on by itself.
+      writeFileSync(
+        fakeHarnessFile(userData),
+        `${JSON.stringify({ turns: [{ calls: [], waits: true }] })}\n`,
+      );
+      app = { ...(await startApp(userData)), userData };
       const { page } = app;
-      await toFitTurn(page, say);
-      await stands(rowOf(page, quick), say, "feed.helper.failed");
-      await stands(rowOf(page, slow), say, "feed.helper.working");
-      await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
-      await shown(stopNote(page, say), { timeout: STEP_MS });
-      await stands(rowOf(page, slow), say, "feed.helper.stoppedWithRun");
-      await picture(page, rowOf(page, slow), "en-stopped-with-turn");
+      await page.goto(address);
+      await shown(page.getByRole("button", { name: say("composer.stop"), exact: true }), {
+        timeout: STEP_MS,
+      });
+      const row = rowOf(page, slow);
+      await openLastRun(page, [row]);
+      await shown(row.getByText(say("feed.helper.stoppedWithApp"), { exact: true }));
+      // A task in the other language keeps to the feed's start edge as the row opens.
+      await row.locator("button[aria-expanded=false]").click();
+      await shown(row.locator("button[aria-expanded=true]"));
+      const inset = await lastLineInset(row.getByText(slow, { exact: true }));
+      assert.ok(
+        inset !== null && Math.abs(inset) < 2,
+        `the last line begins ${String(inset)} px in`,
+      );
+      await picture(page, row, "en-stopped-with-app");
     } finally {
       await app.close();
     }

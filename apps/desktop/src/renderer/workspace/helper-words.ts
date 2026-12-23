@@ -3,6 +3,8 @@ import type { TFunction } from "i18next";
 import { duration, type Locale } from "../format.ts";
 import type { HelperRow } from "../preview/model.ts";
 
+const NO_BREAK = String.fromCharCode(160);
+
 export const taskOf = (t: TFunction, { task }: HelperRow): string =>
   task ?? t("feed.helper.noTask");
 
@@ -17,7 +19,8 @@ export function standingOf(t: TFunction, { state, seconds }: HelperRow, locale: 
   if (state === "appClosed") return t("feed.helper.stoppedWithApp");
   if (state === "unknown") return t("feed.helper.unknown");
   if (seconds === null) return t("feed.helper.workingNow");
-  const time = { duration: duration(seconds, locale) };
+  // The line can wrap, and must not part a number from its unit.
+  const time = { duration: duration(seconds, locale).replaceAll(/\s/gu, NO_BREAK) };
   if (state === "working") return t("feed.helper.working", time);
   if (state === "finished") return t("feed.helper.finished", time);
   if (state === "failed") return t("feed.helper.failed", time);

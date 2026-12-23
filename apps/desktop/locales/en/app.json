@@ -875,7 +875,7 @@
       "finished": "Finished in {{duration}}",
       "failed": "Failed after {{duration}}",
       "stoppedByYou": "You stopped it after {{duration}}",
-      "stoppedWithRun": "Stopped with the agent after {{duration}}",
+      "stoppedWithRun": "Stopped with agent after {{duration}}",
       "stoppedWithApp": "Stopped when ApplyCalm closed",
       "unknown": "How it ended was not kept",
       "outOfTime": "It ran out of time",

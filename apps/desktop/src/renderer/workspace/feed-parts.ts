@@ -1,6 +1,6 @@
 // How a part of the feed stands by its neighbours, as T3 Code's timeline derives it
-// (MessagesTimeline.logic.ts): when a run's fold is open, and which messages join.
-import type { FeedItem } from "../preview/model.ts";
+// (MessagesTimeline.logic.ts): when a run's fold is open and what it hides, and which messages join.
+import type { FeedItem, HelperRow } from "../preview/model.ts";
 
 /** What a run's fold goes by. */
 export interface Fold {
@@ -45,6 +45,32 @@ export const foldOpen = (fold: Fold, press: Press | undefined): boolean =>
   press !== undefined && press.live === fold.live
     ? press.open
     : fold.live || (fold.stopped && fold.latest);
+
+/** The helpers a folded run still shows. */
+const STAYS: ReadonlySet<HelperRow["state"]> = new Set(["working", "failed"] as const);
+
+/**
+ * The places of the runs that stand open after the person's `presses`, kept by the run's key, and of
+ * the helpers a folded run hides with its steps, as T3 Code hides those that are over.
+ */
+export function foldStates(
+  items: readonly FeedItem[],
+  folds: ReadonlyMap<number, Fold>,
+  presses: ReadonlyMap<string, Press>,
+): { readonly open: ReadonlySet<number>; readonly hidden: ReadonlySet<number> } {
+  const open = new Set<number>();
+  const hidden = new Set<number>();
+  const keys = keysOf(items);
+  let folded = false;
+  for (const [index, item] of items.entries()) {
+    const fold = folds.get(index);
+    if (fold !== undefined) {
+      folded = !foldOpen(fold, presses.get(keys[index] ?? ""));
+      if (!folded) open.add(index);
+    } else if (folded && item.kind === "helper" && !STAYS.has(item.state)) hidden.add(index);
+  }
+  return { open, hidden };
+}
 
 /**
  * Whether a message's bubble has another bubble of the person right before it, and right after

@@ -39,7 +39,7 @@ function useCut(open: boolean, text: string | undefined) {
   return { line: setLine, cut };
 }
 
-function StateIcon({ state }: Pick<HelperRow, "state">) {
+export function StateIcon({ state }: Pick<HelperRow, "state">) {
   if (state === "working")
     return (
       <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
@@ -74,6 +74,7 @@ function StopHelper({ helper }: { readonly helper: HelperRow }) {
       name={t("feed.helper.stop")}
       title={stopping ? t("composer.stopping") : t("feed.helper.stop")}
       disabled={stopping}
+      className={stopping ? "" : "[&_svg]:fill-current [&_svg]:text-danger"}
       onClick={() => void stopNow()}
     />
   );
@@ -110,7 +111,10 @@ function Head({ helper, open, task, result }: HeadProps) {
     <>
       <span className="flex min-w-0 flex-1 flex-col">
         {open ? (
-          <span dir="auto" className="font-medium wrap-anywhere whitespace-pre-wrap">
+          <span
+            dir="auto"
+            className="font-medium [text-align:-webkit-match-parent] wrap-anywhere whitespace-pre-wrap"
+          >
             {asked}
           </span>
         ) : (
@@ -181,7 +185,8 @@ export function HelperNote({ item }: { readonly item: Extract<FeedItem, { kind: 
       </span>
       <HelperText helper={item} />
       {item.state === "working" ? (
-        <span className="self-start">
+        // The button is taller than the task's line, and stands level with it.
+        <span className="-mt-1.5 self-start">
           <StopHelper helper={item} />
         </span>
       ) : null}
