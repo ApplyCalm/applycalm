@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Read Arabic thanks for going forward as no application.
 - 2026-12-23 Ask while a form of the page still waits for the person, though the page gives thanks for another.
 - 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script, know more Arabic buttons and receipts, leave a status the person chose meanwhile and take one form from one press.
 - 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Stop an end-to-end file that still runs after fifteen minutes, and print what it had said.
 - 2026-12-23 Read a sign-in link's end in one pass, and write a dev test's settings only when new, as CodeQL asked.
 - 2026-12-23 Add pictures of the first run for its review.
-- 2026-12-23 Fix what the screen critique of the set-up found: its buttons stay in view, its cards say what to do, and the CV step has plainer words.
