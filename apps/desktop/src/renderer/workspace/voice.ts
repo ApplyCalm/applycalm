@@ -9,6 +9,21 @@ const HOLD_MAX_MS = 15_000;
 /** The words leave the page once read, so a reader that walks the page does not meet them again. */
 const CLEAR_MS = 20_000;
 const SPACE = String.fromCharCode(160);
+/** The longest text the step after it waits out, so none is cut off by the next. */
+const LONGEST = HOLD_MAX_MS / HOLD_MS_A_CHARACTER;
+const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The start of a `text` too long to hear at once, up to a whole word where it has spaces. */
+export function shortened(text: string): string | undefined {
+  const whole = text.trim();
+  if (whole.length <= LONGEST) return undefined;
+  let kept = "";
+  for (const { segment } of letters.segment(whole)) {
+    if (kept.length + segment.length > LONGEST) break;
+    kept += segment;
+  }
+  return kept.replace(/\s\S*$/u, "").trimEnd();
+}
 
 export interface Voice {
   /** Says `text` as soon as the text before it was noticed. None is lost. */

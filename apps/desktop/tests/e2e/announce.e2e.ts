@@ -22,7 +22,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { handoff, read, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { firstTurnCalls, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -62,6 +62,34 @@ const hears = (page: Page, words: string) =>
     { text: words },
     { timeout: STEP_MS },
   );
+
+// Longer than a screen reader is given at once. The last words are past the cut.
+const LAST = "Only then hand the tab back to me.";
+const LONG = `The form asks for things only you fill in. ${"Read each of them before you go on. ".repeat(12)}${LAST}`;
+const LONG_WHY = `${WHY} ${"Tell us about your work. ".repeat(14)}Keep it to one page.`;
+const EMAIL = "rana@example.com";
+
+/** Turns that ask a long question, and after its answer hand a private field to the person. */
+const LONG_TURNS = [
+  {
+    calls: [
+      read,
+      type("Email *", EMAIL),
+      { name: "ac_ask_user", arguments: { question: LONG_WHY } },
+    ],
+  },
+  { calls: [read, type("First name *", "Rana"), handoff("sensitive_field", LONG)] },
+];
+
+async function pickEverything(page: Page, say: Say) {
+  await openSettings(page, "general");
+  const group = page.getByRole("radiogroup", { name: say("settings.announcements.label") });
+  await group.getByRole("radio", { name: say("settings.announcements.everything") }).click();
+  await shown(
+    group.locator("[aria-checked=true]").getByText(say("settings.announcements.everything")),
+  );
+  await page.goto("applycalm://app/index.html#workspace/new");
+}
 
 async function pickAnnouncements(page: Page, say: Say, language: string) {
   await openSettings(page, "general");
@@ -122,6 +150,43 @@ for (const language of ["en", "ar"] as const) {
         await page.goBack();
         await shown(page.locator("[data-part=feed]"));
         assert.deepEqual(await said(page), heard);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+}
+
+for (const language of ["en", "ar"] as const) {
+  void test(
+    `in ${language}, a screen reader hears the start of a long text, that the form needs the person, and nothing typed`,
+    LIMIT,
+    async () => {
+      const form = forms.pageUrl("greenhouse");
+      const say = messagesOf(language);
+      const turns = turnsIn(language, form, LONG_TURNS);
+      const app = await appWith(`announce-long-${language}`, language, turns);
+      try {
+        const { page } = app;
+        // Arabic keeps what a new data folder says, which is less than the agent's messages.
+        if (language === "en") await pickEverything(page, say);
+        await listen(page);
+        await toFill(page, say, form, "question");
+        const rest = say("announce.long", { text: "" });
+        await hears(page, say("announce.question", { question: WHY }));
+        await hears(page, rest);
+        const card = page.locator("article").filter({ hasText: WHY });
+        await card.getByRole("textbox", { name: say("question.answer") }).fill(ANSWER);
+        await card.getByRole("button", { name: say("question.send") }).press("Enter");
+        await hears(page, say("waiting.form"));
+        const all = (await said(page)).join("\n");
+        assert.ok(!all.includes("Keep it to one page"), all);
+        assert.ok(!all.includes(LAST), all);
+        assert.equal(all.includes("The form asks for things"), language === "en", all);
+        assert.equal(all.split(rest).length, language === "en" ? 3 : 2, all);
+        // The tab is the person's now, so the agent is not said to be done.
+        assert.ok(!all.includes(say("announce.done")), all);
+        for (const typed of [EMAIL, ANSWER]) assert.ok(!all.includes(typed), all);
       } finally {
         await app.close();
       }

@@ -1209,6 +1209,7 @@
     "working": "The agent is working",
     "done": "The agent is done",
     "question": "Question waiting: {{question}}",
+    "long": "{{text}}… The rest is in the activity",
     "stopped": "The agent stopped",
     "why": "The agent stopped. The activity says why"
   },

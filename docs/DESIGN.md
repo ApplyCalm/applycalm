@@ -369,7 +369,7 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 
 ### Screen readers
 
-A screen reader hears the news of the open application wherever the focus is: a run that starts, a card that waits for the person, with the words of a question, an attachment the agent works without, and a run that ends. Opening an application says nothing of what is already in it. Two texts that come together are both said. In Settings the person can also hear the agent's messages, or each step too, where the newest step replaces one that still waits. When a press takes the pressed button away with its card, the message box gets the focus.
+A screen reader hears the news of the open application wherever the focus is: a run that starts, a card that waits for the person, with the words of a question, an attachment the agent works without, and a run that ends. A run that ended by handing the tab over says “Form needs you” or “Site needs you”, as the list of applications does. Opening an application says nothing of what is already in it. Two texts that come together are both said. Of a question or a message longer than 300 characters it hears the start, and that the rest is in the activity. It never hears what was typed in a field. In Settings the person can also hear the agent's messages, or each step too, where the newest step replaces one that still waits. When a press takes the pressed button away with its card, the message box gets the focus.
 
 ### Models in the agent menu
 

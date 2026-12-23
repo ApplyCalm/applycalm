@@ -336,7 +336,7 @@ export function Feed({ application }: { readonly application: Application }) {
       </section>
       <SentSaid feed={application.feed} />
       <Rail feed={scroller} marks={marks} onGo={goTo} />
-      <Announcer feed={application.feed} scroller={scroller} />
+      <Announcer feed={application.feed} waiting={application.waiting} scroller={scroller} />
       {/* Find has the feed's place while its bar is open, so Scroll to end waits, as T3 Code's. */}
       {atEnd || finding ? null : <ToEnd scroller={scroller} onPress={toEnd} />}
       {finding ? <FindBar feed={scroller} asked={asked} onClose={closeFind} /> : null}
