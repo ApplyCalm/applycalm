@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Announce the last step of a run that a screen reader missed when it came together with the run's end.
 - 2026-12-23 Tick and lock the models that always stay in the agent menu in Settings, say why beside each, and keep both of two changes made at once.
 - 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
 - 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A no to a frame's card says Ready also when the person had taken the tab of a form handed over.
 - 2026-12-23 A yes to a frame's card that came before the agent handed over the rest fills the frame too, and a no after it leaves the tab with the person.
 - 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
-- 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
