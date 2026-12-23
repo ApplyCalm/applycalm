@@ -23,6 +23,7 @@ const state = (applicationId: string, searchId: string | null): ThreadState => (
   snoozedUntil: null,
   settledAt: null,
   searchId,
+  name: null,
 });
 const agent = { account: null, model: null, effort: null, serviceTier: null };
 const BACKEND = { id: "1", name: "Backend, remote", agent, ownAgent: false };

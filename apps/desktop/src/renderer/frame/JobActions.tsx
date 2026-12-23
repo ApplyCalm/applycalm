@@ -1,7 +1,9 @@
-import { AppWindow, Archive, FileText, MailOpen, Pin, PinOff, Trash2 } from "lucide-react";
+import type { Renaming } from "@applycalm/ui";
+import { AppWindow, Archive, FileText, MailOpen, PenLine, Pin, PinOff, Trash2 } from "lucide-react";
 import type { TFunction } from "i18next";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { APPLICATION_NAME_MAX } from "../../shared/threads.ts";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { ChoicesContext } from "../choices.ts";
 import { isolated } from "../format.ts";
@@ -37,6 +39,26 @@ function useAsked() {
   return { job, ask };
 }
 
+/** Renames an application in its row, as T3 Code's sidebar renames a thread. */
+function useRenaming(save: ReturnType<typeof useSaveJob>): Renaming {
+  const { t } = useTranslation();
+  const [id, onStart] = useState<string>();
+  const job = useTarget(id);
+  return {
+    id,
+    label: t("commands.nameField"),
+    maxLength: APPLICATION_NAME_MAX,
+    onStart,
+    onEnd: (typed) => {
+      onStart(undefined);
+      const name = typed?.trim();
+      if (job === undefined || name === undefined || name === job.role) return;
+      const { renameApplication } = window.applycalm;
+      void save(job.role, renameApplication({ application: job.id, name }));
+    },
+  };
+}
+
 export function useJobActions() {
   const { job, ask: askFirst } = useAsked();
   const { jobFailure } = useFrameData();
@@ -63,10 +85,10 @@ export function useJobActions() {
         {t("commands.jobFailed", { role: isolated(jobFailure.role) })}
       </SaveNotice>
     ) : null;
-  return { ask, dialog, save, notice };
+  return { ask, dialog, save, notice, renaming: useRenaming(save) };
 }
 
-export type JobActions = Pick<ReturnType<typeof useJobActions>, "ask" | "save">;
+export type JobActions = Pick<ReturnType<typeof useJobActions>, "ask" | "save" | "renaming">;
 
 function useTarget(id: string | undefined) {
   const { t } = useTranslation();
@@ -87,10 +109,17 @@ const unreadItem = (t: TFunction, id: string): Command => ({
   run: () => markUnread(id),
 });
 
+const renameItem = (t: TFunction, run: () => void): Command => ({
+  label: t("commands.rename"),
+  icon: PenLine,
+  keepRow: "field",
+  run,
+});
+
 export function useJobGroup(
   row: { id: string; anchor: HTMLElement } | undefined,
   find: Command,
-  { ask, save }: JobActions,
+  { ask, save, renaming }: JobActions,
 ) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -128,6 +157,7 @@ export function useJobGroup(
     },
     ...restItems({ t, locale, now, job, state, save: saved }),
     ...followUpItems({ t, locale, job, save: saved }),
+    renameItem(t, () => renaming.onStart(application)),
     ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
   );

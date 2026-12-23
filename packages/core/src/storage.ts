@@ -30,6 +30,7 @@ import answerFiles from "./migrations/0025_answer_files.ts";
 import messageReads from "./migrations/0026_message_reads.ts";
 import messageClears from "./migrations/0027_message_clears.ts";
 import followUps from "./migrations/0028_follow_ups.ts";
+import applicationNames from "./migrations/0029_application_names.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -65,6 +66,7 @@ const MIGRATIONS = {
   "0026_message_reads": messageReads,
   "0027_message_clears": messageClears,
   "0028_follow_ups": followUps,
+  "0029_application_names": applicationNames,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

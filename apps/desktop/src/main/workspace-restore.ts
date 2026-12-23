@@ -237,7 +237,9 @@ export function refuseNewer(folder: string): void {
     if (!hasMigrations(database)) return;
     const last = "SELECT MAX(migration_id) AS last FROM effect_sql_migrations";
     const ran = readLast(database.prepare(last).get()).last;
-    if (ran !== null && ran > MIGRATION_NAMES.length) throw new BackupRefused("otherVersion");
+    // A number may be left out of the list, so its length says nothing about the newest one.
+    const known = ran === null || MIGRATION_NAMES.some((name) => Number.parseInt(name, 10) >= ran);
+    if (!known) throw new BackupRefused("otherVersion");
   } finally {
     database.close();
   }

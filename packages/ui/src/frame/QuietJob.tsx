@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CutText } from "../CutText.tsx";
+import { RowName } from "./RowName.tsx";
 
 /** One application in a quiet list of the sidebar: what the search found, or what settled. */
 export interface QuietRow {
@@ -26,11 +27,7 @@ export function QuietJob({ row }: { readonly row: QuietRow }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col text-small">
       <span className="flex items-baseline gap-2">
-        <CutText
-          data-role=""
-          text={row.role}
-          className={`min-w-0 flex-1 ${row.settled ? ROLE.settled : ROLE.open}`}
-        />
+        <RowName id={row.id} name={row.role} className={row.settled ? ROLE.settled : ROLE.open} />
         <span className="min-w-5 shrink-0 text-end text-meta text-ink-muted tabular-nums group-hover:invisible group-focus-within:invisible">
           {row.when}
         </span>

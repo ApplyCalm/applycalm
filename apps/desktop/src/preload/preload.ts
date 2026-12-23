@@ -209,6 +209,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge = {
     parsePictureAddress(await ipcRenderer.invoke(CHANNELS.formPicture, ask)),
   moveApplication: (move) => answeredTrue(CHANNELS.moveApplication, move),
   undoArchive: (application) => answeredTrue(CHANNELS.undoArchive, application),
+  renameApplication: (input) => done(CHANNELS.renameApplication, input),
   getRecord: async (application) =>
     parseRecord(await ipcRenderer.invoke(CHANNELS.getRecord, application)),
   checkPosting: (application) => done(CHANNELS.checkPosting, application),

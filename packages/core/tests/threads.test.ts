@@ -5,11 +5,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { addApplication, recordJob } from "../src/applications.ts";
 import { keepMessage } from "../src/messages.ts";
 import { storageLayer } from "../src/storage.ts";
-import { listThreadStates, searchApplications, setPinned, setSnoozed } from "../src/threads.ts";
-import { inFolder, run } from "./folder.ts";
+import {
+  listThreadStates,
+  renameApplication,
+  searchApplications,
+  setPinned,
+  setSnoozed,
+} from "../src/threads.ts";
+import { inFolder, plain, run } from "./folder.ts";
 
 const seedSearchApps = (folder: string, secretFile: string) =>
   Effect.gen(function* () {
@@ -114,4 +121,37 @@ void test("searchApplications folds Arabic forms, ignores answers.json keys, and
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }
+  }));
+
+void test("a renamed application goes by its own name, and the job keeps its employer and role", () =>
+  inFolder(async (folder) => {
+    const layer = storageLayer(folder);
+    const job = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return plain(yield* sql`SELECT company, role_title, updated_at FROM applications`);
+    });
+    const names = Effect.map(listThreadStates, (states) => states.map(({ name }) => name));
+    const steps = Effect.gen(function* () {
+      const id = yield* addApplication({
+        company: "Orchard Lane",
+        roleTitle: "Garden Planner",
+        location: null,
+        sourceUrl: "https://orchard-lane.example/jobs/3",
+        status: "in_progress",
+      });
+      const saved = yield* job;
+      yield* renameApplication(id, "The one near home");
+      assert.deepEqual(yield* names, ["The one near home"]);
+      assert.deepEqual(yield* job, saved);
+      assert.deepEqual(yield* searchApplications(folder, "near home"), [id]);
+      assert.deepEqual(yield* searchApplications(folder, "garden planner"), [id]);
+      // An empty name and the job's own both give the row back to the job.
+      yield* renameApplication(id, "");
+      assert.deepEqual(yield* names, [null]);
+      yield* renameApplication(id, "Call them");
+      yield* renameApplication(id, "Garden Planner");
+      assert.deepEqual(yield* names, [null]);
+    });
+    await run(layer, steps);
+    await assert.rejects(() => run(layer, renameApplication(9999, "Nobody")));
   }));

@@ -9,6 +9,8 @@ export const ThreadStateSchema = Schema.Struct({
   settledAt: Schema.NullOr(Schema.String),
   /** The job search it is in, or null for none (searches.ts). */
   searchId: Schema.NullOr(Schema.String),
+  /** The person's own name for it in the sidebar, or null while it goes by the job's role. */
+  name: Schema.NullOr(Schema.String),
 });
 export type ThreadState = typeof ThreadStateSchema.Type;
 export const parseThreadStates = Schema.decodeUnknownSync(Schema.Array(ThreadStateSchema));
@@ -40,6 +42,14 @@ export const SnoozeInputSchema = Schema.Struct({
 });
 export type SnoozeInput = typeof SnoozeInputSchema.Type;
 
+export const APPLICATION_NAME_MAX = 200;
+/** The name for an application in the sidebar. An empty one brings the job's own role back. */
+export const RenameInputSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  name: Schema.Trim.check(Schema.isMaxLength(APPLICATION_NAME_MAX)),
+});
+export type RenameInput = typeof RenameInputSchema.Type;
+
 /** The channels of an application's place in the sidebar, which the app's own list takes in. */
 export const THREAD_CHANNELS = {
   listThreadStates: "applications:thread-states",
@@ -47,6 +57,7 @@ export const THREAD_CHANNELS = {
   setSnoozed: "applications:snooze",
   setSettled: "applications:settle",
   undoArchive: "applications:undo-archive",
+  renameApplication: "applications:rename",
 } as const;
 
 export interface ThreadsBridge {
@@ -63,4 +74,6 @@ export interface ThreadsBridge {
    * archiving stopped stays stopped. Gives false once the person moved the application since.
    */
   readonly undoArchive: (application: string) => Promise<boolean>;
+  /** Names an application in the sidebar. Its employer and role stay as the job has them. */
+  readonly renameApplication: (input: RenameInput) => Promise<void>;
 }

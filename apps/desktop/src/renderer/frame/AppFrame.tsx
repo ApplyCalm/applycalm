@@ -1,4 +1,11 @@
-import { type Dock, Frame, type NavigationItem, PersonMenu, Sidebar } from "@applycalm/ui";
+import {
+  type Dock,
+  Frame,
+  type NavigationItem,
+  PersonMenu,
+  RenamingContext,
+  Sidebar,
+} from "@applycalm/ui";
 import { Schema } from "effect";
 import type { TFunction } from "i18next";
 import {
@@ -284,7 +291,7 @@ interface AppFrameProps {
 /** The shared frame, given the app's words, destinations and applications in progress. */
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
-  const { base } = useFrameData();
+  const { base, threads } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
@@ -320,20 +327,22 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   // Around the whole frame, since the sidebar's handles stand the tab down as the agent pane's do.
   return (
     <PaneDragContext value={{ dragging, setDragging }}>
-      <Frame
-        screen={screen}
-        sidebar={sidebar}
-        names={names}
-        dock={dock}
-        isToggle={isToggle}
-        notice={covered ? undefined : <FrameNotices saves={notices} />}
-      >
-        <CoveredContext value={covered || commands.menu !== undefined || !!dialog}>
-          {children}
-        </CoveredContext>
-        {dialog}
-        {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}
-      </Frame>
+      <RenamingContext value={threads === undefined ? undefined : jobs.renaming}>
+        <Frame
+          screen={screen}
+          sidebar={sidebar}
+          names={names}
+          dock={dock}
+          isToggle={isToggle}
+          notice={covered ? undefined : <FrameNotices saves={notices} />}
+        >
+          <CoveredContext value={covered || commands.menu !== undefined || !!dialog}>
+            {children}
+          </CoveredContext>
+          {dialog}
+          {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}
+        </Frame>
+      </RenamingContext>
     </PaneDragContext>
   );
 }

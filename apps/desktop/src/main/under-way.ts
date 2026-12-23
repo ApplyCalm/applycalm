@@ -50,6 +50,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,
   FOLLOW_UP_CHANNELS.set,
+  CHANNELS.renameApplication,
   CHANNELS.deleteApplication,
   CHANNELS.addSearch,
   CHANNELS.renameSearch,
