@@ -23,7 +23,7 @@ import type { Settings } from "../../src/shared/settings.ts";
 import { startedSites } from "../forms/server.ts";
 import { keepPictures } from "./kept-pictures.ts";
 import { drawnWhole, openScreen, reviewPagesAt, shown, shownAt, shownWhen } from "./shown.ts";
-import { type StartOptions, switchesOf } from "./start-options.ts";
+import { type StartOptions, switchesOf, type SystemsCue } from "./start-options.ts";
 import { writeNew } from "./write-new.ts";
 
 // Every wait of a test goes through `shown`, so the tests take it with the rest from here.
@@ -351,7 +351,7 @@ export const fakeRepliesFile = (userData: string): string => join(userData, "fak
 export const providerRootOf = (userData: string): string => join(userData, "providers");
 
 /** Where the test build fails on cue (test-run.ts). */
-export interface Cues {
+export interface Cues extends SystemsCue {
   /** Use a scripted CLI from the test's provider root for a complete turn. */
   readonly APPLYCALM_FAKE_HARNESS?: "";
   readonly HOME?: string;
