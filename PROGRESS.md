@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `open-link`, `original-cv`, `phone-link`, `waiting-line`, `helper-models`, `field-picker` and `own-setup-approvals`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `phone-link`, `waiting-line`, `helper-models`, `field-picker` and `own-setup-approvals`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
 - 2026-12-23 An agent that starts to forget things in a long thread moves to a fresh one at once (the owner).
 - 2026-12-23 Mend what the council found in the job scout: a list of another employer's jobs is unreadable, a job taken down starts nothing, a hyphenated Arabic title matches, and a list never read says which jobs will be new.
 - 2026-12-23 Fixed: a search lost the words a person sent in the very moment they cleared the older ones.
@@ -53,12 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
 - 2026-12-23 Follow-up reminders have their screens: a mark on due rows, a line on the record, menu commands and a setting.
 - 2026-12-23 Mark the words a search is told after a clear as read, so the person can clear them too.
-- 2026-12-23 Find a command in the "/" menu by the start of its name alone, say there what the agent stops reading, and show in full ink that a cleared search needs its words.
-- 2026-12-23 Tell a job search after a clear only the first message sent since, never a note that waited or a later one.
-- 2026-12-23 A helper in the feed stands on the side of a clear it started on.
-- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
-- 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
-- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
-- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
-- 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
-- 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
