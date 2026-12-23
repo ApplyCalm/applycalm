@@ -94,11 +94,14 @@ const firstWait = (application: number, { helpers }: { readonly helpers: boolean
 /** What holds the agent of `application` up beside its requests. It works on while a helper asks. */
 export const waitsFor = (application: number) => firstWait(application, { helpers: false });
 
-/** The first request of the run at work that waits on the person's yes or no. */
+/** The first thing the run at work asks before it goes on: a yes or a no, or its own question. */
 function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
   const run = runs.find((each) => each.state === "working" && waitingApprovals(each).length > 0);
   if (run === undefined) return undefined;
-  return { kind: "approval", key: `approval:${run.id}:${String(waitingApprovals(run)[0])}` };
+  const first = waitingApprovals(run)[0];
+  const asked = run.events.find((event) => event.kind === "approval" && event.number === first);
+  const isQuestion = asked?.kind === "approval" && asked.asks === "questions";
+  return { kind: isQuestion ? "question" : "approval", key: `approval:${run.id}:${String(first)}` };
 }
 
 /**
