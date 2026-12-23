@@ -1,7 +1,8 @@
 // What a crash of a tab's page does to the run whose agent works on it (ARCHITECTURE §9).
 import { crashStops } from "@applycalm/browser-engine/page-owners";
-import { endedByTools, type Runs } from "./job-tools.ts";
+import type { Runs } from "./job-tools.ts";
 import { agentHas } from "./tab-driver.ts";
+import { endedByTools } from "./tools-end.ts";
 
 /**
  * The page of tab `tabId` crashed, so the turn whose agent works on it ends. The agent works on the

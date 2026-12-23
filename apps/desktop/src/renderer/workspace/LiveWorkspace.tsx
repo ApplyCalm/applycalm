@@ -331,6 +331,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const handBack = activity === undefined && application?.handBack === true;
+  const refills = application !== undefined && fillsAgain(application);
   const actions = useRunActionsFor(id, view, handBack, { attach, open: preview.open });
   const review = useMemo(() => reviewOf(view), [view]);
   const keep = useCvKeepOf(id, review, reload);
@@ -371,10 +372,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane
-                handBack={handBack ? id : undefined}
-                refills={application !== undefined && fillsAgain(application)}
-              />
+              <LiveBrowserPane handBack={handBack ? id : undefined} refills={refills} />
             </AppFrame>
           </CoveredContext>
           <AttachmentPreview preview={preview.shown} onClose={preview.close} />
