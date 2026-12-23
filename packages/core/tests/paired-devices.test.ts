@@ -10,6 +10,7 @@ import {
   PhoneNotFound,
   removePhone,
   sawPhone,
+  stillPaired,
 } from "../src/paired-devices.ts";
 import { atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder } from "./folder.ts";
@@ -48,6 +49,11 @@ void test("a removed phone leaves the list, and its key never comes back", () =>
     await atTime(folder, NOW + MINUTE, removePhone(rana));
     const removed = { id: rana, removed: true };
     assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), removed);
+    assert.deepEqual(await inStore(folder, Effect.all([rana, old, 99].map(stillPaired))), [
+      false,
+      true,
+      false,
+    ]);
     assert.deepEqual(
       (await inStore(folder, listPhones)).map((phone) => phone.id),
       [old],

@@ -14,15 +14,24 @@ const Asked = Schema.Struct({
   chosen: Schema.optionalKey(AgentChoice),
   /** The model the person agreed to send a search's words to. */
   searchModel: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** The paired phone that asked. An entry without one is the person's at the computer. */
+  phone: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.Int,
+      /** It pressed Try again, whose turn takes no tab from the person. */
+      again: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
 });
+type Asked = typeof Asked.Type;
 
-export interface Waiting extends Schema.Schema.Type<typeof Asked> {
+export interface Waiting extends Asked {
   readonly application: number;
   /** Whether the person gave the tab back, which the turn is told. */
   readonly handedBack: boolean;
 }
 
-export interface Joins extends Schema.Schema.Type<typeof Asked> {
+export interface Joins extends Asked {
   /** Before every other entry, as an answer of the person's is. The end without it. */
   readonly front?: boolean;
   readonly handedBack?: boolean;
@@ -77,30 +86,49 @@ export const waitingLine = Effect.gen(function* () {
   }));
 });
 
+/** What an entry keeps once `given` is asked of it too. The last to ask is who it belongs to. */
+function askedAgain(before: Waiting | undefined, { phone, ...given }: Asked): Asked {
+  // What a phone agreed to send goes with it, once the person asks at the computer.
+  const agreed = before?.phone === undefined || phone !== undefined;
+  const said: Asked =
+    Object.keys(given).length > 0
+      ? given
+      : {
+          ...(before?.chosen === undefined ? {} : { chosen: before.chosen }),
+          ...(agreed && before?.searchModel !== undefined
+            ? { searchModel: before.searchModel }
+            : {}),
+        };
+  return { ...said, ...(phone === undefined ? {} : { phone }) };
+}
+
 /**
  * Puts `application` in the line, awake and in progress as a run that starts makes it. One already
- * in it keeps its place, and a Hand back it had.
+ * in it keeps its place, and a Hand back it had. An app that quits meanwhile keeps all of it or none.
  */
 export const joinLine = (application: number, { front, handedBack, ...asked }: Joins) =>
   Effect.gen(function* () {
-    yield* dropDone;
-    yield* wake(application);
-    yield* changeStatus(application, "in_progress", ["needs_you"]);
     const sql = yield* SqlClient.SqlClient;
     const place = front === true ? sql`MIN(position) - 1` : sql`MAX(position) + 1`;
-    yield* sql`
-      INSERT INTO waiting_line (application_id, position, after_run, handed_back, asked_json)
-      VALUES (
-        ${application},
-        (SELECT COALESCE(${place}, 0) FROM waiting_line),
-        (SELECT COALESCE(MAX(id), 0) FROM agent_runs WHERE application_id = ${application}),
-        ${handedBack === true ? 1 : 0},
-        ${askedJson(asked)}
-      )
-      ON CONFLICT(application_id) DO UPDATE SET
-        handed_back = MAX(handed_back, excluded.handed_back),
-        asked_json = CASE excluded.asked_json WHEN '{}' THEN asked_json ELSE excluded.asked_json END
-    `;
+    const joining = Effect.gen(function* () {
+      const before = (yield* waitingLine).find((one) => one.application === application);
+      yield* wake(application);
+      yield* changeStatus(application, "in_progress", ["needs_you"]);
+      yield* sql`
+        INSERT INTO waiting_line (application_id, position, after_run, handed_back, asked_json)
+        VALUES (
+          ${application},
+          (SELECT COALESCE(${place}, 0) FROM waiting_line),
+          (SELECT COALESCE(MAX(id), 0) FROM agent_runs WHERE application_id = ${application}),
+          ${handedBack === true ? 1 : 0},
+          ${askedJson(askedAgain(before, asked))}
+        )
+        ON CONFLICT(application_id) DO UPDATE SET
+          handed_back = MAX(handed_back, excluded.handed_back),
+          asked_json = excluded.asked_json
+      `;
+    });
+    yield* sql.withTransaction(joining);
   });
 
 /** Moves `application` to right before the entry `before`, or to the end when it is null. */

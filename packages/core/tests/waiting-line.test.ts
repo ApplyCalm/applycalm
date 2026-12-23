@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { addApplication, type ApplicationStatus, statusOf } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
@@ -125,6 +126,47 @@ void test("the line and what the person agreed to stay across a restart", () =>
       { application: ids[0], handedBack: false, chosen, searchModel: null },
       { application: ids[1], handedBack: true },
     ]);
+  }));
+
+void test("an entry is the last one's to ask, and a phone's leaves with what it agreed to", () =>
+  inFolder(async (folder) => {
+    const chosen = { account: null, model: "made-up-model", effort: "low", serviceTier: null };
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const [first] = yield* three;
+        const kept = Effect.map(waitingLine, ([one]) => one);
+        const entry = { application: first, handedBack: false };
+        yield* joinLine(first, { chosen });
+        yield* joinLine(first, { phone: { id: 7, again: true } });
+        assert.deepEqual(yield* kept, { ...entry, chosen, phone: { id: 7, again: true } });
+        yield* joinLine(first, { phone: { id: 8 }, searchModel: "made-up-model" });
+        // The person asks at the computer now, where the phone's yes to a model does not count.
+        yield* joinLine(first, {});
+        assert.deepEqual(yield* kept, entry);
+      }),
+    );
+  }));
+
+void test("an application that cannot join the line stays as it was", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const answered = yield* job("Kestrel", "needs_you");
+        yield* setSettled(answered, true);
+        const before = yield* listThreadStates;
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`
+          CREATE TRIGGER no_room BEFORE INSERT ON waiting_line
+          BEGIN SELECT RAISE(ABORT, 'no room'); END
+        `;
+        yield* Effect.flip(joinLine(answered, { front: true, phone: { id: 7 } }));
+        assert.equal(yield* statusOf(answered), "needs_you");
+        assert.deepEqual(yield* listThreadStates, before);
+        assert.deepEqual(yield* order, []);
+      }),
+    );
   }));
 
 void test("one that rests or leaves work, and comes back at once, is out of the line", () =>

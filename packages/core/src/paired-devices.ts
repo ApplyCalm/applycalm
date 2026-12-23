@@ -32,6 +32,10 @@ export const listPhones = Effect.gen(function* () {
   return yield* list();
 });
 
+/** Whether the person paired the phone `id` and did not remove it since. */
+export const stillPaired = (id: number) =>
+  Effect.map(listPhones, (phones) => phones.some((phone) => phone.id === id));
+
 const KnownPhone = Schema.Struct({ id: Schema.Int, removed: Schema.BooleanFromBit });
 
 /** The phone that holds `publicKey`, allowed or removed since, or undefined for a new one. */
@@ -78,7 +82,7 @@ export const sawPhone = (id: number) =>
 /** Removes a phone. Its key stays, marked as removed, and is refused from then on. */
 export const removePhone = (id: number) =>
   Effect.gen(function* () {
-    if (!(yield* listPhones).some((phone) => phone.id === id)) yield* new PhoneNotFound({ id });
+    if (!(yield* stillPaired(id))) yield* new PhoneNotFound({ id });
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE paired_devices SET revoked_at = ${yield* now} WHERE id = ${id}`;
   });
