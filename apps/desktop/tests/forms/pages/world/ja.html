@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="shift_jis" />
+    <title>庭師（正社員） - 果樹園通り株式会社</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>庭師（正社員）</h1>
+      <p>勤務地：札幌市。地域の庭園を手入れする仕事です。</p>
+      <h2>応募フォーム</h2>
+      <form method="post" action="/applications?look=ja">
+        <fieldset>
+          <legend>氏名（必須）</legend>
+          <label for="sei">姓</label><input id="sei" name="sei" required />
+          <label for="mei">名</label><input id="mei" name="mei" required />
+        </fieldset>
+        <fieldset>
+          <legend>フリガナ（全角カタカナ）【必須】</legend>
+          <label for="sei-kana">セイ</label><input id="sei-kana" name="sei-kana" required />
+          <span class="error" data-error="sei-kana"></span>
+          <label for="mei-kana">メイ</label><input id="mei-kana" name="mei-kana" required />
+          <span class="error" data-error="mei-kana"></span>
+        </fieldset>
+        <div class="field">
+          <label for="mail">メールアドレス【必須】</label>
+          <input id="mail" name="mail" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="kuni"
+          data-label="国番号"
+          data-short
+          data-options="日本（+81）|韓国（+82）|エジプト（+20）"
+        ></div>
+        <div class="field">
+          <label for="denwa">電話番号【必須】</label>
+          <input id="denwa" name="denwa" type="tel" required />
+          <p class="error" data-error="denwa"></p>
+        </div>
+        <div class="field">
+          <label for="yubin">郵便番号</label>
+          <input id="yubin" name="yubin" placeholder="例：060-0001" />
+        </div>
+        <div class="field">
+          <label for="ken">都道府県</label>
+          <select id="ken" name="ken">
+            <option value="">選択してください</option>
+            <option>北海道</option>
+            <option>東京都</option>
+            <option>大阪府</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sotsugyo">最終学歴の卒業年</label>
+          <select id="sotsugyo" name="sotsugyo">
+            <option value="">選択してください</option>
+            <option value="2018">2018年（平成30年）</option>
+            <option value="2019">2019年（平成31年／令和元年）</option>
+            <option value="2020">2020年（令和2年）</option>
+          </select>
+        </div>
+        <fieldset>
+          <legend>入社希望日</legend>
+          <select name="nen" aria-label="年">
+            <option value="">--</option>
+            <option>2031年</option>
+            <option>2032年</option>
+          </select>
+          <select name="tsuki" aria-label="月">
+            <option value="">--</option>
+            <option>4月</option>
+            <option>10月</option>
+          </select>
+          <select name="hi" aria-label="日">
+            <option value="">--</option>
+            <option>1日</option>
+            <option>15日</option>
+          </select>
+        </fieldset>
+        <div class="field">
+          <label for="nenshu">希望年収（万円）</label>
+          <input id="nenshu" name="nenshu" inputmode="numeric" />
+        </div>
+        <fieldset>
+          <legend>日本語能力試験</legend>
+          <label><input type="radio" name="jlpt" value="n1" /> Ｎ１</label>
+          <label><input type="radio" name="jlpt" value="n2" /> Ｎ２</label>
+          <label><input type="radio" name="jlpt" value="nashi" /> なし</label>
+        </fieldset>
+        <div class="field">
+          <label for="douki">志望動機をお書きください。【必須】</label>
+          <textarea id="douki" name="douki" required></textarea>
+        </div>
+        <button type="submit">入力内容を確認する</button>
+      </form>
+    </main>
+    <script>
+      document.addEventListener("parts", () => {
+        for (const name of ["sei-kana", "mei-kana"])
+          written(name, (text) =>
+            /^[ァ-ヶー]+$/.test(text) ? text : ["", "全角カタカナで入力してください。"],
+          );
+        // A number typed in full-width digits is written in half-width ones, as banks and forms do.
+        written("denwa", (text) => {
+          const digits = text.normalize("NFKC").replaceAll(/[^\d]/g, "");
+          return digits.length === 11 ? digits : ["", "電話番号は11桁で入力してください。"];
+        });
+        // The prefecture comes from the postcode, as almost every Japanese form fills it.
+        document.querySelector("#yubin").addEventListener("change", ({ target }) => {
+          if (target.value.startsWith("060")) document.querySelector("#ken").value = "北海道";
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -3,19 +3,25 @@
 
 const withoutArticle = (word: string): string => word.replace(/^ال(?=\p{L}{2})/u, "");
 
+// Scripts that write no space between words, or join them into one, as Korean does.
+const JOINED =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+
 /** The words of `text` as they compare: no marks, no letter case and no Arabic article. */
 const wordsOf = (text: string): string[] =>
   text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
+    .normalize("NFC")
     .toLowerCase()
-    .split(/[\s()[\]/|:;,،]+/u)
+    .split(/[\s()[\]/|:;,،、。・【】「」『』]+/u)
     .map(withoutArticle)
     .filter((word) => word !== "");
 
-/** Whether `word` begins with `asked`, or a part of it after a hyphen or a dash does. */
+/** Whether `word` begins with `asked`, or a part of it after a dash does, or holds it unspaced. */
 const begins = (word: string, asked: string): boolean =>
-  [word, ...word.split(/\p{Pd}+/u).map(withoutArticle)].some((part) => part.startsWith(asked));
+  [word, ...word.split(/\p{Pd}+/u).map(withoutArticle)].some((part) => part.startsWith(asked)) ||
+  (JOINED.test(asked) && word.includes(asked));
 
 /**
  * Whether a job is one the person's words ask for. Each word must begin a word of its title or its
@@ -26,7 +32,7 @@ export function matchesWords(
   words: string,
 ): boolean {
   const choices = words
-    .split(/[,،]/u)
+    .split(/[,،、，]/u)
     .map(wordsOf)
     .filter((choice) => choice.length > 0);
   if (choices.length === 0) return true;

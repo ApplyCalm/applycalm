@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>باغبان - کوچه باغ</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>باغبان</h1>
+      <p>شیراز، تمام وقت. ما از باغ های محلی نگهداری می کنیم.</p>
+      <h2>ارسال رزومه</h2>
+      <form method="post" action="/applications?sent=fa">
+        <div class="field">
+          <label for="name">نام *</label>
+          <input id="name" name="name" required />
+        </div>
+        <div class="field">
+          <label for="family">نام خانوادگی *</label>
+          <input id="family" name="family" required />
+        </div>
+        <div class="field">
+          <label for="mobile">شماره موبایل *</label>
+          <input id="mobile" name="mobile" type="tel" placeholder="۰۹۱۲۰۰۰۰۰۰۰" required />
+          <p class="error" data-error="mobile"></p>
+        </div>
+        <div class="field">
+          <label for="ostan">استان محل سکونت</label>
+          <select id="ostan" name="ostan">
+            <option value="">انتخاب کنید</option>
+            <option>آذربایجان شرقی</option>
+            <option>تهران</option>
+            <option>فارس</option>
+          </select>
+        </div>
+        <fieldset>
+          <legend>تاریخ شروع به کار</legend>
+          <select name="ruz" aria-label="روز">
+            <option value="">روز</option>
+            <option value="1">۱</option>
+            <option value="15">۱۵</option>
+          </select>
+          <select name="mah" aria-label="ماه">
+            <option value="">ماه</option>
+            <option value="1">فروردین</option>
+            <option value="2">اردیبهشت</option>
+            <option value="7">مهر</option>
+          </select>
+          <select name="sal" aria-label="سال">
+            <option value="">سال</option>
+            <option value="1410">۱۴۱۰</option>
+            <option value="1411">۱۴۱۱</option>
+          </select>
+        </fieldset>
+        <div class="field">
+          <label for="hoghugh">حقوق درخواستی (تومان)</label>
+          <input id="hoghugh" name="hoghugh" />
+          <p class="error" data-error="hoghugh"></p>
+        </div>
+        <div
+          class="field"
+          data-list="tahsil"
+          data-label="مدرک تحصیلی"
+          data-empty="انتخاب کنید"
+          data-options="دیپلم|کارشناسی|کارشناسی ارشد"
+        ></div>
+        <div class="field">
+          <label for="chera">چرا می‌خواهید با ما کار کنید؟</label>
+          <textarea id="chera" name="chera"></textarea>
+        </div>
+        <button type="submit">ارسال درخواست</button>
+      </form>
+    </main>
+    <script>
+      document.addEventListener("parts", () => {
+        const plain = (text) =>
+          text.replaceAll(/[۰-۹]/g, (one) => "۰۱۲۳۴۵۶۷۸۹".indexOf(one)).replaceAll(/\D/g, "");
+        const persian = (text) => text.replaceAll(/\d/g, (one) => "۰۱۲۳۴۵۶۷۸۹"[one]);
+        written("mobile", (text) => {
+          const digits = plain(text);
+          return /^09\d{9}$/.test(digits) ? persian(digits) : ["", "شماره درست نیست"];
+        });
+        written("hoghugh", (text) => Number(plain(text)).toLocaleString("fa-IR"));
+      });
+    </script>
+  </body>
+</html>

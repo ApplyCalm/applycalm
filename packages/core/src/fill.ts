@@ -54,10 +54,19 @@ const applicationOf = (id: number) =>
 
 // A label's mark of a required or an optional field, its stops, and the marks that set the
 // direction of its text, as an Arabic label may hold, are no part of its question.
-const MARKS = /\((?:required|optional|مطلوب|اختياري)\)|[*:?؟.!]|\p{Cf}/giu;
+const REQUIRED = [
+  "required|optional|mandatory|مطلوب|إلزامي|اختياري|pflichtfeld|erforderlich|obligatoire|requis|facultatif|optionnel",
+  "obligatorio|requerido|opcional|obrigatório|obbligatorio|facoltativo|verplicht|optioneel|obligatorisk|obligatoriskt",
+  "valfritt|frivilligt|påkrevd|påkrævet|valgfritt|valgfri|pakollinen|valinnainen|wymagane|opcjonalne|povinné|nepovinné",
+  "volitelné|voliteľné|kötelező|opcionális|obligatoriu|opțional|obavezno|neobavezno|обавезно|задължително|по избор",
+  "обязательно|необязательно|обов'язково|необов'язково|υποχρεωτικό|προαιρετικό|zorunlu|isteğe bağlı|חובה|רשות",
+  "الزامی|ضروری|اختیاری|لازمی|अनिवार्य|आवश्यक|वैकल्पिक|আবশ্যক|ঐচ্ছিক|wajib|opsional|bắt buộc|không bắt buộc",
+  "จำเป็น|ไม่บังคับ|必須|任意|必填|必选|必選|选填|選填|可选|필수|선택",
+].join("|");
+const MARKS = new RegExp(`[(\\[【]\\s*(?:${REQUIRED})\\s*[)\\]】]|[*:?؟.。!]|\\p{Cf}`, "giu");
 
 /** A question or a field's label as the two are compared, without marks, case or extra spaces. */
-const askedOf = (label: string) => plainOf(label.replace(MARKS, " "));
+const askedOf = (label: string) => plainOf(label.normalize("NFKC").replace(MARKS, " "));
 
 /** A field the agent filled: its name, the named groups around it, and its value. */
 interface Filled {

@@ -163,3 +163,38 @@ void test("the words typed stay in the field only when the answer shows beside t
   assert.equal(stays(typed, { ...typed, texts: ["Long rake"] }, "Long rake"), true);
   assert.equal(stays(typed, { ...chip, value: "", several: true }), false);
 });
+
+void test("a list that writes its options in wide marks or with no spaces shows them short too", () => {
+  const offered = [
+    "日本（+81）",
+    "韓国(+82)",
+    "東京都／関東",
+    "東京都・大阪府",
+    "中国 +86",
+    "Kenya(+254)",
+  ];
+  const picks: readonly (readonly [string, string])[] = [
+    ["日本（+81）", "+81"],
+    ["日本（+81）", "日本"],
+    ["日本（+81）", "日本(+81)"],
+    ["韓国(+82)", "+82"],
+    ["東京都／関東", "東京都"],
+    ["Kenya(+254)", "+254"],
+    ["中国 +86", "＋８６"],
+  ];
+  for (const [words, text] of picks)
+    assert.equal(
+      showsPick(words, { was: EMPTY, now: { ...SHUT, texts: [text] } }, offered),
+      true,
+      text,
+    );
+  // One list of several picks, in one line.
+  const both = { ...EMPTY, texts: ["日本（+81）、韓国(+82)"] };
+  assert.equal(showsPick("韓国(+82)", { was: EMPTY, now: both }, offered), true);
+  for (const text of ["+8", "本", "東京", "韓国"])
+    assert.equal(
+      showsPick("日本（+81）", { was: EMPTY, now: { ...SHUT, texts: [text] } }, offered),
+      false,
+      text,
+    );
+});

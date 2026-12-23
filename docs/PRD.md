@@ -60,7 +60,7 @@ Sending more applications does not get more interviews. The published data we fo
 5. **ApplyCalm supports two kinds of AI credentials.** Codex keeps a ChatGPT token or an OpenAI API key on the person’s computer (Question 71). Accounts that use the same Codex folder share its sign-in. Changing it affects every app using that folder. ApplyCalm does not pay for usage or resell it.
 6. **Go easy on the sites it visits.** No CAPTCHA solving, no stealth plugin, no fingerprint spoofing, one application at a time, no background crawling.
 7. **No developer concepts on screen.** No terminal panes, config files or harness jargon in the main interface.
-8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)).
+8. **Arabic and English from the first version.** The interface is fully translated and works right to left as well as left to right. More languages are added as plain files. The interface language is separate from the language an application is written in: a user can run ApplyCalm in Arabic and apply in English, or the reverse (see [ARCHITECTURE §12](./ARCHITECTURE.md)). The agent fills a form in any language, from any country (owner, 2026-12-23).
 
 ---
 

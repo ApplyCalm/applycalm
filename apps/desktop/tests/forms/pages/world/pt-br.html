@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jardineiro(a) - Pomar Vivo</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>Jardineiro(a)</h1>
+      <p>Curitiba (PR), CLT. Cuidamos de hortas comunitárias.</p>
+      <h2>Candidate-se</h2>
+      <form method="post" action="/applications?sent=pt-br">
+        <div class="field">
+          <label for="nome">Nome completo *</label>
+          <input id="nome" name="nome" required />
+        </div>
+        <div class="field">
+          <label for="email">E-mail *</label>
+          <input id="email" name="email" type="email" required />
+        </div>
+        <div class="field">
+          <label for="celular">Celular com DDD *</label>
+          <input id="celular" name="celular" type="tel" placeholder="(00) 00000-0000" required />
+        </div>
+        <div class="field">
+          <label for="uf">Estado (UF) *</label>
+          <select id="uf" name="uf" required>
+            <option value="">Selecione</option>
+            <option value="PR">Paraná</option>
+            <option value="SP">São Paulo</option>
+            <option value="EX">Moro no exterior</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pretensao">Pretensão salarial *</label>
+          <input id="pretensao" name="pretensao" inputmode="numeric" required />
+        </div>
+        <div
+          class="field"
+          data-list="inicio"
+          data-label="Disponibilidade para início"
+          data-empty="Selecione"
+          data-options="Imediata|Em até 15 dias|Em até 30 dias|Mais de 30 dias"
+        ></div>
+        <fieldset>
+          <legend>Já trabalhou conosco? *</legend>
+          <label><input type="radio" name="trabalhou" value="sim" /> Sim</label>
+          <label><input type="radio" name="trabalhou" value="nao" /> Não</label>
+        </fieldset>
+        <button type="submit">Enviar candidatura</button>
+      </form>
+    </main>
+    <script>
+      // Both write each key as it comes, as the masks of most Brazilian forms do.
+      const masked = (name, write) => {
+        const field = document.querySelector(`[name="${name}"]`);
+        field.addEventListener("input", () => {
+          field.value = write(field.value.replaceAll(/\D/g, ""));
+        });
+      };
+      masked("celular", (digits) =>
+        digits.slice(0, 11).replace(/^(\d{2})(\d{5})(\d{4})$/, "($1) $2-$3"),
+      );
+      masked("pretensao", (digits) =>
+        (Number(digits) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
+      );
+    </script>
+  </body>
+</html>

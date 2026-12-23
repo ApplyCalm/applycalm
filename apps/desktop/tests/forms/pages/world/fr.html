@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jardinier (H/F) - Le Verger</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>Jardinier (H/F)</h1>
+      <p>Nantes, CDI. Nous entretenons des jardins partagés.</p>
+      <h2>Je postule</h2>
+      <form method="post" action="/applications?sent=fr">
+        <fieldset>
+          <legend>Civilité <abbr title="obligatoire">*</abbr></legend>
+          <label><input type="radio" name="civilite" value="mme" /> Madame</label>
+          <label><input type="radio" name="civilite" value="m" /> Monsieur</label>
+        </fieldset>
+        <div class="field">
+          <label for="nom">Nom de famille (obligatoire)</label>
+          <input id="nom" name="nom" required />
+          <p class="error" data-error="nom"></p>
+        </div>
+        <div class="field">
+          <label for="prenom">Prénom (obligatoire)</label>
+          <input id="prenom" name="prenom" required />
+        </div>
+        <div class="field">
+          <label for="courriel">Adresse électronique (obligatoire)</label>
+          <input id="courriel" name="courriel" type="email" required />
+        </div>
+        <div class="field">
+          <label for="portable">Téléphone portable (obligatoire)</label>
+          <input id="portable" name="portable" type="tel" placeholder="06 12 34 56 78" required />
+          <p class="error" data-error="portable"></p>
+        </div>
+        <fieldset>
+          <legend>Date de disponibilité</legend>
+          <label for="jour">Jour</label>
+          <select id="jour" name="jour">
+            <option value=""></option>
+            <option>1</option>
+            <option>15</option>
+            <option>28</option>
+          </select>
+          <label for="mois">Mois</label>
+          <select id="mois" name="mois">
+            <option value=""></option>
+            <option value="1">janvier</option>
+            <option value="2">février</option>
+            <option value="3">mars</option>
+            <option value="8">août</option>
+            <option value="12">décembre</option>
+          </select>
+          <label for="annee">Année</label>
+          <select id="annee" name="annee">
+            <option value=""></option>
+            <option>2031</option>
+            <option>2032</option>
+          </select>
+        </fieldset>
+        <div class="field">
+          <label for="salaire">Prétentions salariales (brut annuel)</label>
+          <input id="salaire" name="salaire" />
+          <p class="error" data-error="salaire"></p>
+        </div>
+        <div
+          class="field"
+          data-list="niveau"
+          data-label="Niveau d’études"
+          data-empty="Sélectionnez"
+          data-options="CAP / BEP|Baccalauréat|Bac +2|Bac +5 et plus"
+        ></div>
+        <div
+          class="field"
+          data-list="pays"
+          data-label="Pays de résidence"
+          data-typed
+          data-options="Allemagne|Égypte|Émirats arabes unis|États-Unis|France"
+        ></div>
+        <button type="submit">Envoyer ma candidature</button>
+      </form>
+    </main>
+    <script>
+      document.addEventListener("parts", () => {
+        written("nom", (text) => text.toLocaleUpperCase("fr-FR"));
+        written("portable", (text) => {
+          const digits = text.replaceAll(/\D/g, "").replace(/^33/, "0");
+          return digits.length === 10
+            ? digits.replaceAll(/(\d{2})(?=\d)/g, "$1 ")
+            : ["", "Saisissez 10 chiffres."];
+        });
+        written("salaire", (text) =>
+          Number(text.replaceAll(/\D/g, "")).toLocaleString("fr-FR", {
+            style: "currency",
+            currency: "EUR",
+            maximumFractionDigits: 0,
+          }),
+        );
+      });
+    </script>
+  </body>
+</html>

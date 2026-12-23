@@ -114,6 +114,35 @@ void test("a label's direction marks count for nothing, and a question of marks 
     ]);
   }));
 
+void test("a value and a label in wide letters, with the mark of a required field in its language, keep their source", () =>
+  inFolder(async (folder) => {
+    const first = await approved(folder);
+    const asked = await atTime(folder, NOW, startRun(first, "codex"));
+    const saved = [
+      ["希望年収", "600万円"],
+      ["Gehaltsvorstellung", "60.000 EUR"],
+      ["입사 가능일", "2031-03-01"],
+    ] as const;
+    for (const [question] of saved) await atTime(folder, NOW, askQuestion(asked, { question }));
+    for (const [at, [, text]] of saved.entries())
+      await atTime(folder, NOW, answerQuestion(first, { number: at + 1, text, save: true }));
+    const second = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(second, "codex"));
+    const fields = [
+      { field: "希望年収（必須）：", value: "６００万円" },
+      { field: "Gehaltsvorstellung (Pflichtfeld)", value: "60.000 EUR" },
+      { field: "[필수] 입사 가능일", value: "2031-03-01" },
+      { field: "希望年収（手取り）", value: "600万円" },
+      { field: "メール", value: "ｒａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ" },
+    ];
+    for (const filled of fields) await atTime(folder, NOW + MINUTE, keepFilled(fill, filled));
+    const kept = await lastEvents(folder, second, fields.length);
+    assert.deepEqual(
+      kept?.map((event) => (event.kind === "filled" ? event.from : event.kind)),
+      ["saved", "saved", "saved", "other", "profile"],
+    );
+  }));
+
 void test("a field that holds a wanted role takes it from the profile, and a Yes does not", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);

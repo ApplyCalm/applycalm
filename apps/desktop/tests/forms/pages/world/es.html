@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Jardinero/a - El Huerto</title>
+    {{parts}}
+  </head>
+  <body>
+    <main>
+      <h1>Jardinero/a</h1>
+      <p>Málaga, contrato indefinido. Cuidamos huertos urbanos.</p>
+      <h2>Inscríbete en esta oferta</h2>
+      <form method="post" action="/applications?sent=es">
+        <div class="field">
+          <label for="nombre">Nombre *</label>
+          <input id="nombre" name="nombre" required />
+        </div>
+        <div class="field">
+          <label for="apellido1">Primer apellido *</label>
+          <input id="apellido1" name="apellido1" required />
+        </div>
+        <div class="field">
+          <label for="apellido2">Segundo apellido</label>
+          <input id="apellido2" name="apellido2" />
+        </div>
+        <div class="field">
+          <label for="correo">Correo electrónico *</label>
+          <input id="correo" name="correo" type="email" required />
+        </div>
+        <div
+          class="field"
+          data-list="prefijo"
+          data-label="Prefijo del país"
+          data-typed
+          data-short
+          data-options="Alemania (+49)|Egipto (+20)|España (+34)|México (+52)"
+        ></div>
+        <div class="field">
+          <label for="movil">Teléfono móvil *</label>
+          <input id="movil" name="movil" type="tel" required />
+        </div>
+        <div
+          class="field"
+          data-list="provincia"
+          data-label="Provincia"
+          data-typed
+          data-options="A Coruña|Araba/Álava|Cádiz|León|Málaga|Fuera de España"
+        ></div>
+        <div class="field">
+          <label for="incorporacion">Fecha de incorporación</label>
+          <input id="incorporacion" name="incorporacion" type="date" />
+        </div>
+        <fieldset>
+          <legend>¿Dispones de permiso de trabajo en España? *</legend>
+          <label><input type="radio" name="permiso" value="si" /> Sí</label>
+          <label><input type="radio" name="permiso" value="no" /> No</label>
+        </fieldset>
+        <fieldset>
+          <legend>¿Qué idiomas hablas?</legend>
+          <label><input type="checkbox" name="idioma-es" /> Español</label>
+          <label><input type="checkbox" name="idioma-ar" /> Árabe</label>
+          <label><input type="checkbox" name="idioma-en" /> Inglés</label>
+        </fieldset>
+        <button type="submit">Enviar solicitud</button>
+      </form>
+    </main>
+  </body>
+</html>
