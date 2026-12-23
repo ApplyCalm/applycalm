@@ -31,6 +31,7 @@ async function sent() {
   const failed: unknown[] = [];
   const watch = sentForms({
     workspace,
+    settings: () => ({ language: "en", appearance: "system" }),
     runs: () => ({
       tabUser: () => application,
       leaveWork: async (_id, move) => {

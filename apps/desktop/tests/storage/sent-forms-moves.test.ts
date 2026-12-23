@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
+import { listFollowUps } from "@applycalm/core/follow-ups";
 import { runsOf } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
@@ -17,6 +18,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import type { Status } from "../../src/shared/applications.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
@@ -30,6 +32,7 @@ const END = {
 } as const;
 const folders = testFolder("sent-forms-moves");
 
+const settings = (): Settings => ({ language: "en", appearance: "system" });
 const rise = (error: unknown) => {
   throw error;
 };
@@ -56,7 +59,13 @@ async function atWork(tab: number) {
   });
   tabOwners.bindPrimary(tab, application);
   tabOwners.inheritChild(tab, tab + 1);
-  const services = { runs: jobs, workspace, changed: () => undefined, actionFailed: rise };
+  const services = {
+    runs: jobs,
+    workspace,
+    settings,
+    changed: () => undefined,
+    actionFailed: rise,
+  };
   const choose = (status: Status) =>
     moved(services, jobs.moves, { application: String(application), status });
   return { workspace, application, jobs, working: working.promise, choose };
@@ -92,6 +101,7 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
   const settled = Promise.withResolvers<void>();
   const watch = sentForms({
     workspace,
+    settings,
     runs: () => ({
       ...jobs,
       leaveWork: (...asked) => {
@@ -114,6 +124,16 @@ void test("a status the person chooses as the thanks wait their turn stops no wo
   assert.equal(noted.filter(({ kind }) => kind === "maybeSent").length, 1);
   await jobs.quit();
   await turn;
+});
+
+void test("an application the person marks as applied gets a reminder, which the next status ends", async () => {
+  const { workspace, application, jobs, choose } = await atWork(720);
+  await choose("applied");
+  const [reminder] = await workspace(listFollowUps);
+  assert.equal(reminder?.application, application);
+  await choose("interview");
+  assert.deepEqual(await workspace(listFollowUps), []);
+  await jobs.quit();
 });
 
 void test("an application that stays at work after all keeps its tabs", async () => {

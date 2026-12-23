@@ -126,6 +126,14 @@ function useOpenedFromOutside(): void {
       }),
     [],
   );
+  // A reminder is kept on the application's record, and several are marked in the list.
+  useEffect(
+    () =>
+      window.applycalm.onOpenFollowUps((application) => {
+        location.hash = application === null ? "#applications" : `#applications/${application}`;
+      }),
+    [],
+  );
 }
 
 /**

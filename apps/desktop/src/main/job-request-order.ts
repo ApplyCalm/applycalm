@@ -1,7 +1,9 @@
 import { AT_WORK } from "@applycalm/core/applications";
 import { moveApplication } from "@applycalm/core/tracking";
+import { Effect } from "effect";
 import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./applications-view.ts";
+import { firstReminder } from "./follow-up-watch.ts";
 import type { JobServices } from "./job-ipc.ts";
 import type { StopJobSchema } from "../shared/job.ts";
 import type { Current, JobRuns } from "./job-run.ts";
@@ -42,7 +44,7 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
 
 // Moves wait for starting turns. A later choice can finish first and must stand.
 export async function moved(
-  services: Pick<JobServices, "runs" | "workspace" | "changed" | "actionFailed">,
+  services: Pick<JobServices, "runs" | "workspace" | "settings" | "changed" | "actionFailed">,
   moves: Map<number, number>,
   given: Move,
 ): Promise<boolean> {
@@ -50,7 +52,10 @@ export async function moved(
   const to = storedStatus(given.status);
   const mine = (moves.get(id) ?? 0) + 1;
   moves.set(id, mine);
-  const move = () => services.workspace(moveApplication(id, to));
+  const move = () =>
+    services.workspace(
+      Effect.flatMap(firstReminder(services.settings()), (day) => moveApplication(id, to, day)),
+    );
   let kept = true;
   if (AT_WORK.includes(to)) {
     await move();

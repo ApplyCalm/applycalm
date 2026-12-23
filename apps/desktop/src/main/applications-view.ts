@@ -5,6 +5,7 @@ import {
   listApplications,
   type StoredApplication,
 } from "@applycalm/core/applications";
+import { listFollowUps } from "@applycalm/core/follow-ups";
 import { keptRecord } from "@applycalm/core/tracking";
 import { workedOn } from "@applycalm/core/workers";
 import { Effect } from "effect";
@@ -56,19 +57,25 @@ export const listedOf = (application: StoredApplication): ListedApplication => (
   postingClosedAt: application.postingClosedAt,
 });
 
-/** Every application, the one changed last first. */
-export const listListedApplications = Effect.map(listApplications, (applications) =>
-  applications.map(listedOf),
-);
+/** Every application, the one changed last first, each with the day of its follow-up reminder. */
+export const listListedApplications = Effect.gen(function* () {
+  const applications = yield* listApplications;
+  const days = new Map((yield* listFollowUps).map((kept) => [kept.application, kept.dueOn]));
+  return applications.map((application): ListedApplication => {
+    const followUpOn = days.get(application.id);
+    return { ...listedOf(application), ...(followUpOn === undefined ? {} : { followUpOn }) };
+  });
+});
 
 /** The record of application `id`, whose job.md is in `folder`, as the page shows it. */
 export const recordOf = (folder: string, id: number) =>
   Effect.gen(function* () {
     const found = (yield* listApplications).find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
+    const reminder = (yield* listFollowUps).find(({ application }) => application === id);
     const { cv, moves, ...kept } = yield* keptRecord(folder, id);
     const record: KeptRecord = {
-      application: listedOf(found),
+      application: { ...listedOf(found), ...(reminder && { followUpOn: reminder.dueOn }) },
       savedAt: found.createdAt,
       ...kept,
       cv: cv === null ? null : { ...cv, id: String(cv.id) },

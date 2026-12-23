@@ -115,17 +115,13 @@ void test("only an application that is Applied takes a reminder", () =>
 void test("a reminder is told of once, and once more on a new day", () =>
   inFolder(async (folder) => {
     const application = await sent(folder);
-    const none = await inStore(
-      folder,
-      takeDue(() => false),
-    );
-    assert.deepEqual(none, { due: [], next: DAY });
-    assert.deepEqual(await inStore(folder, by(DAY)), { due: [application], next: undefined });
-    assert.deepEqual(await inStore(folder, by(DAY)), { due: [], next: undefined });
+    assert.deepEqual(await inStore(folder, by("2026-12-09")), []);
+    assert.deepEqual(await inStore(folder, by(DAY)), [application]);
+    assert.deepEqual(await inStore(folder, by(DAY)), []);
     assert.deepEqual(await reminders(folder), [{ application, dueOn: DAY }]);
     await inStore(folder, setFollowUp(application, LATER));
-    assert.deepEqual(await inStore(folder, by(DAY)), { due: [], next: LATER });
-    assert.deepEqual(await inStore(folder, by(LATER)), { due: [application], next: undefined });
+    assert.deepEqual(await inStore(folder, by(DAY)), []);
+    assert.deepEqual(await inStore(folder, by(LATER)), [application]);
   }));
 
 void test("the same day set again is not told of twice", () =>
@@ -134,7 +130,7 @@ void test("the same day set again is not told of twice", () =>
     const all = takeDue(() => true);
     await inStore(folder, all);
     await inStore(folder, setFollowUp(application, DAY));
-    assert.deepEqual((await inStore(folder, all)).due, []);
+    assert.deepEqual(await inStore(folder, all), []);
   }));
 
 void test("a day that is no day of the calendar is refused", () =>

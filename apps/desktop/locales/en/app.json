@@ -1766,6 +1766,9 @@
     "ready": "Ready for you to review and submit",
     "agent": "The agent needs you to continue",
     "failed": "The agent stopped before it finished",
-    "about": "{{role}}, {{company}}"
+    "about": "{{role}}, {{company}}",
+    "followUp": "Time to follow up",
+    "followUpOne": "One application you sent is due for a follow-up.",
+    "followUpsMany": "Applications due for a follow-up: {{number}}"
   }
 }

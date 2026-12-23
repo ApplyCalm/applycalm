@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
 import {
+  followUpDaysOf,
   keepsAwake,
   noticesOf,
   parseSettings,
@@ -219,15 +220,18 @@ void test("how the app tells of what waits, and the computer's sleep, are saved 
   assert.equal(noticesOf(first), "banner");
   assert.equal(keepsAwake(first), true);
   assert.equal(settleDaysOf(first), 7);
+  assert.equal(followUpDaysOf(first), 7);
   const keeper = settingsKeeper(file, first);
   await keeper.change({ notices: "off" });
   await keeper.change({ keepAwake: false });
   await keeper.change({ settleAfterDays: 0 });
+  await keeper.change({ followUpAfterDays: 0 });
   const saved = await keeper.change({ language: "ar" });
   assert.deepEqual(await readSettings(file, ["en"]), { settings: saved });
   assert.equal(noticesOf(saved), "off");
   assert.equal(keepsAwake(saved), false);
   assert.equal(settleDaysOf(saved), 0);
+  assert.equal(followUpDaysOf(saved), 0);
 });
 
 void test("the activity view is saved, stays through another change, and only a known view is kept", async () => {

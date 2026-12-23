@@ -117,6 +117,7 @@ async function closedDuringHandBack(page: WebContents, folder: string, archive: 
       const services = {
         runs: jobs,
         workspace,
+        settings: () => ({ language: "en", appearance: "system" }) as const,
         changed,
         actionFailed: (error: unknown) => errors.push(error),
       };
