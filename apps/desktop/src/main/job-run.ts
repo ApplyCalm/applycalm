@@ -509,7 +509,10 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     answerProvider: (application, ready) => answerProvider(runs, application, ready, retry),
     answerSite: (application, answer) => kept(application, answerSite(application, answer)),
     chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
-    skip: (application) => kept(application, skipFit(application)),
+    skip: async (application) => {
+      await kept(application, skipFit(application));
+      await runs.approvals.siteTakenBack();
+    },
     takeControl: (move) => takeControl(runs, move),
     ...steeringOf(runs),
     browserActivity: () => {

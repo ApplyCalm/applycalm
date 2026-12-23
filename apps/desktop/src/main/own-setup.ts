@@ -1,6 +1,7 @@
 // When a turn runs with the person's own setup, and how its agent asks them before it acts
 // (ARCHITECTURE §3.3). Any other turn runs locked down.
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
+import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { addRunEvent, employerRoute } from "@applycalm/core/runs";
 import type { AskPerson } from "@applycalm/harness-bridge/asks";
 import { Effect } from "effect";
@@ -49,5 +50,8 @@ export async function ownSetupAsks(
   if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return undefined;
   if (ownSetup?.() !== true) return undefined;
   await workspace(addRunEvent(run, { kind: "ownSetup" }));
-  return approvals.asking({ application, run, ended, onSite });
+  // A job the person skipped as its turn worked on asks them nothing more.
+  const asksOn = async () =>
+    AT_WORK.includes(await workspace(statusOf(application))) && (await onSite());
+  return approvals.asking({ application, run, ended, onSite: asksOn });
 }

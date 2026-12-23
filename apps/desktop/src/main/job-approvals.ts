@@ -17,7 +17,7 @@ export interface AskingTurn {
   readonly application: number;
   readonly run: number;
   readonly ended: AbortSignal;
-  /** Whether the person still holds the employer's site confirmed, as the run's own setup needs. */
+  /** Whether the person still has the job at work and its site confirmed, as own setup needs. */
   readonly onSite: () => Promise<boolean>;
 }
 
@@ -36,7 +36,7 @@ export interface Approvals {
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /** The person's answer to one request of one live run. An answer to any other does nothing. */
   readonly answerApproval: (application: number, given: ApprovalGiven) => void;
-  /** Refuses what the runs whose site the person took back still ask. */
+  /** Refuses what the runs still ask whose site the person took back, or whose job they skipped. */
   readonly siteTakenBack: () => Promise<void>;
   /** Refuses all that waits, as the page that shows it is gone. */
   readonly pageGone: () => void;
