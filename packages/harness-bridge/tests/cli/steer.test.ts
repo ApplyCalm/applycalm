@@ -71,7 +71,8 @@ void test("words Antigravity cancels are not told, and one before 1.5 takes none
 });
 
 void test("Kiro reads the words by its own request, whichever of its two answers comes first", async () => {
-  for (const scenario of ["read", "early"])
+  // "late" answers the request once the turn's own prompt has ended.
+  for (const scenario of ["read", "early", "late"])
     await withTool("kiro", async (tool) => {
       const { end, at } = await tool.steer("two", WORDS, scenario);
       assert.equal(end, "completed", scenario);
@@ -85,8 +86,8 @@ void test("Kiro reads the words by its own request, whichever of its two answers
     });
 });
 
-void test("words Kiro refuses, or only queued as its turn ends, are not told", async () => {
-  for (const scenario of ["refused", "unread"])
+void test("words Kiro refuses, never answers for or only queued as its turn ends are not told", async () => {
+  for (const scenario of ["refused", "silent", "unread"])
     await withTool("kiro", async (tool) => {
       const { end, taken, at } = await tool.steer("two", WORDS, scenario);
       assert.deepEqual([end, taken, at], ["completed", true, undefined], scenario);
