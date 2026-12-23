@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Add pictures of the first run for its review.
 - 2026-12-23 Fix what the screen critique of the set-up found: its buttons stay in view, its cards say what to do, and the CV step has plainer words.
 - 2026-12-23 Fix what the second review of the set-up found, in its installs, its checks and its stopped sign-ins.
 - 2026-12-23 Name the set-up's journeys, and end every program of a stopped sign-in on Windows.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Take one yes from each question about a Codex provider, however often its button is pressed, and tell the turn it starts of the person's Hand back.
 - 2026-12-23 Tell a Google Vertex AI address the person set from the one Codex makes of a project and a location, and ask again when either changes.
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
-- 2026-12-23 Refuse a file name that Windows cannot hold.
