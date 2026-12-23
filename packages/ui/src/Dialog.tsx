@@ -13,6 +13,8 @@ interface DialogProps {
   readonly footer: ReactNode;
   /** What takes the focus once it closes, when the control that opened it may be gone. */
   readonly focusAfter?: RefObject<HTMLElement | null>;
+  /** The width of a question, for a dialog of one field. */
+  readonly narrow?: boolean;
 }
 
 /**
@@ -39,14 +41,17 @@ export function Dialog(props: DialogProps) {
             return focusAfter?.current ?? true;
           }}
           // The wide size of T3 Code's wizard, which its add-account dialog takes.
-          className="fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full max-w-3xl flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none"
+          className={`fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none ${props.narrow === true ? "max-w-md" : "max-w-3xl"}`}
         >
           <BaseDialog.Title className="text-heading font-medium">{props.title}</BaseDialog.Title>
           <BaseDialog.Description className="text-body text-ink-muted">
             {props.description}
           </BaseDialog.Description>
-          {/* Long content scrolls here, so the title and the buttons stay in the window. */}
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">{props.children}</div>
+          {/* Long content scrolls here, so the title and the buttons stay in the window. The space
+              around it holds the focus ring of a field, which the scrolling would cut. */}
+          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+            {props.children}
+          </div>
           <div className="mt-2 flex flex-wrap justify-end gap-2">{props.footer}</div>
         </BaseDialog.Popup>
       </BaseDialog.Portal>

@@ -3,11 +3,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TabState } from "@applycalm/browser-engine/tab";
+import type { StartsAs } from "../../src/main/job-start.ts";
 import { saveTabJob } from "../../src/main/save-tab-job.ts";
 
 interface Started {
   readonly link: string;
   readonly title: string | null;
+  readonly search: number | null;
 }
 
 const tab = (address: string, title: string, failed?: string, loading = false): TabState => ({
@@ -23,18 +25,19 @@ const tab = (address: string, title: string, failed?: string, loading = false): 
 });
 
 /** Presses Save this job on `current`, and notes what it started and whom it told. */
-async function save(current: TabState | null, busy = false) {
+async function save(current: TabState | null, busy = false, search: number | null = null) {
   const started: Started[] = [];
   const changed: number[] = [];
-  const result = await saveTabJob({
+  const services = {
     currentTab: () => current,
     busy: () => busy,
-    start: async (link, title) => {
-      started.push({ link, title: title ?? null });
-      return { kind: "started", application: 12 };
+    start: async (link: string, as: StartsAs) => {
+      started.push({ link, title: as.roleTitle ?? null, search: as.search ?? null });
+      return { kind: "started" as const, application: 12 };
     },
-    changed: (id) => changed.push(id),
-  });
+    changed: (id: number) => changed.push(id),
+  };
+  const result = await saveTabJob(services, search);
   return { result, started, changed };
 }
 
@@ -61,6 +64,7 @@ void test("Save this job starts a run with the page address and tab title", asyn
       {
         link: "https://orchard-lane.example/careers/support",
         title: "Support Engineer at Orchard Lane",
+        search: null,
       },
     ],
     changed: [12],
@@ -74,26 +78,37 @@ void test("on LinkedIn or Indeed, Save this job starts a run as on any other sit
   assert.deepEqual(linkedIn, {
     result: { kind: "started", application: "12" },
     started: [
-      { link: "https://www.linkedin.com/jobs/view/987654", title: "Staff Engineer - Orchard Lane" },
+      {
+        link: "https://www.linkedin.com/jobs/view/987654",
+        title: "Staff Engineer - Orchard Lane",
+        search: null,
+      },
     ],
     changed: [12],
   });
   const indeed = await save(tab("https://uk.indeed.com/viewjob?jk=1a2b3c", "Support Engineer"));
   assert.deepEqual(indeed.result, { kind: "started", application: "12" });
   assert.deepEqual(indeed.started, [
-    { link: "https://uk.indeed.com/viewjob?jk=1a2b3c", title: "Support Engineer" },
+    { link: "https://uk.indeed.com/viewjob?jk=1a2b3c", title: "Support Engineer", search: null },
   ]);
 });
 
 void test("a blank tab title becomes null and a long title is capped at 200 characters", async () => {
   const address = "https://orchard-lane.example/careers/support";
   const blank = await save(tab(address, "   "));
-  assert.deepEqual(blank.started, [{ link: address, title: null }]);
+  assert.deepEqual(blank.started, [{ link: address, title: null, search: null }]);
   const long = await save(tab(address, "A".repeat(250)));
-  assert.deepEqual(long.started, [{ link: address, title: "A".repeat(200) }]);
+  assert.deepEqual(long.started, [{ link: address, title: "A".repeat(200), search: null }]);
 });
 
 void test("Save this job refuses to interrupt a working turn", async () => {
   const saved = await save(tab("https://orchard-lane.example/careers/1", "Designer"), true);
   assert.deepEqual(saved, { result: { kind: "none" }, started: [], changed: [] });
+});
+
+void test("a job saved inside a job search starts in it", async () => {
+  const saved = await save(tab("https://orchard-lane.example/jobs/1", "Support"), false, 4);
+  assert.deepEqual(saved.started, [
+    { link: "https://orchard-lane.example/jobs/1", title: "Support", search: 4 },
+  ]);
 });

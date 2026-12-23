@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, type TabState } from "../../shared/browser.ts";
+import { searchOfNew } from "../applications/search-route.ts";
+import { useKnownSearch } from "../applications/use-known-search.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
@@ -279,6 +281,7 @@ function useSaveJob(onTrouble: () => void): {
 } {
   const [saving, setSaving] = useState(false);
   const address = use(PageAddressContext);
+  const known = useKnownSearch();
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -294,7 +297,7 @@ function useSaveJob(onTrouble: () => void): {
     const from = address.current();
     void (async () => {
       try {
-        const result = await window.applycalm.saveTabJob();
+        const result = await window.applycalm.saveTabJob(known(searchOfNew(from)));
         if (!mounted.current || address.current() !== from) return;
         if (result.kind === "started") address.go(`#workspace/${result.application}`);
       } catch {
@@ -304,7 +307,7 @@ function useSaveJob(onTrouble: () => void): {
         if (mounted.current) setSaving(false);
       }
     })();
-  }, [address, onTrouble]);
+  }, [address, known, onTrouble]);
   return { saving, save };
 }
 

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import {
   agentWidth,
+  keptFolded,
   keptOpen,
   keptWidth,
   SIDEBAR,
@@ -14,6 +15,7 @@ const SIDEBAR_WIDTH = "applycalm.sidebar.width";
 const SIDEBAR_OPEN = "applycalm.sidebar.open";
 const AGENT_WIDTH = "applycalm.agent.width";
 const SETTLED_OPEN = "applycalm.sidebar.settled";
+const SEARCHES_FOLDED = "applycalm.sidebar.searches";
 
 const watchWindow = (change: () => void) => {
   addEventListener("resize", change);
@@ -68,6 +70,24 @@ export function useSettledOpen(): readonly [boolean, (open: boolean) => void] {
     setOpen(next);
   };
   return [open, keep];
+}
+
+/** The job searches folded in Working on. They start open, as T3 Code's projects do. */
+export function useFoldedSearches(): {
+  readonly folded: ReadonlySet<string>;
+  readonly fold: (id: string, open: boolean) => void;
+} {
+  const [folded, setFolded] = useState(
+    () => new Set(keptFolded(localStorage.getItem(SEARCHES_FOLDED))),
+  );
+  const fold = (id: string, open: boolean) => {
+    const next = new Set(folded);
+    if (open) next.delete(id);
+    else next.add(id);
+    localStorage.setItem(SEARCHES_FOLDED, JSON.stringify([...next]));
+    setFolded(next);
+  };
+  return { folded, fold };
 }
 
 export interface AgentLayout {

@@ -4,7 +4,9 @@
 import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
+import { addedTo } from "@applycalm/core/searches";
 import type { StartJobResult } from "../shared/job.ts";
+import { searchNumber } from "../shared/searches.ts";
 import type { Settings } from "../shared/settings.ts";
 import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
@@ -33,6 +35,12 @@ function firstTurnWith(next: NextTurns, agent: RunAgent): NextTurns {
   };
 }
 
+/** A new application's role, where its page named one, and the job search it starts in. */
+export interface StartsAs {
+  readonly roleTitle?: string | null;
+  readonly search?: number | null;
+}
+
 /** The link the person sent, as the tab would open it, or why it starts no run. */
 export function linkToRun(sent: string): { readonly link: string } | StartResult {
   const address = addressToOpen(sent.trim());
@@ -47,19 +55,22 @@ export function linkToRun(sent: string): { readonly link: string } | StartResult
 export async function startJob(
   next: NextTurns,
   sent: string,
-  roleTitle: string | null = null,
+  { roleTitle = null, search = null }: StartsAs = {},
 ): Promise<StartResult> {
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
   const { link } = checked;
   const application = await next.workspace(
-    addApplication({
-      company: null,
-      roleTitle,
-      location: null,
-      sourceUrl: link,
-      status: "in_progress",
-    }),
+    addedTo(
+      search,
+      addApplication({
+        company: null,
+        roleTitle,
+        location: null,
+        sourceUrl: link,
+        status: "in_progress",
+      }),
+    ),
   );
   // A message the person sends before the turn is at work is in it.
   void turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
@@ -70,11 +81,15 @@ export async function startJob(
  * Starts what the message box of a new application sent. A link starts its run. Words start an
  * application with no link, kept as its first message, and the search for the job's page.
  */
-export async function startSent(next: NextTurns, sent: string): Promise<StartResult> {
+export async function startSent(
+  next: NextTurns,
+  sent: string,
+  search: number | null = null,
+): Promise<StartResult> {
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
-  if (job.kind === "link") return startJob(next, job.link);
-  const application = await next.workspace(startFromWords(job.words));
+  if (job.kind === "link") return startJob(next, job.link, { search });
+  const application = await next.workspace(addedTo(search, startFromWords(job.words)));
   void searchThenJob(next, application);
   return { kind: "started", application };
 }
@@ -86,23 +101,25 @@ export async function startSent(next: NextTurns, sent: string): Promise<StartRes
 export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAgent) {
   const asSent = () => firstTurnWith(next, agentOf(undefined));
   return {
-    start: (sent: string, roleTitle?: string | null) => startJob(asSent(), sent, roleTitle),
-    send: (sent: string) => startSent(asSent(), sent),
+    start: (sent: string, as?: StartsAs) => startJob(asSent(), sent, as),
+    send: (sent: string, search: number | null) => startSent(asSent(), sent, search),
   };
 }
 
 interface Starts {
   readonly settings: () => Settings;
-  readonly runs: { readonly send: (sent: string) => Promise<StartResult> };
+  readonly runs: {
+    readonly send: (sent: string, search: number | null) => Promise<StartResult>;
+  };
 }
 
 /** Starts what a new application's box sent, or nothing when Settings names another AI by now. */
 export async function startShown(
   { settings, runs }: Starts,
-  { sent, to }: StartJob,
+  { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
   if (!sameAgent(to, shownAgentOf(settings()))) return { kind: "agentChanged" };
-  const result = await runs.send(sent);
+  const result = await runs.send(sent, searchNumber(search));
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }
     : result;

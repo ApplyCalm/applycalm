@@ -54,6 +54,7 @@ import {
   parseDiagnosticsText,
   parseExportResult,
 } from "../shared/settings-info.ts";
+import { parseSavedSearches, parseSearchId } from "../shared/searches.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 
@@ -138,9 +139,21 @@ const bridge: ApplyCalmBridge = {
   setSnoozed: (input) => done(CHANNELS.setSnoozed, input),
   setSettled: (input) => done(CHANNELS.setSettled, input),
   deleteApplication: (application) => done(CHANNELS.deleteApplication, application),
-  startJob: async (sent, to) =>
-    parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to })),
-  saveTabJob: async () => parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob)),
+  listSearches: async () => parseSavedSearches(await ipcRenderer.invoke(CHANNELS.listSearches)),
+  addSearch: async (name) => parseSearchId(await ipcRenderer.invoke(CHANNELS.addSearch, name)),
+  renameSearch: (input) => done(CHANNELS.renameSearch, input),
+  moveSearch: (input) => done(CHANNELS.moveSearch, input),
+  removeSearch: (search) => done(CHANNELS.removeSearch, search),
+  putInSearch: (input) => done(CHANNELS.putInSearch, input),
+  onSearchesChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(CHANNELS.searchesChanged, receive);
+    return () => ipcRenderer.off(CHANNELS.searchesChanged, receive);
+  },
+  startJob: async (sent, to, search = null) =>
+    parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),
+  saveTabJob: async (search = null) =>
+    parseSaveTabJobResult(await ipcRenderer.invoke(CHANNELS.saveTabJob, search)),
   getJob: async (application) =>
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
   getJobActivity: async (application) =>

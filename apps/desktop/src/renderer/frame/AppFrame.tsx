@@ -40,6 +40,8 @@ import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.ts";
 import { useRowDrop } from "./use-row-drop.ts";
+import { useSearchActions } from "./SearchActions.tsx";
+import { useSearchFolders } from "./use-search-folders.tsx";
 import { isUnread, useVisits } from "./visits.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
@@ -215,11 +217,47 @@ function useSettled() {
   };
 }
 
-function FrameNotices({ job }: { readonly job: ReactNode }) {
+/** The button that makes a job search. A preview page keeps none, so it draws no button. */
+function useNewSearch(open: () => void) {
+  const { t } = useTranslation();
+  const { searches } = useFrameData();
+  return searches === undefined ? undefined : { name: t("searches.new"), onOpen: open };
+}
+
+/** What Working on lists, and the rows' and the folders' menus, dialogs and notices. */
+function useWorkingList(openId: string | undefined, active: string | undefined) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const { base } = useFrameData();
+  const commands = useCommands();
+  const jobs = useJobActions();
+  const searches = useSearchActions();
+  const rows = useRows(active);
+  const workingOn = {
+    title: t("frame.workingOn"),
+    count: count(rows.length, locale),
+    empty: t("frame.nothingInProgress"),
+    rows,
+    folders: useSearchFolders(rows),
+    newFolder: useNewSearch(() => searches.ask({ kind: "create" })),
+    menu: commands.onRow,
+    openId,
+    drop: useRowDrop(base),
+  };
+  const notices = (
+    <>
+      {jobs.notice}
+      {searches.notice}
+    </>
+  );
+  return { workingOn, commands, jobs, searches, notices, dialog: jobs.dialog ?? searches.dialog };
+}
+
+function FrameNotices({ saves }: { readonly saves: ReactNode }) {
   const { errors } = useFrameData();
   return (
     <>
-      {job}
+      {saves}
       {errors && <ErrorNotice {...errors} />}
     </>
   );
@@ -239,33 +277,21 @@ interface AppFrameProps {
 /** The shared frame, given the app's words, destinations and applications in progress. */
 export function AppFrame({ screen, current, openId, state, children }: AppFrameProps) {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const { workingOn, base } = useFrameData();
+  const { base } = useFrameData();
   // Under the Settings window, the window shows the notice where it can be read and dismissed.
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
-  const drop = useRowDrop(base);
-  const commands = useCommands();
-  const jobs = useJobActions();
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
+  const { workingOn, commands, jobs, searches, notices, dialog } = useWorkingList(openId, active);
   const pages = destinations(t, base);
-  const actions = { current: active, pages, close: commands.close, jobs };
-  const rows = useRows(active);
+  const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
       navigation={{ name: t("frame.navigation"), items: pages, current }}
-      workingOn={{
-        title: t("frame.workingOn"),
-        count: count(workingOn.length, locale),
-        empty: t("frame.nothingInProgress"),
-        rows,
-        menu: commands.onRow,
-        openId,
-        drop,
-      }}
+      workingOn={workingOn}
       settled={settled}
       newApplication={newApplication}
       search={search}
@@ -285,12 +311,12 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
         names={names}
         dock={dock}
         isToggle={isToggle}
-        notice={covered ? undefined : <FrameNotices job={jobs.notice} />}
+        notice={covered ? undefined : <FrameNotices saves={notices} />}
       >
-        <CoveredContext value={covered || commands.menu !== undefined || !!jobs.dialog}>
+        <CoveredContext value={covered || commands.menu !== undefined || !!dialog}>
           {children}
         </CoveredContext>
-        {jobs.dialog}
+        {dialog}
         {commands.menu === undefined ? null : <Commands menu={commands.menu} {...actions} />}
       </Frame>
     </PaneDragContext>

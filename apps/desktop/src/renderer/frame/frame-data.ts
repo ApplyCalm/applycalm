@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { ErrorsSeen } from "../../shared/errors.ts";
+import type { SavedSearch } from "../../shared/searches.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { NOW } from "../preview/data/index.ts";
 import type { Listed } from "../preview/model.ts";
@@ -11,6 +12,13 @@ export interface FrameData {
   /** The applications at rest, which Settled holds under Working on. A preview page has none. */
   readonly settled?: readonly Listed[];
   readonly threads?: readonly ThreadState[];
+  /** The job searches, in the person's order. Undefined on a preview page and until they are read. */
+  readonly searches?: readonly SavedSearch[];
+  /** The job search whose change could not be saved, by its name. */
+  readonly searchFailure?: {
+    readonly name: string | undefined;
+    readonly setName: (name: string | undefined) => void;
+  };
   /** A save can fail after the workspace that started it has closed. */
   readonly jobFailure?: {
     readonly role: string | undefined;

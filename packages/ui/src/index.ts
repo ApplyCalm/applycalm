@@ -20,5 +20,6 @@ export { PageHeader } from "./frame/PageHeader.tsx";
 export { PersonMenu } from "./frame/PersonMenu.tsx";
 export { type NavigationItem, NavigationList } from "./frame/NavigationList.tsx";
 export { measureEdges, Sidebar } from "./frame/Sidebar.tsx";
+export type { Folder } from "./frame/FolderGroup.tsx";
 export type { SidebarSearch } from "./frame/SidebarSearch.tsx";
 export { PageWindow } from "./PageWindow.tsx";

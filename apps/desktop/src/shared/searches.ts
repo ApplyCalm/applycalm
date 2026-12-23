@@ -1,0 +1,39 @@
+// Job searches: named groups that hold applications, as T3 Code's projects hold threads
+// (T3_FEATURES §1).
+import { Schema } from "effect";
+import { ApplicationIdSchema } from "./job.ts";
+
+export const SEARCH_NAME_MAX = 80;
+export const SearchIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+
+const SavedSearchSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+export type SavedSearch = typeof SavedSearchSchema.Type;
+/** Every search, in the person's order. */
+export const parseSavedSearches = Schema.decodeUnknownSync(Schema.Array(SavedSearchSchema));
+export const parseSearchId = Schema.decodeUnknownSync(SearchIdSchema);
+
+/** A search's id as storage knows it, or null for no search. */
+export const searchNumber = (id: string | null): number | null => (id === null ? null : Number(id));
+
+/** A name as the person typed it, without the spaces around it. */
+export const SearchNameSchema = Schema.Trim.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(SEARCH_NAME_MAX),
+);
+
+export const RenameSearchSchema = Schema.Struct({ search: SearchIdSchema, name: SearchNameSchema });
+export type RenameSearch = typeof RenameSearchSchema.Type;
+
+/** Moves a search to just before another, or after every other when `before` is null. */
+export const MoveSearchSchema = Schema.Struct({
+  search: SearchIdSchema,
+  before: Schema.NullOr(SearchIdSchema),
+});
+export type MoveSearch = typeof MoveSearchSchema.Type;
+
+/** Puts an application in a search, out of any other, or in none when `search` is null. */
+export const PutInSearchSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  search: Schema.NullOr(SearchIdSchema),
+});
+export type PutInSearch = typeof PutInSearchSchema.Type;

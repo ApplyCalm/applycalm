@@ -7,6 +7,8 @@ export const ThreadStateSchema = Schema.Struct({
   pinned: Schema.Boolean,
   snoozedUntil: Schema.NullOr(Schema.String),
   settledAt: Schema.NullOr(Schema.String),
+  /** The job search it is in, or null for none (searches.ts). */
+  searchId: Schema.NullOr(Schema.String),
 });
 export type ThreadState = typeof ThreadStateSchema.Type;
 export const parseThreadStates = Schema.decodeUnknownSync(Schema.Array(ThreadStateSchema));

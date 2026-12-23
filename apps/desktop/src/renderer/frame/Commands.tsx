@@ -41,6 +41,7 @@ import { MENU_SIZE, menuPlace } from "./menu-place.ts";
 import { useFade } from "./use-fade.ts";
 import { commandOrder } from "./working-on.ts";
 import { type JobActions, returnToRow, useJobGroup } from "./JobActions.tsx";
+import { type SearchActions, useSearchGroup } from "./SearchActions.tsx";
 
 interface Row {
   readonly id: string;
@@ -117,6 +118,7 @@ interface Group {
 
 interface Props {
   readonly jobs: JobActions;
+  readonly searches: SearchActions;
   readonly menu: Menu;
   readonly current: string | undefined;
   readonly pages: readonly NavigationItem[];
@@ -147,7 +149,7 @@ function useApplications(query: string) {
   }));
 }
 
-function useGroups({ menu, current, pages, jobs }: Props, query: string, opened?: Group) {
+function useGroups({ menu, current, pages, jobs, searches }: Props, query: string, opened?: Group) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   const sidebar = useFrame();
@@ -192,7 +194,9 @@ function useGroups({ menu, current, pages, jobs }: Props, query: string, opened?
     if (query !== "")
       groups.push({ label: t("frame.settings"), items: sectionItems(t, base).map(visit) });
   }
-  const row = useJobGroup(menu === "palette" ? undefined : menu, find, jobs);
+  const target = menu === "palette" ? undefined : menu;
+  const job = useJobGroup(target, find, jobs);
+  const row = useSearchGroup(target, searches) ?? job;
   const filtered = matches(menu === "palette" ? groups : [opened ?? row], query);
   return {
     filtered,

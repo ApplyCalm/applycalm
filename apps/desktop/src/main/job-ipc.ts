@@ -35,6 +35,7 @@ import {
   StopJobSchema,
 } from "../shared/job.ts";
 import { StartJobSchema } from "../shared/shown-agent.ts";
+import { SearchIdSchema, searchNumber } from "../shared/searches.ts";
 import {
   DocumentAskSchema,
   FormPictureAskSchema,
@@ -389,14 +390,17 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const [answering, savingTab] = [oneAtATime(), oneAtATime()];
   const { ordered, stop } = requestOrder(runs, runs.moves);
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
-  handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
+  handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
     savingTab.inTurn(() =>
-      saveTabJob({
-        currentTab: services.currentTab,
-        busy: runs.anyWorking,
-        start: runs.start,
-        changed: services.changed,
-      }),
+      saveTabJob(
+        {
+          currentTab: services.currentTab,
+          busy: runs.anyWorking,
+          start: runs.start,
+          changed: services.changed,
+        },
+        searchNumber(search),
+      ),
     ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);

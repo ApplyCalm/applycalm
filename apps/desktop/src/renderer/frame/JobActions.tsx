@@ -1,4 +1,3 @@
-import { Button } from "@applycalm/ui";
 import { AppWindow, Archive, FileText, MailOpen, Pin, PinOff, Trash2 } from "lucide-react";
 import type { TFunction } from "i18next";
 import { use, useEffect, useState } from "react";
@@ -10,7 +9,9 @@ import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
 import { type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
+import { moveItems } from "./move-items.ts";
 import { restItems } from "./rest-items.ts";
+import { SaveNotice } from "./SaveNotice.tsx";
 import { markUnread } from "./visits.ts";
 
 export function returnToRow(anchor: HTMLElement) {
@@ -47,17 +48,9 @@ export function useJobActions() {
   ) : null;
   const notice =
     jobFailure?.role !== undefined ? (
-      <div
-        role="alert"
-        className="flex items-center justify-between gap-3 border-b border-line bg-raised px-4 py-2 text-body text-danger"
-      >
-        <span className="min-w-0 break-words">
-          {t("commands.jobFailed", { role: isolated(jobFailure.role) })}
-        </span>
-        <Button size="small" onClick={() => jobFailure.setRole(undefined)}>
-          {t("errors.dismiss")}
-        </Button>
-      </div>
+      <SaveNotice onDismiss={() => jobFailure.setRole(undefined)}>
+        {t("commands.jobFailed", { role: isolated(jobFailure.role) })}
+      </SaveNotice>
     ) : null;
   return { ask, dialog, save, notice };
 }
@@ -90,7 +83,7 @@ export function useJobGroup(
 ) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, threads, now, workingOn } = useFrameData();
+  const { base, threads, searches, now, workingOn } = useFrameData();
   const job = useTarget(row?.id);
   const label = job?.company.trim() || job?.role.trim() || t("frame.workingOn");
   const items: Command[] = [];
@@ -108,6 +101,7 @@ export function useJobGroup(
   if (threads === undefined) return { label, items };
   const state = threads.find((item) => item.applicationId === application);
   const pinned = state?.pinned ?? false;
+  const saved = (operation: Promise<unknown>) => void save(job.role, operation);
   if (live)
     items.push({
       label: t("commands.record"),
@@ -119,19 +113,11 @@ export function useJobGroup(
       label: pinned ? t("record.unpin") : t("record.pin"),
       icon: pinned ? PinOff : Pin,
       keepRow: true,
-      run: () => {
-        void save(job.role, window.applycalm.setPinned({ application, pinned: !pinned }));
-      },
+      run: () => saved(window.applycalm.setPinned({ application, pinned: !pinned })),
     },
-    ...restItems({
-      t,
-      locale,
-      now,
-      job,
-      state,
-      save: (operation) => void save(job.role, operation),
-    }),
+    ...restItems({ t, locale, now, job, state, save: saved }),
     ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
+    ...moveItems({ t, application, searches, now: state?.searchId ?? null, save: saved }),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });

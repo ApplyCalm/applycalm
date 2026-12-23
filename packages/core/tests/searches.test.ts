@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import { addApplication, ApplicationNotFound, listApplications } from "../src/applications.ts";
 import { deleteApplication } from "../src/delete.ts";
 import {
+  addedTo,
   addSearch,
   listSearches,
   moveSearch,
@@ -136,4 +137,19 @@ void test("a search or an application that is gone refuses the change and change
     assert.ok((await failure(folder, putInSearch(99, backend))) instanceof ApplicationNotFound);
     assert.equal(await inStore(folder, searchOf(id)), backend);
     assert.equal((await inStore(folder, names))[0], "Backend roles, remote");
+  }));
+
+void test("a new application starts in its search, or not at all when the search is gone", () =>
+  inFolder(async (folder) => {
+    const [backend] = await inStore(folder, three);
+    const added = await inStore(folder, addedTo(backend, addApplication(KESTREL)));
+    assert.equal(await inStore(folder, searchOf(added)), backend);
+    const loose = await inStore(folder, addedTo(null, addApplication(KESTREL)));
+    assert.equal(await inStore(folder, searchOf(loose)), null);
+    await inStore(folder, removeSearch(backend));
+    assert.deepEqual(
+      await failure(folder, addedTo(backend, addApplication(KESTREL))),
+      new SearchNotFound({ id: backend }),
+    );
+    assert.equal((await inStore(folder, listApplications)).length, 2);
   }));

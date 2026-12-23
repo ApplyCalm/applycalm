@@ -4,6 +4,7 @@ import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { searchOf } from "../frame/search-groups.ts";
 import type { Listed } from "../preview/model.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
@@ -13,6 +14,9 @@ import type { SavedCv, ThreadActions } from "./Record.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
 import { useApplicationSearch } from "./search.ts";
+import { applicationsAt } from "./search-route.ts";
+import { useSearchFilter } from "./use-search-filter.ts";
+import type { SearchMoves } from "./JobSearchPicker.tsx";
 
 // The record reads its CV only when the person asks to see it.
 const SAVED_CV: SavedCv = {
@@ -72,6 +76,7 @@ function threadActionsOf(
   application: Listed,
   { pinnedIds, snoozedIds }: Pick<ApplicationsControls, "pinnedIds" | "snoozedIds">,
   settledIds: ReadonlySet<string>,
+  searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
   const { id } = application;
   const settles = atWork(application.status) && !closedBeforeApplying(application);
@@ -91,6 +96,12 @@ function threadActionsOf(
     onSettle: (settled) => {
       void window.applycalm.setSettled({ application: id, settled }).catch(console.error);
     },
+    search: searches && {
+      ...searches,
+      onMove: (search) => {
+        void window.applycalm.putInSearch({ application: id, search }).catch(console.error);
+      },
+    },
   };
 }
 
@@ -98,8 +109,9 @@ function useThreadControls(
   selected: Listed | undefined,
   rows: Rows | undefined,
   fallbackNow: Date,
-): ApplicationsControls {
+): Omit<ApplicationsControls, "filter"> {
   const [query, setQuery] = useState("");
+  const { searches } = useFrameData();
   const { matchedIds, searchFailed } = useApplicationSearch(query);
   const pinnedIds = useMemo(
     () => new Set((rows?.states ?? []).filter((s) => s.pinned).map((s) => s.applicationId)),
@@ -117,7 +129,12 @@ function useThreadControls(
   const threadActions =
     selected === undefined
       ? undefined
-      : threadActionsOf(selected, { pinnedIds, snoozedIds }, settledIds);
+      : threadActionsOf(
+          selected,
+          { pinnedIds, snoozedIds },
+          settledIds,
+          searches?.length ? { searches, now: searchOf(rows?.states, selected.id) } : undefined,
+        );
   return {
     query,
     onQuery: setQuery,
@@ -140,7 +157,7 @@ export function ApplicationsScreen({
 }) {
   const { t } = useTranslation();
   const [opened] = useState(() => new Date());
-  const selectedId = route.split("/")[1];
+  const { application: selectedId } = applicationsAt(route);
   const [moves] = useState(latestMoves);
   const loaded = useApplications(selectedId, moves);
   const untitled = t("start.newApplication");
@@ -152,6 +169,7 @@ export function ApplicationsScreen({
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;
   const selected = applications?.find((application) => application.id === selectedId);
   const controls = useThreadControls(selected, rows, useFrameData().now);
+  const { filter, waits } = useSearchFilter(route, rows?.states);
   const address = useContext(PageAddressContext);
   const move = async (status: Status) => {
     const moving = selectedId;
@@ -163,13 +181,13 @@ export function ApplicationsScreen({
   return (
     <Applications
       route={route}
-      applications={applications}
+      applications={waits ? undefined : applications}
       readFailed={loaded !== undefined && "failed" in loaded}
       now={rows?.now ?? opened}
       selectedId={selectedId}
       kept={record === undefined ? undefined : keptOf(record, untitled)}
       savedCv={SAVED_CV}
-      controls={controls}
+      controls={{ ...controls, filter }}
       onMove={(status) => {
         void move(status);
       }}
