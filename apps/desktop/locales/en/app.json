@@ -36,7 +36,8 @@
       "off": "Off"
     },
     "activity": {
-      "label": "Activity",
+      "section": "Activity",
+      "label": "Level of detail",
       "simple": "Simple",
       "detailed": "Detailed",
       "description": "How much each run of the agent shows. Detailed adds everything it did in ApplyCalm and what came of it, without the words it typed."

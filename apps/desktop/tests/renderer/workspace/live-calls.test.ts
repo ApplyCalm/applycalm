@@ -65,6 +65,34 @@ void test("the detailed view of a run from before calls were kept shows its fiel
   ]);
 });
 
+void test("a second call of the same kind shows on its own when it added no step", () => {
+  const opened: FeedEvent = { kind: "step", step: "openedJob", at: at(2) };
+  assert.deepEqual(stepsOf([opened, call("openPage", 3), call("openPage", 5)], true), [
+    { at: new Date(at(2)), step: "openedJob" },
+    row("openPage", 5),
+  ]);
+});
+
+void test("a second call still shows when the agent's words came before each", () => {
+  const found: FeedEvent = { kind: "step", step: "foundApplyPage", at: at(2) };
+  const words: FeedEvent = { kind: "agent", text: "This page is the employer's.", at: at(3) };
+  const seen = stepsOf([found, words, call("findRoute", 4), words, call("findRoute", 5)], true);
+  assert.deepEqual(seen, [{ at: new Date(at(2)), step: "foundApplyPage" }, row("findRoute", 5)]);
+});
+
+void test("a field or file whose page then tried to send its form is one row, with both told", () => {
+  const events = [
+    filled("Country", 3),
+    call("choose", 3, "pageSends"),
+    attached,
+    call("attach", 9, "pageSends"),
+  ];
+  assert.deepEqual(stepsOf(events, true), [
+    { ...row("choose", 3, "pageSends"), detail: "Country" },
+    { ...row("attach", 9, "pageSends"), detail: "resume.pdf" },
+  ]);
+});
+
 void test("a step that already tells of a call is shown once, and a call with no step of its own shows", () => {
   const read: FeedEvent = { kind: "step", step: "readJob", at: at(3) };
   assert.deepEqual(stepsOf([read, call("keepJob", 4), call("keepJob", 5, "failed")], true), [

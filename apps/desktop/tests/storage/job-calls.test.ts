@@ -103,6 +103,13 @@ void test("a read and a move are kept with why they did not happen", async () =>
   ]);
 });
 
+void test("a browser call that breaks is kept as failed, and the agent still hears its error", async () => {
+  const { application, run, kept, calls } = await setup();
+  const base = browser({ snapshot: () => Promise.reject(new Error("The page broke.")) });
+  await assert.rejects(browserCalls(kept, { application, run }, base).snapshot(), /The page broke/);
+  assert.deepEqual(await calls(), [["readPage", "failed"]]);
+});
+
 void test("another tool's call is kept once, and the browser's own is left to its result", async () => {
   const { application, run, kept, calls } = await setup();
   const heard = toolCalls(kept, { application, run });

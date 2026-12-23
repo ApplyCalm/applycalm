@@ -153,10 +153,14 @@ function Step(props: StepProps) {
   const words =
     "did" in row ? callWords(t, row) : { label: stepWords(t, row.step), detail: row.detail };
   // The reason a call was refused is what its row is for, so it stands whole from the start.
-  const open = props.open || ("did" in row && row.came !== "done");
+  const refused = "did" in row && row.came !== "done";
+  const open = props.open || refused;
   const { detail, cut } = useCut(open, words.detail);
   const { button, opens, reading, onBlur } = useStepButton(props, words.detail, cut);
-  const layout = open ? "col-span-full grid grid-cols-subgrid gap-y-1" : "flex";
+  // A reason stands closer to its own call than to the row after it.
+  const layout = open
+    ? `col-span-full grid grid-cols-subgrid ${refused ? "pb-1" : "gap-y-1"}`
+    : "flex";
   // A question can follow even a live step. Leave room for its gap, padding and heading.
   return (
     <li
@@ -182,12 +186,12 @@ function Step(props: StepProps) {
             />
           ) : null}
         </span>
-        <span className="shrink-0">{words.label}</span>
+        <span className={words.detail === undefined ? "min-w-0" : "shrink-0"}>{words.label}</span>
         {words.detail === undefined ? null : (
           <bdi
             ref={detail}
             onClick={open ? keepOpen : undefined}
-            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text [text-align:-webkit-match-parent]" : "truncate"}`}
+            className={`min-w-0 text-ink-muted ${open ? "col-start-3 row-start-2 cursor-text break-words whitespace-pre-wrap select-text [text-align:-webkit-match-parent] [unicode-bidi:plaintext]" : "truncate"}`}
           >
             {words.detail}
           </bdi>

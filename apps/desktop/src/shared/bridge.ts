@@ -251,7 +251,7 @@ export interface ApplyCalmBridge {
    * Ends find on page. Gives true when the page has the keys again, as the shortcut that opened
    * the bar was pressed there.
    */
-  readonly stopFind: () => Promise<boolean>;
+  readonly stopFind: (toPage: boolean) => Promise<boolean>;
   /** Calls `listener` with what the find bar hears, and returns the way to stop. */
   readonly onPageFind: (listener: (event: PageFindEvent) => void) => () => void;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */

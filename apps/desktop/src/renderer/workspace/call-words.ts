@@ -87,7 +87,12 @@ const cameWords = (t: TFunction): Record<Exclude<CallCame, "done">, string> => (
 /** What a call's row says: what the agent did, with the field it filled, or why it did not. */
 export function callWords(t: TFunction, { did, came, detail }: CallRow) {
   if (came === "done") return { label: didWords(t)[did], detail };
-  // The act itself happened before the page tried to send its form.
-  const label = came === "pageSends" ? didWords(t)[did] : triedWords(t)[did];
-  return { label, detail: cameWords(t)[came] };
+  const reason = cameWords(t)[came];
+  // The act itself happened before the page tried to send its form, so its field has a line too.
+  if (came === "pageSends")
+    return {
+      label: didWords(t)[did],
+      detail: detail === undefined ? reason : `${detail}\n${reason}`,
+    };
+  return { label: triedWords(t)[did], detail: reason };
 }

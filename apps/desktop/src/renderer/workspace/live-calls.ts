@@ -15,14 +15,25 @@ const TELLS: Partial<Record<CallDid, readonly Step[]>> = {
 };
 const FILLS: readonly CallDid[] = ["type", "choose", "tick"];
 
-/** The rows with `event` on them: on the row its own step or field has already, or on a new one. */
-function withCall(rows: readonly RunRow[], event: Called): readonly RunRow[] {
+/**
+ * The rows with `event` on them: on the row its own step or field has already, or on a new one. A
+ * step comes just before its call, so after `before`, another call, no step is this one's.
+ */
+function withCall(
+  rows: readonly RunRow[],
+  event: Called,
+  before: FeedEvent | undefined,
+): readonly RunRow[] {
   const { did, came } = event;
   const row: CallRow = { at: new Date(event.at), did, came };
   const last = rows.at(-1);
-  if (came !== "done" || last === undefined || !("step" in last)) return [...rows, row];
-  if (TELLS[did]?.includes(last.step) === true) return rows;
-  if (last.step !== "filledFields" || !FILLS.includes(did)) return [...rows, row];
+  // An act whose page then tried to send its form happened too, so it has a step or field.
+  const went = came === "done" || came === "pageSends";
+  if (!went || before?.kind === "call" || last === undefined || !("step" in last))
+    return [...rows, row];
+  const told = TELLS[did]?.includes(last.step) === true;
+  if (told && came === "done") return rows;
+  if (!told && (last.step !== "filledFields" || !FILLS.includes(did))) return [...rows, row];
   const { at, detail } = last;
   return [...rows.slice(0, -1), { ...row, at, ...(detail === undefined ? {} : { detail }) }];
 }
@@ -32,8 +43,12 @@ export const detailedRows = (
   events: readonly FeedEvent[],
   stepOf: (event: FeedEvent) => readonly RunRow[],
 ): readonly RunRow[] =>
-  events.reduce<readonly RunRow[]>((rows, event) => {
-    if (event.kind === "call") return withCall(rows, event);
+  events.reduce<readonly RunRow[]>((rows, event, index) => {
+    if (event.kind === "call") {
+      // The agent's words can come between a step and its call.
+      const before = events.slice(0, index).findLast(({ kind }) => kind !== "agent");
+      return withCall(rows, event, before);
+    }
     if (event.kind !== "filled") return [...rows, ...stepOf(event)];
     const detail = event.field === "" ? {} : { detail: event.field };
     return [...rows, { at: new Date(event.at), step: "filledFields", ...detail }];

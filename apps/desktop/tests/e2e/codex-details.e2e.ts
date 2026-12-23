@@ -76,6 +76,22 @@ async function setup(language: Language, appearance: Appearance, codexAccount?: 
   return { app, folder, work, say: messagesOf(language) };
 }
 
+/** One added account, in the folder of the person's own Codex. */
+async function setupShared() {
+  const home = homeOf("shared", { email: EMAIL, planType: "team" });
+  const app = await startApp(
+    freshFolder("details-shared"),
+    {
+      language: "en",
+      appearance: "light",
+      codexPath: fileURLToPath(new URL("../key-codex.ts", import.meta.url)),
+      codexAccounts: [{ id: WORK, name: "Work", home }],
+    },
+    { CODEX_HOME: home },
+  );
+  return { app, home, say: messagesOf("en") };
+}
+
 const detail = (page: Page) => page.locator("[data-part=provider-detail]");
 const details = (page: Page) => detail(page).locator("[data-part=account-details]");
 
@@ -92,6 +108,12 @@ const press = (page: Page, say: Say, key: string) =>
   details(page)
     .getByRole("button", { name: say(key) })
     .click();
+
+async function signOut(page: Page, say: Say): Promise<void> {
+  const name = say("settings.providers.signOut");
+  await detail(page).getByRole("button", { name, exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
+}
 
 /** The words ApplyCalm wrote to the disk under `folder`, read as text whatever the file holds. */
 function written(folder: string): string {
@@ -162,6 +184,17 @@ for (const [language, appearance] of [
         await press(page, say, "settings.providers.detailsHide");
         await shown(details(page).getByText(say("settings.providers.detailsAsk")));
         assert.equal(await page.getByText(EMAIL).count(), 0);
+
+        // The yes ends with the sign-in it was given for, as the next may be another person's.
+        rmSync(join(work, "no-models"));
+        await press(page, say, "settings.providers.detailsShow");
+        await shown(details(page).getByText(EMAIL, { exact: true }));
+        await signOut(page, say);
+        await shown(details(page), { state: "detached" });
+        writeFileSync(join(work, "test-login"), "chatgpt");
+        await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+        await shown(details(page).getByText(say("settings.providers.detailsAsk")));
+        assert.equal(await page.getByText(EMAIL).count(), 0);
       } finally {
         await app.close();
       }
@@ -170,6 +203,35 @@ for (const [language, appearance] of [
     },
   );
 }
+
+void test("a sign-out takes back the yes of each account on that sign-in", LIMIT, async () => {
+  const { app, home, say } = await setupShared();
+  const { page } = app;
+  try {
+    for (const account of [undefined, WORK]) {
+      await open(page, account);
+      await press(page, say, "settings.providers.detailsShow");
+      await shown(details(page).getByText(EMAIL, { exact: true }));
+    }
+    await signOut(page, say);
+    await shown(details(page), { state: "detached" });
+    // The next person signs in, and neither page shows whose the sign-in is.
+    writeFileSync(join(home, "test-login"), "chatgpt");
+    await page.getByRole("button", { name: say("settings.providers.refresh") }).click();
+    for (const account of [WORK, undefined]) {
+      await open(page, account);
+      await shown(details(page).getByText(say("settings.providers.detailsAsk")));
+      const read = await page.evaluate(
+        (id) => window.applycalm.getCodexOverview(id),
+        account ?? null,
+      );
+      assert.equal(read.details, undefined);
+      assert.equal(await page.getByText(EMAIL).count(), 0);
+    }
+  } finally {
+    await app.close();
+  }
+});
 
 const dotOf = (part: Locator) => part.locator("[data-colour]");
 

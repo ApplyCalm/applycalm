@@ -1,4 +1,5 @@
 // IPC handlers for Settings' Codex accounts: add, rename, remove, the account runs use, and a home.
+import { realpath } from "node:fs/promises";
 import { type BrowserWindow, dialog } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -16,6 +17,7 @@ import {
   chooseAccount,
   colourAccount,
   deleteAccountFolder,
+  hideAccountDetails,
   makeAccount,
   removeAccount,
   renameAccount,
@@ -23,7 +25,7 @@ import {
   showAccountDetails,
   withAccount,
 } from "./codex-accounts.ts";
-import { defaultHolderOf } from "./codex-sessions.ts";
+import { defaultHolderOf, signOutFolderOf } from "./codex-sessions.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
@@ -62,9 +64,12 @@ export function serveCodexAccounts(
   handle(window, CHANNELS.colourCodexAccount, CodexAccountColourSchema, (request) =>
     keeper.edit((current) => colourAccount(current, request)),
   );
-  handle(window, CHANNELS.showCodexDetails, CodexAccountDetailsSchema, (request) =>
-    keeper.edit((current) => showAccountDetails(current, request)),
-  );
+  handle(window, CHANNELS.showCodexDetails, CodexAccountDetailsSchema, async (request) => {
+    if (request.show) return keeper.edit((current) => showAccountDetails(current, request));
+    const own = (await signOutFolderOf(place.codexEnv))?.home;
+    const homes = { data: await realpath(data), own };
+    return keeper.edit((current) => hideAccountDetails(current, request.account, homes));
+  });
   handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, (id) =>
     removeAccount(data, keeper, signIns, id),
   );

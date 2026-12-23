@@ -11,6 +11,8 @@ export interface PageFind {
   /** Counts the asks for the bar since it opened. With none it is closed. */
   readonly asked: number;
   readonly ask: () => void;
+  /** Whether the shortcut was pressed in the tab's page, which then gets the keys back. */
+  readonly fromPage: () => boolean;
   readonly close: () => void;
   /** Takes the find shortcut pressed in the browser pane, so the activity's find leaves it. */
   readonly onKeyDown: (event: KeyboardEvent) => void;
@@ -19,23 +21,33 @@ export interface PageFind {
 /** Find on page's state. `placed` says that a page is on show, so there is something to search. */
 export function usePageFind(placed: boolean): PageFind {
   const [asked, setAsked] = useState(0);
-  const ask = useCallback(() => setAsked((turn) => turn + 1), []);
+  const origin = useRef<"page" | "app">("app");
+  const more = useCallback(() => setAsked((turn) => turn + 1), []);
+  const open = asked > 0;
+  // A second ask from the open bar's own field selects its phrase, and changes nothing else.
+  const ask = useCallback(() => {
+    if (!open) origin.current = "app";
+    more();
+  }, [open, more]);
+  const fromPage = useCallback(() => origin.current === "page", []);
   const close = useCallback(() => setAsked(0), []);
   if (!placed && asked > 0) setAsked(0);
   useEffect(
     () =>
       window.applycalm.onPageFind(({ kind }) => {
-        if (kind === "asked") ask();
         if (kind === "closed") close();
+        if (kind !== "asked") return;
+        origin.current = "page";
+        more();
       }),
-    [ask, close],
+    [more, close],
   );
   const onKeyDown = (event: KeyboardEvent): void => {
     if (!placed || popupOpen() || !asksFind(event, onMac())) return;
     event.preventDefault();
     ask();
   };
-  return { asked, ask, close, onKeyDown };
+  return { asked, ask, fromPage, close, onKeyDown };
 }
 
 interface PageFindBarProps {
@@ -51,6 +63,8 @@ function usePageSearch(onTrouble: () => void) {
   const phrase = useRef("");
   const last = useRef<Asked>("nothing");
   const [outcome, keep] = useOutcome();
+  // A search waits while the agent acts, and has found neither something nor nothing until then.
+  const [waits, setWaits] = useState(false);
   const look = useCallback(
     (asked: Asked, forward = true) => {
       last.current = asked;
@@ -62,6 +76,7 @@ function usePageSearch(onTrouble: () => void) {
   useEffect(() => {
     const unheard = window.applycalm.onPageFind((event) => {
       if (event.kind !== "found") return;
+      setWaits(false);
       keep({ at: event.at, of: event.of, asked: last.current });
       last.current = "nothing";
     });
@@ -69,13 +84,16 @@ function usePageSearch(onTrouble: () => void) {
     look("nothing");
     return () => {
       unheard();
-      window.applycalm.stopFind().catch(onTrouble);
+      // The person went elsewhere in the app, so the keys stay there.
+      window.applycalm.stopFind(false).catch(onTrouble);
     };
   }, [keep, look, onTrouble]);
   return {
     outcome,
+    waits,
     onQuery: (query: string): void => {
       phrase.current = query.trim() === "" ? "" : query;
+      setWaits(phrase.current !== "");
       if (phrase.current === "") keep(NONE);
       look(phrase.current === "" ? "nothing" : "phrase");
     },
@@ -91,7 +109,7 @@ export function PageFindBar({ find, onTrouble }: PageFindBarProps) {
   // The keys go back to the page when the shortcut was pressed there, and else to the toolbar.
   // The page's next key would take the tab from the agent, so it gets none it did not have.
   const close = async (): Promise<void> => {
-    const back = await window.applycalm.stopFind();
+    const back = await window.applycalm.stopFind(find.fromPage());
     find.close();
     if (!back) document.querySelector<HTMLElement>("[data-part=more]")?.focus();
   };

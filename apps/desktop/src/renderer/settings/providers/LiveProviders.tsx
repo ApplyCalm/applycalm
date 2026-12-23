@@ -16,6 +16,7 @@ import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import {
   accountsOf,
+  askAgainAfter,
   readCodex,
   useAccountActions,
   useAccountLook,
@@ -414,7 +415,7 @@ export function useLiveProviders({
       onCancelInstall: installs.onCancelInstall,
       onGuide: installs.onGuide,
       ...signIns.actions,
-      onSignOut,
+      ...askAgainAfter(state, { ...signIns.actions, onSignOut }),
       onPickModel: (model) => state.choose({ codexModel: model }),
       onPickEffort: (codexEffort) => state.choose({ codexEffort }),
       onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),

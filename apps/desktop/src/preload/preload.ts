@@ -81,7 +81,7 @@ const bridge: ApplyCalmBridge = {
   pictureTab: async () => parsePicture(await ipcRenderer.invoke(CHANNELS.pictureTab)) ?? undefined,
   reviewForm: (application) => answeredTrue(CHANNELS.reviewForm, application),
   findOnPage: (ask) => done(CHANNELS.findOnPage, ask),
-  stopFind: () => answeredTrue(CHANNELS.stopFind),
+  stopFind: (toPage) => answeredTrue(CHANNELS.stopFind, toPage),
   onPageFind: (listener) => {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parsePageFindEvent(raw));
     ipcRenderer.on(CHANNELS.pageFind, receive);

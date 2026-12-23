@@ -21,7 +21,7 @@ import {
 import { browserBar, read, toFill, turnsIn, type } from "./fill-steps.ts";
 import { fieldOf } from "./find-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { endings, firstTurnCalls } from "./job-steps.ts";
+import { endings } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { menuOf } from "./more-steps.ts";
 
@@ -136,7 +136,8 @@ for (const language of ["en", "ar"] as const) {
     LIMIT,
     async () => {
       const fill = { calls: [read, type("First name *", "Rana")], waits: true };
-      const other = { calls: firstTurnCalls(`${form}?other`) };
+      // The other job's agent does nothing yet, so the page in the tab stays as it is.
+      const other = { calls: [], waits: true };
       const turns = [...turnsIn(language, form, [fill]), other];
       const app = await appWith(`find-page-agent-${language}`, language, turns);
       const { page } = app;
@@ -159,7 +160,7 @@ for (const language of ["en", "ar"] as const) {
         await attachmentShot(page, join(shots, `${language}-agent.png`));
         assert.equal(await bar.getByRole("status").innerText(), say("browser.agentDriving"));
         assert.equal((await endings(page)).at(-1), "working");
-        // Another job starts from elsewhere and takes the tab, so the bar has no page of this one.
+        // Another job starts from elsewhere and takes the tab before it opens a page there.
         await page.evaluate(
           (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),
           `${form}?other`,

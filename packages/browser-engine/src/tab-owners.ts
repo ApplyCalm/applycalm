@@ -5,6 +5,8 @@
 export interface TabOwners {
   /** Binds the primary tab `tabId` to `application` (replaces any prior primary owner). */
   readonly bindPrimary: (tabId: number, application: number) => void;
+  /** Calls `hear` after each binding of the primary tab, until what it gives back is run. */
+  readonly onBind: (hear: () => void) => () => void;
   /** Marks `childTabId` as a child of `openerTabId`, inheriting its owner if one is bound. */
   readonly inheritChild: (openerTabId: number, childTabId: number) => void;
   /** Search results leave with the application, but have no job for forms or downloads. */
@@ -48,11 +50,17 @@ export function createTabOwners(): TabOwners {
   const children = new Set<number>();
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
+  const hearers = new Set<() => void>();
   return {
     bindPrimary: (tabId, application) => {
       children.delete(tabId);
       left.delete(tabId);
       owners.set(tabId, application);
+      for (const hear of hearers) hear();
+    },
+    onBind: (hear) => {
+      hearers.add(hear);
+      return () => void hearers.delete(hear);
     },
     bindSource: (tabId, application) => {
       children.add(tabId);
