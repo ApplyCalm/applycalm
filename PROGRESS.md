@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
 - 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
 - 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
 - 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
@@ -62,4 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add text size, contrast, motion, time format, the send key and two confirmations to Settings, General.
 - 2026-12-23 Type-check the tests of the shared components.
 - 2026-12-23 Open a job search's menu clear of its heading, make its agent one full-width field, and show at once on an open record that its search was removed.
-- 2026-12-23 Let a job search pick the agent its new applications start with.

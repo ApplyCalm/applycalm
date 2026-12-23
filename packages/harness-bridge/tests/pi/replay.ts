@@ -14,12 +14,15 @@ const request = Schema.decodeUnknownSync(
       message: Schema.optionalKey(Schema.String),
       cancelled: Schema.optionalKey(Schema.Boolean),
       level: Schema.optionalKey(Schema.String),
+      streamingBehavior: Schema.optionalKey(Schema.String),
     }),
   ),
 );
 const scenario = process.argv[2];
 const answer = (value: object) => console.log(JSON.stringify(value));
 const model = { provider: "sample", id: "scripted", name: "Scripted" };
+
+const begins = (role: string) => answer({ type: "message_start", message: { role } });
 
 function reply(text: string, stopReason: string) {
   const content = [{ type: "text", text }];
@@ -34,7 +37,7 @@ if (scenario === "catalog" && process.argv[3] === "--version") {
 let thinkingLevel = "low";
 if (scenario !== "missing") writeFileSync("ready", "");
 for await (const line of createInterface({ input: process.stdin })) {
-  const { type, id, message, cancelled, level } = request(line);
+  const { type, id, message, cancelled, level, streamingBehavior } = request(line);
   appendFileSync("calls", type + "\n");
   const response = { type: "response", command: type, id, success: true };
   if (type === "get_available_models") {
@@ -77,6 +80,13 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(level, "high");
     if (scenario !== "clamped") thinkingLevel = level;
     answer(response);
+  } else if (type === "prompt" && streamingBehavior === "steer") {
+    assert.equal(message, "I can start in March.");
+    const disposition = scenario === "steer-handled" ? "handled" : "queued";
+    answer({ ...response, success: scenario !== "steer-refused", data: { disposition } });
+    if (scenario === "steer") begins("user");
+    reply("Finished", "stop");
+    answer({ type: "agent_settled", aborted: false });
   } else if (type === "prompt") {
     assert.equal(message, "ApplyCalm task:\n/mcp");
     if (scenario === "refused") {
@@ -87,6 +97,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     // Pi takes the task only as it is told to stop, as one whose answer crossed the stop does.
     if (scenario === "late") continue;
     answer({ ...response, data: { disposition: "started" } });
+    if (scenario?.startsWith("steer")) {
+      begins("user");
+      begins("assistant");
+      continue;
+    }
     answer({ type: "message_end", message: { role: "user", content: "Sample" } });
     reply("First\u2028line\u2029second", "toolUse");
     answer({ type: "extension_ui_request", id: "permission", method: "confirm" });
@@ -111,6 +126,9 @@ for await (const line of createInterface({ input: process.stdin })) {
   } else if (scenario === "late" && type === "abort") {
     answer({ ...response, command: "prompt", id: "prompt", data: { disposition: "started" } });
     answer({ type: "agent_settled", aborted: true });
+  } else if (scenario === "steer-unread" && (type === "clear_queue" || type === "abort")) {
+    // Pi clears the words it never read as it is told to, and exits as its input closes.
+    continue;
   } else if (scenario !== "refused" && !(scenario === "late" && type === "clear_queue"))
     throw new Error("Unexpected RPC command");
 }

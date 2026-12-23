@@ -1,6 +1,7 @@
 // Runs a tool that prints one JSON event a line, and passes on what each line says.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { Effect } from "effect";
+import { steersOf } from "../steer.ts";
 import { CliFailure, type CliProvider, type CliTurn } from "./provider.ts";
 
 export interface CliCommand {
@@ -9,6 +10,8 @@ export interface CliCommand {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
   readonly input?: string;
+  /** What the tool reads for words sent into its turn, for one that takes them. */
+  readonly steer?: (id: string, words: string) => string;
 }
 
 /** What one line of a tool's output means for the turn. */
@@ -16,11 +19,15 @@ export type Heard =
   | { readonly kind: "started" }
   | { readonly kind: "said"; readonly words: string }
   | { readonly kind: "found"; readonly addresses: readonly string[] }
+  | { readonly kind: "read"; readonly ids: readonly string[] }
+  | { readonly kind: "dropped"; readonly ids: readonly string[] }
+  | { readonly kind: "cut" }
   | { readonly kind: "ended" }
   | { readonly kind: "failed"; readonly step: string };
 
 const STOP_MS = 2000;
 
+// A tool that takes words while it works reads them from its input, which stays open for them.
 function launch(command: CliCommand) {
   const child = spawn(command.program, command.args, {
     cwd: command.cwd,
@@ -36,7 +43,8 @@ function launch(command: CliCommand) {
     child.once("exit", () => done());
     child.once("error", () => done());
   });
-  child.stdin.end(command.input ?? "");
+  if (command.steer) child.stdin.write(command.input ?? "");
+  else child.stdin.end(command.input ?? "");
   return {
     child,
     async stop() {
@@ -114,6 +122,27 @@ function listener(turn: CliTurn) {
   };
 }
 
+/** The words sent into the turn `child` works on, and what its lines say of them. */
+function steersInto(child: ChildProcessWithoutNullStreams, command: CliCommand, turn: CliTurn) {
+  const { steer } = command;
+  let sent = false;
+  const steers = steersOf("found" in turn ? undefined : turn.takesWords, async (id, words) => {
+    sent = true;
+    child.stdin.write(steer?.(id, words) ?? "");
+  });
+  return {
+    open: () => steer && steers.open(),
+    end: steers.end,
+    /** Whether `heard` tells of sent words alone, so the turn goes on. */
+    heed(heard: Heard) {
+      if (heard.kind === "read") for (const id of heard.ids) steers.read(id);
+      if (heard.kind === "dropped") for (const id of heard.ids) steers.dropped(id);
+      // Sent words can cut a reply off, which ends that reply and not the turn.
+      return heard.kind === "read" || heard.kind === "dropped" || (heard.kind === "cut" && sent);
+    },
+  };
+}
+
 /** Runs one turn of a tool whose events `read` turns into what the turn hears. */
 export const runLines = (
   provider: CliProvider,
@@ -123,6 +152,7 @@ export const runLines = (
 ) =>
   withTool(provider, command, async (child, stopped) => {
     const hear = listener(turn);
+    const steers = steersInto(child, command, turn);
     let started = false;
     const fail = (step: string) => {
       // A tool past its lockdown gets no time to wind down.
@@ -132,18 +162,25 @@ export const runLines = (
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw fail(heard.step);
+      if (steers.heed(heard)) return undefined;
       // The first line says which tools the turn has, so nothing counts before it.
       started ||= heard.kind === "started";
       if (!started) throw fail("lockdown");
-      return hear(heard).catch((error: unknown) => ({ error }));
+      if (heard.kind === "cut") throw fail("prompt");
+      const end = await hear(heard).catch((error: unknown) => ({ error }));
+      if (heard.kind === "started") steers.open();
+      return end;
     };
-    for await (const line of linesOf(child))
-      for (const heard of read(line)) {
-        if (stopped.aborted) break;
-        const end = await heed(heard);
-        if (end !== undefined) return end;
-      }
-    throw new CliFailure({ provider, step: "closed" });
+    const ended = async () => {
+      for await (const line of linesOf(child))
+        for (const heard of read(line)) {
+          if (stopped.aborted) break;
+          const end = await heed(heard);
+          if (end !== undefined) return end;
+        }
+      throw new CliFailure({ provider, step: "closed" });
+    };
+    return ended().finally(steers.end);
   }).pipe(
     Effect.flatMap((end) =>
       typeof end === "string" ? Effect.succeed(end) : Effect.die(end.error),

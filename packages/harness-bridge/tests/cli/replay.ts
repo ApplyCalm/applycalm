@@ -3,6 +3,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { steeredAgent, steeredClaude } from "./replay-steer.ts";
 import { signIn, signOut } from "./replay-sign-in.ts";
 
 const [folder = "", tool = "", ...args] = process.argv.slice(2);
@@ -17,6 +18,7 @@ const say = (text: string) =>
 
 async function claude() {
   if (args[0] === "auth") return print({ loggedIn: !signedOut });
+  if (model.startsWith("steer")) return steeredClaude(folder, model);
   const input = readFileSync(0, "utf8");
   if (input.includes("control_request"))
     return print({
@@ -120,6 +122,18 @@ function agentCalls() {
   return path ? [...calls, { toolCallId: id, status: "in_progress", ...stray }] : calls;
 }
 
+const HELLO = { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { close: {} } } };
+const chosen = new Map([
+  ["model", "one"],
+  ["mode", "default"],
+  ["autopilot", "on"],
+]);
+const options = () => [
+  option("model", chosen.get("model") ?? "", ["one", "two"]),
+  option("mode", chosen.get("mode") ?? "", ["default", "applycalm"]),
+  option("autopilot", chosen.get("autopilot") ?? "", ["on", "off"]),
+];
+
 /** One session of an agent that speaks the Agent Client Protocol. */
 async function agent() {
   if (args[0] === "whoami") {
@@ -131,22 +145,13 @@ async function agent() {
     process.exit(2);
   }
   writeFileSync(join(folder, "pid"), String(process.pid));
-  const chosen = new Map([
-    ["model", "one"],
-    ["mode", "default"],
-    ["autopilot", "on"],
-  ]);
-  const options = () => [
-    option("model", chosen.get("model") ?? "", ["one", "two"]),
-    option("mode", chosen.get("mode") ?? "", ["default", "applycalm"]),
-    option("autopilot", chosen.get("autopilot") ?? "", ["on", "off"]),
-  ];
+  const steered = steeredAgent(folder);
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = JSON.parse(line);
     appendFileSync(join(folder, "asked"), JSON.stringify({ method, params }) + "\n");
     const answer = (result: object) => print({ jsonrpc: "2.0", id, result });
     if (method === "initialize")
-      answer({ protocolVersion: 1, agentCapabilities: { sessionCapabilities: { close: {} } } });
+      answer({ ...HELLO, ...(steered ? { agentInfo: { name: tool, ...steered.info } } : {}) });
     if (method === "session/new" && signedOut)
       print({ jsonrpc: "2.0", id, error: { code: -32000, message: "Sign in first" } });
     else if (method === "session/new") answer({ sessionId: "s", configOptions: options() });
@@ -157,6 +162,7 @@ async function agent() {
     if (method === "session/close" && existsSync(join(folder, "stuck-close")))
       print({ jsonrpc: "2.0", id, error: { code: -32603, message: "Not closed" } });
     else if (method === "session/close") answer({});
+    if (steered?.takes(id, method)) continue;
     if (method !== "session/prompt") continue;
     const tell = (update: object) =>
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });

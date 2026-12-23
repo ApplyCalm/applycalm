@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Effect, Result } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider } from "../../src/cli/provider.ts";
+import type { Steer } from "../../src/steer.ts";
 
 /** Puts a stand-in for `tool` in `folder`, under the name its vendor gives the command. */
 export function plantCli(folder: string, tool: CliProvider, command: string = tool) {
@@ -41,10 +42,29 @@ const parts = {
   task: "Fill it",
 };
 
+const SERVER = {
+  url: "http://127.0.0.1:1/mcp",
+  authorization: "Bearer sample-token",
+  toolTimeoutSec: 60,
+};
+
 const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
   const result = await Effect.runPromise(Effect.result(run));
   return Result.isFailure(result) ? result.failure.step : result.success;
 };
+
+/** Sends `words` into the turn `run` starts as soon as it takes them, and when its agent got them. */
+async function steered(
+  run: (part: { takesWords: (steer: Steer) => void }) => Parameters<typeof ended>[0],
+  words: string,
+) {
+  let got: ReturnType<Steer> | undefined;
+  const takesWords = (steer: Steer) => {
+    got = steer(words);
+  };
+  const end = await ended(run({ takesWords }));
+  return { end, taken: got !== undefined, at: await got };
+}
 
 const runs = (pid: number) => {
   try {
@@ -74,8 +94,7 @@ function toolIn(folder: string, provider: CliProvider) {
       await save?.();
     },
   };
-  const server = { url: "http://127.0.0.1:1/mcp", authorization: "Bearer sample-token" };
-  const turn = { ...base, server: { ...server, toolTimeoutSec: 60 } };
+  const turn = { ...base, server: SERVER };
   const search = {
     ...base,
     found: async (addresses: readonly string[]) => {
@@ -95,6 +114,10 @@ function toolIn(folder: string, provider: CliProvider) {
     turn: (model: string) => harness(model).runTurn(turn),
     run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>
       ended(harness(model).runTurn({ ...turn, pictures })),
+    steer: (model: string, words: string, scenario = "") => {
+      if (scenario) writeFileSync(join(folder, "steers"), scenario);
+      return steered((part) => harness(model).runTurn({ ...turn, ...part }), words);
+    },
     search: (model: string) => ended(harness(model).runSearch(search)),
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
     stray: (path = "/sample.txt", id = "foreign") =>
