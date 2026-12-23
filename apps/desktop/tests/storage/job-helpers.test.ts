@@ -1,9 +1,10 @@
 // End-to-end storage + fake-harness tests for helper runner lifecycle (ARCHITECTURE §3.7).
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { addApplication } from "@applycalm/core/applications";
 import {
   helperRunStatus,
@@ -341,5 +342,62 @@ void test("a Stop pressed while a helper is still starting holds, and the helper
       } finally {
         await runner.stop();
       }
+    },
+  ));
+
+void test("a helper its turn ended while starting makes no folder and starts no AI", () =>
+  withHelperWorkspace(
+    "applycalm-job-helpers-late-start",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harnessId: "codex",
+        harness: () => assert.fail("The helper's AI started"),
+        providers: { read: () => assert.fail("The helper read where its text goes") },
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+      });
+      const before = statSync(runsDir, { bigint: true }).mtimeNs;
+      const starting = runner.delegate({ task: "Check the gaps." });
+      await runner.stop();
+      await starting;
+      assert.deepEqual(await statesIn(workspace, app), ["turnEnded"]);
+      assert.equal(statSync(runsDir, { bigint: true }).mtimeNs, before);
+    },
+  ));
+
+void test("a Stop pressed while the app reads where the text goes starts no AI", () =>
+  withHelperWorkspace(
+    "applycalm-job-helpers-stop-read",
+    async ({ root, runsDir, workspace, app, parentRun }) => {
+      let started = 0;
+      const pressed = Promise.withResolvers<void>();
+      const read = async () => {
+        pressed.resolve(runner.stopOne(parentRun + 1));
+        // The press reaches the helper before the read answers.
+        await setImmediate();
+        return undefined;
+      };
+      const runner = createHelperRunner({
+        workspace,
+        folder: root,
+        runs: runsDir,
+        harnessId: "codex",
+        harness: () => {
+          started += 1;
+          return fakeHarness([], { waits: true });
+        },
+        providers: { read },
+        application: app,
+        parentRun,
+        ended: new AbortController().signal,
+      });
+      await runner.delegate({ task: "Check the gaps." });
+      await pressed.promise;
+      assert.equal(started, 0);
+      assert.deepEqual(await statesIn(workspace, app), ["byPerson"]);
     },
   ));
