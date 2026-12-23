@@ -26,14 +26,22 @@ import { openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
 import { onceATurn } from "./once-a-turn.ts";
-import { type Answer, type FormWatch, followForms, loadsPage, movedOff, passes } from "./held.ts";
+import {
+  type Answer,
+  type FormWatch,
+  followForms,
+  forAnother,
+  loadsPage,
+  movedOff,
+  passes,
+} from "./held.ts";
 import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
 import { carryPress, mayPost, watchPresses } from "./presses.ts";
 import { watchKeys } from "./keys.ts";
 import { sendersOf, unhashed } from "./senders.ts";
-import { refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
+import { letGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { tabOwners } from "./tab-owners.ts";
 
 /** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
@@ -179,8 +187,9 @@ function weigh(details: OnBeforeRequestListenerDetails, answer: Answer): void {
   if (page === undefined) return answer({ cancel: true });
   // A form moved off counts no press, and leaves the notes kept for the page's next forms alone.
   const sender = moved ? undefined : senders.of(page, details);
-  const pressed = sender !== undefined && mayPost(sender, Date.now());
-  if (!moved && !refusedOpening(page, details) && pressed) return answer({ cancel: false });
+  const pressed =
+    sender !== undefined && mayPost(sender, Date.now()) && !forAnother(sender, details.url);
+  if (!moved && !refusedOpening(page, details) && pressed) return letGo(sender, details, answer);
   refusePost(sender ?? page);
   if (moved) waitsStill(page, Date.now());
   else pressTried(sender ?? page, Date.now(), details.url);

@@ -1,0 +1,108 @@
+// The fields a request carries, read as its site reads them, whichever way its page wrote them: a
+// form by its two encodings, a JSON text or an address (ARCHITECTURE §4.4). A change here is the
+// owner's to read line by line (rule 28).
+
+/** A request's body as Electron gives it, in parts. One of a file has no bytes, only its place. */
+export type Body = readonly { readonly bytes?: Buffer }[];
+
+/** A field a request carries. One that takes a file has the file's name for its value. */
+export interface Field {
+  readonly name: string;
+  readonly value: string;
+  readonly file?: true;
+}
+
+/** `text` with its line breaks alike, which a form sends as two characters and a script as one. */
+export const alike = (text: string): string => text.toWellFormed().replaceAll(/\r\n?/g, "\n");
+
+const field = ([name, value]: readonly [string, string]): Field => ({
+  name: alike(name),
+  value: alike(value),
+});
+
+/** The fields of an address's query, or of a body written as one. */
+const inQuery = (text: string): Field[] => [...new URLSearchParams(text)].map(field);
+
+// A form in parts writes these characters of a name so, as they would end it.
+const ESCAPED = { "%22": '"', "%0D": "\r", "%0A": "\n" };
+const unescaped = (name: string): string =>
+  Object.entries(ESCAPED).reduce((text, [code, char]) => text.replaceAll(code, char), name);
+
+/** The word `key` of the first line of a part, as `name` is, or nothing when it has none. */
+const wordOf = (head: string, key: string): string | undefined => {
+  const found = new RegExp(`(?:^|[\\s;])${key}="([^"]*)"`, "i").exec(head)?.[1];
+  return found === undefined ? undefined : unescaped(found);
+};
+
+/** The fields of a form sent in parts, or nothing when `text` is no such form. */
+function inParts(text: string): Field[] | undefined {
+  // The line that parts the fields comes first.
+  const mark = /^--[^\r\n]+(?=\r\n)/.exec(text)?.[0];
+  if (mark === undefined) return undefined;
+  return text.split(mark).flatMap((part) => {
+    const at = part.indexOf("\r\n\r\n");
+    const head = part.slice(0, Math.max(at, 0));
+    const name = wordOf(head, "name");
+    if (name === undefined) return [];
+    const file = wordOf(head, "filename");
+    if (file !== undefined) return [{ name: alike(name), value: alike(file), file: true as const }];
+    return [field([name, part.slice(at + 4).replace(/\r\n$/, "")])];
+  });
+}
+
+/** The fields of a form of `body`, by either of the two ways a browser writes one. */
+export function formIn(body: Body): Field[] | undefined {
+  const text = textOf(body);
+  // A form written as an address has no space or quote of its own.
+  return inParts(text) ?? (/^[^\s"={]+=[^\s"]*$/.test(text) ? inQuery(text) : undefined);
+}
+
+/** The words of `body`, with nothing for a file, of whose content Electron tells nothing. */
+const textOf = (body: Body): string =>
+  Buffer.concat(body.flatMap(({ bytes }) => bytes ?? [])).toString("utf8");
+
+/** What a JSON text holds, each value under its nearest name. */
+function inJson(value: unknown, name = ""): Field[] {
+  if (Array.isArray(value)) return value.flatMap((each: unknown) => inJson(each, name));
+  if (typeof value === "object" && value !== null)
+    return Object.entries(value).flatMap(([key, each]: [string, unknown]) => {
+      const inside = inJson(each, key);
+      return inside.length === 0 ? [field([key, ""])] : inside;
+    });
+  const said = typeof value === "string" ? value : JSON.stringify(value);
+  return value === null ? [] : [field([name, said])];
+}
+
+/** `text` read as JSON, or nothing when it is none. */
+function jsonOf(text: string): unknown {
+  if (!/^\s*[[{]/.test(text)) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Words that only begin as JSON does are the page's own.
+    return undefined;
+  }
+}
+
+// A field may hold a JSON text, as one that carries a whole form does, and that may hold another.
+const MOST_INSIDE = 4;
+
+/** `fields`, with those that a JSON text in one of them holds. */
+const opened = (fields: readonly Field[], left = MOST_INSIDE): Field[] =>
+  fields.flatMap((one) => {
+    const json = left === 0 || one.file ? undefined : jsonOf(one.value);
+    return json === undefined ? [one] : [one, ...opened(inJson(json), left - 1)];
+  });
+
+/** Every field the request to `url` with `body` carries, and its words when it is no form. */
+export function fieldsOf({ url, body = [] }: { url: string; body?: Body | undefined }): {
+  readonly fields: readonly Field[];
+  readonly words: string;
+} {
+  const form = formIn(body);
+  const words = form === undefined ? textOf(body) : "";
+  const json = jsonOf(words);
+  const fields = form ?? (json === undefined ? [] : inJson(json));
+  const query = inQuery(URL.parse(url)?.search ?? "");
+  return { fields: opened([...query, ...fields]), words: json === undefined ? words : "" };
+}

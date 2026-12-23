@@ -18,15 +18,22 @@ void test(
       holdsKey: { keys: ["keydown Enter", "keyup Enter"], sites: [] },
       // A held request and its retries are one, which Send it sends once.
       sendsOnce: { sent: true, sites: 1, ends: ["sent"] },
-      // Two files may differ though all else is the same, so Send it sends both.
-      sendsBoth: { sites: 1, ends: ["sent"] },
+      // One is sent though another request came between, and so is one of two that only what their
+      // file holds could tell apart: one press sends one application.
+      sendsBetween: { sites: 1, ends: ["sent"] },
+      sendsAlike: { sites: 1, ends: ["sent"] },
       // Submit sent what was held, so its line ends as sent, and the draft beside it waits on.
       submitsOnce: { early: 0, letGo: 1, again: false, sites: 2, ends: ["sent", "unsent"] },
+      // The same when either of the two was the browser's own form.
+      submitsForm: { again: false, sites: 1, ends: ["sent"] },
+      submitsOver: { again: false, sites: 1, ends: ["sent"] },
+      // Submit is no yes to the other site, whose line waits on, also for what its page tries again.
+      submitsApart: { sites: 2, ends: ["sent", "unsent"] },
       // The site answered the first of the two alone, so the line that names both does not say sent.
       tellsOfBoth: { sites: 1, ends: ["noAnswer"] },
       // The form had its answer, so its line says sent whatever became of the draft.
       tellsOfForm: { sites: 2, ends: ["sent"] },
-      // The frame's own load goes too, or it would wait for ever.
+      // The frame's own load is the one that goes, or it would wait for ever.
       endsLoad: { sites: 1, ends: ["sent"] },
       // The next act tells the agent, once, and none does after the person's own press.
       tellsOfWorker: {
@@ -50,16 +57,20 @@ void test(
       // Send it, and then the person's own Submit.
       "POST /applications",
       "POST /applications",
-      // Send it for two files.
+      // Send it for one between drafts, and for two files.
+      "POST /applications",
+      "POST /applications",
+      // The person's Submit, three times.
+      "POST /applications",
       "POST /applications",
       "POST /applications",
       // Send it for two.
       "POST /applications",
       // Send it for a form and a script's try of it.
       "POST /applications",
-      "POST /applications",
       // Send it for the form whose draft gets no answer.
       "POST /applications",
+      "POST /draft",
       "POST /draft",
       // What the page sent after the person's own Submit.
       "POST /receipt",

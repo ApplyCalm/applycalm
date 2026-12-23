@@ -19,55 +19,59 @@ void test("a form sent again asks the same, whatever mark parts its fields", () 
   assert.equal(askOf({ method: "POST", url }), askOf({ method: "POST", url }));
 });
 
+void test("a form asks the same by the browser's own writing and by a script's", () => {
+  assert.equal(post(bytes("name=Mira")), post(fields("QSlBvXvLlBBByCBp", "Mira")));
+  // The browser breaks a line by two characters, and a script by one.
+  assert.equal(post(bytes("note=I%0D%0Akeep")), post(bytes("note=I%0Akeep")));
+});
+
 void test("another answer, address or method asks something else", () => {
   assert.notEqual(
     post(fields("QSlBvXvLlBBByCBp", "Mira")),
     post(fields("eLNIe0KBHscxMTjo", "Omar")),
   );
   assert.notEqual(post(bytes("a=1")), post(bytes("a=2")));
+  assert.notEqual(post(bytes('{"a":1}')), post(bytes('{"a":2}')));
   assert.notEqual(post(), askOf({ method: "POST", url: `${url}?draft` }));
   assert.notEqual(post(), askOf({ method: "PUT", url }));
 });
 
-void test("a form with a file is never one sent again, as Electron tells nothing of what is in it", () => {
-  const cv = bytes('name="cv"; filename="cv.pdf"');
-  assert.equal(post(cv, { blobUUID: "1" }), undefined);
-  assert.equal(post({ blobUUID: "1" }), undefined);
+const cv = (mark: string, name: string, file: string) => [
+  bytes(
+    `--${mark}\r\nname="name"\r\n\r\n${name}\r\n--${mark}\r\nname="cv"; filename="${file}"\r\n\r\n`,
+  ),
+  { blobUUID: mark },
+  bytes(`\r\n--${mark}--\r\n`),
+];
+
+void test("a form with a file asks the same as another whose file has that name", () => {
+  // Electron tells nothing of what a file holds, so the two may be one, and one press sends one.
+  assert.equal(post(...cv("b1", "Mira", "cv.pdf")), post(...cv("b2", "Mira", "cv.pdf")));
+  assert.notEqual(post(...cv("b1", "Mira", "cv.pdf")), post(...cv("b2", "Mira", "letter.pdf")));
+  assert.notEqual(post(...cv("b1", "Mira", "cv.pdf")), post(...cv("b2", "Omar", "cv.pdf")));
+  assert.equal(post({ blobUUID: "1" }), post({ blobUUID: "2" }));
+  assert.notEqual(post({ blobUUID: "1" }), post());
 });
 
-const sentAs = (ask: string) => (request: number, at: number) => ({ request, ask, at });
-const [draft, form] = [sentAs("draft"), sentAs("form")];
+const sentAs =
+  (ask: string, script = true) =>
+  (request: number) => ({ request, ask, script });
+const [draft, form, own] = [sentAs("draft"), sentAs("form"), sentAs("form", false)];
 const idsOf = (all: Parameters<typeof onceEach>[0]) => onceEach(all).map(({ request }) => request);
 
-void test("only the newest of the tries that follow one another goes", () => {
-  const all = [
-    { request: 4, ask: "form", at: 9000 },
-    { request: 1, ask: "draft", at: 0 },
-    { request: 2, ask: "form", at: 10 },
-    { request: 3, ask: "form", at: 5000 },
-    { request: 5, ask: undefined, at: 12_000 },
-    { request: 6, ask: undefined, at: 15_000 },
-  ];
-  assert.deepEqual(idsOf(all), [1, 4, 5, 6]);
+void test("only the newest try of each request goes, whatever came between", () => {
+  assert.deepEqual(idsOf([form(4), draft(1), form(2), form(3)]), [1, 4]);
+  assert.deepEqual(idsOf([form(1), draft(2), form(3)]), [2, 3]);
+  // Two sent at one moment, as by a page that listens to its button twice.
+  assert.deepEqual(idsOf([form(1), form(2)]), [2]);
 });
 
-void test("a request sent again after another is no repeat, so each goes in its order", () => {
-  const saves = ["yes", "no", "yes"].map((ask, at) => ({ request: at + 1, ask, at: at * 1000 }));
-  assert.deepEqual(idsOf(saves), [1, 2, 3]);
-  // One not known may be anything, so it parts the tries as well.
-  const parted = ["yes", undefined, "yes"].map((ask, at) => ({ request: at, ask, at: at * 1000 }));
-  assert.deepEqual(idsOf(parted), [0, 1, 2]);
+void test("an answer saved as yes, no and yes ends as yes", () => {
+  const saves = ["yes", "no", "yes"].map((ask, at) => sentAs(ask)(at + 1));
+  assert.deepEqual(idsOf(saves), [2, 3]);
 });
 
-void test("drafts tried again after their form go after it, as the page sent them", () => {
-  assert.deepEqual(
-    idsOf([draft(1, 0), draft(2, 10), form(3, 20), draft(4, 2000), draft(7, 9000)]),
-    [1, 2, 3, 7],
-  );
-});
-
-void test("requests alike that a page sends at one moment are no retries, so all go in turn", () => {
-  assert.deepEqual(idsOf([form(1, 0), draft(2, 5), form(3, 10)]), [1, 2, 3]);
-  // Tried again together later, both go in place of those they repeat.
-  assert.deepEqual(idsOf([form(1, 0), form(3, 10), form(4, 2004), form(6, 2006)]), [4, 6]);
+void test("the browser's own form goes in place of every script's try of it", () => {
+  assert.deepEqual(idsOf([own(1), form(2), draft(3), form(4)]), [1, 3]);
+  assert.deepEqual(idsOf([form(1), draft(2), own(3)]), [2, 3]);
 });

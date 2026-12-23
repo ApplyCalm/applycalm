@@ -156,6 +156,10 @@ export function mayPost(page: WebContents, at: number): boolean {
   return postMayLeave(at - last.at, agentActing() || last.acts !== started);
 }
 
+/** Whether the person pressed in `page` after `since`. */
+export const pressedAfter = (page: WebContents, since: number): boolean =>
+  (pressed.get(page)?.at ?? -Infinity) > since;
+
 /**
  * Gives what to run when the person says OK to a question `page` asks in a box now. It counts as a
  * press, as the owner chose on 2026-12-22, only when a press of theirs counted as the box opened,

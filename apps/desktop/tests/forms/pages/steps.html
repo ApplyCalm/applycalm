@@ -102,7 +102,9 @@
         }
       });
       on("floods", async () => {
-        await Promise.allSettled(Array.from({ length: 30 }, () => post("/flood")));
+        // Each says something of its own, as requests that are the same go once.
+        const parts = Array.from({ length: 30 }, (_, part) => JSON.stringify({ part }));
+        await Promise.allSettled(parts.map((body) => post("/flood", { body })));
         window.pressed.push("flooded", "over");
       });
       on("opens", () => open("/steps#opened"));

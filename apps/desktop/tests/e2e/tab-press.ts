@@ -104,7 +104,8 @@ const SUBMIT_AT =
 
 /** The person's own click on the Submit of `page`. */
 export async function personSubmits(page: WebContents): Promise<void> {
-  const at = await inPage(page, SUBMIT_AT);
+  // Electron asks a page nothing while a load of it waits, but its own frame answers.
+  const at: unknown = await page.mainFrame.executeJavaScript(SUBMIT_AT);
   const [x, y] = Array.isArray(at) ? at.map(Number) : [];
   if (x === undefined || y === undefined) throw new Error("The page shows no Submit");
   const click = { x, y, button: "left", clickCount: 1 } as const;

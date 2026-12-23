@@ -328,7 +328,8 @@ function carriesFields({ url, type }: Sent, form: PressedForm | null | undefined
   return own !== null && own.origin === to.origin && own.pathname === to.pathname;
 }
 
-const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
+/** Whether `sent` sends something, rather than asks for it. */
+export const sends = ({ method }: Sent): boolean => !READS.has(method.toUpperCase());
 const reports = ({ type, url }: Sent): boolean => REPORTS.has(type) || counts(url);
 
 /** The pages of `on` wait for the request `id` from `at`, so they may send once it ends. */
