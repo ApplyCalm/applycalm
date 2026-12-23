@@ -135,7 +135,7 @@ async function read(
   const bytes = new Uint8Array(data);
   const kind = documentKind(bytes);
   if (kind !== null) {
-    const document = await lockChecked({ name: file.name, key, kind, bytes });
+    const document = await lockChecked({ name: file.name, key, kind, bytes }, stop.signal);
     return stop.signal.aborted ? undefined : document;
   }
   if (!shown && heifHeader(bytes)) show();

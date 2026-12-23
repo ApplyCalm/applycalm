@@ -129,6 +129,7 @@ export function UnlockDialog({
     >
       {locked === undefined ? null : (
         <PasswordForm
+          key={locked.file.key}
           id={form}
           locked={locked}
           onDone={() => {

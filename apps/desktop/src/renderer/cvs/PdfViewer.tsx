@@ -9,10 +9,11 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { openPdf, type PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
+import type { PDFDocumentProxy } from "@applycalm/resume-engine/pdf-view";
 import { Button, FOCUS, IconButton } from "@applycalm/ui";
 import { percent, year } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { inTime } from "../pdf-time.ts";
 import { onMac } from "../shortcuts.ts";
 import { asksFind } from "../workspace/thread-find.ts";
 import { PdfBox } from "./PdfBox.tsx";
@@ -29,6 +30,7 @@ import {
   stepPdfZoom,
   visiblePdfPages,
 } from "./pdf-layout.ts";
+import { openPdf } from "./pdf-open.ts";
 import { PdfPage } from "./PdfPage.tsx";
 
 // More pages than any CV has. A PDF past it is not shown, as T3 Code's viewer has its own limit.
@@ -43,12 +45,25 @@ interface Shape {
 
 type Opened = { readonly state: "opening" } | { readonly state: "failed" } | Shape;
 
-/** Opens the PDF and measures its pages. A page that fails to draw fails the whole viewer. */
+/**
+ * Opens the PDF and measures its pages. A page that fails to draw, or takes too long, fails the
+ * whole viewer, and its workers end.
+ */
 function useOpened(bytes: Uint8Array): [Opened, (error: unknown) => void] {
   const [opened, setOpened] = useState<Opened>({ state: "opening" });
+  const closing = useRef<() => void>(undefined);
+  const failed = useCallback((error: unknown) => {
+    console.error(error);
+    closing.current?.();
+    setOpened({ state: "failed" });
+  }, []);
   useEffect(() => {
-    const task = openPdf(bytes);
     let live = true;
+    const fail = (error: unknown) => {
+      if (live) failed(error);
+    };
+    const { task, close } = openPdf(bytes, fail);
+    closing.current = close;
     const open = async (): Promise<void> => {
       const pdf = await task.promise;
       if (pdf.numPages > MOST_PAGES) throw new Error(`The PDF has ${pdf.numPages} pages.`);
@@ -66,20 +81,12 @@ function useOpened(bytes: Uint8Array): [Opened, (error: unknown) => void] {
           pageWidth: first.width,
         });
     };
-    open().catch((error: unknown) => {
-      if (!live) return;
-      console.error(error);
-      setOpened({ state: "failed" });
-    });
+    inTime(open()).catch(fail);
     return () => {
       live = false;
-      void task.destroy();
+      close();
     };
-  }, [bytes]);
-  const failed = useCallback((error: unknown) => {
-    console.error(error);
-    setOpened({ state: "failed" });
-  }, []);
+  }, [bytes, failed]);
   return [opened, failed];
 }
 

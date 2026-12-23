@@ -16,6 +16,8 @@
     "./pdf-lock": "./src/pdf-lock.ts",
     "./pdf-text": "./src/pdf-text.ts",
     "./pdf-view": "./src/pdf-view.ts",
+    "./pdf-reader": "./src/pdf-reader.ts",
+    "./pdf-painter": "./src/pdf-painter.ts",
     "./line-direction": "./src/line-direction.ts"
   },
   "dependencies": {
