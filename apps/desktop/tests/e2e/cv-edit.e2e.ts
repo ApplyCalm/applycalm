@@ -9,7 +9,15 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
+import {
+  appWith,
+  attachmentShot,
+  FIT_TURN,
+  importCvs,
+  importTurn,
+  LUMEN,
+  toFitCard,
+} from "./fit-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
@@ -119,6 +127,20 @@ async function addEntry(page: Page, name: string) {
   await page.getByRole("option", { name }).click();
 }
 
+const formShot = (page: Page, name: string) => attachmentShot(page, join(shots, `${name}.png`));
+
+/** Takes the filled form from its top and from its foot. */
+async function formShots(page: Page, say: Say, language: "en" | "ar") {
+  const [top, foot] = [page.getByLabel(say("cvs.name"), { exact: true }), saveOf(page, say)];
+  // Its first field at the end of the view, so the form scrolls no further than its own top.
+  await top.evaluate((field) => field.scrollIntoView({ block: "end" }));
+  await formShot(page, `form-top-${language}`);
+  await foot.scrollIntoViewIfNeeded();
+  await formShot(page, `form-foot-${language}`);
+}
+
+const saveOf = (page: Page, say: Say) => page.getByRole("button", { name: say("cvs.save") });
+
 async function writeTexts(page: Page, say: Say, language: "en" | "ar") {
   const { name, title, summary } = WRITTEN[language];
   await page.getByLabel(say("cvs.name"), { exact: true }).fill(name);
@@ -168,7 +190,10 @@ async function changeCv(page: Page, say: Say, language: "en" | "ar") {
   const { study, tiles } = WRITTEN[language];
   const job = LUMEN[language].title;
   await writeTexts(page, say, language);
-  await addEntry(page, study);
+  await page.locator("[data-part=cv-entry]").click();
+  await shown(page.getByRole("option", { name: tiles }));
+  await formShot(page, `entries-${language}`);
+  await page.getByRole("option", { name: study }).click();
   await addEntry(page, tiles);
   assert.deepEqual(await namesIn(page, say, "cvs.entries"), [job, study, tiles]);
   const up = page.getByRole("button", { name: say("order.up", { name: isolated(tiles) }) });
@@ -224,18 +249,21 @@ for (const language of ["en", "ar"] as const) {
       const text = WRITTEN[language];
       try {
         const { page } = app;
-        await setPageSize(page, { width: 1280, height: 800 });
+        await setPageSize(page, { width: 1280, height: 768 });
         await importCvs(page);
         await addToProfile(page, language);
         await openForm(page, say, SUPPORT.name);
         await changeCv(page, say, language);
-        await page.screenshot({ path: join(shots, `form-${language}-${appearance}.png`) });
-        await page.getByRole("button", { name: say("cvs.save") }).click();
+        await formShots(page, say, language);
+        await saveOf(page, say).click();
         await shown(page.locator("[data-part=record] h2").getByText(text.name), {
           timeout: STEP_MS,
         });
         await shown(page.locator("[data-sheet] img"), { timeout: STEP_MS });
-        await page.screenshot({ path: join(shots, `saved-${language}-${appearance}.png`) });
+        await shown(
+          page.locator("[data-part=record]").getByText(say("cvs.entriesHint"), { exact: true }),
+        );
+        await attachmentShot(page, join(shots, `saved-${language}.png`));
 
         await applyWithIt(page, say);
         const folder = applicationFolder(app.userData);

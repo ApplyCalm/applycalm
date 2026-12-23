@@ -9,7 +9,15 @@ import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, shownAt, STEP_MS, watchFront } from "./app.ts";
-import { appWith, FIT_TURN, importCvs, importTurn, LUMEN, toFitCard } from "./fit-steps.ts";
+import {
+  appWith,
+  attachmentShot,
+  FIT_TURN,
+  importCvs,
+  importTurn,
+  LUMEN,
+  toFitCard,
+} from "./fit-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { applicationFolder, assertInOrder, readBack } from "./read-back.ts";
@@ -93,7 +101,7 @@ async function applyWithMaps(page: Page, say: Say, shot: string) {
   const tailor = card.getByRole("button", { name: say("fit.tailor") });
   assert.equal(await tailor.isDisabled(), true);
   assert.equal(await card.getByRole("radio").count(), 1);
-  await page.screenshot({ path: join(shots, shot) });
+  await attachmentShot(page, join(shots, shot));
   await card.getByRole("radio", { name: MAPS.name }).click();
   await tailor.click();
   const approve = page.getByRole("button", { name: say("workspace.approveCv") }).first();
@@ -122,7 +130,7 @@ for (const language of ["en", "ar"] as const) {
       const say = messagesOf(language);
       try {
         const { page } = app;
-        await setPageSize(page, { width: 1280, height: 800 });
+        await setPageSize(page, { width: 1280, height: 768 });
         await importCvs(page);
         await page.goto("applycalm://app/index.html#workspace");
         await toFitCard(page, say, PAGES);
@@ -130,14 +138,14 @@ for (const language of ["en", "ar"] as const) {
 
         // Keep changes nothing.
         const dialog = await askRemoval(page, say, SUPPORT);
-        await page.screenshot({ path: join(shots, `dialog-${language}-${appearance}.png`) });
+        await attachmentShot(page, join(shots, `dialog-${language}.png`));
         await dialog.getByRole("button", { name: say("remove.cancel") }).click();
         assert.deepEqual((await cvNames(page)).toSorted(), ["Maps", "Support"]);
 
         await removeCv(page, say, SUPPORT);
         assert.deepEqual(await cvNames(page), ["Maps"]);
         await go(page, job);
-        await applyWithMaps(page, say, `fit-${language}-${appearance}.png`);
+        await applyWithMaps(page, say, `fit-${language}.png`);
 
         const folder = applicationFolder(app.userData);
         const sent = readFileSync(join(folder, "resume.pdf"));
@@ -150,7 +158,7 @@ for (const language of ["en", "ar"] as const) {
         const named = record.locator("[data-cv-version]").filter({ hasText: MAPS.name });
         await shown(named.last());
         assert.equal(await named.count(), 2);
-        await page.screenshot({ path: join(shots, `record-${language}-${appearance}.png`) });
+        await attachmentShot(page, join(shots, `record-${language}.png`));
         assert.deepEqual(readFileSync(join(folder, "resume.pdf")), sent);
         assertInOrder(await readBack(folder, language), [
           "Rana Example",
@@ -169,7 +177,7 @@ void test("a fit card with no CV left sends the person to add one", LIMIT, async
   const say = messagesOf("en");
   try {
     const { page } = app;
-    await setPageSize(page, { width: 1280, height: 800 });
+    await setPageSize(page, { width: 1280, height: 768 });
     await importCvs(page);
     await page.goto("applycalm://app/index.html#workspace");
     await toFitCard(page, say, PAGES);
@@ -181,7 +189,7 @@ void test("a fit card with no CV left sends the person to add one", LIMIT, async
     const none = say("fit.noneLeft", { cv: isolated(SUPPORT.name) });
     await shown(card.getByText(none, { exact: true }), { timeout: STEP_MS });
     assert.equal(await card.getByRole("button", { name: say("fit.tailor") }).isDisabled(), true);
-    await page.screenshot({ path: join(shots, "none-en-light.png") });
+    await attachmentShot(page, join(shots, "none-en.png"));
     await card.getByRole("button", { name: say("cvs.add") }).click();
     await shownAt(page, (address) => address.hash === "#cv/import", { timeout: STEP_MS });
   } finally {

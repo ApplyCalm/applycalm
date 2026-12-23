@@ -986,7 +986,7 @@
     "noSkills": "The entries above name no skills.",
     "keepFile": "An application that already has its CV file keeps that file.",
     "remove": "Remove CV",
-    "removeKeeps": "Applications that already use this CV keep it and its file, and its entries stay in My profile."
+    "removeKeeps": "Applications that already use this CV keep it and its file, and its entries stay in My profile. If an application is still waiting for you to review this CV’s fit, you will choose another CV there."
   },
   "order": {
     "up": "Move {{name}} up",
