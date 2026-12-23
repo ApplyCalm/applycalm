@@ -456,6 +456,8 @@ The numbers from 443 to 459 are left for other branches.
 481. In an Arabic CV, a name of Arabic and Latin words whose hyphenated Latin word is longer than 20 letters prints that word after the Latin words that follow it. Keep the whole Latin run in one box (`wholeWords` in `print.ts`).
 482. Give a message back its Edit and Remove when its run failed before the agent heard it. An agent of the Agent Client Protocol counts as started before its prompt goes out, a crash can come between `takeMessages` and the agent, and `0026_message_reads` gives an old failed start its messages. The next turn is still told each of them as new, as `toldMessages` does for a run that ended early (council on `steer-queue`).
 483. Find out whether Antigravity reports its usage after each step or only after each reply (`byPrompt` in `acp/steer.ts`). If it is after each step, words sent between two steps count as read before a handoff they came after, and the fill they ask for is not made due (council on `steer-queue`).
+484. Keep a tool's model when one of its reasoning levels has a name over 40 characters. `apps/desktop/src/shared/settings.ts` then drops the whole model, and OpenCode's whole list. Leave out the level alone.
+485. Move the focus to the reasoning levels of a tool's model picked before its list was read. `AgentPicker.tsx` looks once, before the column is there, and the focus stays on the model.
 
 ## Crash recovery
 
@@ -465,5 +467,3 @@ The numbers from 443 to 459 are left for other branches.
 453. Ask before a reload of a crashed page whose address holds the fields of a form. The reload asks the site for that address again, as any browser does, so a site that takes a form in its address hears it twice.
 454. Tell a workspace whose record of its migrations is empty from one of a newer version. Its tables are whole, and the box of the failed start says that a newer version wrote it.
 455. Keep the opener's five seconds of Send it when only its popup crashes. The two share the press that says where the page may go on sending, and `letGoEnds` in `agent-press.ts` clears it for both. The opener's next request then waits for the person, so nothing leaves too early.
-456. Keep a tool's model when one of its reasoning levels has a name over 40 characters. `apps/desktop/src/shared/settings.ts` then drops the whole model, and OpenCode's whole list. Leave out the level alone.
-457. Move the focus to the reasoning levels of a tool's model picked before its list was read. `AgentPicker.tsx` looks once, before the column is there, and the focus stays on the model.
