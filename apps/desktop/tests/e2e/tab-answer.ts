@@ -99,7 +99,8 @@ async function askingTurn(page: WebContents, folder: string, failRefresh: boolea
         finishing.push(id);
       if (jobs.activity(id).working) return;
       if (handBack.started) idle.resolve();
-      if (agent.tasks.length !== 1) return;
+      // The page also hears once that the whole request is over, after the fill's own refreshes.
+      if (agent.tasks.length !== 1 || !jobs.goingOn(id)) return;
       refreshed.push(id);
       if (failRefresh && refreshed.length === 1) throw failure;
     },

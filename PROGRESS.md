@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Quit without a stop note on the CV changes when no turn took up the person's comments, so the next start offers Continue.
 - 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
 - 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.
 - 2026-12-23 Keep the person's comments on CV changes apart from the agent's lines, keep the switches of a sent card through a restart, and leave no application in progress when its turn never starts.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
-- 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.

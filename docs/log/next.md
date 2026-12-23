@@ -411,3 +411,5 @@ The numbers from 402 to 410 are left for other branches.
 424. A comment on a proposed CV change is dropped without a word when the person edits the words that change replaces before they press Try again (`askForChanges` in `tailor-ask.ts`, `proposedBefore` in `job-tailor.ts`). Give the turn the comment with its line, or say on the card that it went.
 425. Moving one switch of the CV changes card keeps only the changes the card shows as off, so a change hidden for now by an edit comes back on when it fits again (`LiveWorkspace.tsx`, `cv-keep.ts`).
 426. Sending CV comments leaves a snoozed application snoozed, so a crash during that turn does not go on by itself (`askForChanges` in `tailor-ask.ts`).
+427. Changing a job's skills on My profile leaves a removed skill in the kept skill order of a saved CV until that CV is saved again (`saveJobWork` in `profile-store.ts` never calls `dropGoneSkills`). The CV does not print it.
+428. Deleting an application in the moment its due turn starts can show an error, as the request still reads the deleted application (`withGoing` in `job-going.ts`, `removeJob` in `job-remove.ts`).
