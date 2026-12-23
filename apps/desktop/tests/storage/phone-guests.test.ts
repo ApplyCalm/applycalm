@@ -168,6 +168,9 @@ void test("a second connection that gives a code gets in too, and is not asked a
     const { code } = await newInvite(desk);
     await third.ask("Rana’s phone", code);
     await isAllowed(third);
+    // It hears that once.
+    await third.send({ type: "call", id: 6, name: "getJob", input: "1" });
+    assert.deepEqual(await third.next(), { type: "answer", id: 6, done: false });
     const { phones, pairing } = await desk.until((view) =>
       view.pairing?.state === "code" ? undefined : view,
     );
@@ -188,6 +191,75 @@ void test("while the person is asked about a phone, its second connection ends a
       await isRefused(stranger);
       await desk.access.answer(ask, true);
       await isAllowed(phone);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+
+void test("an older connection gets in when the newer one leaves while it is looked up", () =>
+  withPhones(async (desk) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const invite = await newInvite(desk);
+      const older = await calls(invite);
+      const newer = await calls(invite, older.own);
+      await newer.ask("Rana’s phone");
+      assert.equal((await newer.next()).type, "pair");
+      await desk.access.answer((await asking(desk)).ask, true);
+      await isAllowed(newer);
+      const release = desk.holdWorkspace();
+      mock.timers.tick(STRANGER_MS);
+      newer.leave();
+      // The computer has seen it leave once a whole greeting after it is done.
+      await calls(invite);
+      release();
+      await isAllowed(older);
+      await desk.access.stopPairing();
+      assert.equal((await desk.access.view()).phones[0]?.here, true);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+
+void test("a caller whose time is up is closed though its phone cannot be looked up", () =>
+  withPhones(async (desk) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const invite = await newInvite(desk);
+      const caller = await calls(invite);
+      // The first look at it is over by the time this is.
+      await desk.access.stopPairing();
+      await sql(desk, "ALTER TABLE paired_devices RENAME TO away");
+      mock.timers.tick(STRANGER_MS);
+      assert.deepEqual(await caller.next(), { type: "closed" });
+      await sql(desk, "ALTER TABLE away RENAME TO paired_devices");
+      assert.equal(desk.faults.splice(0).length, 1);
+    } finally {
+      mock.timers.reset();
+    }
+  }));
+
+void test("a phone let in late whose time cannot be saved is closed, and the page is told", () =>
+  withPhones(async (desk) => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const { phone, invite, ask } = await asks(desk);
+      const second = await calls(invite, phone.own);
+      await desk.access.answer(ask, true);
+      await isAllowed(phone);
+      phone.leave();
+      await desk.until(({ phones }) => (phones[0]?.here === false ? true : undefined));
+      await withBrokenDisk(desk, async () => {
+        const told = desk.told();
+        mock.timers.tick(STRANGER_MS);
+        await isAllowed(second);
+        assert.deepEqual(await second.next(), { type: "closed" });
+        await desk.access.stopPairing();
+        assert.ok(desk.told() > told, "The page was not told");
+        assert.equal((await desk.access.view()).phones[0]?.here, false);
+      });
+      // Its coming and its going, neither of which could be saved.
+      assert.equal(desk.faults.splice(0).length, 2);
     } finally {
       mock.timers.reset();
     }

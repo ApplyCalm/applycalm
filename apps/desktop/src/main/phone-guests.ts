@@ -188,7 +188,7 @@ export class PhoneGuests {
     if (guest.gone) return;
     // A phone that lost its network calls again before the old connection is seen to be dead.
     const before = this.#here.get(id);
-    if (before !== undefined && before.call > guest.call) {
+    if (before !== undefined && !before.gone && before.call > guest.call) {
       cut(guest);
       return;
     }
@@ -215,6 +215,7 @@ export class PhoneGuests {
   }
 
   async #asked(guest: Guest, { code, name }: PairAsk): Promise<void> {
+    const known = guest.phone !== undefined;
     await this.#lookAgain(guest);
     if (guest.gone) return;
     // A code the person put away is not on show, and works no more.
@@ -229,7 +230,8 @@ export class PhoneGuests {
     if (guest.gone) this.#pairing = { state: "gone" };
     else if (guest.phone !== undefined) {
       this.#forgetPairing();
-      await this.#welcome(guest);
+      // The look above can have let it in just now, and told it so.
+      if (known) await this.#welcome(guest);
     } else {
       guest.known();
       this.#asks += 1;
@@ -255,7 +257,13 @@ export class PhoneGuests {
   async #late(guest: Guest): Promise<void> {
     if (guest === this.#asker) return;
     if (guest.key === undefined) cut(guest);
-    await this.#lookAgain(guest);
+    try {
+      await this.#lookAgain(guest);
+    } catch (error) {
+      // Nothing else would end it, as its time is over. The page hears of its end in `#went`.
+      cut(guest);
+      throw error;
+    }
     if (guest.phone === undefined) await this.#turnDown(guest);
   }
 
