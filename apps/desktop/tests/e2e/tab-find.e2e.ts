@@ -33,6 +33,7 @@ void test("a search leaves the tab with the agent and waits for its act", LIMIT,
       // It starts after the match in hand, and the next step comes round to the first.
       { at: 3, of: 3 },
       { at: 1, of: 3 },
+      { at: 3, of: 3 },
     ],
     during: { focus: "name", found: 0 },
     between: { focus: "name", found: 0 },

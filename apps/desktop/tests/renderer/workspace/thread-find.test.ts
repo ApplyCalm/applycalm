@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  answers,
   asksFind,
   occurrencesOf,
   type Piece,
@@ -19,6 +20,12 @@ const press = (held: Partial<Parameters<typeof asksFind>[0]>) => ({
   altKey: false,
   shiftKey: false,
   ...held,
+});
+
+void test("a count for the words typed before is no answer to the ones there now", () => {
+  assert.equal(answers({ text: "hiv" }, "hive"), false);
+  assert.equal(answers({ text: "hive" }, "hive"), true);
+  assert.equal(answers({ text: "hive" }, ""), false);
 });
 
 void test("the find shortcut is Cmd+F on a Mac and Ctrl+F elsewhere", () => {

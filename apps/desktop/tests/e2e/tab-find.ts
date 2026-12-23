@@ -97,9 +97,15 @@ async function searchesOn(page: WebContents) {
   await agentMoves(async () => stop());
   const reopened = await ask({ text: "HIVE", forward: true, fresh: true });
   const onward = await ask({ text: "HIVE", forward: true, fresh: false });
+  // Each press of Next while the act runs is a step of its own.
+  const twice = await agentMoves(async () => {
+    void ask({ text: "HIVE", forward: true, fresh: false });
+    return { asked: ask({ text: "HIVE", forward: true, fresh: false }) };
+  });
+  const both = await twice.asked;
   stop();
   return {
-    searches: [words, next, back, around, none, waited, waitedAgain, reopened, onward],
+    searches: [words, next, back, around, none, waited, waitedAgain, reopened, onward, both],
     during: { focus: during.focus, found: during.found },
     between: { focus: between.focus, found: between.found },
   };

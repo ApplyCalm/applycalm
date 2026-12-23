@@ -178,6 +178,63 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
+void test("the bar goes when the page becomes another one with no load", LIMIT, async () => {
+  const say = messagesOf("en");
+  const settings = { language: "en", appearance: "light" } as const;
+  const app = await startApp(freshFolder("find-page-moves"), settings);
+  const { page } = app;
+  const find = async () => {
+    await addressOf(page, say).press(FIND_KEYS);
+    await pageField(page, say).fill("hive");
+    await counts(page, "1/3");
+  };
+  try {
+    await openWords(app, say);
+    const tab = tabPage(app, WORDS);
+    await find();
+    // A page that marks the part in view in its address stays the page it was.
+    await tab.evaluate(() => {
+      location.hash = "visits";
+    });
+    await shownWhen(tab, () => location.hash === "#visits", {});
+    await pageField(page, say).press("Enter");
+    await counts(page, "2/3");
+    await tab.evaluate(() => history.pushState({}, "", "?job=2"));
+    await gone(page);
+    await find();
+    await tab.evaluate(() => history.back());
+    await gone(page);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("with no page drawn, More offers no find and keeps the keys", LIMIT, async () => {
+  const say = messagesOf("en");
+  const settings = { language: "en", appearance: "light" } as const;
+  const app = await startApp(freshFolder("find-page-failed"), settings);
+  const { page } = app;
+  try {
+    // Chromium opens no page on the discard port, so the app says the page did not open.
+    await addressOf(page, say).fill("http://127.0.0.1:9/");
+    await addressOf(page, say).press("Enter");
+    await shown(page.getByText(say("browser.notOpened")));
+    await page.getByRole("combobox", { name: say("browser.more"), exact: true }).click();
+    await shown(menuOf(app).getByRole("option", { name: say("browser.lookLight") }));
+    assert.equal(
+      await menuOf(app)
+        .getByRole("option", { name: say("browser.find") })
+        .count(),
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await shown(menuOf(app), { state: "detached" });
+    await hasFocus(page, "[data-part=more]");
+  } finally {
+    await app.close();
+  }
+});
+
 /** Waits until the page has drawn its first words, since Chromium drops every key before that. */
 const drawn = (tab: Page) =>
   tab.evaluate(async () => {

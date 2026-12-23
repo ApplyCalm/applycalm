@@ -62,7 +62,7 @@ const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 /** What the find bar hears: the shortcut pressed in the page, a search's outcome, or its end. */
 export const PageFindEventSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("asked") }),
-  Schema.Struct({ kind: Schema.Literal("found"), at: Count, of: Count }),
+  Schema.Struct({ kind: Schema.Literal("found"), text: Schema.String, at: Count, of: Count }),
   Schema.Struct({ kind: Schema.Literal("closed") }),
 ]);
 
