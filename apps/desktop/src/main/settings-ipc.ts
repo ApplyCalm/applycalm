@@ -212,7 +212,7 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   };
 }
 
-function serveProviders(window: BrowserWindow, services: SettingsInfoServices): void {
+function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
   const { searchRoots, codexEnv } = services;
   // A closed window stops the install it started, with every program its script started.
   const closed = new AbortController();
@@ -250,17 +250,20 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices): 
     installs.install(PROVIDERS[id]),
   );
   handle(window, CHANNELS.cancelProviderInstall, ProviderIdSchema, (id) => installs.cancel(id));
-  serveProviderSignIns(window, services);
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);
   });
   handle(window, CHANNELS.openDataControls, Schema.Undefined, async () => {
     await shell.openExternal(CODEX_DATA_CONTROLS);
   });
+  return serveProviderSignIns(window, services);
 }
 
-/** Serves the Settings page's Codex setup, confirmed site list, export, and diagnostics. */
-export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoServices): void {
+/**
+ * Serves the Settings page's Codex setup, confirmed site list, export, and diagnostics. Answers how
+ * the app's quit ends the providers' sign-ins and sign-outs.
+ */
+export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoServices) {
   const [probing, exporting] = [oneAtATime(), oneAtATime()];
   const probe = () =>
     probing.inTurn(async (): Promise<CodexStatus> => {
@@ -270,7 +273,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
     });
   handle(window, CHANNELS.getCodexStatus, Schema.Undefined, probe);
   serveCodexSetup(window, services);
-  serveProviders(window, services);
+  const quit = serveProviders(window, services);
   handle(window, CHANNELS.listConfirmedSites, Schema.Undefined, async () => {
     const rows = await services.workspace(listConfirmedSites);
     return rows.map((row) => ({
@@ -312,4 +315,5 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
     }),
   );
   serveBackup(window, services.data, exporting);
+  return quit;
 }

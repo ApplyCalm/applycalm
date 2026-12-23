@@ -64,10 +64,12 @@ interface RunRefusedProps {
   readonly reason: Exclude<RefusedReason, "provider">;
   /** The provider with its own command line tool that Settings names, if it names one. */
   readonly cli: CliProvider | undefined;
+  /** The added Codex account Settings names, if it names one. */
+  readonly account: string | undefined;
 }
 
 /** The agent would not run, why, and what the person can do before pressing Find entries again. */
-export function RunRefused({ reason, cli }: RunRefusedProps) {
+export function RunRefused({ reason, cli, account }: RunRefusedProps) {
   const { t } = useTranslation();
   const tool = cliWords(t, cli ?? "claude");
   // Each reason's words by its whole key, so every message is found where it is used.
@@ -106,7 +108,7 @@ export function RunRefused({ reason, cli }: RunRefusedProps) {
       ) : null}
       {reason === "signedOut" || reason === "signInLocked" ? (
         <div className="mt-2">
-          <CodexSignInLink />
+          <CodexSignInLink account={account} />
         </div>
       ) : null}
     </Notice>

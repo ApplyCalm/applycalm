@@ -1270,6 +1270,7 @@
       "freeText": "نماذج Gemini بحساب Google شخصي، عبر برنامج Antigravity من Google",
       "codexPlans": "تشمل كل خطط ChatGPT برنامج Codex، وتكفي الخطة المجانية للمهام السريعة. يعتمد مقدار الاستخدام على خطتك.",
       "claudePlans": "يحتاج Claude Code إلى خطة Claude مدفوعة أو حساب في Anthropic Console. لا تشمله خطة Claude المجانية.",
+      "codexAccount": "يعمل Codex بهذا الحساب. يمكنك تغييره من الإعدادات.",
       "geminiAccount": "تسجّل الدخول بحساب Google شخصي وتحصل على حصة مجانية تتجدّد كل أسبوع. لا تذكر Google مقدارها. يجب أن يكون عمرك 18 عامًا أو أكثر.",
       "geminiData": "قد تستخدم Google ما يرسله Antigravity لتحسين منتجاتها، وقد يطّلع عليه موظفوها. يمكنك رفض ذلك من إعدادات Antigravity.",
       "geminiLinks": "يعمل Antigravity من رابط الوظيفة. لا يمكنه البحث عنها باسم الشركة والمسمّى الوظيفي.",

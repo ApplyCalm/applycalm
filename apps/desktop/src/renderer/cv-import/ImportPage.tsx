@@ -62,6 +62,7 @@ type ReviewState = ReturnType<typeof useReviewFields>;
 
 interface StepProps {
   readonly cli?: CliProvider | undefined;
+  readonly account?: string | undefined;
   readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly view: ImportView;
@@ -71,7 +72,7 @@ interface StepProps {
 }
 
 function StepBody(props: StepProps) {
-  const { view, actions, editing, fields, openCodeModel, piModel, cli } = props;
+  const { view, actions, editing, fields, openCodeModel, piModel, cli, account } = props;
   if (view.step === "choose") return <ChooseFiles actions={actions} />;
   if (view.step === "review")
     return (
@@ -89,7 +90,9 @@ function StepBody(props: StepProps) {
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
     <div className="flex flex-col gap-6">
-      {view.step === "ready" ? null : <RunNotice view={view} actions={actions} cli={cli} />}
+      {view.step === "ready" ? null : (
+        <RunNotice view={view} actions={actions} cli={cli} account={account} />
+      )}
       {piModel || openCodeModel || cli || asking ? null : (
         <TrainingNote
           open={actions === undefined ? undefined : () => window.applycalm.openDataControls()}
@@ -108,7 +111,9 @@ function StepBody(props: StepProps) {
   );
 }
 
-function RunNotice({ view, actions, cli }: Pick<StepProps, "view" | "actions" | "cli">) {
+type NoticeProps = Pick<StepProps, "view" | "actions" | "cli" | "account">;
+
+function RunNotice({ view, actions, cli, account }: NoticeProps) {
   if (view.step === "provider")
     return (
       <ProviderQuestion
@@ -117,7 +122,8 @@ function RunNotice({ view, actions, cli }: Pick<StepProps, "view" | "actions" | 
         confirm={actions?.confirmProvider}
       />
     );
-  if (view.step === "refused") return <RunRefused reason={view.reason} cli={cli} />;
+  if (view.step === "refused")
+    return <RunRefused reason={view.reason} cli={cli} account={account} />;
   if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;
 }
@@ -186,6 +192,7 @@ export function ImportPage(props: ImportPageProps) {
   const [open, setOpen] = useState(opened);
   const step = {
     cli: cliOf(state.settings.cliModel),
+    account: state.settings.codexAccount,
     piModel: state.settings.piModel,
     openCodeModel: state.settings.openCode?.model,
     view,

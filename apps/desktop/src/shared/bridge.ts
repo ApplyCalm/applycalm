@@ -35,6 +35,7 @@ import type {
 import type {
   CertificationInput,
   ContactInput,
+  SetupFacts,
   EntryInput,
   JobInput,
   JobWorkInput,
@@ -137,6 +138,7 @@ export const CHANNELS = {
   getProfile: "profile:get",
   saveContact: "profile:save-contact",
   savePreferences: "profile:save-preferences",
+  saveSetupFacts: "profile:save-setup-facts",
   saveJob: "profile:save-job",
   saveEntry: "profile:save-entry",
   saveJobWork: "profile:save-job-work",
@@ -237,6 +239,8 @@ export interface ApplyCalmBridge {
   readonly saveContact: (input: ContactInput) => Promise<Profile>;
   /** Saves what the person looks for. Fails before their contact facts are saved. */
   readonly savePreferences: (input: Preferences) => Promise<Profile>;
+  /** Saves the facts the set-up's Preferences show, and leaves the profile's others as they are. */
+  readonly saveSetupFacts: (input: SetupFacts) => Promise<Profile>;
   /** Adds or changes a job and answers with its id. */
   readonly saveJob: (input: JobInput) => Promise<string>;
   /** Adds or changes an entry and answers with the profile as saved. */

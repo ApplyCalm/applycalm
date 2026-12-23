@@ -1,7 +1,7 @@
 // The sign-in and sign-out of a provider's own tool, on stand-ins that call no vendor and open no
 // page. The links ApplyCalm would open in the person's browser go to a file.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
@@ -147,6 +147,37 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 
+  void test(`a finished sign-in that lists no models says so in ${language}`, LIMIT, async () => {
+    const { folder, bin } = signedOut(`unconfirmed-${language}`, "grok");
+    writeFileSync(join(bin, "models"), "");
+    const appearance = language === "en" ? "dark" : "light";
+    const app = await startApp(folder, { language, appearance, cliModel: "grok/grok-one" });
+    const { page } = app;
+    const unconfirmed = say("settings.providers.tool.unconfirmed", { name: "Grok Build" });
+    try {
+      const { account } = await openProvider(page, "grok");
+      writeFileSync(join(bin, "let-in"), "");
+      await account.getByRole("button", names.signIn).click();
+      await shown(account.getByText(unconfirmed));
+      await shown(account.getByRole("button", names.signIn));
+      await attachmentShot(page, join(shots, `${language}-unconfirmed.png`));
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, "https://sample.example/jobs/7");
+      await page.locator("[data-part=agent-picker]").click();
+      const popup = page.locator("[data-part=agent-popup]");
+      await popup.getByRole("button", { name: "Grok Build", exact: true }).click();
+      const block = popup.locator("[data-part=tool-sign-in]");
+      await shown(block.getByText(unconfirmed));
+      await attachmentShot(page, join(shots, `${language}-menu-unconfirmed.png`));
+      rmSync(join(bin, "models"));
+      writeFileSync(join(bin, "let-in"), "");
+      await block.getByRole("button", names.signIn).click();
+      await shown(popup.getByRole("option").filter({ hasText: "grok-two" }));
+    } finally {
+      await app.close();
+    }
+  });
+
   void test(`Claude Code signs in the way the person picks in ${language}`, LIMIT, async () => {
     const { folder, bin } = signedOut(`claude-sign-in-${language}`, "claude");
     writeFileSync(join(folder, "no-browser"), "");
@@ -181,3 +212,25 @@ for (const language of ["en", "ar"] as const) {
     }
   });
 }
+
+void test(
+  "quitting during a sign-in ends it and leaves no page address behind",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const { folder } = signedOut("quit-sign-in", "claude");
+    const left = () =>
+      readdirSync(join(folder, "runs")).filter((name) => name.startsWith("sign-in-"));
+    const app = await startApp(folder, { language: "en", appearance: "light" });
+    try {
+      const { account } = await openProvider(app.page, "claude");
+      await account.getByRole("button", buttons(say).signIn).click();
+      const site = "\u2068claude.com\u2069";
+      await shown(account.getByText(say("settings.providers.tool.waiting", { site })));
+      assert.equal(left().length, 1);
+    } finally {
+      await app.close();
+    }
+    assert.deepEqual(left(), []);
+  },
+);

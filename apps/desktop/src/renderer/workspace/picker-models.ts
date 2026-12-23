@@ -222,21 +222,25 @@ function viewStatus(
   };
 }
 
+const hiddenCodex = (props: ModelProps) =>
+  offersCodex(props) ? [] : ["codex", ...props.accounts.map(({ id }) => id)];
+
 // A hidden provider or a missing connection tells us nothing about its saved models.
-function keepFavorites(
+export function keepFavorites(
   entries: readonly FavoriteModel[],
   groups: readonly ItemGroup[],
-  catalogs: DirectCatalogs,
+  catalogs: Pick<DirectCatalogs, "pi" | "openCode">,
+  /** The Codex accounts while Codex is off the menu, and none while it is on it. */
+  hidden: readonly string[],
 ) {
   return entries.filter(({ source, model }) => {
     const group = groups.find(({ id }) => id === source);
     const item = group?.items.find((entry) => entry.value === model);
     if (item && (source !== "pi" || !item.unavailable)) return true;
-    if (isCodexSource(source)) return false;
+    if (isCodexSource(source)) return hidden.includes(source);
     if (!group) return true;
     const models = source === "pi" ? catalogs.pi : catalogs.openCode;
-    const [vendor] = model.split("/");
-    return !models?.some(({ id }) => id.split("/")[0] === vendor);
+    return !models?.some(({ id }) => id.split("/")[0] === model.split("/")[0]);
   });
 }
 
@@ -293,7 +297,7 @@ export function useModelBrowser(
   const searchDirect = viewStatus("all", saved, direct, statusOf(active));
   const status = combinedStatus(directStatus.status, directStatus.codex);
   const searchStatus = combinedStatus(searchDirect.status, searchDirect.codex);
-  const retained = keepFavorites(favorites.entries, groups.models, direct);
+  const retained = keepFavorites(favorites.entries, groups.models, direct, hiddenCodex(props));
   return {
     catalog,
     ...cliNotes(props.agent, cli),

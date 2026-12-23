@@ -21,7 +21,7 @@ import {
 } from "../settings/providers/ProvidersSection.tsx";
 import { CliStatusLine } from "../workspace/ModelsStatus.tsx";
 import { SettingsRow } from "../settings/providers/SettingsRow.tsx";
-import { type AiTool, codexState } from "./ai-tools.ts";
+import { type AiTool, codexInUse, codexState } from "./ai-tools.ts";
 
 function notesOf(t: TFunction, tool: AiTool): readonly string[] {
   if (tool === "codex") return [t("setup.ai.codexPlans")];
@@ -50,24 +50,45 @@ export function ToolNotes({ tool }: { readonly tool: AiTool }) {
   );
 }
 
-function CodexAccountRow({ page }: { readonly page: CodexDetailProps }) {
+interface CodexRowProps {
+  readonly page: CodexDetailProps;
+  /** A row above already names the account. */
+  readonly named: boolean;
+}
+
+function CodexStateRow({ page, named }: CodexRowProps) {
   const { t } = useTranslation();
   const words = useCodexWords(page);
   if (codexState(page.codex) !== "ready" || page.busy !== "none") return <StatusRow props={page} />;
-  return (
-    <SettingsRow
-      title={t("settings.providers.tool.account")}
-      part="codex-account"
-      description={words}
-    />
-  );
+  const title = named ? t("settings.providers.statusRow") : t("settings.providers.tool.account");
+  return <SettingsRow title={title} part="codex-state" description={words} />;
 }
 
-/** Codex's install and sign-in, as Settings has them. */
+/** Codex's install and sign-in, as Settings has them, for the account applications use. */
 export function CodexSetup({ live }: { readonly live: ProvidersSectionProps }) {
   const { t } = useTranslation();
+  const { account } = codexInUse(live);
+  const named = live.accounts.list.length > 0;
   // Accounts are added in Settings, so no page here opens that dialog.
-  return <CodexAccountRow page={codexPageProps(live, undefined, t, () => undefined)} />;
+  const page = codexPageProps(live, account, t, () => undefined);
+  const words = (
+    <div className="flex flex-col gap-1">
+      <p className="text-ink wrap-anywhere">{account?.name ?? t("composer.ownCodex")}</p>
+      <p>{t("setup.ai.codexAccount")}</p>
+    </div>
+  );
+  return (
+    <>
+      {named ? (
+        <SettingsRow
+          title={t("settings.providers.tool.account")}
+          part="codex-account"
+          description={words}
+        />
+      ) : null}
+      <CodexStateRow page={page} named={named} />
+    </>
+  );
 }
 
 function InstallRow({ live, tool }: CliSetupProps) {

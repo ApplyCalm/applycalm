@@ -103,11 +103,10 @@ export function SetupScreen({ route, state }: SetupScreenProps) {
     if (first) state.choose({ setup: next });
     address.go(`#${routeOf(next)}`);
   };
-  const leave = () => {
-    if (first) state.choose({ setup: "done" });
-    address.go("#workspace");
-  };
+  const leave = () => address.go("#workspace");
   const onNext = () => {
+    // A save that ends after the person went elsewhere does not bring them back.
+    if (address.current() !== `#${route}`) return;
     const next = stepAfter(step);
     if (next === undefined) leave();
     else go(next);
@@ -130,7 +129,7 @@ export function SetupScreen({ route, state }: SetupScreenProps) {
                 {step === "welcome" ? <Welcome onNext={onNext} /> : null}
                 {step === "ai" ? <ChooseAi state={state} onNext={onNext} /> : null}
                 {step === "cvs" ? <AddCvs state={state} onNext={onNext} /> : null}
-                {step === "preferences" ? <Preferences state={state} onDone={leave} /> : null}
+                {step === "preferences" ? <Preferences state={state} onDone={onNext} /> : null}
               </div>
             </StepHeadingContext>
           </div>

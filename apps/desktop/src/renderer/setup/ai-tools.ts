@@ -9,6 +9,7 @@ import {
   overviewOf,
   type ProvidersRead,
 } from "../settings/providers/provider-status.ts";
+import type { ProvidersSectionProps } from "../settings/providers/ProvidersSection.tsx";
 
 /** The programs a person signs in to with an account. Pi and OpenCode take API keys, in Settings. */
 export type AiTool = "codex" | CliProvider;
@@ -30,6 +31,13 @@ export function toolsHere(
       ? codexState(codex) !== "missing"
       : overviewOf(read(tool), tool).state !== "missing",
   );
+}
+
+/** The Codex account applications use, undefined for the person's own Codex, and its check. */
+export function codexInUse({ codex, accounts }: Pick<ProvidersSectionProps, "codex" | "accounts">) {
+  const account = accounts.list.find(({ id }) => id === accounts.inUse);
+  const view = account === undefined ? codex : (accounts.views[account.id] ?? "loading");
+  return { account, view };
 }
 
 export function codexState(codex: CodexView): AiState {

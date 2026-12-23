@@ -20,6 +20,10 @@ export type SignInState =
   | { readonly kind: "stopping" }
   | { readonly kind: "signingOut" };
 
+/** Whether a sign-in goes on, or ended with a tool that still lists no models, which one may fix. */
+export const asksSignIn = (state: SignInState): boolean =>
+  state.kind !== "idle" || state.end === "unconfirmed";
+
 const IDLE: SignInState = { kind: "idle" };
 const states = new Map<CliProvider, SignInState>();
 const listeners = new Set<() => void>();

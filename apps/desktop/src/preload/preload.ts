@@ -94,6 +94,8 @@ const bridge: ApplyCalmBridge = {
     parseProfileView(await ipcRenderer.invoke(CHANNELS.saveContact, input)),
   savePreferences: async (input) =>
     parseProfileView(await ipcRenderer.invoke(CHANNELS.savePreferences, input)),
+  saveSetupFacts: async (input) =>
+    parseProfileView(await ipcRenderer.invoke(CHANNELS.saveSetupFacts, input)),
   saveJob: async (input) => parseJobId(await ipcRenderer.invoke(CHANNELS.saveJob, input)),
   saveEntry: async (input) => parseProfileView(await ipcRenderer.invoke(CHANNELS.saveEntry, input)),
   saveJobWork: async (input) =>

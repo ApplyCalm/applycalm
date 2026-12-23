@@ -179,13 +179,16 @@ export function ToolSignIn({ provider, told }: Pick<WordsProps, "provider" | "to
   );
 }
 
-/** The way to Codex's own page in Settings, whose sign-in offers ChatGPT and an API key. */
-export function CodexSignInLink() {
+/**
+ * The way to the page of `account` in Settings, or of the person's own Codex, whose sign-in offers
+ * ChatGPT and an API key.
+ */
+export function CodexSignInLink({ account }: { readonly account: string | undefined }) {
   const { t } = useTranslation();
   const { base } = useFrameData();
   return (
     <a
-      href={`${base}settings/codex`}
+      href={`${base}settings/codex${account === undefined ? "" : `/${account}`}`}
       className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
     >
       <Icon icon={LogIn} pointing />

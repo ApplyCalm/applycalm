@@ -22,7 +22,12 @@ void test("a quit waits for work that began while it waited, and a failure ends 
 });
 
 void test("a call that keeps the person's words is waited for, and a read is not", () => {
-  for (const channel of [CHANNELS.approveCv, CHANNELS.sendJobPictures, CHANNELS.saveContact])
+  for (const channel of [
+    CHANNELS.approveCv,
+    CHANNELS.sendJobPictures,
+    CHANNELS.saveContact,
+    CHANNELS.saveSetupFacts,
+  ])
     assert.equal(workOf(channel), pageWork);
   for (const channel of [CHANNELS.getJob, CHANNELS.chooseCvFiles, CHANNELS.sendHeldForm])
     assert.equal(workOf(channel), undefined);

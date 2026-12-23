@@ -1,5 +1,5 @@
 // The sign-ins and sign-outs of the providers whose own tool ApplyCalm runs, one at a time for each.
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { signInArgs, signInEnv, signOutArgs } from "@applycalm/harness-bridge/cli/sign-in";
@@ -11,11 +11,19 @@ import type {
 } from "../shared/providers.ts";
 import { type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
 import type { RunCounts } from "./cli-runs.ts";
-import { catchesLink, runVendor, runVendorSignIn, type VendorPage } from "./vendor-sign-in.ts";
+import {
+  catchesLink,
+  CLOSED,
+  runVendor,
+  runVendorSignIn,
+  type VendorPage,
+} from "./vendor-sign-in.ts";
 
 /** Grok Build's own page waits ten minutes, the longest of the four. */
 const SIGN_IN_MS = 10 * 60_000;
 const SIGN_OUT_MS = 30_000;
+/** How long the app's quit waits for a sign-out, which ended halfway may leave half an account. */
+const QUIT_MS = 5_000;
 
 export interface SignInServices extends CliServices {
   readonly cliCatalog: CliCatalogs;
@@ -33,9 +41,20 @@ interface Running {
   link?: string | undefined;
 }
 
+const FOLDER = "sign-in-";
+
+/** The runs' folder, without what a sign-in left when the app stopped before it ended. */
+export async function runsFolder(data: string): Promise<string> {
+  const runsDir = join(data, "runs");
+  await mkdir(runsDir, { recursive: true });
+  const left = (await readdir(runsDir)).filter((name) => name.startsWith(FOLDER));
+  await Promise.all(left.map((name) => rm(join(runsDir, name), { recursive: true, force: true })));
+  return runsDir;
+}
+
 /** A folder for one run of a tool, removed with all in it once the tool has ended. */
 async function inFolder<T>(runsDir: string, work: (cwd: string) => Promise<T>): Promise<T> {
-  const cwd = await mkdtemp(join(runsDir, "sign-in-"));
+  const cwd = await mkdtemp(join(runsDir, FOLDER));
   try {
     return await work(cwd);
   } finally {
@@ -49,6 +68,7 @@ async function signIn(
   stop: AbortSignal,
   page: (page: VendorPage) => void,
 ): Promise<ProviderSignInResult> {
+  if (services.closed.aborted) return "failed";
   const setup = cliSetup(provider, services);
   if (!setup) return "missing";
   const limit = AbortSignal.timeout(services.limitMs ?? SIGN_IN_MS);
@@ -74,9 +94,10 @@ async function signIn(
 async function signOut(
   services: SignInServices,
   provider: CliProvider,
+  giveUp: AbortSignal,
 ): Promise<ProviderSignOutResult> {
   const setup = cliSetup(provider, services);
-  if (!setup) return "failed";
+  if (!setup || services.closed.aborted) return "failed";
   await inFolder(services.runsDir, (cwd) =>
     runVendor({
       program: setup.program,
@@ -84,16 +105,32 @@ async function signOut(
       env: signInEnv(provider, setup.env),
       cwd,
       platform: services.searchRoots.platform,
-      signal: AbortSignal.any([services.closed, AbortSignal.timeout(SIGN_OUT_MS)]),
+      signal: AbortSignal.any([giveUp, AbortSignal.timeout(SIGN_OUT_MS)]),
     }),
   );
+  if (services.closed.aborted) return "failed";
   const { state } = await services.cliCatalog.recheck(services, services.closed, provider);
   return state === "signedOut" ? "signedOut" : "failed";
 }
 
+/** The answers still open, for the app's quit to wait for. */
+function tracked() {
+  const open = new Set<Promise<unknown>>();
+  return {
+    track: <T>(answer: Promise<T>): Promise<T> => {
+      open.add(answer);
+      const forget = () => open.delete(answer);
+      void answer.then(forget, forget);
+      return answer;
+    },
+    ended: () => Promise.allSettled(open),
+  };
+}
+
 export function providerSignIns(services: SignInServices) {
   const running = new Map<CliProvider, Running>();
-  const leaving = new Set<CliProvider>();
+  const { track, ended } = tracked();
+  const giveUp = new AbortController();
   const appOpens = (provider: CliProvider) => catchesLink(provider, services.searchRoots.platform);
 
   const show = async (provider: CliProvider, mine: Running, { link, code }: VendorPage) => {
@@ -113,17 +150,19 @@ export function providerSignIns(services: SignInServices) {
       const { provider } = request;
       const last = running.get(provider);
       if (last && !last.stop.signal.aborted) return last.answer;
-      if (leaving.has(provider)) return Promise.resolve("failed");
+      if (services.runs.leaving(provider)) return Promise.resolve("failed");
       const stop = new AbortController();
       // A cancelled tool may still be ending, and two would wait for the same page.
       const before = last?.answer ?? Promise.resolve();
-      const answer = Promise.allSettled([before])
-        .then(() =>
-          signIn(services, request, stop.signal, (page) => void show(provider, mine, page)),
-        )
-        .finally(() => {
-          if (running.get(provider) === mine) running.delete(provider);
-        });
+      const answer = track(
+        Promise.allSettled([before])
+          .then(() =>
+            signIn(services, request, stop.signal, (page) => void show(provider, mine, page)),
+          )
+          .finally(() => {
+            if (running.get(provider) === mine) running.delete(provider);
+          }),
+      );
       const mine: Running = { stop, answer };
       running.set(provider, mine);
       return answer;
@@ -135,14 +174,17 @@ export function providerSignIns(services: SignInServices) {
       return now?.stop.signal.aborted === false ? now.link : undefined;
     },
     signOut: async (provider: CliProvider): Promise<ProviderSignOutResult> => {
-      if (running.has(provider) || leaving.has(provider) || services.runs.busy(provider))
-        return "busy";
-      leaving.add(provider);
-      try {
-        return await signOut(services, provider);
-      } finally {
-        leaving.delete(provider);
-      }
+      if (running.has(provider)) return "busy";
+      const out = services.runs.whileIdle(provider, () =>
+        signOut(services, provider, giveUp.signal),
+      );
+      return (await track(out)) ?? "busy";
+    },
+    /** Resolves once every tool started here has ended and its folder is gone. */
+    quit: async (limitMs = QUIT_MS) => {
+      const limit = setTimeout(() => giveUp.abort(CLOSED), limitMs);
+      await ended();
+      clearTimeout(limit);
     },
   };
 }

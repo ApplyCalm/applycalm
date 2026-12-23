@@ -15,6 +15,7 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import {
+  NoProfileName,
   NotInProfile,
   readProfile,
   removeRow,
@@ -23,6 +24,7 @@ import {
   saveJob,
   saveJobWork,
   savePreferences,
+  saveSetupFacts,
   saveStudy,
 } from "../../src/main/profile-store.ts";
 import { testFolder } from "./folder.ts";
@@ -81,6 +83,44 @@ void test("job preferences are kept on the profile, and need its contact facts f
   assert.equal((await run(folder, loadProfile))?.preferences["targetRoles"], "Support engineer");
   const none = await run(folder, savePreferences({ roles: [], places: [], remote: false }));
   assert.equal(none.preferences, undefined);
+});
+
+const FACTS = {
+  place: "Lisbon",
+  notice: "One month",
+  rightToWork: ["Portugal"],
+  languages: ["English"],
+};
+
+void test("the set-up's facts save beside facts longer than the contact form takes", async () => {
+  const folder = fresh();
+  const imported = {
+    fullName: "Sam Orchard",
+    headline: "Support engineer",
+    email: `${"s".repeat(290)}@example.com`,
+    phone: "555 0100",
+    links: Array.from({ length: 60 }, (_, at) => `https://site.example/${"a".repeat(400)}/${at}`),
+    preferences: { remote: "yes" },
+  };
+  const before = { ...imported, location: "Porto", notice: null, workAuthorization: [] };
+  await run(folder, saveProfile({ ...before, languages: [] }));
+  await run(folder, saveSetupFacts(FACTS));
+  const { updatedAt: _saved, ...after } = (await run(folder, loadProfile)) ?? assert.fail();
+  assert.deepEqual(after, {
+    ...imported,
+    location: "Lisbon",
+    notice: "One month",
+    workAuthorization: ["Portugal"],
+    languages: ["English"],
+  });
+});
+
+void test("the set-up's facts make a profile only when they come with a name", async () => {
+  const folder = fresh();
+  await assert.rejects(run(folder, saveSetupFacts(FACTS)), NoProfileName);
+  assert.equal(await run(folder, loadProfile), undefined);
+  const profile = await run(folder, saveSetupFacts({ ...FACTS, name: "Sam Orchard" }));
+  assert.deepEqual([profile.contact?.name, profile.contact?.place], ["Sam Orchard", "Lisbon"]);
 });
 
 void test("a job's new company name reaches the entries saved under it, and no other", async () => {

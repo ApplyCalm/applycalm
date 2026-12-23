@@ -26,6 +26,7 @@ import { SettingsContent } from "./settings/SettingsContent.tsx";
 import { SettingsWindow } from "./settings/SettingsWindow.tsx";
 import { SetupScreen } from "./setup/SetupScreen.tsx";
 import { isSetup } from "./setup/steps.ts";
+import { useSetupLeft } from "./setup/use-setup-left.ts";
 import { type SettingsState, useSettings } from "./use-settings.ts";
 import { LiveWorkspace } from "./workspace/LiveWorkspace.tsx";
 import { NewWorkspace } from "./workspace/NewWorkspace.tsx";
@@ -167,6 +168,7 @@ export function Root({ initial, setAside }: RootProps) {
   const page = settings ? behind : route;
   // Files dropped on a row wait for the page they open, and go once the page shows another.
   useEffect(() => forgetDroppedBut(openedIn(page)), [page]);
+  useSetupLeft(page, state);
   const preview = `#${route}`.startsWith(PREVIEW);
   return (
     <DirectionProvider direction={directionOf(state.settings.language)}>

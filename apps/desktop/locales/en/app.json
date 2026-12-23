@@ -1270,6 +1270,7 @@
       "freeText": "Gemini with a personal Google account, through Google’s Antigravity",
       "codexPlans": "Every ChatGPT plan includes Codex, and the free one covers quick tasks. How much you can use depends on your plan.",
       "claudePlans": "Claude Code needs a paid Claude plan or an Anthropic Console account. The free Claude plan doesn’t include it.",
+      "codexAccount": "Codex works under this account. You can change it in Settings.",
       "geminiAccount": "You sign in with a personal Google account and get a free allowance that renews every week. Google doesn’t say how much it covers. You must be 18 or older.",
       "geminiData": "Google may use what Antigravity sends to improve its products, and its staff may read it. You can opt out in Antigravity’s settings.",
       "geminiLinks": "Antigravity works from a link to a job. It can’t search for one by company and role.",

@@ -53,6 +53,11 @@ for (const language of ["en", "ar"] as const) {
         await shown(row.getByRole("button", add));
       }
       await attachmentShot(page, join(shots, `${language}-removed.png`));
+      // A Codex model the person starred before they took Codex off the menu.
+      await page.evaluate(() => {
+        const starred = [{ source: "codex", model: "sample-model" }];
+        localStorage.setItem("applycalm.model.favorites", JSON.stringify(starred));
+      });
       await page.goto(`applycalm://app/index.html#workspace/${id}`);
       const trigger = page.locator("[data-part=agent-picker]");
       await trigger.click();
@@ -64,6 +69,9 @@ for (const language of ["en", "ar"] as const) {
       assert.ok(!names.includes("Grok Build"));
       assert.ok(!names.includes(say("composer.ownCodex")));
       await attachmentShot(page, join(shots, `${language}-menu.png`));
+      await popup.getByRole("button", { name: say("composer.favorites"), exact: true }).click();
+      await shown(popup.getByText(say("composer.noFavorites")));
+      assert.equal(await popup.getByText(say("composer.missingFavorites")).count(), 0);
       await page.keyboard.press("Escape");
       await page.goto("applycalm://app/index.html#settings/grok");
       await row.getByRole("button", add).click();

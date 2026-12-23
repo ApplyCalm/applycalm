@@ -4,6 +4,7 @@ import type { ProviderOverview } from "../../../src/shared/providers.ts";
 import {
   type AiTool,
   chosenAgent,
+  codexInUse,
   cliState,
   codexState,
   toolsHere,
@@ -62,6 +63,17 @@ void test("the agent the person chose before is known, and Codex alone counts as
   assert.equal(chosenAgent(settings), undefined);
   assert.equal(chosenAgent({ ...settings, cliModel: "claude/opus" }), "claude");
   assert.equal(chosenAgent({ ...settings, piModel: "openai/sample" }), "pi");
+});
+
+void test("Codex's card is about the account applications use, and one that was removed is none", () => {
+  const work = { id: "codex-1a2b3c4d", name: "Work" };
+  const own = "failed" as const;
+  const at = (inUse: string | null, views = {}) =>
+    codexInUse({ codex: own, accounts: { list: [work], inUse, views, holder: null } });
+  assert.deepEqual(at(null), { account: undefined, view: own });
+  assert.deepEqual(at(work.id), { account: work, view: "loading" });
+  assert.deepEqual(at(work.id, { [work.id]: "failed" }), { account: work, view: "failed" });
+  assert.deepEqual(at("codex-9f8e7d6c"), { account: undefined, view: own });
 });
 
 void test("each step has its own address, and an unknown one shows the first", () => {
