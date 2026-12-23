@@ -161,3 +161,21 @@ void test("an answer saved to one question leaves the answer to one that only lo
       pairs.map((question, at) => [question, `Answer ${at}`]),
     );
   }));
+
+void test("a question with an accent written as a mark of its own keeps one answer, the newest", () =>
+  inFolder(async (folder) => {
+    for (const [at, question] of [
+      "Votre exp\u00E9rience ?",
+      "Votre expe\u0301rience ?",
+    ].entries()) {
+      const application = await approved(folder);
+      const fill = await atTime(folder, NOW, startRun(application, "codex"));
+      await atTime(folder, NOW, askQuestion(fill, { question }));
+      const given = { number: 1, text: `${at + 2} ans`, save: true };
+      await atTime(folder, NOW + at * MINUTE, answerQuestion(application, given));
+    }
+    assert.deepEqual(
+      (await inStore(folder, savedAnswers)).map(({ answer }) => answer),
+      ["3 ans"],
+    );
+  }));
