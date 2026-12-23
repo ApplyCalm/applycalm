@@ -127,6 +127,9 @@ export function onceFree(holds: () => boolean, step: () => void): void {
 export const afterBoxes = (page: WebContents, step: () => void): void =>
   onceFree(() => [...waiting].some((box) => box.page === page), step);
 
+/** Runs `step` now, or once no box is on the screen, as one takes the keyboard of its window. */
+export const afterEveryBox = (step: () => void): void => onceFree(() => waiting.size > 0, step);
+
 /** Ends `box`, once, and gives whether it was open. It holds its page a turn more, as it closes. */
 function over(box: Open): boolean {
   if (box.over) return false;

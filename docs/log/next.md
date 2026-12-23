@@ -475,6 +475,8 @@ The numbers from 443 to 459 are left for other branches.
 500. Start a followed employer's job in one write with its application. Today `takeJob` in `packages/core/src/followed-employers.ts` marks the job as started first, so a crash in the moment between them leaves the job off the list with no application.
 501. Read again whether an application's employer can be followed when its form's address is found. `EmployerLinks.tsx` looks only when the record opens or the followed list changes.
 502. Tell the page when what a followed list answered could not be saved. `readDue` in `apps/desktop/src/main/job-scout.ts` then ends without `changed()`, and the list waits a day.
+497. Decide whether a tab may take the keyboard when its page changes by itself. Electron gives a tab the keyboard as each page opens in the window the person is in (`focusOnNavigation`), so a redirect or the agent's next page can take an Enter meant for the message box, or for their browser just after a job's link. Switched off, a sign-in window and an address the person typed need the keyboard given to them instead (`tab.ts`, review of `open-link`).
+498. Hold the window back while one of the app's own file pickers is open, as a job's link already does for a site's box (`main/job-links.ts`). On Windows and Linux an Enter meant for the browser may answer the picker (review of `open-link`).
 
 ## Crash recovery
 

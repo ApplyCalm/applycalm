@@ -1,15 +1,19 @@
 // What the end-to-end tests of the "Open in ApplyCalm" link share. Made-up data only (AGENTS.md,
 // rule 8).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { LINK_SCHEME } from "../../src/shared/job-link.ts";
 import { exitCodeOf, fakeTasksFile, shown } from "./app.ts";
 import type { Say } from "./messages.ts";
+import { until } from "./until.ts";
 
 export const JOB = "https://orchard-lane.example/careers/support-engineer?ref=board";
 export const OTHER = "https://kestrel-maps.example/jobs/courier-app-developer";
+
+/** The app's main process with the ways in that open-url-main.ts adds. */
+export const MAIN = join(import.meta.dirname, "open-url-main.ts");
 
 /** The link the bookmark opens on the page `address`. */
 export const linkTo = (address: string): string =>
@@ -18,6 +22,48 @@ export const linkTo = (address: string): string =>
 /** Opens `links` as Windows and Linux do: a second start that hands them over and quits. */
 export async function openLinks(userData: string, ...links: readonly string[]): Promise<void> {
   assert.equal(await exitCodeOf(userData, {}, ...links), 0);
+}
+
+/** Says `line` to MAIN, which hears the page's console. */
+const tell = (page: Page, line: string): Promise<void> =>
+  page.evaluate((words) => {
+    console.log(words);
+  }, line);
+
+/** Hands the app that MAIN runs a link, as macOS does. */
+export const openUrl = (page: Page, link: string) => tell(page, `open-url ${link}`);
+
+/**
+ * Presses Enter as a keyboard does, right behind `link` when there is one, and gives whether the
+ * app stopped it before the page.
+ */
+export async function pressEnter(page: Page, userData: string, link?: string) {
+  const file = join(userData, "enter");
+  rmSync(file, { force: true });
+  await tell(page, link === undefined ? "press-enter" : `open-url-enter ${link}`);
+  return until("answer to the Enter", () =>
+    existsSync(file) ? readFileSync(file, "utf8") || undefined : undefined,
+  );
+}
+
+/** Whether nothing on the page has the focus, so an Enter presses nothing. */
+export const nothingFocused = (page: Page): Promise<boolean> =>
+  page.evaluate(() => document.activeElement === document.body);
+
+/** The address of the page the keyboard went to last. */
+export function keysNow(userData: string): string | undefined {
+  const file = join(userData, "keys-at");
+  return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").at(-1) : undefined;
+}
+
+/** Waits until the last page the keyboard went to is one whose address starts with `address`. */
+export const keysAt = (userData: string, address: string): Promise<true> =>
+  until("the keyboard's page", () => keysNow(userData)?.startsWith(address) || undefined);
+
+/** Gives the tab at `address` the keyboard, as a click in it does. */
+export async function tabTakesKeys(page: Page, userData: string, address: string): Promise<void> {
+  await tell(page, `keys-to ${address}`);
+  await keysAt(userData, address);
 }
 
 export const noticeOf = (page: Page) => page.locator("[data-part=job-link]");

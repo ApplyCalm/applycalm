@@ -15,7 +15,12 @@ const START = `${LINK_SCHEME}://new?address=`;
 const LINK_MAX = START.length + 3 * SENT_MAX;
 
 export const JobLinkSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("address"), address: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("address"),
+    address: Schema.String,
+    /** Another link came while this one waited, and the app did not use that one. */
+    later: Schema.optionalKey(Schema.Literal(true)),
+  }),
   Schema.Struct({ kind: Schema.Literal("refused") }),
 ]);
 
@@ -57,12 +62,24 @@ export function readJobLink(link: string): JobLink {
   return { kind: "address", address: job.link };
 }
 
+const isJobLink = (word: string): boolean => word.toLowerCase().startsWith(`${LINK_SCHEME}:`);
+
 /** The link among the words a program was started with, or undefined when there is none. */
 export function jobLinkIn(words: readonly string[]): JobLink | undefined {
-  const links = words.filter((word) => word.toLowerCase().startsWith(`${LINK_SCHEME}:`));
+  const links = words.filter(isJobLink);
   const [link] = links;
   if (link === undefined) return undefined;
   return links.length === 1 ? readJobLink(link) : REFUSED;
+}
+
+/**
+ * What waits once `came` comes while `held` waits. An address stays until the person opens or
+ * dismisses it, and says when another link followed it. A refused link holds none, so it gives way.
+ */
+export function keepLink(held: JobLink | undefined, came: JobLink): JobLink {
+  if (held?.kind !== "address") return came;
+  const same = came.kind === "address" && came.address === held.address && came.later !== true;
+  return same ? held : { ...held, later: true };
 }
 
 /** The bookmark's address: a press opens the link with the address of the page it is pressed on. */
@@ -77,7 +94,7 @@ export const LINK_CHANNELS = {
 
 /** What the page asks of the main process about links from outside the app. */
 export interface JobLinkBridge {
-  /** Takes the last link a page outside the app sent, if the page has not taken it yet. */
+  /** Takes the link a page outside the app sent, if the page has not taken it yet. */
   readonly takeJobLink: () => Promise<JobLink | undefined>;
   /** Calls `listener` as a link comes from outside the app, and returns the way to stop. */
   readonly onJobLink: (listener: () => void) => () => void;

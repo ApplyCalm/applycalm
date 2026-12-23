@@ -1,11 +1,13 @@
 // Hears the "Open in ApplyCalm" links the system hands the app, and gives the page the address one
 // carries (ARCHITECTURE §9). Any web page can send one, so shared/job-link.ts reads it first.
+import { afterEveryBox } from "@applycalm/browser-engine/boxes";
 import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
 import {
   JOB_BOOKMARK,
   type JobLink,
   jobLinkIn,
+  keepLink,
   LINK_CHANNELS,
   LINK_SCHEME,
   readJobLink,
@@ -30,11 +32,11 @@ export interface JobLinks {
  * `words`, and Electron hands the words of a second start to the first.
  */
 export function hearJobLinks(words: readonly string[]): JobLinks {
-  // The latest link the page has not taken, which waits for a window, a set-up or a reload.
+  // The link the page has not taken, which waits for a window or a reload.
   let waiting = jobLinkIn(words);
   let tell: (() => void) | undefined;
   const heard = (link: JobLink) => {
-    waiting = link;
+    waiting = keepLink(waiting, link);
     tell?.();
   };
   app.on("open-url", (event, link) => {
@@ -53,9 +55,20 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
       });
       tell = () => {
         if (window.isDestroyed()) return;
-        toFront();
         window.webContents.send(LINK_CHANNELS.came);
+        // An Enter meant for the browser would answer a site's "Are you sure?" with OK.
+        afterEveryBox(() => {
+          if (window.isDestroyed()) return;
+          // A tab may hold the keyboard, with an employer's Submit under it, so the app's own page
+          // gets it before the window comes forward.
+          window.webContents.focus();
+          toFront();
+        });
       };
+      // The page lets go of what has the focus before it takes the link. No press reaches it sooner.
+      window.webContents.on("before-input-event", (event, { type }) => {
+        if (waiting !== undefined && type === "keyDown") event.preventDefault();
+      });
       handle(window, LINK_CHANNELS.take, Schema.Undefined, () => {
         const link = waiting ?? null;
         waiting = undefined;

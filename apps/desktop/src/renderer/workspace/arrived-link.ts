@@ -23,18 +23,28 @@ export function draftInBox(): boolean {
 // The pages with fields the app keeps nowhere until they are saved: leaving one drops its words.
 const FORMS = /^(?:profile\/|answers\/|cv\/import$|cv\/[^/]+\/edit$)/;
 
+// Leaving an application closes its search tabs, with the words typed there.
+const APPLICATION = /^workspace\/\d+$/;
+
 /** What the notice of a waiting link says of the page and the box: what is in the link's way. */
-export type InTheWay = "setup" | "form" | "words";
+export type InTheWay = "setup" | "application" | "form" | "words";
 
 export function waitsFor(route: string, draft: boolean): readonly InTheWay[] {
   if (isSetup(route)) return ["setup"];
-  return [...(FORMS.test(route) ? ["form" as const] : []), ...(draft ? ["words" as const] : [])];
+  return [
+    ...(APPLICATION.test(route) ? ["application" as const] : []),
+    ...(FORMS.test(route) ? ["form" as const] : []),
+    ...(draft ? ["words" as const] : []),
+  ];
 }
 
 interface Moment {
+  /** The page on screen, which the address may be about to change. */
   readonly route: string;
-  /** A dialog, a menu or Settings is open. */
-  readonly popup: boolean;
+  /** A dialog, a menu or Settings is open, or the app is on its way to another page. */
+  readonly busy: boolean;
+  /** A field on the page holds words the app keeps nowhere. */
+  readonly typed: boolean;
   readonly draft: boolean;
   /** The link comes now. Otherwise it waited, and the person went to another page. */
   readonly came: boolean;
@@ -44,10 +54,10 @@ interface Moment {
  * What the app does with a link by itself: put it in the box shown, open the box with it, or wait
  * for the person. A link that waited moves no page, as the person is at something else by then.
  */
-export function moveFor({ route, popup, draft, came }: Moment): "fill" | "open" | "wait" {
-  if (popup || waitsFor(route, draft).length > 0) return "wait";
+export function moveFor({ route, busy, typed, draft, came }: Moment): "fill" | "open" | "wait" {
+  if (busy || waitsFor(route, draft).length > 0) return "wait";
   if (isNewWorkspaceHash(route)) return "fill";
-  return came ? "open" : "wait";
+  return came && !typed ? "open" : "wait";
 }
 
 /** Puts `address` in the box in place of its words. */
