@@ -17,6 +17,8 @@ export const askedByBrowser = (
   noMoreBoxes: () => text.t("browser.noMoreBoxes"),
   look: () => settings.current().browserLook ?? "system",
   personDrives: () => runs()?.personDrives() ?? true,
+  holdsPage: (application: number) => runs()?.holdsPage(application) ?? false,
+  onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
   personReads: ((application) =>
     runs()?.personReads(application) ?? Promise.resolve(undefined)) satisfies PersonReads,

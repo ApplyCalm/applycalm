@@ -1,15 +1,18 @@
 // What the held lines ask of the runs' turns (ARCHITECTURE §4.4): which application's line shows a
 // form held on a tab, and the tab given to the person for it.
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { givePersonTab, type Runs, sentByPerson } from "./job-tools.ts";
+import { holdsPage } from "./fill-control.ts";
+import { browserActivityOf, givePersonTab, refresh, type Runs, sentByPerson } from "./job-tools.ts";
+import { type KeptPages, waitsApart } from "./kept-tabs.ts";
 
 /** The application whose line shows a form held now on `tabId`, given the last primary-tab user. */
 export function heldFor(
   runs: Pick<Runs, "driven" | "working">,
   lastUser: number | undefined,
   tabId?: number,
+  kept?: KeptPages,
 ): number | undefined {
-  if (tabId !== undefined && tabOwners.isChild(tabId)) {
+  if (tabId !== undefined && (tabOwners.isChild(tabId) || waitsApart(kept, tabId))) {
     const owner = tabOwners.ownerOf(tabId);
     if (owner === undefined) return undefined;
     return !runs.working.has(owner) || typeof runs.driven.get(owner)?.run === "number"
@@ -38,10 +41,30 @@ export interface HeldTabs {
   readonly personHasTab: (application: number) => boolean;
 }
 
+/** What the browser and its pane ask of the turns. */
+export interface PagesKept {
+  /** Who drives the tabs on show. */
+  readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
+  /** Whether the page of `application` waits for the person, so its tabs are no other's to use. */
+  readonly holdsPage: (application: number) => boolean;
+  /** The pane shows the tabs of `application` now, so the page asks again who drives them. */
+  readonly tabsSwitched: (application: number) => void;
+}
+
+export const pagesKept = (runs: Runs): PagesKept => ({
+  browserActivity: () => {
+    runs.options.checkActivity?.();
+    // The tabs of an application that waits are the person's, whoever works beside them.
+    return runs.options.kept?.showsAgents() === false ? "person" : browserActivityOf(runs);
+  },
+  holdsPage: (application) => holdsPage(runs, application),
+  tabsSwitched: (application) => refresh(runs.options, application),
+});
+
 /** What the held lines ask of the turns, the last tab user read from `lastUser`. */
 export function heldTabs(runs: Runs, lastUser: () => number | undefined): HeldTabs {
   return {
-    heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId),
+    heldFor: (tabId?: number) => heldFor(runs, lastUser(), tabId, runs.options.kept),
     givePersonTab: (id?: number, tabId?: number) => givePersonTab(runs, id, tabId),
     sentByPerson: (application: number) => sentByPerson(runs, application),
     personHasTab: (application: number) => {

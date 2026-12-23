@@ -196,10 +196,13 @@ async function reopenPaused(page: Page, say: Say) {
   await untilKind(page, "filled");
   const active = shownId(page);
   assert.notEqual(active, first);
-  await rows(page, say).locator(`a[href$="workspace/${first}"]`).click();
+  await openJob(page, say, first);
   await shown(page.getByText("Review the form."), { timeout: STEP_MS });
   return { first, active };
 }
+
+const openJob = (page: Page, say: Say, id: string) =>
+  rows(page, say).locator(`a[href$="workspace/${id}"]`).click();
 
 for (const action of ["Space", "double click", "refusal"]) {
   void test(`Hand back needs its own press after ${action}`, LIMIT, async () => {
@@ -207,7 +210,7 @@ for (const action of ["Space", "double click", "refusal"]) {
     const endsWhen = join(freshFolder("shared-key"), "finish");
     const refused = { calls: [...fill.calls, click("Submit application")], waits: true };
     const turn = action === "refusal" ? refused : { calls: fill.calls, endsWhen };
-    // The tab still shows the other job's page, so the fill opens its own form first.
+    // The fill after Hand back opens its own form first.
     const own = { name: "ac_browser_navigate", arguments: { target: { kind: "confirmed-form" } } };
     const again = { ...fill, calls: [read, own, ...fill.calls] };
     const next = turnsIn("en", second, [turn, again]);
@@ -219,8 +222,13 @@ for (const action of ["Space", "double click", "refusal"]) {
     const back = bar.getByRole("button", { name: say("browser.handBack") });
     try {
       const { first, active } = await reopenPaused(page, say);
+      // The paused job shows its own tab, which is the person's whoever fills in the other's.
+      await shown(back, { timeout: STEP_MS });
+      assert.equal(await take.count(), 0);
+      const pressed = action === "refusal" ? first : active;
       if (action !== "refusal") {
-        await shown(take);
+        await openJob(page, say, active);
+        await shown(take, { timeout: STEP_MS });
         assert.equal(await back.count(), 0);
         if (action === "Space") {
           await take.focus();
@@ -232,9 +240,11 @@ for (const action of ["Space", "double click", "refusal"]) {
       await shown(back, { timeout: STEP_MS });
       if (action === "Space") await page.keyboard.up("Space");
       if (action === "double click") await back.dispatchEvent("click", { detail: 2 });
-      const job = await page.evaluate((id) => window.applycalm.getJob(id), first);
-      assert.equal(job.application.status, "needsYou");
+      if (action !== "refusal")
+        await untilEnded(page, action === "Space" ? "ended" : "ended: tookControl");
+      const job = await page.evaluate((id) => window.applycalm.getJob(id), pressed);
       assert.equal(job.working, false);
+      if (action === "refusal") assert.equal(job.application.status, "needsYou");
       if (action === "refusal") {
         const otherJob = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
         assert.ok(otherJob.working && otherJob.personsTab);
@@ -242,7 +252,7 @@ for (const action of ["Space", "double click", "refusal"]) {
       await back.click();
       await shown(take, { timeout: STEP_MS });
       const driver = await page.evaluate(() => window.applycalm.getBrowserActivity());
-      assert.ok(typeof driver === "object" && driver.application === first);
+      assert.ok(typeof driver === "object" && driver.application === pressed);
       assert.deepEqual(
         forms.requests.filter((request) => request.submit),
         [],
@@ -273,7 +283,7 @@ for (const action of ["en", "ar", "retry", "driving"] as const) {
       const { first, active } = await reopenPaused(page, say);
       const tasks = toldTasks(app.userData);
       const retry = action === "retry" || action === "driving";
-      await shown(action === "driving" ? take : back, { timeout: STEP_MS });
+      await shown(back, { timeout: STEP_MS });
       if (retry) await page.evaluate((id) => window.applycalm.tryJobAgain(id), first);
       else await back.click();
       const deadline = Date.now() + STEP_MS;
@@ -297,6 +307,9 @@ for (const action of ["en", "ar", "retry", "driving"] as const) {
       await shown(back, { timeout: STEP_MS });
       await untilEnded(page, "ended: tookControl");
       assert.deepEqual(toldTasks(app.userData), tasks);
+      // The other job's form stayed in a tab of its own, which its page shows again.
+      await openJob(page, say, active);
+      await shown(back, { timeout: STEP_MS });
       assert.equal(await page.evaluate((id) => window.applycalm.reviewForm(id), active), true);
       assert.equal(
         forms.requests.some((request) => request.submit),
@@ -321,8 +334,8 @@ void test("a stale Hand back leaves a paused job and the active fill alone", LIM
       return window.applycalm.getJob(id);
     }, first);
     assert.equal(job.application.status, "needsYou");
-    const activity = await page.evaluate(() => window.applycalm.getBrowserActivity());
-    assert.ok(typeof activity === "object" && activity.application === active);
+    const activity = await page.evaluate((id) => window.applycalm.getJobActivity(id), active);
+    assert.equal(activity.drives, true);
   } finally {
     await app.close();
   }

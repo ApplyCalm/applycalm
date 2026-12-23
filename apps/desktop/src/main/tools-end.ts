@@ -1,5 +1,8 @@
 // How a turn's own tools end it: at a page off the public web, or once the page it works on crashed.
-import type { Stops } from "./job-tools.ts";
+import type { Runs } from "./job-tools.ts";
+
+/** What a stop of a turn, by the person or by its tools, works with. */
+export type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 
 /**
  * The turn of `application`, which `ended` tells is over, read or opened a page off the public

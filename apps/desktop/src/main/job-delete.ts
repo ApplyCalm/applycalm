@@ -21,22 +21,21 @@ export interface DeleteServices {
   /** The workspace's folder, which holds each application's folder. */
   readonly folder: string;
   readonly held: Pick<HeldLines, "betweenNotes">;
-  /** The app's first tab, which `currentTab` says nothing of until it is made. */
-  readonly tab: () => WebContents;
-  readonly currentTab: () => object | null;
+  /** The first tab of each set of tabs, once it is made. */
+  readonly pages: () => readonly WebContents[];
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
   /** Reports what was left behind once the application itself is gone. */
   readonly failed: (error: unknown) => void;
 }
 
-/** Every page of the browser: the first tab once it is made, and each tab opened from one. */
-const pagesOf = ({ tab, currentTab }: DeleteServices): WebContents[] => [
-  ...(currentTab() === null ? [] : [tab()]),
+/** Every page of the browser: the first tabs, and each tab opened from one. */
+const pagesOf = ({ pages }: DeleteServices): WebContents[] => [
+  ...pages(),
   ...webContents.getAllWebContents().filter((page) => tabOwners.isChild(page.id)),
 ];
 
-/** Empties the first tab and closes the others, each only when it shows a page of `application`. */
+/** Empties the first tabs and closes the others, each only when it shows a page of `application`. */
 async function closePages(
   pages: readonly WebContents[],
   application: number,

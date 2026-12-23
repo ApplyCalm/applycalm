@@ -28,7 +28,7 @@ interface Turns {
 }
 
 interface Started {
-  readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed">;
+  readonly options: Pick<JobRunOptions, "workspace" | "takeFailed" | "changed" | "kept">;
   readonly latestRun: ReadonlyMap<number, unknown>;
   readonly going: Pick<ReturnType<typeof goingTurns>, "through">;
   /** The applications whose fill drove the tab since the start. */
@@ -42,6 +42,8 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
   // The applications the person asked something of since the app started.
   const requested = new Set<number>();
   const formOfAnother = (application: number) => {
+    // A form kept in a tab of its own stops no other turn while there is a tab for one more.
+    if (runs.options.kept !== undefined) return !runs.options.kept.room(application);
     const user = runs.readers.currentApplication();
     return user !== undefined && user !== application && runs.control.has(user);
   };

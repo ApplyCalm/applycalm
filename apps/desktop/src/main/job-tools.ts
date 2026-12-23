@@ -11,6 +11,7 @@ import type { AskPerson } from "@applycalm/harness-bridge/asks";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
+import type { WebContents } from "electron";
 import type { BrowserActivity, JobActivity } from "../shared/job.ts";
 import { type Approvals, approvals } from "./job-approvals.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
@@ -28,8 +29,9 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
-import { endedByTools, offTheWeb } from "./tools-end.ts";
+import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
+import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
@@ -176,14 +178,13 @@ export interface Made {
   helpers?: ManagedHelperRunner;
   /** Set once the turn's tools open the tab, as a fill's and a first turn's do. */
   onTab?: true;
+  /** The tab's page the turn works on to its end, as the agent's next turn may work on another. */
+  page?: WebContents;
   /** Set once the turn's harness hands its agent the task. */
   heard?: true;
   /** Set as `heard`, unless the tab is the person's by then. */
   took?: true;
 }
-
-/** What a stop of a turn, by the person or by its tools, works with. */
-export type Stops = Pick<Runs, "working" | "stoppedBy" | "ends" | "driven">;
 
 export async function takeControl(runs: Runs, move?: Moved): Promise<void> {
   // Counted though no turn drives the tab yet, so a fill about to start takes no tab after it.
@@ -255,6 +256,7 @@ export function cancelledFill(runs: Runs, application: number): Driven {
 }
 
 export function watchFill(runs: Runs, application: number, turnId = (nextFill -= 1)): Driven {
+  runs.options.kept?.take(application);
   const owner = agentDrives(runs.options.tab(), () => {
     void tookControl(runs, application, driven).catch(runs.options.takeFailed);
   });
@@ -349,10 +351,6 @@ function firstHandedOver(runs: Runs, { application, run }: TurnRun, made: Made):
   runs.options.changed(application);
 }
 
-/** The host of `address`, or undefined for a page that has none, as an empty tab. */
-const hostOf = (address: string) =>
-  (URL.canParse(address) ? new URL(address).host : "") || undefined;
-
 /** The turn's own tools, or every tool of the run, on the application's tab. */
 async function toolsOf(
   runs: Runs,
@@ -363,16 +361,18 @@ async function toolsOf(
   const { application, run } = scope;
   // A turn that drives the tab moves it only while the tab is still the agent's.
   const owner = () => made.owner?.owner;
+  const page = () => pageOfTurn(options, application, made);
   let reader: PageReader | undefined;
   const openPages = async () => {
     made.onTab = true;
+    page();
     const offWeb = () => offTheWeb(runs, application, scope.ended);
     const crashed = () => endedByTools(runs, application, scope.ended, "tabCrashed");
     // A fill's own tools ask who drives before each step. A first turn has only these.
     const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
     reader = await runs.readers.readerFor(application);
-    return browserRun(options, reader, scope, { owner, offWeb, crashed, theirs });
+    return browserRun({ ...options, tab: page }, reader, scope, { owner, offWeb, crashed, theirs });
   };
   const drive = () => {
     const driven = (made.owner ??= watchFill(runs, application));
@@ -383,14 +383,14 @@ async function toolsOf(
     browser: openPages,
     drive,
     helpers: () => turnHelpers(runs, scope, made),
-    page: options.tab,
+    page,
   });
   if (scope.tools === undefined) {
     const browsing = browserCalls(options, scope, await reach.browser());
     return startRunTools({ folder: options.folder, application, run }, browsing, {
       answered: () => options.changed(application),
       handedOver: () => firstHandedOver(runs, scope, made),
-      site: () => hostOf(options.tab().getURL()),
+      site: () => hostOf(page().getURL()),
     });
   }
   return scope.tools({ run, ...reach, fields: (stops) => fieldsNow(reader, stops) });
@@ -405,8 +405,8 @@ async function toolsOf(
 function leaveTab(runs: Runs, application: number, made: Made): void {
   runs.readers.startEnded(application, false);
   if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
-  const { heldForms, tab } = runs.options;
-  if (heldForms(application, tab().id).size === 0) runs.readers.giveBack(application);
+  if (runs.options.heldForms(application, made.page?.id).size === 0)
+    runs.readers.giveBack(application);
 }
 
 type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;

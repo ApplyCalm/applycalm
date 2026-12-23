@@ -300,7 +300,7 @@ function serveJobRuns(
     underWay: pageWork,
   });
   const files = { workspace, folder, ...print };
-  const { agentOf, settings, tab, currentTab, held, playbooks } = setup;
+  const { agentOf, settings, tab, pages, currentTab, held, playbooks } = setup;
   const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
   serveJobs(window, {
@@ -314,7 +314,7 @@ function serveJobRuns(
     counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,
   });
-  serveDelete(window, { ...served, folder, held, failed: caught.actionFailed });
+  serveDelete(window, { ...served, folder, held, pages, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     runs.takeControl(fill).catch(caught.takeFailed),
