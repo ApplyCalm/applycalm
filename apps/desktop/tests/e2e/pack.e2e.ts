@@ -106,6 +106,12 @@ void test("board_only route prepares a pack after Approve CV and passes the desi
     await shown(card);
     assert.equal(await card.getByText(say("pack.heading")).isVisible(), true);
     assert.equal(await card.getByText("Why Cedar Loom?").isVisible(), true);
+    await card.getByRole("button", { name: say("pack.copy"), exact: true }).click();
+    await shown(card.getByRole("button", { name: say("pack.copied"), exact: true }));
+    assert.equal(
+      readFileSync(join(running.userData, "copied"), "utf8"),
+      "Built accessible map interfaces at Lumen Atlas.",
+    );
     const packPath = join(applicationFolder(running.userData), "pack.json");
     assert.equal(existsSync(packPath), true);
     assert.match(readFileSync(packPath, "utf8"), /Why Cedar Loom/);

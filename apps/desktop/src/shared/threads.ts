@@ -81,6 +81,6 @@ export interface ThreadsBridge {
   readonly undoArchive: (application: string) => Promise<boolean>;
   /** Names an application in the sidebar. Its employer and role stay as the job has them. */
   readonly renameApplication: (input: RenameInput) => Promise<void>;
-  /** Copies a message or an application's ID. The page itself may not write to the clipboard. */
+  /** Copies words the app shows. The page itself may not write to the clipboard. */
   readonly copyText: (text: string) => Promise<void>;
 }

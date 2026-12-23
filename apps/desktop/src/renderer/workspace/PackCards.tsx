@@ -22,7 +22,7 @@ function DraftedAnswerRow({
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(answer);
+      await window.applycalm.copyText(answer);
       setState("copied");
     } catch {
       setState("failed");

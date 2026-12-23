@@ -60,7 +60,7 @@ function PageCode({ code }: { readonly code: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const copy = () =>
-    void navigator.clipboard.writeText(code).then(
+    void window.applycalm.copyText(code).then(
       () => setCopied(true),
       () => setCopied(false),
     );
