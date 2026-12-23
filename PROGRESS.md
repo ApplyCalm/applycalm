@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
 - 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
 - 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
 - 2026-12-23 Look again a moment later when the check for a notification fails, so one failed press of Take control shows one error.
-- 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
