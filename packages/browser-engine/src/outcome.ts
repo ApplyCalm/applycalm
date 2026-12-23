@@ -1,9 +1,16 @@
 // Whether a page says that an application arrived, after the person's own press sent a form (PRD,
-// Journey B step 9). It works on any site by the words a person would read, in English and Arabic.
-// A false "applied" is worse than a missed one, so all that is not plain is unclear.
+// Journey B step 9). It works on any site by the words a person would read, in English and Arabic
+// (arrived.ts) and in the languages of arrived-in/. A page in any other language asks the person. A false "applied" is worse than a missed one, so all that is not plain is unclear.
 import { namesSending } from "./guard/sends.ts";
 import { isOne, setOf, wordsOf } from "./guard/words.ts";
 import { deniesIt, type Sentence, sentencesOf, saysArrived } from "./arrived.ts";
+import {
+  appliesElsewhere,
+  arrivedElsewhere,
+  deniedElsewhere,
+  movesElsewhere,
+  sendsElsewhere,
+} from "./arrived-in.ts";
 
 /** What the frames of a page show a person. No value of a field is read. */
 export interface PageSaid {
@@ -38,12 +45,16 @@ function stillAsks(before: PageSaid, after: PageSaid): boolean {
   if (kept.length > 0 && kept.length * 2 >= before.fields.length) return true;
   return after.buttons.some((name) => {
     const words = wordsOf(name);
-    return words.some((word) => SUBMITS.has(word)) || MOVES_ON.test(words.join(" "));
+    if (words.some((word) => SUBMITS.has(word)) || MOVES_ON.test(words.join(" "))) return true;
+    return sendsElsewhere(name) || movesElsewhere(name);
   });
 }
 
 /** Whether the person pressed a button that sends an application or moves it on. */
-export const pressSends = ({ pressed = "" }: PageSaid): boolean => namesSending(pressed, "button");
+export const pressSends = ({ pressed = "" }: PageSaid): boolean =>
+  namesSending(pressed, "button") || submitsElsewhere(pressed) || movesElsewhere(pressed);
+
+const submitsElsewhere = (name: string): boolean => sendsElsewhere(name) || appliesElsewhere(name);
 
 const SENDS = setOf("submit apply send ارسال ارسل تقديم قدم تقدم");
 // These end a form too, unless the button saves it, as "Save and finish" does.
@@ -53,8 +64,10 @@ const LEAVES = setOf("later draft exit close cancel لاحقا مسوده خرو
 
 /** Whether the button the person pressed sends the whole form, and does not save it or move on. */
 export function pressSubmits(before: PageSaid): boolean {
-  if (!pressSends(before)) return false;
-  const words = wordsOf(before.pressed ?? "");
+  const { pressed = "" } = before;
+  if (submitsElsewhere(pressed)) return true;
+  if (!namesSending(pressed, "button")) return false;
+  const words = wordsOf(pressed);
   const has = (of: ReadonlySet<string>) => words.some((word) => isOne(word, of));
   return !has(LEAVES) && (has(SENDS) || (has(ENDS) && !has(SAVES)));
 }
@@ -77,5 +90,7 @@ export function outcomeOf(before: PageSaid, after: PageSaid): Outcome {
   const shown = new Set(sentencesOf(before.text).map(({ words }) => words));
   const fresh = sentencesOf(after.text).filter(({ words }: Sentence) => !shown.has(words));
   if (fresh.some(deniesIt)) return "unclear";
-  return fresh.some(saysArrived) ? "applied" : "unclear";
+  if (fresh.some(saysArrived)) return "applied";
+  const told = arrivedElsewhere(before.text, after.text);
+  return told && !deniedElsewhere(before.text, after.text) ? "applied" : "unclear";
 }
