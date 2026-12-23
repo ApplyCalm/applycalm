@@ -2,17 +2,36 @@ import { constants, lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { type FileHandle, lstat, open, realpath } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { DOCUMENT_TEXT_MAX, PICTURE_BYTES_MAX } from "./picture-kind.ts";
-import { isMissing } from "./private-file.ts";
+import { isMissing, removeFilesSync } from "./private-file.ts";
+
+/** `dir` and the shared attachments folder it is in, by their real places in `workspace`. */
+function foldersOf(workspace: string, dir: string) {
+  const root = realpathSync(workspace);
+  return [dirname(dir), dir].map((path) => join(root, relative(workspace, path)));
+}
+
+function checkFolder(expected: string) {
+  if (!lstatSync(expected).isDirectory() || realpathSync(expected) !== expected)
+    throw new Error("Attachment folder is a link or special file");
+}
 
 // Check each parent before creating its child, including the shared attachments folder.
 export function prepareFolder(workspace: string, dir: string) {
-  const root = realpathSync(workspace);
-  for (const path of [dirname(dir), dir]) {
-    const expected = join(root, relative(workspace, path));
-    mkdirSync(expected, { recursive: true });
-    if (!lstatSync(expected).isDirectory() || realpathSync(expected) !== expected)
-      throw new Error("Attachment folder is a link or special file");
+  for (const folder of foldersOf(workspace, dir)) {
+    mkdirSync(folder, { recursive: true });
+    checkFolder(folder);
   }
+}
+
+/** Removes the `files` of `dir` that are there, and none when the folder leads elsewhere. */
+export function removeStored(workspace: string, dir: string, files: readonly string[]) {
+  try {
+    foldersOf(workspace, dir).forEach(checkFolder);
+  } catch (error) {
+    if (isMissing(error)) return;
+    throw error;
+  }
+  removeFilesSync(files);
 }
 
 async function bounded(file: FileHandle, size: number, limit: number) {
