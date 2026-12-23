@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `waiting-line`, `own-setup-approvals`, `phone-pictures`, `any-language-guard`, `phone-app` and `phone-live-tab`. `phone-press` is ready and merges together with `phone-pictures` and `phone-live-tab`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `waiting-line`, `phone-pictures`, `any-language-guard`, `phone-app`, `phone-live-tab` and `composer-extras`. `phone-press` is ready and merges together with `phone-pictures` and `phone-live-tab`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,15 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
-- 2026-12-24 Keep one saved answer to a question however its accents are written.
-- 2026-12-24 Keep a picked option when the page writes its accents as marks of their own.
-- 2026-12-24 Ask the person when a page of thanks has a button that goes on to a test, a questionnaire or the documents, in all 36 languages, and read a date on it as no step.
-- 2026-12-24 Move an application to Applied in the 34 languages only when the page says the application itself arrived. Thanks alone, a received CV and an unfinished step ask the person.
-- 2026-12-24 Print a CV whose language is written with an underscore, such as ar_EG, in its own language and direction, with its Word copy.
-- 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
-- 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
-- 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Add the pictures of the cards that show what Codex asks before it acts.
 - 2026-12-24 Check that a message about a field of the form queues while the agent's request waits, and answers nothing.
 - 2026-12-24 Tell a phone that only the computer answers what Codex asks, also when Codex asks a question of its own.
 - 2026-12-24 Refuse what the agent of a skipped job still asks, which had stayed open on its card with a yes that worked.
@@ -56,16 +48,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Name the agent's request for permission among the needs a phone can hear of.
 - 2026-12-24 Keep what the agent asks before it acts, in a run with the person's own setup, waiting on their answer. Every end of the run, the site or the window but their yes is a no.
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
-- 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
-- 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
-- 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
-- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
-- 2026-12-23 Fill forms in ten languages from end to end on made-up sites, with the lists, phone codes and dates of those countries. A search also matches words in Chinese, Japanese and Thai.
-- 2026-12-23 Tell the agent that a form and a job search may be in any language and from any country.
-- 2026-12-23 Print a CV's headings in its own language, in 34 more. Save a Word copy of every CV whose PDF loses letters, as in Hebrew, Hindi, Japanese and simplified Chinese.
-- 2026-12-23 See in 34 more languages that a page says an application arrived. Any doubt in the page's words still leaves it to the person.
-- 2026-12-23 Find a question's words on a form in 34 more languages, past marks, "Choose" lines and the names of a date's parts.
-- 2026-12-23 Save an answer the agent drafted in the language the draft is in. An English draft on a German form was saved as German.
-- 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
-- 2026-12-23 Find the fields a person pointed at again when the turn starts.
-- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
+- 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
+- 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 Keep a picked option when the page writes its accents as marks of their own.
+- 2026-12-24 Ask the person when a page of thanks has a button that goes on to a test, a questionnaire or the documents, in all 36 languages, and read a date on it as no step.
+- 2026-12-24 Move an application to Applied in the 34 languages only when the page says the application itself arrived. Thanks alone, a received CV and an unfinished step ask the person.
+- 2026-12-24 Print a CV whose language is written with an underscore, such as ar_EG, in its own language and direction, with its Word copy.
