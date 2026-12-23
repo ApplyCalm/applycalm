@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { clearOldRuns, selectE2eFiles } from "../../scripts/e2e.ts";
+import { clearOldRuns, runFile, selectE2eFiles } from "../../scripts/e2e.ts";
 
 const ALL = ["first-run.e2e.ts", "held.e2e.ts", "profile.e2e.ts"];
 
@@ -58,6 +58,23 @@ void test("clearOldRuns has nothing to remove before the first run", () => {
   const root = mkdtempSync(join(tmpdir(), "applycalm-e2e-runs-"));
   try {
     assert.deepEqual(clearOldRuns(join(root, "e2e")), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// On 2026-12-23 a file hung on GitHub for 52 minutes, and its output, which names its tests, was lost.
+void test("runFile stops a file that never ends, says so and fails it", async () => {
+  const root = mkdtempSync(join(tmpdir(), "applycalm-e2e-runs-"));
+  try {
+    // Node runs no test file from inside another one while this is set.
+    delete process.env["NODE_TEST_CONTEXT"];
+    const file = join(root, "never.e2e.ts");
+    writeFileSync(file, "setInterval(() => undefined, 1000);\n");
+    const entry = { name: "never.e2e.ts", file, limitMs: 500 };
+    const result = await runFile(process.execPath, entry, new Set(), false);
+    assert.notEqual(result.code, 0);
+    assert.match(result.output, /never\.e2e\.ts was still running after 0\.5 s, and was stopped/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
