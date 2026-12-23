@@ -29,7 +29,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 ## Form quirks
 
 - **Answers are saved early.** Ashby sends each answer to its server as it is filled in, before Submit. Put in only what the person approved.
-- **Resume upload.** Some forms have a box at the top that offers to fill the form from a CV. Leave it, and upload the approved `resume.pdf` to the **Resume** field of the form.
+- **Resume upload.** Some forms have a box at the top that offers to fill the form from a CV. Leave it, and upload the approved CV file to the **Resume** field of the form.
 - **Yes and No.** These are two buttons under their question. Use `check` on the one that holds the answer.
 - **Pickers.** A picker often reads as "Start typing...", and its question is the text above it. `select` searches in it. Use few words, such as the city alone, and take the option from the refusal when there is one.
 - **School.** Leave this picker for the person and name it in your handoff summary. Ashby runs each school's name, country and website together, so ApplyCalm cannot match one.
@@ -46,7 +46,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 
 ## Before handing over for submission
 
-1. The tailored `resume.pdf` is attached.
+1. The approved CV file is attached.
 2. Every required field is filled and no validation error is showing.
 3. The form is scrolled so the final submit button is visible.
 4. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.

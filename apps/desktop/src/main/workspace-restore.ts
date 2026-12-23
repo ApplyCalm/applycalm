@@ -7,6 +7,7 @@ import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "nod
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { listApplications } from "@applycalm/core/applications";
+import { cvFileShown, isOwnCv, OWN_CV_FOLDER } from "@applycalm/core/approved-files";
 import { forgetPhones } from "@applycalm/core/paired-devices";
 import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
 import { endWorkingRuns, waitForContinue } from "@applycalm/core/resume";
@@ -51,6 +52,9 @@ const Migrations = Schema.Array(Schema.Struct({ id: Schema.Int, name: Schema.Str
 const readMigrations = Schema.decodeUnknownSync(Migrations);
 const readCount = Schema.decodeUnknownSync(Schema.Struct({ count: Schema.Int }));
 const readPaths = Schema.decodeUnknownSync(Schema.Array(Schema.Struct({ path: Schema.String })));
+const readSent = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Struct({ dir: Schema.String, file: Schema.String })),
+);
 const readSound = Schema.decodeUnknownSync(Schema.Struct({ quick_check: Schema.String }));
 // SQLite's own numbers for what the computer refuses, such as a full disk. The low byte of a longer
 // one is its kind.
@@ -100,6 +104,24 @@ const APPROVED = `
   WHERE a.workspace_dir IS NOT NULL AND r.events_json LIKE '%"kind":"tailorApproved"%'
 `;
 
+// The person's own file, when their last approval of an application sent it. Later rows come last.
+const SENT = `
+  SELECT a.workspace_dir AS dir, json_extract(e.value, '$.file') AS file FROM applications a
+  JOIN agent_runs r ON r.application_id = a.id JOIN json_each(r.events_json) e
+  WHERE a.workspace_dir IS NOT NULL AND json_extract(e.value, '$.kind') = 'tailorApproved'
+  ORDER BY r.id, e.key
+`;
+
+function ownSentIn(database: DatabaseSync): string[] {
+  const last = new Map(readSent(database.prepare(SENT).all()).map(({ dir, file }) => [dir, file]));
+  return [...last].flatMap(([dir, file]) => {
+    if (!isOwnCv(file)) return [];
+    const name = cvFileShown(file);
+    if (name === "" || /[\\/]/u.test(name)) throw new BackupRefused("damaged");
+    return [join(dir, OWN_CV_FOLDER, name)];
+  });
+}
+
 /** Every path in the workspace that the database names: each application's folder and each file. */
 function pathsIn(database: DatabaseSync): string[] {
   const read = (query: string) => readPaths(database.prepare(query).all()).map(({ path }) => path);
@@ -112,7 +134,7 @@ function pathsIn(database: DatabaseSync): string[] {
   )
     throw new BackupRefused("damaged");
   const saved = read(APPROVED).flatMap((folder) => [join(folder, SAVED), join(folder, SAVED_PDF)]);
-  return [...folders, ...attached, ...originals, ...saved];
+  return [...folders, ...attached, ...originals, ...saved, ...ownSentIn(database)];
 }
 
 /** Runs `read` on the database in `folder`. */

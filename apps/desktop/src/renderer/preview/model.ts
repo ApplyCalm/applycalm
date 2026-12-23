@@ -7,6 +7,7 @@ import type { ShownFields, ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
+import type { SentCv, UsedCv } from "./cv-model.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -55,6 +56,7 @@ export type Step =
   | "comparedFit"
   | "wroteCv"
   | "savedPdf"
+  | "approvedOwnCv"
   | "openedForm"
   | "filledContact"
   /** Fields of the form, which its detail names as the page does. */
@@ -406,15 +408,6 @@ export type RunEnd =
   | "noResults"
   | "laterBuild";
 
-/** The CV an application uses: the person's CV it came from and the version made for the job. */
-export interface UsedCv {
-  /** The id of the person's CV it came from. */
-  readonly from: string;
-  /** That CV's name, as the person named it. */
-  readonly name: string;
-  readonly version: number;
-}
-
 export interface Field {
   readonly name: string;
   readonly value: string;
@@ -474,7 +467,7 @@ export interface Kept extends Listed {
   readonly site?: string;
   readonly siteConfirmed: boolean;
   readonly salary?: Money;
-  readonly cv?: UsedCv & { readonly file: string };
+  readonly cv?: SentCv;
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
   /** The job description as it was saved, left out while the agent has not read the job. */
   readonly job?: { readonly language: "en" | "ar"; readonly text: readonly string[] };

@@ -104,6 +104,7 @@ export function stepWords(t: TFunction, step: Step): string {
     comparedFit: t("feed.comparedFit"),
     wroteCv: t("feed.wroteCv"),
     savedPdf: t("feed.savedPdf"),
+    approvedOwnCv: t("feed.approvedOwnCv"),
     openedForm: t("feed.openedForm"),
     filledContact: t("feed.filledContact"),
     filledFields: t("feed.filledFields"),

@@ -1,6 +1,7 @@
 // The fill turn in the live Workspace (Questions 14): the fields the agent filled one after another
 // on one step row, the agent's words when it handed the tab over, the ready card once the form is
 // ready to submit, and who drives the tab.
+import { cvFileShown, filesHeld, heldCvFile } from "@applycalm/core/approved-files";
 import { pageWaitsAfter } from "@applycalm/core/page-waits";
 import { atWork } from "../applications/live-record.ts";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
@@ -65,7 +66,7 @@ function keptPicture(handoff: Handoff, view: JobView) {
 }
 
 /**
- * The CV the form holds at the end of `events`: the file the person's last Approve CV saved, once
+ * The CV the form holds at the end of `events`: a file the person's last Approve CV saved, once
  * the agent attached it after that and put no other file in its field since. A letter attached in
  * a field of its own is no CV.
  */
@@ -73,10 +74,8 @@ function heldCv(events: readonly FeedEvent[]) {
   const last = events.findLastIndex((event) => event.kind === "tailorApproved");
   const approval = events[last];
   if (approval?.kind !== "tailorApproved") return {};
-  const held = new Map<string, string>();
-  for (const event of events.slice(last))
-    if (event.kind === "attached") held.set(event.field, event.file);
-  return [...held.values()].includes(approval.file) ? { file: approval.file } : {};
+  const file = heldCvFile(filesHeld(events.slice(last)), approval.file);
+  return file === undefined ? {} : { file: cvFileShown(file) };
 }
 
 /**

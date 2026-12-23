@@ -1,5 +1,6 @@
 // The live Applications page's rows and records, as the list and the record draw them (DESIGN.md,
 // A row of the Applications list, The record of an application; PROGRESS, Questions 16).
+import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
 import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
@@ -65,6 +66,12 @@ function eventsOf(record: KeptRecord): RecordEvent[] {
   return [{ kind: "saved", at: new Date(record.savedAt) }, ...moves];
 }
 
+/** The CV sent. A job is tailored once, so it is the first version made for it (Questions 13). */
+function sentOf({ id, name, file }: NonNullable<KeptRecord["cv"]>): NonNullable<Kept["cv"]> {
+  const own = isOwnCv(file) ? { own: true as const } : {};
+  return { from: id, name, version: 1, file: cvFileShown(file), ...own };
+}
+
 /** The record as the page draws it, with `untitled` for a job not read yet. */
 export function keptOf(record: KeptRecord, untitled: string): Kept {
   const { site, cv, job } = record;
@@ -76,8 +83,7 @@ export function keptOf(record: KeptRecord, untitled: string): Kept {
     ...listedOf(record.application, untitled),
     ...(site === null ? {} : { site }),
     siteConfirmed: site !== null,
-    // A job is tailored once, so the CV sent is the first version made for it (Questions 13).
-    ...(cv === null ? {} : { cv: { from: cv.id, name: cv.name, version: 1, file: cv.file } }),
+    ...(cv === null ? {} : { cv: sentOf(cv) }),
     answers: record.answers,
     ...(job === null ? {} : { job }),
     events: eventsOf(record),

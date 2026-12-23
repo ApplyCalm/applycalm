@@ -1,5 +1,6 @@
 // Journey C turns after Approve CV: prepared pack on job-board-only routes (C1) and email draft on
 // email routes (C2). Neither turn opens or touches the browser tab.
+import { cvFileShown } from "@applycalm/core/approved-files";
 import { recordedJob } from "@applycalm/core/fit";
 import { latestEmailDraft, mailtoUrl } from "@applycalm/core/pack";
 import type { RunEvent } from "@applycalm/core/run-events";
@@ -21,7 +22,7 @@ const approvedFile = (application: number) =>
     const approved = events.findLast((event) => event.kind === "tailorApproved");
     if (approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no approved CV.`));
-    return approved.file;
+    return cvFileShown(approved.file);
   });
 
 /**

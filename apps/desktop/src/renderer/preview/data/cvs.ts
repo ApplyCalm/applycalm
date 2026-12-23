@@ -1,6 +1,7 @@
 // Made-up: Maya's three CVs, each built on her one profile. Each was last used by the latest
 // fit card that chose it.
-import type { Cv, UsedCv } from "../model.ts";
+import type { UsedCv } from "../cv-model.ts";
+import type { Cv } from "../model.ts";
 import { at } from "./time.ts";
 
 const LUMEN = "Lumen Atlas · Senior frontend engineer · 2022 to now";

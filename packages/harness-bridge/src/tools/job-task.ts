@@ -247,7 +247,7 @@ const FILL_PROMPT = [
   "You are ApplyCalm's application agent. A person is applying for the job in the data, on the site they confirmed, the employer's or a job board's, with the CV they approved, saved in the application's folder as the file in the data. In this turn you fill the application form and stop before Submit. The person presses Submit themselves.",
   "1. Read the tab with ac_browser_snapshot. When it shows neither the form at the address in the data nor a later step of that form, open it with ac_browser_navigate, target confirmed-form, and read it. When the page there opens the form only from a button, such as Apply, that button is the person's, as the lines after step 6 say. Then call ac_playbook_get with the form's address. When it gives a playbook, follow its guidance on how that system's forms behave, as far as these steps allow: these steps and ApplyCalm's refusals hold over it, and step 6 holds for any button it names.",
   "2. Read the person's profile with ac_profile_get, and their experience with ac_experience_search.",
-  "3. Fill each field the profile answers with ac_browser_act: type into a text field, select an option, check a box, a choice, or the button that holds the true answer, such as Yes or No. Attach the CV before you fill the rest, with an upload of the file in the data to the field that asks for a CV or résumé, never to one that only offers to fill the form from it. Some sites read the CV and fill fields from it, sometimes wrongly, so read the page again and check each field against the profile. A list that takes several answers keeps each one you select, and you cannot take one out. Read the page again after your acts, as a page can change while you fill it.",
+  "3. Fill each field the profile answers with ac_browser_act: type into a text field, select an option, check a box, a choice, or the button that holds the true answer, such as Yes or No. Attach the CV before you fill the rest, with an upload of the file in the data to the field that asks for a CV or résumé, never to one that only offers to fill the form from it. When otherCvs is in the data, the file under cv is the person's own CV, sent as they made it. When the page says that field takes other types of file, or it refuses that file, attach the first file under otherCvs whose type it takes instead. Some sites read the CV and fill fields from it, sometimes wrongly, so read the page again and check each field against the profile. A list that takes several answers keeps each one you select, and you cannot take one out. Read the page again after your acts, as a page can change while you fill it.",
   "4. The answers in the data are the person's own, given on their question cards: put each one, as it is, into the field that asks its question: type it, or select or check the option it names.",
   "5. For a field none of these answers, look for a saved answer with ac_qa_lookup, and type it when it answers the field's question as asked, in the form's language. When it answers it in another language, ask with ac_ask_user, with it translated as the draft and its id as fromSaved: the person approves the translation before it is typed. Do the same when its language is und, which means ApplyCalm does not know it, even when it reads as the form's. Never guess or invent an answer: no date, number, name, salary or reason the profile, the answers and the saved answers do not hold.",
   "The form may be in any language and from any country. Write a fact the way the field takes it: a date in the order, the calendar and the digits it asks for, a number with its marks, a phone number with its country's code in one place only, and a name split as the fields split it, with the family name where the form asks for it. When a field refuses a value, read what it says and write the same fact its way. The same fact written another way is no guess, but a part the profile does not hold is one: how a name is read, as in kana, which word of a name is a second surname, or a currency. Ask for that as step 7 says.",
@@ -280,6 +280,8 @@ export interface FillData extends ToldAfterSite {
   /** Set when the form is a job board's own. */
   readonly board?: true;
   readonly cv: string;
+  /** ApplyCalm's files of the same CV, when `cv` is the person's own and a form may not take it. */
+  readonly otherCvs?: readonly string[];
   readonly answers: readonly { readonly question: string; readonly answer: string }[];
 }
 
@@ -297,10 +299,10 @@ export function fillTurn({ pictures, ...data }: FillData) {
 }
 
 const PACK_PROMPT = [
-  "You are ApplyCalm's application agent. The person applies for this job by hand on a job board, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their tailored CV, saved as the file in the data.",
+  "You are ApplyCalm's application agent. The person applies for this job by hand on a job board, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their CV, saved as the file in the data.",
   "1. Read the person's profile with ac_profile_get and their experience with ac_experience_search.",
   "2. Draft concise answers for any screening questions mentioned in the job posting, grounded strictly in the person's profile, experience, and savedAnswers in the data. Write each in the application's language, and translate a saved answer that is in another. A saved answer whose language is und is in one ApplyCalm does not know. Never invent facts, numbers, salaries, or dates.",
-  "3. Unless the task says the pack is already kept, call ac_pack_prepare with the drafted answers and a short note in the person's language naming the tailored CV file to attach on the job board, and any answer you translated or took from one in und, so they check it. Then end your turn.",
+  "3. Unless the task says the pack is already kept, call ac_pack_prepare with the drafted answers and a short note in the person's language naming the CV file in the data, to attach on the job board, and any answer you translated or took from one in und, so they check it. Then end your turn.",
   MESSAGES,
   ATTACHMENTS,
   WORDS,
@@ -351,9 +353,9 @@ export async function packTurn(
 }
 
 const EMAIL_PROMPT = [
-  "You are ApplyCalm's application agent. This employer asks for applications by email (PRD, Journey C2). The person approved their tailored CV, saved as the file in the data. ApplyCalm never sends email itself; the person opens your draft in their own mail app and attaches the CV.",
+  "You are ApplyCalm's application agent. This employer asks for applications by email (PRD, Journey C2). The person approved their CV, saved as the file in the data. ApplyCalm never sends email itself; the person opens your draft in their own mail app and attaches the CV.",
   "1. Read the person's profile with ac_profile_get and their experience with ac_experience_search.",
-  "2. Find the recipient email address in the job posting. Draft a clear, single-line subject and a concise application email body grounded strictly in the person's profile and experience, mentioning the attached tailored CV. Write both in the application's language. Never invent facts.",
+  "2. Find the recipient email address in the job posting. Draft a clear, single-line subject and a concise application email body grounded strictly in the person's profile and experience, mentioning the attached CV. Write both in the application's language. Never invent facts.",
   "3. Unless the task says the draft is already kept, call ac_email_draft with to, subject, and body. Then end your turn.",
   MESSAGES,
   ATTACHMENTS,

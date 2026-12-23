@@ -7,6 +7,7 @@ import { lstat, open, realpath, rename, unlink } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
+import { cvFileShown } from "./approved-files.ts";
 import { applicationFolder, storedRoute } from "./applications.ts";
 import { JobNotRecorded } from "./fit.ts";
 import { append, atWork, changeStatus, RunNotFound, runsOf } from "./runs.ts";
@@ -194,7 +195,7 @@ const approvedCvFile = (application: number, kind: "pack" | "emailDraft") =>
       return yield* new AlreadyPrepared({ id: application, kind });
     const approved = events.findLast((event) => event.kind === "tailorApproved");
     if (approved?.kind !== "tailorApproved") return yield* new CvNotApproved({ id: application });
-    return approved.file;
+    return cvFileShown(approved.file);
   });
 
 const resolveSafeTarget = (workspace: string, dir: string, fileName: "pack.json" | "email.json") =>

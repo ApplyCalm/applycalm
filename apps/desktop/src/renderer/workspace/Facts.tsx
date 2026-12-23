@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { count, dayMonth, isolated, type Locale, moneyRange } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import type { Application, UsedCv } from "../preview/model.ts";
+import type { UsedCv } from "../preview/cv-model.ts";
+import type { Application } from "../preview/model.ts";
 import { Icon } from "@applycalm/ui";
 import { routeWord } from "./words.ts";
 
