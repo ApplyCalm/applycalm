@@ -54,6 +54,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
 - 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
 - 2026-12-24 Keep one saved answer to a question however its accents are written.
+- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
 - 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
 - 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
 - 2026-12-24 Keep one saved answer to a question however its accents are written.
@@ -83,4 +84,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A phone's Try again asks who has the tab again once the turn at work made way. It starts nothing when that turn handed over a form or a page, or the person used the tab as it stopped, and a refused turn leaves Try again on the computer.
 - 2026-12-23 Fixed: the note that a turn did not start could wipe out the note that a form waits for Send it, when both were saved at the same moment.
 - 2026-12-23 Refuse a phone's Try again while the person has the tab or a form waits for Send it, asked again just before the turn starts, and refuse a phone's new calls once the app quits.
-- 2026-12-23 When the person removes a phone, the turns that would follow from its calls do not start, the computer offers Try again for what it had chosen, and its waiting move leaves the person's own alone. The CV switches moved on a phone show on the computer at once.

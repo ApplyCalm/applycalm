@@ -42,7 +42,7 @@ export function CopyMessage({ text, className }: CopyMessageProps) {
     <span className={`absolute flex ${className} ${state === "idle" ? HIDDEN : ""}`}>
       <IconButton
         size="small"
-        data-part="copy-message"
+        data-copy-message=""
         icon={ICONS[state]}
         name={names[state]}
         className={state === "failed" ? "text-danger" : ""}
