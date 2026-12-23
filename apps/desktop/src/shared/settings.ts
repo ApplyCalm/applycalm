@@ -198,6 +198,11 @@ export type FollowUpDays = typeof FollowUpDaysSchema.Type;
 /** Omitted, the reminder comes after a week. */
 const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
 
+const PhonesSettingSchema = Schema.Struct({
+  on: Schema.Boolean,
+  port: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65_535 }))),
+});
+
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
   /** One entry for each provider whose models the person hid or ordered in the agent menu. */
@@ -223,6 +228,8 @@ export const SettingsSchema = Schema.Struct({
   /** How much each run of the agent shows. Omitted, it shows its steps alone. */
   activity: Schema.optionalKey(ActivityViewSchema),
   browserLook: Schema.optionalKey(LookSchema),
+  /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
+  phones: Schema.optionalKey(PhonesSettingSchema),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
   /** Optional custom path to the Codex CLI executable. Empty/omitted uses `codex` on PATH. */

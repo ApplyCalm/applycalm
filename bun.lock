@@ -23,6 +23,7 @@
         "@applycalm/resume-engine": "workspace:*",
         "@applycalm/ui": "workspace:*",
         "@base-ui/react": "1.9.0",
+        "@effect/platform-node": "4.2.1",
         "effect": "4.2.1",
         "heic-to": "1.6.7",
         "i18next": "27.2.12",
