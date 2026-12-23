@@ -20,7 +20,7 @@ import { rowWords } from "./call-words.ts";
 import { When } from "./When.tsx";
 import { FeedPosition } from "./feed-follow.ts";
 import { KeepPlace } from "./feed-follow.ts";
-import { foldOpen, type Fold, type Press } from "./feed-parts.ts";
+import type { Fold } from "./feed-parts.ts";
 import { useRunActions } from "./run-actions.ts";
 
 function SearchLinks({
@@ -230,9 +230,12 @@ interface RunProps {
   readonly item: Extract<FeedItem, { kind: "run" }>;
   /** How the run stands in its feed: at work, stopped by the person, the last one. */
   readonly fold: Fold;
+  readonly open: boolean;
+  /** The person opened or closed the run. The feed keeps it, as the run's helpers go by it too. */
+  readonly onPress: (open: boolean) => void;
 }
 
-function useRunLabel({ item, fold }: RunProps) {
+function useRunLabel({ item, fold }: Pick<RunProps, "item" | "fold">) {
   const { t } = useTranslation();
   const locale = useLocale();
   if (item.seconds === null) return t("workspace.activity");
@@ -247,17 +250,14 @@ function useRunLabel({ item, fold }: RunProps) {
  * One run of the agent. A finished run folds into one line, and one the person stopped stays
  * open until a newer run starts and says who stopped it, as in T3 Code (`deriveTurnFolds`).
  */
-export function Run({ item, fold }: RunProps) {
+export function Run({ item, fold, open, onPress }: RunProps) {
   const label = useRunLabel({ item, fold });
   // The open steps are kept here, so they are still open when the run is folded and opened again.
-  const [open, setOpen] = useState<ReadonlySet<number>>(new Set());
-  // The person's last press on the fold, and whether the run worked then.
-  const [press, setPress] = useState<Press>();
+  const [steps, setSteps] = useState<ReadonlySet<number>>(new Set());
   const keepPlace = useContext(KeepPlace);
-  const { live } = fold;
   const last = item.steps.length - 1;
   const toggle = (index: number) =>
-    setOpen((before) => {
+    setSteps((before) => {
       const now = new Set(before);
       if (!now.delete(index)) now.add(index);
       return now;
@@ -265,10 +265,10 @@ export function Run({ item, fold }: RunProps) {
   return (
     <Collapsible.Root
       data-part="run"
-      open={foldOpen(fold, press)}
+      open={open}
       onOpenChange={(now) => {
-        keepPlace(live ? "liveRun" : "finishedRun");
-        setPress({ live, open: now });
+        keepPlace(fold.live ? "liveRun" : "finishedRun");
+        onPress(now);
       }}
     >
       <Collapsible.Trigger
@@ -290,7 +290,7 @@ export function Run({ item, fold }: RunProps) {
               key={`${"did" in row ? row.did : row.step}-${index}`}
               row={row}
               live={item.live === true && index === last}
-              open={open.has(index)}
+              open={steps.has(index)}
               onToggle={() => toggle(index)}
             />
           ))}
