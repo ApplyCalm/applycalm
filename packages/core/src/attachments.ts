@@ -1,6 +1,6 @@
 // The AI provider receives attachments. Keep and share them only once the job, route and site
 // are ready (Question 68). For documents only the extracted text leaves the desktop reader.
-import { documentText, pictureBytes, prepareFolder } from "./attachment-file.ts";
+import { documentText, pictureBytes, prepareFolder, removeStored } from "./attachment-file.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
@@ -328,8 +328,8 @@ export const toldPictures = (workspace: string, application: number) =>
   Effect.map(toldAttachments(workspace, application), ({ pictures }) => pictures);
 
 /**
- * Takes back a queued message with its files, and says whether it still was one. Once a run took
- * the message, it stays.
+ * Takes back a queued message with its files, both or neither, and says whether it still was one.
+ * Once a run took the message, it stays.
  */
 export const removeMessage = (workspace: string, application: number, of: QueuedMessage) =>
   Effect.gen(function* () {
@@ -339,22 +339,24 @@ export const removeMessage = (workspace: string, application: number, of: Queued
         SELECT id FROM messages WHERE id = ${of.message} AND application_id = ${application}
           AND sent_at = ${of.sentAt} AND read_run IS NULL
       `;
-      if (queued.length === 0) return undefined;
+      if (queued.length === 0) return false;
       const files = yield* sql<{ id: number; kind: string }>`
         DELETE FROM attachments WHERE message_id = ${of.message} RETURNING id, kind
       `;
       yield* sql`DELETE FROM messages WHERE id = ${of.message}`;
-      return files;
+      const dir = folderOf(workspace, application);
+      // A newer version's kind is in no file name this build writes, and goes with the application.
+      const known = files.flatMap(({ id, kind }) =>
+        knownKind(kind) ? [fileOf(dir, id, kind)] : [],
+      );
+      // The files go before the rows are gone for good, so one that can't keeps its message. SQLite
+      // gives a removed row's number out again, and a file left under it would stop the next one.
+      if (known.length > 0) yield* Effect.sync(() => removeStored(workspace, dir, known));
+      return true;
     });
-    const files = yield* sql
+    return yield* sql
       .withTransaction(removing)
       .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
-    if (files === undefined) return false;
-    const dir = folderOf(workspace, application);
-    // A newer version's kind is in no file name this build writes, and goes with the application.
-    const known = files.flatMap(({ id, kind }) => (knownKind(kind) ? [fileOf(dir, id, kind)] : []));
-    yield* Effect.sync(() => removeFilesSync(known));
-    return true;
   });
 
 const Sent = Schema.Struct({

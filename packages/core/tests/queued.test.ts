@@ -1,7 +1,8 @@
 // A message no turn has read yet (docs/T3_FEATURES.md §3): the feed marks it, the person can
 // change it or take it back until a turn takes it, and none is lost to a turn that never began.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -122,12 +123,15 @@ void test("a late second press on Remove takes no other message with the same nu
     assert.deepEqual((await inStore(folder, toldMessages(application))).messages, [SHORT]);
   }));
 
+const PICTURE = {
+  name: "form.png",
+  bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]),
+};
+
 void test("a queued message goes with its files", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    const picture = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
-    const keep = (text: string) =>
-      keepPictures(folder, application, text, [{ name: "form.png", bytes: picture }]);
+    const keep = (text: string) => keepPictures(folder, application, text, [PICTURE]);
     await atTime(folder, NOW, keep(LEAD));
     const id = await atTime(folder, NOW + MINUTE, keep(SHORT));
     const files = folderOf(folder, application);
@@ -141,6 +145,55 @@ void test("a queued message goes with its files", () =>
       left.map(({ text, pictures }) => [text, pictures.length]),
       [[LEAD, 1]],
     );
+  }));
+
+/** An application whose one queued message holds one picture. */
+const withPicture = async (folder: string) => {
+  const application = await approved(folder);
+  const keep = keepPictures(folder, application, LEAD, [PICTURE]);
+  const id = await atTime(folder, NOW, keep);
+  const remove = () =>
+    inStore(folder, removeMessage(folder, application, { message: id, sentAt: iso(NOW) }));
+  const files = folderOf(folder, application);
+  const queued = async () =>
+    (await shown(folder, application)).map((sent) => [sent.queued, sent.pictures.length]);
+  return { keep, id, remove, files, queued };
+};
+
+void test("a message whose file can't be removed stays queued, and goes on the next try", () =>
+  inFolder(async (folder) => {
+    const { keep, id, remove, files, queued } = await withPicture(folder);
+    const [name = ""] = readdirSync(files);
+    // A folder in the file's place can't be removed as a file, as one held open on Windows can't.
+    rmSync(join(files, name));
+    mkdirSync(join(files, name));
+    await assert.rejects(remove());
+    assert.deepEqual(await queued(), [[id, 1]]);
+    rmSync(join(files, name), { recursive: true });
+    assert.equal(await remove(), true);
+    assert.deepEqual(await queued(), []);
+    // SQLite gives the picture's number out again, and its file can be written.
+    await atTime(folder, NOW, keep);
+    assert.deepEqual(readdirSync(files), [name]);
+  }));
+
+void test("a message whose folder is gone can still be removed", () =>
+  inFolder(async (folder) => {
+    const { remove, files, queued } = await withPicture(folder);
+    rmSync(files, { recursive: true });
+    assert.equal(await remove(), true);
+    assert.deepEqual(await queued(), []);
+  }));
+
+void test("a message is not removed through a folder that is a link", () =>
+  inFolder(async (folder) => {
+    const { id, remove, files, queued } = await withPicture(folder);
+    const other = join(folder, "other");
+    renameSync(files, other);
+    symlinkSync(other, files, "junction");
+    await assert.rejects(remove());
+    assert.equal(readdirSync(other).length, 1);
+    assert.deepEqual(await queued(), [[id, 1]]);
   }));
 
 void test("the words a search starts from are never queued, so they stand as sent", () =>
