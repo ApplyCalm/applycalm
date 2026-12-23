@@ -227,6 +227,32 @@ void test("where Cmd or Ctrl with Enter sends, Shift with them queues", LIMIT, a
 });
 
 void test(
+  "where Cmd or Ctrl with Enter sends, Shift with them queues when the turn takes no words",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const lines = `${WORDS.en.waits}\n${WORDS.en.later}`;
+    const userData = freshFolder("steer-messages-none");
+    const end = join(freshFolder("steer-messages-none-cues"), "end");
+    const turns = [{ calls: firstTurnCalls(FORM), endsWhen: end }];
+    writeFileSync(fakeHarnessFile(userData), JSON.stringify({ turns }));
+    const look = { language: "en", appearance: "light", sendKey: "modEnterForLines" } as const;
+    const app = await startApp(userData, look);
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      await box(page).fill(lines);
+      await shown(button(page, say("composer.queue")), { timeout: STEP_MS });
+      await box(page).press("ControlOrMeta+Shift+Enter");
+      await marked(page, lines, say("feed.unread"));
+      assert.equal(await box(page).inputValue(), "");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "a message sent as the turn ends stays queued, and the next turn is told it once",
   LIMIT,
   async () => {
