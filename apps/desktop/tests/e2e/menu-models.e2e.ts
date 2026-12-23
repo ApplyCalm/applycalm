@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
 import {
   freshFolder,
@@ -50,12 +50,39 @@ async function openList(page: Page, say: Say): Promise<void> {
   await shown(row(page).locator("li").first());
 }
 
-/** The models the agent menu lists for Grok Build, by the names it gives them. */
-async function inMenu(page: Page): Promise<string[]> {
+/** Presses what `names` name at once, before the first change can be saved. */
+const pressAtOnce = (page: Page, role: "checkbox" | "button", wanted: readonly string[]) =>
+  row(page).evaluate(
+    (part, { of, all: asked }) => {
+      const found = [
+        ...part.querySelectorAll<HTMLElement>(of === "button" ? "button" : `[role=${of}]`),
+      ];
+      for (const name of asked)
+        found
+          .find(
+            (one) =>
+              (one.getAttribute("aria-label") ??
+                one.closest("li")?.querySelector("label")?.textContent) === name,
+          )
+          ?.click();
+    },
+    { of: role, all: wanted },
+  );
+
+/** Holds that the menu always lists `model`: its box is ticked and locked, and `word` says why. */
+async function locked(page: Page, model: string, word: string): Promise<void> {
+  const line = row(page).locator("li").filter({ hasText: model });
+  await shown(line.getByText(word, { exact: true }));
+  await shown(line.locator("[role=checkbox][aria-checked=true][data-disabled]"));
+}
+
+/** The models the agent menu lists for Grok Build, by the names it gives them, after `then` in it. */
+async function inMenu(page: Page, then?: (popup: Locator) => Promise<void>): Promise<string[]> {
   await page.locator("[data-part=agent-picker]").click();
   const popup = page.locator("[data-part=agent-popup]");
   await popup.getByRole("button", { name: "Grok Build", exact: true }).click();
   await shown(popup.getByRole("option").first());
+  await then?.(popup);
   const listed = await popup.getByRole("option").allInnerTexts();
   await page.keyboard.press("Escape");
   await shown(popup, { state: "hidden" });
@@ -95,13 +122,20 @@ for (const language of ["en", "ar"] as const)
       assert.deepEqual(await names(page), [second, first, third]);
       await row(page).getByRole("checkbox", { name: third }).click();
       await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
-      await attachmentShot(page, join(shots, `${language}-grok.png`));
       await page.goto("applycalm://app/index.html#workspace");
       await send(page, say, "https://sample.example/jobs/7");
-      assert.deepEqual(await inMenu(page), [second, first]);
-      // Everything comes back in the tool's own order, and the settings are as they were.
+      const star = (popup: Locator) =>
+        popup.getByRole("button", { name: say("composer.favorite", { model: second }) }).click();
+      assert.deepEqual(await inMenu(page, star), [second, first]);
       await page.goto("applycalm://app/index.html#settings/grok");
       await openList(page, say);
+      await locked(page, first, say("settings.menuModels.default"));
+      await locked(page, second, say("settings.menuModels.favorite"));
+      // The page also names the tool's folder, which is this computer's own. Drawn whole, the row
+      // needs a window taller than the page above it.
+      await setPageSize(page, { width: 1280, height: 1300 });
+      await row(page).screenshot({ path: join(shots, `${language}-grok.png`) });
+      // Everything comes back in the tool's own order, and the settings are as they were.
       await row(page)
         .getByRole("button", { name: say("settings.menuModels.reset") })
         .click();
@@ -112,6 +146,44 @@ for (const language of ["en", "ar"] as const)
       await app.close();
     }
   });
+
+void test(
+  "changes made at once all stay, and the last model a tool lists stays",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = connected("menu-models-at-once");
+    const options = { language: "en", appearance: "light" } as const;
+    let app = await startApp(folder, options);
+    try {
+      let { page } = app;
+      await page.goto("applycalm://app/index.html#settings/grok");
+      await openList(page, say);
+      const [first = "", second = "", third = ""] = await names(page);
+      const down = say("settings.menuModels.down", { model: first });
+      await row(page).getByRole("button", { name: down }).focus();
+      await pressAtOnce(page, "button", [down, down]);
+      await shown(row(page).locator("li").nth(2).filter({ hasText: first }));
+      assert.deepEqual(await names(page), [second, third, first]);
+      await shown(row(page).getByRole("button", { name: down }).and(page.locator(":focus")));
+      await pressAtOnce(page, "checkbox", [second, first]);
+      await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "2" })));
+      // The last model in the menu cannot leave it, and says so on hover.
+      const kept = row(page).getByTitle(say("settings.menuModels.lastWhy"));
+      await shown(kept.filter({ hasText: third }).locator("[role=checkbox][data-disabled]"));
+      await app.close();
+      // The tool then lists one model alone, which the person hid beside others.
+      writeFileSync(join(providerRootOf(folder), "bin", "models"), "  * grok-two (default)\n");
+      app = await startApp(folder, options);
+      ({ page } = app);
+      await page.goto("applycalm://app/index.html#workspace");
+      await send(page, say, "https://sample.example/jobs/7");
+      assert.deepEqual(await inMenu(page), [second]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const language of ["en", "ar"] as const)
   for (const appearance of ["light", "dark"] as const)
@@ -130,11 +202,11 @@ for (const language of ["en", "ar"] as const)
           await setPageSize(page, size);
           await openScreen(page, "settings/codex");
           await openList(page, say);
-          // The last model in the menu cannot leave it.
-          const boxes = row(page).getByRole("checkbox");
-          if ((await boxes.first().getAttribute("aria-checked")) === "true")
-            await boxes.first().click();
-          await shown(boxes.last().and(page.locator("[data-disabled]")));
+          // New applications start with Codex's own model while Settings names none.
+          await locked(page, "GPT-6.2-Sol", say("settings.menuModels.default"));
+          const other = row(page).getByRole("checkbox").last();
+          if ((await other.getAttribute("aria-checked")) === "true") await other.click();
+          await shown(row(page).getByText(say("settings.menuModels.hidden", { number: "1" })));
           await attachmentShot(
             page,
             join(shots, `${language}-${appearance}-codex-${String(size.width)}.png`),

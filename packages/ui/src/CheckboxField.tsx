@@ -10,6 +10,8 @@ interface CheckboxFieldProps {
   /** Whether it is checked, where its owner keeps that. */
   readonly checked?: boolean;
   readonly disabled?: boolean;
+  /** The id of the words that say more of it, such as why it is off. */
+  readonly describedBy?: string | undefined;
   /** The name it is sent under when the form is read, with the value "on" when checked. */
   readonly name?: string;
   /** Called with whether it is checked after each change. */
@@ -22,6 +24,7 @@ export function CheckboxField({
   defaultChecked = false,
   checked,
   disabled = false,
+  describedBy,
   name,
   onCheckedChange,
 }: CheckboxFieldProps) {
@@ -33,6 +36,7 @@ export function CheckboxField({
         name={name}
         {...(checked === undefined ? { defaultChecked } : { checked })}
         disabled={disabled}
+        aria-describedby={describedBy}
         onCheckedChange={(next) => onCheckedChange?.(next)}
         className={`grid size-4 shrink-0 place-items-center rounded-chip border border-line-strong bg-surface data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent data-disabled:opacity-60 ${FOCUS}`}
       >

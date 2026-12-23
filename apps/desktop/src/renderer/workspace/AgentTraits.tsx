@@ -26,6 +26,8 @@ export interface PickChoice extends Choice {
   readonly typed?: boolean;
   readonly alias?: string | undefined;
   readonly unavailable?: boolean;
+  /** The model Codex runs when nothing names one. */
+  readonly own?: boolean;
 }
 
 interface WordsProps {

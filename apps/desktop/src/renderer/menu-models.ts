@@ -1,15 +1,70 @@
 // The person's own list of each provider's models, where the agent menu and Settings read it.
-import { createContext } from "react";
-import type { MenuModels } from "../shared/menu-models.ts";
+import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
+import { createContext, useEffect, useSyncExternalStore } from "react";
+import type { Agent } from "../shared/job.ts";
+import type { MenuModels, MenuSource } from "../shared/menu-models.ts";
+import type { Settings } from "../shared/settings.ts";
 
 interface MenuModelsState {
   readonly entries: readonly MenuModels[];
-  readonly save: (entry: MenuModels) => void;
+  /** The model Settings names for new applications, by its provider. */
+  readonly defaults: ReadonlyMap<string, string>;
+  /** Saves what `edit` makes of a provider's entry, as it is saved by then. Answers whether it was kept. */
+  readonly change: (
+    source: MenuSource,
+    edit: (entry: MenuModels) => MenuModels,
+  ) => Promise<boolean>;
 }
 
 export const MenuModelsContext = createContext<MenuModelsState>({
   entries: [],
-  save: () => {
+  defaults: new Map(),
+  change: () => {
     throw new Error("The agent menu's models are changed outside the app's root");
   },
 });
+
+/** The entry of `source`, which says nothing while the person changed nothing of it. */
+export const entryOf = (
+  entries: readonly MenuModels[] | undefined,
+  source: MenuSource,
+): MenuModels =>
+  entries?.find((entry) => entry.source === source) ?? { source, hidden: [], order: [] };
+
+export function defaultModels(settings: Settings): ReadonlyMap<string, string> {
+  const { codexModel, piModel, openCode, cliModel } = settings;
+  const cli = cliProviders.find((provider) => cliModel?.startsWith(`${provider}/`));
+  const named = [
+    ["codex", codexModel],
+    ["pi", piModel],
+    ["openCode", openCode?.model],
+    [cli ?? "", cliModel],
+  ] as const;
+  return new Map(
+    named.flatMap(([source, model]) => (model === undefined ? [] : [[source, model] as const])),
+  );
+}
+
+// Settings stands over the application whose menu it changes, and marks the model that one runs.
+let shown: Agent | undefined;
+const hearers = new Set<() => void>();
+const show = (agent: Agent | undefined) => {
+  shown = agent;
+  for (const hear of hearers) hear();
+};
+
+/** Tells Settings which agent the application on the page runs. */
+export function useShownAgent(agent: Agent): void {
+  useEffect(() => {
+    show(agent);
+    return () => show(undefined);
+  }, [agent]);
+}
+
+const subscribe = (hear: () => void) => {
+  hearers.add(hear);
+  return () => void hearers.delete(hear);
+};
+
+/** The agent of the application on the page, or of the one behind Settings. */
+export const useAgentInUse = (): Agent | undefined => useSyncExternalStore(subscribe, () => shown);

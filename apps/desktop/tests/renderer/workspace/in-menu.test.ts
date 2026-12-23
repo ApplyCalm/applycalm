@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listed } from "../../../src/renderer/workspace/in-menu.ts";
+import { listed, staysIn } from "../../../src/renderer/workspace/in-menu.ts";
 import type { ItemGroup } from "../../../src/renderer/workspace/picker-models.ts";
 
 const group = (id: string, kind: "model" | "cli", values: readonly string[]): ItemGroup => {
@@ -35,6 +35,13 @@ void test("hidden models are left out, unless one is in use or a favorite", () =
   ]);
 });
 
+void test("the last model a provider lists stays, though the person hid it among others", () => {
+  const entries = [{ source: "pi" as const, hidden: ["a", "b"], order: ["b", "a"] }];
+  assert.deepEqual(valuesOf(listed(group("pi", "cli", ["a"]), entries, none)), ["a"]);
+  assert.deepEqual(valuesOf(listed(group("pi", "cli", ["a", "b"]), entries, none)), ["b"]);
+  assert.deepEqual(valuesOf(listed(group("pi", "cli", ["a", "b", "c"]), entries, none)), ["c"]);
+});
+
 void test("the default row stays first over the person's order, in every Codex account", () => {
   const entries = [{ source: "codex" as const, hidden: ["", "sol"], order: ["luna", "terra"] }];
   for (const id of ["codex", "codex-00000000-0000-4000-8000-000000000001"])
@@ -42,4 +49,22 @@ void test("the default row stays first over the person's order, in every Codex a
       valuesOf(listed(group(id, "model", ["", "sol", "terra", "own", "luna"]), entries, none)),
       ["", "luna", "terra", "own"],
     );
+});
+
+void test("Codex's own model stays while Settings names no other or the application runs on it", () => {
+  const agent = {
+    account: null,
+    model: "terra",
+    effort: null,
+    serviceTier: null,
+  };
+  const unnamed = staysIn(new Map(), agent, []);
+  assert.equal(unnamed("codex", "sol", true), "default");
+  assert.equal(unnamed("codex", "luna", false), undefined);
+  const named = staysIn(new Map([["codex", "luna"]]), agent, []);
+  assert.equal(named("codex", "luna", false), "default");
+  assert.equal(named("codex", "sol", true), undefined);
+  const runsOwn = staysIn(new Map([["codex", "luna"]]), { ...agent, model: null }, []);
+  assert.equal(runsOwn("codex", "sol", true), "inUse");
+  assert.equal(runsOwn("codex", "terra", false), undefined);
 });

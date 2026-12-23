@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { inOrder, moved, withMenuModels } from "../../src/shared/menu-models.ts";
+import {
+  hiddenOf,
+  inOrder,
+  moved,
+  withMenuModels,
+  withModel,
+} from "../../src/shared/menu-models.ts";
 import { parseSettings } from "../../src/shared/settings.ts";
 
 const pi = { source: "pi", hidden: ["openai/a"], order: [] } as const;
@@ -36,6 +42,32 @@ describe("the models of the agent menu", () => {
     expect(moved(["a", "b", "c"], "a", -1)).toEqual(["a", "b", "c"]);
     expect(moved(["a", "b", "c"], "c", 1)).toEqual(["a", "b", "c"]);
     expect(moved(["a", "b", "c"], "gone", 1)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("a change of the agent menu's list", () => {
+  test("the first model stays when the provider lists only hidden ones", () => {
+    const entry = { source: "pi", hidden: ["a", "b"], order: ["b", "a"] } as const;
+    expect(hiddenOf(["a"], entry)).toEqual([]);
+    expect(hiddenOf(["a", "b"], entry)).toEqual(["a"]);
+    expect(hiddenOf(["a", "b", "c"], entry)).toEqual(["b", "a"]);
+    expect(hiddenOf([], entry)).toEqual([]);
+  });
+
+  test("a model is hidden or shown beside the others, and the last one stays", () => {
+    const none = { source: "pi", hidden: [], order: [] } as const;
+    const ids = ["a", "b", "c"];
+    const one = withModel(none, ids, { id: "a", shown: false });
+    const two = withModel(one, ids, { id: "b", shown: false });
+    expect(two.hidden).toEqual(["a", "b"]);
+    expect(withModel(two, ids, { id: "c", shown: false })).toEqual(two);
+    expect(withModel(two, ids, { id: "a", shown: true }).hidden).toEqual(["b"]);
+    // One the provider does not list now keeps what the person chose for it.
+    const gone = { ...none, hidden: ["gone", "a"] };
+    expect(withModel(gone, ids, { id: "b", shown: false }).hidden).toEqual(["gone", "a", "b"]);
+    // The one that stays by the rule above stays when another is shown beside it.
+    const all = { ...none, hidden: ["a", "b"] };
+    expect(withModel(all, ["a", "b"], { id: "b", shown: true }).hidden).toEqual([]);
   });
 
   test("the settings refuse a provider or a model id the menu cannot have", () => {

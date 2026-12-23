@@ -397,7 +397,7 @@ function useGroups(
         value: item.id,
         label: item.name,
         fromCodex: true,
-        ...(item.own ? { note: t("composer.ownModel") } : {}),
+        ...(item.own ? { own: true, note: t("composer.ownModel") } : {}),
       })),
       ...(missing === null ? [] : [{ value: missing, label: missing, fromCodex: true }]),
     ];

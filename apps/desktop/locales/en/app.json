@@ -115,7 +115,14 @@
       "up": "Move {{model}} up",
       "down": "Move {{model}} down",
       "moved": "{{model}} is now {{place}} of {{all}}",
-      "reset": "Show all in the usual order"
+      "reset": "Show all in the usual order",
+      "default": "Default",
+      "defaultWhy": "New applications start with this model, so it stays in the menu.",
+      "inUse": "In use",
+      "inUseWhy": "The open application runs on this model, so it stays in the menu.",
+      "favorite": "Favorite",
+      "favoriteWhy": "It is a favorite, so it stays in the menu.",
+      "lastWhy": "The menu needs one model, so the last one stays."
     },
     "providers": {
       "title": "Providers",

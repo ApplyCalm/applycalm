@@ -1,48 +1,66 @@
 // The agent menu's models as the person listed them in Settings: hidden ones left out, the rest in
 // the person's order.
 import { use } from "react";
-import { inOrder, type MenuModels } from "../../shared/menu-models.ts";
+import type { Agent } from "../../shared/job.ts";
+import { hiddenOf, inOrder, type MenuModels } from "../../shared/menu-models.ts";
 import { MenuModelsContext } from "../menu-models.ts";
 import type { FavoriteModel } from "./model-favorites.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import type { Item, ItemGroup, ModelProps } from "./picker-models.ts";
 
-/** The model Settings sets for new applications with a provider. Codex's own row stands for its. */
-function configured(source: string, props: ModelProps): string | undefined {
-  if (source === "pi") return props.piModel;
-  return source === "openCode" ? props.directModel : props.cliModel;
-}
+/** Codex's entry covers every account. */
+const entrySource = (id: string): string => (isCodexSource(id) ? "codex" : id);
+
+/** Why the menu lists a model even when the person hid it. */
+export type Stays = "default" | "inUse" | "favorite";
 
 /**
- * The rows of `group` the menu lists. The provider's default comes first, and a model that is in
- * use or a favorite is listed even when hidden, as in T3 Code, or the menu would lack what it names.
+ * Why a model of a source stays in the menu, as in T3 Code, or the menu would lack what it names:
+ * Settings names it for new applications, the application runs on it, or it is a favorite. With no
+ * model named or picked, that is the provider's `own`.
  */
+export function staysIn(
+  defaults: ReadonlyMap<string, string>,
+  agent: Agent | undefined,
+  favorites: readonly FavoriteModel[],
+): (source: string, model: string, own?: boolean) => Stays | undefined {
+  return (id, model, own = false) => {
+    const source = entrySource(id);
+    const names = (named: string | null) => (named === null ? own : named === model);
+    if (names(defaults.get(source) ?? null)) return "default";
+    if (agent !== undefined && entrySource(sourceOf(agent)) === source && names(agent.model))
+      return "inUse";
+    const starred = favorites.some(
+      (favorite) => favorite.model === model && entrySource(favorite.source) === source,
+    );
+    return starred ? "favorite" : undefined;
+  };
+}
+
+/** The rows of `group` the menu lists. The provider's default row comes first and always stays. */
 export function listed(
   group: ItemGroup,
   entries: readonly MenuModels[],
   stays: (item: Item) => boolean,
 ): ItemGroup {
-  const source = isCodexSource(group.id) ? "codex" : group.id;
-  const entry = entries.find((one) => one.source === source);
+  const entry = entries.find((one) => one.source === entrySource(group.id));
   if (entry === undefined) return group;
-  const { hidden, order } = entry;
-  const shown = group.items.filter(
-    (item) => item.value === "" || !hidden.includes(item.value) || stays(item),
-  );
-  return { ...group, items: inOrder(shown, ({ value }) => value, ["", ...order]) };
+  const models = group.items.filter(({ value }) => value !== "");
+  const staying = new Set(models.filter(stays).map(({ value }) => value));
+  const ids = models.map(({ value }) => value);
+  const hidden = hiddenOf(ids, entry, (id) => staying.has(id));
+  const shown = group.items.filter(({ value }) => value === "" || !hidden.includes(value));
+  return { ...group, items: inOrder(shown, ({ value }) => value, ["", ...entry.order]) };
 }
 
 /** `groups` as the person listed their models. */
 export function useInMenu<T extends { readonly models: readonly ItemGroup[] }>(
   groups: T,
-  props: ModelProps,
+  { agent }: ModelProps,
   favorites: readonly FavoriteModel[],
 ): T {
-  const { entries } = use(MenuModelsContext);
-  const current = sourceOf(props.agent);
-  const stays = ({ source: { id }, value }: Item) =>
-    (id === current && value === props.agent.model) ||
-    value === configured(id, props) ||
-    favorites.some((favorite) => favorite.source === id && favorite.model === value);
+  const { entries, defaults } = use(MenuModelsContext);
+  const why = staysIn(defaults, agent, favorites);
+  const stays = ({ source, value, own }: Item) => why(source.id, value, own) !== undefined;
   return { ...groups, models: groups.models.map((group) => listed(group, entries, stays)) };
 }
