@@ -8,6 +8,7 @@ import { CliAccount } from "./CliAccount.tsx";
 import { useCliModels } from "./cli-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
+import { asksSignIn, useProviderSignIn } from "./provider-sign-in.ts";
 import { cliWords } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
@@ -23,7 +24,6 @@ interface CliRowsProps extends CliProps, PickerAccess {
 
 /** The models of a provider with its own command line tool, and the one ApplyCalm uses by default. */
 export function CliRows({ provider, installed, cliModel, onCli, pickerState }: CliRowsProps) {
-  const { t } = useTranslation();
   const { viewOf, retry } = useCliModels([provider], installed);
   const view = viewOf(provider);
   if (!installed) return null;
@@ -31,20 +31,35 @@ export function CliRows({ provider, installed, cliModel, onCli, pickerState }: C
     <>
       <CliAccount provider={provider} view={view} />
       {view === "loading" || view.state === "signedOut" ? null : view.models.length === 0 ? (
-        <SettingsRow
-          title={t("settings.providers.modelRow")}
-          description={<CliStatusLine provider={provider} state={view.state} empty />}
-          control={
-            <Button size="small" onClick={() => retry(provider)}>
-              {t("settings.providers.openCode.retry")}
-            </Button>
-          }
-        />
+        <NoModelsRow provider={provider} state={view.state} retry={() => retry(provider)} />
       ) : (
         <LoadedCli provider={provider} models={view.models} cliModel={cliModel} onCli={onCli} />
       )}
       <PickerRow pickerState={pickerState} provider={provider} available />
     </>
+  );
+}
+
+interface NoModelsProps {
+  readonly provider: CliProvider;
+  readonly state: CliCatalog["state"];
+  readonly retry: () => void;
+}
+
+/** The Model row of a tool that lists none: why, unless the Account row says it, and a new check. */
+export function NoModelsRow({ provider, state, retry }: NoModelsProps) {
+  const { t } = useTranslation();
+  const told = asksSignIn(useProviderSignIn(provider).state) && state === "failed";
+  return (
+    <SettingsRow
+      title={t("settings.providers.modelRow")}
+      description={told ? undefined : <CliStatusLine provider={provider} state={state} empty />}
+      control={
+        <Button size="small" onClick={retry}>
+          {t("settings.providers.openCode.retry")}
+        </Button>
+      }
+    />
   );
 }
 
@@ -67,12 +82,14 @@ function LoadedCli({
       <SettingsRow
         title={title}
         description={
-          choice && !model
-            ? t("settings.providers.cli.unavailable", {
-                name: words.name,
-                model: choice.slice(provider.length + 1),
-              })
-            : undefined
+          model
+            ? undefined
+            : choice
+              ? t("settings.providers.cli.unavailable", {
+                  name: words.name,
+                  model: choice.slice(provider.length + 1),
+                })
+              : t("settings.providers.cli.chooseModel")
         }
         control={
           <ChoicePicker

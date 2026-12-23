@@ -36,11 +36,10 @@ export function CliAccount({ provider, view, signOut = true }: AccountProps) {
       <SettingsRow
         title={t("settings.providers.tool.account")}
         part="cli-account"
+        stacked={signIn.state.kind === "waiting" && signIn.state.page.opened === false}
         description={
           <div ref={words} tabIndex={-1} className="flex flex-col gap-1 outline-none">
-            {signedOut ? (
-              <SignInWords provider={provider} view={signIn} told={unconfirmed} />
-            ) : null}
+            {signedOut ? <SignInWords provider={provider} view={signIn} /> : null}
             {answer === "loading" ? <p>{t("settings.providers.checking")}</p> : null}
             {answer === "models" ? <SignedInWords provider={provider} signIn={signIn} /> : null}
           </div>

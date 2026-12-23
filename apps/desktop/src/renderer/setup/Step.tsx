@@ -35,11 +35,17 @@ interface StepActionsProps {
   readonly onSkip?: (() => void) | undefined;
 }
 
-/** The step's main action under its content, at the start edge, and the way past the step. */
+/**
+ * The step's main action, at the start edge, and the way past the step. They follow the content and
+ * stay at the foot of the view while it scrolls, down to the end of the page's own space under it.
+ */
 export function StepActions({ children, onSkip }: StepActionsProps) {
   const { t } = useTranslation();
   return (
-    <div data-part="setup-actions" className="flex flex-wrap items-center gap-2">
+    <div
+      data-part="setup-actions"
+      className="sticky bottom-0 -mb-6 flex flex-wrap items-center gap-2 border-t border-line bg-surface py-4"
+    >
       {children}
       {onSkip === undefined ? null : (
         <Button kind={children ? "plain" : "quiet"} onClick={onSkip}>

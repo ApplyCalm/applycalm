@@ -25,7 +25,7 @@ export interface ImportFile {
 }
 
 /**
- * How far the import has come: no file yet, files read and waiting for Find entries, the agent's
+ * How far the import has come: no file yet, files read and waiting for Read my CVs, the agent's
  * run, the question about another provider, a run Codex refused or that found nothing, a step that
  * failed, or what the agent found.
  */
@@ -64,7 +64,7 @@ export interface ImportActions {
   readonly save: (input: ImportSave) => void;
 }
 
-/** The steps whose main action is Find entries. */
+/** The steps whose main action is Read my CVs. */
 export const BEFORE_RUN: ReadonlySet<ImportView["step"]> = new Set([
   "ready",
   "refused",

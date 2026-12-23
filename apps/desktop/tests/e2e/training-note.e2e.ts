@@ -58,7 +58,7 @@ for (const language of ["en", "ar"] as const)
     );
 
 // The note stands above the files, so ten of them on the smallest window cannot push it out of
-// sight while Find entries waits in the header (council on #213).
+// sight while Read my CVs waits in the header (council on #213).
 void test("on the smallest window, ten CVs leave the training note in sight", LIMIT, async () => {
   const say = messagesOf("en");
   const app = await startApp(freshFolder("training-ten"), {

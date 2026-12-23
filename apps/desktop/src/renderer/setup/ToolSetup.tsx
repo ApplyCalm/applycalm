@@ -2,10 +2,10 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Button } from "@applycalm/ui";
 import type { CliCatalog } from "../../shared/settings.ts";
 import { CliAccount } from "../settings/providers/CliAccount.tsx";
 import type { CliView } from "../settings/providers/cli-models.ts";
+import { NoModelsRow } from "../settings/providers/CliRows.tsx";
 import { ChoicePicker } from "../settings/providers/CodexControls.tsx";
 import {
   type CodexDetailProps,
@@ -19,7 +19,7 @@ import {
   codexPageProps,
   type ProvidersSectionProps,
 } from "../settings/providers/ProvidersSection.tsx";
-import { CliStatusLine } from "../workspace/ModelsStatus.tsx";
+import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { SettingsRow } from "../settings/providers/SettingsRow.tsx";
 import { type AiTool, codexInUse, codexState } from "./ai-tools.ts";
 
@@ -46,6 +46,7 @@ export function ToolNotes({ tool }: { readonly tool: AiTool }) {
       {notesOf(t, tool).map((note) => (
         <p key={note}>{note}</p>
       ))}
+      {tool === "codex" ? <TrainingNote open={() => window.applycalm.openDataControls()} /> : null}
     </div>
   );
 }
@@ -97,29 +98,36 @@ function InstallRow({ live, tool }: CliSetupProps) {
   const provider = overviewOf(read, tool);
   const installing = live.installing.has(tool);
   const notice = live.notices[tool];
+  const { name } = cliWords(t, tool);
   const missing = read !== "checking" && provider.state !== "found";
+  const installable = installing || (provider.state === "missing" && provider.installable);
   const words =
     read === "checking"
       ? t("settings.providers.checking")
       : read === "failed"
         ? t("settings.providers.checkFailed")
-        : foundWords(t, provider);
+        : installable
+          ? t("setup.ai.installHelp")
+          : foundWords(t, provider);
+  // A program that is here and does not answer is not one to install.
+  const title =
+    provider.state === "error"
+      ? t("settings.providers.statusRow")
+      : t("setup.ai.installTitle", { name });
   return (
     <SettingsRow
-      title={t("settings.providers.statusRow")}
+      title={title}
       part="status"
       description={
         <div className="flex flex-col gap-1">
-          {installing ? null : <p>{words}</p>}
-          {notice === undefined ? null : (
-            <NoticeLine notice={notice} name={cliWords(t, tool).name} />
-          )}
+          {installing || notice === "installFailed" ? null : <p>{words}</p>}
+          {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
         </div>
       }
       control={
         installing || missing ? (
           <InstallButtons
-            installable={installing || (provider.state === "missing" && provider.installable)}
+            installable={installable}
             installing={installing}
             onInstall={() => live.actions.onInstall(tool)}
             onCancel={() => live.actions.onCancelInstall(tool)}
@@ -169,17 +177,7 @@ function ModelRow({
   const { t } = useTranslation();
   const title = t("settings.providers.modelRow");
   if (view.models.length === 0)
-    return (
-      <SettingsRow
-        title={title}
-        description={<CliStatusLine provider={tool} state={view.state} empty />}
-        control={
-          <Button size="small" onClick={retry}>
-            {t("settings.providers.openCode.retry")}
-          </Button>
-        }
-      />
-    );
+    return <NoModelsRow provider={tool} state={view.state} retry={retry} />;
   return (
     <SettingsRow
       title={title}

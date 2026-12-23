@@ -1,6 +1,6 @@
 // A Stop on the CV import, in English and in Arabic (ENGINEERING §2.3): while the agent sorts the
 // files, Stop ends its run and the page goes back to the files with nothing saved, as the owner
-// chose on 2026-12-07. Find entries then runs again.
+// chose on 2026-12-07. Read my CVs then runs again.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -48,7 +48,7 @@ function proposal(file: string) {
   return { cvs: [{ ...cv, entryIds: ["shop"] }], entries: [job] };
 }
 
-/** Opens the import from the CVs page, drops `file` and starts Find entries. */
+/** Opens the import from the CVs page, drops `file` and starts Read my CVs. */
 async function findEntries(page: Page, say: Say, file: string): Promise<void> {
   await page
     .locator("[data-part=sidebar]")
@@ -81,7 +81,7 @@ for (const [language, file] of [
   ["ar", "لينا.pdf"],
 ] as const) {
   void test(
-    `in ${language}, Stop ends the sorting, keeps nothing, and Find entries runs again`,
+    `in ${language}, Stop ends the sorting, keeps nothing, and Read my CVs runs again`,
     LIMIT,
     async () => {
       const say = messagesOf(language);

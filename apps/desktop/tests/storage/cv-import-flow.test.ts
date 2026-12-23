@@ -111,7 +111,7 @@ function flowOn(
   return { flow, workspace, use, providerOf, keep };
 }
 
-void test("Find entries hands back the review, and Save keeps what was ticked, once", async () => {
+void test("Read my CVs hands back the review, and Save keeps what was ticked, once", async () => {
   const { flow, workspace } = flowOn(() => fakeHarness(PROPOSE));
   const found = await flow.find(FILES);
   assert.equal(found.kind, "found");
@@ -253,7 +253,7 @@ void test("a provider confirmed for an account removed since is kept for none", 
   assert.equal(await providerOf(SIDE.id), undefined);
 });
 
-void test("Save before Find entries saves nothing", async () => {
+void test("Save before Read my CVs saves nothing", async () => {
   const { flow, workspace } = flowOn(() => fakeHarness(PROPOSE));
   assert.deepEqual(await flow.save(SAVE), { kind: "refused" });
   assert.equal((await workspace(listEntries)).length, 0);
@@ -293,7 +293,7 @@ void test("a provider with no address ApplyCalm can tell is asked about before e
   assert.deepEqual(await flow.find(FILES), question);
 });
 
-void test("Find entries with no file read runs no turn", async () => {
+void test("Read my CVs with no file read runs no turn", async () => {
   const { flow } = flowOn(() => fakeHarness([], { fails: new Error("a turn ran") }));
   assert.deepEqual(await flow.find([]), { kind: "nothing" });
 });

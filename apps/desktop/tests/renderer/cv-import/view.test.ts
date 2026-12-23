@@ -15,7 +15,7 @@ void test("an entry with no file named says nothing about where it came from", (
   assert.equal(sourceOf([]), undefined);
 });
 
-void test("switching to OpenCode restores Find entries for the files awaiting confirmation", async () => {
+void test("switching to OpenCode restores Read my CVs for the files awaiting confirmation", async () => {
   const { forProvider } = await import("../../../src/renderer/cv-import/view.ts");
   const files = [{ id: "1", name: "sample.pdf", state: "read" }] as const;
   const pending = { step: "provider", provider: "https://llm.example", files } as const;

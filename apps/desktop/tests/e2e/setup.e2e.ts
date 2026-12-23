@@ -12,6 +12,7 @@ import { attachmentShot, LUMEN } from "./fit-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import {
+  actionsStayInView,
   aiCard,
   button,
   claudeOnOffer,
@@ -42,9 +43,20 @@ async function getClaude({ page, say, shot }: Walk, vendor: string): Promise<voi
   const name = "Claude Code";
   assert.equal(await page.locator("[data-part=ai-card]").count(), 3);
   await shot("ai-none");
+  const codex = await openCard(page, "codex", say("setup.ai.chatGpt"));
+  await shown(codex.getByText(say("training.note"), { exact: true }));
+  await shown(codex.getByRole("button", { name: say("training.link"), exact: true }));
+  await shot("ai-codex");
   const card = await openCard(page, "claude", say("setup.ai.claude"));
   await shown(card.getByText(say("setup.ai.claudePlans"), { exact: true }));
+  const install = card.getByRole("group", { name: say("setup.ai.installTitle", { name }) });
+  await shown(install.getByText(say("setup.ai.installHelp"), { exact: true }));
   await shot("ai-install");
+  await actionsStayInView(page, say);
+  await shot("ai-small");
+  await setPageSize(page, { width: 1280, height: 800 });
+  const ready = card.getByRole("button", { name: say("settings.providers.status.ready") });
+  assert.equal(await ready.count(), 0);
   await card.getByRole("button", { name: say("settings.providers.install"), exact: true }).click();
   const signedOut = say("settings.providers.tool.signedOut", { name });
   await shown(card.getByText(signedOut), { timeout: STEP_MS });
@@ -57,6 +69,7 @@ async function getClaude({ page, say, shot }: Walk, vendor: string): Promise<voi
   writeFileSync(join(vendor, "let-in"), "");
   const use = button(page, say("setup.ai.use", { name }));
   await shown(use, { timeout: STEP_MS });
+  await shown(ready);
   await shot("ai-ready");
   await use.click();
 }
@@ -93,7 +106,7 @@ for (const language of ["en", "ar"] as const)
           language === "ar",
         );
         await onStep(page, "setup", say("setup.welcome.title"));
-        await shown(page.getByText(say("training.note"), { exact: true }));
+        assert.equal(await page.getByText(say("training.note"), { exact: true }).count(), 0);
         await shot("welcome");
         await toAiStep(page, say);
         await getClaude(walk, vendor);

@@ -1,28 +1,24 @@
 import { ArrowRight, Bot, Building2, HardDrive, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { StepActions, StepHeading } from "./Step.tsx";
 
 interface PlaceProps {
   readonly icon: LucideIcon;
   readonly name: string;
   readonly text: string;
-  readonly children?: ReactNode;
 }
 
 /** One place the person's information goes to, and what goes there. */
-function Place({ icon, name, text, children }: PlaceProps) {
+function Place({ icon, name, text }: PlaceProps) {
   return (
     <li className="flex items-start gap-3 px-4 py-3">
       <Icon icon={icon} className="mt-0.5 text-ink-muted" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h4 className="text-body font-medium">{name}</h4>
         <p className="text-small text-ink-muted">{text}</p>
-        {children}
       </div>
     </li>
   );
@@ -56,9 +52,7 @@ export function Welcome({ onNext }: { readonly onNext: () => void }) {
             name={t("setup.welcome.here")}
             text={t("setup.welcome.hereText")}
           />
-          <Place icon={Bot} name={t("setup.welcome.ai")} text={t("setup.welcome.aiText")}>
-            <TrainingNote open={() => window.applycalm.openDataControls()} />
-          </Place>
+          <Place icon={Bot} name={t("setup.welcome.ai")} text={t("setup.welcome.aiText")} />
           <Place
             icon={Building2}
             name={t("setup.welcome.employer")}

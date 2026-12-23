@@ -7,7 +7,7 @@ import type { ImportFile } from "../../cv-import/view.ts";
 const ENGLISH_FILE = "maya-haddad-design.pdf";
 const ARABIC_FILE = "مايا-حداد-تصميم.docx";
 
-/** The files read, before the person presses Find entries. */
+/** The files read, before the person presses Read my CVs. */
 export const READY_FILES: readonly ImportFile[] = [
   { id: "1", name: ENGLISH_FILE, kind: "PDF", kilobytes: 184, state: "read" },
   { id: "2", name: ARABIC_FILE, kind: "DOCX", kilobytes: 41, state: "read" },

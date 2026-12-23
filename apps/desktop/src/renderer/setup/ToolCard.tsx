@@ -9,7 +9,7 @@ interface ToolCardProps {
   readonly tool: AiTool;
   readonly title: string;
   readonly text: string;
-  /** Shown for a program that is on this computer. */
+  /** Shown for a program that is on this computer, and for one the person got ready here. */
   readonly state?: AiState | undefined;
   readonly open: boolean;
   readonly onOpen: () => void;

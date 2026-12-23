@@ -47,7 +47,7 @@ export interface ImportFlowOptions {
 
 export interface ImportFlow {
   readonly find: (files: readonly ImportFileText[]) => Promise<FindResult>;
-  /** Keeps the provider the last Find entries asked about, then finds again. */
+  /** Keeps the provider the last Read my CVs asked about, then finds again. */
   readonly confirmProvider: (files: readonly ImportFileText[]) => Promise<FindResult>;
   readonly save: (input: ImportSave) => Promise<SaveResult>;
   /**

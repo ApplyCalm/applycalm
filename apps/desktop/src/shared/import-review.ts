@@ -88,7 +88,7 @@ export const ImportSaveSchema = Schema.Struct({
 });
 export type ImportSave = typeof ImportSaveSchema.Type;
 
-/** What Find entries came to, for the page. */
+/** What Read my CVs came to, for the page. */
 export const FindResultSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("found"), review: ImportReviewSchema }),
   Schema.Struct({ kind: Schema.Literal("nothing") }),

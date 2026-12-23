@@ -22,6 +22,9 @@ for (const language of ["en", "ar"] as const) {
   const start = (folder: string, cues = {}) =>
     startApp(folder, { language, appearance, setup: "welcome" }, cues);
   const shot = (name: string) => join(shots, `${language}-${name}.png`);
+  // After a failure the card says what went wrong, and nothing beside it.
+  const help = say("setup.ai.installHelp");
+  const signedOut = (name: string) => say("settings.providers.tool.signedOut", { name });
   const install = { name: say("settings.providers.install"), exact: true };
   const signIn = { name: say("settings.providers.signIn"), exact: true };
   const cancel = { name: say("settings.providers.cancelSignIn"), exact: true };
@@ -34,9 +37,11 @@ for (const language of ["en", "ar"] as const) {
     try {
       await toAiStep(page, say);
       const card = await openCard(page, "claude", say("setup.ai.claude"));
+      await shown(card.getByText(help, { exact: true }));
       await card.getByRole("button", install).click();
       const failed = card.getByRole("alert").getByText(say("settings.providers.installFailed"));
       await shown(failed, { timeout: STEP_MS });
+      assert.equal(await card.getByText(help, { exact: true }).count(), 0);
       await attachmentShot(page, shot("install"));
       claudeOnOffer(folder);
       await card.getByRole("button", install).click();
@@ -59,6 +64,7 @@ for (const language of ["en", "ar"] as const) {
       await shown(card.getByText("ABCD-1234", { exact: true }), { timeout: STEP_MS });
       await card.getByRole("button", cancel).click();
       await shown(card.getByText(say("settings.providers.signInCancelled")), { timeout: STEP_MS });
+      assert.equal(await card.getByText(signedOut("Grok Build")).count(), 0);
       await attachmentShot(page, shot("cancelled"));
       await card.getByRole("button", signIn).click();
       await shown(card.getByText("ABCD-1234", { exact: true }), { timeout: STEP_MS });
@@ -80,6 +86,7 @@ for (const language of ["en", "ar"] as const) {
       const card = await openCard(page, "kiro", "Kiro");
       await card.getByRole("button", signIn).click();
       await shown(card.getByText(say("settings.providers.tool.expired")), { timeout: STEP_MS });
+      assert.equal(await card.getByText(signedOut("Kiro")).count(), 0);
       await attachmentShot(page, shot("expired"));
       await shown(card.getByRole("button", signIn));
       await button(page, say("setup.skip")).click();
