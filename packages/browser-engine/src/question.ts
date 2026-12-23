@@ -4,7 +4,7 @@
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
 import { saysChoose } from "./answer-words.ts";
-import { asksNothing, type Seen, tellsHow } from "./elements.ts";
+import { asksNothing, type Seen, spaced, tellsHow } from "./elements.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
 /**
@@ -211,11 +211,7 @@ export function aroundIn(
   let grouped = false;
   let paired = choice ? false : undefined;
   const found = (): Around => ({
-    words: words
-      .filter((one) => !tellsHow(one))
-      .join(" ")
-      .replaceAll(/\s+/g, " ")
-      .trim(),
+    words: spaced(words.filter((one) => !tellsHow(one)).join(" ")),
     asks: asks() || grouped,
     paired: paired === true,
   });

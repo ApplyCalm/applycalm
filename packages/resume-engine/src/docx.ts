@@ -1,5 +1,6 @@
 // A CV as a DOCX, which stores the letters themselves in reading order, so every application
-// system reads an Arabic or a Hindi CV as written (spikes/arabic-pdf). It holds the PDF's lines in its order.
+// system reads an Arabic or a Hindi CV as written (spikes/arabic-pdf). It holds the PDF's lines,
+// in its order.
 import { DOCX_LOOKS, type DocxLook } from "./docx-looks.ts";
 import {
   BULLET_LIST,
@@ -42,7 +43,8 @@ interface Run {
   readonly grey?: boolean;
 }
 
-// A Latin phrase inside an Arabic or Hebrew line, such as "React Native": Word's w:rtl must not cover it.
+// A Latin phrase inside an Arabic or Hebrew line, such as "React Native": Word's w:rtl must not
+// cover it.
 const LATIN_PHRASE = /[A-Za-z\u00C0-\u024F](?:[\w\u00C0-\u024F .,'&+#/-]*[\w\u00C0-\u024F+#])?/g;
 
 /** The text cut where it changes script, so each run has one direction. */
