@@ -160,7 +160,7 @@ void test("a hidden run writes down the pages it would open, and fails to open o
   }
 });
 
-const about = (application: number) => ({
+const about = (application?: number) => ({
   title: "A question",
   body: "Kestrel Maps",
   application,
@@ -188,6 +188,14 @@ void test("a hidden run writes what a notification says, and presses the one the
     );
     writeFileSync(join(data, "notice-press"), "2");
     assert.equal(await pressed, 2);
+    const several = new Promise<void>((resolve) => {
+      const banner = draw(about(), false, () => {
+        banner.close();
+        resolve();
+      });
+    });
+    writeFileSync(join(data, "notice-press"), "several");
+    await several;
   } finally {
     rmSync(data, { recursive: true, force: true });
   }

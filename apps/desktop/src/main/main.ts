@@ -44,7 +44,7 @@ import {
   importHarness,
 } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
-import { startMainI18n } from "./main-i18n.ts";
+import { followLanguage, startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRuns, jobRuns } from "./job-run.ts";
@@ -324,12 +324,11 @@ function serveSettings(
   handle(window, CHANNELS.changeSettings, SettingsChangeSchema, async (change) => {
     const saved = await settings.change(change);
     nativeTheme.themeSource = saved.appearance;
-    tell.settingsChanged();
     if (change.browserLook !== undefined) browser.lookAll(change.browserLook);
-    if (saved.language !== text.language) {
-      await text.changeLanguage(saved.language);
-      showMenu(text);
-    }
+    await followLanguage(text, saved.language, {
+      moved: () => showMenu(text),
+      after: tell.settingsChanged,
+    });
     return saved;
   });
 }
@@ -389,7 +388,8 @@ async function start(): Promise<void> {
     underWay: pageWork,
   });
   const last = { workspace, folder, journal: heldJournal(folder), failed: caught.actionFailed };
-  const { held, watches } = formWatches({ ...last, changed }, () => runs);
+  const told = { ...last, changed, settings: settings.current };
+  const { held, watches } = formWatches(told, () => runs);
   const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
   const asked = { downloads, ...watches, ...asks };
   const browser = serveBrowser(window, workspace, asked);
@@ -400,7 +400,7 @@ async function start(): Promise<void> {
   const imports = importFlow({ ...setup, workspace });
   serveCvImport(window, text, imports);
   serveCvs(window, { workspace, messages: text, faces });
-  serveApplications(window, workspace, folder);
+  serveApplications(window, workspace, folder, changed);
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
   const endVendors = serveSettingsInfo(window, {
@@ -420,6 +420,7 @@ async function start(): Promise<void> {
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.
   recoverWindow(window, text, caught.windowCrashed);
+  void tell.started();
   void runs.goOnAfterRestart(going).catch(caught.actionFailed);
 }
 

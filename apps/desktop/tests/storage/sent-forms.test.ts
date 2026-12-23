@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { SendEnd } from "@applycalm/browser-engine/send-watch";
 import { statusOf } from "@applycalm/core/applications";
+import { listFollowUps } from "@applycalm/core/follow-ups";
 import { runsOf } from "@applycalm/core/runs";
 import { keptRecord, moveApplication } from "@applycalm/core/tracking";
 import { otherPosting, sentForms } from "../../src/main/sent-forms.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
+import { dayAfter } from "../../src/shared/follow-ups.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
@@ -24,7 +27,12 @@ type Moves = readonly Parameters<typeof moveApplication>[1][];
  * Tells the watch that the form of an application ended as `end`, and gives what it kept. The
  * person moved the application `before` it left, and `meanwhile`, as it was on its way.
  */
-async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves = []) {
+async function after(
+  end: Partial<SendEnd>,
+  before: Moves = [],
+  meanwhile: Moves = [],
+  choices: Partial<Settings> = {},
+) {
   const folder = mkdtempSync(join(runs, "sent-forms-"));
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [FORM]);
@@ -41,6 +49,7 @@ async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves
       reads.push(read);
       return read;
     },
+    settings: () => ({ language: "en", appearance: "system", ...choices }),
     runs: () => ({
       tabUser: (tab) => (tab === 3 ? application : undefined),
       leaveWork: async (id, move) => {
@@ -72,13 +81,35 @@ async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves
     while (reads.length < 2) await new Promise((done) => setImmediate(done));
     await reads[1];
   };
-  return { settled: settled.promise, readStatus, kept, moves };
+  const reminders = async () => (await workspace(listFollowUps)).map(({ dueOn }) => dueOn);
+  return { settled: settled.promise, readStatus, kept, moves, reminders };
 }
 
 void test("a form its page said arrived moves the application and stops its turn", async () => {
   const { settled, kept } = await after({});
   await settled;
   assert.deepEqual(await kept(), { status: "applied", noted: ["applied"], stopped: 1 });
+});
+
+/** The days of the reminders a form that arrived leaves, with these choices in Settings. */
+async function remindersWith(choices: Partial<Settings>) {
+  const { settled, reminders } = await after({}, [], [], choices);
+  await settled;
+  return reminders();
+}
+
+void test("the reminder of a form that arrived comes after the days the person chose", async () => {
+  const now = new Date();
+  const [usual, longer, off] = [
+    await remindersWith({}),
+    await remindersWith({ followUpAfterDays: 14 }),
+    await remindersWith({ followUpAfterDays: 0 }),
+  ];
+  // A test that runs over midnight sees the day after.
+  const either = (count: number) => [dayAfter(now, count), dayAfter(new Date(), count)];
+  assert.ok(either(7).includes(usual[0] ?? ""));
+  assert.ok(either(14).includes(longer[0] ?? ""));
+  assert.deepEqual(off, []);
 });
 
 void test("a form of an application the person moved out of work moves nothing and stops nothing", async () => {

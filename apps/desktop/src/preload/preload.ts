@@ -12,6 +12,7 @@ import {
 import { parsePrintableCv, parseSavedPdf, parseSheetPicture } from "../shared/cv-sheet.ts";
 import { parseCvRows, parseCvToEdit } from "../shared/cvs.ts";
 import { parseErrorsSeen } from "../shared/errors.ts";
+import { FOLLOW_UP_CHANNELS, type FollowUpBridge } from "../shared/follow-ups.ts";
 import { parseCvFileRows } from "../shared/import.ts";
 import { parseFindResult, parseSaveResult } from "../shared/import-review.ts";
 import {
@@ -71,7 +72,7 @@ async function done(channel: string, input?: unknown): Promise<void> {
   await ipcRenderer.invoke(channel, input);
 }
 
-const bridge: ApplyCalmBridge = {
+const bridge: ApplyCalmBridge & FollowUpBridge = {
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),
@@ -150,6 +151,7 @@ const bridge: ApplyCalmBridge = {
   setPinned: (input) => done(CHANNELS.setPinned, input),
   setSnoozed: (input) => done(CHANNELS.setSnoozed, input),
   setSettled: (input) => done(CHANNELS.setSettled, input),
+  setFollowUp: (input) => done(FOLLOW_UP_CHANNELS.set, input),
   deleteApplication: (application) => done(CHANNELS.deleteApplication, application),
   listSearches: async () => parseSavedSearches(await ipcRenderer.invoke(CHANNELS.listSearches)),
   addSearch: async (name) => parseSearchId(await ipcRenderer.invoke(CHANNELS.addSearch, name)),
@@ -315,6 +317,12 @@ const bridge: ApplyCalmBridge = {
     const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseApplicationId(raw));
     ipcRenderer.on(CHANNELS.openApplication, receive);
     return () => ipcRenderer.off(CHANNELS.openApplication, receive);
+  },
+  onOpenFollowUps: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) =>
+      listener(raw === null ? null : parseApplicationId(raw));
+    ipcRenderer.on(FOLLOW_UP_CHANNELS.open, receive);
+    return () => ipcRenderer.off(FOLLOW_UP_CHANNELS.open, receive);
   },
   getErrors: async () => parseErrorsSeen(await ipcRenderer.invoke(CHANNELS.getErrors)) ?? undefined,
   dismissErrors: () => done(CHANNELS.dismissErrors),

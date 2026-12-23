@@ -6,12 +6,17 @@ import type { SendEnd, SendWatch } from "@applycalm/browser-engine/send-watch";
 import { ApplicationNotFound, AT_WORK, statusOf } from "@applycalm/core/applications";
 import { confirmedSite } from "@applycalm/core/runs";
 import { appliedByItself, lastMoveOf, noteMaybeSent } from "@applycalm/core/sent-forms";
+import { Effect } from "effect";
+import type { Settings } from "../shared/settings.ts";
+import { firstReminder } from "./follow-up-watch.ts";
 import type { JobRuns } from "./job-run.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface SentOptions {
   readonly workspace: Workspace;
+  /** The person's settings, which say when a sent application's reminder comes. */
+  readonly settings: () => Settings;
   /** The runs, once they are served. */
   readonly runs: () => Pick<JobRuns, "tabUser" | "leaveWork" | "moves"> | undefined;
   readonly changed: (application: number) => void;
@@ -61,7 +66,11 @@ interface Arrived {
 async function moves(options: SentOptions, { application, site, since, latest }: Arrived) {
   const { workspace } = options;
   const move = async () => {
-    const noted = await workspace(appliedByItself(application, site, since));
+    const noted = await workspace(
+      Effect.flatMap(firstReminder(options.settings()), (day) =>
+        appliedByItself(application, site, since, day),
+      ),
+    );
     return noted === "applied" ? noted : "stays";
   };
   const kept = await options.runs()?.leaveWork(application, move, latest);

@@ -87,15 +87,17 @@ export function hideSystem({ dialog, shell }: SystemParts, folder: string): void
 /**
  * Stands in for the system's notifications in a hidden run, which draws none on the owner's screen.
  * `folder` gets a line of notices.jsonl for each: its title, its words and whether it makes a
- * sound. The test writes notice-press, the id of the application whose notification it presses.
+ * sound. The test writes notice-press, the id of the application whose notification it presses, or
+ * "several" for the one about more than one.
  */
 export function noticesByFile(folder: string): DrawBanner {
   const drawn = join(folder, "notices.jsonl");
   const pressed = join(folder, "notice-press");
   return ({ title, body, application }, sound, press) => {
     appendFileSync(drawn, `${JSON.stringify({ title, body, sound })}\n`);
+    const about = String(application ?? "several");
     const look = setInterval(() => {
-      if (!existsSync(pressed) || readFileSync(pressed, "utf8") !== String(application)) return;
+      if (!existsSync(pressed) || readFileSync(pressed, "utf8") !== about) return;
       rmSync(pressed);
       press();
     }, ANSWER_LOOK_MS);

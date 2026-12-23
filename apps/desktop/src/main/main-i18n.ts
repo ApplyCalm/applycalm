@@ -16,3 +16,16 @@ export async function startMainI18n(language: Language): Promise<i18n> {
   });
   return instance;
 }
+
+/** Moves `text` to `language`, then runs `after`, which may already say something in it. */
+export async function followLanguage(
+  text: i18n,
+  language: Language,
+  { moved, after }: { readonly moved: () => void; readonly after: () => void },
+): Promise<void> {
+  if (language !== text.language) {
+    await text.changeLanguage(language);
+    moved();
+  }
+  after();
+}

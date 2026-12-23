@@ -3,16 +3,7 @@
 import { Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { type ApplicationStatus, statusOf } from "./applications.ts";
-
-/** Whether `text` is a day of the calendar, as 2026-12-31. No time and no zone belong to it. */
-const isDay = (text: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const day = new Date(`${text}T00:00:00.000Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
-};
-
-/** A day of the calendar the person reads at home, whatever time zone they are in by then. */
-export const CalendarDay = Schema.String.check(Schema.makeFilter(isDay));
+import { CalendarDay } from "./calendar-day.ts";
 
 const FollowUp = Schema.Struct({ application: Schema.Int, dueOn: CalendarDay });
 export type FollowUp = typeof FollowUp.Type;
@@ -83,7 +74,7 @@ export const setFollowUp = (application: number, dueOn: string | null) =>
 
 /**
  * Counts each reminder whose day `isDue` as told, so nothing tells of it twice, and answers whose
- * they are, with the first day of those still to tell of.
+ * they are.
  */
 export const takeDue = (isDue: (dueOn: string) => boolean) =>
   Effect.gen(function* () {
@@ -93,7 +84,14 @@ export const takeDue = (isDue: (dueOn: string) => boolean) =>
       const due = untold.filter(({ dueOn }) => isDue(dueOn)).map(({ application }) => application);
       if (due.length > 0)
         yield* sql`UPDATE follow_ups SET told = 1 WHERE ${sql.in("application_id", due)}`;
-      return { due, next: untold.find(({ dueOn }) => !isDue(dueOn))?.dueOn };
+      return due;
     });
     return yield* sql.withTransaction(taking);
+  });
+
+/** Counts the reminders of `applications` as not told of, as when no notification showed. */
+export const tellAgain = (applications: readonly number[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE follow_ups SET told = 0 WHERE ${sql.in("application_id", applications)}`;
   });

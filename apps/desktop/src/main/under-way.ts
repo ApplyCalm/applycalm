@@ -1,6 +1,7 @@
 // What a quit waits for besides the turns at work (ARCHITECTURE §9; Next 94): the steps between one
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
+import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -47,6 +48,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,
+  FOLLOW_UP_CHANNELS.set,
   CHANNELS.deleteApplication,
   CHANNELS.addSearch,
   CHANNELS.renameSearch,

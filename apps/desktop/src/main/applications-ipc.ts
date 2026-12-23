@@ -1,6 +1,7 @@
 // IPC handlers for the Applications page: listing, search, and thread state (rule 26).
 import type { BrowserWindow } from "electron";
 import { Schema } from "effect";
+import { setFollowUp } from "@applycalm/core/follow-ups";
 import { setSettled } from "@applycalm/core/settle";
 import {
   listThreadStates,
@@ -9,6 +10,7 @@ import {
   setSnoozed,
 } from "@applycalm/core/threads";
 import { CHANNELS } from "../shared/bridge.ts";
+import { FOLLOW_UP_CHANNELS, FollowUpInputSchema } from "../shared/follow-ups.ts";
 import {
   PinInputSchema,
   SearchQuerySchema,
@@ -17,6 +19,7 @@ import {
 } from "../shared/threads.ts";
 import { listListedApplications } from "./applications-view.ts";
 import { handle } from "./ipc.ts";
+import type { Telling } from "./telling.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6). */
@@ -24,6 +27,7 @@ export function serveApplications(
   window: BrowserWindow,
   workspace: Workspace,
   folder: string,
+  changed: Telling["changed"],
 ): void {
   handle(window, CHANNELS.listApplications, Schema.Undefined, () =>
     workspace(listListedApplications),
@@ -53,5 +57,9 @@ export function serveApplications(
   handle(window, CHANNELS.setSettled, SettleInputSchema, async ({ application, settled }) => {
     await workspace(setSettled(Number(application), settled));
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
+  });
+  handle(window, FOLLOW_UP_CHANNELS.set, FollowUpInputSchema, async ({ application, day }) => {
+    await workspace(setFollowUp(Number(application), day));
+    changed(Number(application));
   });
 }

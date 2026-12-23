@@ -191,6 +191,13 @@ export type SettleDays = typeof SettleDaysSchema.Type;
 /** Omitted, an application settles after T3 Code's 7 days. */
 const settling = { settleAfterDays: Schema.optionalKey(SettleDaysSchema) };
 
+/** The days after an application is sent that its follow-up reminder may come, with 0 for off. */
+export const FOLLOW_UP_DAYS = [0, 7, 14, 21] as const;
+export const FollowUpDaysSchema = Schema.Literals(FOLLOW_UP_DAYS);
+export type FollowUpDays = typeof FollowUpDaysSchema.Type;
+/** Omitted, the reminder comes after a week. */
+const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
+
 export const SettingsSchema = Schema.Struct({
   ...pickerProviders,
   /** One entry for each provider whose models the person hid or ordered in the agent menu. */
@@ -199,6 +206,7 @@ export const SettingsSchema = Schema.Struct({
   offMenu: Schema.optionalKey(Schema.Array(MenuProviderSchema)),
   ...whileWorking,
   ...settling,
+  ...followingUp,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
@@ -263,6 +271,7 @@ export const SettingsChangeSchema = Schema.Struct({
   setup: Schema.optionalKey(Schema.Literals([...SETUP_STEPS, "done"])),
   ...whileWorking,
   ...settling,
+  ...followingUp,
   ...choiceFields,
   piEffort: Schema.optionalKey(PiEffort),
   piModel: Schema.optionalKey(PiModelId),
@@ -302,6 +311,8 @@ export const noticesOf = (settings: Settings): NoticeMode => settings.notices ??
 export const keepsAwake = (settings: Settings): boolean => settings.keepAwake ?? true;
 /** The days without activity an application settles after, as chosen or by default. */
 export const settleDaysOf = (settings: Settings): SettleDays => settings.settleAfterDays ?? 7;
+/** The days until a sent application's reminder, as chosen or by default. */
+export const followUpDaysOf = (settings: Settings): FollowUpDays => settings.followUpAfterDays ?? 7;
 
 /** Throws when the value is not a whole, known set of settings. */
 export const parseSettings = Schema.decodeUnknownSync(SettingsSchema);

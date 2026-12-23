@@ -2,10 +2,9 @@
 // application from any page, and Settings turns them off. A hidden run writes each to a file, so
 // none shows on the owner's screen.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import type { Page } from "playwright-core";
 import type { Language } from "../../src/shared/settings.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -23,6 +22,7 @@ import {
 } from "./app.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { told, untilTold } from "./notice-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -32,23 +32,6 @@ after(() => forms.close());
 const LINK = forms.pageUrl("employer");
 const FORM = forms.pageUrl("greenhouse");
 const TURN = { calls: firstTurnCalls(FORM) };
-
-/** What the hidden run's notifications said so far. */
-function told(userData: string): unknown[] {
-  const file = join(userData, "notices.jsonl");
-  if (!existsSync(file)) return [];
-  const lines = readFileSync(file, "utf8").split("\n");
-  return lines.flatMap((line): unknown[] => (line === "" ? [] : [JSON.parse(line)]));
-}
-
-/** Resolves once the hidden run told of `count` things, with no fixed wait. */
-async function untilTold(userData: string, count: number): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while (told(userData).length < count) {
-    if (Date.now() > deadline) throw new Error(`Never told of ${String(count)}`);
-    await setImmediate();
-  }
-}
 
 const goTo = (page: Page, hash: string) =>
   page.evaluate((address) => {

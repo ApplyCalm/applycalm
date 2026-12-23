@@ -1,6 +1,7 @@
 // What a desktop notification says: what the application waits on, then which one it is.
 import type { AttentionKind } from "@applycalm/core/attention";
 import type { TFunction } from "i18next";
+import type { Settings } from "../shared/settings.ts";
 
 interface Named {
   readonly role: string | null;
@@ -25,4 +26,15 @@ export function noticeWords(t: TFunction, kind: AttentionKind, { role, company }
     title: titles[kind],
     body: at ? t("notice.about", { role: named, company: at }) : named,
   };
+}
+
+/**
+ * The title and the words of a notification about the follow-up reminders of `many` applications.
+ * It names none of them, as it may wait on a locked screen for hours.
+ */
+export function followUpWords(t: TFunction, many: number, { language, digits }: Settings) {
+  const title = t("notice.followUp");
+  if (many === 1) return { title, body: t("notice.followUpOne") };
+  const number = new Intl.NumberFormat(`${language}-u-nu-${digits ?? "latn"}`).format(many);
+  return { title, body: t("notice.followUpsMany", { number }) };
 }
