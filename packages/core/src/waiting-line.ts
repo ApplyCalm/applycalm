@@ -35,12 +35,15 @@ const Row = Schema.Struct({
 });
 const askedJson = Schema.encodeSync(Schema.fromJsonString(Asked));
 
-/** Takes out each entry whose turn began, or whose application rests, left work or closed. */
+/**
+ * Takes out each entry whose turn began, or whose application rests, left work or closed. It writes
+ * only when there is one, so the line can be read while another connection holds a write.
+ */
 const dropDone = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-  yield* sql`
-    DELETE FROM waiting_line WHERE application_id NOT IN (
+  const done = sql`
+    application_id NOT IN (
       SELECT a.id FROM applications a
       JOIN waiting_line w ON w.application_id = a.id
       LEFT JOIN thread_state s ON s.application_id = a.id
@@ -51,6 +54,8 @@ const dropDone = Effect.gen(function* () {
         )
     )
   `;
+  const entries = yield* sql`SELECT application_id FROM waiting_line WHERE ${done}`;
+  if (entries.length > 0) yield* sql`DELETE FROM waiting_line WHERE ${done}`;
 });
 
 /** The line, the next to start first. */

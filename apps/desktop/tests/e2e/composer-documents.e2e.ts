@@ -156,7 +156,7 @@ void test("a document reaches tailoring before the next action, in send order", 
 });
 
 for (const later of ["archive", "another job"] as const)
-  void test(`a CV choice waiting on a document gives way to ${later}`, LIMIT, async () => {
+  void test(`a CV choice waits on a document, then comes ${later}`, LIMIT, async () => {
     const work = { calls: firstTurnCalls(form).slice(0, 1), waits: true };
     const app = await appWith(`document-later-${later}`, "en", [...turns.slice(0, 3), work]);
     try {
@@ -180,7 +180,10 @@ for (const later of ["archive", "another job"] as const)
             typeof other === "object" && other.kind === "started"
               ? (await api.getJob(other.application)).working
               : false;
-          return { saved, chosen, status: view.application.status, working };
+          const waits = (await api.getLine()).entries.some(
+            (one) => one.application === application,
+          );
+          return { saved, chosen, status: view.application.status, working, waits };
         },
         {
           application: shownId(page),
@@ -189,11 +192,14 @@ for (const later of ["archive", "another job"] as const)
           secondLink: `${link}?second`,
         },
       );
+      // An archive takes the choice back. Another job only takes the agent first.
+      const other = later === "another job";
       assert.deepEqual(result, {
         saved: { kept: true },
-        chosen: false,
-        status: later === "archive" ? "archived" : "needsYou",
-        working: later === "another job",
+        chosen: other,
+        status: other ? "inProgress" : "archived",
+        working: other,
+        waits: other,
       });
     } finally {
       await app.close();
