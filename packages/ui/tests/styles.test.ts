@@ -59,12 +59,36 @@ function ratio(one: string, other: string): number {
 }
 
 const GROUNDS = ["surface", "sunken", "raised", "paper"] as const;
-const TEXTS = ["ink", "ink-muted", "accent", "attention", "success", "danger"] as const;
+const TEXTS = [
+  "ink",
+  "ink-muted",
+  "accent",
+  "attention",
+  "success",
+  "danger",
+  "progress",
+  "ready",
+  "interview",
+] as const;
+/** The companies' own colours, on the marks of their AI tools. */
+const MARKS = ["mark-claude", "mark-antigravity", "mark-kiro"] as const;
 
 /** The colours that tell one Codex account from another, as a dot or under the initial. */
 const ACCOUNTS = ["blue", "teal", "green", "amber", "red", "pink", "purple"].map(
   (name) => `account-${name}`,
 );
+
+const part = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+
+/** `colour` as `share` of a mix over `ground`, as a tile's tint is drawn. */
+function mixed(colour: string, ground: string, share: number): string {
+  const channels = [1, 3, 5].map((at) =>
+    Math.round(part(colour, at) * share + part(ground, at) * (1 - share))
+      .toString(16)
+      .padStart(2, "0"),
+  );
+  return `#${channels.join("")}`;
+}
 
 /** The pairs of `tokens` that stay under `least`, each with its ratio. */
 function tooClose(tokens: Tokens, texts: readonly string[], least: number): string[] {
@@ -89,12 +113,29 @@ for (const [name, sheet, base, theme] of LOOKS.flatMap(([look, ...from]) =>
   void test(`text and edges can be told from every ground (${name})`, () => {
     const tokens = themed(sheet, base, theme, false);
     assert.deepEqual(tooClose(tokens, TEXTS, 4.5), []);
-    assert.deepEqual(tooClose(tokens, ["line-strong", ...ACCOUNTS], 3), []);
+    assert.deepEqual(tooClose(tokens, ["line-strong", ...ACCOUNTS, ...MARKS], 3), []);
     const initials = ACCOUNTS.map((own) => ratio(tokens["on-accent"] ?? "", tokens[own] ?? ""));
     assert.ok(
       initials.every((found) => found >= 4.5),
       initials.join(),
     );
+  });
+
+  void test(`words stay clear on a lit row and on a company's tile (${name})`, () => {
+    const tokens = themed(sheet, base, theme, false);
+    const lit = tokens["lit"] ?? "";
+    const onLit = (names: readonly string[]) =>
+      Math.min(...names.map((own) => ratio(tokens[own] ?? "", lit)));
+    // On a lit row the accent and the attention colour are icons, never words.
+    assert.ok(onLit(TEXTS.filter((text) => text !== "accent" && text !== "attention")) >= 4.5);
+    assert.ok(onLit([...MARKS, "accent", "attention"]) >= 3);
+    const letters = ACCOUNTS.flatMap((own) =>
+      [...GROUNDS, "lit"].map((ground) => {
+        const colour = tokens[own] ?? "";
+        return ratio(colour, mixed(colour, tokens[ground] ?? "", 0.1));
+      }),
+    );
+    assert.ok(Math.min(...letters) >= 4.5, letters.map((found) => found.toFixed(2)).join());
   });
 
   void test(`More contrast keeps 7 to 1 for text and 3 to 1 for every line (${name})`, () => {

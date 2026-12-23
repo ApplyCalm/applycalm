@@ -35,7 +35,7 @@ export function SwatchGroup<V extends string>(props: SwatchGroupProps<V>) {
           value={value}
           aria-label={label}
           title={label}
-          className="grid size-8 place-items-center rounded-control outline-accent hover:bg-sunken focus-visible:outline-2 data-checked:bg-accent-soft data-checked:ring-1 data-checked:ring-accent data-disabled:opacity-50"
+          className="grid size-8 place-items-center rounded-control outline-accent hover:bg-lit focus-visible:outline-2 data-checked:bg-accent-soft data-checked:ring-1 data-checked:ring-accent data-disabled:opacity-50"
         >
           {fill === undefined ? (
             <Icon icon={Ban} className="text-ink-muted" />

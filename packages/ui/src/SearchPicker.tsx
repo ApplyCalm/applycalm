@@ -65,7 +65,7 @@ interface ItemGroup {
 }
 
 const ITEM =
-  "flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-sunken";
+  "flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-lit";
 
 function itemGroups(groups: readonly PickerGroup[]): ItemGroup[] {
   return groups.map((group, index) => ({

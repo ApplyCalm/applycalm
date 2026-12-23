@@ -203,7 +203,7 @@ export function InstallButtons(props: InstallButtonsProps) {
       size="small"
       icon={Download}
       aria-disabled={props.checking}
-      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
+      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-lit"
       onClick={() => {
         if (!props.checking) props.onInstall();
       }}

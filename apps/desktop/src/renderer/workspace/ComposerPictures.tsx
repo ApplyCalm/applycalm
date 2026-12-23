@@ -38,7 +38,7 @@ interface AttachProps extends Chooser {
 }
 
 const ITEM =
-  "flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-accent-soft data-highlighted:text-accent-ink";
+  "flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-lit";
 
 export function AttachButton({ early, onEarly, onFiles, onFolder }: AttachProps) {
   const { t } = useTranslation();

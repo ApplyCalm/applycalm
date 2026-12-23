@@ -26,7 +26,7 @@ export function QuestionOptions(props: QuestionOptionsProps) {
           aria-pressed={option === chosen}
           disabled={disabled}
           onClick={() => onPick(option)}
-          className={`flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-start text-body enabled:cursor-pointer enabled:hover:bg-sunken disabled:text-ink-muted ${FOCUS}`}
+          className={`flex w-full items-start gap-2 rounded-control px-2 py-1.5 text-start text-body enabled:cursor-pointer enabled:hover:bg-lit disabled:text-ink-muted ${FOCUS}`}
         >
           <span className="flex h-[1lh] shrink-0 items-center">
             <span

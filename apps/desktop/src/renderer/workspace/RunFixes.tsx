@@ -31,7 +31,7 @@ export function SettingsLink({ icon, size = "small", page, words }: SettingsLink
   return (
     <a
       href={`${base}settings${page}`}
-      className={`inline-flex w-fit items-center rounded-control border border-line-strong bg-raised text-ink ${SIZES[size]} hover:bg-sunken ${FOCUS}`}
+      className={`inline-flex w-fit items-center rounded-control border border-line-strong bg-raised text-ink ${SIZES[size]} hover:bg-lit ${FOCUS}`}
     >
       {icon === undefined ? null : <Icon icon={icon} />}
       {words}

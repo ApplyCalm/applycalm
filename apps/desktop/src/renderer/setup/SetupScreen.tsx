@@ -49,7 +49,7 @@ function StepList({ current, onPick }: StepListProps) {
               type="button"
               aria-current={step === current ? "step" : undefined}
               onClick={() => onPick(step)}
-              className={`flex h-9 w-full items-center gap-3 rounded-control px-3 text-start text-body text-ink hover:bg-sunken aria-[current=step]:bg-accent-soft aria-[current=step]:text-accent-ink ${FOCUS}`}
+              className={`flex h-9 w-full items-center gap-3 rounded-control px-3 text-start text-body text-ink hover:bg-lit/60 aria-[current=step]:bg-lit aria-[current=step]:font-medium ${FOCUS}`}
             >
               <span className="w-3 shrink-0 text-small tabular-nums">
                 {count(index + 1, locale)}

@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `follow-up-reminders`, `helper-cards`, `phone-link` and `phone-press`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `theme-colour`, `original-cv`, `follow-up-reminders`, `helper-cards`, `open-link`, `slash-commands`, `sidebar-conveniences` and `phone-link`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
 - 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
 - 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
-- 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.

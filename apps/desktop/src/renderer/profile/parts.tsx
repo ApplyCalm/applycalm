@@ -40,7 +40,7 @@ export function ActionLink({ href, icon, name, children }: ActionLinkProps) {
     <a
       href={href}
       aria-label={name}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-small font-normal text-ink hover:bg-sunken ${FOCUS}`}
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control px-2 text-small font-normal text-ink hover:bg-lit ${FOCUS}`}
     >
       <Icon icon={icon} />
       {children}

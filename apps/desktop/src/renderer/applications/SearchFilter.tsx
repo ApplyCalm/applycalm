@@ -27,7 +27,7 @@ export function SearchFilter({ filter }: { readonly filter: SearchFilterState })
     <SearchPicker
       part="search-filter"
       label={t("searches.label")}
-      triggerClass="inline-flex h-9 min-w-0 max-w-64 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body hover:bg-sunken"
+      triggerClass="inline-flex h-9 min-w-0 max-w-64 items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body hover:bg-lit"
       trigger={
         <>
           <Icon icon={Folder} className="text-ink-muted" />

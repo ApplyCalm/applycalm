@@ -240,7 +240,7 @@ function ToEnd({
         type="button"
         onPointerDown={(event) => event.preventDefault()}
         onClick={(event) => onPress(event.currentTarget === document.activeElement)}
-        className={`pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full border border-line-strong bg-raised ps-2 pe-3 text-small hover:bg-sunken ${FOCUS}`}
+        className={`pointer-events-auto inline-flex h-7 items-center gap-1 rounded-full border border-line-strong bg-raised ps-2 pe-3 text-small hover:bg-lit ${FOCUS}`}
       >
         <Icon icon={ChevronDown} />
         {t("feed.toEnd")}

@@ -7,10 +7,10 @@ export type ButtonKind = "main" | "quiet" | "plain" | "remove" | "danger";
 const KINDS: Record<ButtonKind, string> = {
   // An off main action loses its accent, as the message box's off send button does.
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
-  quiet: "border border-line-strong bg-raised text-ink hover:bg-sunken",
-  plain: "text-ink hover:bg-sunken",
+  quiet: "border border-line-strong bg-raised text-ink hover:bg-lit",
+  plain: "text-ink hover:bg-lit",
   // A Remove that asks first, at the foot of a form.
-  remove: "border border-line-strong bg-raised text-danger hover:bg-sunken",
+  remove: "border border-line-strong bg-raised text-danger hover:bg-lit",
   // The action that removes, once asked. The accent's text colour reads on danger in both themes.
   danger: "bg-danger text-on-accent hover:bg-danger/90",
 };
@@ -71,7 +71,7 @@ interface IconButtonProps extends ComponentProps<"button"> {
 const ICON_KINDS = {
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
   plain:
-    "text-ink-muted hover:bg-sunken hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
+    "text-ink-muted hover:bg-lit hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
   // An off Stop loses its colour as an off send button does.
   danger: `${KINDS.danger} disabled:bg-sunken disabled:text-line-strong`,
 } as const;

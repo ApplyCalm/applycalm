@@ -49,9 +49,12 @@ interface RailProps {
 }
 
 const initials = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const ACTIVE = "aria-pressed:bg-accent-soft! aria-pressed:text-accent-ink";
+/** The tab in view has T3 Code's slim bar of the accent at the rail's edge, and no fill. */
+const ACTIVE =
+  "relative aria-pressed:text-ink aria-pressed:after:absolute aria-pressed:after:-end-1 aria-pressed:after:h-5 aria-pressed:after:w-0.75 aria-pressed:after:rounded-full aria-pressed:after:bg-accent";
 
-function AccountMark({ source, marks }: MarkProps) {
+/** A provider's mark, with the initial of a Codex account the person added, in its colour. */
+export function AccountMark({ source, marks }: MarkProps) {
   const badge = source.kind === "model" && source.id !== "codex";
   const { colour } = source;
   // The account's initial stands on its colour, in the text colour made for a filled ground. The
@@ -64,7 +67,7 @@ function AccountMark({ source, marks }: MarkProps) {
         <span
           aria-hidden="true"
           data-colour={colour}
-          className={`absolute end-0 bottom-0 rounded-chip px-0.5 text-small font-medium leading-none! text-on-accent ring-2 ring-sunken group-hover/account:ring-raised group-aria-pressed/account:ring-accent-soft! ${ground}`}
+          className={`rounded-chip px-0.5 text-small font-medium leading-none! text-on-accent ring-2 in-data-[part=lead]:-ms-1 in-data-[part=lead]:self-end in-data-[part=agent-providers]:absolute in-data-[part=agent-providers]:end-0 in-data-[part=agent-providers]:bottom-0 ring-raised in-data-[part=agent-providers]:ring-sunken group-hover/account:ring-lit group-hover/row:ring-lit group-has-data-highlighted/row:ring-lit ${ground}`}
         >
           {initials.segment(source.name.trim()).containing(0)?.segment.toUpperCase()}
         </span>
@@ -111,13 +114,13 @@ export function ProviderRail({ browser, select, close, marks }: RailProps) {
       data-part="agent-providers"
       aria-label={t("composer.browseProviders")}
       onKeyDown={move}
-      className="flex shrink-0 flex-col items-center gap-1 overflow-y-auto border-e border-line bg-sunken p-1 [&_button:hover]:bg-raised"
+      className="flex shrink-0 flex-col items-center gap-1 overflow-y-auto border-e border-line bg-sunken p-1 [&_[data-provider-mark]]:size-5"
     >
       <IconButton
         icon={Star}
         name={t("composer.favorites")}
         {...button("favorites")}
-        className={`${ACTIVE} aria-pressed:[&_svg]:fill-current`}
+        className={`${ACTIVE} [&_svg]:fill-current`}
       />
       <IconButton
         icon={Layers}
@@ -141,7 +144,7 @@ export function ProviderRail({ browser, select, close, marks }: RailProps) {
             }
             aria-label={source.name}
             {...button(source.id)}
-            className={`group/account relative grid size-8 shrink-0 place-items-center rounded-control text-ink-muted hover:text-ink ${ACTIVE} ${FOCUS}`}
+            className={`group/account grid size-8 shrink-0 place-items-center rounded-control text-ink hover:bg-lit ${ACTIVE} ${FOCUS}`}
           >
             <AccountMark source={source} marks={marks} />
           </button>

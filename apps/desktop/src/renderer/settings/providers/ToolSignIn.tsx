@@ -193,7 +193,7 @@ export function CodexSignInLink({ account }: { readonly account: string | undefi
   return (
     <a
       href={`${base}settings/codex${account === undefined ? "" : `/${account}`}`}
-      className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-sunken ${FOCUS}`}
+      className={`inline-flex h-8 w-fit items-center gap-1.5 rounded-control border border-line-strong bg-raised px-2 text-small text-ink hover:bg-lit ${FOCUS}`}
     >
       <Icon icon={LogIn} pointing />
       {t("settings.providers.tool.openCodex")}

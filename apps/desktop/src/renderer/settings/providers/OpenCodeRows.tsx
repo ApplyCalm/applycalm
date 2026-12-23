@@ -48,7 +48,7 @@ function UseModel({
       kind="main"
       disabled={!usable}
       aria-disabled={checking || !usable}
-      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-sunken"
+      className="aria-disabled:bg-sunken aria-disabled:text-ink-muted aria-disabled:hover:bg-lit"
       onClick={() => {
         if (!checking && usable) onOpenCode?.(directChoice(usable, effort));
       }}

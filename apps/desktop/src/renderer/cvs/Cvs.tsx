@@ -38,7 +38,7 @@ function CvRow({ cv, selected, now }: CvRowProps) {
     <a
       href={`${base}cv/${cv.id}`}
       aria-current={selected ? "true" : undefined}
-      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-sunken aria-[current=true]:bg-lit ${FOCUS}`}
+      className={`flex h-14 items-center gap-3 rounded-control px-3 hover:bg-lit/60 aria-[current=true]:bg-lit ${FOCUS}`}
     >
       <span
         aria-hidden="true"
@@ -83,7 +83,7 @@ function Entries({ entries }: { readonly entries: readonly CvEntryLink[] }) {
         <li key={entry.id}>
           <a
             href={`${base}profile/${entry.id}`}
-            className={`flex items-center gap-3 px-4 py-2 hover:bg-sunken ${FOCUS}`}
+            className={`flex items-center gap-3 px-4 py-2 hover:bg-lit ${FOCUS}`}
           >
             <span className="w-4 shrink-0 text-small text-ink-muted tabular-nums">
               {count(index + 1, locale)}

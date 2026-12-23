@@ -130,7 +130,7 @@ export function NothingFound() {
       <p className="text-small text-ink-muted">{t("import.nothingHelp")}</p>
       <a
         href={`${base}profile`}
-        className={`mt-2 inline-flex h-9 w-fit items-center rounded-control border border-line-strong bg-raised px-3 text-body font-medium text-ink hover:bg-sunken ${FOCUS}`}
+        className={`mt-2 inline-flex h-9 w-fit items-center rounded-control border border-line-strong bg-raised px-3 text-body font-medium text-ink hover:bg-lit ${FOCUS}`}
       >
         {t("import.openProfile")}
       </a>

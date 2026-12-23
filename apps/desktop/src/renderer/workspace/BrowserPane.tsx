@@ -115,7 +115,7 @@ export function DrivingMark({ agent, reads = false }: DrivingProps) {
     <span
       role="status"
       title={words}
-      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[6em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5 ${look}`}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5 ${look}`}
     >
       <Icon icon={agent ? (reads ? BookOpen : PenLine) : Hand} />
       <span className="@min-[44em]/toolbar:truncate @max-[44em]/toolbar:sr-only">{words}</span>

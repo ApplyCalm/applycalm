@@ -300,7 +300,7 @@ export function Sidebar(props: SidebarProps) {
       className="flex h-full w-full flex-col border-e border-line bg-sunken text-ink"
     >
       <div data-part="brand" className="flex h-12 shrink-0 items-center gap-2 px-4">
-        <span aria-hidden="true" className="brand-mark size-5 shrink-0" />
+        <span aria-hidden="true" className="brand-mark size-5 shrink-0 text-accent" />
         <span className="min-w-0 flex-1 text-heading font-medium">{product}</span>
         <HideSidebarButton />
       </div>

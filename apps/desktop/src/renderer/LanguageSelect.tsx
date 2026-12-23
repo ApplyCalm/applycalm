@@ -32,7 +32,7 @@ export function LanguageSelect(props: LanguageSelectProps) {
     <SearchPicker
       part={part}
       label={`${label}: ${name}`}
-      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-sunken"
+      triggerClass="inline-flex h-9 w-64 max-w-full items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-lit"
       trigger={
         <>
           <span className="truncate">{name}</span>

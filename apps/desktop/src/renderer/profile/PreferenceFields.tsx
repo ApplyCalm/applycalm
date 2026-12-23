@@ -50,7 +50,7 @@ function Currency({ before, error: missing, children }: CurrencyProps) {
           <SearchPicker
             part="currency"
             label={`${t("preferences.currency")}: ${shown}`}
-            triggerClass={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-control border bg-surface px-3 text-body hover:bg-sunken ${error === undefined ? "border-line-strong" : "border-danger"}`}
+            triggerClass={`inline-flex h-9 w-full items-center justify-between gap-2 rounded-control border bg-surface px-3 text-body hover:bg-lit ${error === undefined ? "border-line-strong" : "border-danger"}`}
             trigger={
               <>
                 <span className={`truncate ${currency === "" ? "text-ink-muted" : "text-ink"}`}>

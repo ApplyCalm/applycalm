@@ -15,6 +15,17 @@ export const FILLS: Readonly<Record<AccountColour, string>> = {
   purple: "bg-account-purple",
 };
 
+/** Each colour as a letter on its own tint. More contrast draws the letter in the text colour. */
+export const TINTS: Readonly<Record<AccountColour, string>> = {
+  blue: "bg-account-blue/10 text-account-blue",
+  teal: "bg-account-teal/10 text-account-teal",
+  green: "bg-account-green/10 text-account-green",
+  amber: "bg-account-amber/10 text-account-amber",
+  red: "bg-account-red/10 text-account-red",
+  pink: "bg-account-pink/10 text-account-pink",
+  purple: "bg-account-purple/10 text-account-purple",
+};
+
 export const colourWords = (t: TFunction): Readonly<Record<AccountColour, string>> => ({
   blue: t("settings.providers.colours.blue"),
   teal: t("settings.providers.colours.teal"),

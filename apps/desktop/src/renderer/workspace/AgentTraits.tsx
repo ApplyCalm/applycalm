@@ -14,12 +14,9 @@ import { isFast } from "./agent-pick.ts";
 /** Changes one part of the agent. */
 export type PickPart = (change: Partial<Agent>) => void | Promise<boolean>;
 
-/** A group's heading, as tall as an item, so the items of both columns stand on shared lines. */
-export const HEADING = "flex h-8 items-center px-1 text-small text-ink-muted";
-
 /** An item of the picker: a line of its own, lit under the pointer and the keys. */
 export const ROW =
-  "flex h-8 w-full items-center gap-1 rounded-control px-1 text-start text-body outline-none";
+  "flex h-8 w-full items-center gap-1 rounded-control px-2 text-start text-body outline-none";
 
 /** A choice of the picker. A name the person typed, as an account's, reads in its own direction. */
 export interface PickChoice extends Choice {
@@ -119,11 +116,16 @@ function Level({ choice, picked, tabStop, onPick, checking }: LevelProps) {
       tabIndex={tabStop ? 0 : -1}
       aria-disabled={checking}
       onClick={checking ? undefined : onPick}
-      className={`${ROW} hover:bg-sunken focus-visible:bg-sunken aria-checked:font-medium aria-disabled:text-ink-muted`}
+      className={`${ROW} hover:bg-lit focus-visible:bg-lit aria-disabled:text-ink-muted`}
     >
-      <Words grow choice={choice} />
-      <Note choice={choice} picked={picked} />
-      {picked ? <Icon icon={Check} /> : null}
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <Words choice={choice} />
+        {picked ? <Icon icon={Check} /> : null}
+      </span>
+      {/* The narrowest picker has no room for it beside a level's name. */}
+      <span className="shrink-0 leading-none @max-[22.5rem]:sr-only @max-[22.5rem]:m-0">
+        <Note choice={choice} picked={picked} />
+      </span>
     </button>
   );
 }
@@ -173,9 +175,9 @@ export function EffortColumn({ row, onPick, model, checking = false }: EffortCol
   return (
     <div
       data-part="agent-efforts"
-      className="flex min-h-0 w-28 @sm:w-32 @md:w-36 shrink-0 flex-col border-s border-line p-1"
+      className="flex min-h-0 w-28 @min-[22.5rem]:w-32 @md:w-36 shrink-0 flex-col border-s border-line p-1"
     >
-      <div className="mx-1 mb-1 flex h-9 shrink-0 flex-col justify-center border-b border-line-strong text-small leading-tight text-ink-muted">
+      <div className="mx-2 mb-1 flex h-9 shrink-0 flex-col justify-center border-b border-line text-small leading-tight text-ink-muted">
         <p id={label} className="shrink-0 leading-4!">
           {t("composer.reasoning")}
         </p>
@@ -189,7 +191,7 @@ export function EffortColumn({ row, onPick, model, checking = false }: EffortCol
       </div>
       <div className="min-h-0 overflow-y-auto">
         {row === null ? (
-          <p className="flex min-h-8 items-center px-1 py-1 text-small text-ink-muted">
+          <p className="flex min-h-8 items-center px-2 py-1 text-small text-ink-muted">
             {t("composer.noEffort")}
           </p>
         ) : (
