@@ -54,7 +54,9 @@ export function relayTabOf(page: WebContents): RelayTab {
       const sent =
         sessionId === undefined ? toPage(page, method, params) : paramsToTab(method, params);
       const send = () => debuggee.sendCommand(method, sent, sessionId);
-      return method.startsWith("Input.") ? sendsInput(page, send) : send();
+      return method.startsWith("Input.")
+        ? sendsInput(page, { method, params: sent }, send)
+        : send();
     },
     onMessage: (listener) => {
       const heard = (_event: unknown, method: string, params: unknown, sessionId: string) => {
