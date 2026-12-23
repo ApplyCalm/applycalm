@@ -20,6 +20,26 @@ void test("tokens, Tailwind's steps and icons from the one set pass", () => {
   assert.deepEqual(messagesOf(screen(code)), []);
 });
 
+void test("the phone app's screens take their colours from its own sheet", () => {
+  const text = 'export const LIGHT = { ink: "#1d1c1a" };';
+  const messages = ["Line 1 writes a colour, not a token: #1d1c1a"];
+  assert.deepEqual(messagesOf({ path: "apps/mobile/src/screens/Panel.tsx", text }), messages);
+  assert.deepEqual(messagesOf({ path: "apps/mobile/src/parts/panel.ts", text }), messages);
+  assert.deepEqual(messagesOf({ path: "apps/mobile/src/theme/tokens.ts", text }), []);
+});
+
+void test("the phone app alone takes its icons from the one set's own package for phones", () => {
+  const text = 'import Check from "lucide-react-native/icons/check";';
+  assert.deepEqual(messagesOf({ path: "apps/mobile/src/parts/Panel.tsx", text }), []);
+  assert.deepEqual(messagesOf(screen(text)), [
+    "Line 1 takes an icon from another set: lucide-react-native/icons/check",
+  ]);
+  const other = 'import { Check } from "react-native-vector-icons";';
+  assert.deepEqual(messagesOf({ path: "apps/mobile/src/parts/Panel.tsx", text: other }), [
+    "Line 1 takes an icon from another set: react-native-vector-icons",
+  ]);
+});
+
 void test("a colour written into a class or a style is a fault", () => {
   const code = [
     '<b className="bg-[#1d1c1a] text-[rgb(29_28_26)]" />',

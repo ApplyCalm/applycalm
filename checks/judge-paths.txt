@@ -13,6 +13,7 @@ bunfig.toml
 # The root scripts, which pick the checks and tests `bun run check` runs (owner, 2026-12-01).
 package.json
 apps/desktop/tsconfig.json
+apps/mobile/tsconfig.json
 packages/ui/tsconfig.json
 packages/browser-engine/tsconfig.json
 packages/core/tsconfig.json
