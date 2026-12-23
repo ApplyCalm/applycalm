@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the unread marks without writing a property named by the page's storage, which CodeQL flagged.
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
+- 2026-12-23 Desk research on the application systems that jobs outside tech use, with a source for each claim.
 - 2026-12-23 Take only a message of its own site in a test page.
 - 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
 - 2026-12-23 Read Arabic thanks for going forward as no application.
@@ -54,3 +55,21 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
 - 2026-12-23 Read the parts of a request that name no field, and hold the tabs a page can reach for as long as the page after a CV.
 - 2026-12-23 Hold what follows a tick or a CV by the rule for presses, read the answers of every frame, and take a race out of the test of the person's own Submit.
+- 2026-12-23 Send each application once however often its page tried, and nothing to another site on a press meant for the first.
+- 2026-12-23 Keep the note of the person's own press when the app quits as they press Send it.
+- 2026-12-23 Give a file field no file when words that may lie over its ground say that it sends.
+- 2026-12-23 Hold a form its page sends once the agent ticks a box or a radio button the page shows.
+- 2026-12-23 Hold a form its page sends once it has a file, and give a CV to a field in a dialog.
+- 2026-12-23 Let Send it drop no request that may differ, and note the person's own Submit before it leaves.
+- 2026-12-23 Refuse a file to a see-through field drawn over a button that sends (Next 367, the first part).
+- 2026-12-23 Open no file dialog for an answer the agent presses.
+- 2026-12-23 Tell of a worker's send stopped between acts, and of one of several that had no answer.
+- 2026-12-23 Send what a page tried again and again once.
+- 2026-12-23 Count no press for a form whose frame Electron does not name.
+- 2026-12-23 Keep a key held on Review the form out of the form.
+- 2026-12-23 Keep a deleted application's files gone, and leave the person their form after a restart.
+- 2026-12-23 Make the saved forms' test certificate with a curve's key, as a new RSA key took five seconds on a busy machine and failed the check.
+- 2026-12-23 Hold a restored backup another program wrote to the person's Continue too.
+- 2026-12-23 Expect the held-form test's early read to answer that the tab shows no page, since a turn no longer reads another application's page.
+- 2026-12-23 Wait in the picker tests until the search box has the keys, which it gets a frame after it shows. GitHub's Mac read the box inside that frame.
+- 2026-12-23 Test the end-to-end runner's limit with a file that never ends.
