@@ -43,6 +43,9 @@ const ANSWERS: Readonly<Record<string, number>> = {
   "/template-says-closed": 200,
   "/hidden-says-closed": 200,
   "/after-hidden-says-closed": 200,
+  "/after-icon-says-closed": 200,
+  "/after-script-says-closed": 200,
+  "/hidden-icon-says-closed": 200,
 };
 // Where each page that moved points to.
 const MOVES: Readonly<Record<string, string>> = {
@@ -64,6 +67,13 @@ const PAGES: Readonly<Record<string, string>> = {
     '<div class="notice" hidden><div>This job</div><br><img src="a.png"> is no longer open</div><p style="color: red; display: none">no longer open</p><p hidden>no longer open<p style="DISPLAY:NONE">no longer open</p><h1>Apply</h1>',
   "/after-hidden-says-closed":
     '<div hidden><div>Saved</div><input></div><img hidden src="b.png"><p data-hidden="no" title="a > b hidden">This job is no longer open</p>',
+  "/after-icon-says-closed":
+    '<svg><g style="display:none"><g/><path hidden d="M0 0"/></g><path style="display:none" d="M0 0" /></svg><svg hidden/><p>This job is no longer open</p>',
+  "/after-script-says-closed":
+    "<script>const opens = '<!--'</script><p>This job is no longer open</p>",
+  // Outside a drawing, a "/" at the end of a tag closes nothing.
+  "/hidden-icon-says-closed":
+    "<svg><path/></svg><div hidden/>This job is no longer open</div><h1>Apply</h1>",
 };
 
 function listen(server: Server | RawServer): Promise<number> {
@@ -301,6 +311,9 @@ void test("words the page only keeps hidden do not count as closed", async () =>
   assert.equal(await answerOf(at("/template-says-closed"), signs), "open");
   assert.equal(await answerOf(at("/hidden-says-closed"), signs), "open");
   assert.equal(await answerOf(at("/after-hidden-says-closed"), signs), "closed");
+  assert.equal(await answerOf(at("/after-icon-says-closed"), signs), "closed", "icon");
+  assert.equal(await answerOf(at("/hidden-icon-says-closed"), signs), "open", "no icon");
+  assert.equal(await answerOf(at("/after-script-says-closed"), signs), "closed", "script");
 });
 
 void test("a site that cannot be reached counts as no answer", async () => {
