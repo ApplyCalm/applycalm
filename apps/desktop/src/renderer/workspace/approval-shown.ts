@@ -40,7 +40,7 @@ interface Held {
 }
 
 const placesOf = (access: readonly AskAccess[]) =>
-  access.map((one) => (one.to === "network" ? undefined : one.path));
+  access.map((one) => ("path" in one ? one.path : undefined));
 
 /** Every text and list of `ask` that its card shows. */
 function heldBy(ask: Judged): Held {
@@ -54,7 +54,7 @@ function heldBy(ask: Judged): Held {
   if (ask.kind === "permissions")
     return { long: [ask.reason], paths: [ask.cwd, ...places], rows: places.length };
   const paths = [ask.site, ask.cwd, ...places];
-  return { long: [ask.command, ask.reason], paths, rows: places.length };
+  return { long: [ask.into, ask.command, ask.reason], paths, rows: places.length };
 }
 
 const cut = (limit: TextLimit, oneLine: boolean) => (text: string | undefined) =>

@@ -1,11 +1,10 @@
 // The questions the agent's own setup asks before it goes on, as T3 Code's question panel draws
 // them (ComposerPendingUserInputPanel.tsx). The answers go to the agent, and nothing keeps them.
-import type { AskQuestion } from "@applycalm/harness-bridge/asks";
+import { ASK_ANSWER_MAX, type AskQuestion } from "@applycalm/harness-bridge/asks";
 import { Button, ContentText, TextField } from "@applycalm/ui";
 import { Send } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ASK_ANSWER_MAX } from "../../shared/approval-answer.ts";
 import type { WaitingApproval } from "../../shared/approvals.ts";
 import { QuestionOptions } from "./QuestionOptions.tsx";
 import { useApprovalAnswer } from "./use-approval-answer.ts";
@@ -22,7 +21,7 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
   const prompt = useId();
   // Picking an option empties the field, which holds its own text.
   const [picks, setPicks] = useState(0);
-  const { header, options, other, secret } = question;
+  const { header, options, other } = question;
   const details = new Map(options.map(({ label, description }) => [label, description]));
   const labels = [...details.keys()];
   return (
@@ -56,7 +55,6 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
           defaultValue=""
           maxLength={ASK_ANSWER_MAX}
           onChange={onAnswer}
-          {...(secret ? { secret: answer === "" ? "empty" : "filled" } : {})}
         />
       )}
     </div>
@@ -71,8 +69,9 @@ interface ApprovalQuestionsProps {
 export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps) {
   const { t } = useTranslation();
   const { off, answer } = useApprovalAnswer(waiting);
-  const [answers, setAnswers] = useState<Readonly<Record<string, string>>>({});
-  const missing = questions.some(({ id }) => (answers[id] ?? "").trim() === "");
+  // By place, as an id such as `constructor` would find what every object has.
+  const [answers, setAnswers] = useState<readonly string[]>(() => questions.map(() => ""));
+  const missing = answers.some((text) => text.trim() === "");
   return (
     <form
       onSubmit={(event) => {
@@ -85,8 +84,8 @@ export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps
           <Asked
             key={index}
             question={question}
-            answer={answers[question.id] ?? ""}
-            onAnswer={(text) => setAnswers((before) => ({ ...before, [question.id]: text }))}
+            answer={answers[index] ?? ""}
+            onAnswer={(text) => setAnswers((before) => before.with(index, text))}
           />
         ))}
         <div className="mt-4 flex flex-wrap gap-2">

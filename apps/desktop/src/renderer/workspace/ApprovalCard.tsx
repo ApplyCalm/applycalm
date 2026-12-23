@@ -3,14 +3,12 @@
 import type { AskAccess, AskChange } from "@applycalm/harness-bridge/asks";
 import { Button, Icon } from "@applycalm/ui";
 import { Check, Shield, ShieldQuestionMark, X } from "lucide-react";
-import { type ReactNode, use, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
-import { count } from "../format.ts";
-import { useLocale } from "../i18n.ts";
 import type { ApprovalItem } from "./approval-item.ts";
 import { ApprovalQuestions } from "./ApprovalQuestions.tsx";
-import { LineText, LongText, ScrollBox } from "./ApprovalText.tsx";
+import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
 import { approvalLine, approvalTitle } from "./approval-words.ts";
 import { CARD, HEADING } from "./Cards.tsx";
@@ -19,89 +17,15 @@ import { When } from "./When.tsx";
 
 type Ask<K extends Judged["kind"]> = Extract<Judged, { readonly kind: K }>;
 
-function Part({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <>
-      <h3 className="mt-3 text-small font-medium text-ink-muted">{label}</h3>
-      {children}
-    </>
-  );
-}
-
-/** A folder, a site or a tool's name under its label, or nothing. */
-function Line({ label, text }: { readonly label: string; readonly text: string | undefined }) {
-  if (text === undefined) return null;
-  return (
-    <Part label={label}>
-      <p className="mt-1 text-body">
-        <LineText text={text} />
-      </p>
-    </Part>
-  );
-}
-
-interface TextProps {
-  readonly label: string;
-  readonly text: string | undefined;
-  readonly words?: boolean;
-}
-
-function Text({ label, text, words = false }: TextProps) {
-  if (text === undefined) return null;
-  return (
-    <Part label={label}>
-      <LongText text={text} label={label} words={words} />
-    </Part>
-  );
-}
-
-interface Row {
-  /** What the agent wants to do there. */
-  readonly does: string;
-  readonly path?: string;
-  /** Where a file it moves goes. */
-  readonly to?: string | undefined;
-}
-
-function Rows({ label, rows }: { readonly label: string; readonly rows: readonly Row[] }) {
-  const { t } = useTranslation();
-  const locale = useLocale();
-  const most = use(ShownRoom).rows;
-  const more = rows.length - most;
-  if (rows.length === 0) return null;
-  return (
-    <Part label={label}>
-      <ScrollBox label={label}>
-        <ul className="flex flex-col gap-1">
-          {rows.slice(0, most).map(({ does, path, to }, index) => (
-            <li key={index} className="flex flex-wrap gap-x-2">
-              <span className="text-ink-muted">{does}</span>
-              {path === undefined ? null : <LineText text={path} />}
-              {to === undefined ? null : (
-                <>
-                  <span className="text-ink-muted">{t("approval.move")}</span>
-                  <LineText text={to} />
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </ScrollBox>
-      {more > 0 ? (
-        <p className="mt-1 text-small text-attention">
-          {t("approval.notShown", { number: count(more, locale) })}
-        </p>
-      ) : null}
-    </Part>
-  );
-}
-
 function Access({ access }: { readonly access: readonly AskAccess[] }) {
   const { t } = useTranslation();
   const does = { read: t("approval.read"), write: t("approval.write"), block: t("approval.block") };
-  const rows = access.map((one) =>
-    one.to === "network" ? { does: t("approval.network") } : { does: does[one.to], path: one.path },
-  );
+  const places = { temp: t("approval.tempFolder"), system: t("approval.systemFiles") };
+  const rows = access.map((one): Row => {
+    if (one.to === "network") return { does: t("approval.network") };
+    if ("place" in one) return { does: does[one.to], place: places[one.place] };
+    return { does: does[one.to], path: one.path };
+  });
   return <Rows label={t("approval.access")} rows={rows} />;
 }
 
@@ -122,9 +46,10 @@ function Files({ changes }: { readonly changes: readonly AskChange[] }) {
 
 function Command({ ask }: { readonly ask: Ask<"command"> }) {
   const { t } = useTranslation();
-  const label = ask.typed ? t("approval.typingLabel") : t("approval.commandLabel");
+  const label = ask.into === undefined ? t("approval.commandLabel") : t("approval.typingLabel");
   return (
     <>
+      <Text label={t("approval.into")} text={ask.into} />
       <Text label={label} text={ask.command} />
       <Line label={t("approval.siteLabel")} text={ask.site} />
       <Line label={t("approval.folder")} text={ask.cwd} />

@@ -12,9 +12,9 @@ const file = { change: "add", path: "/run/a" } as const;
 
 void test("a request a card shows whole leaves nothing out", () => {
   const short: readonly Judged[] = [
-    { ...command, site: "https example.com", reason: "a".repeat(10_000) },
+    { ...command, site: "https://example.com", reason: "a".repeat(10_000) },
     { kind: "files", changes: Array.from({ length: 200 }, () => file), reason: "To tidy" },
-    { kind: "permissions", cwd: "/run", access },
+    { kind: "permissions", cwd: "/run", access: [...access, { to: "write", place: "temp" }] },
     { ...server, sends: "{}", toolGets: "{}" },
   ];
   for (const ask of short) assert.equal(leavesOut(ask, roomAt(0)), false, ask.kind);
@@ -23,6 +23,7 @@ void test("a request a card shows whole leaves nothing out", () => {
 void test("a cut in any part of a request leaves something out, until there is room for it", () => {
   const long: readonly Judged[] = [
     { ...command, command: LONG },
+    { ...command, into: LONG },
     { ...command, site: PATH },
     { ...command, cwd: PATH },
     { ...command, access: [{ to: "write", path: PATH }] },

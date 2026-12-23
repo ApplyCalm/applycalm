@@ -26,7 +26,6 @@ const QUESTIONS: HarnessAsk = {
       question: "Which shop?",
       options: [{ label: "Orchard", description: "" }],
       other: false,
-      secret: false,
     },
   ],
 };
@@ -230,16 +229,31 @@ void test("a yes to questions needs an answer that fits each, and the answers ar
     const { application, run, live, ask, kept } = await asking(workspace, folder);
     const { heard } = await ask(QUESTIONS);
     const yes = { run, number: 1, allowed: true };
-    for (const answers of [undefined, {}, { shop: " " }, { shop: "Bakery" }, { other: "Orchard" }])
+    for (const answers of [undefined, [], [" "], ["Bakery"], ["Orchard", "Orchard"]])
       assert.throws(() =>
         live.answerApproval(application, { ...yes, ...(answers === undefined ? {} : { answers }) }),
       );
     assert.equal(live.waitingApprovals(application).length, 1);
-    live.answerApproval(application, { ...yes, answers: { shop: "Orchard", extra: "Bakery" } });
+    live.answerApproval(application, { ...yes, answers: ["Orchard"] });
     assert.deepEqual(await heard, { allowed: true, answers: { shop: "Orchard" } });
     assert.deepEqual(await kept(), ["allowed"]);
     const saved = JSON.stringify(await workspace(runsOf(application)));
     assert.ok(!saved.includes("Orchard"), "the answer stays out of the workspace");
+  }));
+
+void test("a question takes its answer whatever the agent calls it", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask } = await asking(workspace, folder);
+    const ids = ["constructor", "__proto__", "q".repeat(300)];
+    const questions = ids.map((id) => ({ id, header: "", question: id, options: [], other: true }));
+    const { heard } = await ask({ kind: "questions", questions });
+    live.answerApproval(application, { run, number: 1, allowed: true, answers: ["a", "b", "c"] });
+    const given = await heard;
+    const answers = given.allowed ? Object.entries(given.answers ?? {}) : [];
+    assert.deepEqual(
+      answers,
+      ids.map((id, index) => [id, ["a", "b", "c"][index]]),
+    );
   }));
 
 void test("a request that cannot be kept is refused, and the failure is told", () =>

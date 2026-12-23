@@ -2,11 +2,21 @@
 // "User override"), in the words of no one harness. A locked run asks nothing.
 import { Schema } from "effect";
 
+/** The longest answer the person may write to a question, and the longest option they can pick. */
+export const ASK_ANSWER_MAX = 4000;
+
 const Reason = { reason: Schema.optionalKey(Schema.String) };
 
-/** One thing the agent wants to reach: a path it reads or writes, one kept from it, or the network. */
+const Way = { to: Schema.Literals(["read", "write", "block"]) };
+
+/**
+ * One thing the agent wants to reach: a path it reads or writes, one kept from it, or the network.
+ * A `place` is one its harness names with no path: the person's folder for temporary files, or the
+ * system files a program needs to run.
+ */
 export const AskAccess = Schema.Union([
-  Schema.Struct({ to: Schema.Literals(["read", "write", "block"]), path: Schema.String }),
+  Schema.Struct({ ...Way, path: Schema.String }),
+  Schema.Struct({ ...Way, place: Schema.Literals(["temp", "system"]) }),
   Schema.Struct({ to: Schema.Literal("network") }),
 ]);
 export type AskAccess = typeof AskAccess.Type;
@@ -27,8 +37,7 @@ export const AskQuestion = Schema.Struct({
   options: Schema.Array(Schema.Struct({ label: Schema.String, description: Schema.String })),
   /** The person can write an answer beside the options. */
   other: Schema.Boolean,
-  /** The answer is not shown as the person types it. */
-  secret: Schema.Boolean,
+  secret: Schema.optionalKey(Schema.Boolean),
 });
 export type AskQuestion = typeof AskQuestion.Type;
 
@@ -38,8 +47,10 @@ export const HarnessAsk = Schema.Union([
     /** The command, or the words typed into one that runs. Absent when it asks for a site alone. */
     command: Schema.optionalKey(Schema.String),
     typed: Schema.optionalKey(Schema.Literal(true)),
+    /** The command that runs, when `command` is typed into it. */
+    into: Schema.optionalKey(Schema.String),
     cwd: Schema.optionalKey(Schema.String),
-    /** The site the command wants to reach, such as `https example.com`. */
+    /** The site the command wants to reach, such as `https://example.com`. */
     site: Schema.optionalKey(Schema.String),
     access: Schema.Array(AskAccess),
     ...Reason,
