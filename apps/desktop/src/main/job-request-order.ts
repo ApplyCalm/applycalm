@@ -1,5 +1,5 @@
 import { AT_WORK } from "@applycalm/core/applications";
-import { moveApplication } from "@applycalm/core/tracking";
+import { moveApplication, placeOf, undoArchive } from "@applycalm/core/tracking";
 import { Effect } from "effect";
 import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./applications-view.ts";
@@ -52,10 +52,12 @@ export async function moved(
   const to = storedStatus(given.status);
   const mine = (moves.get(id) ?? 0) + 1;
   moves.set(id, mine);
-  const move = () =>
-    services.workspace(
-      Effect.flatMap(firstReminder(services.settings()), (day) => moveApplication(id, to, day)),
-    );
+  const move = async () => {
+    const day = await services.workspace(firstReminder(services.settings()));
+    const moving = Effect.tap(placeOf(id), () => moveApplication(id, to, day));
+    const place = await services.workspace(moving);
+    if (to === "archived" && place.status !== to) services.runs.archivedFrom.set(id, place);
+  };
   let kept = true;
   if (AT_WORK.includes(to)) {
     await move();
@@ -68,4 +70,20 @@ export async function moved(
     services.actionFailed(error);
   }
   return kept;
+}
+
+/** Puts an application the person just archived back, unless they moved it since. */
+export async function archiveUndone(
+  { runs, workspace, changed }: Pick<JobServices, "runs" | "workspace" | "changed">,
+  application: string,
+): Promise<boolean> {
+  const id = Number(application);
+  const place = runs.archivedFrom.get(id);
+  if (place === undefined) return false;
+  runs.moves.set(id, (runs.moves.get(id) ?? 0) + 1);
+  const undone = await workspace(undoArchive(id, place));
+  runs.archivedFrom.delete(id);
+  if (undone && AT_WORK.includes(place.status)) runs.returnToWork(id);
+  if (undone) changed(id);
+  return undone;
 }

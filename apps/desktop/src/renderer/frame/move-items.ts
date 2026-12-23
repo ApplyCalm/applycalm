@@ -4,10 +4,11 @@ import type { TFunction } from "i18next";
 import { Folder, FolderInput, FolderMinus } from "lucide-react";
 import type { SavedSearch } from "../../shared/searches.ts";
 import type { Command } from "./Commands.tsx";
+import { type Changed, putInto } from "./job-saves.ts";
 
 interface MoveAbout {
   readonly t: TFunction;
-  readonly application: string;
+  readonly job: Changed;
   readonly searches: readonly SavedSearch[] | undefined;
   /** The job search the application is in, or null for none. */
   readonly now: string | null;
@@ -15,9 +16,8 @@ interface MoveAbout {
   readonly save: (operation: Promise<unknown>) => void;
 }
 
-export function moveItems({ t, application, searches = [], now, save }: MoveAbout): Command[] {
-  const to = (search: string | null) => () =>
-    save(window.applycalm.putInSearch({ application, search }));
+export function moveItems({ t, job, searches = [], now, save }: MoveAbout): Command[] {
+  const to = (search: string | null) => () => save(putInto(job, search, now));
   const items: Command[] = searches
     .filter(({ id }) => id !== now)
     .map(({ id, name }) => ({

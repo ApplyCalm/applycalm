@@ -16,6 +16,7 @@ import {
   PREVIOUS_APPLICATION,
   SETTINGS,
   SIDEBAR_TOGGLE,
+  UNDO,
 } from "../../shared/chords.ts";
 import { chordLabel, heldLabel, onMac } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -116,6 +117,11 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
           to={held("9", true, false)}
         />
         <Keys action={t("settings.shortcuts.sidebar")} keys={chord(SIDEBAR_TOGGLE)} />
+        <Keys
+          action={t("settings.shortcuts.undo")}
+          keys={chord(UNDO)}
+          note={t("settings.shortcuts.undoNote")}
+        />
         <Keys action={t("settings.shortcuts.settings")} keys={chord(SETTINGS)} />
         <Keys
           action={t("settings.shortcuts.nextPart")}

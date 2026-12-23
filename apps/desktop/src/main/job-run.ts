@@ -18,6 +18,7 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
+import type { Place } from "@applycalm/core/tracking";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -236,6 +237,8 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
   readonly stopHelper: (application: number, helper: number) => Promise<void>;
   /** The number of the latest move the person made of each application, counted as each arrives. */
   readonly moves: Map<number, number>;
+  /** Where each application the person archived stood before, for as long as the app runs. */
+  readonly archivedFrom: Map<number, Place>;
   /**
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
@@ -524,6 +527,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     stop: (id) => stopByPerson(runs, id),
     stopHelper: async (id, helper) => runs.helpers.get(id)?.stopOne(helper),
     moves: new Map(),
+    archivedFrom: new Map(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
     settle: (application) =>

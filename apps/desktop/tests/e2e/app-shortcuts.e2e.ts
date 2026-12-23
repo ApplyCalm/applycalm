@@ -162,7 +162,7 @@ for (const language of ["en", "ar"] as const)
           const file = `${language}-${appearance}-${String(width)}.png`;
           await attachmentShot(page, join(shots, file));
         }
-        assert.equal(await page.locator("kbd").count(), 24);
+        assert.equal(await page.locator("kbd").count(), 25);
         // The keys of the message box stand last, out of the first view.
         await page.locator("kbd").last().scrollIntoViewIfNeeded();
         await attachmentShot(page, join(shots, `${language}-${appearance}-960-end.png`));

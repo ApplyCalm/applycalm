@@ -94,7 +94,7 @@ import type {
   SavedSearch,
   SearchAgentPick,
 } from "./searches.ts";
-import type { PinInput, SettleInput, SnoozeInput, ThreadState } from "./threads.ts";
+import { THREAD_CHANNELS, type ThreadsBridge } from "./threads.ts";
 import type { BackupChoice } from "./backup.ts";
 
 export const CHANNELS = {
@@ -183,10 +183,7 @@ export const CHANNELS = {
   cvSheet: "cvs:sheet",
   listApplications: "applications:list",
   searchApplications: "applications:search",
-  listThreadStates: "applications:thread-states",
-  setPinned: "applications:pin",
-  setSnoozed: "applications:snooze",
-  setSettled: "applications:settle",
+  ...THREAD_CHANNELS,
   deleteApplication: "applications:delete",
   listSearches: "searches:list",
   addSearch: "searches:add",
@@ -245,7 +242,7 @@ export const CHANNELS = {
   errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
-export interface ApplyCalmBridge extends JobStops, MessageCalls {
+export interface ApplyCalmBridge extends JobStops, MessageCalls, ThreadsBridge {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -344,14 +341,6 @@ export interface ApplyCalmBridge extends JobStops, MessageCalls {
   readonly listApplications: () => Promise<readonly ListedApplication[]>;
   /** Application ids matching `query` across fields, messages, job.md, and answers.json. */
   readonly searchApplications: (query: string) => Promise<readonly string[]>;
-  /** Pin, snooze, and settle states for applications. */
-  readonly listThreadStates: () => Promise<readonly ThreadState[]>;
-  /** Pins or unpins an application in the Applications list. */
-  readonly setPinned: (input: PinInput) => Promise<void>;
-  /** Snoozes an application until an ISO timestamp, or clears snooze when null. */
-  readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
-  /** Settles an application the person is done with for now, or brings it back. */
-  readonly setSettled: (input: SettleInput) => Promise<void>;
   /** Deletes an application with its runs, messages and files, and ends its turn at work. */
   readonly deleteApplication: (application: string) => Promise<void>;
   /** Every job search, in the person's order. */

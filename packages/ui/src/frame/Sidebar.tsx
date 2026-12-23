@@ -21,6 +21,7 @@ import {
   type SidebarSearch,
   searching,
 } from "./SidebarSearch.tsx";
+import { type Undo, UndoNotice } from "./UndoNotice.tsx";
 
 /** One application in progress, as the sidebar lists it under Working on. */
 interface WorkingRow {
@@ -79,6 +80,8 @@ interface SidebarProps {
   readonly search?: SidebarSearch | undefined;
   /** The person's menu, at the foot of the sidebar. */
   readonly person: ReactNode;
+  /** The last change that can be undone, beside the person's menu while it can. */
+  readonly undo?: Undo | undefined;
   /** Called when the person picks an item, so the sidebar shown over the panes can hide. */
   readonly onPick?: (() => void) | undefined;
 }
@@ -326,7 +329,10 @@ export function Sidebar(props: SidebarProps) {
           )}
         </>
       )}
-      <div className="border-t border-line p-2">{person}</div>
+      <div className="flex items-center border-t border-line p-2">
+        <div className="min-w-16 flex-1">{person}</div>
+        {props.undo === undefined ? null : <UndoNotice undo={props.undo} />}
+      </div>
     </div>
   );
 }

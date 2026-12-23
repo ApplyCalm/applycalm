@@ -8,6 +8,7 @@ import { atRest, atWork } from "../applications/live-record.ts";
 import { snoozeHeading, snoozeTimes } from "../applications/snooze-times.ts";
 import type { Listed } from "../preview/model.ts";
 import type { Command } from "./Commands.tsx";
+import { settle, snooze } from "./job-saves.ts";
 
 export interface RestAbout {
   readonly t: TFunction;
@@ -28,7 +29,7 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
       label: settled ? t("record.unsettle") : t("record.settle"),
       icon: settled ? Undo2 : CircleCheck,
       keepRow: true,
-      run: () => save(window.applycalm.setSettled({ application: job.id, settled: !settled })),
+      run: () => save(settle(job, !settled)),
     },
   ];
 }
@@ -36,8 +37,7 @@ function settleItems({ t, job, state, save }: RestAbout): Command[] {
 function snoozeItems({ t, locale, now, job, state, save }: RestAbout): Command[] {
   const settledIds = new Set(state !== undefined && state.settledAt !== null ? [job.id] : []);
   if (atRest(job, settledIds)) return [];
-  const until = (time: string | null) => () =>
-    save(window.applycalm.setSnoozed({ application: job.id, until: time }));
+  const until = (time: string | null) => () => save(snooze(job, time));
   if (state?.snoozedUntil && Date.parse(state.snoozedUntil) > now.getTime())
     return [{ label: t("record.unsnooze"), icon: Bell, keepRow: true, run: until(null) }];
   const today = new Date();

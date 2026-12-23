@@ -4,7 +4,9 @@ import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
+import { offerArchive, pin, putInto, settle, snooze } from "../frame/job-saves.ts";
 import { searchOf } from "../frame/search-groups.ts";
+import { undos } from "../frame/undo.ts";
 import type { Listed } from "../preview/model.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
@@ -95,15 +97,13 @@ function threadActionsOf(
     settled: settles ? settledIds.has(id) : undefined,
     rests: atRest(application, settledIds),
     onTogglePin: () => {
-      void window.applycalm
-        .setPinned({ application: id, pinned: !pinnedIds.has(id) })
-        .catch(console.error);
+      void pin(application, !pinnedIds.has(id)).catch(console.error);
     },
     onSnooze: (until) => {
-      void window.applycalm.setSnoozed({ application: id, until }).catch(console.error);
+      void snooze(application, until).catch(console.error);
     },
     onSettle: (settled) => {
-      void window.applycalm.setSettled({ application: id, settled }).catch(console.error);
+      void settle(application, settled).catch(console.error);
     },
     followUp:
       application.status === "applied"
@@ -118,7 +118,7 @@ function threadActionsOf(
     search: searches && {
       ...searches,
       onMove: (search) => {
-        void window.applycalm.putInSearch({ application: id, search }).catch(console.error);
+        void putInto(application, search, searches.now).catch(console.error);
       },
     },
   };
@@ -195,7 +195,10 @@ export function ApplicationsScreen({
     if (moving === undefined) return;
     const leads = moves.begin();
     const kept = await window.applycalm.moveApplication({ application: moving, status });
-    if (kept && leads() && atWork(status)) address.go(`#workspace/${moving}`);
+    if (!kept) return;
+    if (status === "archived" && selected !== undefined) offerArchive(selected, address, false);
+    else undos.forget(moving);
+    if (leads() && atWork(status)) address.go(`#workspace/${moving}`);
   };
   return (
     <Applications

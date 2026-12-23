@@ -1,6 +1,6 @@
 // Follow-up reminders: the day the person wants to ask about an application they sent (ROADMAP,
 // Phase 5). Only an application that is Applied has one, so each move away from it ends it.
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { type ApplicationStatus, statusOf } from "./applications.ts";
 import { CalendarDay } from "./calendar-day.ts";
@@ -58,6 +58,31 @@ export const followMove = (
   status: ApplicationStatus,
   dueOn: string | undefined,
 ) => (status === "applied" && dueOn !== undefined ? keep(application, dueOn) : remove(application));
+
+const Reminder = Schema.Struct({ ...FollowUp.fields, told: Schema.Int });
+
+/** The reminder of `application`, and whether something told of it, to give back as it was. */
+export const reminderOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Reminder,
+      execute: (id) => sql`
+        SELECT application_id AS application, due_on AS dueOn, told
+        FROM follow_ups WHERE application_id = ${id}
+      `,
+    });
+    return Option.getOrUndefined(yield* find(application));
+  });
+
+/** Gives back a reminder a move ended, for the undo of that move. */
+export const giveBack = ({ application, dueOn, told }: typeof Reminder.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const row = { application_id: application, due_on: dueOn, told };
+    yield* sql`INSERT INTO follow_ups ${sql.insert(row)}`;
+  });
 
 /** Sets the reminder of `application` to the day `dueOn`, or removes it when that is null. */
 export const setFollowUp = (application: number, dueOn: string | null) =>

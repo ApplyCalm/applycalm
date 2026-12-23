@@ -39,3 +39,28 @@ export const SnoozeInputSchema = Schema.Struct({
   until: Schema.NullOr(IsoTimestampSchema),
 });
 export type SnoozeInput = typeof SnoozeInputSchema.Type;
+
+/** The channels of an application's place in the sidebar, which the app's own list takes in. */
+export const THREAD_CHANNELS = {
+  listThreadStates: "applications:thread-states",
+  setPinned: "applications:pin",
+  setSnoozed: "applications:snooze",
+  setSettled: "applications:settle",
+  undoArchive: "applications:undo-archive",
+} as const;
+
+export interface ThreadsBridge {
+  /** Pin, snooze, and settle states for applications. */
+  readonly listThreadStates: () => Promise<readonly ThreadState[]>;
+  /** Pins or unpins an application in the Applications list. */
+  readonly setPinned: (input: PinInput) => Promise<void>;
+  /** Snoozes an application until an ISO timestamp, or clears snooze when null. */
+  readonly setSnoozed: (input: SnoozeInput) => Promise<void>;
+  /** Settles an application the person is done with for now, or brings it back. */
+  readonly setSettled: (input: SettleInput) => Promise<void>;
+  /**
+   * Puts an application the person just archived back where it stood. The agent's turn that the
+   * archiving stopped stays stopped. Gives false once the person moved the application since.
+   */
+  readonly undoArchive: (application: string) => Promise<boolean>;
+}
