@@ -3,9 +3,10 @@ import { access, constants, lstat, mkdir, realpath, stat } from "node:fs/promise
 import { homedir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, win32 } from "node:path";
 import { Effect } from "effect";
-import type { Settings } from "../shared/settings.ts";
-import { CodexHomeChanged, defaultHolder, within } from "./codex-accounts.ts";
+import type { CodexAccountRef, Settings } from "../shared/settings.ts";
+import { CodexHomeChanged, defaultHolder, hideAccountDetails, within } from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
 import { takesFiles } from "./takes-files.ts";
 
 export class UnusableHome extends Error {}
@@ -123,6 +124,23 @@ export async function defaultHolderOf(place: {
   // can't save in still can.
   const own = (await unlessUnusable(codexFolder(place.codexEnv)))?.home;
   return own === undefined ? null : defaultHolder(place.data, place.settings(), own);
+}
+
+/**
+ * Takes back the yes to the email and plan of `account`, and of each account on the same sign-in,
+ * after every change of the settings asked for before.
+ */
+export async function forgetDetails(
+  place: {
+    readonly data: string;
+    readonly codexEnv: Readonly<Record<string, string>>;
+    readonly editSettings: SettingsKeeper["edit"];
+  },
+  account: CodexAccountRef,
+): Promise<Settings> {
+  const own = (await signOutFolderOf(place.codexEnv))?.home;
+  const homes = { data: await realpath(place.data), own };
+  return place.editSettings((current) => hideAccountDetails(current, account, homes));
 }
 
 export async function codexHome(env: Readonly<Record<string, string>>): Promise<string> {

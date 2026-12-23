@@ -6,7 +6,7 @@ import type {
   CodexSignOutResult,
 } from "../shared/settings-info.ts";
 import { accountEnv, defaultAliases, ownFolderHolds } from "./codex-accounts.ts";
-import { folderOf, homePath, signOutFolderOf } from "./codex-sessions.ts";
+import { folderOf, forgetDetails, homePath, signOutFolderOf } from "./codex-sessions.ts";
 import {
   checkAccount,
   homeChangedOverview,
@@ -49,7 +49,7 @@ function folderUnusable(
   };
 }
 
-export async function overviewOf(
+async function checkedOverview(
   services: SettingsInfoServices,
   account: CodexAccountRef,
   verification?: { signal?: AbortSignal; home?: string | undefined; signingOut?: boolean },
@@ -97,6 +97,17 @@ export async function overviewOf(
   return { ...overview, defaultAliases: aliases };
 }
 
+/** What Settings shows of `account`, checked now. */
+export async function overviewOf(
+  ...asked: Parameters<typeof checkedOverview>
+): Promise<CodexOverview> {
+  const { details, ...overview } = await checkedOverview(...asked);
+  const [services, account] = asked;
+  // A check takes seconds, and its email and plan go only while the person's yes still stands.
+  if (details === undefined || !showsDetails(services.settings(), account)) return overview;
+  return { ...overview, details };
+}
+
 export async function signOutOf(
   services: SettingsInfoServices,
   { account, defaultId }: typeof CodexLoginTargetSchema.Type,
@@ -119,6 +130,8 @@ export async function signOutOf(
       const result = await services.signIns.sessions.signOut(
         home,
         async (): Promise<CodexSignOutResult> => {
+          // The page said so when it could not save this, and the person is signed out all the same.
+          await Promise.allSettled([forgetDetails(services, account)]);
           const confirmed = await runCodexSignOut(
             {
               binaryPath: cfg.binaryPath,

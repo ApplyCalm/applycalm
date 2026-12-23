@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProviderId, ProviderInstallResult } from "../../../shared/providers.ts";
-import type { CodexAccount, OpenCodeChoice, PiEffort } from "../../../shared/settings.ts";
+import type {
+  AccountLook,
+  CodexAccount,
+  OpenCodeChoice,
+  PiEffort,
+} from "../../../shared/settings.ts";
 import type { CodexSignInResult } from "../../../shared/settings-info.ts";
 import { nextElapsedRead } from "../../format.ts";
 import { latestReads } from "../../latest.ts";
@@ -21,6 +26,7 @@ import {
   useAccountActions,
   useAccountLook,
   useAccountViews,
+  withoutHidden,
 } from "./use-codex-accounts.ts";
 
 /** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
@@ -35,10 +41,12 @@ async function readProviders(): Promise<ProvidersRead> {
 }
 
 /** The providers' check and Codex's own, each keeping its latest answer only. */
-function useChecks() {
+function useChecks(own: AccountLook | undefined) {
   const [generation, startScan] = useState(0);
   const [read, setRead] = useState<ProvidersRead>("checking");
   const [codex, setCodex] = useState<CodexView>("loading");
+  const kept = withoutHidden(codex, own);
+  if (kept !== codex) setCodex(kept);
   const readers = useRef({ providers: latestReads(setRead), codex: latestReads(setCodex) });
   // Each run of the effect reads with readers of its own, since a stopped reader keeps nothing.
   useEffect(() => {
@@ -375,8 +383,8 @@ export function useLiveProviders({
 }: LiveProvidersProps): ProvidersSectionProps {
   const { settings } = state;
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
-  const checks = useChecks();
-  const accountViews = useAccountViews(list.map((account) => account.id));
+  const checks = useChecks(settings.ownCodex);
+  const accountViews = useAccountViews(list);
   const { installations, notices, setNotices, notify } = useProviderNotices(checks, visible);
   const show = useSignInOverview(list, checks, accountViews);
   const installs = useInstall(checks, accountViews.checkAll, notify);
