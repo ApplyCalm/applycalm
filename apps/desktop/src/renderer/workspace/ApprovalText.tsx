@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { ShownRoom } from "./approval-shown.ts";
-import { shownText, type TextPart } from "./approval-text.ts";
+import { LONG, shownText, type TextPart } from "./approval-text.ts";
 
 function Parts({ parts }: { readonly parts: readonly TextPart[] }) {
   return parts.map((part, index) =>
@@ -30,22 +30,35 @@ interface BoxProps {
   readonly children: ReactNode;
 }
 
-/** A box that scrolls past some lines, so the buttons stay close, and says so when it does. */
+/** Where the lines of a box that are out of sight stand. */
+type Beyond = "above" | "below" | "both";
+
+function beyondIn({ scrollTop, scrollHeight, clientHeight }: HTMLElement): Beyond | undefined {
+  const above = scrollTop > 1;
+  const below = scrollHeight - scrollTop - clientHeight > 1;
+  if (above && below) return "both";
+  if (above) return "above";
+  return below ? "below" : undefined;
+}
+
+/** A box that scrolls past some lines, so the buttons stay close, and says where the rest is. */
 export function ScrollBox({ label, dir, fromEnd = false, children }: BoxProps) {
   const { t } = useTranslation();
   const area = useRef<HTMLDivElement>(null);
-  const [clipped, setClipped] = useState(false);
+  const [beyond, setBeyond] = useState<Beyond>();
   useLayoutEffect(() => {
     const box = area.current;
     if (box === null) return undefined;
     // A narrower pane wraps the text again, and the box stays on its last line until it is scrolled.
     let atEnd = fromEnd;
     const scrolled = () => {
-      atEnd = fromEnd && box.scrollHeight - box.scrollTop - box.clientHeight <= 1;
+      const now = beyondIn(box);
+      atEnd = fromEnd && (now === undefined || now === "above");
+      setBeyond(now);
     };
     const measure = () => {
       if (atEnd) box.scrollTop = box.scrollHeight;
-      setClipped(box.scrollHeight > box.clientHeight + 1);
+      setBeyond(beyondIn(box));
     };
     measure();
     const sizes = new ResizeObserver(measure);
@@ -56,6 +69,11 @@ export function ScrollBox({ label, dir, fromEnd = false, children }: BoxProps) {
       box.removeEventListener("scroll", scrolled);
     };
   }, [fromEnd]);
+  const more = {
+    above: t("approval.moreAbove"),
+    below: t("approval.moreBelow"),
+    both: t("approval.moreBoth"),
+  };
   return (
     <>
       <div
@@ -64,11 +82,13 @@ export function ScrollBox({ label, dir, fromEnd = false, children }: BoxProps) {
         aria-label={label}
         tabIndex={0}
         dir={dir}
-        className={`mt-1 max-h-40 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small whitespace-pre-wrap wrap-anywhere ${FOCUS}`}
+        className={`mt-1 max-h-40 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small whitespace-pre-wrap wrap-anywhere ${dir === "auto" ? "[text-align:-webkit-match-parent]" : ""} ${FOCUS}`}
       >
         {children}
       </div>
-      {clipped ? <p className="mt-1 text-small text-ink-muted">{t("approval.scroll")}</p> : null}
+      {beyond === undefined ? null : (
+        <p className="mt-1 text-small text-attention">{more[beyond]}</p>
+      )}
     </>
   );
 }
@@ -87,9 +107,11 @@ export function LongText({ text, label, words = false }: TextProps) {
   const { long } = use(ShownRoom);
   const { parts, tail, hidden } = useMemo(() => shownText(text, long), [text, long]);
   const dir = words ? "auto" : "ltr";
+  // Show more put the rest there. It opens on its end, which can do more than its start says.
+  const opened = useMemo(() => hidden === 0 && shownText(text, LONG).hidden > 0, [text, hidden]);
   return (
     <>
-      <ScrollBox label={label} dir={dir}>
+      <ScrollBox label={label} dir={dir} fromEnd={opened}>
         <Parts parts={parts} />
       </ScrollBox>
       {hidden === 0 ? null : (

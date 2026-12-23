@@ -43,6 +43,7 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
 import { foldsOf, foldStates, joinsOf, keysOf, type Join, type Press } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
+import { WaitingNow, waitingNow } from "./use-approval-answer.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const words = wordsIn(item.text, useLanguage());
@@ -365,7 +366,9 @@ export function Feed({ application }: { readonly application: Application }) {
       >
         <FeedPosition value={followed}>
           <KeepPlace value={keepPlace}>
-            <Entries feed={application.feed} finding={finding} />
+            <WaitingNow value={waitingNow(application.feed)}>
+              <Entries feed={application.feed} finding={finding} />
+            </WaitingNow>
           </KeepPlace>
         </FeedPosition>
       </section>

@@ -104,6 +104,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     if (placed === undefined || now.going || now.held) return;
     if (endOf(feed) - feed.scrollTop < 1) placed = feed.scrollTop;
   };
+  // An entry just taller than the feed can land close enough to follow again on the next resize.
+  const openAt = (top: number) => {
+    follow(false);
+    const limit = feed.scrollHeight - feed.clientHeight - FOLLOW_PX - 1;
+    feed.scrollTop = Math.max(0, Math.min(top, limit));
+  };
   const revealStep = (step: HTMLElement) => {
     if (!now.following || now.held) return step.scrollIntoView({ block: "nearest" });
     const top = step.getBoundingClientRect().top - feed.getBoundingClientRect().top;
@@ -111,11 +117,9 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
     if (top >= endOf(feed) - feed.scrollTop) return toEnd();
     follow(false);
     step.scrollIntoView({ block: "nearest" });
-    // A step just taller than the feed can land close enough to follow again on the next resize.
-    const limit = feed.scrollHeight - feed.clientHeight - FOLLOW_PX - 1;
-    if (feed.scrollTop > limit) feed.scrollTop = Math.max(0, limit);
+    openAt(feed.scrollTop);
   };
-  return { now, anchor, follow, toEnd, read, keep, settle, revealStep };
+  return { now, anchor, follow, toEnd, read, keep, settle, revealStep, openAt };
 }
 
 /**
@@ -188,6 +192,37 @@ function haltMove(place: ReturnType<typeof placeIn>, sent: ReturnType<typeof pre
 }
 
 /**
+ * Opens a card that asks for a yes at its start when it is taller than the feed, where following
+ * would hide its heading. The card stays at its start as sizes change, until the person scrolls
+ * or presses in it. One that fits is followed, and opens so once it no longer fits.
+ */
+function cardsOf(feed: HTMLElement, place: ReturnType<typeof placeIn>) {
+  let last: { readonly card: Element; at?: number | "away" | undefined } | undefined;
+  return {
+    /** Gives whether the feed now stands at the start of a card. */
+    open: () => {
+      const card = [...feed.querySelectorAll('[data-part="approval"]')].at(-1);
+      if (card !== last?.card) last = card && { card };
+      if (last === undefined) return false;
+      const start = placeOf(feed, last.card);
+      if (start + roomAbove(feed) >= endOf(feed)) {
+        if (last.at === feed.scrollTop) place.follow(true);
+        last.at = undefined;
+      } else if (last.at !== undefined && last.at !== feed.scrollTop) last.at = "away";
+      else if (last.at !== undefined || place.now.following) {
+        place.openAt(start);
+        last.at = feed.scrollTop;
+        return true;
+      }
+      return false;
+    },
+    leave: () => {
+      if (last !== undefined) last.at = "away";
+    },
+  };
+}
+
+/**
  * Answers each change of the feed's size: a feed that follows goes to its end, and one that
  * does not reads its place again, as a taller window or a folded run can bring the end into view
  * with no scroll. After `keep`, the next change is of the person's own press, and moves nothing.
@@ -198,13 +233,18 @@ function sizesOf(
   sent: ReturnType<typeof pressOf>,
 ) {
   const { now, toEnd, read } = place;
+  const cards = cardsOf(feed, place);
   // The press whose change is waited for, counted from 1, and 0 with none.
   let kept = 0;
   let presses = 0;
   const sizes = new ResizeObserver(() => {
-    if (kept > 0) place.keep();
-    else if (now.following && !now.held) toEnd();
-    else read();
+    if (kept > 0) {
+      cards.leave();
+      place.keep();
+    } else if (now.held || now.going || !cards.open()) {
+      if (now.following && !now.held) toEnd();
+      else read();
+    }
     kept = 0;
   });
   sizes.observe(feed);

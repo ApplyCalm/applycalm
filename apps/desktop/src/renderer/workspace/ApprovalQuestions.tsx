@@ -27,7 +27,10 @@ function Asked({ question, answer, onAnswer }: AskedProps) {
   return (
     <div className="mt-3 flex flex-col gap-2">
       {header.trim() === "" ? null : (
-        <h3 dir="auto" className="text-small font-medium text-ink-muted">
+        <h3
+          dir="auto"
+          className="text-small font-medium text-ink-muted [text-align:-webkit-match-parent]"
+        >
           {header}
         </h3>
       )}
@@ -68,7 +71,7 @@ interface ApprovalQuestionsProps {
 
 export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps) {
   const { t } = useTranslation();
-  const { off, answer } = useApprovalAnswer(waiting);
+  const { off, noYes, answer } = useApprovalAnswer(waiting);
   // By place, as an id such as `constructor` would find what every object has.
   const [answers, setAnswers] = useState<readonly string[]>(() => questions.map(() => ""));
   const missing = answers.some((text) => text.trim() === "");
@@ -90,7 +93,7 @@ export function ApprovalQuestions({ waiting, questions }: ApprovalQuestionsProps
           />
         ))}
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button type="submit" kind="main" icon={Send} pointing disabled={off || missing}>
+          <Button type="submit" kind="main" icon={Send} pointing disabled={noYes || missing}>
             {t("question.send")}
           </Button>
           <Button disabled={off} onClick={() => answer({ allowed: false })}>

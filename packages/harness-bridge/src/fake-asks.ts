@@ -10,13 +10,18 @@ export const FakeAskSchema = Schema.Struct({
   method: Schema.String,
   params: Schema.Unknown,
   starts: Schema.optionalKey(Schema.Unknown),
+  /** Made while the one before still waits, as Codex can ask for two things at once. */
+  atOnce: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FakeAsk = typeof FakeAskSchema.Type;
 
 /** What was answered, under the request's method. */
 type Hears = (reply: { readonly tool: string; readonly reply: McpReply }) => Promise<void>;
 
-/** Makes `asks` in order, each once the one before is answered, until `signal` aborts. */
+/**
+ * Makes `asks` in order until `signal` aborts, each once those before are answered, or `atOnce`
+ * with the one before.
+ */
 export async function makeAsks(
   asks: readonly FakeAsk[],
   person: AskPerson | undefined,
@@ -24,9 +29,7 @@ export async function makeAsks(
   heard: Hears | undefined,
 ): Promise<void> {
   const codex = ownSetupAnswers(person);
-  for (const [id, { method, params, starts }] of asks.entries()) {
-    if (starts !== undefined)
-      await Effect.runPromise(codex.heard({ method: "item/started", params: { item: starts } }));
+  const make = async (id: number, { method, params }: FakeAsk) => {
     const reply = await Effect.runPromise(
       Effect.match(codex.answer(method, params, id), {
         onSuccess: (result) => ({ result }),
@@ -36,5 +39,16 @@ export async function makeAsks(
       { signal },
     );
     await heard?.({ tool: method, reply });
+  };
+  let waiting: Promise<void>[] = [];
+  for (const [id, ask] of asks.entries()) {
+    if (ask.atOnce === undefined) {
+      await Promise.all(waiting);
+      waiting = [];
+    }
+    if (ask.starts !== undefined)
+      Effect.runSync(codex.heard({ method: "item/started", params: { item: ask.starts } }));
+    waiting.push(make(id, ask));
   }
+  await Promise.all(waiting);
 }
