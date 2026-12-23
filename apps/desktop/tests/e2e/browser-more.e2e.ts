@@ -30,6 +30,7 @@ import {
   told,
   watchMenu,
 } from "./more-steps.ts";
+import { awayAfter, STILL_GONE } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -128,28 +129,6 @@ void test(
   },
 );
 
-/**
- * How long the picture stayed on the app's page after the next press of the pointer, in
- * milliseconds, read by the page itself once the picture has left.
- */
-const stayed = (app: RunningApp): Promise<number> =>
-  app.page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let pressed = 0;
-        const note = (event: PointerEvent): void => {
-          pressed = event.timeStamp;
-        };
-        addEventListener("pointerdown", note, { capture: true, once: true });
-        const watch = new MutationObserver(() => {
-          if (pressed === 0 || document.querySelector("[data-part=still]") !== null) return;
-          watch.disconnect();
-          resolve(performance.now() - pressed);
-        });
-        watch.observe(document.body, { childList: true, subtree: true });
-      }),
-  );
-
 // The second press of a double click would land on the live page, and a press on the page lets a
 // form leave (ARCHITECTURE §4.4).
 void test(
@@ -160,33 +139,46 @@ void test(
     try {
       await openTold(app, EN, TOLD);
       const looks = await openLooks(app, EN);
-      const choose = async (): Promise<void> => {
-        await looks.filter({ hasText: EN.dark }).click();
-        await shown(still(app), { state: "detached" });
-      };
-      const [byLook] = await Promise.all([stayed(app), choose()]);
+      const choose = () => looks.filter({ hasText: EN.dark }).click();
+      const byLook = await awayAfter(app.page, choose, STILL_GONE);
+      await shown(still(app), { state: "detached" });
       // A timer may run a fraction of a millisecond early by the page's own clock.
       assert.ok(byLook > HOLD_MS - 1, `the picture left ${byLook} ms after the press on a look`);
       // A press on the look already marked changes nothing, and still closes the menu by a press.
       const marking = await openLooks(app, EN);
       assert.deepEqual(await marked(marking), [EN.dark]);
-      const again = async (): Promise<void> => {
-        await marking.filter({ hasText: EN.dark }).click();
-        await shown(still(app), { state: "detached" });
-      };
-      const [byMarked] = await Promise.all([stayed(app), again()]);
+      const again = () => marking.filter({ hasText: EN.dark }).click();
+      const byMarked = await awayAfter(app.page, again, STILL_GONE);
+      await shown(still(app), { state: "detached" });
       assert.ok(byMarked > HOLD_MS - 1, `the picture left ${byMarked} ms after the marked look`);
       // A press on the picture closes the menu too, as a press on the page would.
       await openLooks(app, EN);
       const box = await still(app).boundingBox();
       if (box === null) throw new Error("No picture lies under the menu");
-      const onPicture = async (): Promise<void> => {
-        await app.page.mouse.click(box.x + box.width / 2, box.y + (box.height * 3) / 4);
-        await shown(still(app), { state: "detached" });
-      };
-      const [byPicture] = await Promise.all([stayed(app), onPicture()]);
+      const onPicture = () =>
+        app.page.mouse.click(box.x + box.width / 2, box.y + (box.height * 3) / 4);
+      const byPicture = await awayAfter(app.page, onPicture, STILL_GONE);
+      await shown(still(app), { state: "detached" });
       assert.ok(byPicture > HOLD_MS - 1, `the picture left ${byPicture} ms after the press on it`);
       assert.equal(await menuOf(app).count(), 0);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a wait for the live page ends, and says what the page saw, when no press comes",
+  LIMIT,
+  async () => {
+    const app = await startApp(freshFolder("more-late"), { language: "en", appearance: "light" });
+    try {
+      await openTold(app, EN, TOLD);
+      await openLooks(app, EN);
+      await assert.rejects(
+        awayAfter(app.page, () => Promise.resolve(), STILL_GONE, 200),
+        /not back within 200 ms\. .* heard no press, .*still\] was on it, and it had 1 open windows/,
+      );
     } finally {
       await app.close();
     }

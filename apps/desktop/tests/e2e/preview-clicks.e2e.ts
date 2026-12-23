@@ -10,6 +10,7 @@ import { dropFolder, finishFolderChoice, samples } from "./folder-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { drawnPng, held, holds, pick, png } from "./picture-steps.ts";
+import { awayAfter, PAGE_THERE, within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -35,26 +36,6 @@ async function draft(page: Page, count: number) {
   await holds(page, say, count);
 }
 
-// Measure in the page so a slow test driver cannot count toward the double-click interval. The time
-// comes in an object, which the page answers with as soon as it listens for the click.
-function timeUntilPageReturns(): { readonly away: Promise<number> } {
-  const away = new Promise<number>((resolve) => {
-    addEventListener(
-      "pointerdown",
-      (press) => {
-        const observer = new MutationObserver(() => {
-          if (!document.querySelector("[data-part=browser] [data-part=page]")) return;
-          observer.disconnect();
-          resolve(performance.now() - press.timeStamp);
-        });
-        observer.observe(document.body, { attributes: true, subtree: true, childList: true });
-      },
-      { capture: true, once: true },
-    );
-  });
-  return { away };
-}
-
 for (const how of ["close", "backdrop"] as const) {
   void test(
     `the browser stays away through a double click on the picture preview's ${how}`,
@@ -70,12 +51,11 @@ for (const how of ["close", "backdrop"] as const) {
         const dialog = page.getByRole("dialog");
         await shown(dialog);
         assert.equal(await area.count(), 0);
-        const timed = await page.evaluateHandle(timeUntilPageReturns);
-        if (how === "close")
-          await dialog.getByRole("button", { name: say("composer.closePreview") }).click();
-        else await page.mouse.click(12, 12);
-        const away = await timed.evaluate((time) => time.away);
-        await timed.dispose();
+        const press = () =>
+          how === "close"
+            ? dialog.getByRole("button", { name: say("composer.closePreview") }).click()
+            : page.mouse.click(12, 12);
+        const away = await awayAfter(page, press, PAGE_THERE);
         await shown(area);
         assert.ok(away >= HOLD_MS - 1, `The page returned after ${away} ms`);
       } finally {
@@ -232,7 +212,8 @@ void test("a late folder choice leaves the open picture preview alone", LIMIT, a
       }),
     }));
     await finishFolderChoice(page, folder);
-    await result.evaluate(({ changed }) => changed);
+    const changed = result.evaluate((heard) => heard.changed);
+    await within(changed, "The folder's input heard no change");
     await result.dispose();
     assert.equal(await page.getByRole("dialog", { includeHidden: true }).count(), 1);
     await close.click();

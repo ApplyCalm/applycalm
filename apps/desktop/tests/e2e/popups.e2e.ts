@@ -20,6 +20,7 @@ import {
 } from "./app.ts";
 import { endings, send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -135,7 +136,8 @@ void test(
       await app.page.getByRole("button", { name: "Orchard Lane links" }).click();
       await untilStrip(app, both, "Orchard Lane links");
       await popup.evaluate(() => window.opener?.postMessage("Signed in", "*"));
-      assert.equal(await answered, "Signed in");
+      const heard = await within(answered, "The page heard nothing from its popup");
+      assert.equal(heard, "Signed in");
       const closed = popup.waitForEvent("close", { timeout: STEP_MS });
       await popup.evaluate(() => window.close());
       await closed;

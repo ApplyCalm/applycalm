@@ -6,6 +6,7 @@ import type { Page } from "playwright-core";
 import { shown, shownWhen, STEP_MS } from "./app.ts";
 import { axeFindings } from "./measure.ts";
 import type { Say } from "./messages.ts";
+import { within } from "./waits.ts";
 
 export interface Sent {
   readonly name: string;
@@ -85,27 +86,30 @@ export async function hover(page: Page, file: Sent): Promise<void> {
 
 /** Drags `file` over the box, waits for the box to show the mark, drops it, and waits for the mark to go. */
 export const drop = (page: Page, file: Sent): Promise<void> =>
-  box(page).evaluate(async (form, sent) => {
-    const data = new DataTransfer();
-    data.items.add(new File([new Uint8Array(sent.bytes)], sent.name, { type: sent.type }));
-    const dragged = (type: string) =>
-      new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
-    const marked = (on: boolean) =>
-      new Promise<void>((resolve) => {
-        const watch = new MutationObserver(() => {
-          if (form.hasAttribute("data-over") !== on) return;
-          watch.disconnect();
-          resolve();
+  within(
+    box(page).evaluate(async (form, sent) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(sent.bytes)], sent.name, { type: sent.type }));
+      const dragged = (type: string) =>
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data });
+      const marked = (on: boolean) =>
+        new Promise<void>((resolve) => {
+          const watch = new MutationObserver(() => {
+            if (form.hasAttribute("data-over") !== on) return;
+            watch.disconnect();
+            resolve();
+          });
+          watch.observe(form, { attributes: true, attributeFilter: ["data-over"] });
         });
-        watch.observe(form, { attributes: true, attributeFilter: ["data-over"] });
-      });
-    const shows = marked(true);
-    form.dispatchEvent(dragged("dragover"));
-    await shows;
-    const gone = marked(false);
-    form.dispatchEvent(dragged("drop"));
-    await gone;
-  }, file);
+      const shows = marked(true);
+      form.dispatchEvent(dragged("dragover"));
+      await shows;
+      const gone = marked(false);
+      form.dispatchEvent(dragged("drop"));
+      await gone;
+    }, file),
+    "The box did not show and then drop the mark of a drag",
+  );
 
 /** What the person does to the box in one task, in this order, before the page draws again. */
 interface AtOnce {

@@ -17,6 +17,7 @@ import {
 } from "./app.ts";
 import { boxOf, fieldOf } from "./find-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { awayAfter, PAGE_THERE } from "./waits.ts";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 
 const neverInFront = watchFront();
@@ -218,28 +219,6 @@ async function sidebarIcon(page: Page, say: Say, language: string) {
   assert.equal(scale.startsWith("-1"), language === "ar");
 }
 
-// Measure from the press to the first render that lets the native view be placed again.
-const hiddenFor = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let start = 0;
-        addEventListener(
-          "pointerdown",
-          (e) => {
-            start = e.timeStamp;
-          },
-          { once: true, capture: true },
-        );
-        const watch = new MutationObserver(() => {
-          if (!start || !document.querySelector("[data-part=page]")) return;
-          watch.disconnect();
-          resolve(performance.now() - start);
-        });
-        watch.observe(document.body, { attributes: true, childList: true, subtree: true });
-      }),
-  );
-
 void test(
   "a press outside the palette or on Find keeps the native page away for the second press",
   LIMIT,
@@ -258,12 +237,11 @@ void test(
         await toggle(page);
         await shown(palette(page));
         await shown(browser, { state: "hidden" });
-        const [duration]: [number, void] = await Promise.all([
-          hiddenFor(page),
+        const press = () =>
           outside
             ? page.mouse.click(box.x + box.width - 20, box.y + 30)
-            : page.getByRole("option", { name: say("find.label") }).click(),
-        ]);
+            : page.getByRole("option", { name: say("find.label") }).click();
+        const duration = await awayAfter(page, press, PAGE_THERE);
         await shown(browser);
         assert.ok(duration >= HOLD_MS - 1, `Native view could return after ${duration} ms`);
       }
@@ -321,10 +299,8 @@ for (const language of ["en", "ar"] as const) {
         await shown(row);
         await row.click({ button: "right" });
         await shown(palette(page));
-        const [duration]: [number, void] = await Promise.all([
-          hiddenFor(page),
-          page.getByRole("option", { name: say("find.label") }).click(),
-        ]);
+        const find = () => page.getByRole("option", { name: say("find.label") }).click();
+        const duration = await awayAfter(page, find, PAGE_THERE);
         assert.ok(
           duration >= HOLD_MS - 1,
           `The application opened its browser after ${duration} ms`,

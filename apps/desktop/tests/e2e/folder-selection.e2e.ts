@@ -17,6 +17,7 @@ import { chooseOnDisk, pdf } from "./interrupted-steps.ts";
 import { HOLD_MS } from "../../src/renderer/workspace/more-menu.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { awayAfter, PAGE_THERE, within } from "./waits.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -81,7 +82,8 @@ void test("a late folder choice leaves the open selection intact", LIMIT, async 
       }),
     }));
     await finishFolderChoice(page, sample(userData, "Picked"));
-    await result.evaluate(({ changed }) => changed);
+    const changed = result.evaluate((heard) => heard.changed);
+    await within(changed, "The folder's input heard no change");
     await result.dispose();
     await shown(dialog.getByRole("checkbox", { checked: true }));
     assert.deepEqual(await dialog.locator("label").allTextContents(), ["Dropped/Dropped.pdf"]);
@@ -121,27 +123,10 @@ void test(
       await toFitCard(page, say, { link, form });
       await dropFolder(page, page.locator("#composer"), sample(userData, "Sample"));
       await shown(page.getByRole("checkbox", { name: "Sample/Sample.pdf" }));
-      const held = await page.evaluateHandle(() => ({
-        elapsed: new Promise<number>((resolve) => {
-          addEventListener(
-            "pointerdown",
-            (event) => {
-              const watch = new MutationObserver(() => {
-                if (!document.querySelector("[data-part=page]")) return;
-                watch.disconnect();
-                resolve(performance.now() - event.timeStamp);
-              });
-              watch.observe(document.body, { childList: true, attributes: true, subtree: true });
-            },
-            { capture: true, once: true },
-          );
-        }),
-      }));
-      await page.mouse.click(20, 30);
+      const press = () => page.mouse.click(20, 30);
+      const elapsed = await awayAfter(page, press, PAGE_THERE);
       await shown(page.getByRole("dialog"), { state: "detached" });
       await shown(page.locator("[data-part=page]"));
-      const elapsed = await held.evaluate((value) => value.elapsed);
-      await held.dispose();
       assert.ok(elapsed >= HOLD_MS - 1, `Employer page returned after ${elapsed} ms`);
     } finally {
       await app.close();

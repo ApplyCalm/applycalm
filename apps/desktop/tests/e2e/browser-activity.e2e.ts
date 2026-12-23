@@ -11,6 +11,7 @@ import { appWith, attachmentShot, importCvs, toFitCard } from "./fit-steps.ts";
 import { shownId, untilKind } from "./job-steps.ts";
 import { ANSWER, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { within } from "./waits.ts";
 
 const background = watchFront();
 const forms = await startFormServer();
@@ -203,7 +204,8 @@ for (const language of ["en", "ar"] as const) {
         await pinDuringOutage(page, shownId(page));
         assert.match((await failed).message, /Browser activity unavailable/);
         await shown(bar.getByRole("status"), { state: "detached" });
-        assert.equal(await first.evaluate((render) => render.alert), false);
+        const alert = first.evaluate((render) => render.alert);
+        assert.equal(await within(alert, "The bar never drew without the driving mark"), false);
         await first.dispose();
         assert.equal(await take.count(), 1);
         await checkOutage(page, say);
