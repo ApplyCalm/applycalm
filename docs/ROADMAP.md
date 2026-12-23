@@ -54,7 +54,7 @@ Built in three steps, each usable on its own.
 - [x] Action guard, layers 1, 2 and 4, with the first recorded-form tests. Layer 5, the restricted-site list, was removed on 2026-12-08.
 - [x] The Codex client and the Codex profile, locked down as in [ARCHITECTURE §3.3](./ARCHITECTURE.md), with the lockdown probe as a test.
 - [x] ApplyCalm's MCP tool server with the profile, question, playbook, browser and handoff tools.
-- [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several. Still missing: uploading the person's own file. ApplyCalm keeps a CV's text and uploads a PDF it prints itself.
+- [ ] Profile entered by hand in a simple form. The existing CV files are uploaded as they are, one or several. Both are built and tested on local forms. Still missing: a try on a live form, which waits for the owner's own application.
 - [ ] Greenhouse playbook checked against live forms. Checked so far on local copies of ten public forms. A live form waits for the owner's own application.
 
 ### Step 2: Tailoring

@@ -110,15 +110,22 @@ export const originalBytes = (workspace: string, original: Kept) =>
     return bytes !== null && digestOf(bytes) === original.digest ? bytes : null;
   });
 
+const standing = ({ sentFor, ...original }: typeof Row.Type) =>
+  Effect.map(cvMark(original.cv), (mark): CvOriginal => ({ ...original, goes: sentFor === mark }));
+
+/** The file kept for CV `cv`, by its record alone, so it takes no time in a transaction. */
+export const originalOf = (cv: number) =>
+  Effect.gen(function* () {
+    const row = (yield* readRows).find((one) => one.cv === cv);
+    return row === undefined ? undefined : yield* standing(row);
+  });
+
 /** The file kept for each CV, by the CV's id, without those whose file is gone. */
 export const listOriginals = (workspace: string) =>
   Effect.gen(function* () {
     const kept = new Map<number, CvOriginal>();
-    for (const { sentFor, ...original } of yield* readRows) {
-      if ((yield* originalBytes(workspace, original)) === null) continue;
-      const goes = sentFor !== null && sentFor === (yield* cvMark(original.cv));
-      kept.set(original.cv, { ...original, goes });
-    }
+    for (const row of yield* readRows)
+      if ((yield* originalBytes(workspace, row)) !== null) kept.set(row.cv, yield* standing(row));
     return kept;
   });
 

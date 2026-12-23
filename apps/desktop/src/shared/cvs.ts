@@ -3,6 +3,16 @@ import { CV_TEMPLATES } from "@applycalm/resume-engine/templates";
 import { Schema } from "effect";
 import { PrintableCvSchema } from "./cv-sheet.ts";
 
+/**
+ * The person's own file of a CV, by the name they gave it. `goes` says that employers get it as the
+ * CV stands now, and not ApplyCalm's own PDF.
+ */
+export const OwnFileSchema = Schema.Struct({
+  name: Schema.String,
+  hasText: Schema.Boolean,
+  goes: Schema.Boolean,
+});
+
 const CvRowSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -16,13 +26,8 @@ const CvRowSchema = Schema.Struct({
   ),
   /** What it prints, from the profile it is built on, in its own language. */
   printable: PrintableCvSchema,
-  /**
-   * The file the person added it from, by the name they gave it, or null when ApplyCalm has none.
-   * `goes` says that employers get it as the CV stands now, and not ApplyCalm's own PDF.
-   */
-  original: Schema.NullOr(
-    Schema.Struct({ name: Schema.String, hasText: Schema.Boolean, goes: Schema.Boolean }),
-  ),
+  /** The file the person added it from, or null when ApplyCalm has none. */
+  original: Schema.NullOr(OwnFileSchema),
 });
 export type CvRow = typeof CvRowSchema.Type;
 

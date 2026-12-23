@@ -3,6 +3,7 @@ import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
+import type { CardFile } from "../../shared/job.ts";
 import type { ShownFields, ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
@@ -195,6 +196,8 @@ export type FeedItem =
       readonly name: string;
       readonly headline: string;
       readonly sections: readonly CvSection[];
+      /** The person's own file of the CV, which may go in place of the PDF of what is shown. */
+      readonly original?: CardFile;
       readonly approvedAt?: Date;
       /** Approve CV was pressed, and the PDF was not saved. */
       readonly saveFailed?: true;

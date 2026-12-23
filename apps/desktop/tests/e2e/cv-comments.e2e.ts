@@ -134,7 +134,12 @@ const approvedLate = (page: Page) =>
     const { tailored } = await window.applycalm.getJob(application.id);
     if (tailored?.revision === undefined) throw new Error("No CV waits.");
     const { revision } = tailored;
-    return window.applycalm.approveCv({ application: application.id, kept: [0], revision });
+    return window.applycalm.approveCv({
+      application: application.id,
+      kept: [0],
+      revision,
+      own: false,
+    });
   });
 
 /** Sends the comment, and waits until the card says that the agent works on it. */

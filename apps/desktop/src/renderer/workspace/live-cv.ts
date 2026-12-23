@@ -3,7 +3,6 @@
 import { isLanguageCode } from "@applycalm/core/languages";
 import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
-import type { TailoredCv } from "../../shared/tailored-cv.ts";
 import { listed } from "../format.ts";
 import type { CvSection, FeedItem, RunEnd } from "../preview/model.ts";
 import { CONTINUES } from "./live-end.ts";
@@ -30,8 +29,10 @@ export function turnedOff(view: JobView | undefined): readonly number[] | undefi
   return last?.kind === "tailorAsked" ? (last.offNow ?? last.dropped) : undefined;
 }
 
+type Card = NonNullable<JobView["tailored"]>;
+
 /** The tailored CV's card, each change kept until the person drops it on the card. */
-function cvCard(at: Date, card: TailoredCv, language: Language): CvItem {
+function cvCard(at: Date, card: Card, language: Language): CvItem {
   const sections: CvSection[] = card.sections.map(({ heading, lines }) => ({
     heading,
     lines: lines.map(({ text, was, change }) => ({
@@ -49,7 +50,7 @@ function cvCard(at: Date, card: TailoredCv, language: Language): CvItem {
           }),
     })),
   }));
-  const { name, headline } = card;
+  const { name, headline, original } = card;
   return {
     kind: "cv",
     at,
@@ -57,6 +58,7 @@ function cvCard(at: Date, card: TailoredCv, language: Language): CvItem {
     name,
     headline,
     sections,
+    ...(original === undefined ? {} : { original }),
   };
 }
 

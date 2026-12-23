@@ -1184,7 +1184,7 @@
     "changed": "This CV changed. Review it here and check your contact details in My profile before approving.",
     "reloadFailed": "This CV changed, but the updated version couldn’t load. Reload it to review the changes.",
     "reload": "Reload CV",
-    "saveFailed": "The PDF was not saved. Press Approve CV to try again.",
+    "saveFailed": "The CV was not saved. Press Approve CV to try again.",
     "comment": "Comment on this change",
     "commentLabel": "Comment for the agent",
     "commentHint": "For example: shorter, or name the city.",
@@ -1197,7 +1197,11 @@
     "unansweredTryAgain": "The agent has not answered your comments. Press Try again to send them again.",
     "unansweredGoOn": "The agent has not answered your comments. Press Continue to send them again.",
     "unansweredYet": "The agent has not answered your comments yet.",
-    "revising": "The agent is working on your comments. Its new changes will replace these."
+    "revising": "The agent is working on your comments. Its new changes will replace these.",
+    "file": "File this employer gets",
+    "fileMade": "The CV as shown above",
+    "fileHint": "Your file has none of the changes above, so choosing it turns them off. If the form doesn’t take its type, the agent attaches ApplyCalm’s PDF or Word file.",
+    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file."
   },
   "question": {
     "title": "A question for you",

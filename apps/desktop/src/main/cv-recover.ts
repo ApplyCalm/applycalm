@@ -2,15 +2,18 @@
 // computer loses power between the two, the start puts back the files the person had.
 import { lstatSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
+import { OWN_CV_FOLDER } from "@applycalm/core/approved-files";
 import { removeFilesSync } from "@applycalm/core/private-file";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationPaths } from "./cv-approval.ts";
 
-// The names `approvalFiles` gives a file it is still writing, and the one it sets aside.
-const LEFT =
-  /^(resume\.(?:pdf|docx|json))\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?$/;
+// The names `approvalFiles` gives a file it is still writing, and the one it sets aside. The person's
+// own file has a folder of its own, where it may have any name.
+const ID = String.raw`\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp(\.previous)?$`;
+const LEFT = new RegExp(String.raw`^(resume\.(?:pdf|docx|json))${ID}`, "u");
+const LEFT_OWN = new RegExp(String.raw`^(.+\.(?:pdf|docx))${ID}`, "u");
 
 interface Left {
   /** The file's path as the cut-off approval left it. */
@@ -19,10 +22,10 @@ interface Left {
   readonly from: string | undefined;
 }
 
-function leftIn(at: string, inside: (file: string) => boolean): Left[] {
+function leftIn(at: string, inside: (file: string) => boolean, named: RegExp): Left[] {
   if (!inside(join(at, "resume.pdf"))) return [];
   return readdirSync(at).flatMap((name) => {
-    const [, file, previous] = LEFT.exec(name) ?? [];
+    const [, file, previous] = named.exec(name) ?? [];
     const path = join(at, name);
     if (file === undefined || !lstatSync(path).isFile()) return [];
     return [{ path, from: previous === undefined ? undefined : join(at, file) }];
@@ -64,7 +67,10 @@ export const recoverApprovals = (folder: string) =>
     for (const { id, dir } of rows) {
       const at = join(folder, dir);
       const left = yield* Effect.try({
-        try: () => leftIn(at, inside),
+        try: () => [
+          ...leftIn(at, inside, LEFT),
+          ...leftIn(join(at, OWN_CV_FOLDER), inside, LEFT_OWN),
+        ],
         catch: (error) => error,
       }).pipe(Effect.catch((error) => Effect.sync(() => void failed.push(error))));
       if (left) failed.push(...settle(left, left.length > 0 && (yield* approved(id))));
