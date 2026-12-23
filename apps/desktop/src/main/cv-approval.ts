@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   realpathSync,
   renameSync,
   writeFileSync,
@@ -173,11 +174,20 @@ interface Previous {
   readonly original: BigIntStats;
 }
 
+type Ours = (file: string, opened: BigIntStats) => boolean | undefined;
+
+function bringBack(previous: ReadonlyMap<string, Previous>, ours: Ours) {
+  for (const [file, { backup, original }] of previous) {
+    if (ours(backup, original) && !lstatSync(file, { throwIfNoEntry: false }))
+      renameSync(backup, file);
+  }
+}
+
 export function approvalFiles(folder: string) {
   const inside = applicationPaths(folder);
   const written = new Map<string, BigIntStats>();
   const previous = new Map<string, Previous>();
-  const ours = (file: string, opened: BigIntStats) => inside(file) && sameFile(file, opened);
+  const ours: Ours = (file, opened) => inside(file) && sameFile(file, opened);
   const prepare = (file: string) => {
     if (!inside(file))
       throw new Error("The application folder is missing, linked or outside the workspace.");
@@ -211,15 +221,20 @@ export function approvalFiles(folder: string) {
       closeSync(fd);
     }
   };
+  /** Sets `file` aside with nothing in its place, once it is there. */
+  const clear = (file: string) => {
+    const old = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+    if (!old?.isFile() || !ours(file, old)) return;
+    const backup = `${file}.${randomUUID()}.tmp.previous`;
+    renameSync(file, backup);
+    previous.set(file, { backup, original: old });
+  };
   const undo = () => {
     removeFilesSync(
       [...written].filter(([file, opened]) => ours(file, opened)).map(([file]) => file),
     );
     written.clear();
-    for (const [file, { backup, original }] of previous) {
-      if (ours(backup, original) && !lstatSync(file, { throwIfNoEntry: false }))
-        renameSync(backup, file);
-    }
+    bringBack(previous, ours);
     previous.clear();
   };
   const finish = () =>
@@ -228,11 +243,28 @@ export function approvalFiles(folder: string) {
         .filter(({ backup, original }) => ours(backup, original))
         .map(({ backup }) => backup),
     );
-  return { prepare, undo, finish };
+  return { prepare, clear, undo, finish };
+}
+
+type ApprovalFiles = ReturnType<typeof approvalFiles>;
+
+/** The names in `dir`, or none when there is no such folder. */
+export const namesIn = (dir: string): string[] =>
+  lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(dir) : [];
+
+/**
+ * Sets aside each CV file in the folder `at` that this approval does not send or make, as one an
+ * approval cut off before left. The agent may attach any file it finds there.
+ */
+function clearOthers(files: ApprovalFiles, at: string, own: string | undefined, word: boolean) {
+  const dir = join(at, OWN_CV_FOLDER);
+  const others = namesIn(dir).filter((name) => /\.(?:pdf|docx)$/u.test(name) && name !== own);
+  for (const name of others) files.clear(join(dir, name));
+  if (!word) files.clear(join(at, MADE_DOCX));
 }
 
 /** The person's own file as the approval of the application whose folder is `at` writes it. */
-function ownFile(files: ReturnType<typeof approvalFiles>, at: string, { own }: Approval) {
+function ownFile(files: ApprovalFiles, at: string, { own }: Approval) {
   if (own === undefined) return undefined;
   const dir = join(at, OWN_CV_FOLDER);
   if (!lstatSync(dir, { throwIfNoEntry: false })) mkdirSync(dir, { mode: 0o700 });
@@ -260,10 +292,12 @@ export const saveApproval = (folder: string, messages: i18n, approval: Approval,
       const current = yield* toApprove(application, kept, messages, approval.revision);
       if (!isDeepStrictEqual(current, reviewed)) yield* Effect.fail(new CvChanged());
       const at = yield* folderOf(folder, application);
-      const saveOwn = ownFile(files, at, approval);
+      // First, since it refuses a folder that is a link before anything is made or moved there.
       const savePdf = files.prepare(join(at, SAVED_PDF));
       const saveDocx = docx && files.prepare(join(at, MADE_DOCX));
       const saveRecord = files.prepare(join(at, SAVED));
+      clearOthers(files, at, own?.name, word);
+      const saveOwn = ownFile(files, at, approval);
       yield* approveTailoring(application, kept, own ? ownCvPath(own.name) : SAVED_PDF);
       saveOwn?.();
       savePdf(pdf);

@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Tell the agent which file types a form's file field takes.
+- 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Tell the agent which file types a form's file field takes.
 - 2026-12-24 Install the fixed `css-what` and `domutils` with `css-select` 7.0.0.
 - 2026-12-24 Move `css-select` to 7.0.0, out of reach of the advisories on two packages it brings to the phone app's icons.
 - 2026-12-24 Show a computer the phone could not forget after Cancel, so the person can forget it there.

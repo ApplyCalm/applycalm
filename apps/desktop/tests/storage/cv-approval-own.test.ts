@@ -1,7 +1,16 @@
 // Approve CV with the person's own file (ARCHITECTURE §7, step 4): the form gets the bytes they
 // gave, ApplyCalm's PDF and Word file stand beside them, and nothing goes when either changed.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,6 +21,7 @@ import { CvChanged, saveApproval, toApprove, withOwnFile } from "../../src/main/
 import { recoverApprovals } from "../../src/main/cv-recover.ts";
 import { folderOf, showCvFile } from "../../src/main/cv-saved.ts";
 import { waiting } from "./approval-setup.ts";
+import { testFolder } from "./folder.ts";
 
 // Made-up CVs only (AGENTS.md, rule 8), the CV engine's own test files.
 const fixtures = new URL("../../../../packages/resume-engine/tests/fixtures/", import.meta.url);
@@ -126,14 +136,78 @@ void test("an approval that fails takes the person's own file back out of the ap
   assert.ok(await made.workspace(waitingTailoring(made.application)));
 });
 
-void test("power lost during a second approval brings back the person's file it set aside", async () => {
+/** Leaves `names` in the folder of the person's own file, as approvals cut off or replaced do. */
+function leave(at: string, ...names: string[]) {
+  const dir = join(at, "original");
+  mkdirSync(dir, { recursive: true });
+  for (const name of names) writeFileSync(join(dir, name), "the file of before");
+  return dir;
+}
+
+void test("an approval of ApplyCalm's PDF leaves no file of the person's for the agent to attach", async () => {
   const made = await withFile();
-  const dir = join(made.at, "original");
-  mkdirSync(dir);
-  const temp = "Rana CV.docx.0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp";
-  writeFileSync(join(dir, `${temp}.previous`), "the file of before");
-  writeFileSync(join(dir, temp), "half a fi");
-  assert.deepEqual(await made.workspace(recoverApprovals(made.folder)), []);
-  assert.deepEqual(readdirSync(dir), ["Rana CV.docx"]);
-  assert.equal(readFileSync(join(dir, "Rana CV.docx"), "utf8"), "the file of before");
+  const dir = leave(made.at, "Rana CV.docx");
+  writeFileSync(join(made.at, "resume.docx"), "beside a file that was never approved");
+  await made.workspace(saveApproval(made.folder, made.messages, await made.review(), PRINT));
+  assert.deepEqual(readdirSync(dir), []);
+  assert.deepEqual(readdirSync(made.at).toSorted(), [
+    "job.md",
+    "original",
+    "resume.json",
+    "resume.pdf",
+  ]);
+});
+
+void test("an approval of the person's file leaves that one alone in its folder", async () => {
+  const made = await withFile();
+  const dir = leave(made.at, "Rana CV.docx", "resume.pdf");
+  await made.approve();
+  assert.deepEqual(readdirSync(dir), ["resume.pdf"]);
+  assert.deepEqual(readFileSync(join(dir, "resume.pdf")), BYTES);
+});
+
+void test("an approval that fails brings back every file it set aside", async () => {
+  const made = await withFile();
+  const dir = leave(made.at, "Rana CV.docx", "resume.pdf");
+  mkdirSync(join(made.at, "resume.json"));
+  await assert.rejects(made.approve(), /link or special file/);
+  assert.deepEqual(readdirSync(dir).toSorted(), ["Rana CV.docx", "resume.pdf"]);
+});
+
+void test("the start removes each file of the person's that the approval does not name", async () => {
+  const cut = "Rana CV.docx.0b4c9a52-5d0f-4a51-9d9e-0f5b7f0a7a11.tmp";
+  const composed = "René.pdf".normalize("NFC");
+  const cases = [
+    // The app stopped before the database kept the approval, so no file was approved.
+    { left: ["Rana CV.docx", cut, `${cut}.previous`], file: undefined, stays: [] },
+    { left: ["Rana CV.docx"], file: "resume.pdf", stays: [] },
+    { left: ["Rana CV.docx", "resume.pdf"], file: "original/resume.pdf", stays: ["resume.pdf"] },
+    // A copy from another disk may write é as two characters.
+    { left: [composed.normalize("NFD")], file: `original/${composed}`, stays: [composed] },
+  ];
+  for (const { left, file, stays } of cases) {
+    const made = await withFile();
+    const dir = leave(made.at, ...left);
+    if (file !== undefined) {
+      const run = await made.workspace(startRun(made.application, "codex"));
+      await made.workspace(append(run, [{ kind: "tailorApproved", kept: [], file, at: AT }]));
+    }
+    assert.deepEqual(await made.workspace(recoverApprovals(made.folder)), []);
+    assert.deepEqual(
+      readdirSync(dir).map((name) => name.normalize("NFC")),
+      stays,
+      file,
+    );
+  }
+});
+
+void test("an application folder that is a link gets nothing, not even a folder", async () => {
+  const made = await withFile();
+  const approval = await withOwnFile(made, await made.review());
+  const elsewhere = testFolder("linked");
+  renameSync(made.at, join(made.folder, "moved"));
+  symlinkSync(elsewhere, made.at, "junction");
+  const saving = made.workspace(saveApproval(made.folder, made.messages, approval, PRINT));
+  await assert.rejects(saving, /missing, linked or outside/);
+  assert.deepEqual(readdirSync(elsewhere), []);
 });
