@@ -20,7 +20,15 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { COMMAND, FILES, LONG_COMMAND, PERMISSIONS, QUESTIONS, SERVER } from "./approval-asks.ts";
+import {
+  COMMAND,
+  FILES,
+  LONG_COMMAND,
+  LONG_WORDS,
+  PERMISSIONS,
+  QUESTIONS,
+  SERVER,
+} from "./approval-asks.ts";
 import { attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import {
   endings,
@@ -156,6 +164,15 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
   // The box is still on its last line after the window went narrow and wide again.
   const below = await end.evaluate((box) => box.scrollHeight - box.scrollTop - box.clientHeight);
   assert.ok(below <= 1, `${below} px of the end are out of sight`);
+  // What is not on the card cannot be allowed, and one press puts the rest of this text there.
+  const allow = long.getByRole("button", { name: say("approval.allow"), exact: true });
+  assert.equal(await allow.isDisabled(), true);
+  await press(long, say("approval.showMore"));
+  await shown(long.getByText(say("approval.allShown"), { exact: true }));
+  const whole = long.getByRole("region", { name: say("approval.commandLabel") });
+  assert.equal((await whole.textContent())?.length, LONG_WORDS.length);
+  assert.equal(await allow.isDisabled(), false);
+  await shot("long-command-shown");
   await press(long, say("approval.refuse"));
 }
 

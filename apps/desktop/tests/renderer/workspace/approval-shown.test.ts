@@ -1,0 +1,52 @@
+// Whether a card shows all that a yes would allow, as Allow once waits for that (ARCHITECTURE §3.3).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { type Judged, leavesOut, roomAt } from "../../../src/renderer/workspace/approval-shown.ts";
+
+const LONG = "a".repeat(10_001);
+const PATH = `/${"p".repeat(800)}`;
+const access = [{ to: "read", path: "/notes" }, { to: "network" }] as const;
+const command = { kind: "command", command: "ls", cwd: "/run", access } as const;
+const server = { kind: "server", server: "notes", message: "May it?" } as const;
+const file = { change: "add", path: "/run/a" } as const;
+
+void test("a request a card shows whole leaves nothing out", () => {
+  const short: readonly Judged[] = [
+    { ...command, site: "https example.com", reason: "a".repeat(10_000) },
+    { kind: "files", changes: Array.from({ length: 200 }, () => file), reason: "To tidy" },
+    { kind: "permissions", cwd: "/run", access },
+    { ...server, sends: "{}", toolGets: "{}" },
+  ];
+  for (const ask of short) assert.equal(leavesOut(ask, roomAt(0)), false, ask.kind);
+});
+
+void test("a cut in any part of a request leaves something out, until there is room for it", () => {
+  const long: readonly Judged[] = [
+    { ...command, command: LONG },
+    { ...command, site: PATH },
+    { ...command, cwd: PATH },
+    { ...command, access: [{ to: "write", path: PATH }] },
+    { ...command, reason: LONG },
+    { kind: "files", changes: Array.from({ length: 201 }, () => file) },
+    { kind: "files", changes: [{ ...file, path: PATH }] },
+    { kind: "files", changes: [{ ...file, movedTo: PATH }] },
+    { kind: "files", changes: [file], reason: LONG },
+    { kind: "permissions", cwd: PATH, access },
+    { kind: "permissions", cwd: "/run", access: Array.from({ length: 201 }, () => access[0]) },
+    { kind: "permissions", cwd: "/run", access, reason: LONG },
+    { ...server, server: PATH },
+    { ...server, message: LONG },
+    { ...server, sends: LONG },
+    { ...server, toolGets: LONG },
+  ];
+  for (const [index, ask] of long.entries()) {
+    assert.equal(leavesOut(ask, roomAt(0)), true, `request ${index}`);
+    assert.equal(leavesOut(ask, roomAt(1)), false, `request ${index} with more room`);
+  }
+});
+
+void test("more named characters than a card draws leave something out, however short the text", () => {
+  const ask = { ...command, command: "a\u200B".repeat(3000) };
+  assert.equal(leavesOut(ask, roomAt(0)), true);
+  assert.equal(leavesOut(ask, roomAt(2)), false);
+});

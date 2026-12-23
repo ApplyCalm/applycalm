@@ -2,11 +2,12 @@
 // characters a screen would not draw show by name, a long text shows its start and its end, and a
 // note says when a box holds more than it shows.
 import { FOCUS } from "@applycalm/ui";
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, use, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { LONG, PATH, shownText, type TextPart } from "./approval-text.ts";
+import { ShownRoom } from "./approval-shown.ts";
+import { shownText, type TextPart } from "./approval-text.ts";
 
 function Parts({ parts }: { readonly parts: readonly TextPart[] }) {
   return parts.map((part, index) =>
@@ -83,7 +84,8 @@ interface TextProps {
 export function LongText({ text, label, words = false }: TextProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { parts, tail, hidden } = useMemo(() => shownText(text, LONG), [text]);
+  const { long } = use(ShownRoom);
+  const { parts, tail, hidden } = useMemo(() => shownText(text, long), [text, long]);
   const dir = words ? "auto" : "ltr";
   return (
     <>
@@ -108,7 +110,8 @@ export function LongText({ text, label, words = false }: TextProps) {
 export function LineText({ text }: { readonly text: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { parts, tail, hidden } = useMemo(() => shownText(text, PATH, true), [text]);
+  const { path } = use(ShownRoom);
+  const { parts, tail, hidden } = useMemo(() => shownText(text, path, true), [text, path]);
   return (
     <bdi dir="ltr" className="min-w-0 whitespace-pre-wrap wrap-anywhere">
       <Parts parts={parts} />
