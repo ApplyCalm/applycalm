@@ -660,7 +660,7 @@ When a fill run hands the form over as ready to submit, the app takes a picture 
 - **`followed_employers`**: `id`, `system` (`greenhouse | lever | lever-eu | ashby`), `board` (the employer's name in the address of its job list), `name`, `words` (what limits its jobs, or empty), `due_at` (when its list may be asked for again), `read_at`, `failed` (requests in a row that gave no list) and `problem` (why the last one gave none). One row stands for one list, however its address writes the letters. Migration `0030_followed_employers` added this table and the next (§6.4)
 - **`employer_jobs`**: `id`, `employer_id`, `job` (its id on the system), `title`, `place`, `found_at`, `state` (`known | new | dismissed | started`) and `listed` (whether the list still holds it). It keeps no address. Stopping deletes the employer and its jobs in one transaction
 - **`harnesses`**: `id`, `installed_version`, `sign_in_state`, `terms_checked_at`, `last_detected_at`
-- **`paired_devices`** (phone phase): `id`, `device_name`, `public_key`, `last_seen_at`, `revoked_at`
+- **`paired_devices`**: `id`, `device_name`, `public_key` (32 bytes, one row for each key), `last_seen_at`, `revoked_at` (when the person removed the phone, null for one that may connect). Migration `0031_paired_devices` added it. A removed phone's row stays, so its key is refused for good, and the phone needs a new key to pair again. Restoring a workspace empties the table, because the copy may hold a phone the person removed since.
 
 There is no table or file for AI keys or tokens. ApplyCalm has none.
 

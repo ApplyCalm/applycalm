@@ -47,6 +47,7 @@
     "./threads": "./src/threads.ts",
     "./searches": "./src/searches.ts",
     "./followed-employers": "./src/followed-employers.ts",
+    "./paired-devices": "./src/paired-devices.ts",
     "./settle": "./src/settle.ts",
     "./follow-ups": "./src/follow-ups.ts",
     "./calendar-day": "./src/calendar-day.ts",

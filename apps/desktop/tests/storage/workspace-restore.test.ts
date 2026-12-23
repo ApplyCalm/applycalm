@@ -16,6 +16,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { findPhone, listPhones, pairPhone, removePhone } from "@applycalm/core/paired-devices";
 import { startRun } from "@applycalm/core/runs";
 import { addSearch, listSearches, putInSearch } from "@applycalm/core/searches";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
@@ -96,6 +97,21 @@ void test("a restore brings the searches back, each with its applications", asyn
   const restored = openWorkspace(folder);
   assert.deepEqual(await restored(listSearches), [{ id: search, name: "Support roles, remote" }]);
   assert.equal((await restored(listThreadStates))[0]?.searchId, search);
+});
+
+void test("a restore lets no phone in, as the copy may hold one the person removed since", async () => {
+  const { data, folder, workspace } = await exported();
+  const lost = { name: "Lost phone", publicKey: new Uint8Array(32).fill(7) };
+  const id = await workspace(pairPhone(lost));
+  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
+    backupDb: (target) => workspace(backupDatabase(target)),
+  });
+  await workspace(removePhone(id));
+  await stageBackup(data, copy, TIME);
+  await starts(data);
+  const restored = openWorkspace(folder);
+  assert.deepEqual(await restored(listPhones), []);
+  assert.equal(await restored(findPhone(lost.publicKey)), undefined);
 });
 
 void test("a start cut off after the workspace moved aside ends the restore at the next one", async () => {
