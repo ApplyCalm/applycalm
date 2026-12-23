@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Warehouse Loader - Orchard Lane</title>
+    <style>
+      body {
+        font: 14px/1.5 sans-serif;
+        margin: 24px;
+      }
+      td {
+        padding: 4px 12px;
+        vertical-align: top;
+      }
+      .mark {
+        color: darkred;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The shape of a Taleo form, from the guides docs/research/application-systems.md lists. -->
+    <main></main>
+    <template data-step="login">
+      <h1>Login</h1>
+      <p>Mandatory fields are marked with an asterisk.</p>
+      <table>
+        <tr>
+          <td><label for="user">*User Name</label><br /><input id="user" /></td>
+          <td><label for="word">*Password</label><br /><input id="word" type="password" /></td>
+        </tr>
+      </table>
+      <input type="submit" name="to" value="Login" />
+      <input type="submit" name="to" value="New User" />
+    </template>
+    <template data-step="resume">
+      <h1>Resume Upload</h1>
+      <table>
+        <tr>
+          <td>
+            <input type="radio" name="way" id="file" value="file" checked />
+            <label for="file">I want to upload a resume</label>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <input type="radio" name="way" id="none" value="none" />
+            <label for="none">I do not want to provide a resume</label>
+          </td>
+        </tr>
+      </table>
+      <label for="resume"><span class="mark">*</span>Select the resume file to upload</label>
+      <input type="file" id="resume" />
+    </template>
+    <template data-step="personal">
+      <h1>Personal Information</h1>
+      <p>Mandatory fields are marked with an asterisk.</p>
+      <h2>Source</h2>
+      <table>
+        <tr>
+          <td>
+            <label for="source"><span class="mark">*</span>Source Type</label><br />
+            <select id="source">
+              <option value="">Not Specified</option>
+              <option>Job Board</option>
+              <option>Other</option>
+            </select>
+          </td>
+          <td id="second" hidden>
+            <label for="board"><span class="mark">*</span><span id="kind"></span></label><br />
+            <select id="board">
+              <option value="">Not Specified</option>
+            </select>
+          </td>
+        </tr>
+      </table>
+      <h2>Personal Information</h2>
+      <table>
+        <tr>
+          <td>
+            <label for="first"><span class="mark">*</span>First Name</label><br />
+            <input id="first" />
+          </td>
+          <td>
+            <label for="last"><span class="mark">*</span>Last Name</label><br />
+            <input id="last" />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <label for="street"><span class="mark">*</span>Street Address (line 1)</label><br />
+            <input id="street" />
+          </td>
+          <td>
+            <label for="city"><span class="mark">*</span>City</label><br /><input id="city" />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <label for="zip"><span class="mark">*</span>Zip/Postal Code</label><br />
+            <input id="zip" />
+          </td>
+          <td>
+            <label for="mail"><span class="mark">*</span>Email Address</label><br />
+            <input id="mail" />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <label for="phone"><span class="mark">*</span>Primary Number</label><br />
+            <select id="phone">
+              <option value="">Not Specified</option>
+              <option>Cellular Phone</option>
+              <option>Home Phone</option>
+            </select>
+          </td>
+          <td>
+            <label for="cell"><span class="mark">*</span>Cellular Phone Number</label><br />
+            <input id="cell" />
+          </td>
+        </tr>
+      </table>
+    </template>
+    <template data-step="questions">
+      <h1>Questionnaire</h1>
+      <p>Please answer the following questions as accurately as possible.</p>
+      <div>
+        <p><span class="mark">*</span>1. How many years of warehouse work do you have?</p>
+        <select>
+          <option value="">Not Specified</option>
+          <option>Less than 1 year</option>
+          <option>1 to 5 years</option>
+          <option>More than 5 years</option>
+        </select>
+      </div>
+      <fieldset>
+        <legend><span class="mark">*</span>2. Can you work at night?</legend>
+        <input type="radio" name="night" id="yes" /><label for="yes">Yes</label>
+        <input type="radio" name="night" id="no" /><label for="no">No</label>
+      </fieldset>
+      <div>
+        <p><span class="mark">*</span>3. Describe a time you kept others safe at work.</p>
+        <textarea></textarea>
+      </div>
+    </template>
+    <template data-step="experience">
+      <h1>Work Experience</h1>
+      <h2>Work Experience 1</h2>
+      <table>
+        <tr>
+          <td><input type="checkbox" id="current" /><label for="current">Current Job</label></td>
+        </tr>
+        <tr>
+          <td>
+            <label for="employer"><span class="mark">*</span>Employer</label><br />
+            <input id="employer" />
+          </td>
+          <td>
+            <label for="title"><span class="mark">*</span>Job Title</label><br />
+            <input id="title" />
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <span><span class="mark">*</span>Start Date</span><br />
+            <select title="Month" data-months></select>
+            <select title="Year" data-years></select>
+          </td>
+          <td>
+            <span><span class="mark">*</span>End Date</span><br />
+            <select title="Month" data-months></select>
+            <select title="Year" data-years></select>
+          </td>
+        </tr>
+      </table>
+    </template>
+    <template data-step="signature">
+      <h1>eSignature</h1>
+      <p>By typing your name you say that your answers are true.</p>
+      <label for="signed"><span class="mark">*</span>Please enter your full name</label><br />
+      <input id="signed" />
+    </template>
+    <template data-step="summary">
+      <h1>Summary</h1>
+      <p>Read your answers, then submit your application.</p>
+      <h2>Personal Information</h2>
+      <a href="?step=personal">Edit</a>
+    </template>
+    <script>
+      const STEPS = ["resume", "personal", "questions", "experience", "signature", "summary"];
+      const MONTHS = ["January", "February", "March", "April", "May", "June", "July"];
+      MONTHS.push("August", "September", "October", "November", "December");
+      const asked = new URLSearchParams(location.search);
+      const name = asked.get("step") ?? "login";
+      const at = STEPS.indexOf(name);
+      const main = document.querySelector("main");
+      const form = document.createElement("form");
+      // Each step is a page of its own, and its button asks the site for the next.
+      const step = document.createElement("input");
+      Object.assign(step, { type: "hidden", name: "step", value: STEPS[at + 1] ?? "" });
+      const row = () => {
+        const line = document.createElement("p");
+        const last = at === STEPS.length - 1;
+        for (const words of last ? ["Submit"] : ["Save and Continue", "Save as Draft", "Quit"]) {
+          const button = document.createElement("input");
+          Object.assign(button, { type: "submit", value: words, formNoValidate: true });
+          line.append(button);
+        }
+        return line;
+      };
+      form.append(step, document.querySelector(`[data-step="${name}"]`).content.cloneNode(true));
+      if (at !== -1) {
+        form.prepend(row());
+        form.append(row());
+      }
+      if (at === STEPS.length - 1) form.method = "post";
+      main.append(form);
+      const fill = (list, options) => {
+        list.replaceChildren(new Option("", ""), ...options.map((one) => new Option(one)));
+      };
+      for (const list of form.querySelectorAll("[data-months]")) fill(list, MONTHS);
+      for (const list of form.querySelectorAll("[data-years]"))
+        fill(
+          list,
+          Array.from({ length: 12 }, (_, less) => String(2026 - less)),
+        );
+      // A choice of source asks the page for a second list, as its own script does.
+      document.getElementById("source")?.addEventListener("change", (event) => {
+        const second = document.getElementById("second");
+        second.hidden = event.target.value === "";
+        document.getElementById("kind").textContent = event.target.value;
+        fill(document.getElementById("board"), ["Orchard Jobs", "Loader's Board"]);
+      });
+    </script>
+  </body>
+</html>

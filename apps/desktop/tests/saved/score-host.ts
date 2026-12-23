@@ -7,6 +7,7 @@ import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { app, BrowserWindow, type WebContents } from "electron";
 import type { FieldScore, FillScope } from "./fill.ts";
 import type { AnyFill } from "./fill-any.ts";
+import { parsePerson, personPressIn, type PersonPress } from "./person.ts";
 
 const fail = (cause: unknown): void => {
   console.error(cause);
@@ -42,11 +43,13 @@ app.on("web-contents-created", (_event, page) => {
   });
 });
 
+const person = parsePerson(setting("APPLYCALM_PERSON"));
 const SIZE = { width: 1000, height: 800 };
 
 /** Fills the form `scope` shows. Only Greenhouse gives a form's questions by GET. */
-async function fill(scope: FillScope): Promise<AnyFill> {
-  if (process.env["APPLYCALM_WAY"] === "any") return (await import("./fill-any.ts")).fillAny(scope);
+async function fill(scope: FillScope, press: PersonPress): Promise<AnyFill> {
+  if (process.env["APPLYCALM_WAY"] === "any")
+    return (await import("./fill-any.ts")).fillAny({ ...scope, person, press });
   return { scores: await fillKnown(scope) };
 }
 
@@ -101,12 +104,6 @@ async function look(reader: PageReader): Promise<void> {
   await keep(reader, "page");
 }
 
-/** Presses the button that shows the form, as the person does when the guard gives it to them. */
-async function open(reader: PageReader, name: string): Promise<void> {
-  await reader.inRead((tab) => tab.getByRole("button", { name }).click());
-  await look(reader);
-}
-
 async function score(): Promise<void> {
   const { openTab } = await import("@applycalm/browser-engine/tab");
   const { navigateTab } = await import("@applycalm/browser-engine/navigate");
@@ -133,10 +130,13 @@ async function score(): Promise<void> {
   const moved = await navigateTab(page, reader, address, { kind: "job-link" });
   if (!("opened" in moved)) throw new Error(`The form did not open: ${JSON.stringify(moved)}`);
   if (process.env["APPLYCALM_WAY"] !== "known") await look(reader);
-  const opens = process.env["APPLYCALM_OPENS"];
-  if (opens !== undefined) await open(reader, opens);
+  const press = personPressIn(page, reader);
+  for (const name of person.opens) {
+    await press(name);
+    await look(reader);
+  }
   if (process.env["APPLYCALM_WAY"] !== "look") {
-    writeFileSync(result, JSON.stringify(await fill({ reader, folder, address })));
+    writeFileSync(result, JSON.stringify(await fill({ reader, folder, address }, press)));
     await keep(reader, "filled");
   }
   await reader.close();

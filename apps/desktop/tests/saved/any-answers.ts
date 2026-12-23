@@ -6,14 +6,17 @@ type Said = readonly [asks: RegExp, english: string, arabic?: string];
 /** The first that fits a question's words is its answer, so the narrower ones come first. */
 const TEXTS: readonly Said[] = [
   [/e-?mail|بريد|[إا]يميل/i, "rana.haddad@example.com"],
+  [/phone code/i, "Ireland (+353)"],
   [/phone|mobile|هاتف|جوال|واتساب/i, "0851234567"],
   [/linkedin/i, "https://www.linkedin.com/in/rana-haddad-example"],
-  [/website|github|portfolio|موقعك/i, "https://rana-haddad.example"],
+  [/website|github|portfolio|\burl\b|موقعك/i, "https://rana-haddad.example"],
   [/registration number|utr number/i, "N/A"],
   [/salary|compensation|الراتب/i, "4000"],
   [/hours/i, "40"],
   [/notice period/i, "4"],
   [/years|سنوات/i, "5"],
+  [/ month$/i, "6"],
+  [/ year$/i, "2021"],
   [/post ?code|postal|\bzip\b|الرمز البريدي/i, "02152"],
   [/\bdate\b|تاريخ/i, "2026-06-01"],
   [/address|العنوان/i, "12 Garden Row", "12 شارع الحديقة"],

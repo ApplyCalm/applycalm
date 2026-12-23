@@ -302,3 +302,18 @@ void test("a copy answers for its address whatever time jQuery adds to it", asyn
   assert.equal((await ask(served, "forms.example", "/words.js?lang=ar&_=1")).status, 404);
   await served.close();
 });
+
+void test("serves a made-up form with no copy of it, and records what it sends", async () => {
+  const served = await startSavedServer({ folder });
+  const page = await ask(served, "taleo-shape.example", "/apply?step=personal");
+  assert.equal(page.status, 200);
+  assert.equal(page.type, "text/html; charset=utf-8");
+  assert.match(page.body, /Warehouse Loader/);
+  await ask(served, "taleo-shape.example", "/apply", { method: "POST" });
+  assert.deepEqual(
+    served.sent.map(({ address }) => address),
+    ["https://taleo-shape.example/apply"],
+  );
+  assert.deepEqual(served.missed, []);
+  await served.close();
+});

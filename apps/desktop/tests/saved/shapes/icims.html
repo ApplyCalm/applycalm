@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ward Clerk - Orchard Lane</title>
+    <style>
+      body {
+        font: 15px/1.5 sans-serif;
+        margin: 16px;
+      }
+      label,
+      .label {
+        display: block;
+        margin-top: 10px;
+      }
+      iframe {
+        border: 0;
+        width: 100%;
+        height: 1100px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The shape of an iCIMS form, from the guides docs/research/application-systems.md lists.
+         One source says that the form stands in a frame of the employer's page. -->
+    <template data-step="around">
+      <header>
+        <a href="/">Orchard Lane</a>
+        <form role="search"><input type="search" aria-label="Search our site" /></form>
+      </header>
+      <iframe title="Careers content" src="?step=job"></iframe>
+      <footer>
+        <form><input type="email" aria-label="Email for job alerts" /></form>
+      </footer>
+    </template>
+    <template data-step="job">
+      <h1>Ward Clerk</h1>
+      <p>You keep the records of a ward.</p>
+      <input type="submit" value="Apply for this job online" />
+    </template>
+    <template data-step="email">
+      <h1>Enter Your Email</h1>
+      <label for="mail">Email <span>*</span></label
+      ><input id="mail" type="email" />
+      <p><input type="submit" value="Next" /></p>
+    </template>
+    <template data-step="profile">
+      <h1>Candidate Profile</h1>
+      <p>Fields marked with an asterisk (*) are required.</p>
+      <label for="resume">Resume *</label><input type="file" id="resume" />
+      <h2>Personal Information</h2>
+      <label for="first">First Name *</label><input id="first" />
+      <label for="last">Last Name *</label><input id="last" /> <label for="login">Login *</label
+      ><input id="login" /> <label for="word">Password *</label><input id="word" type="password" />
+      <h2>Contact Information</h2>
+      <fieldset>
+        <legend>Phones</legend>
+        <label for="kind">Type *</label>
+        <select id="kind">
+          <option>-- Make a Selection --</option>
+          <option>Home</option>
+          <option>Mobile</option>
+        </select>
+        <label for="number">Number *</label><input id="number" />
+      </fieldset>
+      <fieldset>
+        <legend>Addresses</legend>
+        <label for="street">Address *</label><input id="street" /> <label for="city">City *</label
+        ><input id="city" />
+        <label for="country">Country *</label>
+        <select id="country">
+          <option>-- Make a Selection --</option>
+          <option>Canada</option>
+          <option>Ireland</option>
+          <option>Jordan</option>
+        </select>
+      </fieldset>
+      <p><input type="submit" value="Submit Profile" /></p>
+    </template>
+    <template data-step="questions">
+      <h1>Questions for this job</h1>
+      <span class="label" id="q1">How many years have you worked with records? *</span>
+      <select aria-labelledby="q1">
+        <option>-- Make a Selection --</option>
+        <option>None</option>
+        <option>1 to 3</option>
+        <option>More than 3</option>
+      </select>
+      <span class="label" id="q2">Can you work on Sundays? *</span>
+      <div role="radiogroup" aria-labelledby="q2">
+        <label><input type="radio" name="sundays" value="yes" /> Yes</label>
+        <label><input type="radio" name="sundays" value="no" /> No</label>
+      </div>
+      <span class="label" id="q3">Which shifts can you take? (check all that apply) *</span>
+      <div role="group" aria-labelledby="q3">
+        <label><input type="checkbox" value="early" /> Early</label>
+        <label><input type="checkbox" value="late" /> Late</label>
+        <label><input type="checkbox" value="night" /> Night</label>
+      </div>
+      <span class="label" id="q4">Tell us about a mistake you put right. *</span>
+      <textarea aria-labelledby="q4"></textarea>
+      <p>
+        <input type="submit" value="Submit" />
+        <input type="button" value="Finish Later" />
+      </p>
+    </template>
+    <template data-step="equal">
+      <h1>Equal Opportunity Questions</h1>
+      <label for="gender">Gender *</label>
+      <select id="gender">
+        <option>-- Make a Selection --</option>
+        <option>Female</option>
+        <option>Male</option>
+        <option>I do not wish to answer</option>
+      </select>
+      <label for="veteran">Veteran Status *</label>
+      <select id="veteran">
+        <option>-- Make a Selection --</option>
+        <option>I am a veteran</option>
+        <option>I am not a veteran</option>
+        <option>I do not wish to answer</option>
+      </select>
+      <p>
+        <input type="submit" value="Submit" />
+        <input type="button" value="Finish Later" />
+      </p>
+    </template>
+    <script>
+      const STEPS = ["job", "email", "profile", "questions", "equal"];
+      const name = new URLSearchParams(location.search).get("step") ?? "around";
+      const at = STEPS.indexOf(name);
+      const content = document.querySelector(`[data-step="${name}"]`).content.cloneNode(true);
+      if (at === -1) document.body.append(content);
+      else {
+        // Each step is a page of its own in the frame, and its button asks the site for the next.
+        const form = document.createElement("form");
+        const step = document.createElement("input");
+        Object.assign(step, { type: "hidden", name: "step", value: STEPS[at + 1] ?? "" });
+        if (at === STEPS.length - 1) form.method = "post";
+        form.append(step, content);
+        const main = document.createElement("main");
+        main.append(form);
+        document.body.append(main);
+      }
+    </script>
+  </body>
+</html>
