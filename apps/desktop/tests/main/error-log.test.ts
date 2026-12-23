@@ -130,6 +130,16 @@ void test("a restore undone is told until the person dismisses it, and a CV left
   assert.equal(log.seen()?.restoreUndone, undefined);
 });
 
+void test("a window that came back is told until the person dismisses it, whatever comes after", () => {
+  const log = errorLog(freshFile());
+  log.write("The window's page ended: crashed", "windowBack", AT);
+  log.write(new Error("The frame went away"), "uncaughtException", LATER);
+  assert.equal(log.seen()?.windowBack, true);
+  log.dismiss();
+  log.write(new Error("The frame went away"), "uncaughtException", LATER);
+  assert.equal(log.seen()?.windowBack, undefined);
+});
+
 void test("Take control and turn cleanup count the same shutdown error once", () => {
   for (const situation of ["close", "two close failures", "lookup and close"]) {
     const log = errorLog(freshFile());

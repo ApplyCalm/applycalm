@@ -120,6 +120,13 @@ export interface ServedBrowser {
   readonly lookAll: (look: Look) => void;
 }
 
+/** Calls `placeAt` with where the page puts the tab, and with nothing once it shows none. */
+function servePlace(window: BrowserWindow, placeAt: (place: Bounds | undefined) => void): void {
+  handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => placeAt(place ?? undefined));
+  // A page that crashed gives no place up, and its tab would cover what the next one draws there.
+  window.webContents.on("render-process-gone", () => placeAt(undefined));
+}
+
 /**
  * Answers the page's browser calls, and gives the first tab's page to a run. The tabs are made
  * when the first page opens, by the person or by a run.
@@ -163,8 +170,8 @@ export function serveBrowser(
     await Promise.all([taken, move()]);
   };
   serveNavigation(window, workspace, made, byPerson);
-  handle(window, CHANNELS.placeBrowser, PlaceSchema, (place) => {
-    bounds = place ?? undefined;
+  servePlace(window, (place) => {
+    bounds = place;
     tab?.place(placed());
   });
   handle(window, CHANNELS.goBack, Schema.Undefined, () => byPerson(() => tab?.back()));

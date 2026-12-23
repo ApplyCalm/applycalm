@@ -26,7 +26,8 @@ export type ErrorKind =
   | "openCodeCleanup"
   | "openCodeCleanupModels"
   | "takeControl"
-  | "restoreUndone";
+  | "restoreUndone"
+  | "windowBack";
 
 export interface ErrorLog {
   readonly file: string;
@@ -102,6 +103,10 @@ function deletionNotice(kind: ErrorKind, seen: ErrorsSeen | undefined) {
 const restoreNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
   kind === "restoreUndone" || seen?.restoreUndone ? ({ restoreUndone: true } as const) : {};
 
+// A page that came back has lost what was typed in it, which the person reads until they dismiss it.
+const windowNotice = (kind: ErrorKind, seen: ErrorsSeen | undefined) =>
+  kind === "windowBack" || seen?.windowBack ? ({ windowBack: true } as const) : {};
+
 export function errorLog(file: string): ErrorLog {
   let seen: ErrorsSeen | undefined;
   const reported = new WeakMap<object, ErrorsSeen>();
@@ -140,6 +145,7 @@ export function errorLog(file: string): ErrorLog {
       seen = {
         ...deletionNotice(kind, seen),
         ...restoreNotice(kind, seen),
+        ...windowNotice(kind, seen),
         count: (seen?.count ?? 0) + 1,
         first: seen?.first ?? time,
         last: time,
