@@ -36,6 +36,14 @@ void test("another answer, address or method asks something else", () => {
   assert.notEqual(post(), askOf({ method: "PUT", url }));
 });
 
+const related = (mark: string, text: string) =>
+  bytes(`--${mark}\r\nContent-Type: application/json\r\n\r\n${text}\r\n--${mark}--\r\n`);
+
+void test("two requests whose parts name no field are told apart by what those hold", () => {
+  assert.notEqual(post(related("b1", '{"a":1}')), post(related("b2", '{"a":2}')));
+  assert.equal(post(related("b1", '{"a":1}')), post(related("b2", '{"a":1}')));
+});
+
 const cv = (mark: string, name: string, file: string) => [
   bytes(
     `--${mark}\r\nname="name"\r\n\r\n${name}\r\n--${mark}\r\nname="cv"; filename="${file}"\r\n\r\n`,

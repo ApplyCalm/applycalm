@@ -41,9 +41,11 @@ function inParts(text: string): Field[] | undefined {
   if (mark === undefined) return undefined;
   return text.split(mark).flatMap((part) => {
     const at = part.indexOf("\r\n\r\n");
-    const head = part.slice(0, Math.max(at, 0));
-    const name = wordOf(head, "name");
-    if (name === undefined) return [];
+    // What stands before the first part or after the last one is no part.
+    if (at < 0) return [];
+    const head = part.slice(0, at);
+    // A part that names no field may still hold the form, as one of JSON does.
+    const name = wordOf(head, "name") ?? "";
     const file = wordOf(head, "filename");
     if (file !== undefined) return [{ name: alike(name), value: alike(file), file: true as const }];
     return [field([name, part.slice(at + 4).replace(/\r\n$/, "")])];

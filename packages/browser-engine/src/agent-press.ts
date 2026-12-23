@@ -129,8 +129,7 @@ export function pressOn(page: object, at: number): boolean {
   if (count === undefined) return false;
   if (count.tried || count.lasts) return true;
   const { from, last, running, file } = count.press;
-  const given = file !== undefined && count.press.page === page;
-  const busy = given || running.size > 0 || at - last <= QUIET_MS;
+  const busy = file !== undefined || running.size > 0 || at - last <= QUIET_MS;
   if (busy && at - from <= MOST_MS) return true;
   endIn(page);
   return false;
