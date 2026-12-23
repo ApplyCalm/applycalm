@@ -33,6 +33,7 @@ const KEPT = {
   code: "+98",
   tool: "Rake",
   city: "Harbour, Testland",
+  heard: "Orchard Jobs",
   open: [],
 };
 
@@ -56,6 +57,8 @@ void test(
         select("Best tool", "Rake"),
         select("Floor", "Cellar"),
         select("Nearest city", "Harbour, Testland"),
+        select("How did you hear about us?", "Job site"),
+        select("How did you hear about us?", "Orchard Jobs"),
         select("Languages", "العربية"),
         select("Languages", "English"),
         select("What next?", "Submit application"),
@@ -80,6 +83,9 @@ void test(
       ACTED,
       // It opened empty, and drew its options a moment later.
       { refused: "no_such_option", options: ["Ground floor", "First floor"], more: false },
+      ACTED,
+      // The press opened a second list in place of the first, so the pick is one of its options.
+      { refused: "no_such_option", options: ["Harbour Jobs", "Orchard Jobs"], more: false },
       ACTED,
       // A press would take a picked option out of a list with several picks.
       ACTED,
