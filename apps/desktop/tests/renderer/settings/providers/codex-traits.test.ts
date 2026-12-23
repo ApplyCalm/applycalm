@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CodexOverview } from "../../../../src/shared/settings-info.ts";
 import {
+  lostLevel,
   offersLevel,
   toolEffortRow,
   traitRows,
@@ -102,6 +103,13 @@ void test("only a level the model lists, or none, may become the default", () =>
   assert.ok(offersLevel(undefined, undefined));
   assert.ok(offersLevel(["low"], "low"));
   for (const efforts of [undefined, [], ["low"]]) assert.ok(!offersLevel(efforts, "high"));
+});
+
+void test("a level is lost only when the tool named the model's levels without it", () => {
+  for (const efforts of [[], ["low"]]) assert.ok(lostLevel(efforts, "high"));
+  assert.ok(!lostLevel(undefined, "high"));
+  assert.ok(!lostLevel(["high"], "high"));
+  assert.ok(!lostLevel(["low"], undefined));
 });
 
 void test("a level the model lost keeps a row, so the person can go back to the tool's own", () => {

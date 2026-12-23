@@ -53,6 +53,10 @@ export function toolEffortRow(
 export const offersLevel = (efforts: readonly string[] | undefined, level: string | undefined) =>
   !level || !!efforts?.includes(level);
 
+/** Whether the tool named the levels of the model and `level` is not one. Unread levels say nothing. */
+export const lostLevel = (efforts: readonly string[] | undefined, level: string | undefined) =>
+  efforts !== undefined && !offersLevel(efforts, level);
+
 /**
  * The Reasoning and Speed rows of the model Codex runs, each showing what a run uses, by the same
  * reading the run makes. A model that offers neither has neither row.

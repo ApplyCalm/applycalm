@@ -4,6 +4,7 @@ import type { ProviderOverview } from "../../../src/shared/providers.ts";
 import {
   type AiTool,
   chosenAgent,
+  cliChoice,
   codexInUse,
   cliState,
   codexState,
@@ -84,4 +85,15 @@ void test("each step has its own address, and an unknown one shows the first", (
   assert.equal(routeOf("ai"), "setup/ai");
   assert.equal(stepAfter("ai"), "cvs");
   assert.equal(stepAfter("preferences"), undefined);
+});
+
+void test("the set-up keeps the level saved with a tool's model, and none with another model", () => {
+  const settings = { language: "en", appearance: "system" } as const;
+  const saved = { ...settings, cliModel: "claude/opus", cliEffort: "high" };
+  assert.deepEqual(cliChoice(saved, "claude/opus"), {
+    cliModel: "claude/opus",
+    cliEffort: "high",
+  });
+  assert.deepEqual(cliChoice(saved, "claude/haiku"), { cliModel: "claude/haiku" });
+  assert.deepEqual(cliChoice(settings, "claude/opus"), { cliModel: "claude/opus" });
 });

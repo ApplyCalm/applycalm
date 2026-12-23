@@ -465,3 +465,5 @@ The numbers from 443 to 459 are left for other branches.
 453. Ask before a reload of a crashed page whose address holds the fields of a form. The reload asks the site for that address again, as any browser does, so a site that takes a form in its address hears it twice.
 454. Tell a workspace whose record of its migrations is empty from one of a newer version. Its tables are whole, and the box of the failed start says that a newer version wrote it.
 455. Keep the opener's five seconds of Send it when only its popup crashes. The two share the press that says where the page may go on sending, and `letGoEnds` in `agent-press.ts` clears it for both. The opener's next request then waits for the person, so nothing leaves too early.
+456. Keep a tool's model when one of its reasoning levels has a name over 40 characters. `apps/desktop/src/shared/settings.ts` then drops the whole model, and OpenCode's whole list. Leave out the level alone.
+457. Move the focus to the reasoning levels of a tool's model picked before its list was read. `AgentPicker.tsx` looks once, before the column is there, and the focus stays on the model.

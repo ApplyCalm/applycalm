@@ -2,6 +2,7 @@ import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
 import { useLanguage } from "../i18n.ts";
+import { lostLevel } from "../settings/providers/codex-traits.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import type { ModelBrowser } from "./picker-models.ts";
 
@@ -34,8 +35,7 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
     offered.map((id) => cliWords(t, id).vendor),
   );
   const { tool } = browser;
-  const retired =
-    tool?.model && agent.effort && !tool.model.reasoningEfforts?.includes(agent.effort);
+  const retired = lostLevel(tool?.model?.reasoningEfforts, agent.effort ?? undefined);
   return (
     <div className="px-2 py-1 text-small text-ink-muted">
       {retired ? <p role="alert">{t("settings.providers.effortRetired")}</p> : null}
