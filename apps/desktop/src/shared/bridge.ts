@@ -51,6 +51,8 @@ import type {
   CodexAccountAdd,
   CodexAccountAdded,
   CodexAccountRef,
+  CodexAccountColour,
+  CodexAccountDetails,
   CodexAccountRename,
   LoadedSettings,
   OpenCodeRead,
@@ -114,6 +116,8 @@ export const CHANNELS = {
   copyCodexSignInLink: "settings:codex-sign-in-copy",
   addCodexAccount: "settings:codex-account-add",
   renameCodexAccount: "settings:codex-account-rename",
+  colourCodexAccount: "settings:codex-account-colour",
+  showCodexDetails: "settings:codex-account-details",
   removeCodexAccount: "settings:codex-account-remove",
   chooseCodexAccount: "settings:codex-account-choose",
   chooseCodexHome: "settings:codex-account-home",
@@ -447,6 +451,10 @@ export interface ApplyCalmBridge {
   /** Adds a Codex account by name, with a home ApplyCalm makes or one the person names. */
   readonly addCodexAccount: (request: CodexAccountAdd) => Promise<CodexAccountAdded>;
   readonly renameCodexAccount: (request: CodexAccountRename) => Promise<Settings>;
+  /** Gives an account, or the person's own Codex, a colour the agent's pickers show. */
+  readonly colourCodexAccount: (request: CodexAccountColour) => Promise<Settings>;
+  /** Lets the next checks of an account ask Codex for its email and plan, or stops them. */
+  readonly showCodexDetails: (request: CodexAccountDetails) => Promise<Settings>;
   /** Removes an account, and the home and sign-in ApplyCalm made for it. */
   readonly removeCodexAccount: (id: string) => Promise<Settings | "busy">;
   /** Makes runs use `account`, or the person's own Codex when null. */

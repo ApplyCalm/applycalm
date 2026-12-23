@@ -121,6 +121,8 @@ const ACTIONS: ProvidersActions = {
   onBrowse: nothing,
   onReset: nothing,
   onRename: nothing,
+  onColour: nothing,
+  onShowDetails: nothing,
   onUse: nothing,
   onRemove: nothing,
   // Adds nothing. It answers with the made-up account of the name typed, or the signed-out one.

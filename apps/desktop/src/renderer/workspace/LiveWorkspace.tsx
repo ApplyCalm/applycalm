@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
-import type { CodexAccount } from "../../shared/settings.ts";
+import { type CodexAccount, colourOf } from "../../shared/settings.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { attachmentDialog } from "./folder-files.ts";
@@ -281,6 +281,7 @@ function LiveAgentPicker({
       }
       cliModel={state.settings.cliModel}
       accounts={state.settings.codexAccounts ?? NO_ACCOUNTS}
+      ownColour={colourOf(state.settings.ownCodex)}
       readCatalog={readCodex}
       onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
     />

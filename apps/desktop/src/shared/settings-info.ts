@@ -1,5 +1,6 @@
 // Shared schemas for Settings Codex setup, confirmed employer sites, diagnostics, and workspace export.
 import { Schema } from "effect";
+import { CodexPlanSchema } from "./codex-plan.ts";
 import { CodexAccountIdSchema, CodexAccountRefSchema } from "./settings.ts";
 
 export const CodexStatusSchema = Schema.Union([
@@ -20,6 +21,15 @@ export const CodexModelOptionSchema = Schema.Struct({
   defaultSpeed: Schema.String,
 });
 export type CodexModelOption = typeof CodexModelOptionSchema.Type;
+
+/**
+ * Who the account is, which Codex tells once the person asked to see it. Each is null when Codex
+ * gave none. It stays in memory, and never goes to a log, the diagnostics or the settings.
+ */
+const CodexDetailsSchema = Schema.Struct({
+  email: Schema.NullOr(Schema.String),
+  plan: Schema.NullOr(CodexPlanSchema),
+});
 
 export const CodexOverviewSchema = Schema.Struct({
   defaultId: Schema.optionalKey(Schema.String),
@@ -47,6 +57,7 @@ export const CodexOverviewSchema = Schema.Struct({
   accountFolderChanged: Schema.optionalKey(Schema.Literal(true)),
   /** Codex said signed out, and its sign-in file in the folder is one this person can't open. */
   signInFileLocked: Schema.optionalKey(Schema.Literal(true)),
+  details: Schema.optionalKey(CodexDetailsSchema),
 });
 export type CodexOverview = typeof CodexOverviewSchema.Type;
 export const parseCodexOverview = Schema.decodeUnknownSync(CodexOverviewSchema);

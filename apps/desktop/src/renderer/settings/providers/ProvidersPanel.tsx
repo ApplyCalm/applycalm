@@ -3,6 +3,8 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, IconButton } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
+import type { AccountColour } from "../../../shared/settings.ts";
+import { ColourDot } from "../../account-colour.tsx";
 import { useFrameData } from "../../frame/frame-data.ts";
 import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./provider-words.ts";
 
@@ -10,6 +12,8 @@ import { type ProviderStatus, providerName, STATUS_MARKS, statusWord } from "./p
 export interface ProviderRow {
   readonly id: ProviderId;
   readonly account?: { readonly id: string; readonly name: string } | undefined;
+  /** The colour the person gave this Codex, to tell it from the others. */
+  readonly colour?: AccountColour | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
 }
@@ -60,7 +64,10 @@ function Row({ row, selected }: { readonly row: ProviderRow; readonly selected: 
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-body font-medium text-ink">{name}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="truncate text-body font-medium text-ink">{name}</span>
+            <ColourDot colour={row.colour} />
+          </span>
           <Version version={row.version} />
         </span>
         <StatusLine status={row.status} />

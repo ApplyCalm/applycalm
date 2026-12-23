@@ -4,7 +4,9 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
-import { type CodexAccount, directionOf } from "../../shared/settings.ts";
+import { type AccountColour, type CodexAccount, directionOf } from "../../shared/settings.ts";
+import { ColouredMark } from "../account-colour.tsx";
+import { colourIn } from "../colour-in.ts";
 import { useLanguage } from "../i18n.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import {
@@ -16,7 +18,7 @@ import {
   pressedChord,
   withShortcut,
 } from "../shortcuts.ts";
-import { sourceOf, usePickResult } from "./pending-picks.ts";
+import { isCodexSource, sourceOf, usePickResult } from "./pending-picks.ts";
 import { AgentList } from "./AgentList.tsx";
 import { AgentName } from "./AgentName.tsx";
 import { EffortColumn, type PickPart, SpeedSegments, wrapTab } from "./AgentTraits.tsx";
@@ -26,7 +28,7 @@ import { PickerNotice } from "./PickerNotice.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { piEffortRow } from "../settings/providers/pi-models.ts";
-import { isCodexSource, type ModelProps, useModelBrowser } from "./picker-models.ts";
+import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 
 const MARKS: Marks = {
   codex: <CodexMark />,
@@ -166,6 +168,8 @@ interface AgentPickerProps extends ModelProps {
 interface ButtonProps {
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
+  /** The colour of the Codex account in use, on its mark. */
+  readonly colour: AccountColour | undefined;
   readonly catalog: CodexView;
   /** The model's name in its provider's list, once the list is read. */
   readonly modelName: string | undefined;
@@ -201,7 +205,9 @@ function PickerButton(props: ButtonProps) {
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits ? "contents" : "hidden"}>
-        {onCodex ? MARKS.codex : agent.cli ? MARKS[agent.cli] : null}
+        <ColouredMark colour={props.colour}>
+          {onCodex ? MARKS.codex : agent.cli ? MARKS[agent.cli] : null}
+        </ColouredMark>
       </span>
       <AgentName picker agent={words} modelName={modelName} />
       <Icon icon={ChevronUp} className="shrink-0" />
@@ -307,6 +313,7 @@ export function AgentPicker(props: AgentPickerProps) {
       <PickerButton
         agent={agent}
         accounts={accounts}
+        colour={colourIn(props, sourceOf(agent))}
         catalog={catalog}
         modelName={browser.cliModelName}
         trigger={trigger}

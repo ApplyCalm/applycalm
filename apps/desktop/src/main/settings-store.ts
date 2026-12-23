@@ -96,7 +96,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const notices = change.notices ?? current.notices;
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
-  const { codexAccounts, codexAccount } = current;
+  const { codexAccounts, codexAccount, ownCodex } = current;
   const offMenu = offMenuAfter(current, change);
   const setup = change.setup ?? current.setup;
   return {
@@ -112,6 +112,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(offMenu.length > 0 ? { offMenu } : {}),
+    ...(ownCodex === undefined ? {} : { ownCodex }),
     ...((change.piInPicker ?? current.piInPicker) ? { piInPicker: true } : {}),
     ...((change.directInPicker ?? current.directInPicker) ? { directInPicker: true } : {}),
     ...(piModel === undefined ? {} : { piModel }),

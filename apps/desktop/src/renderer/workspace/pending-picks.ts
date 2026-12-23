@@ -5,6 +5,9 @@ import type { PickPart } from "./AgentTraits.tsx";
 export const sourceOf = (agent: Agent) =>
   agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex"));
 
+/** Codex lists its models by account. Every other source is one provider. */
+export const isCodexSource = (id: string) => id === "codex" || id.startsWith("codex-");
+
 export function usePickResult(pick: PickPart) {
   const [failed, setFailed] = useState(false);
   const latest = useRef(0);

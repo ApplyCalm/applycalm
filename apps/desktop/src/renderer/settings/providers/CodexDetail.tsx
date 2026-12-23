@@ -4,9 +4,10 @@ import { useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import type { ProviderOverview } from "../../../shared/providers.ts";
-import type { CodexAccount } from "../../../shared/settings.ts";
+import type { AccountColour, AccountLook, CodexAccount } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
+import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
 import { ModelPicker, PathField } from "./CodexControls.tsx";
 import {
@@ -93,6 +94,10 @@ export interface CodexActions {
   /** Opens Add account's dialog. */
   readonly onStartAdd: () => void;
   readonly onRename: (name: string) => void;
+  /** Gives the page's Codex a colour the pickers show, or takes it away. */
+  readonly onColour: (colour: AccountColour | null) => void;
+  /** Lets ApplyCalm ask Codex for the account's email and plan, or stops it. */
+  readonly onShowDetails: (show: boolean) => void;
   /** Makes runs use this page's Codex. */
   readonly onUse: () => void;
   /** `held` says the default Codex folder went with the account's, as the row said it would. */
@@ -103,6 +108,10 @@ export interface CodexActions {
 export interface AccountPlace {
   /** This page's account, or undefined for the Codex in the person's own home. */
   readonly account: CodexAccount | undefined;
+  /** The colour the person chose for it, and whether its email and plan show. */
+  readonly look: AccountLook | undefined;
+  /** Whether a colour has an account to tell this one from. */
+  readonly coloured: boolean;
   readonly sharing: readonly Pick<CodexAccount, "id" | "name">[];
   /** Whether the default Codex folder is in this account's folder, or undefined until known. */
   readonly holdsDefault: boolean | undefined;
@@ -382,13 +391,14 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
  */
 export function CodexDetail(props: CodexDetailProps) {
   const { provider, codex } = props;
-  const { account } = props.place;
+  const { account, look, coloured } = props.place;
+  const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
   // The saved settings are the person's own Codex's, which every account runs with.
   const changed = [props.savedPath, props.savedModel, props.savedEffort, props.savedSpeed];
   const reset =
     account === undefined && changed.some((value) => value !== "") ? (
-      <ResetCodex onReset={props.actions.onReset} disabled={props.busy !== "none"} />
+      <ResetCodex onReset={props.actions.onReset} disabled={busy} />
     ) : undefined;
   const heading = useFocusAfterReset(reset === undefined);
   return (
@@ -404,14 +414,23 @@ export function CodexDetail(props: CodexDetailProps) {
       <div className="flex flex-col divide-y divide-line">
         {/* Each page has its own sign-in method and key field, which go when it does. */}
         <StatusRow key={account?.id ?? "codex"} props={props} />
+        <DetailsRow
+          codex={codex}
+          look={look}
+          onShowDetails={props.actions.onShowDetails}
+          disabled={busy}
+        />
         {account === undefined ? null : (
           <NameRow
             key={`${account.id} ${account.name}`}
             account={account}
             onRename={props.actions.onRename}
-            disabled={props.busy !== "none"}
+            disabled={busy}
           />
         )}
+        {coloured ? (
+          <ColourRow look={look} onColour={props.actions.onColour} disabled={busy} />
+        ) : null}
         {loaded === undefined ? null : <ModelRows overview={loaded} props={props} />}
         <PlaceRows props={props} />
       </div>

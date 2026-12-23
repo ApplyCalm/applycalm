@@ -354,3 +354,11 @@ void test("a model of a provider's own tool replaces the default before it, and 
   for (const cliModel of ["other/one", "kiro/", "kiro/--flag", "kiro/one\ntwo"])
     assert.throws(() => read({ cliModel }), Schema.SchemaError, cliModel);
 });
+
+void test("the look of the person's own Codex stays through a change of something else", async () => {
+  const file = freshFile();
+  const ownCodex = { colour: "blue", showDetails: true } as const;
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system", ownCodex });
+  await keeper.change({ appearance: "dark" });
+  assert.deepEqual((await readSettings(file, ["en"])).settings.ownCodex, ownCodex);
+});

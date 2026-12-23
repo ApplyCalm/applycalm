@@ -29,6 +29,14 @@
   --color-attention: var(--attention);
   --color-success: var(--success);
   --color-danger: var(--danger);
+  /* The colours a person can give a Codex account, to tell it from another. */
+  --color-account-blue: var(--account-blue);
+  --color-account-teal: var(--account-teal);
+  --color-account-green: var(--account-green);
+  --color-account-amber: var(--account-amber);
+  --color-account-red: var(--account-red);
+  --color-account-pink: var(--account-pink);
+  --color-account-purple: var(--account-purple);
   --radius-chip: 4px;
   --radius-control: 6px;
   --radius-card: 10px;
@@ -88,6 +96,13 @@
   --attention: #875400;
   --success: #2f6b45;
   --danger: #a3291f;
+  --account-blue: #2f5fa8;
+  --account-teal: #0f6b6b;
+  --account-green: #3c6e28;
+  --account-amber: #8a5a00;
+  --account-red: #a8322a;
+  --account-pink: #a12f6e;
+  --account-purple: #6b44a6;
   --shade: rgb(29 28 26 / 0.12);
 }
 
@@ -109,6 +124,13 @@
     --attention: #e0b45c;
     --success: #7fc79a;
     --danger: #e88a7a;
+    --account-blue: #8db4ee;
+    --account-teal: #6cc7c2;
+    --account-green: #9ccb7c;
+    --account-amber: #e3b65a;
+    --account-red: #f0958a;
+    --account-pink: #ee97c4;
+    --account-purple: #bda0ee;
     --shade: rgb(0 0 0 / 0.5);
   }
 }
