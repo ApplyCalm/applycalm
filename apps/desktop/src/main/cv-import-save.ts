@@ -4,6 +4,7 @@
 import {
   type GivenCvFile,
   keepOriginal,
+  saveFilledProfile,
   sendOriginal,
   withOriginals,
 } from "@applycalm/core/cv-originals";
@@ -14,7 +15,6 @@ import {
   listEntries,
   loadProfile,
   type Profile,
-  saveProfile,
   type StoredEntry,
   type StoredProfile,
 } from "@applycalm/core/profile";
@@ -26,7 +26,7 @@ import type {
 import { Data, Effect } from "effect";
 import type { ImportSave } from "../shared/import-review.ts";
 import { heldAs, type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
-import { reviewOf } from "./cv-import-review.ts";
+import { CONTACT_FIELDS, reviewOf } from "./cv-import-review.ts";
 
 /** The page sent a choice, an entry or a file the review did not offer. Nothing is saved. */
 export class ChoiceRefused extends Data.TaggedError("ChoiceRefused")<{ readonly what: string }> {}
@@ -145,13 +145,20 @@ export interface Originals {
   readonly files: readonly GivenCvFile[];
 }
 
+/** Whether `read` says no contact fact other than the one the person chose, as an old phone. */
+const saysChosen = (read: ProposedCv, { contact }: ImportSave) =>
+  CONTACT_FIELDS.every((field) => {
+    const [said, chosen] = [read.contact[field]?.trim(), contact[field]];
+    return !said || chosen === undefined || same(said) === same(chosen);
+  });
+
 /**
- * Whether the person left what `read` says as it is: its title, and each new entry it shows, as it
- * was found. Then its own file still says the same, and goes to employers.
+ * Whether the person left what `read` says as it is: its contact facts, its title, and each new
+ * entry it shows, as it was found. Then its own file still says the same, and goes to employers.
  */
 function leftAsRead(read: ProposedCv, input: ImportSave, offered: ReturnType<typeof reviewOf>) {
   const kept = input.cvs.find((cv) => cv.file === read.file);
-  if (kept?.title.trim() !== read.title.trim()) return false;
+  if (kept?.title.trim() !== read.title.trim() || !saysChosen(read, input)) return false;
   const shown = offered.groups.flatMap((group) => group.entries);
   return shown
     .filter((entry) => read.entryIds.includes(entry.id))
@@ -194,7 +201,7 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       const held = yield* listEntries;
       const offered = reviewOf(proposal, before, held);
       yield* check(input, proposal, offered);
-      yield* saveProfile(yield* mergedProfile(before, proposal, input.contact));
+      yield* saveFilledProfile(yield* mergedProfile(before, proposal, input.contact));
       const ids = yield* saveEntries(proposal, input, held);
       const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
       for (const kept of input.cvs) {

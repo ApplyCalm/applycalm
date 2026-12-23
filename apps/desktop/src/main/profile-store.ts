@@ -1,4 +1,5 @@
 // My profile on the workspace's SQLite file (ARCHITECTURE §6), for the IPC handlers.
+import { saveFilledProfile } from "@applycalm/core/cv-originals";
 import { listCvs } from "@applycalm/core/cvs";
 import {
   addEntry,
@@ -74,7 +75,7 @@ export const saveSetupFacts = (input: SetupFacts) =>
     Effect.gen(function* () {
       const profile = storedSetupFacts(input, yield* loadProfile);
       if (profile === undefined) return yield* new NoProfileName();
-      return yield* saveProfile(profile);
+      return yield* saveFilledProfile(profile);
     }),
   );
 

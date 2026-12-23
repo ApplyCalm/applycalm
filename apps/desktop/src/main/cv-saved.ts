@@ -5,7 +5,7 @@ import { constants } from "node:fs";
 import { access, type FileHandle, lstat, open, readFile, realpath } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { applicationFolder } from "@applycalm/core/applications";
-import { MADE_PDF } from "@applycalm/core/approved-files";
+import { isApprovedFile, MADE_PDF } from "@applycalm/core/approved-files";
 import { sentCv } from "@applycalm/core/tracking";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { Effect, Schema } from "effect";
@@ -63,8 +63,9 @@ export async function showCvFile(
   reveal: (file: string) => void,
 ): Promise<void> {
   const at = await workspace(folderOf(folder, id));
-  const sent = await workspace(sentCv(id));
-  const file = join(at, sent?.file ?? SAVED_PDF);
+  const sent = (await workspace(sentCv(id)))?.file ?? SAVED_PDF;
+  if (!isApprovedFile(sent)) throw new Error(`Application ${id} names no CV file of its own.`);
+  const file = join(at, sent);
   await access(file);
   reveal(file);
 }

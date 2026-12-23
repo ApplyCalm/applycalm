@@ -6,7 +6,7 @@ import type { ImportProposal, ProposedEntry } from "@applycalm/harness-bridge/to
 import type { ContactChoice, ImportReview, ReviewGroup } from "../shared/import-review.ts";
 import { type ImportJob, jobsOf, same } from "./cv-import-jobs.ts";
 
-const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
+export const CONTACT_FIELDS: readonly ContactChoice["field"][] = [
   "fullName",
   "email",
   "phone",

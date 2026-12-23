@@ -90,6 +90,36 @@ void test("a CV the person changed in the review goes out as ApplyCalm's PDF, wi
   assert.deepEqual(await going({ ...INPUT, cvs: [{ ...english, name: "Mine" }] }), { [EN]: true });
 });
 
+/** The proposal and input of one more CV, which gives `contact` beside the name. */
+const another = (contact: { readonly email?: string; readonly phone?: string }) => {
+  const read = cv(EN, "en", []);
+  return {
+    proposal: { cvs: [{ ...read, contact: { ...read.contact, ...contact } }], entries: [] },
+    input: { cvs: [{ file: EN, name: "Design", title: read.title }], contact: {}, keep: [] },
+  };
+};
+/** Saves each import in turn, and gives which CV's file goes to employers. */
+const inTurn = async (imports: readonly ReturnType<typeof another>[]) => {
+  const folder = fresh();
+  for (const { proposal, input } of imports)
+    await run(folder, saveImport(proposal, input, { folder, files: GIVEN }));
+  return [...(await run(folder, listOriginals(folder))).values()].map(({ goes }) => goes);
+};
+
+void test("a later CV that fills an empty contact fact leaves the files of the others going", async () => {
+  const phone = another({ phone: "+44 20 7946 0000" });
+  assert.deepEqual(await inTurn([another({}), phone]), [true, true]);
+});
+
+void test("a file that says another contact fact than the person chose does not go", async () => {
+  const [old, now] = ["maya.old@example.com", "maya@example.com"];
+  const later = another({ email: old });
+  const keeping = (email: string) => ({ ...later, input: { ...later.input, contact: { email } } });
+  const first = another({ email: now });
+  assert.deepEqual(await inTurn([first, keeping(now)]), [true, false], "the profile's was kept");
+  assert.deepEqual(await inTurn([first, keeping(old)]), [false, true], "the new file's was taken");
+});
+
 void test("a refused import keeps no file", async () => {
   const folder = fresh();
   const wrong = { ...INPUT, contact: { phone: "+1 555 0100" } };

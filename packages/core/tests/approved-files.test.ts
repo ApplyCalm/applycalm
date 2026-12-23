@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   cvFileShown,
   heldCvFile,
+  isApprovedFile,
   isOwnCv,
   otherCvFiles,
   ownCvPath,
@@ -20,6 +21,24 @@ void test("a person's file named as ApplyCalm names its own is told apart, and s
 void test("only a person's own file has others in its place, ApplyCalm's PDF first", () => {
   assert.deepEqual(otherCvFiles(OWN), ["resume.pdf", "resume.docx"]);
   assert.deepEqual(otherCvFiles("resume.pdf"), []);
+});
+
+void test("an approval names ApplyCalm's files or the person's own in its folder, and nothing elsewhere", () => {
+  for (const file of ["resume.pdf", "resume.docx", OWN, "original/سيرة رنا.docx"])
+    assert.equal(isApprovedFile(file), true, file);
+  for (const file of [
+    "",
+    "job.md",
+    "../resume.pdf",
+    "/etc/hosts",
+    "original/",
+    "original/.",
+    "original/..",
+    "original/../../../elsewhere.pdf",
+    "original/..\\elsewhere.pdf",
+    "original/C:elsewhere.pdf",
+  ])
+    assert.equal(isApprovedFile(file), false, file);
 });
 
 void test("the CV a form holds is the last of its files put there, and a letter is none", () => {

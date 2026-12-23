@@ -7,7 +7,7 @@ import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm } from "nod
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { listApplications } from "@applycalm/core/applications";
-import { cvFileShown, isOwnCv, OWN_CV_FOLDER } from "@applycalm/core/approved-files";
+import { isApprovedFile, isOwnCv } from "@applycalm/core/approved-files";
 import { forgetPhones } from "@applycalm/core/paired-devices";
 import { removeFilesSync, writePrivateFile } from "@applycalm/core/private-file";
 import { endWorkingRuns, waitForContinue } from "@applycalm/core/resume";
@@ -113,13 +113,10 @@ const SENT = `
 `;
 
 function ownSentIn(database: DatabaseSync): string[] {
-  const last = new Map(readSent(database.prepare(SENT).all()).map(({ dir, file }) => [dir, file]));
-  return [...last].flatMap(([dir, file]) => {
-    if (!isOwnCv(file)) return [];
-    const name = cvFileShown(file);
-    if (name === "" || /[\\/]/u.test(name)) throw new BackupRefused("damaged");
-    return [join(dir, OWN_CV_FOLDER, name)];
-  });
+  const approved = readSent(database.prepare(SENT).all());
+  if (!approved.every(({ file }) => isApprovedFile(file))) throw new BackupRefused("damaged");
+  const last = new Map(approved.map(({ dir, file }) => [dir, file]));
+  return [...last].flatMap(([dir, file]) => (isOwnCv(file) ? [join(dir, file)] : []));
 }
 
 /** Every path in the workspace that the database names: each application's folder and each file. */
