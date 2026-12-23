@@ -47,4 +47,10 @@ void test("a CV from before stays as it was, with no order for its skills and no
       { ...saved(1, "Support"), skills_json: "[]", removed_at: null },
       { ...saved(2, "Billing"), skills_json: "[]", removed_at: null },
     ]);
+    // No CV was deleted yet, so the next one takes the number after the last.
+    const deleted = Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      return plain(yield* sql`SELECT last_id FROM deleted_cvs`);
+    });
+    assert.deepEqual(await run(after, deleted), [{ last_id: 0 }]);
   }));

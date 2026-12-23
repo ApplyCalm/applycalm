@@ -45,7 +45,8 @@ const sameOrder = (one: readonly string[], other: readonly string[]) =>
 
 /**
  * Saves the form over the CV. Skills left in their entries' order keep no order of their own, so
- * they still follow the entries when those change.
+ * they still follow the entries when those change. A skill the form did not show prints after the
+ * order anyway, so it is not stored: with it the order could outgrow what the form can read back.
  */
 export const saveCvEdit = (input: CvEditInput) =>
   Effect.gen(function* () {
@@ -56,13 +57,16 @@ export const saveCvEdit = (input: CvEditInput) =>
       const entryIds = input.entries.map(Number);
       const shown = shownOf(entryIds, yield* listEntries);
       const skills = cvSkills(input.skillOrder, shown);
+      const ordered = new Set(input.skillOrder);
       return yield* updateCv(cv.id, {
         name: input.name.trim(),
         language: input.language,
         title: input.title.trim(),
         summary: input.summary.trim(),
         entryIds,
-        skillOrder: sameOrder(skills, cvSkills([], shown)) ? [] : skills,
+        skillOrder: sameOrder(skills, cvSkills([], shown))
+          ? []
+          : skills.filter((skill) => ordered.has(skill)),
         template: cv.template,
       });
     });
