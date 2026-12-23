@@ -86,5 +86,13 @@ export type AskAnswer =
   | { readonly allowed: false }
   | { readonly allowed: true; readonly answers?: Readonly<Record<string, string>> };
 
-/** Shows the person `ask`, and answers once they do. `gone` aborts when nothing waits for it now. */
-export type AskPerson = (ask: HarnessAsk, gone: AbortSignal) => Promise<AskAnswer>;
+/**
+ * Shows the person `ask`, and answers once they do. `gone` aborts when nothing waits for it now.
+ * `stands` looks whether a yes still does what the card said. One that no longer does goes to the
+ * agent as a no.
+ */
+export type AskPerson = (
+  ask: HarnessAsk,
+  gone: AbortSignal,
+  stands: () => boolean,
+) => Promise<AskAnswer>;

@@ -25,9 +25,9 @@ async function answersTo(asks: readonly FakeAsk[], person?: AskPerson) {
   const shown: HarnessAsk[] = [];
   const watched: AskPerson | undefined =
     person &&
-    ((ask, gone) => {
+    ((ask, gone, stands) => {
       shown.push(ask);
-      return person(ask, gone);
+      return person(ask, gone, stands);
     });
   await makeAsks(asks, watched, never, async ({ tool, reply }) => {
     answers.push([tool, reply]);
