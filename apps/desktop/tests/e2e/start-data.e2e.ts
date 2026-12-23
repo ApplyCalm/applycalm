@@ -12,8 +12,9 @@ import { backupDatabase, DATABASE_FILE, storageLayer } from "@applycalm/core/sto
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
-import { exitCodeOf, freshFolder, LIMIT, watchFront } from "./app.ts";
-import { pressInBox } from "./box-file.ts";
+import { DEBUG_PORT, exitCodeOf, freshFolder, LIMIT, runSecondCopy, watchFront } from "./app.ts";
+import { boxSays, pressInBox } from "./box-file.ts";
+import { pagesIn } from "./crash-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { endAgain } from "./restarted.ts";
 import { until } from "./until.ts";
@@ -110,5 +111,18 @@ for (const language of ["en", "ar"] as const)
       assert.deepEqual(asideIn(userData), []);
     },
   );
+
+void test("a second start while the box is open brings up no blank window", LIMIT, async () => {
+  const { userData, folder } = await madeUp("again");
+  speaks(userData, "en");
+  writeFileSync(join(folder, DATABASE_FILE), Buffer.alloc(8192, "damaged "));
+  const ended = exitCodeOf(userData, {}, DEBUG_PORT);
+  await until("box", () => boxSays(userData));
+  assert.equal(await runSecondCopy(userData), 0);
+  assert.deepEqual(await pagesIn(userData), []);
+  // The box outlives the window, and its Quit still ends the app as a start that failed.
+  await pressInBox(userData, messagesOf("en")("errors.startDamaged"), 1);
+  assert.equal(await ended, 1);
+});
 
 void test("the app never came to the front while the tests ran", neverInFront);

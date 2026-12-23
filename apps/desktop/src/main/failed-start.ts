@@ -1,7 +1,7 @@
 // A start that failed leaves no window, and the person has just opened the app, so the system's box
 // says why and names the log file before the app quits (ARCHITECTURE §9). On a workspace that is
 // damaged or from a newer build, the box also restores a copy, as Settings does.
-import { app, dialog } from "electron";
+import { app, BrowserWindow, dialog } from "electron";
 import type { i18n } from "i18next";
 import { firstSupportedLanguage, type Language } from "../shared/settings.ts";
 import { described, type errorLog } from "./error-log.ts";
@@ -117,8 +117,21 @@ async function offerCopy(
   return offerCopy(words, text, start);
 }
 
+/**
+ * Takes away the window the start had made. A second start would bring it to the front blank, and
+ * closing it would quit the app under the box.
+ */
+function leaveOnlyBox(): void {
+  app.removeAllListeners("second-instance");
+  app.removeAllListeners("window-all-closed");
+  // Electron quits with the last window when nothing listens.
+  app.on("window-all-closed", () => undefined);
+  for (const window of BrowserWindow.getAllWindows()) window.destroy();
+}
+
 /** Logs why the start failed, and says it to the person. */
 export async function failedToStart(cause: unknown, start: FailedStart): Promise<void> {
+  leaveOnlyBox();
   console.error(described(cause));
   const log = start.errors.write(cause, "start", new Date());
   const data = app.getPath("userData");

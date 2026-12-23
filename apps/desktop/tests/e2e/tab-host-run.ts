@@ -51,7 +51,8 @@ type HostRun =
   | "boxes"
   | "box-owners"
   | "box-words"
-  | "box-oks";
+  | "box-oks"
+  | "crashes";
 
 /** Runs tab-host.ts's `run` on `address`, and gives what it wrote. */
 async function runHost(folder: string, address: string, run: HostRun): Promise<unknown> {
@@ -193,3 +194,6 @@ export const boxesInHost = (
   address: string,
   run: "boxes" | "box-owners" | "box-words" | "box-oks" = "boxes",
 ) => runHost(folder, address, run);
+
+/** Runs tab-host.ts's crashes just before a tab's first page shows, and gives what the tab said. */
+export const crashesInHost = (folder: string) => runHost(folder, "http://127.0.0.1:9/", "crashes");

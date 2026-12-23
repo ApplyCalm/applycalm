@@ -10,6 +10,7 @@ import {
   navigateWithin,
 } from "@applycalm/browser-engine/navigate";
 import { PersonsTab, type TabOwner } from "@applycalm/browser-engine/owner";
+import { readableFor } from "@applycalm/browser-engine/page-owners";
 import type { PageReader, SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import { applicationFolder } from "@applycalm/core/applications";
 import { addRunEvent, confirmedSite } from "@applycalm/core/runs";
@@ -174,8 +175,11 @@ export function browserRun(
     snapshot: async () => {
       atWork();
       if (turn.theirs()) return PERSONS_TAB;
-      // A page without its process answers no read. The person's Reload brings it back.
-      if (options.tab().isCrashed()) return turn.crashed() ? { refused: "no_page" } : PERSONS_TAB;
+      // A page without its process answers no read. The person's Reload brings this turn's own back.
+      if (options.tab().isCrashed()) {
+        const over = !readableFor(options.tab(), application) || turn.crashed();
+        return over ? { refused: "no_page" } : PERSONS_TAB;
+      }
       const read = await reader.snapshot(stops());
       changed(application);
       // A held form holds every read of its tab, so a read Send it let end shows what it opened.

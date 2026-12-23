@@ -30,7 +30,7 @@ import { writeNew } from "./write-new.ts";
 export { drawnWhole, openScreen, shown, shownAt, shownWhen };
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const DEBUG_PORT = "--remote-debugging-port=0";
+export const DEBUG_PORT = "--remote-debugging-port=0";
 // Each fresh profile discards its shaders. Writing them can delay exit under load.
 const FRESH_PROFILE_ARGS = [DEBUG_PORT, "--disable-gpu-shader-disk-cache"];
 export const BUNDLE_ID = "com.applycalm.desktop.test";
@@ -382,9 +382,10 @@ function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
 }
 
 /** Starts a copy of the app on `userData` that is to quit by itself, and gives its exit code. */
-export function exitCodeOf(userData: string, cues: Cues = {}): Promise<number | null> {
-  const child = spawn(appExecutable(), [], { stdio: "ignore", env: backgroundEnv(userData, cues) });
-  return new Promise((resolve, reject) => {
+export function exitCodeOf(userData: string, cues: Cues = {}, ...args: string[]) {
+  const quiet = backgroundEnv(userData, cues);
+  const child = spawn(appExecutable(), args, { stdio: "ignore", env: quiet });
+  return new Promise<number | null>((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(new Error(`The copy was still running after ${STEP_MS} ms`));

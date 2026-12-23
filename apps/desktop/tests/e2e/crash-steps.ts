@@ -136,6 +136,12 @@ export async function crashWindow(userData: string, times = 1): Promise<void> {
   }
 }
 
+/** The address of each page the app on `userData` holds, its window's own first page included. */
+export async function pagesIn(userData: string): Promise<string[]> {
+  const list = await fetch(`${devTools(userData)}/json/list`).then((answer) => answer.json());
+  return readTargets(list).flatMap(({ type, url }) => (type === "page" ? [url] : []));
+}
+
 /** Whether the page at an address `is` takes has loaded, and undefined while it is not there. */
 export async function loaded(
   userData: string,
