@@ -26,6 +26,7 @@ import {
   useCliPicker,
 } from "./cli-picker.ts";
 import { accountOf, type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
+import { useInMenu } from "./in-menu.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
 
 export interface Source {
@@ -247,9 +248,7 @@ function starredItems(group: ItemGroup, favorites: ReturnType<typeof useFavorite
   if (isCodexSource(group.id)) return group.items.filter((item) => favorites.has(favoriteOf(item)));
   // Keep the keyboard on the same favorite when discovery returns a different order.
   const items = new Map(group.items.map((item) => [item.value, item]));
-  const order = favorites.entries
-    .filter(({ source }) => source === group.id)
-    .map(({ model }) => model);
+  const order = favorites.entries.flatMap((one) => (one.source === group.id ? one.model : []));
   return [...new Set(order)].flatMap((model) => items.get(model) ?? []);
 }
 
@@ -279,7 +278,7 @@ export function useModelBrowser(
     isCliSource(source)
       ? cliChoices(source, props, cli, favorites.entries)
       : directChoices(source, props, direct);
-  const groups = useGroups(props, sources, catalogs, choices);
+  const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
   const starred = starredGroups(groups.models, favorites);
   const saved = sources.filter(({ id }) => favorites.entries.some((entry) => entry.source === id));
   const initial = favorites.entries.length ? "favorites" : "all";

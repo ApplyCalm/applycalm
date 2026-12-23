@@ -6,6 +6,7 @@ import { useEffortChoices, useEffortWords } from "./TraitPickers.tsx";
 import type { PiEffort, PiModels } from "../../../shared/settings.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
+import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 export interface PiProps extends PickerAccess {
@@ -119,15 +120,26 @@ function LoadedPi(props: LoadedProps) {
           }
         />
       ) : null}
-      <SettingsRow
-        title={t("settings.providers.openCode.searchTitle")}
-        description={t("settings.providers.pi.link")}
-      />
+      <PiMenu models={models} />
       <SettingsRow
         title={t("settings.providers.runsRow")}
         part="pi-use"
         description={active ? t("settings.providers.pi.active") : t("settings.providers.pi.use")}
         control={active ? undefined : <UsePi model={selected} piEffort={effort} onPi={onPi} />}
+      />
+    </>
+  );
+}
+
+/** The models the menu lists, and that a search by company and role needs another agent. */
+function PiMenu({ models }: { readonly models: PiModels }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <MenuModels source="pi" models={models} ids />
+      <SettingsRow
+        title={t("settings.providers.openCode.searchTitle")}
+        description={t("settings.providers.pi.link")}
       />
     </>
   );

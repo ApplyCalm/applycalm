@@ -89,6 +89,19 @@
     },
     "saveFailed": "Your choice was not saved. Try again.",
     "setAside": "Your settings could not be read, so they were reset. The old file is kept here:",
+    "menuModels": {
+      "title": "Models in the agent menu",
+      "help": "Choose which models the menu lists and in what order. A model in use and your favorites always stay in it.",
+      "helpCodex": "Choose which models the menu lists and in what order, for every Codex account. A model in use and your favorites always stay in it.",
+      "choose": "Choose models",
+      "done": "Done",
+      "hidden": "Hidden: {{number}}",
+      "search": "Search models",
+      "up": "Move {{model}} up",
+      "down": "Move {{model}} down",
+      "moved": "{{model}} is now {{place}} of {{all}}",
+      "reset": "Show all in the usual order"
+    },
     "providers": {
       "title": "Providers",
       "listLabel": "AI providers",

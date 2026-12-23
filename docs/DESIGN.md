@@ -361,6 +361,10 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 - **Line height:** 1.5, and 1.6 for Arabic.
 - **Figures:** tabular wherever they line up, such as times and counts. A date, a time and a number are shown in the language's own form.
 
+### Models in the agent menu
+
+Each provider's page in Settings has a "Models in the agent menu" row. Its button opens the provider's models in a list, each with a box that shows it in the menu and two arrows that move it one place. A list of more than eight models has a search field, and the arrows wait while it holds words. The row says how many models are hidden, and one button shows all of them in the provider's order again. The last model shown cannot be hidden. The menu always lists the model in use, the provider's default and the favourites. The choice is one for all Codex accounts.
+
 ### Shortcuts
 
 The shortcuts are fixed. Each one is T3 Code's key for the same action, and Settings lists them all under "Keyboard shortcuts". `mod` is Cmd on a Mac and Ctrl elsewhere.

@@ -5,6 +5,7 @@ import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../share
 import { useOpenCodeModels } from "./opencode-models.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
+import { MenuModels } from "./MenuModels.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
 
 export interface OpenCodeProps extends PickerAccess {
@@ -135,6 +136,7 @@ function ListedModels(
     <>
       <SettingsRow title={title} description={modelId} control={picker} />
       {source === "direct" ? <UseModel {...props} model={model} /> : null}
+      {source === "direct" ? <MenuModels source="openCode" models={catalog} ids /> : null}
     </>
   );
 }
