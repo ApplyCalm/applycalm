@@ -1,12 +1,23 @@
 // What waits on the person in each application, as a connected phone is told it. attention.ts says
 // what waits, as it does for the desktop's notifications.
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
-import { type Attention, attentionOf } from "@applycalm/core/attention";
+import { type Attention, type AttentionKind, attentionOf } from "@applycalm/core/attention";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { Workspace } from "./workspace.ts";
 
-// The provider to use and the first CV, which only the desktop asks for.
-const ON_COMPUTER = { onComputer: true } as const;
+// Whether no call of a phone answers what waits: the provider to use, the first CV, a helper's
+// question where it may send, and a form in the tab, for Send it or Hand back.
+const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
+  question: false,
+  site: false,
+  fit: false,
+  cvChanges: false,
+  helper: true,
+  form: true,
+  ready: false,
+  agent: true,
+  failed: false,
+};
 
 /**
  * Keeps what each application at work waits on. A turn at work changes its application many times a
@@ -38,7 +49,11 @@ export class PhoneNeeds {
       const waits = await this.#waitsOf(id);
       if (waits === undefined) continue;
       const named = { application: String(id), company, role: roleTitle };
-      waiting.push({ ...named, ...waits, ...(waits.kind === "agent" ? ON_COMPUTER : {}) });
+      waiting.push({
+        ...named,
+        ...waits,
+        ...(ON_COMPUTER[waits.kind] ? { onComputer: true } : {}),
+      });
     }
     return { type: "needsYou", waiting };
   }
