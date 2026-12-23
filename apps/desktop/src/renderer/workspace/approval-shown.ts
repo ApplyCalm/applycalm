@@ -1,0 +1,67 @@
+// How much of a request its card shows, and whether that is all of it. A person cannot judge what
+// they cannot see, so Allow once waits until nothing is left out (ARCHITECTURE §3.3).
+import type { AskAccess, HarnessAsk } from "@applycalm/harness-bridge/asks";
+import { createContext } from "react";
+import { LONG, PATH, shownText, type TextLimit } from "./approval-text.ts";
+
+/** A request a yes or a no answers. */
+export type Judged = Exclude<HarnessAsk, { kind: "questions" }>;
+
+export interface Room {
+  /** For a command, or words. */
+  readonly long: TextLimit;
+  /** For a path, a site or a name. */
+  readonly path: TextLimit;
+  /** The files or places a list shows. */
+  readonly rows: number;
+}
+
+const ROWS = 200;
+
+const grown = ({ head, tail, runs }: TextLimit, times: number): TextLimit => ({
+  head: head * times,
+  tail,
+  runs: runs * times,
+});
+
+/** The room after `presses` of Show more. It grows in steps, as a page can draw only so much at once. */
+export function roomAt(presses: number): Room {
+  const times = 4 ** presses;
+  return { long: grown(LONG, times), path: grown(PATH, times), rows: ROWS * times };
+}
+
+/** The room the parts of a card have. */
+export const ShownRoom = createContext<Room>(roomAt(0));
+
+interface Held {
+  readonly long: readonly (string | undefined)[];
+  readonly paths: readonly (string | undefined)[];
+  readonly rows: number;
+}
+
+const placesOf = (access: readonly AskAccess[]) =>
+  access.map((one) => (one.to === "network" ? undefined : one.path));
+
+/** Every text and list of `ask` that its card shows. */
+function heldBy(ask: Judged): Held {
+  if (ask.kind === "server")
+    return { long: [ask.message, ask.toolGets, ask.sends], paths: [ask.server], rows: 0 };
+  if (ask.kind === "files") {
+    const paths = ask.changes.flatMap(({ path, movedTo }) => [path, movedTo]);
+    return { long: [ask.reason], paths, rows: ask.changes.length };
+  }
+  const places = placesOf(ask.access);
+  if (ask.kind === "permissions")
+    return { long: [ask.reason], paths: [ask.cwd, ...places], rows: places.length };
+  const paths = [ask.site, ask.cwd, ...places];
+  return { long: [ask.command, ask.reason], paths, rows: places.length };
+}
+
+const cut = (limit: TextLimit, oneLine: boolean) => (text: string | undefined) =>
+  text !== undefined && shownText(text, limit, oneLine).hidden > 0;
+
+/** Whether a card with `room` leaves out any part of `ask`. */
+export function leavesOut(ask: Judged, room: Room): boolean {
+  const { long, paths, rows } = heldBy(ask);
+  return rows > room.rows || long.some(cut(room.long, false)) || paths.some(cut(room.path, true));
+}

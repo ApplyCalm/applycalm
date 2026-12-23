@@ -19,11 +19,9 @@ export const COMMAND = command("command", "python3 tidy.py --keep 'letter\u202Ef
   },
 });
 
-/** A command too long to show whole, whose end does more than its start says. */
-export const LONG_COMMAND = command(
-  "long",
-  `echo ${"tidy letters and ".repeat(800)}; rm -r ${PROJECT}/old`,
-);
+/** A command too long for a card at first, whose end does more than its start says. */
+export const LONG_WORDS = `echo ${"tidy letters and ".repeat(800)}; rm -r ${PROJECT}/old`;
+export const LONG_COMMAND = command("long", LONG_WORDS);
 
 export const FILES: FakeAsk = {
   method: "item/fileChange/requestApproval",
