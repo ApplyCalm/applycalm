@@ -116,11 +116,16 @@ export const waitingQuestions = (application: number) =>
     questions.flatMap((question) => (question.answer === undefined ? [question.asked] : [])),
   );
 
-/**
- * The person's answers for `application`, each with its question and the names of the files that
- * came with it, in the order they were asked. A turn is told the files beside its messages' own.
- */
+/** The person's answers for `application`, each with its question, in the order they were asked. */
 export const givenAnswers = (application: number) =>
+  Effect.map(questionsOf(application), (questions) =>
+    questions.flatMap(({ asked, answer }) =>
+      answer === undefined ? [] : [{ question: asked.question, answer: answer.text }],
+    ),
+  );
+
+/** The answers as a turn that is sent their files is told them, each with the names of its own. */
+export const toldAnswers = (application: number) =>
   Effect.gen(function* () {
     const attached = (yield* answerFiles(application)).filter(({ kind }) => knownKind(kind));
     return (yield* questionsOf(application)).flatMap(({ asked, answer }) => {

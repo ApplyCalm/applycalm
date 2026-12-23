@@ -20,6 +20,7 @@ import { PICTURES_MAX } from "../src/picture-kind.ts";
 import {
   askQuestion,
   givenAnswers,
+  toldAnswers,
   QuestionAnswered,
   savedAnswers,
   YesOrNoOnly,
@@ -62,7 +63,7 @@ void test("an answer is kept with its files, and the next turn is told both", ()
     await atTime(folder, NOW, keepPictures(folder, application, "See this.", [PICTURE]));
     await atTime(folder, NOW, answerWithFiles(folder, application, given(1), FILES));
     assert.deepEqual(filesIn(folder, application), ["1.png", "1000000001.png", "1000000002.txt"]);
-    assert.deepEqual(await inStore(folder, givenAnswers(application)), [
+    assert.deepEqual(await inStore(folder, toldAnswers(application)), [
       { question: WHY, answer: ANSWER, files: ["map.png", "notes.pdf"] },
     ]);
     const told = await inStore(folder, toldAfterSite(folder, application));
@@ -169,7 +170,7 @@ void test("an answer takes files only while its site is confirmed, and one witho
     ]);
   }));
 
-void test("a saved answer keeps its words alone, and answers.json names the files", () =>
+void test("a saved answer and answers.json, which the agent may upload, name no file", () =>
   inFolder(async (folder) => {
     const application = await asking(folder);
     await atTime(folder, NOW, answerWithFiles(folder, application, given(1, ANSWER, true), FILES));
@@ -184,6 +185,6 @@ void test("a saved answer keeps its words alone, and answers.json names the file
     const own = await inStore(folder, applicationFolder(application));
     assert.ok(own !== null);
     assert.deepEqual(JSON.parse(readFileSync(join(folder, own, "answers.json"), "utf8")), [
-      { question: WHY, answer: ANSWER, files: ["map.png", "notes.pdf"] },
+      { question: WHY, answer: ANSWER },
     ]);
   }));

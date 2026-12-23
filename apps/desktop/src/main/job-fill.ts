@@ -11,7 +11,7 @@ import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
 import { askFrame } from "@applycalm/core/frame-ask";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
-import { givenAnswers } from "@applycalm/core/questions";
+import { toldAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
@@ -39,7 +39,7 @@ const fillData = (folder: string, application: number) =>
     const approved = events.findLast((event) => event.kind === "tailorApproved");
     if (approved?.kind !== "tailorApproved")
       return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
-    const answers = yield* givenAnswers(application);
+    const answers = yield* toldAnswers(application);
     const { form } = yield* fillSite(application);
     const asked = events.findLast((event) => event.kind === "site" && !event.framed);
     const board = asked?.kind === "site" && asked.board === true ? { board: true as const } : {};

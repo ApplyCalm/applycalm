@@ -22,19 +22,19 @@ import type {
 import type { Workspace } from "./workspace.ts";
 import { readAttachment } from "./document-reader.ts";
 
-/**
- * Reads `pictures` for application `id` and hands them to `keep`. What refuses an attachment is
- * the person's to read, so it comes back as its reason. Any other failure rises.
- */
-function keptWith(
-  workspace: Workspace,
-  id: number,
-  pictures: SentFiles,
-  keep: (
-    files: readonly SentAttachment[],
-  ) => ReturnType<typeof keepPictures | typeof answerWithFiles>,
-): Promise<PicturesAnswer> {
-  const save = Effect.gen(function* () {
+/** What refused an attachment is the person's to read, so it comes back as its reason. */
+const refusedAs = ({ reason, picture }: PictureRefused) =>
+  Effect.succeed<PicturesAnswer>({
+    kept: false,
+    reason,
+    ...(picture === undefined ? {} : { picture }),
+  });
+
+type Read = { readonly files: readonly SentAttachment[] } | PicturesAnswer;
+
+/** Reads the text of each document of `pictures` for application `id`, or says what refused one. */
+export function readFiles(workspace: Workspace, id: number, pictures: SentFiles): Promise<Read> {
+  const reading = Effect.gen(function* () {
     const batch = yield* beforeDocuments(id, pictures);
     const files: SentAttachment[] = [];
     for (const file of batch) {
@@ -52,43 +52,41 @@ function keptWith(
         return yield* new PictureRefused({ reason: read.reason, picture: name });
       files.push({ name, size: bytes.length, text: read.text });
     }
-    return yield* keep(files);
+    return { files };
   });
-  const kept: PicturesAnswer = { kept: true };
-  return workspace(
-    save.pipe(
-      Effect.as(kept),
-      Effect.catchTag("PictureRefused", ({ reason, picture }) =>
-        Effect.succeed<PicturesAnswer>({
-          kept: false,
-          reason,
-          ...(picture === undefined ? {} : { picture }),
-        }),
-      ),
-    ),
-  );
+  return workspace(reading.pipe(Effect.catchTag("PictureRefused", refusedAs)));
 }
 
+/** Runs `keep`, or says what refused a file. */
+const keptBy = (
+  workspace: Workspace,
+  keep: ReturnType<typeof keepPictures | typeof answerWithFiles>,
+): Promise<PicturesAnswer> => {
+  const kept: PicturesAnswer = { kept: true };
+  return workspace(keep.pipe(Effect.as(kept), Effect.catchTag("PictureRefused", refusedAs)));
+};
+
 /** Keeps the message with all its files, or says what refused one. */
-export function keptPictures(
+export async function keptPictures(
   workspace: Workspace,
   folder: string,
   { application, text, pictures }: PicturedMessage,
 ): Promise<PicturesAnswer> {
   const id = Number(application);
-  return keptWith(workspace, id, pictures, (files) => keepPictures(folder, id, text, files));
+  const read = await readFiles(workspace, id, pictures);
+  if (!("files" in read)) return read;
+  return keptBy(workspace, keepPictures(folder, id, text, read.files));
 }
 
-/** Keeps the person's answer on a question card with all its files, or says what refused one. */
+/** Keeps the person's answer on a question card with `files`, or says what refused one. */
 export function keptAnswer(
   workspace: Workspace,
   folder: string,
-  { application, number, text, save, pictures }: PicturedAnswer,
+  { application, number, text, save }: PicturedAnswer,
+  files: readonly SentAttachment[],
 ): Promise<PicturesAnswer> {
-  const id = Number(application);
-  return keptWith(workspace, id, pictures, (files) =>
-    answerWithFiles(folder, id, { number, text, save }, files),
-  );
+  const given = { number, text, save };
+  return keptBy(workspace, answerWithFiles(folder, Number(application), given, files));
 }
 
 /**

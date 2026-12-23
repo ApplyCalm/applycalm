@@ -175,7 +175,7 @@ for (const [language, look] of [
         const [dir = ""] = readdirSync(applications);
         assert.deepEqual(
           JSON.parse(readFileSync(join(applications, dir, "answers.json"), "utf8")),
-          [{ question: WHY, answer: ANSWER, files: [PLAN, NOTES.name] }],
+          [{ question: WHY, answer: ANSWER }],
         );
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
