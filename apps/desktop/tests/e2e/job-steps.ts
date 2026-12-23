@@ -35,7 +35,7 @@ export const firstTurnCalls = (form: string) => [
 /** Sends `text` from the composer of the new application. */
 export async function send(page: Page, say: Say, text: string): Promise<void> {
   await page.getByRole("textbox", { name: say("composer.label") }).fill(text);
-  await page.getByRole("button", { name: say("composer.send") }).click();
+  await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
 }
 
 /** Presses one letter as a keyboard of the language sends it, since Playwright knows only US keys. */
