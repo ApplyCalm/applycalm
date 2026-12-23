@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
 - 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
 - 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
+- 2026-12-24 Say in the specs and in PRIVACY.md what a permission card shows of a file change, which requests get no card, and that a secret question is refused.
 - 2026-12-24 Refuse a file change of Codex that would write over a file, as its card cannot say what is lost.
 - 2026-12-24 Open a tall permission card at its heading, say where a box has more text, keep its yes off for the first second, and say in plain words what a tool asks and how long access lasts.
 - 2026-12-24 Say that the agent has a question when its own setup asks one, where the app said it needs permission.
@@ -68,4 +69,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Refuse a phone's Try again while the person has the tab or a form waits for Send it, asked again just before the turn starts, and refuse a phone's new calls once the app quits.
 - 2026-12-23 When the person removes a phone, the turns that would follow from its calls do not start, the computer offers Try again for what it had chosen, and its waiting move leaves the person's own alone. The CV switches moved on a phone show on the computer at once.
 - 2026-12-23 Say in the Allow question that a phone can replace saved answers and how to remove it, and send a phone only the lines of a CV that change.
-- 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
