@@ -17,13 +17,13 @@ export const lastQueued = (application: number, text: string) =>
     return last && { message: last.message, sentAt: last.sentAt };
   });
 
-/** The words of a queued message that can go into a run at work. One with files waits its turn. */
+/** The words of a queued message that can go into a run at work. One with files or fields waits. */
 export const wordsToSteer = (application: number, of: QueuedMessage) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const [queued] = yield* sql<{ text: string }>`
       SELECT text FROM messages WHERE id = ${of.message} AND application_id = ${application}
-        AND sent_at = ${of.sentAt} AND read_run IS NULL
+        AND sent_at = ${of.sentAt} AND read_run IS NULL AND fields IS NULL
         AND NOT EXISTS (SELECT 1 FROM attachments WHERE message_id = messages.id)
     `;
     return queued?.text;

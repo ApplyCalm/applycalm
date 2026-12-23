@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let an allowed phone answer what waits on the person: one list of calls through the desktop's own functions, a short view of an application and the "Needs you" list. A phone cannot submit or delete an application, or change the profile or settings.
 - 2026-12-23 The calls that a phone will share with the desktop's page know who asks, and do nothing more for a phone once the person removes it. One list names them, and a phone gets a short view of an application.
 - 2026-12-23 Fixed: deleting an application while its page still loaded showed an error and could leave its other tabs open. A test of the browser failed at GitHub from the same cause.
+- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
 - 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
@@ -71,4 +72,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Copy a message from the feed, and an application's ID from its menu.
 - 2026-12-23 Rename an application in the sidebar, from its menu or with F2, and leave the job's employer and role as they are.
 - 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
-- 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.

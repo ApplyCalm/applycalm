@@ -35,6 +35,7 @@
     "./messages": "./src/messages.ts",
     "./message-steer": "./src/message-steer.ts",
     "./message-clear": "./src/message-clear.ts",
+    "./message-fields": "./src/message-fields.ts",
     "./message-reads": "./src/message-reads.ts",
     "./attachments": "./src/attachments.ts",
     "./answer-files": "./src/answer-files.ts",

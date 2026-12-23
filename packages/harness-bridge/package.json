@@ -28,6 +28,7 @@
     "./steer": "./src/steer.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
+    "./tools/job-pointed": "./src/tools/job-pointed.ts",
     "./tools/job-task": "./src/tools/job-task.ts",
     "./tools/person-reader": "./src/tools/person-reader.ts",
     "./tools/browser": "./src/tools/browser.ts",

@@ -125,6 +125,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 29, name: "application_names" },
       { migration_id: 30, name: "followed_employers" },
       { migration_id: 31, name: "paired_devices" },
+      { migration_id: 32, name: "message_fields" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
@@ -257,5 +258,6 @@ void test("the migrations make the messages table, which keeps what the person w
       "read_run",
       "steered_at",
       "clear_id",
+      "fields",
     ]);
   }));
