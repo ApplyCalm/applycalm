@@ -5,7 +5,7 @@ import { pickAgent } from "./job-agent.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
-import { NoFitProposed } from "@applycalm/core/fit";
+import { dueByAnswers, NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
 import { needsHandBack } from "@applycalm/core/page-waits";
 import { answerQuestion } from "@applycalm/core/questions";
@@ -236,14 +236,17 @@ async function answeredQuestion(
   await goesOnFilling(services, id, current);
 }
 
-/** Goes on with the fill whose card or question the person answered, unless its tab is theirs. */
+/**
+ * Goes on with the fill whose card or question the person answered, unless its tab is theirs. After
+ * a no to a frame's card the rest may be ready, and a message alone takes no tab back.
+ */
 async function goesOnFilling(services: JobServices, id: number, current: Current) {
   if (!current()) return;
   if (services.runs.working(id)) return services.runs.answeredAtWork(id, current);
   // A handoff or takeover still counts when the person reopens the app to answer.
   const { application, runs } = await services.workspace(storedJob(id));
-  if (!needsHandBack(runs.at(-1)))
-    void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
+  if (needsHandBack(runs.at(-1)) || (await services.workspace(dueByAnswers(id))) === "none") return;
+  if (current()) void services.runs.goOnUnlessAtWork(id, application.sourceUrl, current);
 }
 
 /**

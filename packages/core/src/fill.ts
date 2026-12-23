@@ -7,7 +7,7 @@ import { preferenceFacts } from "./preferences.ts";
 import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
-import { pageWaitsAfter } from "./page-waits.ts";
+import { pageWaitsAfter, readyStands } from "./page-waits.ts";
 import { append, atWork, changeStatus, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
@@ -108,8 +108,8 @@ export const keepAttached = (
 
 /**
  * Keeps that run `id`'s agent gave the tab to the person for `reason`. A form ready to submit makes
- * the application ready, unless a question or a frame's card waits; any other reason waits on the
- * person.
+ * the application ready, unless a question or a frame's card waits, or a yes to that card leaves the
+ * frame to fill. Any other reason waits on the person.
  */
 export const handOff = (
   id: number,
@@ -131,8 +131,9 @@ export const handOff = (
       ]);
       const asks = (yield* waitingAsk(application)) !== undefined;
       const asking = asks || (yield* waitingQuestions(application)).length > 0;
-      const status = reason === "ready_to_submit" && !asking ? "ready" : "needs_you";
-      yield* changeStatus(application, status);
+      const waits = asking || reason !== "ready_to_submit";
+      const stands = readyStands(yield* runsOf(application));
+      yield* changeStatus(application, waits ? "needs_you" : stands ? "ready" : "in_progress");
     });
     yield* sql.withTransaction(handing);
   });

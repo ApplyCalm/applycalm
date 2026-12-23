@@ -323,7 +323,7 @@ const fillDue = (runs: readonly StoredRun[], latest: string | null): DueTurn => 
   const last = events.findLast((event) => event.kind === "handoff");
   const handedIn = runs.find((run) => last !== undefined && run.events.includes(last));
   const read = latest === null || (handedIn !== undefined && handedIn.startedAt > latest);
-  return readyStands(events) && read ? "none" : "fill";
+  return readyStands(runs) && read ? "none" : "fill";
 };
 
 /**

@@ -420,7 +420,7 @@ export const answerSite = (
       if (open.ask.framed === true) {
         const runs = yield* runsOf(application);
         if (questionWaits(runs) || needsHandBack(runs.at(-1))) return;
-        if (readyStands(runs.flatMap((run) => run.events))) {
+        if (readyStands(runs)) {
           yield* changeStatus(application, "ready");
           return;
         }

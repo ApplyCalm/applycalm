@@ -24,6 +24,9 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 A yes to a frame's card that came before the agent handed over the rest fills the frame too, and a no after it leaves the tab with the person.
+- 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
+- 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
 - 2026-12-23 Tell the agent to leave a list with two levels to the person once it shows its first options again.
 - 2026-12-23 Tell the agent when a pick that opens a second list also made its page send the form.
 - 2026-12-23 Quit in the same page task as Approve CV, and listen before the click on a picture preview, so both tests pass on a slow Mac.
@@ -31,8 +34,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 A pick that opens a second list, as Workday's question on how you heard of a job can, now tells the agent what that list offers, on any site.
 - 2026-12-23 The form score also covers made-up copies of Workday, iCIMS, Taleo and SuccessFactors: 83 of 84 required questions, with no playbook.
 - 2026-12-23 Desk research on the application systems that jobs outside tech use, with a source for each claim.
-- 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
-- 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
 - 2026-12-23 Quit without a stop note on the CV changes when no turn took up the person's comments, so the next start offers Continue.
 - 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
 - 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.
@@ -53,11 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read the unread mark after the job's name, and show every choice of an application's menu without scrolling.
 - 2026-12-23 Mark a job in the sidebar that came to wait on the person since they last had it open, with Mark as unread in its menu.
 - 2026-12-23 Take only a message of its own site in a test page.
-- 2026-12-23 Say when ApplyCalm can't tell whether an application arrived, read the line out, and keep the main button off a sent form.
-- 2026-12-23 Read Arabic thanks for going forward as no application.
-- 2026-12-23 Ask while a form of the page still waits for the person, though the page gives thanks for another.
-- 2026-12-23 Fix what the second review of moving to Applied found: read a closing notice after a hidden icon or a script, know more Arabic buttons and receipts, leave a status the person chose meanwhile and take one form from one press.
-- 2026-12-23 Keep the move to Applied right with Delete, a restart and a quit.
-- 2026-12-23 Read a job's view in a file of its own.
-- 2026-12-23 Move a sent application to Applied by itself when its whole press arrived in plain words, and back once, read how a posting closed in words it shows and count every active minute.
-- 2026-12-23 Follow the agent's new lines after Scroll to end also when one comes in the frame the feed arrives.
