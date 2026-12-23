@@ -61,6 +61,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
 - 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
 - 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
+- 2026-12-23 Let a scripted call in a test wait for the person to act.
 - 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
 - 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
 - 2026-12-23 Fix the five marks of the attachments' screen review.
@@ -90,4 +91,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Tick and lock the models that always stay in the agent menu in Settings, say why beside each, and keep both of two changes made at once.
 - 2026-12-23 Take only the keys the shortcuts page shows: Cmd+Enter alone sends on a Mac, a comma or a minus counts by what it types, and F6 stops at the browser's bar.
 - 2026-12-23 Count Shift, Alt and their like alone as no press, as Cmd and Ctrl, and test that a shortcut the app takes leaves the watch of a sent form on.
-- 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.

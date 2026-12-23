@@ -12,11 +12,13 @@ type OneCall = typeof OneCall.Type;
 
 /**
  * One call the fake makes: a tool's name and what the agent would pass it, and the call it sends
- * `alongside` at the same time, when given, as an agent that calls two tools at once.
+ * `alongside` at the same time, when given, as an agent that calls two tools at once. A call with
+ * `when` waits until the file it names exists, so the person can do something before it.
  */
 export const FakeCallSchema = Schema.Struct({
   ...OneCall.fields,
   alongside: Schema.optionalKey(OneCall),
+  when: Schema.optionalKey(Schema.String),
 });
 export type FakeCall = typeof FakeCallSchema.Type;
 
@@ -28,7 +30,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * hands on the addresses of `finds`, one list for each web search, then says `says`. A turn that
  * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
  * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
- * works, and its agent has them once `reads` resolves, unless the turn ended first.
+ * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
+ * once the file a call waits for exists.
  */
 export interface FakeEnd {
   readonly textOnly?: boolean;
@@ -39,6 +42,7 @@ export interface FakeEnd {
   readonly stops?: Error;
   readonly waits?: boolean;
   readonly released?: (signal: AbortSignal) => Promise<void>;
+  readonly cued?: (file: string, signal: AbortSignal) => Promise<void>;
   readonly halted?: () => Promise<void>;
   readonly starts?: (signal: AbortSignal) => Promise<void>;
   readonly reads?: (signal: AbortSignal) => Promise<void>;
@@ -173,7 +177,7 @@ export function fakeHarness(
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
     turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords">,
-    work: () => Promise<void>,
+    work: (signal: AbortSignal) => Promise<void>,
   ) => {
     if (fails !== undefined) return Effect.fail(fails);
     if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
@@ -186,7 +190,7 @@ export function fakeHarness(
         turn.started?.();
         await told?.(turn.task);
         steers.open();
-        await work();
+        await work(signal);
         if (says !== undefined) await turn.said?.(says);
         if (stops !== undefined) throw stops;
         await released?.(signal);
@@ -201,7 +205,7 @@ export function fakeHarness(
   };
   return {
     runTurn: (turn) =>
-      scripted(turn, async () => {
+      scripted(turn, async (signal) => {
         const connection = await connect(turn.server);
         let tree = "";
         // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
@@ -215,8 +219,10 @@ export function fakeHarness(
             onSome: (read) => read.result.structuredContent.tree,
           });
         };
-        for (const call of calls)
+        for (const call of calls) {
+          if (call.when !== undefined) await end.cued?.(call.when, signal);
           await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
+        }
       }),
     runSearch: (turn) =>
       scripted(turn, async () => {
