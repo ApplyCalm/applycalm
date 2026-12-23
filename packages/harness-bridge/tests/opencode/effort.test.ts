@@ -79,7 +79,8 @@ void test("no direct turn is sent at a level its model does not list", () =>
     for (const effort of ["medium", "default"]) {
       const { end, calls } = await runAt(root, program, "openai/sample", effort);
       assert.equal(end, "effort", effort);
-      assert.ok(!calls.includes("session/prompt"), effort);
+      // OpenCode keeps a session nobody deletes.
+      assert.deepEqual(calls, ["auth", "initialize", "session/new", "session/delete"], effort);
     }
     writeFileSync(join(root, "reply-mistral"), "");
     const none = await runAt(root, program, "mistral/example", "low");

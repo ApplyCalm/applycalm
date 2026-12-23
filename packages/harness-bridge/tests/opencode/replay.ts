@@ -40,21 +40,30 @@ const request = Schema.decodeUnknownSync(
   ),
 );
 /** OpenCode adds a level of its own, named default, to those of the model. */
-const effort = (currentValue: string) => ({
+const effort = (currentValue: string, levels: readonly string[]) => ({
   id: "effort",
   name: "Effort",
   type: "select",
   currentValue,
-  options: ["default", "low", "high"].map((value) => ({ value, name: value })),
+  options: ["default", ...levels].map((value) => ({ value, name: value })),
 });
 const Setting = Schema.Struct({ configId: Schema.String, value: Schema.String });
 const setting = Schema.decodeUnknownSync(Setting);
+interface Asked {
+  /** The folder whose files cue what OpenCode does. */
+  readonly root: string;
+  /** The model a turn runs. */
+  readonly selected: string;
+}
 const model = { value: "openai/sample", name: "OpenAI / Sample" };
 
 /** Only the model named sample takes a level. */
-const withLevels = (options: typeof opened.configOptions) =>
+const withLevels = (options: typeof opened.configOptions, { root }: Asked) =>
   options.some((item) => item.currentValue === model.value)
-    ? [...options, effort("default")]
+    ? [
+        ...options,
+        effort("default", existsSync(join(root, "high-retired")) ? ["low"] : ["low", "high"]),
+      ]
     : options;
 
 function begun(selected: string) {
@@ -77,20 +86,20 @@ function begun(selected: string) {
 }
 
 /** The options after one was set, as OpenCode answers. */
-function set(params: unknown, selected: string) {
+function set(params: unknown, asked: Asked) {
   const { configId, value } = setting(params);
   const change = (options: typeof opened.configOptions) =>
     options.map((item) => (item.id === configId ? { ...item, currentValue: value } : item));
-  return { configOptions: change(withLevels(change(begun(selected)))) };
+  return { configOptions: change(withLevels(change(begun(asked.selected)), asked)) };
 }
 
-function answer(method: string, selected: string, params: unknown) {
+function answer(method: string, asked: Asked, params: unknown) {
   if (method === "initialize") return hello;
   if (method === "session/delete") return deleted;
   if (method === "session/prompt") return { stopReason: "end_turn" };
-  if (method === "session/set_config_option") return set(params, selected);
+  if (method === "session/set_config_option") return set(params, asked);
   if (method !== "session/new") throw new Error(method);
-  return { ...opened, configOptions: withLevels(begun(selected)) };
+  return { ...opened, configOptions: withLevels(begun(asked.selected), asked) };
 }
 
 function speak(messageId: string, text: string) {
@@ -107,6 +116,12 @@ function speak(messageId: string, text: string) {
     }),
   );
 }
+
+/** Requests OpenCode answers with an error, each with the file that cues it. */
+const REFUSED = [
+  ["session/delete", "reject-delete"],
+  ["session/set_config_option", "levels-fail"],
+] as const;
 
 export async function replay(root: string, log: (method: string) => void) {
   const selected = existsSync(join(root, "reply-mistral")) ? "mistral/example" : model.value;
@@ -134,10 +149,8 @@ export async function replay(root: string, log: (method: string) => void) {
           }),
         )(params),
       );
-    if (method === "session/delete" && existsSync(join(root, "reject-delete"))) {
-      console.log(
-        JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "Delete failed" } }),
-      );
+    if (REFUSED.some(([asked, cue]) => method === asked && existsSync(join(root, cue)))) {
+      console.log(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "No" } }));
       continue;
     }
     if (method === "session/prompt") {
@@ -162,6 +175,8 @@ export async function replay(root: string, log: (method: string) => void) {
       continue;
     }
     if (method === "$/cancel_request") continue;
-    console.log(JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, selected, params) }));
+    console.log(
+      JSON.stringify({ jsonrpc: "2.0", id, result: answer(method, { root, selected }, params) }),
+    );
   }
 }

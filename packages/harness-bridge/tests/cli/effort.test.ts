@@ -36,6 +36,29 @@ void test("a Grok Build that names no levels still lists its models, with nothin
     assert.equal(await tool.runAt("grok-one", "low"), "effort");
   }));
 
+void test("Grok Build lists its models when its levels could not be read", () =>
+  withTool("grok", async (tool) => {
+    tool.plant("goes-away");
+    const models = await tool.models();
+    assert.ok(Result.isSuccess(models));
+    assert.deepEqual(
+      models.success.map(({ reasoningEfforts }) => reasoningEfforts),
+      [undefined, undefined],
+    );
+  }));
+
+void test("a model the tool did not switch to does not get the levels of the one in use", () =>
+  withTool("antigravity", async (tool) => {
+    tool.plant("keeps-model");
+    const models = await tool.models();
+    assert.ok(Result.isSuccess(models));
+    const read = models.success.map(({ id, reasoningEfforts }) => [id, reasoningEfforts]);
+    assert.deepEqual(read, [
+      ["antigravity/one", []],
+      ["antigravity/two", undefined],
+    ]);
+  }));
+
 /** The words after the tool's name on the command line that ran the turn, without the run's folder. */
 const commandOf = (calls: string, cwd: string): string[] =>
   JSON.parse(calls.replaceAll(cwd, "<run>").trim().split("\n").at(-1) ?? "[]").slice(1);

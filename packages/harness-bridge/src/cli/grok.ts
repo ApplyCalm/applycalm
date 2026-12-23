@@ -10,7 +10,6 @@ import {
   type CliPick,
   type CliSetup,
   instructions,
-  takesEffort,
 } from "./provider.ts";
 import type { HarnessTurn } from "../harness.ts";
 
@@ -228,9 +227,10 @@ const listedModels = (setup: CliSetup, cwd: string) =>
 export const grokModels = (setup: CliSetup, cwd: string) =>
   Effect.gen(function* () {
     const models = yield* listedModels(setup, cwd);
-    const levels = yield* grokLevels(setup, cwd);
+    // Models without levels still run, so a failed read of the levels leaves them unsaid.
+    const levels = yield* Effect.option(grokLevels(setup, cwd));
     return models.map((model): CliModel => {
-      const reasoningEfforts = levels.get(model.id);
+      const reasoningEfforts = Option.getOrUndefined(levels)?.get(model.id);
       return { ...model, ...(reasoningEfforts ? { reasoningEfforts } : {}) };
     });
   });
@@ -238,9 +238,11 @@ export const grokModels = (setup: CliSetup, cwd: string) =>
 export const runGrok = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
   Effect.gen(function* () {
     if (turn.pictures?.length) return yield* Effect.fail(fail("pictures"));
-    if (pick.effort === undefined) yield* listedModels(setup, turn.cwd);
-    else if (!takesEffort(yield* grokModels(setup, turn.cwd), pick))
-      return yield* Effect.fail(fail("effort"));
+    yield* listedModels(setup, turn.cwd);
+    if (pick.effort !== undefined) {
+      const levels = (yield* grokLevels(setup, turn.cwd)).get(pick.model);
+      if (!levels?.includes(pick.effort)) return yield* Effect.fail(fail("effort"));
+    }
     const command = yield* Effect.tryPromise({
       try: () => commandOf(setup, turn, pick),
       catch: () => fail("config"),

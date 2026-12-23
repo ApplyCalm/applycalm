@@ -166,17 +166,23 @@ const open = (agent: acp.ClientContext, command: AcpCommand) =>
     const can = hello.agentCapabilities?.sessionCapabilities;
     if (hello.protocolVersion !== 1 || (!command.session && !can?.delete))
       return yield* Effect.fail(new AcpFailure({ step: "capabilities" }));
-    const limits = within(timeout);
-    const { cwd, session: begins = { mcpServers: [] }, select = [] } = command;
+    const { cwd, session: begins = { mcpServers: [] } } = command;
     const begun = yield* call("new", (signal) =>
-      agent.request(session.new, { cwd, ...begins }, limits(signal)),
+      agent.request(session.new, { cwd, ...begins }, within(timeout)(signal)),
     );
-    const set = settingOf(agent, begun.sessionId, limits);
-    let configOptions = begun.configOptions ?? null;
-    for (const selection of select) configOptions = yield* set("selection", selection);
-    configOptions = (yield* atLevel(command, configOptions, set)) ?? null;
     const remove = can?.delete ? session.delete : can?.close ? session.close : undefined;
-    return { opened: { ...begun, configOptions }, remove, version: hello.agentInfo?.version };
+    return { begun, remove, version: hello.agentInfo?.version };
+  });
+
+/** The open session with the command's options and level set. */
+const settled = (agent: acp.ClientContext, command: AcpCommand, begun: acp.NewSessionResponse) =>
+  Effect.gen(function* () {
+    const set = settingOf(agent, begun.sessionId, within(AbortSignal.timeout(20000)));
+    let configOptions = begun.configOptions ?? null;
+    for (const selection of command.select ?? [])
+      configOptions = yield* set("selection", selection);
+    configOptions = (yield* atLevel(command, configOptions, set)) ?? null;
+    return { ...begun, configOptions };
   });
 
 export function acceptsSelection(
@@ -231,9 +237,13 @@ function withSession<A>(
       );
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          const { opened, remove, version } = yield* restore(open(agent, command));
+          const { begun, remove, version } = yield* restore(open(agent, command));
+          // A session exists from here on, so an option the agent refuses still ends with cleanup.
+          const worked = settled(agent, command, begun).pipe(
+            Effect.flatMap((opened) => work({ agent, opened, version })),
+          );
           // Keep deletion failures in the typed error channel so an accepted CV survives cleanup.
-          const result = yield* Effect.exit(restore(work({ agent, opened, version })));
+          const result = yield* Effect.exit(restore(worked));
           // That agent was killed, so nothing is left to close its session.
           if (Option.getOrUndefined(Exit.findErrorOption(result))?.step === LOCKDOWN)
             return yield* result;
@@ -242,7 +252,7 @@ function withSession<A>(
               if (!remove) return;
               await agent.request(
                 remove,
-                { sessionId: opened.sessionId },
+                { sessionId: begun.sessionId },
                 { ...bounded, cancellationSignal: AbortSignal.timeout(5000) },
               );
             }),
@@ -282,11 +292,11 @@ export const acpModels = (command: AcpCommand, { deletionFailed, offered }: Offe
         const set = settingOf(agent, opened.sessionId, within(AbortSignal.timeout(20000)));
         const readLevels = ({ value: id, name }: (typeof listed)[number]) =>
           set("levels", ["model", id]).pipe(
-            Effect.map((options) => ({
-              id,
-              name,
-              reasoningEfforts: levelsOf(options, command.levels),
-            })),
+            Effect.map((options): ListedModel => {
+              const switched = listOf(options, "model")?.currentValue === id;
+              const reasoningEfforts = levelsOf(options, command.levels);
+              return { id, name, ...(switched ? { reasoningEfforts } : {}) };
+            }),
             Effect.catch(() => Effect.succeed<ListedModel>({ id, name })),
           );
         return yield* Effect.forEach(
