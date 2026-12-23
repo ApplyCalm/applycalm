@@ -100,7 +100,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
-  const { codexAccounts, codexAccount, ownCodex } = current;
+  const { codexAccounts, codexAccount, ownCodex, phones } = current;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
   const setup = change.setup ?? current.setup;
@@ -118,6 +118,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(keepAwake === undefined ? {} : { keepAwake }),
     ...(settleAfterDays === undefined ? {} : { settleAfterDays }),
     ...(followUpAfterDays === undefined ? {} : { followUpAfterDays }),
+    ...(phones === undefined ? {} : { phones }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),
     ...(codexAccount === undefined ? {} : { codexAccount }),
     ...(offMenu.length > 0 ? { offMenu } : {}),

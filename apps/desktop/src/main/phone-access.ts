@@ -1,0 +1,204 @@
+// Phone access: whether this computer listens for the person's phones, where, and what Settings
+// shows of it (docs/ARCHITECTURE.md §8). It is off until the person turns it on.
+import { randomInt } from "node:crypto";
+import type { KeyPair } from "@applycalm/core/phone-link/crypto";
+import { writeInvite } from "@applycalm/core/phone-link/invite";
+import { listPhones } from "@applycalm/core/paired-devices";
+import type { PairingShown, PhonesView } from "../shared/phones.ts";
+import type { Settings } from "../shared/settings.ts";
+import { oneAtATime } from "./one-at-a-time.ts";
+import { PhoneGuests } from "./phone-guests.ts";
+import { computerKey } from "./phone-key.ts";
+import { type Opened, PhoneListener } from "./phone-listener.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
+import type { Workspace } from "./workspace.ts";
+
+/** How often the addresses are read again, as the computer can join another network. */
+const LOOK_MS = 10_000;
+/** Below the ports systems give out by themselves, so another program rarely takes one. */
+const [FIRST_PORT, LAST_PORT] = [20_000, 32_000];
+const PORTS_TRIED = 20;
+
+interface PhoneAccessOptions {
+  /** The app's data folder, which holds this computer's key. */
+  readonly data: string;
+  readonly workspace: Workspace;
+  readonly settings: Pick<SettingsKeeper, "current" | "edit">;
+  readonly addresses: () => readonly string[];
+  readonly changed: () => void;
+  readonly failed: (error: unknown) => void;
+}
+
+type Listening = PhonesView["access"];
+const OFF: Listening = { state: "off" };
+
+export class PhoneAccess {
+  readonly #options: PhoneAccessOptions;
+  readonly #guests: PhoneGuests;
+  readonly #listener: PhoneListener;
+  readonly #turns = oneAtATime();
+  #key: KeyPair | undefined;
+  #listening: Listening = OFF;
+  #looking: NodeJS.Timeout | undefined;
+
+  constructor(options: PhoneAccessOptions) {
+    this.#options = options;
+    const { workspace, changed, failed } = options;
+    this.#guests = new PhoneGuests({
+      workspace,
+      changed,
+      failed,
+      place: () => this.#listener.place,
+    });
+    this.#listener = new PhoneListener({
+      failed,
+      meet: (caller) => this.#guests.meet(this.#ownKey(), caller),
+    });
+  }
+
+  /** Listens again as the app starts, when the person had Phone access on. */
+  async start(): Promise<void> {
+    if (this.#saved()?.on === true) await this.#turns.inTurn(() => this.#begin());
+  }
+
+  turn(on: boolean): Promise<void> {
+    return this.#turns.inTurn(async () => {
+      if (on === (this.#saved()?.on ?? false)) return;
+      if (!on) await this.#stopListening();
+      await this.#save({ ...this.#saved(), on });
+      if (on) await this.#begin();
+      this.#options.changed();
+    });
+  }
+
+  /** Leaves a port another program holds. The phones have to read a new code to find this one. */
+  otherPort(): Promise<void> {
+    return this.#turns.inTurn(async () => {
+      if (this.#listening.state !== "portTaken") return;
+      await this.#save({ on: true });
+      await this.#look();
+    });
+  }
+
+  /** Shows a code for a phone to read. It works while this computer can be reached. */
+  async showCode(): Promise<void> {
+    if (this.#listening.state === "on") await this.#guests.showCode();
+  }
+
+  stopPairing(): Promise<void> {
+    return this.#guests.stopPairing();
+  }
+
+  answer(ask: number, allow: boolean): Promise<void> {
+    return this.#guests.answer(ask, allow);
+  }
+
+  remove(phone: number): Promise<void> {
+    return this.#guests.remove(phone);
+  }
+
+  async view(): Promise<PhonesView> {
+    const phones = await this.#options.workspace(listPhones);
+    return {
+      access: this.#listening,
+      phones: phones.map((phone) => ({
+        ...phone,
+        id: String(phone.id),
+        here: this.#guests.isHere(phone.id),
+      })),
+      pairing: this.#pairingShown(),
+    };
+  }
+
+  quit(): Promise<void> {
+    return this.#turns.inTurn(() => this.#stopListening());
+  }
+
+  #saved(): Settings["phones"] {
+    return this.#options.settings.current().phones;
+  }
+
+  async #save(phones: NonNullable<Settings["phones"]>): Promise<void> {
+    await this.#options.settings.edit((current) => ({ ...current, phones }));
+  }
+
+  async #begin(): Promise<void> {
+    this.#looking = setInterval(() => {
+      void this.#turns.inTurn(() => this.#look()).catch(this.#options.failed);
+    }, LOOK_MS);
+    await this.#look();
+  }
+
+  async #stopListening(): Promise<void> {
+    clearInterval(this.#looking);
+    this.#looking = undefined;
+    await this.#guests.sendAway();
+    this.#listener.close();
+    this.#listening = OFF;
+  }
+
+  /** Listens on the addresses this computer has now, and tries again where it could not. */
+  async #look(): Promise<void> {
+    if (this.#looking === undefined) return;
+    const { state } = this.#listening;
+    const before = this.#shown();
+    try {
+      this.#key ??= await computerKey(this.#options.data);
+      this.#listening = await this.#listen(this.#options.addresses());
+    } catch (error) {
+      this.#listener.close();
+      this.#listening = { state: "failed" };
+      // Settings shows the state for as long as it lasts, and the log holds the error once.
+      if (state !== "failed") this.#options.failed(error);
+    }
+    if (this.#shown() !== before) this.#options.changed();
+  }
+
+  /** What the page would show, its code's text included, to tell whether a look changed it. */
+  #shown(): string {
+    return JSON.stringify([this.#listening, this.#listener.place]);
+  }
+
+  async #listen(addresses: readonly string[]): Promise<Listening> {
+    if (addresses.length === 0) {
+      this.#listener.close();
+      return { state: "noAddress" };
+    }
+    const kept = this.#saved()?.port;
+    if (kept === undefined) return this.#firstPort(addresses);
+    const opened = await this.#listener.listen(addresses, kept);
+    return listeningOf(opened, kept);
+  }
+
+  /** Finds a port no program uses on any of the addresses, and keeps it. */
+  async #firstPort(addresses: readonly string[]): Promise<Listening> {
+    for (let tried = 0; tried < PORTS_TRIED; tried += 1) {
+      const port = randomInt(FIRST_PORT, LAST_PORT);
+      const opened = await this.#listener.listen(addresses, port);
+      if (opened.taken.length > 0) continue;
+      if (opened.hosts.length > 0) await this.#save({ on: true, port });
+      return listeningOf(opened, port);
+    }
+    throw new Error("Every port tried for phones is taken.");
+  }
+
+  #ownKey(): KeyPair {
+    if (this.#key === undefined) throw new Error("This computer's key is not read yet.");
+    return this.#key;
+  }
+
+  #pairingShown(): PairingShown | null {
+    const { pairing } = this.#guests;
+    if (pairing?.state !== "code") return pairing ?? null;
+    const { code, until } = pairing;
+    // Another network can come while the code is on show, so its text is written each time.
+    if (this.#listening.state !== "on") return null;
+    const invite = { ...this.#listener.place, key: this.#ownKey().publicKey, code };
+    return { state: "code", text: writeInvite(invite), until };
+  }
+}
+
+function listeningOf({ hosts, taken }: Opened, port: number): Listening {
+  if (hosts.length > 0) return { state: "on" };
+  return taken.length > 0 ? { state: "portTaken", port } : { state: "noAddress" };
+}

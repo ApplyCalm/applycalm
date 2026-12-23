@@ -391,6 +391,16 @@ void test("the look of the person's own Codex stays through a change of somethin
   assert.deepEqual((await readSettings(file, ["en"])).settings.ownCodex, ownCodex);
 });
 
+void test("Phone access and its port stay through a change of something else, and no page sets them", async () => {
+  const file = freshFile();
+  const phones = { on: true, port: 24_680 };
+  const keeper = settingsKeeper(file, { language: "en", appearance: "system", phones });
+  await keeper.change({ appearance: "dark" });
+  assert.deepEqual((await readSettings(file, ["en"])).settings.phones, phones);
+  const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ phones: { on: false } });
+  assert.deepEqual(change, {});
+});
+
 // The settings of docs/T3_FEATURES.md's row on font size, contrast, motion, time format, send key
 // and confirmations. A settings file that has none of them reads as the app was before them.
 const INTERFACE = {
