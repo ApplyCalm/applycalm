@@ -6,9 +6,15 @@ import { join } from "node:path";
 import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { activeTimeOf } from "./active-time.ts";
-import { applicationFolder, ApplicationStatus, AT_WORK, statusOf } from "./applications.ts";
+import {
+  applicationFolder,
+  ApplicationNotFound,
+  ApplicationStatus,
+  AT_WORK,
+  statusOf,
+} from "./applications.ts";
 import { recordedJob } from "./fit.ts";
-import { followMove } from "./follow-ups.ts";
+import { followMove, giveBack, reminderOf } from "./follow-ups.ts";
 import { languageOf } from "./languages.ts";
 import { givenAnswers } from "./questions.ts";
 import { ownHost } from "./confirmed.ts";
@@ -41,6 +47,47 @@ export const moveApplication = (
         yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
     });
     yield* sql.withTransaction(moving);
+  });
+
+const Stood = Schema.Struct({ status: ApplicationStatus, updatedAt: Schema.String });
+
+/** Where an application stood before it was archived, with its reminder, which an undo needs. */
+export const placeOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findOneOption({
+      Request: Schema.Int,
+      Result: Stood,
+      execute: (id) => sql`
+        SELECT status, updated_at AS updatedAt FROM applications WHERE id = ${id}
+      `,
+    });
+    const found = yield* find(application);
+    if (Option.isNone(found)) return yield* new ApplicationNotFound({ id: application });
+    return { ...found.value, reminder: yield* reminderOf(application) };
+  });
+export type Place = Effect.Success<ReturnType<typeof placeOf>>;
+
+/**
+ * Puts `application` back at `place`, where it stood before the person archived it, and takes the
+ * move out of its record. Answers false, and changes nothing, once it is archived no more.
+ */
+export const undoArchive = (application: number, place: Place) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const undoing = Effect.gen(function* () {
+      if ((yield* statusOf(application)) !== "archived") return false;
+      yield* sql`
+        DELETE FROM status_moves WHERE id = (
+          SELECT MAX(id) FROM status_moves WHERE application_id = ${application}
+        )
+      `;
+      const back = { status: place.status, updated_at: place.updatedAt };
+      yield* sql`UPDATE applications SET ${sql.update(back)} WHERE id = ${application}`;
+      if (place.reminder !== undefined) yield* giveBack(place.reminder);
+      return true;
+    });
+    return yield* sql.withTransaction(undoing);
   });
 
 const Move = Schema.Struct({ status: ApplicationStatus, at: Schema.String });

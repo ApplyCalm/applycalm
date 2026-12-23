@@ -22,11 +22,11 @@ export function PersonMenu({ initial, name, groups, words }: PersonMenuProps) {
         <>
           <span
             aria-hidden="true"
-            className="grid size-6 place-items-center rounded-full bg-accent-soft text-meta font-medium text-accent-ink"
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-meta font-medium text-accent-ink"
           >
             {initial ?? <Icon icon={UserRound} />}
           </span>
-          <span className="flex-1 text-start">{name}</span>
+          <span className="min-w-0 flex-1 truncate text-start">{name}</span>
           <Icon icon={ChevronsUpDown} className="text-ink-muted" />
         </>
       }

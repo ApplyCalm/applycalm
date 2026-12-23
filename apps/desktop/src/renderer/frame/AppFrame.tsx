@@ -41,6 +41,7 @@ import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
+import { useUndo } from "./use-undo.ts";
 import { useSearchActions } from "./SearchActions.tsx";
 import { shownOrder } from "./search-groups.ts";
 import { useSearchFolders } from "./use-search-folders.tsx";
@@ -299,6 +300,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);
   useAppKeys({ base, rows: listed, openId });
   const search = useSidebarSearchWords();
+  const undo = useUndo();
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
@@ -308,6 +310,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       newApplication={newApplication}
       search={search}
       person={<Person state={state} />}
+      undo={undo}
       onPick={onPick}
     />
   );

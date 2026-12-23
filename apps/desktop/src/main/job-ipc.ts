@@ -1,6 +1,6 @@
 // The IPC handlers of the run a job link or a company and role starts. Each parses what the page sends before it is used
 // (rule 26), and the page names an application only by its id.
-import { moved, requestOrder } from "./job-request-order.ts";
+import { archiveUndone, moved, requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
@@ -311,6 +311,7 @@ function serveRecord(window: BrowserWindow, services: JobServices): void {
       return false;
     }),
   );
+  handle(window, CHANNELS.undoArchive, ApplicationIdSchema, (id) => archiveUndone(services, id));
   handle(window, CHANNELS.getJob, ApplicationIdSchema, (id) => jobView(services, Number(id)));
   handle(window, CHANNELS.getBrowserActivity, Schema.Undefined, services.runs.browserActivity);
   handle(window, CHANNELS.getJobActivity, ApplicationIdSchema, (id) =>

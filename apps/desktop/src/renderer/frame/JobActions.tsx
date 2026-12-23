@@ -11,6 +11,7 @@ import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
 import { archive, type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
 import { followUpItems } from "./follow-up-items.ts";
+import { pin } from "./job-saves.ts";
 import { moveItems } from "./move-items.ts";
 import { PageAddressContext } from "./page-address.ts";
 import { restItems } from "./rest-items.ts";
@@ -45,7 +46,7 @@ export function useJobActions() {
   // Deleting always asks, whatever the person chose for archiving.
   const ask = (asked: Asked) => {
     if (asked.kind === "delete" || askBeforeArchive) askFirst(asked);
-    else void save(asked.role, archive(asked.id, address));
+    else void save(asked.role, archive(asked, address));
   };
   const dismissed = use(CommandDismissed);
   const { t } = useTranslation();
@@ -123,12 +124,12 @@ export function useJobGroup(
       label: pinned ? t("record.unpin") : t("record.pin"),
       icon: pinned ? PinOff : Pin,
       keepRow: true,
-      run: () => saved(window.applycalm.setPinned({ application, pinned: !pinned })),
+      run: () => saved(pin(job, !pinned)),
     },
     ...restItems({ t, locale, now, job, state, save: saved }),
     ...followUpItems({ t, locale, job, save: saved }),
     ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
-    ...moveItems({ t, application, searches, now: state?.searchId ?? null, save: saved }),
+    ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });

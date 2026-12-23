@@ -15,10 +15,19 @@ import {
 } from "../src/applications.ts";
 import { listCvs } from "../src/cvs.ts";
 import { dueTurn } from "../src/fit.ts";
+import { listFollowUps, takeDue } from "../src/follow-ups.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { startRun } from "../src/runs.ts";
+import { setSettled } from "../src/settle.ts";
+import { listThreadStates } from "../src/threads.ts";
 import { askFrame } from "../src/frame-ask.ts";
-import { keepAnswersFile, keptRecord, moveApplication } from "../src/tracking.ts";
+import {
+  keepAnswersFile,
+  keptRecord,
+  moveApplication,
+  placeOf,
+  undoArchive,
+} from "../src/tracking.ts";
 import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder, plain } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
@@ -64,6 +73,48 @@ void test("a move keeps the status the person chose, when they chose it, and the
       { status: "applied", at: iso(NOW + MINUTE) },
       { status: "interview", at: iso(NOW + 2 * MINUTE) },
     ]);
+  }));
+
+void test("undoing an archive leaves the application as if it was never archived", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "applied", "2027-01-05"));
+    await atTime(folder, NOW + MINUTE, setSettled(application, true));
+    await inStore(
+      folder,
+      takeDue(() => true),
+    );
+    const before = await columns(folder);
+    const place = await inStore(folder, placeOf(application));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "archived"));
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, undoArchive(application, place)), true);
+    assert.deepEqual(await columns(folder), before);
+    const record = await inStore(folder, keptRecord(folder, application));
+    assert.deepEqual(record.moves, [{ status: "applied", at: iso(NOW + MINUTE) }]);
+    const [state] = await inStore(folder, listThreadStates);
+    assert.equal(state?.settledAt, iso(NOW + MINUTE));
+    assert.deepEqual(await inStore(folder, listFollowUps), [{ application, dueOn: "2027-01-05" }]);
+    // The person was told of it before the archive, so nothing tells of it again.
+    assert.deepEqual(
+      await inStore(
+        folder,
+        takeDue(() => true),
+      ),
+      [],
+    );
+  }));
+
+void test("an undo changes nothing once the person moved the archived application", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const place = await inStore(folder, placeOf(application));
+    await atTime(folder, NOW + MINUTE, moveApplication(application, "archived"));
+    await atTime(folder, NOW + 2 * MINUTE, moveApplication(application, "interview"));
+    const moved = await columns(folder);
+    assert.equal(await atTime(folder, NOW + 3 * MINUTE, undoArchive(application, place)), false);
+    assert.deepEqual(await columns(folder), moved);
+    const record = await inStore(folder, keptRecord(folder, application));
+    assert.equal(record.moves.length, 2);
   }));
 
 void test("a move to the status the application has keeps nothing", () =>

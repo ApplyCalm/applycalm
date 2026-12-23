@@ -13,6 +13,7 @@ import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
+import { undos } from "../frame/undo.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { useShownAgent } from "../menu-models.ts";
@@ -228,6 +229,7 @@ const actionsFor = (
  */
 async function moved(application: string, status: Status, address: PageAddress): Promise<void> {
   const kept = await window.applycalm.moveApplication({ application, status });
+  if (kept) undos.forget(application);
   if (kept && !atWork(status)) address.go(`#applications/${application}`);
 }
 

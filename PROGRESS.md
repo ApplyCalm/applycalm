@@ -54,3 +54,36 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
+- 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
+- 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
+- 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
+- 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
+- 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
+- 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
+- 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
+- 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
+- 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
+- 2026-12-23 Keep every file of a queued message when one of them can't be removed.
+- 2026-12-23 Explain in the contributor guide what each job asks for and how a change gets merged.
+- 2026-12-23 Take the pictures of waiting messages again, with the changed words, the narrow pane and the new shortcut.
+- 2026-12-23 Leave the bubble of a message the agent has read at the size it had, and keep a waiting one within it.
+- 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
+- 2026-12-23 Tell the next turn what was read after a handoff as new.
+- 2026-12-23 Count words as read by Antigravity only when their own prompt ends.
+- 2026-12-23 Tell a turn only the pictures of messages it took.
+- 2026-12-23 End a Claude Code turn that is cut off with no words waiting.
+- 2026-12-23 Wait up to two seconds for Kiro's answer about words sent as its turn ends.
+- 2026-12-23 Start a Claude Code turn once however often it lists its tools.
+- 2026-12-23 Keep a message queued when its files cannot be removed.
+- 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
+- 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
+- 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
+- 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
+- 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
+- 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
+- 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
+- 2026-12-23 Take the tab with every move but Reload once a crash ended the turn, and keep it the person's when the app closes then.
+- 2026-12-23 Let Reload after a crash open only an address that ApplyCalm itself opened, so a form that waits in a new tab stays held.
+- 2026-12-23 End what a Send it lets a page go on sending when that page crashes.
+- 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
+- 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.

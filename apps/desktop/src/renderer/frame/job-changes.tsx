@@ -4,7 +4,9 @@ import { ConfirmDialog } from "@applycalm/ui";
 import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
 import { useFrameData } from "./frame-data.ts";
+import { offerArchive } from "./job-saves.ts";
 import { type PageAddress, PageAddressContext } from "./page-address.ts";
+import { undos } from "./undo.ts";
 
 /** An application as a question about it names it. */
 export interface NamedJob {
@@ -26,20 +28,24 @@ export function useSaveJob() {
   };
 }
 
-export async function archive(id: string, address: PageAddress) {
+export async function archive({ id, role }: NamedJob, address: PageAddress) {
   const kept = await window.applycalm.moveApplication({
     application: id,
     status: "archived",
     fromRow: true,
   });
-  if (kept && address.current() === "#workspace/" + id) address.go("#applications/" + id);
+  if (!kept) return;
+  const open = address.current() === "#workspace/" + id;
+  if (open) address.go("#applications/" + id);
+  offerArchive({ id, role }, address, open);
 }
 
-async function deleteJob(id: string, address: PageAddress) {
+async function deleteJob({ id }: NamedJob, address: PageAddress) {
   // The page leaves the application first, so no screen reads one that is gone.
   if (["#workspace/" + id, "#applications/" + id].includes(address.current()))
     address.go("#applications");
   await window.applycalm.deleteApplication(id);
+  undos.forget(id);
 }
 
 export type AskedKind = "archive" | "delete";
@@ -106,7 +112,7 @@ export function AskJob({ job, kind, onClose, finalFocus }: AskProps) {
       }}
       onConfirm={(event) => {
         onClose(event);
-        void save(job.role, run(job.id, address));
+        void save(job.role, run(job, address));
       }}
     >
       <Named job={job} />

@@ -9,10 +9,11 @@ import { addApplication, statusOf } from "@applycalm/core/applications";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { listFollowUps } from "@applycalm/core/follow-ups";
 import { runsOf } from "@applycalm/core/runs";
+import { placeOf } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Layer } from "effect";
-import { moved } from "../../src/main/job-request-order.ts";
+import { archiveUndone, moved } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { sentForms } from "../../src/main/sent-forms.ts";
@@ -68,7 +69,8 @@ async function atWork(tab: number) {
   };
   const choose = (status: Status) =>
     moved(services, jobs.moves, { application: String(application), status });
-  return { workspace, application, jobs, working: working.promise, choose };
+  const undo = () => archiveUndone(services, String(application));
+  return { workspace, application, jobs, working: working.promise, choose, undo };
 }
 
 void test("a status the person chooses as the thanks wait their turn stops no work", async () => {
@@ -160,3 +162,18 @@ for (const leftFirst of [false, true])
     await choose("needsYou");
     assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [undefined, undefined]);
   });
+
+void test("undoing an archive brings the application back with its tabs, once", async () => {
+  const tab = 740;
+  const { workspace, application, choose, undo } = await atWork(tab);
+  assert.equal(await undo(), false, "nothing was archived");
+  const before = await workspace(placeOf(application));
+  await choose("archived");
+  assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [undefined, undefined]);
+  // Another application's turn took the tab meanwhile, which it keeps.
+  tabOwners.bindPrimary(tab, application + 1);
+  assert.equal(await undo(), true);
+  assert.deepEqual(await workspace(placeOf(application)), before);
+  assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [application + 1, application]);
+  assert.equal(await undo(), false, "it is back already");
+});

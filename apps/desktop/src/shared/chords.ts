@@ -38,6 +38,8 @@ export const SETTINGS: Chord = { letter: ",", shift: false, place: "Comma" };
 /** T3 Code's `mod+shift+[` and `mod+shift+]`, the thread before and after, here the application. */
 export const PREVIOUS_APPLICATION: Chord = { letter: "[", shift: true, place: "BracketLeft" };
 export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "BracketRight" };
+/** T3 Code's `mod+z`, which undoes the last change of a thread, here of an application. */
+export const UNDO: Chord = { letter: "z", shift: false };
 /** T3 Code's `mod+l`, the browser's address. */
 export const ADDRESS: Chord = { letter: "l", shift: false };
 /** T3 Code's `mod+shift+v`, which pastes as plain text and keeps a long paste in the message. */

@@ -13,6 +13,7 @@ import { CvFormScreen } from "./cvs/CvFormScreen.tsx";
 import { CvsScreen } from "./cvs/CvsScreen.tsx";
 import { CommandDismissed, CoveredContext, useCommandCover } from "./frame/covered.ts";
 import { FindRequest, findRequests } from "./frame/find-request.ts";
+import { UndoVoice } from "./frame/UndoVoice.tsx";
 import { FIRST_RUN, FrameDataContext } from "./frame/frame-data.ts";
 import { type PageAddress, PageAddressContext } from "./frame/page-address.ts";
 import { useErrors } from "./frame/use-errors.ts";
@@ -155,6 +156,7 @@ function LiveFrame({ children }: { readonly children: ReactNode }) {
   return (
     <FrameDataContext value={{ ...FIRST_RUN, person, ...workingOn, search, errors, ...failures }}>
       {children}
+      <UndoVoice />
     </FrameDataContext>
   );
 }

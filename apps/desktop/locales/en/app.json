@@ -487,6 +487,8 @@
       "to": "to",
       "or": "or",
       "sidebar": "Show or hide the sidebar",
+      "undo": "Put back an application you just archived or moved",
+      "undoNote": "For five seconds after. A web page in the browser keeps this key for itself.",
       "settings": "Open Settings",
       "nextPart": "Go to the next part of the window",
       "previousPart": "Go to the previous part of the window",
@@ -574,6 +576,17 @@
     "navigate": "↑↓ Navigate",
     "choose": "↵ Choose",
     "close": "Esc Close"
+  },
+  "undo": {
+    "archived": "Archived",
+    "settled": "Settled",
+    "snoozed": "Snoozed",
+    "unpinned": "Unpinned",
+    "moved": "Moved",
+    "one": "{{what}},",
+    "many": "{{what}} {{number}},",
+    "keys": "{{shortcut}} to undo",
+    "done": "Undone"
   },
   "frame": {
     "navigation": "Pages",
