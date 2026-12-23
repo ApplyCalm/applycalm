@@ -10,11 +10,13 @@ import { waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
 import type { FeedEvent, JobView } from "../shared/job.ts";
+import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
 import type { Workspace } from "./workspace.ts";
 
 const NO_CARDS = {
   waits: null,
+  answered: {},
   questions: [],
   site: undefined,
   fit: false,
@@ -29,6 +31,7 @@ const cardsOf = (application: number) =>
     if (attention === undefined) return NO_CARDS;
     return {
       waits: attention.kind,
+      answered: onComputer(attention),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,
@@ -107,6 +110,7 @@ export async function phoneJob(
     company: application.company,
     role: application.role,
     waits: cards.waits,
+    ...cards.answered,
     busy,
     turn: (view.working ? turnId : undefined) ?? null,
     retry: await phoneRetry(workspace, view, tab),

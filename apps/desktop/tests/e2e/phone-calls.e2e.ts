@@ -23,6 +23,8 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { COMMAND, QUESTIONS } from "./approval-asks.ts";
+import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
 import {
   choose,
   handoff,
@@ -33,14 +35,17 @@ import {
   untilEnded,
 } from "./fill-steps.ts";
 import { FIT_TURN, importCvs, importTurn, STRENGTH } from "./fit-steps.ts";
-import { firstTurnCalls, send, stopNote } from "./job-steps.ts";
+import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { HERE, pairOne } from "./phone-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
-after(() => forms.close());
+after(async () => {
+  await forms.close();
+  await closeForms();
+});
 const FORM = forms.pageUrl("greenhouse");
 /** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
 const SENDS = forms.pageUrl("choice-posts-here");
@@ -84,20 +89,25 @@ function personOn(phone: ScriptedPhone) {
   const untilNothing = async () => {
     while (needs.length > 0) assert.notEqual((await hear()).type, "closed");
   };
-  return { call, waitsFor, job, untilNothing };
+  return { call, waitsFor, job, untilNothing, waiting: () => needs };
 }
 type Person = ReturnType<typeof personOn>;
 
 /** A new application page with the person's CVs in the profile and their phone connected. */
-async function withPhone(name: string, language: "en" | "ar", turns: readonly object[]) {
+async function withPhone(
+  name: string,
+  language: "en" | "ar",
+  turns: readonly object[],
+  ownSetup = false,
+) {
   const folder = freshFolder(name);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
-  const app = await startApp(folder, { language, appearance: "light" }, HERE);
+  const app = await startApp(folder, { language, appearance: "light", ownSetup }, HERE);
   const say = messagesOf(language);
   const { phone } = await pairOne(app.page, say, folder, "Rana’s phone");
   await app.page.goto("applycalm://app/index.html#workspace/new");
   await importCvs(app.page);
-  return { app, say, person: personOn(phone), phone };
+  return { app, say, person: personOn(phone), phone, folder };
 }
 
 /** Confirms the site the agent asks about, and gives the application's id. */
@@ -342,6 +352,83 @@ void test(
       await send(page, say, "Is my first name right?");
       await triesInVain(person, page, application);
       assert.equal(await name.inputValue(), "Rana M.");
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+/** The phone sees that Codex asks for `kind`, and no call it may make answers that. */
+async function onlySees(person: Person, page: Page, kind: "approval" | "question") {
+  const { call, waitsFor, job, waiting: listed } = person;
+  const application = await waitsFor(kind);
+  assert.equal(listed()[0]?.onComputer, true);
+  const seen = await job(application);
+  assert.deepEqual([seen.waits, seen.onComputer, seen.busy], [kind, true, true]);
+  assert.deepEqual([seen.questions, seen.retry], [[], null]);
+  assert.doesNotMatch(JSON.stringify(seen), /tidy|letters/u);
+  const kept = await keptAnswers(page);
+  for (const [name, input] of [
+    ["answerQuestion", { application, number: 1, text: "Warm", save: false }],
+    ["tryJobAgain", { application, searchModel: null }],
+    ["handBack", application],
+    ["takeControl"],
+  ] as const)
+    assert.equal((await call(name, input)).done, false, name);
+  assert.deepEqual(await job(application), seen);
+  assert.equal(await cardOf(page).count(), 1);
+  assert.deepEqual(await keptAnswers(page), kept);
+  return { application, turnId: seen.turn };
+}
+
+/** Presses the yes of the first request once more, as a page would that had not heard it is over. */
+const lateYes = (page: Page, application: string) =>
+  page.evaluate(async (id) => {
+    const { runs } = await window.applycalm.getJob(id);
+    const asked = runs.find(({ events }) => events.some(({ kind }) => kind === "approval"));
+    if (asked === undefined) throw new Error("No run asked");
+    const run = asked.id;
+    await window.applycalm.answerApproval(id, { run, number: 1, allowed: true });
+  }, application);
+
+void test(
+  "a phone sees that Codex asks before it acts, can stop it and try again, and never says yes",
+  LIMIT,
+  async () => {
+    const turns = [
+      importTurn("en"),
+      { calls: firstTurnCalls(FORM) },
+      { ...FIT_TURN, asks: [COMMAND] },
+      { ...FIT_TURN, asks: [QUESTIONS] },
+    ];
+    const { app, say, person, folder } = await withPhone("phone-approvals", "en", turns, true);
+    const answers = () => [COMMAND, QUESTIONS].flatMap(({ method }) => told(folder, method));
+    try {
+      const { page } = app;
+      const { call, job, untilNothing } = person;
+      await send(page, say, FORM);
+      await confirmsSite(person);
+      await asking(page, say("approval.command"));
+      const { application, turnId } = await onlySees(person, page, "approval");
+      assert.deepEqual(answers(), []);
+      assert.equal((await call("stopJob", { application, turnId })).done, true);
+      await shown(stopNote(page, say), { timeout: STEP_MS });
+      assert.equal(await cardOf(page).count(), 0);
+      assert.deepEqual(await keptAnswers(page), ["unanswered"]);
+      await lateYes(page, application);
+      const { retry, onComputer } = await job(application);
+      assert.equal(onComputer, undefined);
+      const again = { application, searchModel: retry?.searchModel ?? null };
+      assert.equal((await call("tryJobAgain", again)).done, true);
+      // The new turn asks anew, and nothing the person did before answers it.
+      await asking(page, say("approval.questions"));
+      await onlySees(person, page, "question");
+      const marked = await call("moveApplication", { application, status: "applied" });
+      assert.equal(marked.done && marked.value, true);
+      await untilNothing();
+      await shown(cardOf(page), { state: "detached", timeout: STEP_MS });
+      assert.deepEqual(await keptAnswers(page), ["unanswered", "unanswered"]);
+      assert.doesNotMatch(JSON.stringify(answers()), /accept|Warm/u);
     } finally {
       await app.close();
     }

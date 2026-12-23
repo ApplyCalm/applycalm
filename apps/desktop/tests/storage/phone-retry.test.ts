@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
+import { askApproval, endTurn } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { dueTurn } from "@applycalm/core/fit";
 import { noteHeld, noteHeldEnded } from "@applycalm/core/held-forms";
@@ -107,6 +108,23 @@ void test("after a plain Stop the tab is free, until the person takes it again",
     // Taken after their Hand back and before its run began.
     tab.persons = [application];
     await assert.rejects(tries(), Refused);
+  }));
+
+void test("a phone's Try again waits while the agent's request does, and is there after their Stop", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await failedFill(workspace, folder);
+    const { services } = theTab(workspace, application);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(askApproval(run, { asks: "command" }));
+    const open = await viewOf(workspace, application, { working: true, turnId: 7 });
+    await assert.rejects(phoneTries(services, open, asked()), Refused);
+    await workspace(endTurn(run, "failed", { kind: "ended", reason: "byPerson" }));
+    const { stands, tabFree } = await phoneTries(
+      services,
+      await viewOf(workspace, application),
+      asked(),
+    );
+    assert.deepEqual([await stands?.(), tabFree?.()], [true, true]);
   }));
 
 void test("another application's tab the person takes as the turn waits keeps it from starting", () =>

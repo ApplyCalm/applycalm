@@ -27,6 +27,8 @@ export interface Attention {
   readonly kind: AttentionKind;
   /** The same for as long as the same thing waits, so it is told of once. */
   readonly key: string;
+  /** What the agent's own setup asks, a question of its own too. Its card alone answers it. */
+  readonly request?: true;
 }
 
 // The person's own ends, a closed posting, which the feed says, and the app's closing are no news.
@@ -101,7 +103,8 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
   const first = waitingApprovals(run)[0];
   const asked = run.events.find((event) => event.kind === "approval" && event.number === first);
   const isQuestion = asked?.kind === "approval" && asked.asks === "questions";
-  return { kind: isQuestion ? "question" : "approval", key: `approval:${run.id}:${String(first)}` };
+  const key = `approval:${run.id}:${String(first)}`;
+  return { kind: isQuestion ? "question" : "approval", key, request: true };
 }
 
 /**
