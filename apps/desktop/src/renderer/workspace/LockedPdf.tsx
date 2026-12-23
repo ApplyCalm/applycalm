@@ -1,4 +1,4 @@
-import { Lock, X } from "lucide-react";
+import { Lock, LockOpen, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, CutText, Dialog, Icon, IconButton, TextField } from "@applycalm/ui";
@@ -21,7 +21,6 @@ export function LockedRow({ name, onUnlock, remove }: LockedRowProps) {
       <CutText className="min-w-0 flex-1" text={name} title={name} />
       <Button
         size="small"
-        kind="plain"
         aria-label={t("composer.unlockNamed", { name })}
         onClick={(event) => {
           if (event.detail <= 1) onUnlock?.();
@@ -116,6 +115,7 @@ export function UnlockDialog({
           </Button>
           <Button
             kind="main"
+            icon={LockOpen}
             type="submit"
             form={form}
             onClick={(event) => {

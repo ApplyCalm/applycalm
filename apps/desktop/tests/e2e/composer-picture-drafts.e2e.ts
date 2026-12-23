@@ -217,7 +217,7 @@ for (const language of ["en", "ar"] as const) {
         const src = await opener.locator("img").getAttribute("src");
         assert.notEqual(src, await preview.first().locator("img").getAttribute("src"));
         await opener.press("Enter");
-        const dialog = page.getByRole("dialog", { name: say("composer.previewTitle") });
+        const dialog = page.getByRole("dialog", { name });
         const full = dialog.getByRole("img", { name });
         await shown(full);
         assert.equal(await full.getAttribute("src"), src);

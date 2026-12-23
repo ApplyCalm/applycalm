@@ -47,6 +47,7 @@ async function drawsPicture(dialog: Locator, name: string, at: string) {
   await shown(picture, { timeout: STEP_MS });
   assert.ok(await picture.evaluate((image) => image.clientWidth > 300));
   await shown(dialog.getByText(at, { exact: true }));
+  await shown(dialog.getByRole("heading", { name, exact: true }));
 }
 
 const LOOKS = [
@@ -73,7 +74,7 @@ for (const [language, appearance] of LOOKS) {
         await shown(opener);
         await attachmentShot(page, join(shots, `${label}-feed.png`));
         await opener.click();
-        const dialog = page.getByRole("dialog", { name: say("composer.previewTitle") });
+        const dialog = page.getByRole("dialog");
         await drawsPicture(dialog, "second.png", at("2"));
         assert.equal(await page.locator("[data-part=page]").count(), 0, "the page covers it");
         await attachmentShot(page, join(shots, `${label}-picture.png`));
@@ -147,7 +148,7 @@ void test("a picture sent alone opens with no way to another", LIMIT, async () =
     await toFit(page, say);
     const feed = await sendPictures(page, say, ["alone.png"], WORDS.en);
     await previewOf(feed, say, "alone.png").press("Enter");
-    const dialog = page.getByRole("dialog", { name: say("composer.previewTitle") });
+    const dialog = page.getByRole("dialog", { name: "alone.png" });
     await shown(dialog.getByRole("img", { name: "alone.png" }), { timeout: STEP_MS });
     assert.equal(await dialog.getByRole("button").count(), 1);
     await page.keyboard.press("ArrowRight");

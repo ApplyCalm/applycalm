@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import {
   CancelWaiting,
-  DraftFilesNote,
+  DraftLine,
   FoldedNote,
   InterruptedFile,
   PictureStrip,
@@ -17,12 +17,10 @@ interface DraftFilesProps {
   readonly files: ReturnType<typeof useDraftFiles>;
   /** Other lines stand by the files, so their list leaves room. */
   readonly warning: boolean;
-  /** The id of the line that says how long the draft lasts, for a field it describes. */
-  readonly note: string;
 }
 
 /** The files of a draft with what waits on the person, and the lines that say so. */
-export function DraftFiles({ files, warning, note }: DraftFilesProps) {
+export function DraftFiles({ files, warning }: DraftFilesProps) {
   const { t } = useTranslation();
   const { draft, draftKey, pictures, documents, remove, takes } = files;
   const past = useOffReason(pastRoom(draft.pictures) ? "room" : undefined, undefined);
@@ -46,22 +44,12 @@ export function DraftFiles({ files, warning, note }: DraftFilesProps) {
           )),
         ]}
       </DocumentList>
-      <p
+      <DraftLine
         role="alert"
-        className={draft.interrupted.length > 0 ? "text-small text-danger" : "sr-only"}
-      >
-        {draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
-      </p>
-      <p
-        role="status"
-        className={files.locked.length > 0 ? "text-small text-ink-muted" : "sr-only"}
-      >
-        {files.locked.length > 0 ? t("composer.off.locked") : null}
-      </p>
-      <p role="alert" className={past === undefined ? "sr-only" : "text-small text-danger"}>
-        {past}
-      </p>
-      <DraftFilesNote id={note} attached={files.attached} />
+        words={draft.interrupted.length > 0 ? t("composer.off.interrupted") : null}
+      />
+      <DraftLine role="status" words={files.locked.length > 0 ? t("composer.off.locked") : null} />
+      <DraftLine role="alert" words={past ?? null} />
       {files.waiting ? <CancelWaiting draftKey={draftKey} /> : null}
       {takes ? <FoldedNote name={draft.folded} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, ContentText, CutText, Dialog, FOCUS, IconButton } from "@applycalm/ui";
+import { Button, ContentText, Dialog, FOCUS, IconButton } from "@applycalm/ui";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -99,25 +99,23 @@ function PicturePreview({ preview, onClose }: PicturesProps) {
   const picture = pages[index];
   const several = pages.length > 1;
   const turn = (by: 1 | -1) => setTurned({ of: preview, at: turnedTo(index, by, pages.length) });
-  const fileName = picture ? (
-    <span aria-live="polite" aria-atomic="true" className="flex min-w-0 items-baseline gap-2">
-      <CutText text={picture.name} className="block min-w-0" />
-      {several ? (
-        <span className="shrink-0 tabular-nums">
-          {t("composer.pictureAt", {
-            at: count(index + 1, locale),
-            of: count(pages.length, locale),
-          })}
-        </span>
-      ) : null}
+  const place = several && (
+    <span aria-live="polite" aria-atomic="true" className="tabular-nums">
+      <span className="sr-only">{picture?.name}</span>
+      <span>
+        {t("composer.pictureAt", {
+          at: count(index + 1, locale),
+          of: count(pages.length, locale),
+        })}
+      </span>
     </span>
-  ) : null;
+  );
   return (
     <Dialog
       open={picture !== undefined}
       onClose={onClose}
-      title={t("composer.previewTitle")}
-      description={fileName}
+      title={picture?.name ?? ""}
+      {...(place ? { description: place } : {})}
       footer={
         <>
           {several ? <Turns onTurn={turn} /> : null}

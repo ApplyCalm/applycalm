@@ -157,7 +157,7 @@ for (const [language, look] of [
         await sendOf(page, say).scrollIntoViewIfNeeded();
         await shown(sendOf(page, say));
         await attachmentShot(page, join(shots, `${label}-draft-small.png`));
-        await setPageSize(page, { width: 1280, height: 800 });
+        await setPageSize(page, { width: 1280, height: 768 });
         await sendOf(page, say).click();
         const files = card.locator("[data-part=answer-files]");
         await shown(files, { timeout: STEP_MS });
