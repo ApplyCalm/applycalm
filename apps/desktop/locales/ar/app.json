@@ -667,6 +667,7 @@
     "appliedByItself": "تم التقديم، بعد أن أكّد {{site}} وصول الطلب",
     "moved": "نُقل إلى {{status}}",
     "postingClosed": "أُغلق الإعلان",
+    "workers": "الوكلاء والوكلاء المساعدون",
     "active": "مدة نشاطك على هذا الطلب: {{time}}."
   },
   "pdf": {
@@ -866,6 +867,18 @@
     "formSent": "أرسلت نموذجًا في {{site}}.",
     "agentChanged": "تغيّر الوكيل",
     "agentChangedTo": "إلى",
+    "helper": {
+      "name": "وكيل مساعد",
+      "noTask": "لم يُحفظ ما طُلب منه",
+      "working": "يعمل منذ {{duration}}",
+      "workingNow": "يعمل",
+      "finished": "انتهى خلال {{duration}}",
+      "failed": "فشل بعد {{duration}}",
+      "stoppedByYou": "أوقفتَه بعد {{duration}}",
+      "stoppedWithRun": "توقف مع الوكيل بعد {{duration}}",
+      "stoppedWithApp": "توقف عند إغلاق ApplyCalm",
+      "stop": "إيقاف هذا الوكيل المساعد"
+    },
     "did": {
       "readPage": "قرأ الصفحة",
       "openPage": "فتح صفحة",
@@ -1253,6 +1266,9 @@
     "question": "سؤال بانتظارك: {{question}}",
     "long": "{{text}}… البقية في سجل العمل",
     "stopped": "توقف الوكيل",
+    "helperFinished": "انتهى وكيل مساعد: {{task}}",
+    "helperFailed": "فشل وكيل مساعد: {{task}}",
+    "helperStopped": "توقف وكيل مساعد: {{task}}",
     "why": "توقف الوكيل. السبب في سجل العمل"
   },
   "waiting": {

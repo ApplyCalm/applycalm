@@ -52,6 +52,8 @@ export interface Runs {
   readonly latestRun: Map<number, { run: number; over: AbortSignal }>;
   /** A retry must wait until the previous tailoring proposal reaches the workspace. */
   readonly tailoring: Set<number>;
+  /** The helpers of each application's latest turn that could ask any. One over stops nothing. */
+  readonly helpers: Map<number, ManagedHelperRunner>;
   /** The question about its provider each application's last turn ended with. */
   readonly asked: Map<number, ProviderQuestion>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
@@ -78,6 +80,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     working: new Map(),
     latestRun: new Map(),
     tailoring: new Set(),
+    helpers: new Map(),
     asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
@@ -377,6 +380,7 @@ async function toolsOf(
       onChanged: () => options.changed(application),
     });
     made.helpers = runner;
+    runs.helpers.set(application, runner);
     return runner;
   };
   const drive = () => {

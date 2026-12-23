@@ -4,6 +4,7 @@ import { shownAnswerFiles } from "@applycalm/core/answer-files";
 import { ApplicationNotFound, appliedAtOf, listApplications } from "@applycalm/core/applications";
 import { shownMessages, takesPictures } from "@applycalm/core/attachments";
 import { dueTurn, jobFit } from "@applycalm/core/fit";
+import { helpersOf } from "@applycalm/core/helpers";
 import { leftOver } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
 import { Effect } from "effect";
@@ -23,6 +24,7 @@ export const storedJob = (id: number) =>
       application: found,
       appliedAt: yield* appliedAtOf(id),
       runs,
+      helpers: yield* helpersOf(id),
       fit: yield* jobFit(id),
       cvs: yield* cvsOfJob(runs),
       due,

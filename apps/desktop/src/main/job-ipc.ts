@@ -30,6 +30,7 @@ import {
   RetrySchema,
   type SiteAnswer,
   SiteAnswerSchema,
+  StopHelperSchema,
   StopJobSchema,
 } from "../shared/job.ts";
 import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
@@ -411,6 +412,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
+  handle(window, CHANNELS.stopHelper, StopHelperSchema, ({ application, helper }) =>
+    runs.stopHelper(Number(application), helper),
+  );
   serveJobActions(window, services, ordered);
   serveTailored(window, services, ordered, (id, current) =>
     againUnlessAtWork(services, id, current),

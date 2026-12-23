@@ -16,7 +16,8 @@ export const linkOnly = ({ pi, cli }: { pi?: true; cli?: CliProvider | undefined
 export const usedIn = (run: JobRun): Used | undefined =>
   run.events.find((event): event is Used => event.kind === "agentUsed");
 
-const wordsOf = ({
+/** The agent a run names, by the parts its name shows. */
+export const wordsOf = ({
   pi,
   openCode,
   cli,
@@ -24,7 +25,7 @@ const wordsOf = ({
   model,
   effort,
   serviceTier,
-}: Used): AgentWords => ({
+}: Omit<Used, "kind" | "at" | "account">): AgentWords => ({
   ...(pi ? { pi } : {}),
   ...(openCode ? { openCode } : {}),
   ...(cli ? { cli } : {}),

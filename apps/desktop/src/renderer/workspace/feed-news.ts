@@ -9,6 +9,8 @@ export interface Heard {
   /** The run at work, by its key. */
   readonly run: string | undefined;
   readonly steps: number;
+  /** The helpers at work, by their keys. */
+  readonly helping: ReadonlySet<string>;
 }
 
 export interface News {
@@ -16,6 +18,7 @@ export interface News {
   readonly started: boolean;
   /** The run at work ended, and nothing after it waits on the person or says why. */
   readonly done: boolean;
+  /** The entries that are new, and each helper that ended since. */
   readonly entries: readonly FeedItem[];
   /** The step the run is at now, when it is a new one. */
   readonly step: RunRow | undefined;
@@ -34,6 +37,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
   "maybeSent",
   "hidden",
   "tookOver",
+  "helper",
 ];
 
 /** An entry that says on its own how the run ended, or what the person does next. */
@@ -52,6 +56,8 @@ const works = (item: FeedItem): boolean =>
 const stepsOf = (item: FeedItem | undefined): readonly RunRow[] =>
   item?.kind === "run" ? item.steps : [];
 
+const helps = (item: FeedItem): boolean => item.kind === "helper" && item.state === "working";
+
 /** The newest of `steps` when there are more than were `heard`. */
 const newest = (steps: readonly RunRow[], heard: number): RunRow | undefined =>
   steps.length > heard ? steps.at(-1) : undefined;
@@ -68,17 +74,24 @@ export function newsOf(
   const at = feed.findLastIndex(works);
   const run = at < 0 ? undefined : keys[at];
   const steps = stepsOf(feed[at]);
-  const now = { keys: new Set([...(heard?.keys ?? []), ...keys]), run, steps: steps.length };
+  const helping = new Set(feed.flatMap((item, index) => (helps(item) ? (keys[index] ?? []) : [])));
+  const now = {
+    keys: new Set([...(heard?.keys ?? []), ...keys]),
+    run,
+    steps: steps.length,
+    helping,
+  };
   if (heard === undefined) return { heard: now, news: undefined };
   const same = run === heard.run;
   const ended = same || heard.run === undefined ? undefined : feed[keys.indexOf(heard.run)];
   const lastRun = feed.findLastIndex((entry) => entry.kind === "run");
+  const fresh = (key = "") => !heard.keys.has(key) || (heard.helping.has(key) && !helping.has(key));
   return {
     heard: now,
     news: {
       started: run !== undefined && run !== heard.run,
       done: run === undefined && heard.run !== undefined && !feed.slice(lastRun).some(speaks),
-      entries: feed.filter((_, index) => !heard.keys.has(keys[index] ?? "")),
+      entries: feed.filter((_, index) => fresh(keys[index])),
       step: newest(steps, same ? heard.steps : 0),
       lastStep: newest(stepsOf(ended), heard.steps),
     },

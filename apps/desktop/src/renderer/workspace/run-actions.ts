@@ -50,6 +50,8 @@ export interface RunActions {
    * false when the first tab holds no form of this application, as after the app started again.
    */
   readonly reviewForm: () => Promise<boolean>;
+  /** Stop on helper `helper` alone. It fails when the helper was not stopped. */
+  readonly stopHelper?: (helper: number) => Promise<void>;
   readonly openSearchLink?: (link: string) => Promise<boolean>;
   /** Send it on the line of the form `form` the guard held (ARCHITECTURE §4.4). */
   readonly sendHeldForm: (form: string) => void;

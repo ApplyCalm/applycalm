@@ -3,6 +3,7 @@
 // checks each input with these schemas (rule 26), and the preload each answer.
 import { Schema } from "effect";
 import { ListedApplicationSchema, StatusSchema } from "./applications.ts";
+import { WorkerSchema } from "./helpers.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
 /** Only Archive uses fromRow so a failed save can name the job in the sidebar. */
@@ -37,6 +38,8 @@ export const RecordSchema = Schema.Struct({
       site: Schema.optionalKey(Schema.String),
     }),
   ),
+  /** Each agent that worked on it with the helpers it asked, or none where none asked a helper. */
+  workers: Schema.Array(WorkerSchema),
   /** How long the person was active in it, in milliseconds. */
   activeMs: Schema.Int,
 });

@@ -1,0 +1,71 @@
+// Where a helper stands in the feed, how long it worked and what it says (ARCHITECTURE §3.7).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import type { Helper } from "../../../src/shared/helpers.ts";
+import { at, NOW, run, view, WORDS } from "./fill-view.ts";
+
+const helper = (second: number, change: Partial<Helper> = {}): Helper => ({
+  id: 20 + second,
+  run: 1,
+  startedAt: at(second),
+  endedAt: at(second + 5),
+  task: "Check the gaps.",
+  state: "finished",
+  result: "One gap: no Rust.",
+  ...change,
+});
+const said = (second: number) => ({ kind: "agent", text: "Words", at: at(second) }) as const;
+const feedOf = (...given: Parameters<typeof view>) =>
+  applicationOf(view(...given), WORDS, NOW).feed;
+
+void test("a helper stands where it started, among its own run's words and the person's", () => {
+  const feed = feedOf([run([said(5), said(20)], "ended", 1), run([said(25)], "ended", 2)], {
+    helpers: [helper(10), helper(22), helper(30, { run: 2 })],
+    wrote: [{ text: "Look at the skills too", sentAt: at(12) }],
+  });
+  assert.deepEqual(
+    feed.slice(1).map((item) => (item.kind === "helper" ? item.id : item.kind)),
+    ["run", "agent", 30, "person", "agent", 42, "run", "agent", 50],
+  );
+});
+
+void test("a helper at work counts its seconds, and one that ended keeps how long it took", () => {
+  const working = { state: "working", endedAt: null, result: null } as const;
+  const feed = feedOf([run([], "working")], {
+    working: true,
+    helpers: [helper(10, working), helper(20)],
+  });
+  assert.deepEqual(feed.slice(2), [
+    {
+      kind: "helper",
+      at: new Date(at(10)),
+      id: 30,
+      state: "working",
+      seconds: 40,
+      task: "Check the gaps.",
+    },
+    {
+      kind: "helper",
+      at: new Date(at(20)),
+      id: 40,
+      state: "finished",
+      seconds: 5,
+      task: "Check the gaps.",
+      result: "One gap: no Rust.",
+    },
+  ]);
+});
+
+void test("a helper the app closed on gives no length, as its end is the app's next start", () => {
+  const [, , item] = feedOf([run([])], {
+    helpers: [helper(10, { state: "appClosed", task: null, result: null })],
+  });
+  assert.deepEqual(item, {
+    kind: "helper",
+    at: new Date(at(10)),
+    id: 30,
+    state: "appClosed",
+    seconds: null,
+  });
+});

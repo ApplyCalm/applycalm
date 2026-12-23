@@ -33,6 +33,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
       events: withAshbyMarked(services.playbooks, events),
       ...(hidden === undefined ? {} : { hidden }),
     })),
+    helpers: stored.helpers,
     fit: stored.fit,
     language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
     cvs: stored.cvs,

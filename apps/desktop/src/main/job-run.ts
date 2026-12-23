@@ -231,6 +231,8 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /** The person's Stop: the turn at work ends, and the run keeps that the person stopped it. */
   readonly stop: (application: number) => Promise<void>;
+  /** The person's Stop on one helper of the turn at work, which goes on without it. */
+  readonly stopHelper: (application: number, helper: number) => Promise<void>;
   /** The number of the latest move the person made of each application, counted as each arrives. */
   readonly moves: Map<number, number>;
   /**
@@ -518,6 +520,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (id) => stopByPerson(runs, id),
+    stopHelper: async (id, helper) => runs.helpers.get(id)?.stopOne(helper),
     moves: new Map(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),

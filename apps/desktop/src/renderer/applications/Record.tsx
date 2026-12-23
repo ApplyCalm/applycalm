@@ -18,6 +18,7 @@ import { atWork } from "./live-record.ts";
 import { PostingMark } from "./PostingMark.tsx";
 import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
 import { ApplicationCrumb } from "./SearchCrumb.tsx";
+import { Workers } from "./Workers.tsx";
 import { SnoozePicker } from "./SnoozePicker.tsx";
 
 function eventWord(t: TFunction, event: RecordEvent): string {
@@ -351,6 +352,7 @@ export function ApplicationRecord({
   /** The job search the page shows, which its title names. */
   readonly shownSearch?: string | undefined;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   return (
     <section
@@ -387,6 +389,11 @@ export function ApplicationRecord({
         <Answers kept={kept} />
         <Job kept={kept} />
         <Activity kept={kept} />
+        {kept.workers === undefined ? null : (
+          <Section title={t("record.workers")}>
+            <Workers workers={kept.workers} />
+          </Section>
+        )}
       </div>
     </section>
   );
