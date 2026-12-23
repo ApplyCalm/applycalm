@@ -53,17 +53,18 @@ const ended = async (run: Effect.Effect<string, { readonly step: string }>) => {
   return Result.isFailure(result) ? result.failure.step : result.success;
 };
 
-/** Sends `words` into the turn `run` starts as soon as it takes them, and when its agent got them. */
+/** Sends `words` into the turn `run` starts as soon as it takes them, and when its agent got each. */
 async function steered(
   run: (part: { takesWords: (steer: Steer) => void }) => Parameters<typeof ended>[0],
-  words: string,
+  words: readonly string[],
 ) {
-  let got: ReturnType<Steer> | undefined;
+  const got: ReturnType<Steer>[] = [];
   const takesWords = (steer: Steer) => {
-    got = steer(words);
+    got.push(...words.map(steer));
   };
   const end = await ended(run({ takesWords }));
-  return { end, taken: got !== undefined, at: await got };
+  const [at, later] = await Promise.all(got);
+  return { end, taken: got.length > 0, at, later };
 }
 
 const runs = (pid: number) => {
@@ -114,9 +115,9 @@ function toolIn(folder: string, provider: CliProvider) {
     turn: (model: string) => harness(model).runTurn(turn),
     run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>
       ended(harness(model).runTurn({ ...turn, pictures })),
-    steer: (model: string, words: string, scenario = "") => {
+    steer: (model: string, words: string | readonly string[], scenario = "") => {
       if (scenario) writeFileSync(join(folder, "steers"), scenario);
-      return steered((part) => harness(model).runTurn({ ...turn, ...part }), words);
+      return steered((part) => harness(model).runTurn({ ...turn, ...part }), [words].flat());
     },
     search: (model: string) => ended(harness(model).runSearch(search)),
     models: () => Effect.runPromise(Effect.result(inspectCli(provider, setup, folder))),
