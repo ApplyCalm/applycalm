@@ -61,6 +61,8 @@ export const HarnessAsk = Schema.Union([
     message: Schema.String,
     /** What a yes sends the server, as JSON, when it is more than the yes. */
     sends: Schema.optionalKey(Schema.String),
+    /** What the tool it wants to run gets, as JSON, by the request's own word. */
+    toolGets: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
 ]);
