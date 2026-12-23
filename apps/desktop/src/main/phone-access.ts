@@ -63,12 +63,27 @@ export class PhoneAccess {
 
   turn(on: boolean): Promise<void> {
     return this.#turns.inTurn(async () => {
-      if (on === (this.#saved()?.on ?? false)) return;
-      if (!on) await this.#stopListening();
-      await this.#save({ ...this.#saved(), on });
-      if (on) await this.#begin();
-      this.#options.changed();
+      // An Off that could not be saved leaves the two apart, and On has to work after it.
+      if (on === (this.#saved()?.on ?? false) && on === (this.#looking !== undefined)) return;
+      try {
+        await (on ? this.#turnOn() : this.#turnOff());
+      } finally {
+        this.#options.changed();
+      }
     });
+  }
+
+  async #turnOn(): Promise<void> {
+    await this.#save({ ...this.#saved(), on: true });
+    await this.#begin();
+  }
+
+  async #turnOff(): Promise<void> {
+    try {
+      await this.#stopListening();
+    } finally {
+      await this.#save({ ...this.#saved(), on: false });
+    }
   }
 
   /** Leaves a port another program holds. The phones have to read a new code to find this one. */
@@ -132,9 +147,12 @@ export class PhoneAccess {
   async #stopListening(): Promise<void> {
     clearInterval(this.#looking);
     this.#looking = undefined;
-    await this.#guests.sendAway();
-    this.#listener.close();
-    this.#listening = OFF;
+    try {
+      await this.#guests.sendAway();
+    } finally {
+      this.#listener.close();
+      this.#listening = OFF;
+    }
   }
 
   /** Listens on the addresses this computer has now, and tries again where it could not. */
@@ -189,10 +207,11 @@ export class PhoneAccess {
 
   #pairingShown(): PairingShown | null {
     const { pairing } = this.#guests;
-    if (pairing?.state !== "code") return pairing ?? null;
+    // No phone can ask now, and no new code can be shown.
+    if (pairing === undefined || this.#listening.state !== "on") return null;
+    if (pairing.state !== "code") return pairing;
     const { code, until } = pairing;
     // Another network can come while the code is on show, so its text is written each time.
-    if (this.#listening.state !== "on") return null;
     const invite = { ...this.#listener.place, key: this.#ownKey().publicKey, code };
     return { state: "code", text: writeInvite(invite), until };
   }

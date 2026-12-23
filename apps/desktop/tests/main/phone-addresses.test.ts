@@ -35,6 +35,8 @@ void test("containers, virtual machines and VPN tunnels are left out", () => {
   ])
     assert.deepEqual(phoneAddresses({ [name]: [on("192.168.64.1")] }), [], name);
   assert.deepEqual(phoneAddresses({ "Ethernet 2": [on("192.168.56.1", "0A:00:27:00:00:05")] }), []);
+  // WireGuard names its adapter after the tunnel on Windows, and it has no hardware address.
+  assert.deepEqual(phoneAddresses({ office: [on("10.8.0.5", "00:00:00:00:00:00")] }), []);
   // These carry the network itself.
   for (const name of ["br0", "bridge0", "vEthernet (External)", "wlan0", "Wi-Fi"])
     assert.deepEqual(phoneAddresses({ [name]: [on("192.168.1.9")] }), ["192.168.1.9"], name);

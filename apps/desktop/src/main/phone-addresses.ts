@@ -23,10 +23,10 @@ export const isNearby = (from: string | undefined, address: string): boolean =>
   from !== undefined && (from === address || isPrivateAddress(from));
 
 // A computer's own containers and virtual machines, where no phone is, and the tunnels of a VPN,
-// whose far end can be a whole company.
+// whose far end can be a whole company. A tunnel can have any name, but no hardware address.
 const VIRTUAL =
   /^(docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|podman|cni|flannel|cali|tunl|kube-ipvs|lxcbr|lxdbr|bridge[1-9]\d\d|utun|ipsec|ppp|tun|tap|wg)|^vEthernet \((Default Switch|WSL.*)\)$|\* \d+$/;
-const VIRTUAL_ON_WINDOWS = /^(0a:00:27|00:50:56:c0:00):/i;
+const VIRTUAL_HARDWARE = /^(0a:00:27|00:50:56:c0:00|00:00:00:00:00):/i;
 
 type Interfaces = Readonly<Record<string, readonly NetworkInterfaceInfo[] | undefined>>;
 
@@ -36,7 +36,7 @@ export function phoneAddresses(interfaces: Interfaces = networkInterfaces()): st
       ? []
       : addresses.filter(
           ({ address, internal, mac }) =>
-            !internal && !VIRTUAL_ON_WINDOWS.test(mac) && isPrivateAddress(address),
+            !internal && !VIRTUAL_HARDWARE.test(mac) && isPrivateAddress(address),
         ),
   );
   return [...new Set(found.map(({ address }) => address))].toSorted().slice(0, MOST);
