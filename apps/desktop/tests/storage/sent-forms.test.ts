@@ -33,7 +33,6 @@ async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves
   };
   await chooses(before);
   const left: number[] = [];
-  const returned: number[] = [];
   const settled = Promise.withResolvers<void>();
   const reads: Promise<unknown>[] = [];
   const watch = sentForms({
@@ -49,7 +48,7 @@ async function after(end: Partial<SendEnd>, before: Moves = [], meanwhile: Moves
         await move();
         return true;
       },
-      returnToWork: (id) => void returned.push(id),
+      moves: new Map(),
     }),
     changed: () => settled.resolve(),
     failed: settled.reject,

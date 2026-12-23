@@ -78,6 +78,7 @@ void test("a delete ends the turn at work, then a turn asked for since starts no
     await Promise.all([removed, turn, late]);
     assert.equal(jobs.working(application), false);
     assert.equal(tabOwners.ownerOf(TAB), undefined);
+    assert.equal(tabOwners.returnOwner(application), false, "no move back brings the tab");
     assert.deepEqual(await workspace(listApplications), []);
     // Each turn's own folder went with it.
     assert.deepEqual(

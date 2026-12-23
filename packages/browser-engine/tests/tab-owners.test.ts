@@ -28,18 +28,30 @@ void test("an application that comes back to work has the tabs no other one took
   owners.bindPrimary(10, 1);
   owners.inheritChild(10, 11);
   owners.inheritChild(10, 12);
-  owners.forgetOwner(1);
+  owners.leaveOwner(1);
   assert.equal(owners.ownerOf(11), undefined);
   owners.bindPrimary(10, 2);
   owners.forget(12);
   assert.equal(owners.returnOwner(1), false, "another application has the first tab");
   assert.deepEqual([10, 11, 12].map(owners.ownerOf), [2, 1, undefined]);
-  owners.forgetOwner(2);
+  owners.leaveOwner(2);
   assert.equal(owners.returnOwner(2), true);
   // Asked again, as at the person's next move, it takes nothing more.
   owners.bindPrimary(11, 2);
   owners.returnOwner(1);
   assert.equal(owners.ownerOf(11), 2);
+});
+
+void test("an application whose posting closed has no tab to come back to", () => {
+  const owners = createTabOwners();
+  owners.bindPrimary(10, 1);
+  owners.inheritChild(10, 11);
+  owners.leaveOwner(1);
+  owners.inheritChild(10, 12);
+  owners.bindPrimary(12, 1);
+  owners.forgetOwner(1);
+  assert.equal(owners.returnOwner(1), false);
+  assert.deepEqual([10, 11, 12].map(owners.ownerOf), [undefined, undefined, undefined]);
 });
 
 void test("child tabs inherit their opener's application and keep it after the primary tab switches", () => {
@@ -72,7 +84,7 @@ void test("child tabs inherit their opener's application and keep it after the p
   assert.equal(owners.ownerOf(11), undefined);
   assert.equal(owners.isChild(11), false);
 
-  // Moving an application out of work clears its bound tabs without touching other applications.
+  // A closed posting clears its application's tabs without touching other applications.
   owners.forgetOwner(1);
   assert.equal(owners.ownerOf(12), undefined);
   assert.equal(owners.ownerOf(10), 2);

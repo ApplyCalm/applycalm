@@ -37,7 +37,7 @@ async function sent() {
         await move();
         return true;
       },
-      returnToWork: () => assert.fail("The application left work"),
+      moves: new Map(),
     }),
     changed: () => undefined,
     failed: (error) => failed.push(error),

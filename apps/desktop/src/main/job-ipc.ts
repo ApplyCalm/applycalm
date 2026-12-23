@@ -271,13 +271,9 @@ async function tailorAndFill(
   if (!services.runs.working(id)) void services.runs.goOnUnlessAtWork(id, link, current);
 }
 
-function serveRecord(
-  window: BrowserWindow,
-  services: JobServices,
-  moves: Map<number, number>,
-): void {
+function serveRecord(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.moveApplication, MoveSchema, (move) =>
-    moved(services, moves, move).catch((error: unknown) => {
+    moved(services, services.runs.moves, move).catch((error: unknown) => {
       // The row menu names the job even after the person opens a different one.
       if (move.fromRow && move.status === "archived") throw error;
       services.actionFailed(error);
@@ -371,9 +367,7 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
 export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
   const [answering, approving, savingTab] = [oneAtATime(), oneAtATime(), oneAtATime()];
-  // The number of the latest move of each application, counted as each arrives.
-  const moves = new Map<number, number>();
-  const { ordered, stop } = requestOrder(runs, moves);
+  const { ordered, stop } = requestOrder(runs, runs.moves);
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.Undefined, () =>
     savingTab.inTurn(() =>
@@ -409,5 +403,5 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     ordered(given.application, (current) => answeredQuestion(services, answering, given, current)),
   );
   serveMessages(window, services, ordered);
-  serveRecord(window, services, moves);
+  serveRecord(window, services);
 }

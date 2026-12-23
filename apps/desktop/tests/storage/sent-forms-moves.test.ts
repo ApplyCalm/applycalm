@@ -1,0 +1,142 @@
+// A status the person chooses as the thanks of their form are read, in the app's real runs: it
+// stands, and the work the person goes on with is left alone (PRD, Journey B step 9).
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { addApplication, statusOf } from "@applycalm/core/applications";
+import { keepPostingAnswer } from "@applycalm/core/postings";
+import { runsOf } from "@applycalm/core/runs";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { serveTools } from "@applycalm/harness-bridge/tools/server";
+import { Layer } from "effect";
+import { moved } from "../../src/main/job-request-order.ts";
+import { jobRuns } from "../../src/main/job-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { sentForms } from "../../src/main/sent-forms.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import type { Status } from "../../src/shared/applications.ts";
+import { approvedFill } from "./approved-fill.ts";
+import { testFolder } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const FORM = "https://apply.orchard-lane.example/jobs/4567890/apply";
+const END = {
+  outcome: "applied",
+  site: "apply.orchard-lane.example",
+  from: [FORM],
+  shownAt: [FORM],
+} as const;
+const folders = testFolder("sent-forms-moves");
+
+const rise = (error: unknown) => {
+  throw error;
+};
+
+/** The runs of an application at work, with the tabs `tab` and `tab + 1`, which a page opened. */
+async function atWork(tab: number) {
+  const folder = mkdtempSync(join(folders, "moves-"));
+  const workspace = openWorkspace(folder);
+  const application = await approvedFill(workspace, folder, [FORM]);
+  const working = Promise.withResolvers<void>();
+  const jobs = jobRuns({
+    takeFailed: rise,
+    cleanupFailed: rise,
+    workspace,
+    folder,
+    runs: folder,
+    harness: () => fakeHarness([], { waits: true, released: async () => working.resolve() }),
+    agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
+    tab: () => assert.fail("This turn has no browser tools"),
+    changed: () => undefined,
+    playbooks: [],
+    heldForms: () => new Set(),
+    appLanguage: () => "en",
+  });
+  tabOwners.bindPrimary(tab, application);
+  tabOwners.inheritChild(tab, tab + 1);
+  const services = { runs: jobs, workspace, changed: () => undefined, actionFailed: rise };
+  const choose = (status: Status) =>
+    moved(services, jobs.moves, { application: String(application), status });
+  return { workspace, application, jobs, working: working.promise, choose };
+}
+
+void test("a status the person chooses as the thanks wait their turn stops no work", async () => {
+  const tab = 700;
+  const { workspace, application, jobs, working, choose } = await atWork(tab);
+  const turn = jobs.turnThenFit({
+    application,
+    link: FORM,
+    turn: { prompt: "Go on", compactPrompt: "Go on", task: "Go on" },
+    tools: () => serveTools(Layer.empty),
+  });
+  await working;
+  // The move of another application is still being saved, so the thanks wait behind it.
+  const other = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: "https://jobs.example.org/2",
+      status: "in_progress",
+    }),
+  );
+  const saving = Promise.withResolvers<void>();
+  const before = jobs.leaveWork(
+    other,
+    () => saving.promise,
+    () => true,
+  );
+  const waits = Promise.withResolvers<void>();
+  const settled = Promise.withResolvers<void>();
+  const watch = sentForms({
+    workspace,
+    runs: () => ({
+      ...jobs,
+      leaveWork: (...asked) => {
+        waits.resolve();
+        return jobs.leaveWork(...asked);
+      },
+    }),
+    changed: () => settled.resolve(),
+    failed: settled.reject,
+  });
+  watch.begins(tab + 1)?.(END);
+  await waits.promise;
+  await choose("needsYou");
+  saving.resolve();
+  await Promise.all([before, settled.promise]);
+  assert.equal(jobs.working(application), true, "the turn goes on");
+  assert.equal(tabOwners.ownerOf(tab + 1), application);
+  assert.equal(await workspace(statusOf(application)), "needs_you");
+  const noted = (await workspace(runsOf(application))).flatMap((run) => run.events);
+  assert.equal(noted.filter(({ kind }) => kind === "maybeSent").length, 1);
+  await jobs.quit();
+  await turn;
+});
+
+void test("an application that stays at work after all keeps its tabs", async () => {
+  const tab = 710;
+  const { application, jobs } = await atWork(tab);
+  assert.equal(
+    await jobs.leaveWork(
+      application,
+      async () => "stays",
+      () => true,
+    ),
+    true,
+  );
+  assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [application, application]);
+});
+
+for (const leftFirst of [false, true])
+  void test(`a job whose posting closed ${leftFirst ? "after it left work " : ""}gets no tab back`, async () => {
+    const tab = leftFirst ? 720 : 730;
+    const { workspace, application, jobs, choose } = await atWork(tab);
+    if (leftFirst) await choose("archived");
+    await workspace(keepPostingAnswer(application, "closed"));
+    await jobs.settle(application);
+    await choose("needsYou");
+    assert.deepEqual([tab, tab + 1].map(tabOwners.ownerOf), [undefined, undefined]);
+  });
