@@ -6,7 +6,7 @@ import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
 import { choose, handoff, read, SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, importCvs, toFitCard } from "./fit-steps.ts";
 import { pdf } from "./interrupted-steps.ts";
-import { approvalOf, endings, firstTurnCalls, shownId, toldData } from "./job-steps.ts";
+import { approvalOf, endings, firstTurnCalls, shownId, startNow, toldData } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { ASK_TURN, ANSWER } from "./question-steps.ts";
 
@@ -75,13 +75,14 @@ for (const action of ["approval", "answer", "hand back", "double hand back", "re
 
 for (const action of ["approval", "answer"]) {
   void test(
-    action + " leaves the fill ready for Hand back when another job starts",
+    action + " leaves the fill waiting its turn when another job starts",
     LIMIT,
     async () => {
       const work = { calls: firstTurnCalls(form).slice(0, 1), waits: true };
-      const turns = turnsIn("en", form, action === "approval" ? [work] : [ASK_TURN, work]);
+      const next = [work, finish];
+      const turns = turnsIn("en", form, action === "approval" ? next : [ASK_TURN, ...next]);
       const app = await appWith("document-other-" + action, "en", turns);
-      const { page } = app;
+      const { page, userData } = app;
       try {
         if (action === "approval") {
           await importCvs(page);
@@ -114,7 +115,9 @@ for (const action of ["approval", "answer"]) {
           },
         );
         assert.deepEqual(result, { saved: { kept: true }, working: true, ready: true });
-        await shown(page.getByRole("button", { name: say("browser.handBack") }));
+        await startNow(page, say);
+        await shown(page.getByText(done), { timeout: STEP_MS });
+        assert.ok(toldData(userData).at(-1)?.includes("Proof.pdf"), "Fill missed the document");
       } finally {
         await app.close();
       }
