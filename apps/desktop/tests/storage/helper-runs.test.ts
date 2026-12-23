@@ -1,0 +1,150 @@
+// The helpers the person asks beside an application's turns, on a model they named with `@`
+// (ARCHITECTURE §3.7). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { deleteApplication } from "@applycalm/core/delete";
+import { helpersOf } from "@applycalm/core/helpers";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { fakeHarness, type FakeEnd } from "@applycalm/harness-bridge/fake-harness";
+import { askHelper, type PickServices } from "../../src/main/job-agent.ts";
+import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import type { PickedCodex } from "../../src/main/import-harness.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
+
+const SETTINGS: Settings = { language: "en", appearance: "light" };
+const OPUS = { cli: "claude", model: "claude/opus" } as const;
+
+interface Asked {
+  readonly workspace: Workspace;
+  readonly application: number;
+  readonly link: string;
+  readonly folder: string;
+  readonly jobs: JobRuns;
+  /** What each harness was made with, its own setup or not, in order. */
+  readonly made: { readonly ownSetup: boolean | undefined; readonly picked?: PickedCodex }[];
+  readonly ask: (text: string, to?: string) => ReturnType<typeof askHelper>;
+  readonly helpers: () => Promise<string[]>;
+  /** Ends once the page was told of a change after which `stands` holds. */
+  readonly once: (stands: () => boolean | Promise<boolean>) => Promise<void>;
+}
+
+/** An application whose helpers end as `end` says, with the `runs` before the person asks. */
+const asking = (end: FakeEnd, body: (asked: Asked) => Promise<void>, runs = 1) =>
+  inWorkspace(async (workspace, folder) => {
+    const made: Asked["made"] = [];
+    let heard = Promise.withResolvers<void>();
+    const { options, application, link } = await setup(
+      workspace,
+      folder,
+      (_c, ownSetup, picked) => {
+        made.push({ ownSetup, ...(picked && { picked }) });
+        return fakeHarness([], end);
+      },
+    );
+    const jobs = jobRuns({
+      ...options,
+      changed: () => {
+        heard.resolve();
+        heard = Promise.withResolvers();
+      },
+    });
+    for (let run = 0; run < runs; run += 1)
+      await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const services: PickServices & { readonly runs: JobRuns } = {
+      workspace,
+      runs: jobs,
+      settings: () => SETTINGS,
+      agentOf: (picked) => runAgent(folder, SETTINGS, picked),
+      piLevels: () => undefined,
+      cliListed: (model) => model === "claude/opus",
+      cliLevels: () => ["low", "high"],
+      directModels: {},
+    };
+    const helpers = async () => (await workspace(helpersOf(application))).map(({ state }) => state);
+    await body({
+      workspace,
+      application,
+      link,
+      folder,
+      jobs,
+      made,
+      helpers,
+      ask: (text, to = "claude") =>
+        askHelper(services, { application: String(application), text, agent: OPUS, to }),
+      once: async (stands) => {
+        // Taken before the read, so a change that comes during it still ends the wait.
+        for (let next = heard; !(await stands()); next = heard) await next.promise;
+      },
+    });
+    await jobs.quit();
+  });
+
+void test("the person's helper runs on the model they named, locked down, and starts no turn", () =>
+  asking({ says: "Three years is enough." }, async (at) => {
+    assert.equal(await at.ask("Is three years enough?"), "asked");
+    await at.once(async () => (await at.helpers()).includes("finished"));
+    const [helper] = await at.workspace(helpersOf(at.application));
+    assert.deepEqual(
+      [helper?.asker, helper?.task, helper?.state, helper?.result, helper?.agent?.cli],
+      ["person", "Is three years enough?", "finished", "Three years is enough.", "claude"],
+    );
+    assert.deepEqual(at.made, [{ ownSetup: false, picked: { cliModel: "claude/opus" } }]);
+    const runs = await at.workspace(runsOf(at.application));
+    assert.equal(runs.length, 1, "no turn of the application started");
+  }));
+
+void test("an ask names whom it tells, and one before any run or past the limit starts nothing", async () => {
+  await asking({ waits: true }, async (at) => {
+    assert.equal(await at.ask("Is it enough?", "codex:own"), "changed");
+    for (let count = 0; count < 5; count += 1) assert.equal(await at.ask("Why?"), "asked");
+    assert.equal(await at.ask("One more?"), "limit");
+    assert.equal((await at.helpers()).length, 5);
+  });
+  await asking(
+    {},
+    async (at) => {
+      assert.equal(await at.ask("Is it enough?"), "noRun");
+      assert.deepEqual(await at.helpers(), []);
+    },
+    0,
+  );
+});
+
+void test("a turn's end leaves the person's helper at work, and their Stop ends that one alone", () =>
+  asking({ waits: true }, async (at) => {
+    const turn = at.jobs.turnThenFit({
+      application: at.application,
+      link: at.link,
+      turn: words(at.link),
+      tools: emptyServer,
+    });
+    await at.once(() => at.jobs.working(at.application));
+    await at.ask("Is it enough?");
+    await at.ask("Why?");
+    await at.jobs.stop(at.application);
+    await turn;
+    assert.deepEqual(await at.helpers(), ["working", "working"]);
+    const [first] = await at.workspace(helpersOf(at.application));
+    assert.ok(first);
+    await at.jobs.stopHelper(at.application, first.id);
+    assert.deepEqual(await at.helpers(), ["byPerson", "working"]);
+  }));
+
+void test("a quit keeps the person's helper as cut off by it, and a delete waits for its end", async () => {
+  await asking({ waits: true }, async (at) => {
+    await at.ask("Is it enough?");
+    await at.jobs.quit();
+    assert.deepEqual(await at.helpers(), ["appClosed"]);
+    assert.equal(await at.ask("And now?"), "changed");
+  });
+  await asking({ waits: true }, async (at) => {
+    await at.ask("Is it enough?");
+    await at.jobs.remove(at.application, async () => {
+      assert.deepEqual(await at.helpers(), ["turnEnded"]);
+      await at.workspace(deleteApplication(at.folder, at.application, `${at.folder}-aside`));
+    });
+  });
+});

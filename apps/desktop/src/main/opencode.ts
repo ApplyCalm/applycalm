@@ -61,6 +61,19 @@ interface OpenCodeServices {
   readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
 }
 
+/** Asks OpenCode for the models of `source` now. */
+export async function openCodeModels(
+  services: Pick<OpenCodeServices, "searchRoots" | "runsDir" | "deletionFailed">,
+  source: ModelSource,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const setup = openCodeInstallation(services.searchRoots);
+  if (!setup) throw new Error("OpenCode is missing");
+  const check = inspectOpenCode(setup, services.runsDir, source, services.deletionFailed);
+  return parseOpenCodeModels(await Effect.runPromise(check, { signal }));
+}
+
 export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
   const pending = new Map<ModelSource, Promise<OpenCodeModels>>();
   const stale = new Set<ModelSource>();
@@ -72,13 +85,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
     // authorize a job choice, even if the previous page's check finishes successfully.
     if (reason === "navigation" && pending.has("direct")) detached = true;
   };
-  const inspect = async (source: ModelSource) => {
-    signal.throwIfAborted();
-    const setup = openCodeInstallation(services.searchRoots);
-    if (!setup) throw new Error("OpenCode is missing");
-    const check = inspectOpenCode(setup, services.runsDir, source, services.deletionFailed);
-    return parseOpenCodeModels(await Effect.runPromise(check, { signal }));
-  };
+  const inspect = (source: ModelSource) => openCodeModels(services, source, signal);
 
   // Interrupting session/new can strand an OpenCode session. Let it finish, then recheck
   // before showing the list or allowing a job to save a model from it.

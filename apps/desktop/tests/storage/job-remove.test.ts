@@ -16,6 +16,7 @@ import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 const folder = testFolder("job-remove");
 const TAB = 23;
@@ -49,6 +50,7 @@ async function setup(workspace: Workspace) {
     folder,
     runs: folder,
     harness: () => fakeHarness([], { waits: true, released: async () => ready.resolve() }),
+    targets: ownCodexOnly,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => assert.fail("This turn has no browser tools"),
     changed: () => undefined,

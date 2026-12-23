@@ -40,6 +40,7 @@ import { jobDocument } from "../../src/main/job-document.ts";
 import { testFolder } from "./folder.ts";
 import { openEmailDraft, packTurnScope } from "../../src/main/job-pack.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const JOB = {
@@ -249,6 +250,7 @@ async function failedClose(
           launches === 1 && typeof during === "function" ? { released: during } : {},
         );
       },
+      targets: ownCodexOnly,
       agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     },
     readerManager(unexpectedTab, () => undefined),

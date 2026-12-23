@@ -11,6 +11,7 @@ import { Layer, ManagedRuntime } from "effect";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import { ownCodexOnly } from "./targets.ts";
 
 export async function setup(
   workspace: Workspace,
@@ -38,6 +39,7 @@ export async function setup(
     folder,
     runs: folder,
     harness,
+    targets: ownCodexOnly,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     tab: () => assert.fail("This turn has no browser tools"),
     changed: (id) => assert.equal(id, application),

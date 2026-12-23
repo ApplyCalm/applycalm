@@ -10,11 +10,11 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, JobActivity } from "../shared/job.ts";
-import { providerStore } from "./codex-provider.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
-import { createHelperRunner, heldHelpers, type ManagedHelperRunner } from "./job-helpers.ts";
+import { type PersonHelpers, personHelpers, turnHelpers } from "./helper-runs.ts";
+import type { ManagedHelperRunner } from "./job-helpers.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -54,6 +54,8 @@ export interface Runs {
   readonly tailoring: Set<number>;
   /** The helpers of each application's turn at work that can ask any, for the person's Stop. */
   readonly helpers: Map<number, ManagedHelperRunner>;
+  /** The helpers the person asked, which no turn's end stops. */
+  readonly beside: PersonHelpers;
   /** The question about its provider each application's last turn ended with. */
   readonly asked: Map<number, ProviderQuestion>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
@@ -75,12 +77,19 @@ export interface Runs {
 }
 
 export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs {
+  const quitting: Quitting = {
+    now: false,
+    turns: options.underWay ?? new Set(),
+    ofJob: new Map(),
+    deleted: new Set(),
+  };
   return {
     options,
     working: new Map(),
     latestRun: new Map(),
     tailoring: new Set(),
     helpers: new Map(),
+    beside: personHelpers(options, quitting),
     asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
@@ -89,12 +98,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     sent: new Map(),
     steers: new Map(),
     readers,
-    quitting: {
-      now: false,
-      turns: options.underWay ?? new Set(),
-      ofJob: new Map(),
-      deleted: new Set(),
-    },
+    quitting,
     going: goingTurns((application) => refresh(options, application)),
   };
 }
@@ -362,32 +366,17 @@ async function toolsOf(
     const reader = await runs.readers.readerFor(application);
     return browserRun(options, reader, scope, { owner, offWeb, crashed, theirs });
   };
-  // A yes for this run alone is in no file, and its helpers are part of the run.
-  const readProvider = async () =>
-    scope.once ?? (await providerStore(scope.agent.providerFile).read());
-  const startHelpers = () => {
-    const runner = createHelperRunner({
-      workspace: options.workspace,
-      folder: options.folder,
-      runs: options.runs,
-      // A helper sends the application's text through the account its turn runs with.
-      agent: scope.agent,
-      harness: (confirmed) => options.harness(confirmed, false, setupOf(scope.agent)),
-      providers: harnessOf(scope.agent) === "codex" ? { read: readProvider } : undefined,
-      application,
-      parentRun: run,
-      ended: scope.ended,
-      onChanged: () => options.changed(application),
-      quitting: () => runs.quitting.now,
-    });
-    return heldHelpers(runner, { application, made, runs });
-  };
   const drive = () => {
     const driven = (made.owner ??= watchFill(runs, application));
     driven.run = run;
     return fillOwner(runs, application, driven, run);
   };
-  const reach = oneReach({ browser: openPages, drive, helpers: startHelpers, page: options.tab });
+  const reach = oneReach({
+    browser: openPages,
+    drive,
+    helpers: () => turnHelpers(runs, scope, made),
+    page: options.tab,
+  });
   if (scope.tools === undefined) {
     const browsing = browserCalls(options, scope, await reach.browser());
     return startRunTools({ folder: options.folder, application, run }, browsing, {

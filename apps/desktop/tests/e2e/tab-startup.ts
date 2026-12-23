@@ -32,6 +32,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { failingServer } from "../failing-server.ts";
+import { ownCodexOnly } from "../storage/targets.ts";
 
 async function pressIn(page: WebContents) {
   const noted = once(page, "before-input-event");
@@ -236,6 +237,7 @@ export function startupOptions(
     folder,
     runs: folder,
     tab: () => page,
+    targets: ownCodexOnly,
     agentOf: (pick) => runAgent(folder, { language: "en", appearance: "light" }, pick),
     playbooks: [],
     heldForms: () => new Set(),
