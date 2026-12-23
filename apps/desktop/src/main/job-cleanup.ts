@@ -120,7 +120,13 @@ export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) 
   );
 }
 
+/** The person's Stop, which ends the turn at work and every helper of the application, theirs too. */
 export async function stopByPerson(runs: Runs, application: number) {
+  // Both hear of it at once, so neither waits for the other's end.
+  await Promise.all([stopTheTurn(runs, application), runs.beside.stop(application)]);
+}
+
+async function stopTheTurn(runs: Runs, application: number) {
   const driven = runs.driven.get(application);
   if (driven) runs.control.set(application, { owner: "person" });
   if (!driven || runs.working.has(application)) {

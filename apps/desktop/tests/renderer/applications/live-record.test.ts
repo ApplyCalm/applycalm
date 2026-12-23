@@ -135,6 +135,7 @@ void test("a record names each agent with its helpers, and nobody where none ask
     agent,
     asker: "agent",
     startedAt: "2026-12-02T09:00:00.000Z",
+    workedFrom: "2026-12-02T09:00:00.000Z",
     endedAt: "2026-12-02T09:01:10.000Z",
     state: "finished",
     why: null,

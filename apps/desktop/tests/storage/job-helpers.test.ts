@@ -12,7 +12,13 @@ import {
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { heardCleaning, runnerIn, statesIn, withHelperWorkspace } from "./job-helpers-setup.ts";
+import {
+  heardCleaning,
+  NO_PROVIDERS,
+  runnerIn,
+  statesIn,
+  withHelperWorkspace,
+} from "./job-helpers-setup.ts";
 
 void test("createHelperRunner runs a read-only helper, refuses unsupported harness/model, and saves brief", () =>
   withHelperWorkspace("applycalm-job-helpers", async (at) => {
@@ -222,6 +228,7 @@ void test("a Stop reaches its helper while another one is still starting", () =>
         return fakeHarness([], { waits: true });
       },
       providers: {
+        ...NO_PROVIDERS,
         read: async () => {
           asked.resolve();
           await reads.promise;
@@ -314,7 +321,10 @@ void test("a helper its turn ended while starting makes no folder and starts no 
     const { runsDir, workspace, app } = at;
     const runner = runnerIn(at, {
       harness: () => assert.fail("The helper's AI started"),
-      providers: { read: () => assert.fail("The helper read where its text goes") },
+      providers: {
+        ...NO_PROVIDERS,
+        read: () => assert.fail("The helper read where its text goes"),
+      },
     });
     const before = statSync(runsDir, { bigint: true }).mtimeNs;
     const starting = runner.delegate({ task: "Check the gaps." });
@@ -340,7 +350,7 @@ void test("a Stop pressed while the app reads where the text goes starts no AI",
         started += 1;
         return fakeHarness([], { waits: true });
       },
-      providers: { read },
+      providers: { ...NO_PROVIDERS, read },
     });
     await runner.delegate({ task: "Check the gaps." });
     await pressed.promise;

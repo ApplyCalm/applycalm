@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
+import { helperWorks } from "../../../src/renderer/workspace/live-helpers.ts";
 import type { Helper } from "../../../src/shared/helpers.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
@@ -9,6 +10,7 @@ const helper = (second: number, change: Partial<Helper> = {}): Helper => ({
   id: 20 + second,
   run: 1,
   startedAt: at(second),
+  workedFrom: at(second),
   endedAt: at(second + 5),
   task: "Check the gaps.",
   agent: null,
@@ -79,6 +81,31 @@ void test("a helper at work counts its seconds, and one that ended keeps how lon
       result: "One gap: no Rust.",
     },
   ]);
+});
+
+void test("a helper's length leaves out the wait for the person's yes, and one that never got it has none", () => {
+  const feed = feedOf([run([], "working")], {
+    helpers: [
+      helper(10, { workedFrom: at(13) }),
+      helper(20, { workedFrom: null, state: "turnEnded", result: null }),
+    ],
+  });
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "helper" ? [[item.at, item.seconds]] : [])),
+    [
+      [new Date(at(10)), 2],
+      [new Date(at(20)), null],
+    ],
+  );
+});
+
+const works = (...states: Helper["state"][]) =>
+  helperWorks({ helpers: states.map((state) => helper(10, { state })) });
+
+void test("the page's clock runs for a helper at work, and not for one that waits or is over", () => {
+  assert.equal(works("finished", "working"), true);
+  assert.equal(works("asking", "finished"), false);
+  assert.equal(works(), false);
 });
 
 void test("a helper the app closed on gives no length, as its end is the app's next start", () => {

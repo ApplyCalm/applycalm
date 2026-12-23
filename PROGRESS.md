@@ -28,6 +28,12 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Fixed: a test of a phone let in late looked before the computer had seen the phone go, and failed at times on a busy machine.
 - 2026-12-23 Fixed: the test of a PDF's preview waits for its two workers to end, where it looked a moment too early.
 - 2026-12-23 Fixed: the test of what the page may call missed the calls of the job scout. The compiler now refuses a list that leaves one out.
+- 2026-12-23 Keep a helper the person asked for private from the application's agent, name the place a yes to Codex covers and read it again before the text goes, end every helper with Stop, and count five helpers for an application, after the council's first round.
+- 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
+- 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
+- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
+- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
+- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Shorten the words about a job's link, so its notice and the bookmark say what is lost and what to press.
 - 2026-12-23 Move the handlers of the settings out of main.ts, which had reached its line limit.
 - 2026-12-23 Keep a tab from taking the keyboard from a job's link until the person presses.
@@ -52,11 +58,6 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let a job's link wait while an application or unsaved words are open, keep the first address that waits, and take the keyboard before the window comes forward.
 - 2026-12-23 Offer a bookmark in Settings that opens a job's page from the person's usual browser in ApplyCalm.
 - 2026-12-23 Put a job's address from a link outside the app in the box of a new application, where it waits for Send.
-- 2026-12-23 Test an application that moves from Codex to Claude Code in the middle, whose next turn gets the record, the answers and the messages, and say in ARCHITECTURE §3.7 how a change of agent works.
-- 2026-12-23 Type @ in the message box to ask a helper on any model of the agent menu. Its row in the feed names the provider and model, and a helper that needs the person's yes asks for it there.
-- 2026-12-23 A helper can run on another provider or model of the agent menu. The app asks the person before a provider gets an application's details for the first time, and the person can ask a helper themselves beside the turns. The page has no controls for either yet.
-- 2026-12-23 Let `ac_delegate` name a provider, a model and a reasoning level, and tell the agent when a helper waits for the person's yes.
-- 2026-12-23 Name the provider and model that did a helper's work, in its row and in the application's record, and keep in the store that a helper waits for the person's yes.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -65,20 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Rename an application in the sidebar, from its menu or with F2, and leave the job's employer and role as they are.
 - 2026-12-23 Undo archiving, settling, snoozing, unpinning or moving an application from the sidebar or with Cmd or Ctrl+Z.
 - 2026-12-23 Scroll to Try again in the picture test, as a message the agent has not read yet now ends the feed.
-- 2026-12-23 Wait with a search on a page until its tab has a size, so a page that was only just opened never stays at 0/0.
-- 2026-12-23 Press a letter, and no longer Shift alone, where the form test expects the person to take the tab.
-- 2026-12-23 Name a due reminder's button by what it does, tick the day already set in the row's menu, and say in Settings that Notifications decides how a reminder shows.
-- 2026-12-23 Keep one follow-up reminder for each Applied application, as a day of the person's calendar that ends when the application moves on.
-- 2026-12-23 An application that becomes Applied gets a follow-up reminder a week later, and the app tells of it once with a notification that names no company or role
-- 2026-12-23 Follow-up reminders have their screens: a mark on due rows, a line on the record, menu commands and a setting.
-- 2026-12-23 Mark the words a search is told after a clear as read, so the person can clear them too.
-- 2026-12-23 Find a command in the "/" menu by the start of its name alone, say there what the agent stops reading, and show in full ink that a cleared search needs its words.
-- 2026-12-23 Tell a job search after a clear only the first message sent since, never a note that waited or a later one.
-- 2026-12-23 A helper in the feed stands on the side of a clear it started on.
-- 2026-12-23 Leave the draft after the caret alone when the person picks /clear.
-- 2026-12-23 Tell no later turn, job search or handover brief what the person cleared, however late a message is read and whatever the clock says.
-- 2026-12-23 Start fresh with the agent by /clear, from a menu that "/" opens in the message box. The feed keeps every message.
-- 2026-12-23 Keep the moment the person clears an application's messages, and tell later turns nothing said before it.
-- 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
-- 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
-- 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.

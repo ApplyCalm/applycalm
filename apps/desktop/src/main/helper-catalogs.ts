@@ -5,11 +5,19 @@ import { isCliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
 import { Effect } from "effect";
 import { parsePiModels } from "../shared/settings.ts";
+import { codexDestination } from "./codex-destination.ts";
 import { overviewOf } from "./codex-overview.ts";
-import type { HelperModel, TargetSources } from "./helper-targets.ts";
+import type { HelperSessions } from "./helper-session.ts";
+import {
+  destinationOf,
+  type HelperModel,
+  recipientOf,
+  type TargetSources,
+} from "./helper-targets.ts";
 import { openCodeModels } from "./opencode.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { piInstallation } from "./provider-find.ts";
+import { harnessOf } from "./run-agent.ts";
 import { serveSettingsInfo, type SettingsInfoServices } from "./settings-ipc.ts";
 
 type Services = SettingsInfoServices;
@@ -39,9 +47,16 @@ interface LeveledModel {
   readonly reasoningEfforts?: readonly string[] | undefined;
 }
 
-function helperCatalogs(services: Services): Pick<TargetSources, "cliFound" | "models"> {
+type Catalogs = Pick<TargetSources, "cliFound" | "models"> &
+  Pick<HelperSessions["providers"], "recipient">;
+
+function helperCatalogs(services: Services): Catalogs {
   const { cliCatalog, quitting } = services;
   return {
+    recipient: async (agent, stopped) =>
+      harnessOf(agent) === "codex"
+        ? destinationOf(agent, await codexDestination(services, agent.account, stopped))
+        : recipientOf(agent),
     cliFound: () => cliCatalog.found(services),
     models: async (provider, account) => {
       if (provider === "codex") return codexModels(services, account);

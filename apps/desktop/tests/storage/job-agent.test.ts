@@ -5,11 +5,13 @@ import { test } from "node:test";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { searchAgents } from "@applycalm/core/search-agents";
 import { addSearch } from "@applycalm/core/searches";
-import { type PickServices, pickSearchAgent } from "../../src/main/job-agent.ts";
+import { askHelper, type PickServices, pickSearchAgent } from "../../src/main/job-agent.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import type { AgentPick } from "../../src/shared/job.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import { inWorkspace } from "./job-run-setup.ts";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { HelperAsk } from "../../src/shared/helper-calls.ts";
+import { inWorkspace, setup } from "./job-run-setup.ts";
 
 const SETTINGS: Settings = {
   language: "en",
@@ -151,3 +153,28 @@ void test("picking Settings' model takes the level saved for it, unless the mode
     },
   );
 });
+
+void test("an ask on a model or an account that is gone by now says so and asks no one", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => fakeHarness([]));
+    const services: Parameters<typeof askHelper>[0] = {
+      workspace,
+      settings: () => ({ ...SETTINGS, directInPicker: true }),
+      agentOf: (picked: AgentChoice | undefined) => runAgent(folder, SETTINGS, picked),
+      // Settings empties the lists of Pi and OpenCode while it reads them again.
+      piLevels: () => undefined,
+      cliListed: () => false,
+      cliLevels: () => undefined,
+      directModels: { ids: new Map() },
+      runs: { askHelper: () => assert.fail("asked a helper") },
+    };
+    const ask = (agent: HelperAsk["agent"], to: string) =>
+      askHelper(services, { application: String(application), text: "Check it", agent, to });
+    assert.equal(await ask({ cli: "claude", model: "claude/gone" }, "claude"), "changed");
+    assert.equal(await ask({ pi: true, model: "openai/gone" }, "openai"), "changed");
+    assert.equal(await ask({ openCode: true, model: "openai/gone" }, "openai"), "changed");
+    const account = { account: "codex-2", model: null, effort: null, serviceTier: null };
+    assert.equal(await ask(account, "codex-2"), "changed");
+    // A pick no page can make still fails as it did.
+    await assert.rejects(ask({ cli: "claude", model: "grok/gone" }, "claude"), /Invalid provider/);
+  }));

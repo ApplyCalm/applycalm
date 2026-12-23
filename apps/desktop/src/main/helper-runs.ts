@@ -1,6 +1,5 @@
 // The helpers of the job runs (ARCHITECTURE §3.7): those a turn's agent asks, which its end stops,
 // and those the person asks beside the turns, with `@` in the message box.
-import { helpersOf, MAX_HELPERS_PER_RUN } from "@applycalm/core/helpers";
 import { runsOf } from "@applycalm/core/runs";
 import type { HelperAsked } from "../shared/helper-calls.ts";
 import { providerStore } from "./codex-provider.ts";
@@ -9,6 +8,7 @@ import {
   createHelperRunner,
   type HelperRunnerOptions,
   type ManagedHelperRunner,
+  NO_PLACE,
 } from "./job-helpers.ts";
 import type { TurnRun } from "./job-browser.ts";
 import type { Confirmed } from "./job-next.ts";
@@ -19,7 +19,8 @@ import { jobUnderWay, type Quitting } from "./turn-ends.ts";
 
 export interface HelperOptions {
   /** What a helper may run on when it names a provider: the agent menu and each one's models. */
-  readonly targets: Pick<TargetSources, "settings" | "cliFound" | "models">;
+  readonly targets: Pick<TargetSources, "settings" | "cliFound" | "models"> &
+    Pick<HelperRunnerOptions["providers"], "recipient">;
 }
 
 /** What every helper of `application` runs from, whoever asks it. */
@@ -38,6 +39,7 @@ function sessionsOf(
     providers: {
       read: async (agent) =>
         harnessOf(agent) === "codex" ? providerStore(agent.providerFile).read() : undefined,
+      recipient: options.targets.recipient,
     },
     onChanged: () => options.changed(application),
     quitting: () => quitting.now,
@@ -57,6 +59,7 @@ export function turnHelpers(
     agent,
     target: (asked) => helperTarget({ ...options.targets, agentOf: options.agentOf }, agent, asked),
     providers: {
+      ...sessions.providers,
       // A yes for this run alone is in no file, and its helpers are part of the run.
       read: async (helper) =>
         (helper.providerFile === agent.providerFile && harnessOf(helper) === "codex"
@@ -94,9 +97,6 @@ async function askBeside(
   const { workspace } = options;
   const last = (await workspace(runsOf(application))).at(-1);
   if (last === undefined) return "noRun";
-  const helpers = await workspace(helpersOf(application));
-  const own = helpers.filter(({ asker, state }) => asker === "person" && state === "working");
-  if (own.length >= MAX_HELPERS_PER_RUN) return "limit";
   const over = Promise.withResolvers<void>();
   const sessions = sessionsOf(options, quitting, application);
   const runner = createHelperRunner({
@@ -114,6 +114,7 @@ async function askBeside(
   // A quit or a delete stops the helper, and waits until its end is kept.
   if (quitting.now || quitting.deleted.has(application)) return "changed";
   const asked = await runner.delegate({ task });
+  if (!asked.ok && asked.message === NO_PLACE) return "limit";
   if (!asked.ok) throw new Error(asked.message);
   runners.set(asked.taskId, runner);
   void jobUnderWay(quitting, application, over.promise);

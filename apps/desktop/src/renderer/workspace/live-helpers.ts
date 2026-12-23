@@ -6,12 +6,19 @@ import type { HelperRow } from "../preview/helper-row.ts";
 import type { FeedItem } from "../preview/model.ts";
 import { wordsOf } from "./live-agent.ts";
 
-/** How long `helper` worked by `now`, or null where nothing tells: its end is not known, or no clock. */
-function secondsOf({ state, startedAt, endedAt }: Helper, now: Date | null): number | null {
-  if (state === "appClosed" || state === "unknown") return null;
+/** Whether a helper of `view` works, so the page's clock must run though no turn does. */
+export const helperWorks = ({ helpers }: Pick<JobView, "helpers">): boolean =>
+  helpers.some(({ state }) => state === "working");
+
+/**
+ * How long `helper` worked by `now`, or null where nothing tells: it never started, its end is not
+ * known, or there is no clock.
+ */
+function secondsOf({ state, workedFrom, endedAt }: Helper, now: Date | null): number | null {
+  if (state === "appClosed" || state === "unknown" || workedFrom === null) return null;
   const ended = endedAt === null ? now : new Date(endedAt);
   if (ended === null) return null;
-  return Math.max(0, Math.round((ended.getTime() - new Date(startedAt).getTime()) / 1000));
+  return Math.max(0, Math.round((ended.getTime() - new Date(workedFrom).getTime()) / 1000));
 }
 
 /** `helper` as a row draws it. Its words are plain text, so space around them says nothing. */

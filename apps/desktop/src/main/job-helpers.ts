@@ -7,6 +7,7 @@ import {
   failHelperRun,
   HelperLimitReached,
   HelperNotFound,
+  HelpersBusy,
   helperRunStatus,
   NestedHelperRefused,
   saveHandoverBrief,
@@ -14,6 +15,7 @@ import {
   stopHelperRun,
 } from "@applycalm/core/helpers";
 import { RunEnded, RunNotFound, runsOf } from "@applycalm/core/runs";
+import { neverRan } from "@applycalm/core/workers";
 import type {
   DelegateInput,
   DelegateReply,
@@ -21,6 +23,7 @@ import type {
   HelperStatusReply,
 } from "@applycalm/harness-bridge/tools/helpers";
 import { recipientUsed } from "../shared/helper-recipient.ts";
+import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { type HelperSessions, runHelperSession } from "./helper-session.ts";
 import { type AskedTarget, recipientOf, type Refused } from "./helper-targets.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
@@ -73,6 +76,8 @@ export interface ManagedHelperRunner extends HelperRunner {
 interface Work {
   readonly task: string;
   readonly agent: RunAgent;
+  /** Whom a yes of the person must name, or undefined where the helper tells its asker's own. */
+  readonly to: string | undefined;
 }
 
 /** A helper that waits for the person's yes to `to`. */
@@ -88,6 +93,8 @@ interface Helpers {
   readonly asking: Map<number, Asking>;
   /** Who the person kept from the application's details, for as long as this runner's turn. */
   readonly saidNo: Set<string>;
+  /** Keeps a start that may ask, and an answer, from coming between each other's steps. */
+  readonly deciding: OneAtATime;
   /** The starts whose helper may be kept, and so on the page, before `live` or `asking` holds it. */
   readonly starting: Set<Promise<unknown>>;
   /** The helpers the person stopped before `live` held them, which start no work. */
@@ -95,7 +102,12 @@ interface Helpers {
   readonly closing: AbortController;
 }
 
+/** Why a helper starts not at all while the application has as many as it may. */
+export const NO_PLACE =
+  "Too many helpers of this application are at work. Wait for one to finish, then ask again.";
+
 function startFailureMessage(error: unknown): string | undefined {
+  if (error instanceof HelpersBusy) return NO_PLACE;
   if (error instanceof HelperLimitReached) {
     return `This run already reached the limit of ${error.limit} helper tasks.`;
   }
@@ -143,27 +155,32 @@ async function giveBrief({ workspace, application }: HelperRunnerOptions, childI
 }
 
 /** Starts the work of the kept helper `childId`, which may tell its provider. */
-async function launch(helpers: Helpers, childId: number, { task, agent }: Work): Promise<void> {
+async function launch(helpers: Helpers, childId: number, work: Work): Promise<void> {
   const { options, live, stoppedEarly, closing } = helpers;
   const brief = await giveBrief(options, childId);
   const person = new AbortController();
   if (stoppedEarly.has(childId)) person.abort();
   const signals = { byPerson: person.signal, closing: closing.signal };
-  const session = runHelperSession({ options, ...signals, childId, brief, task, agent });
+  const session = runHelperSession({ options, ...signals, childId, brief, ...work });
   live.set(childId, { person, session });
   void session.then(() => live.delete(childId));
 }
 
 /**
- * Whether the person already gave `to` this application: as the agent of the turn that asks or of
- * an earlier one, which they picked with the same notice, or with a yes to a helper.
+ * Whether the person already gave `to` this application: with a yes to a helper, or as the agent of
+ * an earlier turn, which they picked with the same notice. A turn whose AI never ran gave nothing,
+ * and one of Codex keeps no place it sent to, so neither counts.
  */
-async function mayTell({ workspace, application, agent }: HelperRunnerOptions, to: string) {
-  if (to === recipientOf(agent)) return true;
+async function mayTell({ workspace, application }: HelperRunnerOptions, to: string) {
   if ((await workspace(agreedTo(application))).includes(to)) return true;
-  const used = (await workspace(runsOf(application))).map(({ events }) => agentOf(events));
+  const ran = (await workspace(runsOf(application))).filter(({ events }) => !neverRan(events));
+  const used = ran.map(({ events }) => agentOf(events));
   return used.some((one) => one !== null && recipientUsed(one) === to);
 }
+
+/** Whether a helper on `agent` tells another than its asker's agent does, or the person named. */
+const tellsAnother = ({ by, agent: own }: HelperRunnerOptions, agent: RunAgent) =>
+  by === undefined && recipientOf(agent) !== recipientOf(own);
 
 /** Counts `begun` among the starts under way, so a Stop waits for the helper it makes. */
 async function counted<T>({ starting }: Helpers, begun: Promise<T>): Promise<T> {
@@ -175,33 +192,56 @@ async function counted<T>({ starting }: Helpers, begun: Promise<T>): Promise<T> 
   }
 }
 
+/** Keeps a helper that tells `to`, by what the person has answered so far. */
+async function keepAsked({ options, saidNo, asking }: Helpers, work: Work, to: string) {
+  if (saidNo.has(to)) return { refused: SAID_NO };
+  const asks = !(await mayTell(options, to));
+  const kept = await keepStart(options, work, asks ? to : undefined);
+  if (asks && "childId" in kept)
+    asking.set(kept.childId, { ...work, to, answered: Promise.withResolvers() });
+  return { ...kept, asks };
+}
+
 async function start(helpers: Helpers, work: Work): Promise<DelegateReply> {
-  const { options, asking } = helpers;
-  const to = recipientOf(work.agent);
-  const asks = options.by !== undefined || (await mayTell(options, to)) ? undefined : to;
-  const kept = await keepStart(options, work, asks);
+  const { options, deciding } = helpers;
+  const { to } = work;
+  const kept =
+    to === undefined
+      ? { ...(await keepStart(options, work, undefined)), asks: false }
+      : await deciding.inTurn(() => keepAsked(helpers, work, to));
   if ("refused" in kept) return { ok: false, message: kept.refused };
   const taskId = kept.childId;
-  if (asks === undefined) {
-    await launch(helpers, taskId, work);
-    return { ok: true, taskId, status: "working" };
-  }
-  asking.set(taskId, { ...work, to, answered: Promise.withResolvers() });
-  return { ok: true, taskId, status: "waitingForPerson" };
+  if (kept.asks) return { ok: true, taskId, status: "waitingForPerson" };
+  await launch(helpers, taskId, work);
+  return { ok: true, taskId, status: "working" };
 }
+
+const notReady = (harness: string): DelegateReply => ({
+  ok: false,
+  message: `${harness} is not ready on this computer now. Go on without it, or leave harness out to use your own.`,
+});
 
 const TURN_OVER: DelegateReply = { ok: false, message: "The parent run has already stopped." };
 
 async function delegate(helpers: Helpers, input: DelegateInput): Promise<DelegateReply> {
-  const { options, saidNo, closing } = helpers;
+  const { options, closing } = helpers;
   if (closing.signal.aborted) return TURN_OVER;
   const named = input.harness ?? input.model ?? input.effort;
   const agent = named === undefined ? options.agent : await options.target(input);
   // The turn may end while the app reads what a provider offers.
   if (closing.signal.aborted) return TURN_OVER;
   if ("refused" in agent) return { ok: false, message: agent.refused };
-  if (saidNo.has(recipientOf(agent))) return { ok: false, message: SAID_NO };
-  return counted(helpers, start(helpers, { task: input.task, agent }));
+  let to: string | undefined;
+  if (tellsAnother(options, agent)) {
+    try {
+      to = await options.providers.recipient(agent, closing.signal);
+    } catch {
+      // Codex's own error can quote the person's settings, so the agent hears only this.
+      return closing.signal.aborted ? TURN_OVER : notReady(harnessOf(agent));
+    }
+    if (closing.signal.aborted) return TURN_OVER;
+  }
+  return counted(helpers, start(helpers, { task: input.task, agent, to }));
 }
 
 /** Takes helper `taskId` out of those that wait, and wakes a question about it. */
@@ -222,10 +262,12 @@ async function stopAsking(helpers: Helpers, taskId: number, by: "byPerson" | "tu
 }
 
 async function agree(helpers: Helpers, taskId: number): Promise<void> {
-  const { workspace, application } = helpers.options;
-  const agreed = await workspace(agreeTo(application, taskId));
-  const starts = agreed.map(async (id) => {
-    const asked = answered(helpers, id);
+  const { deciding, options } = helpers;
+  const agreed = await deciding.inTurn(async () => {
+    const ids = await options.workspace(agreeTo(options.application, taskId));
+    return ids.map((id) => ({ id, asked: answered(helpers, id) }));
+  });
+  const starts = agreed.map(async ({ id, asked }) => {
     if (asked !== undefined) await launch(helpers, id, asked);
   });
   await Promise.all(starts);
@@ -243,20 +285,19 @@ async function decline(helpers: Helpers, taskId: number): Promise<void> {
 }
 
 async function answer(helpers: Helpers, taskId: number, allow: boolean): Promise<void> {
-  const { asking, starting, options } = helpers;
-  // The page can show a helper as it is kept, just before `asking` holds it.
-  if (!asking.has(taskId)) await Promise.allSettled(starting);
-  await (allow ? counted(helpers, agree(helpers, taskId)) : decline(helpers, taskId));
-  options.onChanged?.();
+  await (allow
+    ? counted(helpers, agree(helpers, taskId))
+    : helpers.deciding.inTurn(() => decline(helpers, taskId)));
+  helpers.options.onChanged?.();
 }
 
 /** What the turn that asked hears of its helper `taskId`. */
 async function statusOf(
-  { workspace, parentRun }: HelperRunnerOptions,
+  { workspace, parentRun, by }: HelperRunnerOptions,
   taskId: number,
 ): Promise<HelperStatusReply> {
   try {
-    const found = await workspace(helperRunStatus(parentRun, taskId));
+    const found = await workspace(helperRunStatus(parentRun, taskId, by));
     const stopped = found.byPerson ? STOPPED_BY_PERSON : found.result;
     return {
       ok: true,
@@ -326,6 +367,7 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
     live: new Map(),
     asking: new Map(),
     saidNo: new Set(),
+    deciding: oneAtATime(),
     starting: new Set(),
     stoppedEarly: new Set(),
     closing,

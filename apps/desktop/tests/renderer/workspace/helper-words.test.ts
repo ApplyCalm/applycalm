@@ -56,15 +56,23 @@ for (const language of ["en", "ar"] as const) {
       assert.ok(said.includes(time.replaceAll(/\s/gu, String.fromCharCode(160))), said);
   });
 
+  void test(`in ${language}, a helper stopped before the person's yes says that it never started`, () => {
+    const { notStarted, workingNow } = { en, ar }[language].feed.helper;
+    for (const state of ["byPerson", "turnEnded"] as const)
+      assert.equal(standingOf(t, row(state, null), language), notStarted);
+    assert.equal(standingOf(t, row("working", null), language), workingNow);
+  });
+
   void test(`in ${language}, a failed helper says why in place of an answer, and an old one says nothing`, () => {
     const failed = row("failed");
     const words = [
       answerOf(t, { ...failed, why: "outOfTime" }),
       answerOf(t, { ...failed, why: "noAnswer" }),
       answerOf(t, { ...failed, why: "notReady" }),
+      answerOf(t, { ...failed, why: "providerChanged" }),
     ];
-    const { outOfTime, noAnswer, notReady } = { en, ar }[language].feed.helper;
-    assert.deepEqual(words, [outOfTime, noAnswer, notReady]);
+    const { outOfTime, noAnswer, notReady, providerChanged } = { en, ar }[language].feed.helper;
+    assert.deepEqual(words, [outOfTime, noAnswer, notReady, providerChanged]);
     assert.equal(answerOf(t, failed), undefined);
     assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
   });

@@ -19,11 +19,13 @@ import { findTool } from "./provider-find.ts";
 import type { SettingsInfoServices } from "./settings-ipc.ts";
 
 /** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
-export const envOf = (services: SettingsInfoServices, account: CodexAccountRef) =>
-  accountEnv(services.data, services.settings(), account, services.codexEnv);
+export const envOf = (
+  services: Pick<SettingsInfoServices, "data" | "settings" | "codexEnv">,
+  account: CodexAccountRef,
+) => accountEnv(services.data, services.settings(), account, services.codexEnv);
 
 /** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
-export function codexConfig(services: SettingsInfoServices) {
+export function codexConfig(services: Pick<SettingsInfoServices, "settings" | "searchRoots">) {
   const current = services.settings();
   const configuredPath = current.codexPath?.trim() || null;
   const selectedModel = current.codexModel?.trim() || null;

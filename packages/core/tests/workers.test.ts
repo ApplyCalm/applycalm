@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { startHelperRun } from "@applycalm/core/helpers";
+import { failHelperRun, startHelperRun } from "@applycalm/core/helpers";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { keepDecision } from "@applycalm/core/tailor";
@@ -74,6 +74,25 @@ void test("a helper the person asked stands under its own agent, and not under t
         [sol, [byAgent.id]],
         [opus, [byPerson.id]],
       ],
+    );
+  }));
+
+void test("a helper of the person's whose AI never ran is credited to no provider", () =>
+  withFolder(async (folder) => {
+    const application = await store(folder, addApplication(APP));
+    const run = await store(folder, startRun(application, "codex"));
+    const own = { account: null, accountName: null, effort: null, serviceTier: null };
+    const start = async (model: string) => {
+      const agent = { ...own, model };
+      const asked = { harness: "made-up", task: TASK, agent, by: "person" as const };
+      return (await store(folder, startHelperRun(run, asked))).id;
+    };
+    await store(folder, failHelperRun(await start("claude/signed-out"), "notReady"));
+    assert.deepEqual(await store(folder, workedOn(application)), []);
+    await store(folder, failHelperRun(await start("claude/slow"), "outOfTime"));
+    assert.deepEqual(
+      (await store(folder, workedOn(application))).map(({ agent }) => agent.model),
+      ["claude/slow"],
     );
   }));
 
