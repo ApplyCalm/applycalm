@@ -20,13 +20,12 @@ export function slashAt(text: string, caret: number): Slash | undefined {
   return { query: text.slice(start + 1, caret), start, end: caret };
 }
 
-/** `text` once the command `name` was picked for `slash`: without that word, and with the rest. */
-export function withoutSlash(text: string, slash: Slash, name: string): string {
-  const whole = `/${name}`;
-  const written = text.slice(slash.start, slash.start + whole.length).toLowerCase();
-  const end = written === whole ? slash.start + whole.length : slash.end;
-  return `${text.slice(0, slash.start)}${text.slice(end)}`.trimStart();
-}
+/**
+ * `text` once a command was picked for `slash`. As in T3 Code, only what stands between the slash
+ * and the caret goes, since the words after the caret are the person's draft.
+ */
+export const withoutSlash = (text: string, { start, end }: Slash): string =>
+  `${text.slice(0, start)}${text.slice(end)}`.trimStart();
 
 /** Whether `text` is the command `name` and nothing else, which is never a message to the agent. */
 export const isCommand = (text: string, name: string): boolean =>

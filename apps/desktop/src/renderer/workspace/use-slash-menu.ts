@@ -85,8 +85,8 @@ export function useSlashMenu({ text, change, clearing }: Box) {
     change((now) => ({ ...now, text: rest, unsent: false }));
     void cleared(clearing, change);
   };
-  const pick = (command: Command) => {
-    if (slash !== undefined) run(withoutSlash(text, slash, command.name));
+  const pick = () => {
+    if (slash !== undefined) run(withoutSlash(text, slash));
   };
   const point = (command: Command | undefined) => {
     if (slash !== undefined && command !== undefined)
@@ -102,7 +102,7 @@ export function useSlashMenu({ text, change, clearing }: Box) {
     event.preventDefault();
     if (does === "close") setClosed(true);
     else if (active === undefined) return true;
-    else if (does === "pick") pick(active);
+    else if (does === "pick") pick();
     else point(options[highlighted(options.indexOf(active), does, options.length)]);
     return true;
   };

@@ -8,7 +8,7 @@ import { type Command, COMMAND_LIST, commandId, type SlashMenu } from "./use-sla
 const POPUP =
   "absolute inset-x-0 bottom-full z-40 mb-1 rounded-card border border-line bg-raised p-1 text-ink shadow-menu";
 const ITEM =
-  "group flex min-h-9 cursor-pointer items-baseline gap-2 rounded-control px-2 py-1.5 text-body aria-selected:bg-accent-soft aria-selected:text-accent-ink";
+  "flex min-h-9 cursor-pointer items-baseline gap-2 rounded-control px-2 py-1.5 text-body aria-selected:bg-lit";
 
 interface OptionProps {
   readonly command: Command;
@@ -24,15 +24,13 @@ function Option({ command, menu }: OptionProps) {
       aria-selected={command === menu.active}
       className={ITEM}
       onPointerMove={() => menu.point(command)}
-      onClick={() => menu.pick(command)}
+      onClick={() => menu.pick()}
     >
       <Icon icon={Eraser} className="mt-0.5 self-start" />
       <bdi dir="ltr" className="font-medium">
         {typed}
       </bdi>
-      <span className="min-w-0 text-small text-ink-muted group-aria-selected:text-accent-ink">
-        {command.about}
-      </span>
+      <span className="min-w-0 text-small text-ink-muted">{command.about}</span>
     </div>
   );
 }
