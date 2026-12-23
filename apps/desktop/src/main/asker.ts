@@ -11,22 +11,19 @@ export interface Asker {
 
 export const THE_PAGE: Asker = { still: () => true, failed: (report) => report };
 
-/** The person removed the phone, or turned Phone access off, before its call was carried out. */
-class NoLongerAllowed extends Error {
-  constructor() {
-    super("The phone that asked is not allowed any more.");
-  }
-}
+/** A phone's call that is not carried out. The phone hears why, and the desktop shows no failure. */
+export class Refused extends Error {}
 
+/** Fails once the person removed the phone that asks, or turned Phone access off. */
 export function checkStill({ still }: Asker): void {
-  if (!still()) throw new NoLongerAllowed();
+  if (!still()) throw new Refused("The phone that asked is not allowed any more.");
 }
 
 /** A phone, for as long as `still` says that the person allows it. */
 export const phoneAsker = (still: () => boolean): Asker => ({
   still,
   failed: (report) => (error) => {
-    if (!(error instanceof NoLongerAllowed)) report(error);
+    if (!(error instanceof Refused)) report(error);
     throw error;
   },
 });

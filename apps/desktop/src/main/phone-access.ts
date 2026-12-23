@@ -158,6 +158,8 @@ export class PhoneAccess {
   }
 
   quit(): Promise<void> {
+    // At once, and not in turn, as the quit already looks for the work it has to wait for.
+    this.#guests.close();
     return this.#turns.inTurn(() => this.#stopListening("quit"));
   }
 

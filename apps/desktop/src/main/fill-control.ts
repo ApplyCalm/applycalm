@@ -5,12 +5,24 @@ import { Effect } from "effect";
 import type { Asker } from "./asker.ts";
 import type { Driven, Made, Runs } from "./job-tools.ts";
 import type { AnyScope, Current, JobRunOptions } from "./job-run.ts";
+import type { HandoverChecks } from "./run-agent.ts";
 import { jobUnderWay } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
+  /** Whether only the person's Stop made the tab theirs, so nothing there waits on them. */
+  readonly stopped?: boolean;
   answer?: () => boolean;
+}
+
+/** What the turns a request starts ask of it. */
+export interface Asked extends Pick<HandoverChecks, "allowed"> {
+  readonly unsent: () => boolean;
+  /** For a phone's Try again: whether the runs leave its turn the tab, asked before it starts. */
+  readonly stands?: () => Promise<boolean>;
+  /** The same by what is so now, asked again once the turn at work made way (phone-retry.ts). */
+  readonly tabFree?: (() => boolean) | undefined;
 }
 
 /** `current`, standing only while `still` holds too. */

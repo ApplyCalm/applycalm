@@ -7,6 +7,7 @@ import type { Filling } from "@applycalm/browser-engine/guard/navigate";
 import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import {
   answeredAtWork,
+  type Asked,
   asQueued,
   type FillOwner,
   freeFor,
@@ -54,7 +55,7 @@ import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
 import { watchHandBack } from "./hand-back.ts";
 import { searchEnd, type SearchScope } from "./job-search.ts";
-import { heldTabs } from "./held-tabs.ts";
+import { type HeldTabs, heldTabs } from "./held-tabs.ts";
 import {
   activityOf,
   browserActivityOf,
@@ -168,21 +169,22 @@ export interface TurnScope extends Pick<HandoverChecks, "allowed"> {
    */
   readonly unsent?: () => boolean;
   /**
-   * Whether a turn the app goes on with by itself after a restart is still to start, asked as it
-   * would: the person can snooze or settle the application while the turn waits (job-resume.ts).
+   * Whether the turn is still to start, asked as it would. After a restart the person can snooze or
+   * settle the application while it waits (job-resume.ts), and before a phone's they can take the
+   * tab (phone-retry.ts).
    */
   readonly stands?: () => Promise<boolean>;
 }
 
 /** A turn of an application's run: one on the job's link, or the search for that link. */
-export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed> & Pick<TurnScope, "allowed">;
+export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed & Asked>;
 
 /**
  * Whether a request still stands, as a save asks, and whether the person pressed no Send it on its
  * application's forms since it was asked, as a turn that would take the tab asks too (Next 335).
  * A phone's request says whether the person still allows the phone, which each turn it starts asks.
  */
-export type Current = (() => boolean) & { unsent: () => boolean } & Pick<TurnScope, "allowed">;
+export type Current = (() => boolean) & Asked;
 
 /**
  * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
@@ -215,7 +217,8 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, HelperActs, Moves {
+export interface JobRuns
+  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, HelperActs, Moves {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -281,18 +284,7 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, He
    * drive the tab still counts, as a first turn moves it without driving it.
    */
   readonly personDrives: () => boolean;
-  /**
-   * The application whose line shows a form the guard refused now (ARCHITECTURE §4.4): the one
-   * whose turn drives the tab, or, while no turn works, the one whose turn last used it. Undefined
-   * while a turn that never drives the tab works, a fit or tailoring turn or a job link's before
-   * its handoff, so the form is cancelled.
-   */
-  readonly heldFor: (tabId?: number) => number | undefined;
   readonly runForHold: (application: number) => { run: number | undefined; working: boolean };
-  /** Gives the person the tab `application`'s turn drives (or all when omitted), for a form on `tabId`. */
-  readonly givePersonTab: (application?: number, tabId?: number) => void;
-  /** Gives the person the tab of `application`'s turn still starting, as their Send it does. */
-  readonly sentByPerson: (application: number) => void;
 }
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
@@ -421,7 +413,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     }
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
-    if ("stands" in scope && !(await scope.stands())) return undefined;
+    if ((await scope.stands?.()) === false) return undefined;
     if ("search" in scope && (await scope.search.turn()) === undefined) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;
@@ -484,7 +476,7 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
       queued(scope, () => idleFor(runs, scope, anyWorking), "sequence" in scope),
   };
   const unlessAtWork = (current: Current, handBack?: Driven): NextTurns => ({
-    ...whileAllowed(next, current.allowed),
+    ...whileAllowed(next, current),
     runTurn: (scope) => {
       const asked = { ...scope, unsent: current.unsent, allowed: current.allowed };
       const fill = handBack && "fillSite" in scope ? { ...asked, handBack } : asked;
@@ -492,11 +484,12 @@ export function nextTurnsOf(runs: Runs, starting: OneAtATime) {
     },
   });
   const retry = (current: Current): NextTurns => ({
-    ...whileAllowed(next, current.allowed),
+    ...whileAllowed(next, current),
     runTurn: (scope) => {
       const free = () => current() && !activityOf(runs, scope.application).working;
-      const { unsent, allowed } = current;
-      return queued({ ...scope, unsent, allowed }, () => !("fillSite" in scope) || free());
+      const { ...asks } = current;
+      const asksFree = "fillSite" in scope || asks.tabFree !== undefined;
+      return queued({ ...scope, ...asks }, () => !asksFree || free());
     },
   });
   return { next, unlessAtWork, stillCurrent, retry, anyWorking };
@@ -520,7 +513,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
       goOn(unlessAtWork(current), application, link),
     ...resumes,
     handBack: (id, ready) => watchHandBack(runs, id, ready, unlessAtWork),
-    turnThenFit: (scope) => turnThenFit(whileAllowed(next, scope.allowed), scope),
+    turnThenFit: (scope) => turnThenFit(whileAllowed(next, scope), scope),
     stop: (id) => stopByPerson(runs, id),
     ...helperActs(runs),
     ...noMoves(),

@@ -10,6 +10,8 @@ import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
 import { fillOwner, runBegan } from "../../src/main/fill-control.ts";
+import { heldTabs } from "../../src/main/held-tabs.ts";
+import { stopByPerson } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import {
   type Driven,
@@ -94,6 +96,20 @@ void test("a tab the person took is theirs after a crash", async () => {
   runs.working.set(application, Effect.runFork(Effect.never));
   await tookControl(runs, application, driven);
   assert.equal(await afterCrash(application), "person");
+});
+
+void test("the tab is not theirs by a Stop, and is once they took it, before or after", async () => {
+  const { application, run, runs, driven } = await filling();
+  const theirs = () => heldTabs(runs, () => undefined).personHasTab(application);
+  runs.working.set(application, Effect.runFork(Effect.never));
+  fillOwner(runs, application, driven, run);
+  assert.equal(theirs(), false);
+  await stopByPerson(runs, application);
+  assert.deepEqual([runs.control.get(application)?.owner, theirs()], ["person", false]);
+  await tookControl(runs, application, driven);
+  assert.equal(theirs(), true);
+  await stopByPerson(runs, application);
+  assert.equal(theirs(), true);
 });
 
 void test("a Reload as the harness of a crashed page's turn exits only takes the tab", async () => {

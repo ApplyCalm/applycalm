@@ -128,7 +128,9 @@ export async function stopByPerson(runs: Runs, application: number) {
 
 async function stopTheTurn(runs: Runs, application: number) {
   const driven = runs.driven.get(application);
-  if (driven) runs.control.set(application, { owner: "person" });
+  const had = runs.control.get(application);
+  const stopped = had?.owner !== "person" || had.stopped === true;
+  if (driven) runs.control.set(application, { owner: "person", stopped });
   if (!driven || runs.working.has(application)) {
     if (driven?.run === "saving") {
       cancelWaiting(runs, application, (id) => refresh(runs.options, id));

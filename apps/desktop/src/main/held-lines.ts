@@ -98,6 +98,8 @@ export interface HeldLines {
   readonly watch: Required<FormWatch>;
   /** The forms still held or on their way, except those waiting on a correction. */
   readonly open: (application: number) => string[];
+  /** Whether any application has a form held or on its way. */
+  readonly any: () => boolean;
   /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
   readonly send: (application: number, form: string) => Promise<void>;
   /** Stop accepting forms and presses, then save outstanding notes before exit. */
@@ -407,6 +409,7 @@ export function heldLines(options: HeldOptions): HeldLines {
       [...shown]
         .filter(([form, of]) => of === application && owners.has(form) && open(form))
         .map(([form]) => form),
+    any: () => owners.size > 0,
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
     waiting: (application) => waitingForms(sending, shown, application),
     betweenNotes: (read) =>
