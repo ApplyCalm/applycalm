@@ -18,7 +18,6 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
-import type { Place } from "@applycalm/core/tracking";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -47,6 +46,7 @@ import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import { type Going, withGoing } from "./job-going.ts";
+import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
 import { startAfterHandover, tabReaders } from "./job-handover.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
@@ -213,7 +213,7 @@ interface Begun {
   readonly agent: RunAgent;
 }
 
-export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
+export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering, Moves {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -235,10 +235,6 @@ export interface JobRuns extends Resumed, Endings, TabUsers, Going, Steering {
   readonly stop: (application: number) => Promise<void>;
   /** The person's Stop on one helper of the turn at work, which goes on without it. */
   readonly stopHelper: (application: number, helper: number) => Promise<void>;
-  /** The number of the latest move the person made of each application, counted as each arrives. */
-  readonly moves: Map<number, number>;
-  /** Where each application the person archived stood before, for as long as the app runs. */
-  readonly archivedFrom: Map<number, Place>;
   /**
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
@@ -526,8 +522,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     turnThenFit: (scope) => turnThenFit(next, scope),
     stop: (id) => stopByPerson(runs, id),
     stopHelper: async (id, helper) => runs.helpers.get(id)?.stopOne(helper),
-    moves: new Map(),
-    archivedFrom: new Map(),
+    ...noMoves(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
     settle: (application) =>

@@ -2,6 +2,7 @@
 // that message in place of what they were writing, which comes back after (queued-edit.ts).
 import { type ComponentProps, useEffect, useRef } from "react";
 import type { JobView } from "../../shared/job.ts";
+import { useGoOn } from "../frame/next-waiting.ts";
 import { boxes } from "./box-draft.ts";
 import { Composer } from "./Composer.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
@@ -31,6 +32,7 @@ interface QueuedComposerProps extends ComponentProps<typeof Composer> {
 export function QueuedComposer(props: QueuedComposerProps) {
   const { application, messages, canClear, ...box } = props;
   const [edit] = useKept(edits, application);
+  const goOn = useGoOn();
   const [{ sending = false }] = useKept(boxes, editBox(application));
   useFocusOnEdit(application, edit);
   useEffect(() => {
@@ -50,10 +52,11 @@ export function QueuedComposer(props: QueuedComposerProps) {
       ? undefined
       : { can: canClear, clear: () => window.applycalm.clearJobMessages(application) };
   // Files go with a new message alone, so the box takes none for a change of words.
-  const editing = edit && { editing: true, onSend: save, attach: undefined, dropsOf: undefined };
+  const words = { onSend: save, attach: undefined, dropsOf: undefined, goOn: undefined };
+  const editing = edit && { editing: true, ...words };
   return (
     <DraftOwnerContext value={edit === undefined ? application : editBox(application)}>
-      <Composer {...box} {...editing} clearing={clearing} />
+      <Composer {...box} goOn={goOn} {...editing} clearing={clearing} />
     </DraftOwnerContext>
   );
 }

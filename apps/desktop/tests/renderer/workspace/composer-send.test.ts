@@ -233,6 +233,17 @@ void test("while the agent works, Shift with the key that sends queues, and no t
   assert.deepEqual(idle, { does: "leave", other: false });
 });
 
+void test("with no agent at work, the key that would queue sends and goes on, where a box can go on", () => {
+  const idle = { text: LINE, working: false, goesOn: true } as const;
+  const goes = { does: "send", other: true };
+  const stays = { does: "send", other: false };
+  assert.deepEqual(enterInField(WITH_MOD, { ...idle, sendKey: "enter" }, true), goes);
+  assert.deepEqual(enterInField(ENTER, { ...idle, sendKey: "enter" }, true), stays);
+  const withShift = { ...WITH_MOD, shiftKey: true };
+  assert.deepEqual(enterInField(withShift, { ...idle, sendKey: "modEnter" }, true), goes);
+  assert.deepEqual(enterInField(WITH_MOD, { ...idle, sendKey: "modEnter" }, true), stays);
+});
+
 void test("where it sends messages of several lines, Enter still sends a message of one", () => {
   assert.equal(does(ENTER, "modEnterForLines", "One line"), "send");
   assert.equal(does(ENTER, "modEnterForLines", "One line\nand another"), "leave");
