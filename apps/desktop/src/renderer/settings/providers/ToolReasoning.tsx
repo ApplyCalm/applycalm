@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { wordOf } from "../../workspace/live-agent.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
-import { type EffortRow, offersLevel, toolEffortRow } from "./codex-traits.ts";
+import { type EffortRow, lostLevel, offersLevel, toolEffortRow } from "./codex-traits.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import { useEffortChoices, useEffortWords } from "./TraitPickers.tsx";
 
@@ -26,7 +26,8 @@ function LevelRow({ row, part, efforts, effort, onPick }: LevelRowProps) {
   const { t } = useTranslation();
   const choices = useEffortChoices(row);
   const words = useEffortWords();
-  const retired =
+  // The list cannot hold a level it does not name, so the button shows the saved one itself.
+  const unlisted =
     effort && !offersLevel(efforts, effort)
       ? { value: effort, label: wordOf(words, effort) ?? effort }
       : undefined;
@@ -35,7 +36,9 @@ function LevelRow({ row, part, efforts, effort, onPick }: LevelRowProps) {
     <SettingsRow
       title={title}
       description={
-        retired ? t("settings.providers.effortRetired") : t("settings.providers.reasoningHelp")
+        lostLevel(efforts, effort)
+          ? t("settings.providers.effortRetired")
+          : t("settings.providers.reasoningHelp")
       }
       control={
         <ChoicePicker
@@ -44,7 +47,7 @@ function LevelRow({ row, part, efforts, effort, onPick }: LevelRowProps) {
           label={title}
           choices={choices}
           selected={row.selected}
-          {...(retired ? { shown: retired } : {})}
+          {...(unlisted ? { shown: unlisted } : {})}
           onPick={(value) => onPick?.(efforts?.find((level) => level === value))}
           disabled={!onPick}
         />

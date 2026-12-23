@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
 - 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
 - 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Let Claude Code, Kiro, Antigravity and Pi take the person's words while a turn works.
 - 2026-12-23 Mark a message the agent has not read yet, and let the person change it or take it back until a turn reads it.
 - 2026-12-23 End a run whose first page a crash cuts off on its way, so it opens nothing again by itself.
-- 2026-12-23 Take the tab with every move but Reload once a crash ended the turn, and keep it the person's when the app closes then.

@@ -1,7 +1,7 @@
 // The AI programs the set-up offers, and how each stands on this computer.
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { type ProviderId, PROVIDER_IDS } from "../../shared/providers.ts";
-import { cliOf, type Settings } from "../../shared/settings.ts";
+import { cliOf, type Settings, type SettingsChange } from "../../shared/settings.ts";
 import type { CliView } from "../settings/providers/cli-models.ts";
 import {
   type CodexView,
@@ -53,6 +53,15 @@ export function cliState(read: ProvidersRead, tool: CliProvider, view: CliView):
   if (view === "loading") return "checking";
   if (view.state === "models") return view.models.length > 0 ? "ready" : "error";
   return view.state === "failed" ? "error" : view.state;
+}
+
+/** The change that makes `cliModel` the agent. The level saved with that model stays with it. */
+export function cliChoice({ cliModel: saved, cliEffort }: Settings, cliModel: string) {
+  const change: SettingsChange = {
+    cliModel,
+    ...(cliModel === saved && cliEffort ? { cliEffort } : {}),
+  };
+  return change;
 }
 
 /** The agent the person already chose, which the set-up keeps unless they pick another. */

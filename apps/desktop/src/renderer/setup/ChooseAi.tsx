@@ -16,6 +16,7 @@ import {
   type AiState,
   type AiTool,
   chosenAgent,
+  cliChoice,
   cliState,
   codexInUse,
   codexState,
@@ -215,7 +216,7 @@ function Next({ state, tools, open, chosen, onNext }: NextProps) {
     const kept = await state.saveWith(() =>
       cliModel === undefined
         ? window.applycalm.chooseCodexAccount(tools.codexAccount)
-        : window.applycalm.changeSettings({ cliModel }),
+        : window.applycalm.changeSettings(cliChoice(state.settings, cliModel)),
     );
     if (kept) onNext();
   };
