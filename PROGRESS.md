@@ -54,5 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Leave another job's run alone when a page crashes, keep a question open through a Reload, and take the blank window away under the box of a failed start.
 - 2026-12-23 Set what happened apart from what to do in the crash messages, say what to do with no copy, and quit first on data from a newer version.
 - 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
-- 2026-12-23 Bring the app's window back after a crash or when it stops answering, and ask the person when it keeps crashing.
-- 2026-12-23 Name a damaged workspace or one from a newer version when the app cannot start, and restore a copy from there.
