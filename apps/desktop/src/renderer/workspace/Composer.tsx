@@ -11,6 +11,7 @@ import {
   AttachButton,
   CancelWaiting,
   DraftFilesNote,
+  FoldedNote,
   InterruptedFile,
   PictureStrip,
   RefusedNote,
@@ -25,7 +26,7 @@ import {
   writtenIn,
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
-import type { AttachmentBlock, DraftAttachment } from "./picture-draft.ts";
+import { type AttachmentBlock, type DraftAttachment, sizeOf } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { type PictureDraft, usePictureDraft } from "./use-picture-draft.ts";
 import { usePictureIntake } from "./use-picture-intake.ts";
@@ -90,6 +91,17 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
   return "max-h-52";
 }
 
+/** The draft's files that are no pictures, as the rows of a list. */
+function rowsOf(draft: PictureDraft, onPreview: ComposerProps["onPreview"]) {
+  return draft.pictures
+    .filter((file) => !("address" in file))
+    .map((file) => {
+      const opens = file.kind === "pdf" || file.kind === "txt";
+      const row = { id: file.key, name: file.name, size: sizeOf(file) };
+      return opens && onPreview ? { ...row, onOpen: () => onPreview(file) } : row;
+    });
+}
+
 /** The box's pictures: the draft, how pictures reach it, and the words the empty field shows. */
 function usePictures(
   {
@@ -97,7 +109,8 @@ function usePictures(
     dropsOf,
     picker,
     onPreview,
-  }: Pick<ComposerProps, "attach" | "dropsOf" | "picker" | "onPreview">,
+    max,
+  }: Pick<ComposerProps, "attach" | "dropsOf" | "picker" | "onPreview" | "max">,
   draftKey: string,
 ) {
   const { t } = useTranslation();
@@ -109,6 +122,7 @@ function usePictures(
   const ready = draft.pictures.filter((file) => "address" in file);
   const intake = usePictureIntake(
     draft,
+    max,
     takes ? dropsOf : undefined,
     attach === "on" ? picker : undefined,
   );
@@ -124,16 +138,14 @@ function usePictures(
       onEarly: () => block && draft.refuse({ reason: block }),
     },
     waiting: takes && queued > 0,
-    warning: takes && (queued > 0 || draft.refused !== undefined || draft.interrupted.length > 0),
+    warning:
+      takes &&
+      (queued > 0 ||
+        draft.refused !== undefined ||
+        draft.folded !== undefined ||
+        draft.interrupted.length > 0),
     pictures: preparing ? [...ready, preparing] : ready,
-    documents: draft.pictures
-      .filter((file) => !("address" in file))
-      .map((file) => ({
-        id: file.key,
-        name: file.name,
-        size: file.bytes.length,
-        ...(file.kind === "pdf" && onPreview ? { onOpen: () => onPreview(file) } : {}),
-      })),
+    documents: rowsOf(draft, onPreview),
     takes,
     remove: (key: string) => {
       draft.remove(key);
@@ -142,6 +154,7 @@ function usePictures(
     over: takes && intake.over,
     drop: takes ? intake.drop : {},
     onPaste: takes ? intake.onPaste : undefined,
+    onKeyDown: takes ? intake.onKeyDown : undefined,
     // A message with files needs words, and the empty field says so.
     asks: draft.pictures.length > 0 ? t("composer.placeholderPictures") : undefined,
   };
@@ -241,6 +254,7 @@ export function Composer(props: ComposerProps) {
       <DraftFiles files={files} warning={warning} />
       <DraftFilesNote attached={attached} />
       {files.waiting ? <CancelWaiting draftKey={key} /> : null}
+      {takes ? <FoldedNote name={draft.folded} /> : null}
       {takes ? <RefusedNote refused={draft.refused} /> : null}
       <UnsentNote unsent={unsent} />
       <form
@@ -262,7 +276,10 @@ export function Composer(props: ComposerProps) {
           placeholder={files.asks ?? placeholder ?? t("composer.placeholder")}
           value={text}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
-          onKeyDown={(event) => sendOnEnter(event, sendKey)}
+          onKeyDown={(event) => {
+            files.onKeyDown?.(event);
+            sendOnEnter(event, sendKey);
+          }}
           onPaste={files.onPaste}
           className={`${FIELD} ${height}`}
         />

@@ -33,14 +33,32 @@ export interface DraftDocument {
   readonly bytes: Uint8Array;
 }
 
-export type DraftAttachment = DraftPicture | DraftDocument;
+/** A text of the draft that no file on disk holds, such as a long paste. */
+export interface DraftText {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: "txt";
+  readonly text: string;
+  readonly size: number;
+}
+
+export type DraftAttachment = DraftPicture | DraftDocument | DraftText;
 export type DraftRefusal =
   | PictureRefusal
   | { readonly reason: "readFailed"; readonly picture: string }
   | { readonly reason: "size" | "total"; readonly picture: string; readonly readFailed: true }
   | { readonly reason: "conversion" | "pixels"; readonly picture: string };
-type ReadFile = Pick<ReadPicture, "name" | "bytes">;
-type HeldFile = { readonly bytes: Uint8Array } | { readonly key: string; readonly name: string };
+type ReadFile = { readonly name: string } & (
+  | { readonly bytes: Uint8Array }
+  | { readonly text: string; readonly size: number }
+);
+type HeldFile = ReadFile | { readonly bytes: Uint8Array } | { readonly key: string };
+
+/** The bytes `file` takes of what an application may hold. One not read yet takes none. */
+export function sizeOf(file: HeldFile): number {
+  if ("bytes" in file) return file.bytes.length;
+  return "size" in file ? file.size : 0;
+}
 
 /** What is known of a file before it is read. */
 interface Unread {
@@ -67,7 +85,7 @@ export function fitting<F extends Unread>(
   files: readonly F[],
 ): { readonly taken: F[]; readonly refused?: PictureRefusal } {
   const taken: F[] = [];
-  let bytes = held.reduce((sum, item) => sum + ("bytes" in item ? item.bytes.length : 0), 0);
+  let bytes = held.reduce((sum, item) => sum + sizeOf(item), 0);
   let refused: PictureRefusal | undefined;
   for (const file of files) {
     const why = refusalOf(file, held.length + taken.length, bytes);
@@ -113,7 +131,7 @@ async function joined<F extends Unread, P extends ReadFile>(
   if (!picture) return undefined;
   if ("reason" in picture) return picture;
   // Another picture may have joined while this one was read.
-  const sized = { name: picture.name, size: picture.bytes.length };
+  const sized = { name: picture.name, size: sizeOf(picture) };
   const why = fitting(draft.held(), [sized]).refused;
   if (why === undefined) draft.join(picture);
   return why;
@@ -158,7 +176,7 @@ export function restored<P extends ReadFile>(
   const sized = since.map((picture) => ({
     picture,
     name: picture.name,
-    size: picture.bytes.length,
+    size: sizeOf(picture),
   }));
   const { taken, refused } = fitting(back, sized);
   const pictures = [...back, ...taken.map(({ picture }) => picture)];

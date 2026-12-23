@@ -131,12 +131,17 @@ export const takesPictures = readyForCv;
 
 // Reject a batch that cannot fit before opening a document. The transaction repeats
 // these checks because a site or the space left may change during a read.
-export const beforeDocuments = (application: number, files: readonly SentPicture[]) =>
+export const beforeDocuments = (application: number, files: readonly SentAttachment[]) =>
   Effect.gen(function* () {
     yield* statusOf(application);
     if (!(yield* takesPictures(application))) return yield* new PictureRefused({ reason: "early" });
     const batch = [];
-    for (const { name, bytes } of files) {
+    for (const file of files) {
+      if ("text" in file) {
+        batch.push({ ...file, kind: "txt" as const, characters: file.text.length });
+        continue;
+      }
+      const { name, bytes } = file;
       const kind = documentKind(bytes);
       if (kind === "locked")
         return yield* new PictureRefused({ reason: "unreadable", picture: name });

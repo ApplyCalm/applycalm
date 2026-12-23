@@ -124,7 +124,7 @@ export function SentDocument({ id, name, size }: FileInfo) {
   const open = top !== null;
   const keep = useContext(KeepPlace);
   const panel = useId();
-  const extension = /\.(pdf|docx)$/iu.exec(name)?.[1]?.toUpperCase();
+  const extension = /\.(pdf|docx|txt)$/iu.exec(name)?.[1]?.toUpperCase();
   const amount = kilobytes(Math.ceil(size / 1024), locale);
   return (
     <li className="min-w-0 scroll-my-2 rounded-card bg-sunken">

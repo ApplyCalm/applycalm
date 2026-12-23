@@ -16,9 +16,12 @@ import {
   restored,
   told,
 } from "./picture-draft.ts";
+import { foldedInto } from "./text-paste.ts";
 
 /** Why nothing was attached: a picture refused, or one the clipboard does not hold yet. */
-export type Refused = DraftRefusal | { readonly reason: "notReady" | AttachmentBlock };
+export type Refused =
+  | DraftRefusal
+  | { readonly reason: "notReady" | "pasteLong" | "pasteOver" | AttachmentBlock };
 
 export interface PictureDraft {
   readonly preparing: BoxDraft["preparing"];
@@ -33,6 +36,10 @@ export interface PictureDraft {
   readonly blocked: () => boolean;
   /** Reads `files` and adds each that is a picture and fits. Folders are no pictures. */
   readonly add: (files: readonly File[], folders?: readonly File[]) => Promise<void>;
+  /** Takes a paste too long for the message as a text file of the draft. */
+  readonly fold: (text: string) => void;
+  /** The name of the file the last paste became, for the line that says so. */
+  readonly folded: string | undefined;
   readonly remove: (key: string) => void;
   /** Empties the draft as its message goes, and gives what it held. */
   readonly take: () => readonly DraftAttachment[];
@@ -170,13 +177,14 @@ function removeFrom(now: BoxDraft, key: string): BoxDraft {
   now.interrupted.find((item) => item.key === key)?.stop?.abort();
   if (now.preparing?.key === key) {
     now.preparing.stop.abort();
-    return { ...now, preparing: undefined, refused: undefined };
+    return { ...now, preparing: undefined, refused: undefined, folded: undefined };
   }
   return {
     ...now,
     pictures: now.pictures.filter((picture) => picture.key !== key),
     interrupted: now.interrupted.filter((item) => item.key !== key),
     refused: undefined,
+    folded: undefined,
   };
 }
 
@@ -213,7 +221,7 @@ export function usePictureDraft(block: AttachmentBlock | undefined, key: string)
   const [box, change] = useKept(boxes, key);
   const { reading, blocked, during } = useReading(key);
   const setRefused = useCallback(
-    (refused: Refused | undefined) => change((now) => ({ ...now, refused })),
+    (refused: Refused | undefined) => change((now) => ({ ...now, refused, folded: undefined })),
     [change],
   );
   const add = useCallback(
@@ -246,10 +254,14 @@ export function usePictureDraft(block: AttachmentBlock | undefined, key: string)
       reading,
       blocked,
       add,
+      // A file the application cannot take leaves the paste over the message's limit.
+      fold: (text) =>
+        block ? setRefused({ reason: "pasteOver" }) : change((now) => foldedInto(now, text)),
+      folded: box.folded,
       remove: (removed) => change((now) => removeFrom(now, removed)),
       take: () => {
         const taken = boxes.get(key).pictures;
-        change((now) => ({ ...now, pictures: [], refused: undefined }));
+        change((now) => ({ ...now, pictures: [], refused: undefined, folded: undefined }));
         return taken;
       },
       putBack: (back, why) =>

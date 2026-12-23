@@ -1,6 +1,6 @@
 // What the attachment preview shows, as T3 Code's `ExpandedImageDialog` and `AttachmentFilePreview`
 // do: a file of the draft, or the pictures of a message already sent, one at a time.
-import type { DraftDocument, DraftPicture } from "./picture-draft.ts";
+import type { DraftDocument, DraftPicture, DraftText } from "./picture-draft.ts";
 
 export interface SentPicture {
   readonly id: number;
@@ -13,9 +13,11 @@ export interface SentPictures {
   readonly at: number;
 }
 
-export type Preview = DraftPicture | DraftDocument | SentPictures;
+export type Preview = DraftPicture | DraftDocument | DraftText | SentPictures;
 
 export const isSentPictures = (preview: Preview): preview is SentPictures => "sent" in preview;
+
+export const isText = (preview: Preview): preview is DraftText => "text" in preview;
 
 /** A document has its bytes and no picture's address. */
 export const isDocument = (preview: Preview): preview is DraftDocument =>

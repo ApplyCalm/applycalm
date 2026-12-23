@@ -33,7 +33,14 @@ function fileMenu(t: Translate): MenuItemConstructorOptions {
 
 function editMenu(t: Translate, mac: boolean): MenuItemConstructorOptions {
   const matchStyle: MenuItemConstructorOptions[] = mac
-    ? [{ role: "pasteAndMatchStyle", label: t("menu.edit.pasteAndMatchStyle") }]
+    ? [
+        {
+          role: "pasteAndMatchStyle",
+          label: t("menu.edit.pasteAndMatchStyle"),
+          // T3 Code's key, which Chromium takes by itself on the other systems.
+          accelerator: "Shift+Cmd+V",
+        },
+      ]
     : [];
   return {
     label: t("menu.edit.title"),

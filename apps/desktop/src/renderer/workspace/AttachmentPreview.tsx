@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CutText, Dialog, IconButton } from "@applycalm/ui";
+import { Button, ContentText, CutText, Dialog, FOCUS, IconButton } from "@applycalm/ui";
 import { CvPdfDialog } from "../cvs/CvPdfDialog.tsx";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
@@ -9,11 +9,12 @@ import {
   arrowTurn,
   isDocument,
   isSentPictures,
+  isText,
   type Preview,
   turnedTo,
 } from "./attachment-preview.ts";
 import type { SentPicture, SentPictures } from "./attachment-preview.ts";
-import type { DraftDocument, DraftPicture } from "./picture-draft.ts";
+import type { DraftDocument, DraftPicture, DraftText } from "./picture-draft.ts";
 import { useFeedPicture } from "./use-feed-picture.ts";
 
 function LargePicture({ address, name }: { readonly address: string; readonly name: string }) {
@@ -160,7 +161,41 @@ function PdfPreview({
   );
 }
 
-/** The preview of one attachment over the Workspace: its pictures one at a time, or a PDF's pages. */
+function TextPreview({
+  file,
+  onClose,
+}: {
+  readonly file: DraftText | undefined;
+  readonly onClose: (event: Event) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open={file !== undefined}
+      onClose={onClose}
+      title={file?.name ?? ""}
+      description={t("composer.textAbout")}
+      footer={<Button onClick={(event) => onClose(event.nativeEvent)}>{t("pdf.close")}</Button>}
+    >
+      <div
+        role="region"
+        aria-label={file?.name}
+        tabIndex={0}
+        // The dialog cuts at its body's edge, so the focus line lies inside.
+        className={`focus-visible:-outline-offset-2! max-h-96 overflow-y-auto overscroll-contain rounded-control border border-line bg-sunken px-3 py-2 ${FOCUS}`}
+      >
+        <ContentText
+          data-part="draft-text"
+          className="text-small whitespace-pre-wrap wrap-anywhere select-text [unicode-bidi:plaintext]"
+        >
+          {file?.text}
+        </ContentText>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The preview of one attachment over the Workspace: pictures one at a time, a PDF's pages or a text. */
 export function AttachmentPreview({
   preview,
   onClose,
@@ -169,11 +204,14 @@ export function AttachmentPreview({
   readonly onClose: (event: Event) => void;
 }) {
   const file = preview !== undefined && isDocument(preview) ? preview : undefined;
-  const pictures = preview === undefined || isDocument(preview) ? undefined : preview;
+  const text = preview !== undefined && isText(preview) ? preview : undefined;
+  const pictures =
+    preview === undefined || isDocument(preview) || isText(preview) ? undefined : preview;
   return (
     <>
       <PicturePreview preview={pictures} onClose={onClose} />
       <PdfPreview file={file} onClose={onClose} />
+      <TextPreview file={text} onClose={onClose} />
     </>
   );
 }

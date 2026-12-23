@@ -40,6 +40,8 @@ export const PREVIOUS_APPLICATION: Chord = { letter: "[", shift: true, place: "B
 export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "BracketRight" };
 /** T3 Code's `mod+l`, the browser's address. */
 export const ADDRESS: Chord = { letter: "l", shift: false };
+/** T3 Code's `mod+shift+v`, which pastes as plain text and keeps a long paste in the message. */
+export const PASTE_INLINE: Chord = { letter: "v", shift: true };
 
 /** Whether `mod` alone is held: Cmd on a Mac, and Ctrl elsewhere. */
 export function modHeld(

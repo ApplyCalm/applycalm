@@ -3,15 +3,19 @@
 import {
   type ClipboardEvent,
   type DragEvent,
+  type KeyboardEvent,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { type Dropped, droppedFiles, onDropped, takeDropped } from "./dropped-pictures.ts";
 import type { FolderPicker } from "./FolderDialog.tsx";
 import { dropHandlers } from "./picture-drop.ts";
 import { type HtmlPicture, pasteDoes, transferred } from "./picture-paste.ts";
+import { onMac, PASTE_INLINE, pressedChord } from "../shortcuts.ts";
+import { pasteIsLong } from "./text-paste.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
 
 // A browser's Copy Image puts only an <img> in the HTML, and a chat message puts its text beside
@@ -23,7 +27,26 @@ function htmlPicture(html: string): HtmlPicture {
   return body.textContent.trim().length === 0 ? "only-image" : "image-and-text";
 }
 
-function pasted(draft: PictureDraft, event: ClipboardEvent<HTMLTextAreaElement>): void {
+/** The key that keeps a long paste in the message comes just before the paste it asks for. */
+const INLINE_MS = 1000;
+
+/** Folds a paste too long for a message of `max` characters into a file. */
+function foldsLong(
+  draft: PictureDraft,
+  event: ClipboardEvent<HTMLTextAreaElement>,
+  max: number | undefined,
+): void {
+  const text = event.clipboardData.getData("text/plain");
+  if (max === undefined || !pasteIsLong(event.currentTarget, text, max)) return;
+  event.preventDefault();
+  draft.fold(text);
+}
+
+function pasted(
+  draft: PictureDraft,
+  event: ClipboardEvent<HTMLTextAreaElement>,
+  max: number | undefined,
+): void {
   const data = event.clipboardData;
   const carried = transferred(data);
   const does = pasteDoes({
@@ -34,6 +57,7 @@ function pasted(draft: PictureDraft, event: ClipboardEvent<HTMLTextAreaElement>)
   });
   if (does.does === "paste") {
     if (does.beside.length > 0) void draft.add(does.beside);
+    foldsLong(draft, event, max);
     return;
   }
   event.preventDefault();
@@ -59,9 +83,14 @@ function useRowDrops(add: (drop: Dropped) => void, id: string | undefined) {
 
 /**
  * The field's paste handler, the box's drag handlers, and whether files are held over the box.
- * With `dropsOf`, the box also takes the files dropped on that application's row in the sidebar.
+ * A paste that would pass `max` characters becomes a file. With `dropsOf`, the box also takes the files dropped on that application's row in the sidebar.
  */
-export function usePictureIntake(draft: PictureDraft, dropsOf?: string, picker?: FolderPicker) {
+export function usePictureIntake(
+  draft: PictureDraft,
+  max: number | undefined,
+  dropsOf?: string,
+  picker?: FolderPicker,
+) {
   const { add } = draft;
   const { choose, source } = picker ?? {};
   const takeDrop = useCallback(
@@ -74,6 +103,7 @@ export function usePictureIntake(draft: PictureDraft, dropsOf?: string, picker?:
     [add, choose, source],
   );
   useRowDrops(takeDrop, dropsOf);
+  const inlineAt = useRef(-INLINE_MS);
   const [over, setOver] = useState(false);
   // Escape ends a drag with no dragleave, so the mark comes off on the window's dragend.
   useEffect(() => {
@@ -96,6 +126,14 @@ export function usePictureIntake(draft: PictureDraft, dropsOf?: string, picker?:
   return {
     over,
     drop,
-    onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => pasted(draft, event),
+    onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (pressedChord(event, onMac(), PASTE_INLINE)) inlineAt.current = event.timeStamp;
+    },
+    onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => {
+      const inline = event.timeStamp - inlineAt.current < INLINE_MS;
+      inlineAt.current = -INLINE_MS;
+      if (inline && event.clipboardData.getData("text/plain") !== "") return;
+      pasted(draft, event, max);
+    },
   };
 }

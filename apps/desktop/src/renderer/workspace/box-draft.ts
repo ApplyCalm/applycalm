@@ -23,6 +23,8 @@ export interface BoxDraft {
   readonly pictures: readonly DraftAttachment[];
   /** Why the last files did not all join, until the person attaches, removes or sends again. */
   readonly refused: Refused | undefined;
+  /** The file a long paste became, until the draft's files change again. */
+  readonly folded?: string | undefined;
   /** The last message was not kept, until the next send. */
   readonly unsent: boolean | "agentChanged";
 }
