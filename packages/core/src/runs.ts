@@ -21,7 +21,7 @@ import {
   SavedEventsJson,
   shownOf,
 } from "./run-events.ts";
-import { needsHandBack, questionWaits } from "./page-waits.ts";
+import { needsHandBack, questionWaits, readyStands } from "./page-waits.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -394,7 +394,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * person's own hands (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as
  * the person's last word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5). A no to a frame inside the form's page keeps the route, as only that frame is
- * left out, and an answer about one works on once no question and no Hand back waits.
+ * left out, and an answer about one works on once no question and no Hand back waits, unless the
+ * form still stands as ready to submit.
  */
 export const answerSite = (
   application: number,
@@ -419,6 +420,10 @@ export const answerSite = (
       if (open.ask.framed === true) {
         const runs = yield* runsOf(application);
         if (questionWaits(runs) || needsHandBack(runs.at(-1))) return;
+        if (readyStands(runs.flatMap((run) => run.events))) {
+          yield* changeStatus(application, "ready");
+          return;
+        }
       } else if (!confirmed) {
         const left = open.ask.board === true ? "board_only" : null;
         yield* changeApplication(application, routeColumns(left));

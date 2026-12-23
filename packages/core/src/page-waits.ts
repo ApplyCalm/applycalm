@@ -32,10 +32,28 @@ export const needsHandBack = (run: ShownRun | undefined) =>
   run?.hidden !== undefined ||
   (run?.events ?? []).some(
     (event) =>
-      (event.kind === "question" && event.needsHandBack) ||
+      ((event.kind === "question" || event.kind === "site") && event.needsHandBack) ||
       (event.kind === "handoff" && event.reason !== "ready_to_submit") ||
       (event.kind === "ended" && (event.reason === "tookControl" || event.reason === "byPerson")),
   );
+
+/**
+ * Whether the last handoff of `events` stands as a form ready to submit. An answer, a yes to a
+ * frame's card or a card a later turn asked leaves more to fill.
+ */
+export function readyStands(events: readonly RunEvent[]): boolean {
+  let ready = false;
+  let framed = false;
+  for (const event of events) {
+    if (event.kind === "handoff") ready = event.reason === "ready_to_submit";
+    else if (event.kind === "answer") ready = false;
+    else if (event.kind === "site") {
+      framed = event.framed === true;
+      if (framed) ready = false;
+    } else if (event.kind === "siteAnswer" && framed && event.confirmed) ready = false;
+  }
+  return ready;
+}
 
 /** Whether a question of `runs` still waits on the person's answer. */
 export function questionWaits(runs: readonly ShownRun[]): boolean {

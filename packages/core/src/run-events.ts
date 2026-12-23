@@ -207,6 +207,8 @@ export const NewRunEvent = Schema.Union([
     board: Schema.optionalKey(Schema.Literal(true)),
     /** The address is a frame's inside the form's page, on another site (frame-ask.ts). */
     framed: Schema.optionalKey(Schema.Literal(true)),
+    /** On a frame's card, as on a question (below). */
+    needsHandBack: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   Schema.Struct({ kind: Schema.Literal("siteAnswer"), confirmed: Schema.Boolean, ...at }),

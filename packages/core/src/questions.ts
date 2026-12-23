@@ -61,6 +61,10 @@ export class QuestionAnswered extends Data.TaggedError("QuestionAnswered")<{
   readonly number: number;
 }> {}
 
+/** Whether `event` asks what a later turn of the fill goes on from: a question or a frame's card. */
+const asksInFill = (event: RunEvent) =>
+  event.kind === "question" || (event.kind === "site" && event.framed === true);
+
 type Asked = Extract<RunEvent, { kind: "question" }>;
 type Answer = Extract<RunEvent, { kind: "answer" }>;
 
@@ -74,13 +78,13 @@ export const pauseQuestions = (
     const sql = yield* SqlClient.SqlClient;
     const pause = Effect.gen(function* () {
       const run = (yield* runsOf(application)).at(-1);
-      if (run?.id !== id || !run.events.some((event) => event.kind === "question")) return;
+      if (run?.id !== id || !run.events.some(asksInFill)) return;
       // An answer may have arrived before the turn saved its stop reason.
       yield* changeStatus(application, "needs_you", ["in_progress"]);
       // The mark is for any build to read, so only events this build can show count here.
       if (reason === "held" || needsHandBack({ events: run.events })) return;
       yield* rewriteEvents(id, (event) =>
-        event.kind === "question" ? { ...event, needsHandBack: true } : event,
+        asksInFill(event) ? { ...event, needsHandBack: true } : event,
       );
     });
     yield* sql.withTransaction(pause);
@@ -123,10 +127,7 @@ export const givenAnswers = (application: number) =>
 export const lastRunAsked = (application: number) =>
   Effect.map(runsOf(application), (runs) => {
     const run = runs.at(-1);
-    const asked = (run?.events ?? []).some(
-      (event) => event.kind === "question" || (event.kind === "site" && event.framed === true),
-    );
-    return asked && !needsHandBack(run);
+    return (run?.events ?? []).some(asksInFill) && !needsHandBack(run);
   });
 
 /** The application of run `id`, which is at work. */

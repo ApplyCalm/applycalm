@@ -55,3 +55,16 @@ void test("a job board's ask is marked as a board's, waiting and answered", () =
   const card = applicationOf(view([run([ask, answer])]), WORDS, NOW).feed.at(-1);
   assert.equal(card?.kind === "site" && card.board, true);
 });
+
+void test("a frame's card waits first after the rest of the form was handed over as ready", () => {
+  const card = { kind: "site", address: FORM, domain: "forms.example" } as const;
+  const message = "The rest is filled.";
+  const events: FeedEvent[] = [
+    { ...card, at: at(16) },
+    { kind: "siteAnswer", confirmed: true, at: at(18) },
+    { ...card, framed: true, at: at(20) },
+    { kind: "handoff", reason: "ready_to_submit", message, at: at(22) },
+  ];
+  const waiting = view([run(events)], { fillDue: false, status: "needsYou" });
+  assert.equal(applicationOf(waiting, WORDS, NOW).waiting, "frameSite");
+});

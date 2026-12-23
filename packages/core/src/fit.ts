@@ -18,6 +18,7 @@ import {
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
+import { readyStands } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import {
   append,
@@ -310,7 +311,7 @@ const latestMessage = (application: number) =>
 
 /**
  * After Approve CV: filling, while no question waits on the person, until the agent hands over a
- * form ready to submit with no answer of the person's after it (questions.ts), in a run that
+ * form ready to submit that still stands after their answers (page-waits.ts), in a run that
  * started after the person's `latest` message, so it read that message. Until then the form
  * waits on a turn, also while one works or after one was stopped.
  */
@@ -319,14 +320,10 @@ const fillDue = (runs: readonly StoredRun[], latest: string | null): DueTurn => 
   const asked = events.filter((event) => event.kind === "question").length;
   const answered = events.filter((event) => event.kind === "answer").length;
   if (answered < asked) return "none";
-  const handoff = events.findLastIndex((event) => event.kind === "handoff");
-  const last = events[handoff];
-  const ready = last?.kind === "handoff" && last.reason === "ready_to_submit";
+  const last = events.findLast((event) => event.kind === "handoff");
   const handedIn = runs.find((run) => last !== undefined && run.events.includes(last));
   const read = latest === null || (handedIn !== undefined && handedIn.startedAt > latest);
-  return ready && handoff > events.findLastIndex((event) => event.kind === "answer") && read
-    ? "none"
-    : "fill";
+  return readyStands(events) && read ? "none" : "fill";
 };
 
 /**
