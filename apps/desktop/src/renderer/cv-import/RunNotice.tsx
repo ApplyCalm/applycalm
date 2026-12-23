@@ -8,6 +8,7 @@ import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.ts
 import { useFrameData } from "../frame/frame-data.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
+import { RunFixes } from "../workspace/RunFixes.tsx";
 
 interface NoticeProps {
   readonly icon: LucideIcon;
@@ -106,11 +107,14 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
           <ToolSignIn provider={cli} told />
         </div>
       ) : null}
-      {reason === "signedOut" || reason === "signInLocked" ? (
+      {reason === "signedOut" ? (
         <div className="mt-2">
           <CodexSignInLink account={account} />
         </div>
       ) : null}
+      <div className="mt-2 empty:hidden">
+        <RunFixes menu={false} reason={reason} cli={cli} account={account} />
+      </div>
     </Notice>
   );
 }

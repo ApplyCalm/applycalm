@@ -18,6 +18,7 @@ import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
+import { RunFixes } from "./RunFixes.tsx";
 import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
@@ -34,6 +35,9 @@ const NO_RETRY: readonly RunEnd[] = [
   "wentOn",
 ];
 
+// The agent picked now can't search for a job, which needs another agent or a link.
+const NEEDS_LINK: readonly RunEnd[] = ["cliLink", "piLink"];
+
 // A run that went on needs nothing of the person, so its mark is quiet as well.
 const QUIET: readonly RunEnd[] = [...CONTINUES, "wentOn"];
 
@@ -44,7 +48,8 @@ const BY_PERSON: readonly RunEnd[] = ["byPerson", "tookControl", "sentForm", "ot
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
  * 2026-12-02. Codex's reasons take CV import's approved words. An error Codex ended on shows what
  * Codex said, as T3 Code shows a provider's failure: as text, never as a link. Where Try again
- * would start no turn, or Hand back is not offered after Take control, the end says only why.
+ * would start no turn, or Hand back is not offered after Take control, the end says only why. An
+ * agent that can't do this job still offers the agent menu, as another agent brings Try again back.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const actions = useRunActions();
@@ -52,6 +57,10 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const why = useWhyWords(words, item.cli);
   const retryOff = actions?.retryOff === true;
   const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
+  const canRetry = !(retryOff || item.retryOff || NO_RETRY.includes(item.reason));
+  const otherAgent =
+    (actions?.agentWanted === true && NEEDS_LINK.includes(item.reason)) ||
+    (item.retryOff === true && !retryOff);
   // The person's own end takes a quiet mark, and so does the app's closing.
   const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
   const mark = markOf(item.reason);
@@ -67,12 +76,11 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
         <span>{(whyOnly ? why : words)[item.reason]}</span>
       </p>
       {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
-      {retryOff || item.retryOff || NO_RETRY.includes(item.reason) ? null : (
-        <>
-          <SignInHere item={item} />
-          <Retry goesOn={CONTINUES.includes(item.reason)} />
-        </>
-      )}
+      {canRetry ? <SignInHere item={item} /> : null}
+      {canRetry || otherAgent ? (
+        <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
+      ) : null}
+      {canRetry ? <Retry goesOn={CONTINUES.includes(item.reason)} /> : null}
     </div>
   );
 }
@@ -80,7 +88,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
 /** The sign-in an end asks for, before its Try again. */
 function SignInHere({ item: { reason, cli, account } }: { readonly item: Item<"ended"> }) {
   if (reason === "cliSignedOut" && cli) return <ToolSignIn provider={cli} told />;
-  if (reason !== "signedOut" && reason !== "signInLocked") return null;
+  if (reason !== "signedOut") return null;
   return <CodexSignInLink account={account} />;
 }
 
@@ -165,6 +173,10 @@ function useWhyWords(
     sentForm: t("run.endedWhy.sentForm"),
     tookControl: t("run.endedWhy.tookControl"),
     piPictures: t("run.endedWhy.piPictures"),
+    piFailed: t("run.endedWhy.piFailed"),
+    openCodeFailed: t("run.endedWhy.openCodeFailed"),
+    openCodeSearch: t("run.endedWhy.openCodeSearch"),
+    tinyfishKey: t("run.endedWhy.tinyfishKey"),
     codexMissing: t("run.endedWhy.codexMissing"),
     codexVersion: t("run.endedWhy.codexVersion"),
     signedOut: t("run.endedWhy.signedOut"),
