@@ -1,7 +1,13 @@
 // What Codex has begun and not ended, which the cards of its requests take their words from
 // (ARCHITECTURE §3.3, "User override"). The shapes are Codex 0.180.0's own.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { Effect } from "effect";
+import type { HarnessAsk } from "../../src/asks.ts";
+import { ownSetupAnswers } from "../../src/codex/approvals.ts";
 import { makeAtWork } from "../../src/codex/at-work.ts";
 
 const TURN = { threadId: "thread-1", turnId: "turn-1" };
@@ -63,4 +69,44 @@ void test("a change and a command stay from their start to their end", () => {
   assert.equal(work.files.size, 1);
   work.heard(completed(changing(add("Hello"))));
   assert.equal(work.files.size, 0);
+});
+
+/** How many cards a request to make `change` puts up, and what a yes to them answers. */
+async function cards(change: unknown) {
+  const asked: HarnessAsk[] = [];
+  const { answer, heard } = ownSetupAnswers((ask) => {
+    asked.push(ask);
+    return Promise.resolve({ allowed: true });
+  });
+  await Effect.runPromise(heard(started(changing(change))));
+  const method = "item/fileChange/requestApproval";
+  const answered = await Effect.runPromise(answer(method, { ...TURN, itemId: "files" }, 1));
+  return { asked: asked.length, answered };
+}
+
+void test("a change that would write over a file nobody was shown gets no card", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-over-"));
+  const at = (name: string) => join(folder, name);
+  writeFileSync(at("kept.md"), "Kept");
+  symlinkSync(at("nowhere"), at("link.md"));
+  const moved = (move_path: string) => ({
+    path: at("kept.md"),
+    kind: { type: "update", move_path },
+    diff: `\n\nMoved to: ${move_path}`,
+  });
+  const [shown, refused] = [
+    { asked: 1, answered: { decision: "accept" } },
+    { asked: 0, answered: { decision: "decline" } },
+  ];
+  try {
+    assert.deepEqual(await cards({ ...add("Hello"), path: at("new.md") }), shown);
+    assert.deepEqual(await cards(moved(at("new.md"))), shown);
+    assert.deepEqual(await cards({ ...add("Hello"), path: at("kept.md") }), refused);
+    assert.deepEqual(await cards({ ...add(""), path: at("link.md") }), refused);
+    assert.deepEqual(await cards(moved(at("link.md"))), refused);
+    // A place that cannot be looked up is no sign that nothing is there.
+    assert.deepEqual(await cards({ ...add("Hello"), path: "new.md" }), refused);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
