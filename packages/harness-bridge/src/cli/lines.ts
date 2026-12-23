@@ -163,6 +163,8 @@ export const runLines = (
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw fail(heard.step);
       if (steers.heed(heard)) return undefined;
+      // Claude Code can say it again once it has words sent into the turn, which began once.
+      if (started && heard.kind === "started") return undefined;
       // The first line says which tools the turn has, so nothing counts before it.
       started ||= heard.kind === "started";
       if (!started) throw fail("lockdown");

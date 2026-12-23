@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 Start a Claude Code turn once however often it lists its tools.
 - 2026-12-23 Keep a message queued when its files cannot be removed.
 - 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
 - 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
@@ -62,4 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Add the Slate, Pine and Plum colours to Settings, and leave custom CSS out because it could hide the guard's questions.
 - 2026-12-23 Tell a screen reader what an application needs, and keep the keyboard by the feed when a card loses its button.
 - 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
-- 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.

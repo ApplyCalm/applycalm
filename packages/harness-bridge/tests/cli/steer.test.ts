@@ -19,6 +19,17 @@ void test("Claude Code reads the words in the turn at work, and a reply they cut
     });
 });
 
+void test("a turn starts once, however often Claude Code lists its tools, and each list is checked", async () => {
+  await withTool("claude", async (tool) => {
+    const { end, at } = await tool.steer("steer-again", WORDS);
+    assert.deepEqual([end, typeof at, tool.starts()], ["completed", "number", 1]);
+  });
+  await withTool("claude", async (tool) => {
+    const { end, at } = await tool.steer("steer-unlocked", WORDS);
+    assert.deepEqual([end, at, tool.starts()], ["lockdown", undefined, 1]);
+  });
+});
+
 void test("words Claude Code refuses, or has not read as its turn ends, are not told", async () => {
   for (const scenario of ["steer-refused", "steer-unread"])
     await withTool("claude", async (tool) => {
