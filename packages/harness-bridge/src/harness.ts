@@ -2,6 +2,7 @@
 // one. The fake replays a fixed list of tool calls, so end-to-end tests need no AI.
 import type { ToldPicture } from "@applycalm/core/attachments";
 import type { Effect } from "effect";
+import type { AskPerson } from "./asks.ts";
 import type { ApplyCalmServer } from "./codex/lockdown.ts";
 import type { Steer } from "./steer.ts";
 
@@ -35,6 +36,8 @@ export interface HarnessTurn {
   readonly started?: () => void;
   /** Gets the way to send words into the turn, from a harness that takes them while it works. */
   readonly takesWords?: (steer: Steer) => void;
+  /** Shows the person what the agent asks before it acts, in a run with their own setup alone. */
+  readonly asks?: AskPerson;
 }
 
 /**
@@ -42,7 +45,10 @@ export interface HarnessTurn {
  * tool, so it has no tool server of ApplyCalm's. It comes before the site is confirmed, so it has
  * no picture either. It reads the words it starts from alone, so it takes no others while it works.
  */
-export interface SearchTurn extends Omit<HarnessTurn, "server" | "pictures" | "takesWords"> {
+export interface SearchTurn extends Omit<
+  HarnessTurn,
+  "server" | "pictures" | "takesWords" | "asks"
+> {
   /** Hears the addresses each web search of the turn lists, as the search lists them. */
   readonly found: (addresses: readonly string[]) => Promise<void>;
 }

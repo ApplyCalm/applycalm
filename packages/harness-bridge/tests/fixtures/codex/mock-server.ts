@@ -58,6 +58,28 @@ function emitTurn(id: unknown) {
   });
 }
 
+// With this file named, a turn asks to run a command first, and ends once the answer is in the file.
+const askLog = process.env["APPLYCALM_ASK_LOG"];
+let endTurn = () => {};
+
+function askFirst(id: unknown) {
+  endTurn = () => emitTurn(id);
+  send({
+    id: "ask-1",
+    method: "item/commandExecution/requestApproval",
+    params: {
+      kind: "command",
+      threadId: "thread-1",
+      turnId: "turn-1",
+      itemId: "item-1",
+      startedAtMs: 1,
+      environmentId: null,
+      command: "npm test",
+      cwd: "/stand-in/project",
+    },
+  });
+}
+
 function handleRequest(method: unknown, id: unknown) {
   if (method === "initialize") {
     send({
@@ -105,13 +127,21 @@ function handleRequest(method: unknown, id: unknown) {
     send({ id, result: { thread: { id: "thread-1" } } });
     return;
   }
-  if (method === "turn/start") emitTurn(id);
+  if (method !== "turn/start") return;
+  if (askLog === undefined || askLog === "") emitTurn(id);
+  else askFirst(id);
 }
 
 const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
   const parsed: unknown = JSON.parse(line);
-  if (typeof parsed !== "object" || parsed === null || !("method" in parsed)) return;
+  if (typeof parsed !== "object" || parsed === null) return;
+  if (askLog !== undefined && "id" in parsed && parsed.id === "ask-1") {
+    appendFileSync(askLog, `${JSON.stringify(parsed)}\n`);
+    endTurn();
+    return;
+  }
+  if (!("method" in parsed)) return;
   const id = "id" in parsed ? parsed.id : undefined;
   if (id !== undefined) handleRequest(parsed.method, id);
 });

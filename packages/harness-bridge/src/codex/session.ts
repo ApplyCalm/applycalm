@@ -30,7 +30,9 @@ import {
   searchThreadStart,
   SkillsAnswer,
 } from "./lockdown.ts";
+import { ownSetupAnswers } from "./approvals.ts";
 import { AccountAnswer, ConfigUnread, type Provider } from "./provider.ts";
+import type { AskPerson } from "../asks.ts";
 import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
 import { startCodex } from "./process.ts";
@@ -114,6 +116,8 @@ type CatalogRequest = SearchCodex & Pick<HarnessTurn, "pictures">;
 export interface LockedCodex extends CatalogRequest, Pick<LockedThread, "server"> {
   /** Explicit user opt-out from Settings Advanced (ARCHITECTURE §3.3). Off by default. */
   readonly ownSetup?: boolean;
+  /** Shows the person what Codex asks, in a run with their own setup. A locked run never asks. */
+  readonly asks?: AskPerson;
 }
 
 // How long Codex may take to print its catalog, as long as Settings waits for its whole check.
@@ -173,7 +177,10 @@ export const startOwnSetupThread = (client: CodexClient, request: ThreadRequest)
     return started.thread.id;
   });
 
-/** Starts Codex with the person's own setup, keeping the isolated run cwd and MCP server. */
+/**
+ * Starts Codex with the person's own setup, keeping the isolated run cwd and MCP server. What
+ * Codex asks before it acts goes to the person (ARCHITECTURE §3.3 override).
+ */
 export const startOwnSetupCodex = (codex: LockedCodex) =>
   Effect.gen(function* () {
     const transport = yield* startCodex({
@@ -182,7 +189,8 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
       cwd: codex.cwd,
       env: codex.env,
     });
-    const client = yield* makeCodexClient(transport, lockedAnswer);
+    const { answer, heard } = ownSetupAnswers(codex.asks);
+    const client = yield* makeCodexClient(transport, answer, heard);
     const threadId = yield* startOwnSetupThread(client, codex);
     return { client, threadId };
   });
