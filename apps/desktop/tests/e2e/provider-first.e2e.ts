@@ -19,7 +19,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { breakProvider, endings, firstTurnCalls, send, shownId } from "./job-steps.ts";
+import { breakProvider, endings, firstTurnCalls, send, shownId, startNow } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -86,6 +86,7 @@ for (const { language, appearance, what, broken } of CASES) {
         await page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
         await shownWhen(page, () => location.hash.endsWith("workspace/new"));
         await send(page, say, OTHER);
+        await startNow(page, say);
         await shown(page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
         mend();
         await page.locator(`nav a[href$='workspace/${first}']`).click();

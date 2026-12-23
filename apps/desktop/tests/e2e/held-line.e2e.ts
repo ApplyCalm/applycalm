@@ -378,7 +378,7 @@ void test(
 );
 
 void test(
-  "in en, a new job's turn that reads the tab first drops the held form unsent, and its read answers at once",
+  "in en, a new job's turn that reads its tab first leaves the held form waiting, and its read answers at once",
   LIMIT,
   async () => {
     const other = forms.pageUrl("employer");
@@ -395,9 +395,9 @@ void test(
       });
       await send(app.page, say, other);
       await siteCard(app.page, say, other);
-      // A held form holds every read of its tab, so the new job's read, before it opens the job,
-      // would wait out its 10 seconds. The page is the other application's, so the read answers
-      // that the tab shows no page (ARCHITECTURE §4.5).
+      // A held form holds every read of its tab, so a read there would wait out its 10 seconds. The
+      // form keeps that tab, and the new job's own shows no page before it opens the job, as the
+      // read answers (ARCHITECTURE §4.1 and §4.5).
       const failed = heard(app.userData, "ac_browser_snapshot").filter(
         (reply) =>
           typeof reply === "object" &&
@@ -407,7 +407,8 @@ void test(
       );
       assert.equal(failed.length, 1);
       assert.match(JSON.stringify(failed), /The tab shows no page yet/u);
-      assert.deepEqual(await untilHeldEnded(app.page, id), ["unsent"]);
+      const first = await app.page.evaluate((one) => window.applycalm.getJob(one), id);
+      assert.equal(first.heldOpen.length, 1);
       assert.equal(sent(), before);
     } finally {
       await app.close();
