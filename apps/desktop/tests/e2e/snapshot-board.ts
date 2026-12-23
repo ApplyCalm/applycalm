@@ -62,8 +62,11 @@ export function checkBoard(board: Board, forms: FormServer): void {
 function checkSites(board: Board, employer: string): void {
   // The form's frame is from localhost, so with only the employer's own site confirmed, the field
   // is handed to the person and stays empty. The answer says that the page holding the frame is on
-  // the site, and says nothing of it when that page is off the site too.
-  assert.deepEqual(board["notConfirmed"], { handoff: "site_not_confirmed", pageConfirmed: true });
+  // the site, with the frame's address to ask about, and neither when that page is off the site too.
+  const form = new URL("/greenhouse", employer);
+  form.hostname = "localhost";
+  const asked = { handoff: "site_not_confirmed", pageConfirmed: true, frame: form.href };
+  assert.deepEqual(board["notConfirmed"], asked);
   assert.deepEqual(board["noSite"], { handoff: "site_not_confirmed" });
   // A card on the employer's host at another port confirms neither the page nor the frame.
   assert.deepEqual(board["otherPort"], { handoff: "site_not_confirmed" });

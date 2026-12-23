@@ -685,7 +685,13 @@
     "boardConfirm": "Fill it for me",
     "boardReject": "I'll apply myself",
     "boardConfirmed": "Job board confirmed",
-    "boardRefused": "You're applying yourself"
+    "boardRefused": "You're applying yourself",
+    "framedQuestion": "Let the agent fill the part of the form on this site?",
+    "framed": "The page you confirmed shows part of its form from this other site. Employers often use an application service this way. Say yes only if you know the address or it fits the employer.",
+    "framedConfirm": "Fill it for me",
+    "framedReject": "I'll fill it myself",
+    "framedConfirmed": "Site inside the form confirmed",
+    "framedRefused": "You're filling that part yourself"
   },
   "fit": {
     "title": "How you fit",

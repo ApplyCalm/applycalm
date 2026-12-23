@@ -127,7 +127,9 @@ const Routed = Schema.Struct({
 const askedAsBoard = (application: number, host: string) =>
   Effect.map(runsOf(application), (runs) => {
     const events = runs.flatMap((run) => run.events);
-    const card = events.findLast((event) => event.kind === "site" && event.domain === host);
+    const card = events.findLast(
+      (event) => event.kind === "site" && event.domain === host && !event.framed,
+    );
     return card?.kind === "site" && card.board === true;
   });
 
@@ -416,6 +418,7 @@ const dueOf = (application: number, heed: boolean) =>
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
     if (yield* closedBeforeApplying(application)) return due("none");
     if (yield* startedFromWords(application)) return due("search");
+    if ((yield* waitingAsk(application)) !== undefined) return due("none");
     const runs = yield* runsOf(application);
     if (runs.some((run) => run.events.some((event) => event.kind === "fit"))) {
       const turn = tailorDue(runs);
@@ -423,7 +426,6 @@ const dueOf = (application: number, heed: boolean) =>
       const latest = heed ? yield* latestMessage(application) : null;
       return due(postApproveDue(yield* routeOf(application), runs, latest));
     }
-    if ((yield* waitingAsk(application)) !== undefined) return due("none");
     if (!(yield* readyForCv(application))) return due("job");
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");
   });

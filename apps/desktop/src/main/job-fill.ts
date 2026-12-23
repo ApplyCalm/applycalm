@@ -9,6 +9,7 @@ import { PersonsTab } from "@applycalm/browser-engine/owner";
 import type { FillOwner } from "./fill-control.ts";
 import { keepAttached, keepFilled } from "@applycalm/core/fill";
 import { recordedJob } from "@applycalm/core/fit";
+import { askFrame } from "@applycalm/core/frame-ask";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
 import { givenAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
@@ -39,7 +40,7 @@ const fillData = (folder: string, application: number) =>
       return yield* Effect.die(new Error(`Application ${application} has no CV to send.`));
     const answers = yield* givenAnswers(application);
     const { form } = yield* fillSite(application);
-    const asked = events.findLast((event) => event.kind === "site");
+    const asked = events.findLast((event) => event.kind === "site" && !event.framed);
     const board = asked?.kind === "site" && asked.board === true ? { board: true as const } : {};
     return { job, form, ...board, cv: approved.file, answers };
   });
@@ -82,6 +83,18 @@ function personsNow(owner: FillOwner): typeof PERSONS_TAB | undefined {
     return personsTab(cause);
   }
 }
+
+const FRAME_ASKED = { handoff: "site_not_confirmed", frameAsked: true } as const;
+
+/** Asks the person about the frame at `address`. Tells whether a card of the application then waits. */
+const frameAsked = (run: number, address: string) =>
+  askFrame(run, address).pipe(
+    Effect.as(true),
+    Effect.catchTags({
+      SiteAskOpen: () => Effect.succeed(true),
+      FrameNotAsked: () => Effect.succeed(false),
+    }),
+  );
 
 /** The application a fill turn fills in, and its run. */
 interface FillIds {
@@ -129,6 +142,11 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
 
   async function actFor(action: Act) {
     const result = await owner.agentActs(() => base.act(action)).catch(personsTab);
+    // Only the engine tells of a frame's address, so the agent can have no site asked about.
+    if ("frame" in result && (await next.workspace(frameAsked(run, result.frame)))) {
+      next.changed(application);
+      return FRAME_ASKED;
+    }
     // A button the guard refused is the person's to press, so the tab is theirs at once, as the
     // owner chose on 2026-12-04, with no wait on the agent's handoff (ARCHITECTURE §4.4).
     if ("handoff" in result && result.handoff === "button_needs_human") {

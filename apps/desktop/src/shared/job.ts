@@ -233,6 +233,8 @@ export const FeedEventSchema = Schema.Union([
     domain: Schema.String,
     /** The form is a job board's own. */
     board: Schema.optionalKey(Schema.Literal(true)),
+    /** The address is a frame's inside the form's page, on another site. */
+    framed: Schema.optionalKey(Schema.Literal(true)),
     /** The form is on Ashby, which saves each answer before Submit. */
     ashby: Schema.optionalKey(Schema.Literal(true)),
     ...at,

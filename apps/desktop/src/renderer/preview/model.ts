@@ -137,6 +137,8 @@ export type FeedItem =
       readonly domain?: string;
       /** The form is a job board's own, so the card asks whether to fill it there. */
       readonly board?: true;
+      /** The address is a frame's inside the form's page, on another site. */
+      readonly framed?: true;
       /** The form is on Ashby, which saves each answer before Submit, so the card says so. */
       readonly ashby?: true;
       /** The person's answer: yes confirms the site, and no sends the agent to look again, or a board's job to a pack. */

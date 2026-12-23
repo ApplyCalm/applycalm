@@ -94,7 +94,7 @@ Everyone with a new data folder sees all five steps, with the signed-in harness 
    - **Job board's form**: the board takes the application itself, and the agent found no page of the employer. Continue with step 3, as Journey C1 says.
    - **Job board only**: the user applies by hand (Journey C1).
    - **Email**: go to Journey C2.
-3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. On a job board it asks whether to fill the form there. Personal data is typed only into a site confirmed for that application.
+3. **Confirm the site.** For each application, ApplyCalm shows the address of the site it is about to fill and asks the user to confirm it is the real employer. On a job board it asks whether to fill the form there. When part of the form is in a frame from another site, as an employer's page that holds its application service's form, a second card asks before the agent fills that part. Personal data is typed only into a site confirmed for that application.
 4. **Fit summary.** A plain-English card: the CV that best matches the job, with the reasons (the requirements it covers and the job's language) and a way to pick another CV, then strengths that match, real gaps, and a **Tailor and fill** or **Skip** choice. The agent proposes the CV and the user confirms it, as the owner chose on 2026-12-01.
 5. **The chosen CV, tailored, with a visual diff.** Before and after, with each change switchable on or off. Approving builds the PDF.
 6. **Guided filling.** The form fills in the built-in browser while the user watches. A status pill shows who is driving, with **Take control** always available.

@@ -11,6 +11,7 @@ import {
   routeColumns,
   storedRoute,
 } from "./applications.ts";
+import { confirmedOf } from "./confirmed.ts";
 import {
   isKnownEvent,
   type NewRunEvent,
@@ -20,6 +21,7 @@ import {
   SavedEventsJson,
   shownOf,
 } from "./run-events.ts";
+import { needsHandBack, questionWaits } from "./page-waits.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -391,7 +393,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * withdraws the route that named it, since the agent looks again, or leaves a job board to the
  * person's own hands (PRD, Journey C1). It withdraws the host too if a yes confirmed it before, as
  * the person's last word on a site counts at every status. Either way the agent works on
- * (ARCHITECTURE §5).
+ * (ARCHITECTURE §5). A no to a frame inside the form's page keeps the route, as only that frame is
+ * left out, and an answer about one works on once no question and no Hand back waits.
  */
 export const answerSite = (
   application: number,
@@ -413,8 +416,13 @@ export const answerSite = (
         `;
       }
       yield* append(open.run, [{ kind: "siteAnswer", confirmed, at: happened }]);
-      const left = open.ask.board === true ? "board_only" : null;
-      if (!confirmed) yield* changeApplication(application, routeColumns(left));
+      if (open.ask.framed === true) {
+        const runs = yield* runsOf(application);
+        if (questionWaits(runs) || needsHandBack(runs.at(-1))) return;
+      } else if (!confirmed) {
+        const left = open.ask.board === true ? "board_only" : null;
+        yield* changeApplication(application, routeColumns(left));
+      }
       yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(answering);
@@ -429,32 +437,6 @@ export const confirmedHosts = (application: number) =>
     `;
     return rows.map((row) => row.domain);
   });
-
-/** The sites a fill of an application may type on and open, and the form it starts on (§4.4). */
-export interface ConfirmedSite {
-  /** The last card confirmed on a host still held, or with none held the last card confirmed. */
-  readonly form: string | undefined;
-  /** The address of the last card confirmed on each host the person still holds, oldest first. */
-  readonly sites: readonly string[];
-}
-
-/** The site cards confirmed in `runs`, on `hosts`, those the person still holds, a board's with `boards`. */
-function confirmedOf(runs: readonly StoredRun[], hosts: string[], boards = true): ConfirmedSite {
-  const held = new Set(hosts);
-  let shown: Extract<RunEvent, { kind: "site" }> | undefined;
-  const confirmed = new Map<string, string>();
-  // A site ask waits alone, so the answer after an ask is that ask's. A no unconfirms its host.
-  for (const event of runs.flatMap((each) => each.events)) {
-    if (event.kind === "site") shown = event;
-    else if (event.kind === "siteAnswer" && shown !== undefined) {
-      confirmed.delete(shown.domain);
-      if (event.confirmed && (boards || !shown.board)) confirmed.set(shown.domain, shown.address);
-    }
-  }
-  const sites = [...confirmed].filter(([domain]) => held.has(domain)).map(([, address]) => address);
-  // With every host revoked the last card stays, so the guard refuses it and the agent hands off.
-  return { form: sites.at(-1) ?? [...confirmed.values()].at(-1), sites };
-}
 
 /**
  * The site cards the person confirmed for `application`, on hosts they have not turned down since

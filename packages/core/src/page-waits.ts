@@ -19,3 +19,27 @@ export function pageWaitsAfter(runs: readonly { readonly events: readonly Seen[]
   const later = runs.slice(asked + 1).flatMap((run) => run.events);
   return !later.some(({ kind }) => WENT_ON.includes(kind));
 }
+
+/** A run's events this build can show, and how many it holds that it can't, where it holds any. */
+export interface ShownRun {
+  readonly events: readonly RunEvent[];
+  readonly hidden?: number;
+}
+
+// A ready form with questions outstanding still needs the answers typed into it (Question 15). An
+// event this build can't show may be a handoff, so a run holding one needs Hand back (Next 339).
+export const needsHandBack = (run: ShownRun | undefined) =>
+  run?.hidden !== undefined ||
+  (run?.events ?? []).some(
+    (event) =>
+      (event.kind === "question" && event.needsHandBack) ||
+      (event.kind === "handoff" && event.reason !== "ready_to_submit") ||
+      (event.kind === "ended" && (event.reason === "tookControl" || event.reason === "byPerson")),
+  );
+
+/** Whether a question of `runs` still waits on the person's answer. */
+export function questionWaits(runs: readonly ShownRun[]): boolean {
+  const events = runs.flatMap((run) => run.events);
+  const answered = new Set(events.map((event) => (event.kind === "answer" ? event.number : 0)));
+  return events.some((event) => event.kind === "question" && !answered.has(event.number));
+}

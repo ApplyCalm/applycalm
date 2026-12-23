@@ -234,6 +234,26 @@ void test("an act tells that the page opened a box, and leaves its words to the 
   assert.deepEqual(none, { isError: false, told: { acted: true } });
 });
 
+// The app asks the person about the frame's site on a card, and their answer starts the next turn,
+// so the agent hands nothing over and asks nothing of the frame's fields.
+void test("an act in a frame the person is asked about ends the turn without a handoff", async () => {
+  const asked = { handoff: "site_not_confirmed", frameAsked: true } as const;
+  const { isError, told } = await heard(NEXT, { act: async () => asked });
+  const { message } = Schema.decodeUnknownSync(Schema.Struct({ message: Schema.String }))(told);
+  assert.equal(isError, true);
+  assert.match(message, /ApplyCalm asks the person on a card whether it may fill there/);
+  assert.match(message, /Put nothing more in that frame in this turn, and ask no question for its/);
+  assert.match(
+    message,
+    /then end your turn without ac_handoff\. The person's answer starts your next/,
+  );
+  // With no card to show, the frame is the person's, as before.
+  const frame = "https://forms.orchard-lane.example/apply";
+  const own = { handoff: "site_not_confirmed", pageConfirmed: true, frame } as const;
+  const left = await heard(NEXT, { act: async () => own });
+  assert.deepEqual(left, { isError: true, told: { message: frameHandoff(true) } });
+});
+
 // Only the person answers a box that came in their time, so the agent asks them to, once.
 void test("a box that waits for the person sends the agent to them", () => {
   const rest =

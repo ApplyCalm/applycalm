@@ -7,7 +7,8 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { applicationLanguage } from "./applications.ts";
 import { languageIn, languageOf, mayBeIn } from "./languages.ts";
 import type { NewRunEvent, RunEvent } from "./run-events.ts";
-import { append, atWork, changeStatus, rewriteEvents, runsOf } from "./runs.ts";
+import { needsHandBack } from "./page-waits.ts";
+import { append, atWork, changeStatus, rewriteEvents, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -62,23 +63,6 @@ export class QuestionAnswered extends Data.TaggedError("QuestionAnswered")<{
 
 type Asked = Extract<RunEvent, { kind: "question" }>;
 type Answer = Extract<RunEvent, { kind: "answer" }>;
-
-/** A run's events this build can show, and how many it holds that it can't, where it holds any. */
-interface ShownRun {
-  readonly events: readonly RunEvent[];
-  readonly hidden?: number;
-}
-
-// A ready form with questions outstanding still needs the answers typed into it (Question 15). An
-// event this build can't show may be a handoff, so a run holding one needs Hand back (Next 339).
-export const needsHandBack = (run: ShownRun | undefined) =>
-  run?.hidden !== undefined ||
-  (run?.events ?? []).some(
-    (event) =>
-      (event.kind === "question" && event.needsHandBack) ||
-      (event.kind === "handoff" && event.reason !== "ready_to_submit") ||
-      (event.kind === "ended" && (event.reason === "tookControl" || event.reason === "byPerson")),
-  );
 
 /** A refused button or a late takeover can leave a clean run end and no handoff in the feed. */
 export const pauseQuestions = (
@@ -135,11 +119,13 @@ export const givenAnswers = (application: number) =>
     ),
   );
 
-/** Only a question whose answer can resume the latest fill counts here (job-next.ts). */
+/** Only a question or a frame's card whose answer can resume the latest fill counts (job-next.ts). */
 export const lastRunAsked = (application: number) =>
   Effect.map(runsOf(application), (runs) => {
     const run = runs.at(-1);
-    const asked = (run?.events ?? []).some((event) => event.kind === "question");
+    const asked = (run?.events ?? []).some(
+      (event) => event.kind === "question" || (event.kind === "site" && event.framed === true),
+    );
     return asked && !needsHandBack(run);
   });
 
@@ -349,7 +335,8 @@ export const answerQuestion = (application: number, given: GivenAnswer) =>
       yield* append(found.run, [{ kind: "answer", number, text, saved, at: happened }]);
       if (questions.every((question) => question === found || question.answer !== undefined)) {
         const latest = (yield* runsOf(application)).at(-1);
-        if (!needsHandBack(latest)) yield* changeStatus(application, "in_progress");
+        const asks = (yield* waitingAsk(application)) !== undefined;
+        if (!asks && !needsHandBack(latest)) yield* changeStatus(application, "in_progress");
       }
     });
     yield* sql.withTransaction(answering);

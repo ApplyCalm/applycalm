@@ -17,10 +17,12 @@ import { listCvs } from "../src/cvs.ts";
 import { dueTurn } from "../src/fit.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { startRun } from "../src/runs.ts";
+import { askFrame } from "../src/frame-ask.ts";
 import { keepAnswersFile, keptRecord, moveApplication } from "../src/tracking.ts";
 import { approved, atTime, BOARD, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { inFolder, plain } from "./folder.ts";
 import { keptMode } from "./kept-mode.ts";
+import { answerCard } from "./site-card.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const WHY = "Why do you want to work at Kestrel Maps?";
@@ -108,6 +110,17 @@ void test("the record keeps the confirmed site, the CV sent, the answers given a
       moves: [],
       activeMs: 0,
     });
+  }));
+
+void test("the record names the site of the form, and not that of a frame confirmed inside it", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const fill = await atTime(folder, NOW, startRun(application, "codex"));
+    const domain = "forms.kestrel-hiring.example";
+    await atTime(folder, NOW, askFrame(fill, `https://${domain}/embed`));
+    await atTime(folder, NOW, answerCard(application, { domain, confirmed: true }));
+    const { site } = await inStore(folder, keptRecord(folder, application));
+    assert.equal(site, "apply.workable.example");
   }));
 
 void test("the record of a job sent without a form keeps its CV, and names no site and no answer", () =>

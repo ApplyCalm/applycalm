@@ -8,7 +8,7 @@ import { listEntries, loadProfile } from "./profile.ts";
 import { givenAnswers, plainOf, savedAnswers, waitingQuestions } from "./questions.ts";
 import type { NewRunEvent, PauseReason } from "./run-events.ts";
 import { pageWaitsAfter } from "./page-waits.ts";
-import { append, atWork, changeStatus, runsOf } from "./runs.ts";
+import { append, atWork, changeStatus, runsOf, waitingAsk } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -108,7 +108,8 @@ export const keepAttached = (
 
 /**
  * Keeps that run `id`'s agent gave the tab to the person for `reason`. A form ready to submit makes
- * the application ready, unless a question waits; any other reason waits on the person.
+ * the application ready, unless a question or a frame's card waits; any other reason waits on the
+ * person.
  */
 export const handOff = (
   id: number,
@@ -128,7 +129,8 @@ export const handOff = (
       const application = yield* append(id, [
         { kind: "handoff", reason, message, ...on, at: happened },
       ]);
-      const asking = (yield* waitingQuestions(application)).length > 0;
+      const asks = (yield* waitingAsk(application)) !== undefined;
+      const asking = asks || (yield* waitingQuestions(application)).length > 0;
       const status = reason === "ready_to_submit" && !asking ? "ready" : "needs_you";
       yield* changeStatus(application, status);
     });
@@ -156,12 +158,12 @@ export const waitsForHandBack = (application: number) =>
 
 /**
  * The address of the page `application`'s last site card asked about, when the person said it is
- * not the employer's site. A no to a job board refuses no employer's page.
+ * not the employer's site. A no to a job board or a frame refuses no employer's page.
  */
 export const refusedSite = (application: number) =>
   Effect.map(runsOf(application), (runs) => {
     const events = runs.flatMap((run) => run.events);
-    const asked = events.findLastIndex((event) => event.kind === "site");
+    const asked = events.findLastIndex((event) => event.kind === "site" && !event.framed);
     const card = events[asked];
     if (card?.kind !== "site" || card.board === true) return undefined;
     const answer = events.slice(asked).find((event) => event.kind === "siteAnswer");

@@ -88,9 +88,14 @@ export function SiteCard({ item }: { readonly item: Item<"site"> }) {
         {item.address}
       </div>
       {item.board ? <BoardWords /> : null}
+      {item.framed ? <p className="mt-3 text-body text-pretty">{t("site.framed")}</p> : null}
       {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button kind="main" icon={item.board ? FilePen : ShieldCheck} onClick={answer(true)}>
+        <Button
+          kind="main"
+          icon={item.board || item.framed ? FilePen : ShieldCheck}
+          onClick={answer(true)}
+        >
           {words.confirm}
         </Button>
         <Button onClick={answer(false)}>{words.reject}</Button>

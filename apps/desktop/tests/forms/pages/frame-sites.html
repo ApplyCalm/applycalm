@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- A made-up application form whose page holds fields in frames: two it writes itself, one it
+     writes in a sandbox, and one of the board's site, which writes a frame of its own. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply to Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Apply to Orchard Lane</h1>
+    <iframe title="Written" srcdoc="<label>Written name <input name='written' /></label>"></iframe>
+    <iframe
+      title="Boxed"
+      sandbox="allow-scripts allow-forms"
+      srcdoc="<label>Boxed name <input name='boxed' /></label>"
+    ></iframe>
+    <iframe title="Board" src="{{board}}/frame-sites-inside"></iframe>
+    <script>
+      const drawn = document.createElement("iframe");
+      drawn.title = "Drawn";
+      document.body.append(drawn);
+      drawn.contentDocument.body.innerHTML = "<label>Drawn name <input name='drawn' /></label>";
+    </script>
+  </body>
+</html>

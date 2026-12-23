@@ -7,7 +7,8 @@ import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
 import { NoFitProposed } from "@applycalm/core/fit";
 import { keepMessageStarts, startsOnMessage } from "@applycalm/core/messages";
-import { answerQuestion, needsHandBack } from "@applycalm/core/questions";
+import { needsHandBack } from "@applycalm/core/page-waits";
+import { answerQuestion } from "@applycalm/core/questions";
 import { AskChanged, NoSiteAsked } from "@applycalm/core/runs";
 import { keepAnswersFile } from "@applycalm/core/tracking";
 import { dropForms } from "@applycalm/browser-engine/held";
@@ -232,6 +233,11 @@ async function answeredQuestion(
   } finally {
     services.changed(id);
   }
+  await goesOnFilling(services, id, current);
+}
+
+/** Goes on with the fill whose card or question the person answered, unless its tab is theirs. */
+async function goesOnFilling(services: JobServices, id: number, current: Current) {
   if (!current()) return;
   if (services.runs.working(id)) return services.runs.answeredAtWork(id, current);
   // A handoff or takeover still counts when the person reopens the app to answer.
@@ -244,11 +250,17 @@ async function answeredQuestion(
  * Keeps the person's answer. A yes goes on to the turn that is due, the fit turn, unless a turn is
  * at work: that one goes on to it when it ends well. A no to a job board goes on the same way, to
  * the CV of the pack the person sends. After "Not this site" the agent looks again (ARCHITECTURE §5).
+ * An answer about a frame of the form's page goes on with the fill, as a question's does.
  */
-async function answer(services: JobServices, { application, ...given }: SiteAnswer) {
+async function answer(
+  services: JobServices,
+  { application, ...given }: SiteAnswer,
+  current: Current,
+) {
   const id = Number(application);
   const { link, asked } = await linkOf(services, id);
   await services.runs.answerSite(id, given);
+  if (asked?.framed === true) return goesOnFilling(services, id, current);
   if (given.confirmed || asked?.board === true) {
     if (!services.runs.working(id)) void services.runs.goOn(id, link);
   } else if (asked !== undefined) {
@@ -359,7 +371,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
     pickAgent(services, pick).catch(services.actionFailed),
   );
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given) =>
-    answer(services, given).catch(cardFailed(given.application)),
+    ordered(given.application, (current) => answer(services, given, current)).catch(
+      cardFailed(given.application),
+    ),
   );
   handle(window, CHANNELS.skipJob, ApplicationIdSchema, (id) =>
     runs.skip(Number(id)).catch(cardFailed(id)),
