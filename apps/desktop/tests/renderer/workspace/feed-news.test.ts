@@ -114,3 +114,37 @@ void test("a run whose end a failed refresh hides is not said to be done", () =>
   const lost: FeedItem = { kind: "run", at: at(1), seconds: null, steps: [] };
   assert.deepEqual(readings([run(1, true)], [lost])[1], QUIET);
 });
+
+type HelperItem = Extract<FeedItem, { kind: "helper" }>;
+const helper = (minute: number, state: HelperItem["state"]): HelperItem => ({
+  kind: "helper",
+  at: at(minute),
+  id: minute,
+  task: "Check the gaps.",
+  state,
+  seconds: 5,
+});
+
+void test("a helper is news when it starts and once when it ends, and never when it was over before", () => {
+  const live = run(1, true);
+  const [first, second] = [helper(2, "working"), helper(3, "working")];
+  const over = helper(2, "byPerson");
+  const news = readings(
+    [live, helper(1, "finished")],
+    [live, helper(1, "finished"), first, second],
+    [live, helper(1, "finished"), over, second],
+    [live, helper(1, "finished"), over, second],
+  );
+  assert.deepEqual(
+    news.map((read) => read?.entries),
+    [undefined, [first, second], [over], []],
+  );
+});
+
+void test("a helper's end leaves the end of its run to be told", () => {
+  const [, ended] = readings(
+    [run(1, true), helper(2, "working")],
+    [run(1, false), helper(2, "turnEnded")],
+  );
+  assert.equal(ended?.done, true);
+});

@@ -24,6 +24,7 @@ import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { Announcer } from "./Announcer.tsx";
 import { AgentChanged } from "./AgentChanged.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
+import { HelperNote } from "./Helper.tsx";
 import { FitCard, ReadyCard, SiteCard } from "./Cards.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
@@ -137,6 +138,7 @@ interface EntryProps {
 
 function Item({ item, fold, join }: EntryProps) {
   if (item.kind === "tookOver") return <AgentChanged item={item} />;
+  if (item.kind === "helper") return <HelperNote item={item} />;
   if (item.kind === "run") return fold === undefined ? null : <Run item={item} fold={fold} />;
   if (item.kind === "agent") return <AgentText item={item} />;
   if (item.kind === "person") return <PersonText item={item} join={join} />;

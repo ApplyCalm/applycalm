@@ -667,6 +667,7 @@
     "appliedByItself": "Applied, after {{site}} said it arrived",
     "moved": "Moved to {{status}}",
     "postingClosed": "Posting closed",
+    "workers": "Agents and helpers",
     "active": "You were active on this application for {{time}}."
   },
   "pdf": {
@@ -866,6 +867,18 @@
     "formSent": "You sent a form on {{site}}.",
     "agentChanged": "Agent changed",
     "agentChangedTo": "to",
+    "helper": {
+      "name": "Helper",
+      "noTask": "What it was asked was not kept",
+      "working": "Working for {{duration}}",
+      "workingNow": "Working",
+      "finished": "Finished in {{duration}}",
+      "failed": "Failed after {{duration}}",
+      "stoppedByYou": "You stopped it after {{duration}}",
+      "stoppedWithRun": "Stopped with the agent after {{duration}}",
+      "stoppedWithApp": "Stopped when ApplyCalm closed",
+      "stop": "Stop this helper"
+    },
     "did": {
       "readPage": "Read the page",
       "openPage": "Opened a page",
@@ -1253,6 +1266,9 @@
     "question": "Question waiting: {{question}}",
     "long": "{{text}}… The rest is in the activity",
     "stopped": "The agent stopped",
+    "helperFinished": "A helper finished: {{task}}",
+    "helperFailed": "A helper failed: {{task}}",
+    "helperStopped": "A helper stopped: {{task}}",
     "why": "The agent stopped. The activity says why"
   },
   "waiting": {

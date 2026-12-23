@@ -139,6 +139,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   startJob: true,
   stopCvImport: true,
   stopFind: true,
+  stopHelper: true,
   stopJob: true,
   takeControl: true,
   tryJobAgain: true,

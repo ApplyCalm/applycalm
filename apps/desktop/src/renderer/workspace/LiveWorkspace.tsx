@@ -203,6 +203,7 @@ const actionsFor = (
     void moved(application, status, address);
   },
   reviewForm: () => window.applycalm.reviewForm(application),
+  stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
   openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
   sendHeldForm: (form) => {
     void window.applycalm.sendHeldForm({ application, form });

@@ -1,0 +1,50 @@
+// The helpers of an application as the feed and the record draw them, and where each stands in the
+// feed: at the moment its agent asked it, as T3 Code's subagent row does (V2LifecycleRow.tsx).
+import type { Helper } from "../../shared/helpers.ts";
+import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
+import type { FeedItem, HelperRow } from "../preview/model.ts";
+
+/** How long `helper` worked by `now`, or null where nothing tells: the app closed on it, or no clock. */
+function secondsOf({ state, startedAt, endedAt }: Helper, now: Date | null): number | null {
+  if (state === "appClosed") return null;
+  const ended = endedAt === null ? now : new Date(endedAt);
+  if (ended === null) return null;
+  return Math.max(0, Math.round((ended.getTime() - new Date(startedAt).getTime()) / 1000));
+}
+
+/** `helper` as a row draws it. Its words are plain text, so space around them says nothing. */
+export function helperRow(helper: Helper, now: Date | null): HelperRow {
+  const task = helper.task?.trim() ?? "";
+  const result = helper.result?.trim() ?? "";
+  return {
+    id: helper.id,
+    state: helper.state,
+    seconds: secondsOf(helper, now),
+    ...(task === "" ? {} : { task }),
+    ...(result === "" ? {} : { result }),
+  };
+}
+
+/** `helper` in the feed, at its start. */
+export const helperNote = (helper: Helper, now: Date | null): FeedItem => ({
+  kind: "helper",
+  at: new Date(helper.startedAt),
+  ...helperRow(helper, now),
+});
+
+/** When an entry `withHelpers` gives took its place. */
+export const placedAt = (entry: FeedEvent | Helper): string =>
+  "startedAt" in entry ? entry.startedAt : entry.at;
+
+/** The events of `run`, with each helper it asked before the first event that came after its start. */
+export function withHelpers({ helpers }: JobView, run: JobRun): (FeedEvent | Helper)[] {
+  const asked = helpers.filter((helper) => helper.run === run.id);
+  const placeOf = ({ startedAt }: Helper) => run.events.findIndex(({ at }) => at > startedAt);
+  return [
+    ...run.events.flatMap((event, index) => [
+      ...asked.filter((helper) => placeOf(helper) === index),
+      event,
+    ]),
+    ...asked.filter((helper) => placeOf(helper) === -1),
+  ];
+}

@@ -1,0 +1,181 @@
+// A helper the agent asked, in the feed where it started, as T3 Code's row of a subagent: its task,
+// how it stands and for how long, and its answer on one line, which opens to the whole of both.
+import { Collapsible } from "@base-ui/react/collapsible";
+import { Check, ChevronRight, CircleAlert, CircleStop, LoaderCircle, Square } from "lucide-react";
+import { useContext, useLayoutEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ContentText, CutText, Dot, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { useLocale } from "../i18n.ts";
+import type { FeedItem, HelperRow } from "../preview/model.ts";
+import { KeepPlace } from "./feed-follow.ts";
+import { standingOf, taskOf } from "./helper-words.ts";
+import { useRunActions } from "./run-actions.ts";
+import { useStopPhase } from "./use-stop-phase.ts";
+import { When } from "./When.tsx";
+
+/**
+ * Whether one line loses some of `text`, its breaks included. An open row keeps its answer. The
+ * line is state, as a row that becomes a button draws a new one.
+ */
+function useCut(open: boolean, text: string | undefined) {
+  const [line, setLine] = useState<HTMLSpanElement | null>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    if (line === null || open || text === undefined) return undefined;
+    const measure = () => setCut(line.scrollWidth > line.clientWidth || text.includes("\n"));
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(line);
+    return () => sizes.disconnect();
+  }, [line, open, text]);
+  return { line: setLine, cut };
+}
+
+function StateIcon({ state }: Pick<HelperRow, "state">) {
+  if (state === "working")
+    return (
+      <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
+    );
+  if (state === "finished") return <Icon icon={Check} className="text-ink-muted" />;
+  return state === "failed" ? (
+    <Icon icon={CircleAlert} className="text-danger" />
+  ) : (
+    <Icon icon={CircleStop} className="text-ink-muted" />
+  );
+}
+
+/** Stops this helper alone. The turn that asked it goes on, and so do its other helpers. */
+function StopHelper({ helper }: { readonly helper: HelperRow }) {
+  const { t } = useTranslation();
+  const stop = useRunActions()?.stopHelper;
+  const { phase, press, fail } = useStopPhase(String(helper.id), true);
+  const stopNow = async () => {
+    if (stop === undefined) return;
+    press();
+    try {
+      await stop(helper.id);
+    } catch (error) {
+      fail();
+      throw error;
+    }
+  };
+  const stopping = phase === "pending";
+  return (
+    <IconButton
+      icon={stopping ? LoaderCircle : Square}
+      turning={stopping}
+      name={t("feed.helper.stop")}
+      title={stopping ? t("composer.stopping") : t("feed.helper.stop")}
+      disabled={stopping}
+      onClick={() => void stopNow()}
+    />
+  );
+}
+
+/** That it is a helper, how it stands and for how long. */
+export function HelperStanding({ helper }: { readonly helper: HelperRow }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  return (
+    <span className="text-ink-muted">
+      {t("feed.helper.name")}
+      <span className="mx-2 inline-flex align-middle">
+        <Dot />
+      </span>
+      <span>{standingOf(t, helper, locale)}</span>
+    </span>
+  );
+}
+
+interface HeadProps {
+  readonly helper: HelperRow;
+  readonly open: boolean;
+  readonly task: ReturnType<typeof useCut>;
+  readonly result: ReturnType<typeof useCut>;
+}
+
+/** The lines the row shows while closed, and the task whole while open. */
+function Head({ helper, open, task, result }: HeadProps) {
+  const { t } = useTranslation();
+  const asked = taskOf(t, helper);
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        {open ? (
+          <span dir="auto" className="font-medium wrap-anywhere whitespace-pre-wrap">
+            {asked}
+          </span>
+        ) : (
+          <CutText ref={task.line} text={asked} className="font-medium" />
+        )}
+        <HelperStanding helper={helper} />
+        {open || helper.result === undefined ? null : (
+          <CutText ref={result.line} text={helper.result} className="text-ink-muted" />
+        )}
+      </span>
+      {/* The chevron's room stays, so its coming never cuts a line that fits without it. */}
+      <span className="mt-0.5 w-4 shrink-0">
+        {open || task.cut || result.cut ? (
+          <Icon
+            icon={ChevronRight}
+            pointing
+            className={`text-ink-muted transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-90 rtl:-rotate-90" : ""}`}
+          />
+        ) : null}
+      </span>
+    </>
+  );
+}
+
+/** The helper's words. They are a button only where a line cuts one of them. */
+function HelperText({ helper }: { readonly helper: HelperRow }) {
+  const { t } = useTranslation();
+  const keepPlace = useContext(KeepPlace);
+  const [open, setOpen] = useState(false);
+  const task = useCut(open, taskOf(t, helper));
+  const result = useCut(open, helper.result);
+  const head = <Head helper={helper} open={open} task={task} result={result} />;
+  const row = "flex w-full min-w-0 gap-2 text-start";
+  return (
+    <Collapsible.Root
+      open={open}
+      onOpenChange={(now) => {
+        keepPlace("message");
+        setOpen(now);
+      }}
+      className="min-w-0 flex-1"
+    >
+      {open || task.cut || result.cut ? (
+        <Collapsible.Trigger className={`${row} rounded-control ${FOCUS}`}>
+          {head}
+        </Collapsible.Trigger>
+      ) : (
+        <div className={row}>{head}</div>
+      )}
+      {helper.result === undefined ? null : (
+        <Collapsible.Panel>
+          <ContentText className="pt-1 pe-6 wrap-anywhere whitespace-pre-wrap">
+            {helper.result}
+          </ContentText>
+        </Collapsible.Panel>
+      )}
+    </Collapsible.Root>
+  );
+}
+
+export function HelperNote({ item }: { readonly item: Extract<FeedItem, { kind: "helper" }> }) {
+  return (
+    <div data-part="helper" className="flex min-w-0 items-baseline gap-2 text-small">
+      <When at={item.at} />
+      <span className="mt-0.5 self-start">
+        <StateIcon state={item.state} />
+      </span>
+      <HelperText helper={item} />
+      {item.state === "working" ? (
+        <span className="self-start">
+          <StopHelper helper={item} />
+        </span>
+      ) : null}
+    </div>
+  );
+}

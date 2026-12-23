@@ -4,6 +4,8 @@ import type { ListedApplication, Status } from "../../shared/applications.ts";
 import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
+import { wordsOf } from "../workspace/live-agent.ts";
+import { helperRow } from "../workspace/live-helpers.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
 
 const MINUTE_MS = 60_000;
@@ -65,6 +67,10 @@ function eventsOf(record: KeptRecord): RecordEvent[] {
 /** The record as the page draws it, with `untitled` for a job not read yet. */
 export function keptOf(record: KeptRecord, untitled: string): Kept {
   const { site, cv, job } = record;
+  const workers = record.workers.map(({ agent, helpers }) => ({
+    agent: wordsOf(agent),
+    helpers: helpers.map((helper) => helperRow(helper, null)),
+  }));
   return {
     ...listedOf(record.application, untitled),
     ...(site === null ? {} : { site }),
@@ -74,6 +80,7 @@ export function keptOf(record: KeptRecord, untitled: string): Kept {
     answers: record.answers,
     ...(job === null ? {} : { job }),
     events: eventsOf(record),
+    ...(workers.length === 0 ? {} : { workers }),
     // Less than a minute says nothing.
     ...(record.activeMs < MINUTE_MS
       ? {}

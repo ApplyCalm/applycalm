@@ -29,6 +29,7 @@ const MARKS = {
   closed: false,
   signIn: false,
   hidden: false,
+  helper: false,
   tookOver: false,
   download: false,
   missingFile: false,

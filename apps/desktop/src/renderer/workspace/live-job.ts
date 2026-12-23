@@ -20,6 +20,7 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
+import { helperNote, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type MessageAt,
   type Placed,
@@ -315,9 +316,10 @@ function feedOf(
         workOn,
       };
       const before = withMessages(places, kept, upTo(run.startedAt), true);
-      const events = run.events.reduce<Placed>(
+      const events = withHelpers(view, run).reduce<Placed>(
         (withRun, event) => {
-          const { items, shown } = withMessages(places, withRun, upTo(event.at));
+          const { items, shown } = withMessages(places, withRun, upTo(placedAt(event)));
+          if ("startedAt" in event) return { items: [...items, helperNote(event, now)], shown };
           return { items: withEvent(items, event, feeding), shown };
         },
         {

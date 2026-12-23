@@ -34,6 +34,7 @@ const RECORD: KeptRecord = {
     { status: "applied", at: "2026-12-02T10:00:00.000Z" },
     { status: "interview", at: "2026-12-03T15:00:00.000Z" },
   ],
+  workers: [],
   activeMs: 0,
 };
 
@@ -112,4 +113,33 @@ void test("a row the agent works on opens the Workspace, and any other its recor
     (["inbox", "applied", "interview", "offer", "archived"] as const).map(opened),
     Array.from({ length: 5 }, () => "#applications/3"),
   );
+});
+
+void test("a record names each agent with its helpers, and nobody where none asked a helper", () => {
+  const agent = {
+    accountName: "Work",
+    model: "gpt-6.2-sol",
+    effort: null,
+    serviceTier: null,
+  };
+  const helper = {
+    id: 12,
+    run: 4,
+    task: "Check the gaps.",
+    startedAt: "2026-12-02T09:00:00.000Z",
+    endedAt: "2026-12-02T09:01:10.000Z",
+    state: "finished",
+    result: null,
+  } as const;
+  const { workers } = keptOf(
+    { ...RECORD, workers: [{ agent, helpers: [helper] }] },
+    "New application",
+  );
+  assert.deepEqual(workers, [
+    {
+      agent: { name: "Work", model: "gpt-6.2-sol", effort: null, serviceTier: null },
+      helpers: [{ id: 12, state: "finished", seconds: 70, task: "Check the gaps." }],
+    },
+  ]);
+  assert.equal("workers" in keptOf(RECORD, "New application"), false);
 });

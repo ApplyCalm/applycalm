@@ -3,6 +3,7 @@ import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
+import type { Helper } from "../../shared/helpers.ts";
 import type { ShownFiles } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 
@@ -98,6 +99,17 @@ export interface CallRow {
   readonly links?: undefined;
 }
 export type RunRow = StepRow | CallRow;
+
+/** A helper an agent asked: its task, how it stands and for how long, and the answer it ended with. */
+export interface HelperRow {
+  readonly id: number;
+  /** Left out for a helper from before the app kept what it was asked. */
+  readonly task?: string;
+  readonly state: Helper["state"];
+  /** Null for one the app closed on, or while the page can't read what the app keeps. */
+  readonly seconds: number | null;
+  readonly result?: string;
+}
 
 export interface CvLine {
   readonly text: string;
@@ -246,6 +258,8 @@ export type FeedItem =
   | { readonly kind: "closed"; readonly at: Date }
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
+  /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */
+  | ({ readonly kind: "helper"; readonly at: Date } & HelperRow)
   /** Another agent took the application over: its account, model, effort or speed changed. */
   | {
       readonly kind: "tookOver";
@@ -471,6 +485,11 @@ export interface Kept extends Listed {
   /** The job description as it was saved, left out while the agent has not read the job. */
   readonly job?: { readonly language: "en" | "ar"; readonly text: readonly string[] };
   readonly events: readonly RecordEvent[];
+  /** The agents that worked on it, each with its helpers, left out where none asked a helper. */
+  readonly workers?: readonly {
+    readonly agent: AgentWords;
+    readonly helpers: readonly HelperRow[];
+  }[];
   /** How many minutes the person was active in it, left out when less than one. */
   readonly activeMinutes?: number;
 }

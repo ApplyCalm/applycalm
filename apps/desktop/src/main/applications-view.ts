@@ -5,6 +5,7 @@ import {
   listApplications,
   type StoredApplication,
 } from "@applycalm/core/applications";
+import { workedOn } from "@applycalm/core/helpers";
 import { keptRecord } from "@applycalm/core/tracking";
 import { Effect } from "effect";
 import type { ListedApplication, Status } from "../shared/applications.ts";
@@ -71,6 +72,7 @@ export const recordOf = (folder: string, id: number) =>
       savedAt: found.createdAt,
       ...kept,
       cv: cv === null ? null : { ...cv, id: String(cv.id) },
+      workers: yield* workedOn(id),
       moves: moves.map(({ status, ...move }) => ({ status: STATUSES[status], ...move })),
     };
     return record;

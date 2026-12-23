@@ -17,6 +17,7 @@ import type {
   CvChoice,
   HeldSend,
   JobActivity,
+  JobStops,
   JobView,
   OpenEmailResult,
   QuestionAnswer,
@@ -202,6 +203,7 @@ export const CHANNELS = {
   getJobActivity: "job:activity",
   getBrowserActivity: "browser:activity",
   stopJob: "job:stop",
+  stopHelper: "job:stop-helper",
   tryJobAgain: "job:try-again",
   confirmJobProvider: "job:provider",
   pickJobAgent: "job:agent",
@@ -242,7 +244,7 @@ export const CHANNELS = {
   errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
-export interface ApplyCalmBridge {
+export interface ApplyCalmBridge extends JobStops {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -384,8 +386,6 @@ export interface ApplyCalmBridge {
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   readonly getJobActivity: (application: string) => Promise<JobActivity>;
-  /** A Stop from the workspace names the turn. A pending send can be cancelled before it starts. */
-  readonly stopJob: (application: string, turnId?: number) => Promise<void>;
   /** Runs the turn the application is due: its first turn again, or the one after it. */
   readonly tryJobAgain: (application: string, searchModel?: string | null) => Promise<void>;
   /** Keeps the provider the last turn asked about, as the person confirmed it, and runs again. */

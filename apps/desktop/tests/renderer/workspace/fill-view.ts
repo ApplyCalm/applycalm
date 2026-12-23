@@ -36,12 +36,14 @@ interface Shape {
   readonly heldWaiting?: readonly string[];
   readonly formPictures?: JobView["formPictures"];
   readonly answerFiles?: NonNullable<JobView["answerFiles"]>;
+  readonly helpers?: JobView["helpers"];
 }
 
 export const view = (runs: readonly JobRun[], shape: Shape = {}): JobView => ({
   application: { ...kestrel, status: shape.status ?? "inProgress" },
   appliedAt: shape.appliedAt ?? null,
   runs,
+  helpers: shape.helpers ?? [],
   working: shape.working ?? false,
   goingOn: shape.goingOn ?? false,
   fit: null,

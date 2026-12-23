@@ -5,6 +5,7 @@ import { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
+import { HelperSchema } from "./helpers.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -30,6 +31,20 @@ export const StopJobSchema = Schema.Struct({
   application: ApplicationIdSchema,
   turnId: Schema.UndefinedOr(Schema.Int),
 });
+
+/** The person's Stop on one helper, which leaves its turn and the other helpers at work. */
+export const StopHelperSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  helper: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+
+/** What the page calls to stop work on an application. */
+export interface JobStops {
+  /** A Stop from the workspace names the turn. A pending send can be cancelled before it starts. */
+  readonly stopJob: (application: string, turnId?: number) => Promise<void>;
+  /** The person's Stop on one helper, by its id. It fails when the helper could not be stopped. */
+  readonly stopHelper: (application: string, helper: number) => Promise<void>;
+}
 
 export const FillTurnSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -421,6 +436,8 @@ export const JobViewSchema = Schema.Struct({
   /** When the application last moved to Applied, by itself or by the person. */
   appliedAt: Schema.NullOr(Schema.String),
   runs: Schema.Array(JobRunSchema),
+  /** The helpers its runs asked, the first first. */
+  helpers: Schema.Array(HelperSchema),
   ...JobActivitySchema.fields,
   /** Whether a due turn was asked for and is not over, though it may not be at work yet. */
   goingOn: Schema.Boolean,

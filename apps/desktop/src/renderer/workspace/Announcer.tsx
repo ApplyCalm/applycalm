@@ -8,6 +8,7 @@ import { useLanguage } from "../i18n.ts";
 import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
 import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
+import { helperEnd } from "./helper-words.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
 import { shortened, type Voice, voiceOn } from "./voice.ts";
 
@@ -43,7 +44,10 @@ function useEntryWords() {
     if (item.kind !== "download") return undefined;
     return `${item.kept ? t("feed.downloaded") : t("feed.notDownloaded")} ${item.file}`;
   };
-  return { calls, tells };
+  // A helper's end is told once, where the person asked to hear each step.
+  const ends = (item: FeedItem): string | undefined =>
+    item.kind === "helper" ? helperEnd(t, item, brief) : undefined;
+  return { calls, tells, ends };
 }
 
 /** One text of several, each ending as a sentence, so a reader pauses between them. */
@@ -76,7 +80,7 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
   const region = useRef<HTMLDivElement>(null);
   const voice = useRef<Voice>(undefined);
   const heard = useRef<Heard>(undefined);
-  const { calls, tells } = useEntryWords();
+  const { calls, tells, ends } = useEntryWords();
   useFeedFocus(scroller);
   useEffect(() => {
     const speaker = voiceOn((text) => {
@@ -90,10 +94,14 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
     heard.current = read.heard;
     const { news } = read;
     if (news === undefined) return;
-    const said = news.entries.flatMap(
-      (item) => calls(item) ?? (announcements === "status" ? undefined : tells(item)) ?? [],
-    );
     const everything = announcements === "everything";
+    const said = news.entries.flatMap(
+      (item) =>
+        calls(item) ??
+        (announcements === "status" ? undefined : tells(item)) ??
+        (everything ? ends(item) : undefined) ??
+        [],
+    );
     const last = everything ? news.lastStep : undefined;
     const texts = [
       ...(last === undefined ? [] : [rowText(t, last)]),
