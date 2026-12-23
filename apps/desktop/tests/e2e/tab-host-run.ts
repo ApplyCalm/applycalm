@@ -16,42 +16,45 @@ after(() => {
   for (const host of hosts) host.kill("SIGKILL");
 });
 
+/** What the phone companion's runs look at (tab-phone.ts). */
+type PhoneRun = "phone-input" | "phone-pictures" | "phone-share" | "phone-text" | "phone-sends";
+
+/** The runs tab-host.ts knows. */
+type HostRun =
+  | "read"
+  | "held"
+  | "scheme"
+  | "look"
+  | "look-all"
+  | "public"
+  | "turn"
+  | "ats"
+  | "slow-lists"
+  | "own-form"
+  | "holds"
+  | "hold-gaps"
+  | "steps"
+  | "send-keys"
+  | "settles"
+  | "find"
+  | "labelled"
+  | "labelled-cases"
+  | "covered"
+  | PhoneRun
+  | "file-covers"
+  | "file-sends"
+  | "frame-sites"
+  | "typed-sends"
+  | "acts"
+  | "takes"
+  | "picks"
+  | "boxes"
+  | "box-owners"
+  | "box-words"
+  | "box-oks";
+
 /** Runs tab-host.ts's `run` on `address`, and gives what it wrote. */
-async function runHost(
-  folder: string,
-  address: string,
-  run:
-    | "read"
-    | "held"
-    | "scheme"
-    | "look"
-    | "look-all"
-    | "public"
-    | "turn"
-    | "ats"
-    | "slow-lists"
-    | "own-form"
-    | "holds"
-    | "hold-gaps"
-    | "steps"
-    | "send-keys"
-    | "settles"
-    | "find"
-    | "labelled"
-    | "labelled-cases"
-    | "covered"
-    | "file-covers"
-    | "file-sends"
-    | "frame-sites"
-    | "typed-sends"
-    | "acts"
-    | "takes"
-    | "picks"
-    | "boxes"
-    | "box-owners"
-    | "box-words"
-    | "box-oks",
-): Promise<unknown> {
+async function runHost(folder: string, address: string, run: HostRun): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
   const result = join(folder, "result.json");
@@ -145,6 +148,14 @@ export const labelledCasesInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
   runHost(folder, address, "covered");
+
+/**
+ * Runs tab-host.ts's phone companion on `address`: `run` says whether what a page hears of its
+ * input, how many pictures come, how they share the debugger with the agent, which boxes take its
+ * text, or which input lets a form leave.
+ */
+export const phoneInHost = (folder: string, address: string, run: PhoneRun) =>
+  runHost(folder, address, run);
 
 /** Runs tab-host.ts's uploads to the file fields a page draws a look for, on `address`. */
 export const fileCoversInHost = (folder: string, address: string) =>
