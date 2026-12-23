@@ -17,12 +17,22 @@ type Working = Pick<
   "workingOn" | "settled" | "now" | "threads" | "searches" | "line" | "unread"
 >;
 
+/** The line, or nothing when it can't be read, so the applications still show. */
+async function readLine(): Promise<Pick<Working, "line">> {
+  try {
+    return { line: await window.applycalm.getLine() };
+  } catch (error) {
+    console.error(error);
+    return {};
+  }
+}
+
 async function readWorkingOn(words: Words): Promise<Working> {
   const [rows, threads, searches, line] = await Promise.all([
     window.applycalm.listApplications(),
     window.applycalm.listThreadStates(),
     window.applycalm.listSearches(),
-    window.applycalm.getLine(),
+    readLine(),
   ]);
   const { working, settled } = workingOnRows(rows, settledIn(threads));
   const views = await Promise.all(
@@ -50,7 +60,7 @@ async function readWorkingOn(words: Words): Promise<Working> {
     now,
     threads,
     searches,
-    line,
+    ...line,
     unread: unreadJobs(rows, threads),
   };
 }

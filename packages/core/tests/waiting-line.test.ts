@@ -1,5 +1,7 @@
 // The line of applications that wait for the one the agent works on (T3_FEATURES §2). Made-up data.
 import assert from "node:assert/strict";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { Effect } from "effect";
 import { addApplication, type ApplicationStatus, statusOf } from "../src/applications.ts";
@@ -8,7 +10,7 @@ import { keepPostingAnswer } from "../src/postings.ts";
 import { leaveLine } from "../src/leave-line.ts";
 import { endRun, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
-import { storageLayer } from "../src/storage.ts";
+import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { listThreadStates, setSnoozed } from "../src/threads.ts";
 import { moveApplication, placeOf, undoArchive } from "../src/tracking.ts";
 import { joinLine, moveInLine, startWaiting, waitingLine } from "../src/waiting-line.ts";
@@ -45,6 +47,23 @@ void test("a new application joins the end, and one the person answered joins th
         // One already in the line keeps its place.
         yield* joinLine(third, { front: true });
         assert.deepEqual(yield* order, [answered, first, second, third]);
+      }),
+    );
+  }));
+
+void test("the line is read while another connection holds a write", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const ids = yield* three;
+        const other = new DatabaseSync(join(folder, DATABASE_FILE));
+        other.exec("BEGIN IMMEDIATE");
+        const done = Effect.sync(() => {
+          other.exec("ROLLBACK");
+          other.close();
+        });
+        assert.deepEqual(yield* order.pipe(Effect.ensuring(done)), ids);
       }),
     );
   }));
