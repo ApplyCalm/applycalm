@@ -6,6 +6,10 @@ import { useLocale } from "../i18n.ts";
 import { Button, Icon } from "@applycalm/ui";
 import { SettingsLink } from "../workspace/RunFixes.tsx";
 
+// A path of two lines starts where the notice's words start, also in Arabic. Chromium knows
+// match-parent only by its -webkit- name.
+const FILE = "break-all [text-align:-webkit-match-parent]";
+
 interface ErrorNoticeProps {
   readonly seen: ErrorsSeen;
   /** Opens the log file's folder, with the file chosen. */
@@ -59,7 +63,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
         {seen.written ? (
           <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">
             {when} {t("errors.logged")}
-            <bdi dir="ltr" className="break-all">
+            <bdi dir="ltr" className={FILE}>
               {seen.file}
             </bdi>
           </p>
@@ -68,7 +72,7 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
             <p className="text-small text-ink-muted">{when}</p>
             <p className="flex flex-wrap gap-x-1 text-small text-danger">
               {t("errors.unwritten")}
-              <bdi dir="ltr" className="break-all">
+              <bdi dir="ltr" className={FILE}>
                 {seen.file}
               </bdi>
             </p>
