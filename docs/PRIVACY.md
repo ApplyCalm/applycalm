@@ -19,6 +19,7 @@ The folder holds:
 - your profile, CVs, saved answers, applications and messages, with the files you attached
 - a copy of each job description, and the tailored CV and answers you used for it
 - the day of each follow-up reminder. Its notification names no company or role
+- the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
@@ -55,6 +56,8 @@ The built-in browser loads pages as any browser does, and an employer's site get
 
 ApplyCalm checks whether a job is still open when you open its application, and once a day while the app runs. It sends one request to the job's address. The request carries no cookies and nothing about you, though the site sees your internet address as with any visit.
 
+When you follow an employer, ApplyCalm asks for its public job list right away, and then about once a day while the app runs. When a system does not answer, ApplyCalm tries again after 6 hours, and then waits longer each time. The request goes to the system that holds the list: `boards-api.greenhouse.io`, `api.lever.co`, `api.eu.lever.co` or `api.ashbyhq.com`. It names the employer, and carries no cookies and nothing about you. The system sees your internet address, so it can tell that someone there follows this employer. With nobody followed, ApplyCalm asks none of them.
+
 On Windows and Linux, the spell checker downloads its dictionary from Google. Google sees your internet address and the dictionary's language. What you type is not sent.
 
 If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor's own install script, which downloads the tool.
@@ -76,4 +79,6 @@ ApplyCalm never deletes the workspaces it kept from a restore. When you no longe
 
 You can remove a saved answer, a profile entry or a confirmed site in the app.
 
-To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay, and so can a line in the log of errors. A copy you exported or a workspace kept from a restore still has the application.
+To delete an employer you follow, open **Applications**, then **Employers you follow**, and press **Stop following**. This removes the employer and the jobs found on its list. Applications you started stay.
+
+To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.

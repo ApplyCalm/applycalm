@@ -131,7 +131,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | `t3_thread_transfer`: fork, and merge back                                                 | Fork an application, and bring the chosen CV back                                                                                                                         | **P3**               |
 | `t3_thread_configure`: an agent sets a thread's provider and model                         | Not copied, a safety rule: only the person chooses which vendor receives their data                                                                                       | **No**               |
 | `t3_pending_request`: an agent answers another thread's questions                          | Not copied, a safety rule: questions about the person are the person's to answer                                                                                          | **No**               |
-| Workflows: durable scripts with schedules, webhooks and approvals                          | ApplyCalm's own background jobs: the posting watch and follow-up reminders, both built, and the job scout                                                                 | **P2**, **P5**       |
+| Workflows: durable scripts with schedules, webhooks and approvals                          | ApplyCalm's own background jobs: the posting watch, follow-up reminders and the job scout, all built                                                                      | **P2**, **P5**       |
 | Linked environments and delegation across machines                                         | Open the desktop's applications from another computer, over the phone companion's connection                                                                              | **P4**               |
 
 ---
@@ -173,12 +173,12 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 
 ## 8. Scheduling and background
 
-| T3 Code                               | ApplyCalm                                                                                                                                               | Decision   |
-| :------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------- |
-| Scheduled tasks, recurring or once    | Morning job scout for followed employers. Follow-up reminders are built: a day kept for each application sent, and one timer for the next               | **P5**     |
-| Webhook automations                   | Not copied: a webhook needs an address on the internet, and ApplyCalm runs no server (README, principle 3)                                              | **No**     |
-| Background service that keeps running | Needed only for the scout and the phone companion                                                                                                       | **P4, P5** |
-| Keep awake while agents work          | Built. The computer stays awake while any application's turn works and for a minute after, and the screen may turn off. Settings → General turns it off | **P2**     |
+| T3 Code                               | ApplyCalm                                                                                                                                                                                        | Decision   |
+| :------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------- |
+| Scheduled tasks, recurring or once    | Built. The job scout reads the public job lists of followed employers about once a day while the app runs. Follow-up reminders: a day kept for each application sent, and one timer for the next | **P5**     |
+| Webhook automations                   | Not copied: a webhook needs an address on the internet, and ApplyCalm runs no server (README, principle 3)                                                                                       | **No**     |
+| Background service that keeps running | Needed only for the scout and the phone companion                                                                                                                                                | **P4, P5** |
+| Keep awake while agents work          | Built. The computer stays awake while any application's turn works and for a minute after, and the screen may turn off. Settings → General turns it off                                          | **P2**     |
 
 ---
 

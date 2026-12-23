@@ -153,7 +153,7 @@ Prepare five applications on the desktop, walk away, and finish all five from a 
 ## Phase 5: Community and reach
 
 - [ ] More community playbooks. Six drafts wait for a check on real forms. None has come from outside yet.
-- [ ] Scheduled tasks: a job scout for employers the user follows, using public job feeds where a system offers one, and follow-up reminders. Not started. Only the posting watch runs on its own.
+- [x] Scheduled tasks: a job scout for employers the user follows, using the public job feeds of Greenhouse, Lever and Ashby ([ARCHITECTURE §6.4](./ARCHITECTURE.md)), and follow-up reminders. Both run while the app is open. Running them with the app closed needs a background service, which is not built.
 - [ ] Thread tools for agents (`ac_thread_list`, `ac_thread_read`, `ac_thread_launch`). Not started.
 - [ ] An MCP endpoint for outside agents, under the same guard. Not started.
 - [ ] An "Open in ApplyCalm" link that carries a job address. Not started.
