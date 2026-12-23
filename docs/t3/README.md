@@ -56,7 +56,7 @@ No attachments, no drafts kept for each application, a 4,000 character limit wit
 
 ### Thread actions
 
-No menu on the title, no rename, no delete of an application, no undo. No "Edit from here", no fork, no side chat. A run at work when the app quits ends as failed, and nothing resumes it. A usage limit shows as "Codex stopped before it finished". Helper agents run and the feed shows nothing of them.
+No menu on the title, no rename, no delete of an application, no undo. No "Edit from here", no fork, no side chat. A run at work when the app quits ends as failed, and nothing resumes it. A usage limit shows as "Codex stopped before it finished".
 
 ### The frame
 

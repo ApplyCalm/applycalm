@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `theme-colour`, `original-cv`, `follow-up-reminders`, `helper-cards`, `open-link`, `slash-commands`, `sidebar-conveniences` and `phone-link`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `follow-up-reminders`, `open-link`, `slash-commands`, `sidebar-conveniences` and `phone-link`. `phone-press` waits for the owner. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,15 +24,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
-- 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
 - 2026-12-23 Hold the person's Stop on one helper while another one is still starting.
 - 2026-12-23 Keep the answer of a helper that finished just before its agent's turn ended.
-- 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
-- 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
-- 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
-- 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
-- 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
 - 2026-12-23 Keep the person's Stop on a helper when the app could not save how it ended, show a notice when the Stop itself is not saved, and leave an agent that never ran out of the record whatever the person does later.
 - 2026-12-23 A folded run hides its helpers that are over, and Stop on a helper is a red square level with its task.
 - 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
@@ -42,6 +35,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show each helper an agent asked in the feed with its own Stop, list who worked in the record, and tell a screen reader of a helper's end.
 - 2026-12-23 Let a scripted call in a test wait for the person to act.
 - 2026-12-23 Keep what a helper was asked and how it ended, and let one be stopped while its turn goes on.
+- 2026-12-23 Give the app clean greys, an orange accent and colours for statuses and companies, and draw the agent picker as T3 Code does.
+- 2026-12-23 Keep the saved reasoning level when the set-up keeps its model, and call a level lost only when the tool named the levels without it.
+- 2026-12-23 Show every line of a CV template on its card, on ordinary screens too.
+- 2026-12-23 End every wait inside a page with what the page saw, and listen for a press before a test makes it.
+- 2026-12-23 Choose the reasoning level of Claude Code, Antigravity, Grok Build, Kiro and OpenCode in the agent picker, in Settings and for a job search.
+- 2026-12-23 Delete OpenCode's session when it refuses a reasoning level, and list Grok Build's models when its levels can't be read.
+- 2026-12-23 Pass a reasoning level to Claude Code, Antigravity, Grok Build, Kiro and OpenCode, and read each model's levels from the tool.
 - 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
 - 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
@@ -54,8 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Queue a message with Shift too where Cmd or Ctrl with Enter sends, and list the key in Settings.
 - 2026-12-23 Tell the next turn what was read after a handoff as new.
 - 2026-12-23 Count words as read by Antigravity only when their own prompt ends.
-- 2026-12-23 Tell a turn only the pictures of messages it took.
-- 2026-12-23 End a Claude Code turn that is cut off with no words waiting.
-- 2026-12-23 Wait up to two seconds for Kiro's answer about words sent as its turn ends.
-- 2026-12-23 Start a Claude Code turn once however often it lists its tools.
-- 2026-12-23 Keep a message queued when its files cannot be removed.
