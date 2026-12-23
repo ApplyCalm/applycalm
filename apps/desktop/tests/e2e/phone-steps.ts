@@ -83,9 +83,19 @@ export async function asks(
   return phone;
 }
 
+/** What the phone hears next, past what the computer says again every ten seconds: the list, and the
+ * digits while the person is asked. */
+export async function hearsNext(phone: ScriptedPhone) {
+  for (;;) {
+    const heard = await phone.next();
+    const again = heard.type === "pair" && heard.state === "waiting";
+    if (heard.type !== "needsYou" && !again) return heard;
+  }
+}
+
 /** The phone hears that it is allowed, and then that nothing waits on the person. */
 export async function allowed(phone: ScriptedPhone): Promise<void> {
-  const heard = await phone.next();
+  const heard = await hearsNext(phone);
   assert.ok(heard.type === "pair" && heard.state === "allowed");
   assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [] });
 }

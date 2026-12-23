@@ -10,6 +10,7 @@ import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { readSettings } from "../../src/main/settings-store.ts";
@@ -148,6 +149,24 @@ void test("a phone waits for the person as long as they take, and its leaving is
       mock.timers.reset();
     }
   }));
+
+void test("a phone hears its digits again while the person is asked, so it knows the computer is there", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    await withPhones(async (desk) => {
+      const phone = scriptedPhone(await newInvite(desk));
+      assert.deepEqual(await phone.next(), { type: "opened" });
+      await phone.ask("Rana’s phone");
+      const { digits } = await asking(desk);
+      const waiting = { type: "pair", state: "waiting", digits };
+      assert.deepEqual(await phone.next(), waiting);
+      mock.timers.tick(LOOK_MS);
+      assert.deepEqual(await phone.next(), waiting);
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
 
 void test("an allowed phone that reads a new code is not asked about again", () =>
   withPhones(async (desk) => {
