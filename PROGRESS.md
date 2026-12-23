@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Keep the employers a person follows and the new jobs of each one's public job list, for the job scout.
 - 2026-12-23 Give the message box the keyboard after "Send and go to next", and keep the person's name whole beside an undo in a narrow sidebar.
 - 2026-12-23 Copy a drafted answer and a sign-in code through the main process, as the page may not write to the clipboard.
 - 2026-12-23 Copy through the main process, as the app's page may not write to the clipboard, and mend five smaller faults a review found, most of them in undo and rename.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read a waiting step of the agent out before a helper's end, where the end dropped it.
 - 2026-12-23 Say when the app's quit cut a helper off, why one failed and when its end was not kept, and leave agents that never ran out of the record.
 - 2026-12-23 A helper stopped while it starts makes no folder and sends nothing to its AI.
-- 2026-12-23 Hold the person's Stop on a helper that is still starting, and let one that was not saved fail.
