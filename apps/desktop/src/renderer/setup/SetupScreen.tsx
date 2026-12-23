@@ -121,7 +121,8 @@ export function SetupScreen({ route, state }: SetupScreenProps) {
             {first ? t("setup.leave") : t("setup.close")}
           </Button>
         </PageHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        {/* What the keyboard reaches scrolls clear of the step's buttons, which stay at the foot. */}
+        <div className="min-h-0 flex-1 scroll-pb-20 overflow-y-auto">
           <div className="mx-auto flex max-w-4xl items-start gap-10 px-6 py-6">
             <StepList current={step} onPick={go} />
             <StepHeadingContext value={heading}>

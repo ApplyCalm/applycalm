@@ -175,7 +175,12 @@ export function ChooseAi({ state, onNext }: ChooseAiProps) {
       {others.length === 0 ? null : (
         <Cards title={here?.length === 0 ? t("setup.ai.start") : t("setup.ai.other")}>
           {others.map((tool) => (
-            <ToolCard key={tool} {...card(tool)} {...offers(t, tool)}>
+            <ToolCard
+              key={tool}
+              {...card(tool)}
+              {...offers(t, tool)}
+              state={tools.stateOf(tool) === "ready" ? "ready" : undefined}
+            >
               {tools.setupOf(tool)}
             </ToolCard>
           ))}

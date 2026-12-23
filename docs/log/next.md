@@ -380,6 +380,7 @@ The stack holds 235 to 246.
 385. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).
 386. Two rare ends of a lost power or a full disk. On a disk without links, a power cut as a copied download gets its name leaves an empty file of that name, and the next start keeps the download as "name (1)". When the disk is too full to note which workspace a restore sets aside, each start tries the restore again and the box says only that the app could not start (council on kept data).
 387. My profile's contact form refuses a save with no field named when an import left a link over 200 characters, an email over 200 or more than 50 links, or when a typed fact is too long. The set-up no longer sends those (council on the first run).
+388. Title the Codex card's row "Install Codex" before an install, as the other cards of the set-up do. It says "Status" and "Not found on this computer" there, as it uses the row of Settings (critique of the first run).
 
 Other tasks hold 384 to 390.
 

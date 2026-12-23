@@ -68,7 +68,7 @@ interface RunRefusedProps {
   readonly account: string | undefined;
 }
 
-/** The agent would not run, why, and what the person can do before pressing Find entries again. */
+/** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
 export function RunRefused({ reason, cli, account }: RunRefusedProps) {
   const { t } = useTranslation();
   const tool = cliWords(t, cli ?? "claude");
@@ -132,7 +132,7 @@ export function NothingFound() {
   );
 }
 
-/** A step failed in the app itself: nothing was saved, and Find entries starts again. */
+/** A step failed in the app itself: nothing was saved, and Read my CVs starts again. */
 export function StepFailed() {
   const { t } = useTranslation();
   return (

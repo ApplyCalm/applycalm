@@ -85,7 +85,7 @@ function StepBody(props: StepProps) {
       />
     );
   if (view.step === "reading") return <ReadingFiles files={view.files} actions={actions} />;
-  // The notes on Find entries and OpenAI say nothing of the service the question is about.
+  // The notes on Read my CVs and OpenAI say nothing of the service the question is about.
   const asking = view.step === "provider";
   // The note stands above the files, so a long list cannot push it out of sight.
   return (
@@ -128,7 +128,7 @@ function RunNotice({ view, actions, cli, account }: NoticeProps) {
   return <NothingFound />;
 }
 
-/** Find entries needs a file that was read, so with none the page offers only Add files. */
+/** Read my CVs needs a file that was read, so with none the page offers only Add files. */
 const canFind = (view: ImportView): boolean =>
   BEFORE_RUN.has(view.step) && "files" in view && view.files.some((file) => file.state === "read");
 

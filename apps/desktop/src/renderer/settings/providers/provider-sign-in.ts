@@ -80,7 +80,9 @@ async function withLink(provider: CliProvider, act: "open" | "copy") {
   const result = await asked.catch(() => failed);
   const now = stateOf(provider);
   if (now.kind !== "waiting" || result === "ended") return;
-  const { page } = now;
+  // Whether the page opened outlives the line about the link, which a copy replaces.
+  const opened = result === "opened" ? true : result === "notOpened" ? false : now.page.opened;
+  const page = { ...now.page, opened };
   set(
     provider,
     result === "opened" ? { kind: "waiting", page } : { kind: "waiting", page, link: result },

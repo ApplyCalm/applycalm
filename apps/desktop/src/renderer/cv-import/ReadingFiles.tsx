@@ -88,7 +88,7 @@ function FileFacts({ file }: { readonly file: ImportFile }) {
 
 interface FileRowProps {
   readonly file: ImportFile;
-  /** Before Find entries, when the person can still take a file out. */
+  /** Before Read my CVs, when the person can still take a file out. */
   readonly ready: boolean;
   readonly remove: (() => void) | undefined;
 }
@@ -140,7 +140,7 @@ interface ReadingFilesProps {
   readonly piModel?: string | undefined;
   readonly openCodeModel?: string | undefined;
   readonly files: readonly ImportFile[];
-  /** The files are read and the agent waits for Find entries. */
+  /** The files are read and the agent waits for Read my CVs. */
   readonly ready?: boolean;
   /** A question about where the files' text goes stands above them. */
   readonly asking?: boolean;

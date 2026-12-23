@@ -82,7 +82,7 @@ function PageCode({ code }: { readonly code: string }) {
 interface WordsProps {
   readonly provider: CliProvider;
   readonly view: ProviderSignInView;
-  /** The words above already say that the tool is signed out. */
+  /** The words around this block already say that the tool is signed out. */
   readonly told?: boolean;
 }
 
@@ -96,13 +96,10 @@ export function SignInWords({ provider, view: { state }, told = false }: WordsPr
     return <p role="status">{t("settings.providers.signInCancelling")}</p>;
   if (state.kind === "signingOut") return <p role="status">{t("settings.providers.signingOut")}</p>;
   if (state.kind === "idle")
-    return (
-      <>
-        {told ? null : <p>{t("settings.providers.tool.signedOut", { name })}</p>}
-        {state.end && state.end !== "signedIn" ? (
-          <SignInEndLine end={state.end} name={name} />
-        ) : null}
-      </>
+    return state.end && state.end !== "signedIn" ? (
+      <SignInEndLine end={state.end} name={name} />
+    ) : told ? null : (
+      <p>{t("settings.providers.tool.signedOut", { name })}</p>
     );
   const { site, code } = state.page;
   return (
@@ -136,11 +133,18 @@ export function ToolSignInButtons({ view }: { readonly view: ProviderSignInView 
           <Button size="small" icon={ExternalLink} onClick={view.openPage}>
             {t("settings.providers.openSignIn")}
           </Button>
-          <IconButton
-            icon={Copy}
-            name={t("settings.providers.copySignInLink")}
-            onClick={view.copyLink}
-          />
+          {/* The words above ask for a copy when the page did not open, so this one has words. */}
+          {state.page.opened === false ? (
+            <Button size="small" icon={Copy} onClick={view.copyLink}>
+              {t("settings.providers.copySignInLink")}
+            </Button>
+          ) : (
+            <IconButton
+              icon={Copy}
+              name={t("settings.providers.copySignInLink")}
+              onClick={view.copyLink}
+            />
+          )}
         </>
       ) : null}
       {/* Cancel takes Sign in's place, so the second click of a double click lands on it. */}

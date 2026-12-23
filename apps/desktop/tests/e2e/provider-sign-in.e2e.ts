@@ -108,6 +108,7 @@ for (const language of ["en", "ar"] as const) {
       writeFileSync(join(bin, "let-in"), "");
       await shown(account.getByText(say("settings.providers.tool.signedInDone", { name })));
       await shown(detail.locator("[data-part=cli-model]"));
+      await shown(detail.getByText(say("settings.providers.cli.chooseModel"), { exact: true }));
       await attachmentShot(page, join(shots, `${language}-signed-in.png`));
       await account.getByRole("button", names.signOut).click();
       const dialog = page.getByRole("alertdialog");
@@ -155,11 +156,17 @@ for (const language of ["en", "ar"] as const) {
     const { page } = app;
     const unconfirmed = say("settings.providers.tool.unconfirmed", { name: "Grok Build" });
     try {
-      const { account } = await openProvider(page, "grok");
+      const { detail, account } = await openProvider(page, "grok");
       writeFileSync(join(bin, "let-in"), "");
       await account.getByRole("button", names.signIn).click();
       await shown(account.getByText(unconfirmed));
       await shown(account.getByRole("button", names.signIn));
+      // The Account row says why there is no model, so the Model row offers only another check.
+      const model = detail.getByRole("group", { name: say("settings.providers.modelRow") });
+      const again = { name: say("settings.providers.openCode.retry"), exact: true };
+      await shown(model.getByRole("button", again));
+      const failed = say("settings.providers.cli.failed", { name: "Grok Build" });
+      assert.equal(await model.getByText(failed).count(), 0);
       await attachmentShot(page, join(shots, `${language}-unconfirmed.png`));
       // A retry the person cancels leaves the tool as it was, with Sign in still there.
       await account.getByRole("button", names.signIn).click();
@@ -206,11 +213,20 @@ for (const language of ["en", "ar"] as const) {
       await account.getByRole("button", names.signIn).click();
       // ApplyCalm opens Claude Code's page, and says so when this computer has no browser for it.
       await shown(account.getByText(say("settings.providers.signInPageNotOpened")));
+      // The words above ask the person to copy the link, so the button says it in words.
+      const copy = account.getByRole("button", names.copy).getByText(names.copy.name);
+      await shown(copy);
+      // Three buttons with words leave no room beside the words, so they stand under them.
+      const line = await account.getByRole("alert").boundingBox();
+      const under = await copy.boundingBox();
+      assert.ok(line && under && under.y >= line.y + line.height);
       await attachmentShot(page, join(shots, `${language}-no-browser.png`));
       rmSync(join(folder, "no-browser"));
       await account.getByRole("button", names.open).click();
       const notOpened = say("settings.providers.signInPageNotOpened");
       await shown(account.filter({ hasNotText: notOpened }));
+      assert.equal(await copy.count(), 0);
+      await shown(account.getByRole("button", names.copy));
       const [link = ""] = openedLinks(folder);
       assert.match(link, /^https:\/\/claude\.com\/.*localhost/u);
       assert.match(readFileSync(join(bin, "calls"), "utf8"), /"auth","login","--console"/u);

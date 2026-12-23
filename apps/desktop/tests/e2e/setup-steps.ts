@@ -1,5 +1,6 @@
 // What the set-up's end-to-end tests share: a computer with made-up AI programs, the steps' parts
 // and the way through them. No vendor is called: each program and install script is a stand-in.
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
@@ -95,6 +96,26 @@ export async function openCard(page: Page, tool: string, title: string) {
   await card.getByRole("button", { name: title }).first().click();
   await shown(card.and(page.locator("[data-open]")));
   return card;
+}
+
+/**
+ * Whether the step's buttons are in view with the page as it is scrolled, and whether a link the
+ * keyboard reaches at its end stands clear of them, in the smallest window.
+ */
+export async function actionsStayInView(page: Page, say: Say): Promise<void> {
+  await setPageSize(page, { width: 960, height: 640 });
+  const actions = page.locator("[data-part=setup-actions]");
+  await shown(actions);
+  const inView = await actions.evaluate((bar) => {
+    const { x, y, width, height } = bar.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return top !== null && bar.contains(top);
+  });
+  assert.equal(inView, true, "the step's buttons are out of view");
+  const more = page.getByRole("link", { name: say("setup.ai.more"), exact: true });
+  await more.focus();
+  const [link, bar] = [await more.boundingBox(), await actions.boundingBox()];
+  assert.ok(link && bar && link.y + link.height <= bar.y, "the buttons cover the focused link");
 }
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });

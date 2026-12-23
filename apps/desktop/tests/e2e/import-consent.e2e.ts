@@ -110,7 +110,7 @@ for (const language of ["en", "ar"] as const) {
           await shown(page.getByText(say("import.providerEachTime")));
           assert.equal(await page.getByText(say("import.providerOnce")).count(), 0);
           await shown(page.getByText(say("import.providerWaits")));
-          // The words on OpenAI and on Find entries are not about the service asked about.
+          // The words on OpenAI and on Read my CVs are not about the service asked about.
           assert.equal(await page.getByText(say("import.readyNote")).count(), 0);
           assert.equal(await page.getByText(say("training.note")).count(), 0);
           for (const width of [1280, 960]) {

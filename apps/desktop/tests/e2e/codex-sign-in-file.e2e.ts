@@ -41,7 +41,7 @@ function lockedHome(name: string, store?: string): { home: string; file: string 
   return { home, file };
 }
 
-/** Opens the CV import, drops a made-up CV and presses Find entries. */
+/** Opens the CV import, drops a made-up CV and presses Read my CVs. */
 async function findEntries(page: Page, say: Say): Promise<void> {
   await page.goto("applycalm://app/index.html#cv/import");
   await dropFile(page, "lina.pdf");
