@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { keepOriginal, listOriginals, withOriginals } from "@applycalm/core/cv-originals";
 import { addCv } from "@applycalm/core/cvs";
 import { CvsNotNamed } from "@applycalm/core/keep-out";
 import {
@@ -113,6 +114,24 @@ void test("the set-up's facts save beside facts longer than the contact form tak
     workAuthorization: ["Portugal"],
     languages: ["English"],
   });
+});
+
+void test("a place given in the set-up leaves an imported CV's own file the one that goes", async () => {
+  const folder = fresh();
+  const given = { name: "cv.pdf", kind: "pdf", bytes: Uint8Array.of(1), hasText: true } as const;
+  const goes = async () =>
+    [...(await run(folder, listOriginals(folder))).values()].map((o) => o.goes);
+  await run(folder, saveSetupFacts({ ...FACTS, name: "Sam Orchard", place: "" }));
+  const cv = { name: "Support", language: "en", title: "Support engineer", summary: "" };
+  const adding = Effect.gen(function* () {
+    const id = yield* addCv({ ...cv, entryIds: [], template: "clean-classic" });
+    yield* keepOriginal(folder, id, given);
+  });
+  await run(folder, withOriginals(folder, adding));
+  await run(folder, saveSetupFacts(FACTS));
+  assert.deepEqual(await goes(), [true]);
+  await run(folder, saveSetupFacts({ ...FACTS, place: "Porto" }));
+  assert.deepEqual(await goes(), [false]);
 });
 
 void test("the set-up's facts make a profile only when they come with a name", async () => {

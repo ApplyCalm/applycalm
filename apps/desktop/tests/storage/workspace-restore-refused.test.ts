@@ -223,6 +223,9 @@ void test("the person's own CV file an application sent is counted when the copy
   assert.equal((await readBackup(data, copy)).missing, 0);
   await approve("original/../../../elsewhere.pdf");
   assert.equal(await refusal(data, copy), "damaged");
+  // One name that leads elsewhere is enough, also in an approval that a later one replaced.
+  await approve("resume.pdf");
+  assert.equal(await refusal(data, copy), "damaged");
 });
 
 void test("a copy with a file missing says how many, and one with a link is not used", async () => {

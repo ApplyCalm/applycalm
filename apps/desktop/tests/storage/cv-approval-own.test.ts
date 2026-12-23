@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { type GivenCvFile, keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
-import { runsOf } from "@applycalm/core/runs";
+import { append, runsOf, startRun } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import { CvChanged, saveApproval, toApprove, withOwnFile } from "../../src/main/cv-approval.ts";
 import { recoverApprovals } from "../../src/main/cv-recover.ts";
@@ -20,6 +20,7 @@ const OTHER = readFileSync(fileURLToPath(new URL("blank.pdf", fixtures)));
 // ApplyCalm's own PDF has this name, so the person's file must not take its place.
 const GIVEN: GivenCvFile = { name: "resume.pdf", kind: "pdf", bytes: BYTES, hasText: true };
 const PRINT = Buffer.from("the PDF ApplyCalm printed");
+const AT = "2026-12-23T09:00:00.000Z";
 
 /** An application whose CV waits on the person, with the file they gave for it. */
 async function withFile(given = GIVEN) {
@@ -59,6 +60,26 @@ void test("Show CV file reveals the person's own file once they approved it", as
   const shown: string[] = [];
   await showCvFile(made.workspace, made.folder, made.application, (file) => shown.push(file));
   assert.deepEqual(shown, [join(made.at, "original", "resume.pdf")]);
+});
+
+void test("Show CV file reveals nothing outside the application's folder", async () => {
+  const made = await withFile();
+  await made.approve();
+  const run = await made.workspace(startRun(made.application, "codex"));
+  const elsewhere = {
+    kind: "tailorApproved",
+    kept: [],
+    file: "../../elsewhere.pdf",
+    at: AT,
+  } as const;
+  await made.workspace(append(run, [elsewhere]));
+  writeFileSync(join(made.folder, "elsewhere.pdf"), OTHER);
+  const shown: string[] = [];
+  const showing = showCvFile(made.workspace, made.folder, made.application, (file) =>
+    shown.push(file),
+  );
+  await assert.rejects(showing, /names no CV file/);
+  assert.deepEqual(shown, []);
 });
 
 void test("the person's own file goes with no change of the agent's kept", async () => {

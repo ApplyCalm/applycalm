@@ -18,6 +18,8 @@ void test("a name is one every system takes, with nothing hidden in it", () => {
   assert.equal(cvFileName(`Rana${HIDDEN}fdp.pdf`, "pdf"), "Ranafdp.pdf");
   assert.equal(cvFileName(`Rana${NARROW_SPACE} CV\n.pdf`, "pdf"), "Rana CV.pdf");
   assert.equal(cvFileName("NUL.pdf", "pdf"), "CV.pdf");
+  assert.equal(cvFileName("Con.Murphy.pdf", "pdf"), "CV.pdf");
+  assert.equal(cvFileName("Connor.Murphy.pdf", "pdf"), "Connor.Murphy.pdf");
   assert.equal(cvFileName("...pdf", "pdf"), "CV.pdf");
   assert.equal(cvFileName("", "docx"), "CV.docx");
 });
@@ -34,4 +36,7 @@ void test("a long name is cut between letters, and the two ways to write é give
   assert.equal(long, `${"س".repeat(90)}.pdf`);
   const apart = `Rene${String.fromCodePoint(0x301)}.pdf`;
   assert.equal(cvFileName(apart, "pdf"), `Ren${String.fromCodePoint(0xe9)}.pdf`);
+  // A hidden mark between the two goes, and leaves one letter.
+  const parted = `Rene${String.fromCodePoint(0x200d, 0x301)}.pdf`;
+  assert.equal(cvFileName(parted, "pdf"), `Ren${String.fromCodePoint(0xe9)}.pdf`);
 });

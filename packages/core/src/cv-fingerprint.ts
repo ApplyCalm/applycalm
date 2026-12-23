@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { Effect } from "effect";
 import { CvNotFound, everyCv } from "./cvs.ts";
-import { listEntries, loadProfile, type StoredEntry } from "./profile.ts";
+import { listEntries, loadProfile, type Profile, type StoredEntry } from "./profile.ts";
 
 const said = ({ type, org, title, startDate, endDate, bullets, skills }: StoredEntry) => [
   type,
@@ -16,10 +16,17 @@ const said = ({ type, org, title, startDate, endDate, bullets, skills }: StoredE
   skills,
 ];
 
+/** The contact facts a CV prints under the person's name, but for their links. */
+export const factsOf = (profile: Profile | undefined) => [
+  profile?.fullName,
+  profile?.email,
+  profile?.phone,
+  profile?.location,
+];
+
 /**
  * The mark of CV `id` as it is now: its own words and template, the person's contact facts, and each
- * entry it shows with the job that entry is under. Its name is the person's label, and links are
- * left out, as each file added brings its own to the profile.
+ * entry it shows with the job that entry is under. Its name is the person's label.
  */
 export const cvMark = (id: number) =>
   Effect.gen(function* () {
@@ -33,7 +40,7 @@ export const cvMark = (id: number) =>
       return [entry && said(entry), job && said(job)];
     });
     const { language, title, summary, template, skillOrder } = cv;
-    const contact = [profile?.fullName, profile?.email, profile?.phone, profile?.location];
+    const contact = [...factsOf(profile), profile?.links];
     const content = [language, title, summary, template, skillOrder, contact, shown];
     return createHash("sha256").update(JSON.stringify(content)).digest("hex");
   });

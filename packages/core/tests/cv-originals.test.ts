@@ -1,6 +1,14 @@
 // A CV's own file: kept as the person gave it, sent until the CV changes, and gone with the CV.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,6 +20,7 @@ import {
   listOriginals,
   originalBytes,
   originalPath,
+  saveFilledProfile,
   sendOriginal,
   sweepOriginals,
   withOriginals,
@@ -101,17 +110,40 @@ void test("a CV the person changes no longer sends the file, and sends it again 
     assert.equal(await goes(folder, maps), true);
   }));
 
-void test("a fact of the profile the CV shows changes it, and one it does not show does not", () =>
+void test("a fact of the profile the CV shows changes it", () =>
   inFolder(async (folder) => {
     const { maps } = await withFile(folder);
-    await later(folder, saveProfile({ ...PROFILE, links: ["https://rana.example.com"] }));
+    await later(folder, saveProfile({ ...PROFILE, headline: "Maps", notice: "One month" }));
     assert.equal(await goes(folder, maps), true);
+    await later(folder, saveProfile({ ...PROFILE, links: ["https://rana.example.com"] }));
+    assert.equal(await goes(folder, maps), false);
     await later(folder, saveProfile({ ...PROFILE, phone: "+44 20 7946 0000" }));
     assert.equal(await goes(folder, maps), false);
     await later(folder, saveProfile(PROFILE));
     const [entry] = await later(folder, listEntries);
     assert.ok(entry !== undefined);
     await later(folder, updateEntry(entry.id, { ...entry, bullets: ["Drew the maps"] }));
+    assert.equal(await goes(folder, maps), false);
+  }));
+
+void test("filling what the profile lacked is no change to a CV, and changing a fact is", () =>
+  inFolder(async (folder) => {
+    const { maps } = await withFile(folder);
+    const filled = { ...PROFILE, phone: "+44 20 7946 0000", links: ["https://rana.example.com"] };
+    await later(folder, saveFilledProfile(filled));
+    assert.equal(await goes(folder, maps), true);
+    await later(folder, saveFilledProfile({ ...filled, links: ["https://other.example.com"] }));
+    assert.equal(await goes(folder, maps), false);
+    await later(folder, saveFilledProfile(filled));
+    await later(folder, saveFilledProfile({ ...filled, location: "York" }));
+    assert.equal(await goes(folder, maps), false);
+    // A file the person had stopped stays stopped.
+    await later(folder, saveFilledProfile(filled));
+    await later(folder, sendOriginal(maps, false));
+    await later(
+      folder,
+      saveFilledProfile({ ...filled, links: [...filled.links, "x.example.com"] }),
+    );
     assert.equal(await goes(folder, maps), false);
   }));
 
@@ -145,6 +177,49 @@ void test("a file that is gone, changed or replaced by a link is no longer the p
     await later(folder, withOriginals(folder, keepOriginal(folder, maps, GIVEN)));
     assert.deepEqual(await later(folder, originalBytes(folder, original)), BYTES);
     assert.equal(await goes(folder, maps), true);
+  }));
+
+void test("a copy that wrote the letters of the name in another way still holds the file", () =>
+  inFolder(async (folder) => {
+    const { maps } = await recorded(folder);
+    const given = { ...GIVEN, name: "René.pdf".normalize("NFC") };
+    await later(folder, withOriginals(folder, keepOriginal(folder, maps, given)));
+    const original = (await kept(folder, maps)) ?? assert.fail();
+    const path = originalPath(folder, original);
+    renameSync(path, join(folder, "moved.pdf"));
+    renameSync(join(folder, "moved.pdf"), path.normalize("NFD"));
+    assert.deepEqual(await later(folder, originalBytes(folder, original)), BYTES);
+    assert.equal(await goes(folder, maps), true);
+  }));
+
+void test("a name with a hidden mark between a letter and its accent still finds its file", () =>
+  inFolder(async (folder) => {
+    const { maps } = await recorded(folder);
+    const name = `Jose${String.fromCodePoint(0x200d, 0x301)}.pdf`;
+    await later(folder, withOriginals(folder, keepOriginal(folder, maps, { ...GIVEN, name })));
+    assert.equal(await goes(folder, maps), true);
+  }));
+
+void test("a file that cannot be opened leaves the files of the other CVs as they are", () =>
+  inFolder(async (folder) => {
+    const { maps, support } = await withFile(folder);
+    await later(folder, withOriginals(folder, keepOriginal(folder, support, GIVEN)));
+    const path = originalPath(folder, (await kept(folder, maps)) ?? assert.fail());
+    chmodSync(path, 0o000);
+    assert.equal(await goes(folder, support), true);
+    chmodSync(path, 0o600);
+    assert.equal(await goes(folder, maps), true);
+  }));
+
+void test("a CV folder that is a link to another place is neither read nor cleared", () =>
+  inFolder(async (folder) => {
+    const { maps } = await withFile(folder);
+    renameSync(join(folder, "cvs"), join(folder, "elsewhere"));
+    symlinkSync(join(folder, "elsewhere"), join(folder, "cvs"));
+    assert.equal(await kept(folder, maps), undefined);
+    await assert.rejects(later(folder, withOriginals(folder, keepOriginal(folder, maps, GIVEN))));
+    const there = join(folder, "elsewhere", String(maps), "Rana Example CV.pdf");
+    assert.deepEqual(new Uint8Array(readFileSync(there)), BYTES);
   }));
 
 void test("a step that fails keeps neither the row nor the file", () =>

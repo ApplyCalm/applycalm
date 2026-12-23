@@ -69,6 +69,24 @@ function cardOf(page: Page, say: Say) {
   };
 }
 
+/** Goes between the two files by the change and by the choice, and ends on the person's own. */
+async function turnBoth(card: ReturnType<typeof cardOf>) {
+  // With no change on, the own file goes though no one chose it.
+  await card.change.click();
+  await shown(card.ownGoes);
+  await card.change.click();
+  await shown(card.madeGoes);
+  // The own file turns the change off, and the way back turns it on again.
+  await card.own.click();
+  await shown(card.ownGoes);
+  assert.equal(await card.changeKept.count(), 0);
+  await card.made.click();
+  await shown(card.madeGoes);
+  await shown(card.changeKept);
+  await card.own.click();
+  await shown(card.ownGoes);
+}
+
 /** The bytes the form's CV field holds, with the name the employer sees. */
 const heldBy = (tab: Page) =>
   tab.locator("#resume").evaluate(async (input) => {
@@ -96,20 +114,11 @@ for (const [language, appearance] of LOOKS) {
         await untilEnded(page, "ended");
         await setPageSize(page, { width: 1440, height: 1000 });
 
-        // The agent's change is on, so ApplyCalm's PDF goes. The own file turns it off, and the
-        // way back turns it on again.
         const card = cardOf(page, say);
         await shown(card.madeGoes);
         await shown(card.changeKept);
         await shot("card-made");
-        await card.own.click();
-        await shown(card.ownGoes);
-        assert.equal(await card.changeKept.count(), 0);
-        await card.made.click();
-        await shown(card.madeGoes);
-        await shown(card.changeKept);
-        await card.own.click();
-        await shown(card.ownGoes);
+        await turnBoth(card);
         await shot("card-own");
         await page.getByRole("button", { name: say("workspace.approveCv") }).click();
 

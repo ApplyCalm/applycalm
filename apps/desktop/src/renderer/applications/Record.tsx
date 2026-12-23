@@ -191,7 +191,7 @@ function Sent({ kept, savedCv }: { readonly kept: Kept; readonly savedCv: SavedC
             }}
             onShowFile={openFile}
             pdf={
-              savedCv.readPdf === undefined
+              savedCv.readPdf === undefined || !kept.cv.file.endsWith(".pdf")
                 ? undefined
                 : { application: kept.id, file: kept.cv.file, readPdf: savedCv.readPdf }
             }

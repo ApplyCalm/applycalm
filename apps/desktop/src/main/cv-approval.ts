@@ -15,7 +15,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { MADE_DOCX, OWN_CV_FOLDER, ownCvPath } from "@applycalm/core/approved-files";
 import { type CvOriginal, originalBytes, originalOf } from "@applycalm/core/cv-originals";
-import { PRIVATE_FILE_MODE, removeFilesSync } from "@applycalm/core/private-file";
+import { PRIVATE_FILE_MODE, removeFilesSync, syncFolder } from "@applycalm/core/private-file";
 import { loadProfile } from "@applycalm/core/profile";
 import {
   approveTailoring,
@@ -166,17 +166,6 @@ export function applicationPaths(folder: string) {
       throw error;
     }
   };
-}
-
-/** Keeps the names in `dir` over a lost power. Windows opens no folder and keeps them by itself. */
-function syncFolder(dir: string) {
-  if (process.platform === "win32") return;
-  const fd = openSync(dir, "r");
-  try {
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
 }
 
 interface Previous {

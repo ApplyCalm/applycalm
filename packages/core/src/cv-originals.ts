@@ -1,15 +1,16 @@
 // The file a person added a CV from, kept byte for byte in the workspace (ARCHITECTURE §6.1, §7).
 // It goes to employers until the person changes the CV or chooses ApplyCalm's own PDF.
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, fsyncSync, lstatSync, openSync, readdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { Effect, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { prepareFolder, storedBytes } from "./attachment-file.ts";
 import { cvFileName } from "./cv-file-name.ts";
-import { cvMark } from "./cv-fingerprint.ts";
+import { cvMark, factsOf } from "./cv-fingerprint.ts";
 import { CvNotFound } from "./cvs.ts";
-import { writePrivateFileSync } from "./private-file.ts";
+import { syncFolder, writePrivateFileSync } from "./private-file.ts";
+import { loadProfile, type Profile, saveProfile, type StoredProfile } from "./profile.ts";
 
 const Kind = Schema.Literals(["pdf", "docx"]);
 
@@ -56,6 +57,18 @@ export const withOriginals = <A, E, R>(workspace: string, work: Effect.Effect<A,
     );
   });
 
+/** Keeps `file` over a lost power, since the database keeps its row on the disk itself. */
+function syncFile(workspace: string, dir: string, file: string) {
+  // Windows syncs only a file it opened to write.
+  const fd = openSync(join(dir, file), "r+");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  for (const folder of [dir, dirname(dir), workspace]) syncFolder(folder);
+}
+
 /** Keeps `given` as CV `cv`'s own file, which goes to employers. Run it in `withOriginals`. */
 export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) =>
   Effect.gen(function* () {
@@ -74,10 +87,13 @@ export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) 
     yield* sql`INSERT OR REPLACE INTO cv_originals ${sql.insert(row)}`;
     yield* Effect.sync(() => {
       const dir = folderOf(workspace, cv);
+      // A link in the place of `cvs` is refused here, before anything it leads to is removed.
+      prepareFolder(workspace, dirname(dir));
       // The folder holds this one file, so what stood here before goes, under any name.
       rmSync(dir, { recursive: true, force: true });
       prepareFolder(workspace, dir);
       writePrivateFileSync(join(dir, file), given.bytes, "wx");
+      syncFile(workspace, dir, file);
     });
   });
 
@@ -100,15 +116,41 @@ export const originalPath = (workspace: string, { cv, file }: Pick<CvOriginal, "
 
 type Kept = Pick<CvOriginal, "cv" | "file" | "size" | "digest">;
 
-/** The bytes of `original`, or null once its file is gone or is another than the person gave. */
+/** Where the file of `original` is. A copy on another disk may write é as two characters. */
+function heldPath(workspace: string, { cv, file }: Kept) {
+  const dir = folderOf(workspace, cv);
+  for (const folder of [dirname(dir), dir])
+    if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const held = readdirSync(dir).find((name) => name.normalize("NFC") === file);
+  return held === undefined ? undefined : join(dir, held);
+}
+
+async function readOriginal(workspace: string, original: Kept) {
+  const path = heldPath(workspace, original);
+  if (path === undefined) return null;
+  const seen = lstatSync(path, { throwIfNoEntry: false });
+  if (!seen?.isFile() || seen.nlink !== 1 || seen.size !== original.size) return null;
+  const bytes = await storedBytes(workspace, path, original.size);
+  return bytes !== null && digestOf(bytes) === original.digest ? bytes : null;
+}
+
+/** Whether the system keeps the app from a file, as while another program holds it. */
+const isWithheld = (error: unknown) =>
+  error instanceof Error &&
+  "code" in error &&
+  (error.code === "EACCES" || error.code === "EPERM" || error.code === "EBUSY");
+
+/**
+ * The bytes of `original`, or null while its file is gone, is another than the person gave or may
+ * not be opened. ApplyCalm's PDF goes then, and no other CV is kept from its page.
+ */
 export const originalBytes = (workspace: string, original: Kept) =>
-  Effect.promise(async () => {
-    const path = originalPath(workspace, original);
-    const seen = lstatSync(path, { throwIfNoEntry: false });
-    if (!seen?.isFile() || seen.nlink !== 1 || seen.size !== original.size) return null;
-    const bytes = await storedBytes(workspace, path, original.size);
-    return bytes !== null && digestOf(bytes) === original.digest ? bytes : null;
-  });
+  Effect.promise(() =>
+    readOriginal(workspace, original).catch((error: unknown) => {
+      if (isWithheld(error)) return null;
+      throw error;
+    }),
+  );
 
 const standing = ({ sentFor, ...original }: typeof Row.Type) =>
   Effect.map(cvMark(original.cv), (mark): CvOriginal => ({ ...original, goes: sentFor === mark }));
@@ -127,6 +169,32 @@ export const listOriginals = (workspace: string) =>
     for (const row of yield* readRows)
       if ((yield* originalBytes(workspace, row)) !== null) kept.set(row.cv, yield* standing(row));
     return kept;
+  });
+
+/** The CVs whose own file goes to employers as they stand now. */
+const cvsSendingOwn = Effect.gen(function* () {
+  const all = yield* Effect.forEach(yield* readRows, standing);
+  return all.filter(({ goes }) => goes).map(({ cv }) => cv);
+});
+
+/** Whether `next` leaves each contact fact and link My profile had as it was. */
+function onlyFills(before: StoredProfile | undefined, next: Profile) {
+  const after = factsOf(next);
+  return (
+    factsOf(before).every((fact, at) => !fact?.trim() || fact === after[at]) &&
+    (before?.links ?? []).every((link) => next.links.includes(link))
+  );
+}
+
+/**
+ * Saves `next` from a step that asks for what My profile lacks. Filling a gap is no change to the
+ * CVs, so the files that went to employers still go. Run it in a transaction.
+ */
+export const saveFilledProfile = (next: Profile) =>
+  Effect.gen(function* () {
+    const sending = onlyFills(yield* loadProfile, next) ? yield* cvsSendingOwn : [];
+    yield* saveProfile(next);
+    yield* Effect.forEach(sending, (cv) => sendOriginal(cv, true));
   });
 
 /** Lets CV `cv`'s own file go to employers as the CV stands now, or ApplyCalm's PDF instead. */

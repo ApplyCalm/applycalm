@@ -15,6 +15,16 @@ export const isOwnCv = (file: string) => file.startsWith(`${OWN_CV_FOLDER}/`);
 export const cvFileShown = (file: string) =>
   isOwnCv(file) ? file.slice(OWN_CV_FOLDER.length + 1) : file;
 
+// A name alone, with nothing that leads to another folder or, on Windows, to another drive.
+const NAME = /^(?!\.{1,2}$)[^\\/:]+$/u;
+
+/**
+ * Whether an approval may name `file`: ApplyCalm's own, or the person's in its folder. The database
+ * may be another's, so a name is checked before a path is made of it.
+ */
+export const isApprovedFile = (file: string) =>
+  file === MADE_PDF || file === MADE_DOCX || (isOwnCv(file) && NAME.test(cvFileShown(file)));
+
 /** ApplyCalm's files of the same CV, for a form that doesn't take the type of the approved `file`. */
 export const otherCvFiles = (file: string): readonly string[] =>
   isOwnCv(file) ? [MADE_PDF, MADE_DOCX] : [];

@@ -1,5 +1,5 @@
 import { FolderOpen, Plus } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { OwnFileAdded } from "../../shared/cvs.ts";
@@ -34,12 +34,33 @@ function useTurnedAway() {
   };
 }
 
+/**
+ * Moves the keyboard to the file chosen in `choice` once the person added one, as the button it was
+ * on is gone then. Gives a way to say that they are adding one, or that none came.
+ */
+function useFocusOnAdded(original: OpenCv["original"], choice: RefObject<HTMLElement | null>) {
+  const adding = useRef(false);
+  useEffect(() => {
+    if (original === null || !adding.current) return;
+    adding.current = false;
+    choice.current?.querySelector<HTMLElement>("[role=radio][aria-checked=true]")?.focus();
+  }, [original, choice]);
+  return (now: boolean) => {
+    adding.current = now;
+  };
+}
+
 /** The page's steps on the CV's own file, and what the last one came to when it did not work. */
-function useSteps(cv: string, actions: OwnFileActions | undefined) {
+function useSteps(
+  { id: cv, original }: OpenCv,
+  actions: OwnFileActions | undefined,
+  choice: RefObject<HTMLElement | null>,
+) {
   const { t } = useTranslation();
   const turnedAway = useTurnedAway();
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const focusOnAdded = useFocusOnAdded(original, choice);
   const act = async (failed: string, doing: () => Promise<string | null>) => {
     setProblem(null);
     try {
@@ -52,9 +73,14 @@ function useSteps(cv: string, actions: OwnFileActions | undefined) {
   };
   const add = async () => {
     setAdding(true);
-    await act(t("cvs.addOwnFailed"), async () =>
-      actions === undefined ? null : turnedAway(await actions.add(cv)),
-    );
+    focusOnAdded(true);
+    let kept = false;
+    await act(t("cvs.addOwnFailed"), async () => {
+      const outcome = await actions?.add(cv);
+      kept = outcome === "added";
+      return outcome === undefined ? null : turnedAway(outcome);
+    });
+    if (!kept) focusOnAdded(false);
     setAdding(false);
   };
   return {
@@ -86,27 +112,35 @@ function Problem({ words }: { readonly words: string | null }) {
 /** Which file of the CV employers get, and the person's own file, to show or to add. */
 export function SentFile({ cv, actions }: SentFileProps) {
   const { t } = useTranslation();
-  const { problem, adding, add, choose, show } = useSteps(cv.id, actions);
+  const choice = useRef<HTMLDivElement>(null);
+  const { problem, adding, add, choose, show } = useSteps(cv, actions, choice);
   const { original } = cv;
   if (original === null)
     return (
       <>
         <p className="text-body text-pretty">{t("cvs.noOwn")}</p>
         <Problem words={problem} />
-        <Button icon={Plus} className="self-start" disabled={adding} onClick={add}>
+        <Button
+          icon={Plus}
+          className="self-start aria-disabled:bg-sunken aria-disabled:text-ink-muted"
+          aria-disabled={adding}
+          onClick={adding ? undefined : add}
+        >
           {t("cvs.addOwn")}
         </Button>
       </>
     );
   return (
     <>
-      <SentFilePick
-        file={original}
-        own={original.goes}
-        choose={choose}
-        label={t("cvs.sent")}
-        madeNote={t("cvs.madeNote")}
-      />
+      <div ref={choice} className="contents">
+        <SentFilePick
+          file={original}
+          own={original.goes}
+          choose={choose}
+          label={t("cvs.sent")}
+          madeNote={t("cvs.madeNote")}
+        />
+      </div>
       <Problem words={problem} />
       <p className="text-small text-pretty text-ink-muted">{t("cvs.sentHint")}</p>
       <Button icon={FolderOpen} className="self-start" onClick={show}>

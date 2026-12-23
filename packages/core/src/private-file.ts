@@ -1,5 +1,5 @@
 // Keeps personal-data files readable only by the person (0600 on Unix, Next 66 / Next 71).
-import { closeSync, fchmodSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, fchmodSync, fsyncSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { chmod, open } from "node:fs/promises";
 
 /** Owner read and write only, matching the error log's file mode. */
@@ -50,6 +50,17 @@ export function writePrivateFileSync(
     writeFileSync(descriptor, data);
   } finally {
     closeSync(descriptor);
+  }
+}
+
+/** Keeps the names in `dir` over a lost power. Windows opens no folder and keeps them by itself. */
+export function syncFolder(dir: string): void {
+  if (process.platform === "win32") return;
+  const fd = openSync(dir, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
   }
 }
 
