@@ -11,7 +11,7 @@ import {
   type AskPerson,
   type HarnessAsk,
 } from "../asks.ts";
-import { type AtWork, makeAtWork } from "./at-work.ts";
+import { type AtWork, makeAtWork, writesOver } from "./at-work.ts";
 import type { Answerer, CodexEvent } from "./client.ts";
 import { declinedElicitation, readElicitation } from "./elicitation.ts";
 import { lockedAnswer } from "./lockdown.ts";
@@ -168,7 +168,7 @@ function filesAsk(params: unknown, files: AtWork["files"]): CodexAsk | undefined
   // A `grantRoot` opens a folder for the rest of the session, which one yes here never does.
   if (read === undefined || (read.grantRoot ?? null) !== null) return undefined;
   const changes = files.get(read.itemId);
-  if (changes === undefined) return undefined;
+  if (changes === undefined || changes.some(writesOver)) return undefined;
   return {
     ask: { kind: "files", changes, ...because(read.reason) },
     allow: () => ({ decision: "accept" }),

@@ -1,6 +1,8 @@
 // What Codex has begun and not ended, in a run with the person's own setup. A request names its
 // item alone, so this is where its card gets the words from. It stays in memory, and never goes to
 // the history. The shapes are Codex 0.180.0's own.
+import { lstatSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { Option, Schema } from "effect";
 import type { AskChange } from "../asks.ts";
 import type { CodexEvent } from "./client.ts";
@@ -61,6 +63,22 @@ function changesOf(updates: readonly FileUpdate[]): readonly AskChange[] | undef
     return diff === undefined ? [] : [{ change: kind.type, path, ...moved, diff }];
   });
   return changes.length === updates.length && changes.length > 0 ? changes : undefined;
+}
+
+/**
+ * Whether `change` puts a file where one may be already. Codex writes over it, and calls that a
+ * new file or a move, so the card could not say what is lost.
+ */
+export function writesOver({ change, path, movedTo }: AskChange): boolean {
+  const target = change === "add" ? path : movedTo;
+  if (target === undefined) return false;
+  if (!isAbsolute(target)) return true;
+  try {
+    return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
+  } catch {
+    // A folder that cannot be looked into may hold the file.
+    return true;
+  }
 }
 
 /** What is at work, by the item each request names. */
