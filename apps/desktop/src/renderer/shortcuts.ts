@@ -1,23 +1,7 @@
 import type { TFunction } from "i18next";
-import { type Chord, type KeyPress, pressedChord } from "../shared/chord.ts";
+import type { Chord } from "../shared/chords.ts";
 
-export { type Chord, FIND, type KeyPress, pressedChord } from "../shared/chord.ts";
-
-export const PALETTE: Chord = { letter: "k", shift: false };
-/** T3 Code's `mod+n`, a new thread, here a new application. The sidebar's button shows it. */
-export const NEW_APPLICATION: Chord = { letter: "n", shift: false };
-/** T3 Code's `mod+shift+o`, a new thread too. */
-const NEW_APPLICATION_TOO: Chord = { letter: "o", shift: true };
-/** T3 Code's `mod+shift+m`, which opens or closes the model picker, here the agent picker. */
-export const AGENT_PICKER: Chord = { letter: "m", shift: true };
-/** T3 Code's `mod+shift+e`, which opens the picker at its reasoning levels. */
-export const EFFORT: Chord = { letter: "e", shift: true };
-/** T3 Code's `mod+b`, which shows or hides the sidebar. */
-export const SIDEBAR_TOGGLE: Chord = { letter: "b", shift: false };
-
-/** Whether a key press asks for a new application. */
-export const asksNewApplication = (press: KeyPress, mac: boolean): boolean =>
-  pressedChord(press, mac, NEW_APPLICATION) || pressedChord(press, mac, NEW_APPLICATION_TOO);
+export * from "../shared/chords.ts";
 
 /** A key held down, or one an input method takes, starts nothing, as in T3 Code. */
 export function heldOrComposing(event: {
@@ -34,16 +18,26 @@ interface KeyWords {
   readonly shift: string;
 }
 
-/** A chord as T3 Code writes it: ⇧⌘M on a Mac, and Ctrl+Shift+M elsewhere. */
-export function chordLabel(chord: Chord, mac: boolean, words: KeyWords): string {
-  const letter = chord.letter.toUpperCase();
+/** A key, and those held with it. */
+interface Held {
+  readonly key: string;
+  readonly mod: boolean;
+  readonly shift: boolean;
+}
+
+/** Keys as T3 Code writes them: ⇧⌘M on a Mac, and Ctrl+Shift+M elsewhere. */
+export function heldLabel({ key, mod, shift }: Held, mac: boolean, words: KeyWords): string {
   const label = mac
-    ? `${chord.shift ? "⇧" : ""}⌘${letter}`
-    : [words.ctrl, ...(chord.shift ? [words.shift] : []), letter].join("+");
+    ? `${shift ? "⇧" : ""}${mod ? "⌘" : ""}${key}`
+    : [...(mod ? [words.ctrl] : []), ...(shift ? [words.shift] : []), key].join("+");
   // ⌘ and ⇧ take the direction of the words around them, so in Arabic they would come after the
   // letter. The isolate keeps the label left to right.
   return `⁦${label}⁩`;
 }
+
+/** A chord's keys, with its letter as the keyboard shows it. */
+export const chordLabel = (chord: Chord, mac: boolean, words: KeyWords): string =>
+  heldLabel({ key: chord.letter.toUpperCase(), mod: true, shift: chord.shift }, mac, words);
 
 /** Whether the app runs on a Mac, where `mod` is Cmd. */
 export const onMac = (): boolean => navigator.platform.startsWith("Mac");

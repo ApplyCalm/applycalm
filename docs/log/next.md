@@ -210,7 +210,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 206. Give Settings T3 Code's search, restore of the defaults and reset of one row, and draw dialogs over a faded, blurred app (Question 81).
 207. Place the browser's view again when the page reloads (PR 202).
 208. Done. Settings keeps sign-in and install progress.
-209. Let mod+B and mod+N work while the tab's page has the focus.
+209. Done. Let mod+B and mod+N work while the tab's page has the focus.
 210. 105, for the search field's placeholder too.
 211. Keep Settings inert behind a nested dialog. Try لا on a closed picker on a real Arabic keyboard. Escape now releases the page before the next frame.
 212. Done.

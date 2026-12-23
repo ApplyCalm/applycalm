@@ -361,6 +361,16 @@ Every large dark area has its red, green and blue within 5 of each other. The ac
 - **Line height:** 1.5, and 1.6 for Arabic.
 - **Figures:** tabular wherever they line up, such as times and counts. A date, a time and a number are shown in the language's own form.
 
+### Shortcuts
+
+The shortcuts are fixed. Each one is T3 Code's key for the same action, and Settings lists them all under "Keyboard shortcuts". `mod` is Cmd on a Mac and Ctrl elsewhere.
+
+- **Anywhere:** `mod+K` opens the search, `mod+N` and `mod+Shift+O` a new application, `mod+,` Settings. `mod+B` shows or hides the sidebar. `mod+Shift+[` and `mod+Shift+]` go to the application before and after, and `mod+1` to `mod+9` to the first nine in the sidebar. F6 and Shift+F6 move the keyboard between the sidebar, the agent pane, the browser's bar and its page.
+- **In an application:** `mod+L` the browser's address, `mod+Shift+M` the agent, `mod+Shift+E` its reasoning, `mod+F` find in the feed, or on the page with the keyboard in the browser pane.
+- A letter counts by its key's place on an Arabic keyboard. A menu or a dialog keeps the keys while it is open.
+- They work while a web page in the browser has the keyboard. The app ignores the keys the agent types.
+- No shortcut confirms a site, hands the tab back or submits a form.
+
 ### Corners, spacing and density
 
 - Corners: 4 px on chips, 6 px on controls and rows, 10 px on cards and menus, 14 px on the message box and the printed page. The message box's send, queue and Stop buttons and "Scroll to end" are fully round.

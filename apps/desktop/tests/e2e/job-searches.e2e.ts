@@ -303,6 +303,9 @@ for (const [language, appearance] of [
       await made(app.page, say, names, language);
       await moved(app.page, say, names, language);
       await app.page.screenshot({ path: join(shots, `${language}-groups.png`) });
+      // The number shortcuts count the rows as they stand in the folders.
+      await app.page.keyboard.press("ControlOrMeta+3");
+      await shown(title(app.page).filter({ hasText: "Garden Planner" }));
       await folds(app.page, say, names, language);
       await renamed(app.page, say, names, language);
       await app.close();

@@ -6,7 +6,7 @@ import type { BrowserWindow, Input, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { PageAskSchema, type PageFindEvent } from "../shared/browser.ts";
-import { FIND, pressedChord } from "../shared/chord.ts";
+import { FIND, pressedChord } from "../shared/chords.ts";
 import { handle } from "./ipc.ts";
 import { agentHas } from "./tab-driver.ts";
 

@@ -27,10 +27,12 @@ import {
   FIND,
   heldOrComposing,
   NEW_APPLICATION,
+  numberPressed,
   onMac,
   PALETTE,
   popupOverApp,
   pressedChord,
+  SETTINGS,
   SIDEBAR_TOGGLE,
 } from "../shortcuts.ts";
 import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
@@ -131,6 +133,7 @@ const go = (href: string) => () => {
 const visit = (page: NavigationItem) => ({
   label: page.name,
   icon: page.icon,
+  ...(page.id === "settings" ? { shortcut: SETTINGS } : {}),
   run: go(page.href),
 });
 
@@ -275,11 +278,9 @@ function useKeys(props: Props, pick: Pick, find: Command | undefined, groups: Gr
       event.stopPropagation();
       pick(find);
     }
-    if (props.menu !== "palette" || event.altKey || event.shiftKey) return;
-    if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey || event.metaKey) return;
-    const digit = /^[1-9]$/.test(event.key) ? event.key : /^Digit([1-9])$/.exec(event.code)?.[1];
-    if (!digit) return;
-    const item = groups.flatMap((group) => group.items)[Number(digit) - 1];
+    const number = props.menu === "palette" ? numberPressed(event, mac) : undefined;
+    if (number === undefined) return;
+    const item = groups.flatMap((group) => group.items)[number - 1];
     if (item) {
       event.preventDefault();
       pick(item);

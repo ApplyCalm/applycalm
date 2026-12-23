@@ -68,6 +68,16 @@ export const PageFindEventSchema = Schema.Union([
 
 export type PageAsk = typeof PageAskSchema.Type;
 export type PageFindEvent = typeof PageFindEventSchema.Type;
+/** A shortcut of the app's pressed in the browser's page (main/page-keys.ts). */
+export const PageKeySchema = Schema.Struct({
+  key: Schema.String,
+  code: Schema.String,
+  metaKey: Schema.Boolean,
+  ctrlKey: Schema.Boolean,
+  altKey: Schema.Boolean,
+  shiftKey: Schema.Boolean,
+});
+
 export type Bounds = typeof BoundsSchema.Type;
 export type TabState = typeof TabStateSchema.Type;
 export type Look = typeof LookSchema.Type;
@@ -77,6 +87,7 @@ export const parseTabState = Schema.decodeUnknownSync(TabStateSchema);
 
 /** Throws when the value is nothing the find bar hears. */
 export const parsePageFindEvent = Schema.decodeUnknownSync(PageFindEventSchema);
+export const parsePageKey = Schema.decodeUnknownSync(PageKeySchema);
 
 /** A picture of the page on show, a PNG in base64, or null when the tab has none to give. */
 export const parsePicture = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
