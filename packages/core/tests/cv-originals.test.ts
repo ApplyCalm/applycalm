@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   chmodSync,
   existsSync,
+  readdirSync,
   readFileSync,
   renameSync,
   statSync,
@@ -19,7 +20,6 @@ import {
   keepOriginal,
   listOriginals,
   originalBytes,
-  originalPath,
   saveFilledProfile,
   sendOriginal,
   sweepOriginals,
@@ -48,6 +48,10 @@ const PROFILE = {
   workAuthorization: [],
   preferences: {},
 };
+
+/** Where the app wrote `original` in `folder`. */
+const originalPath = (folder: string, { cv, file }: { cv: number; file: string }) =>
+  join(folder, "cvs", String(cv), file);
 
 const later = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
   atTime(folder, NOW + MINUTE, effect);
@@ -229,6 +233,59 @@ void test("a step that fails keeps neither the row nor the file", () =>
     assert.equal(await failure(folder, withOriginals(folder, failing)), "stopped");
     assert.equal(await kept(folder, maps), undefined);
     assert.equal(existsSync(join(folder, "cvs", String(maps))), false);
+  }));
+
+const NEXT = { ...GIVEN, name: "Rana 2027.pdf", bytes: new TextEncoder().encode("%PDF-1.7 newer") };
+const put = (dir: string, { name, bytes }: { name: string; bytes: Uint8Array }) => {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), bytes);
+};
+const filesIn = (folder: string) =>
+  readdirSync(join(folder, "cvs"), { recursive: true, encoding: "utf8" }).toSorted();
+
+void test("another file takes the place of the first, and leaves nothing of it", () =>
+  inFolder(async (folder) => {
+    const { maps } = await withFile(folder);
+    await later(folder, withOriginals(folder, keepOriginal(folder, maps, NEXT)));
+    const original = (await kept(folder, maps)) ?? assert.fail();
+    assert.deepEqual(await later(folder, originalBytes(folder, original)), NEXT.bytes);
+    assert.deepEqual(filesIn(folder), [String(maps), join(String(maps), "Rana 2027.pdf")]);
+  }));
+
+void test("a step that fails gives the CV the file it had back", () =>
+  inFolder(async (folder) => {
+    const { maps } = await withFile(folder);
+    const failing = keepOriginal(folder, maps, NEXT).pipe(Effect.andThen(Effect.fail("stopped")));
+    assert.equal(await failure(folder, withOriginals(folder, failing)), "stopped");
+    const original = (await kept(folder, maps)) ?? assert.fail();
+    assert.deepEqual(await later(folder, originalBytes(folder, original)), BYTES);
+    assert.deepEqual(filesIn(folder), [String(maps), join(String(maps), "Rana Example CV.pdf")]);
+  }));
+
+void test("a start after a lost power keeps the file the database names, and no other", () =>
+  inFolder(async (folder) => {
+    const { maps } = await withFile(folder);
+    const place = join(folder, "cvs", String(maps));
+    const named = { name: "Rana Example CV.pdf", bytes: BYTES };
+    const whole = [String(maps), join(String(maps), "Rana Example CV.pdf")];
+    const settled = async (when: string) => {
+      await later(folder, sweepOriginals(folder));
+      assert.deepEqual(filesIn(folder), whole, when);
+      assert.equal(await goes(folder, maps), true, when);
+    };
+    put(`${place}.new`, NEXT);
+    await settled("while the new file was written");
+    renameSync(place, `${place}.before`);
+    put(`${place}.new`, NEXT);
+    await settled("between the two moves");
+    renameSync(place, `${place}.before`);
+    // Another file of the same name, which only its bytes tell apart.
+    put(place, { ...named, bytes: NEXT.bytes });
+    await settled("before the database kept the new file");
+    put(`${place}.before`, NEXT);
+    await settled("after the database kept it");
+    put(join(folder, "cvs", "99.before"), NEXT);
+    await settled("a CV removed since");
   }));
 
 void test("the file goes with its CV, and stays while an application still names the CV", () =>

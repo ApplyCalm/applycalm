@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -110,6 +117,18 @@ void test("showing the file names the one kept, and fails once it is no longer t
   await assert.rejects(showOwnFile({ workspace, folder }, cv, (path) => shown.push(path)));
   assert.equal(shown.length, 1);
   assert.equal((await row())?.original, null, "the page asks for the file again");
+});
+
+void test("showing the file names it as the disk does, when a copy wrote its letters in another way", async () => {
+  const { workspace, folder, cv, given } = await withCv();
+  const name = "René.pdf".normalize("NFC");
+  await attachOwnFile({ workspace, folder }, cv, given(name, readFileSync(fixture("cv.pdf"))));
+  const dir = join(folder, "cvs", String(cv));
+  renameSync(join(dir, name), join(folder, "moved.pdf"));
+  renameSync(join(folder, "moved.pdf"), join(dir, name.normalize("NFD")));
+  const shown: string[] = [];
+  await showOwnFile({ workspace, folder }, cv, (path) => shown.push(path));
+  assert.deepEqual(shown, [join(dir, name.normalize("NFD"))]);
 });
 
 void test("removing a CV removes its file, and a file that would not go is reported", async () => {

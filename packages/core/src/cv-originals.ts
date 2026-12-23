@@ -1,7 +1,16 @@
 // The file a person added a CV from, kept byte for byte in the workspace (ARCHITECTURE §6.1, §7).
 // It goes to employers until the person changes the CV or chooses ApplyCalm's own PDF.
 import { createHash } from "node:crypto";
-import { closeSync, fsyncSync, lstatSync, openSync, readdirSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { Effect, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -42,23 +51,31 @@ export interface CvOriginal extends Omit<typeof Row.Type, "sentFor"> {
 
 const digestOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 const folderOf = (workspace: string, cv: number) => join(workspace, "cvs", String(cv));
+// Beside a CV's folder while another file takes the place of the one there: the folder still being
+// written, and the one of before, which stays until the database holds the new file's row.
+const newOf = (dir: string) => `${dir}.new`;
+const beforeOf = (dir: string) => `${dir}.before`;
+const BESIDE = /^(\d+)(\.(?:new|before))$/u;
+const ANY = /^(\d+)(\.(?:new|before))?$/u;
 
 /**
  * Runs `work` as one step no other work of the app comes into, since it writes to the workspace's
- * file and beside it. A step that fails leaves no file of its own.
+ * file and beside it. A step that fails leaves no file of its own, and a CV the file it had.
  */
 export const withOriginals = <A, E, R>(workspace: string, work: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     return yield* sql.withTransaction(work).pipe(
-      Effect.onError(() => Effect.orDie(sweepOriginals(workspace))),
+      Effect.onError(() => sweep(workspace, ANY)),
+      Effect.tap(() => sweep(workspace, BESIDE)),
       Effect.uninterruptible,
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );
   });
 
-/** Keeps `file` over a lost power, since the database keeps its row on the disk itself. */
-function syncFile(workspace: string, dir: string, file: string) {
+/** Writes `bytes` as `file` in the new folder `dir`, and keeps both over a lost power. */
+function writeNew(dir: string, file: string, bytes: Uint8Array) {
+  writePrivateFileSync(join(dir, file), bytes, "wx");
   // Windows syncs only a file it opened to write.
   const fd = openSync(join(dir, file), "r+");
   try {
@@ -66,7 +83,22 @@ function syncFile(workspace: string, dir: string, file: string) {
   } finally {
     closeSync(fd);
   }
-  for (const folder of [dir, dirname(dir), workspace]) syncFolder(folder);
+  syncFolder(dir);
+}
+
+/** Puts `bytes` in the place of the file CV `cv` had, which stays beside it until the sweep. */
+function replaceFile(workspace: string, cv: number, file: string, bytes: Uint8Array) {
+  const dir = folderOf(workspace, cv);
+  const cvs = dirname(dir);
+  // A link in the place of `cvs` is refused here, before anything it leads to changes.
+  prepareFolder(workspace, cvs);
+  rmSync(newOf(dir), { recursive: true, force: true });
+  prepareFolder(workspace, newOf(dir));
+  writeNew(newOf(dir), file, bytes);
+  if (lstatSync(dir, { throwIfNoEntry: false })) renameSync(dir, beforeOf(dir));
+  renameSync(newOf(dir), dir);
+  // The database keeps its row on the disk itself, so the names must be there before it.
+  for (const folder of [cvs, workspace]) syncFolder(folder);
 }
 
 /** Keeps `given` as CV `cv`'s own file, which goes to employers. Run it in `withOriginals`. */
@@ -85,16 +117,7 @@ export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) 
       sent_for: yield* cvMark(cv),
     };
     yield* sql`INSERT OR REPLACE INTO cv_originals ${sql.insert(row)}`;
-    yield* Effect.sync(() => {
-      const dir = folderOf(workspace, cv);
-      // A link in the place of `cvs` is refused here, before anything it leads to is removed.
-      prepareFolder(workspace, dirname(dir));
-      // The folder holds this one file, so what stood here before goes, under any name.
-      rmSync(dir, { recursive: true, force: true });
-      prepareFolder(workspace, dir);
-      writePrivateFileSync(join(dir, file), given.bytes, "wx");
-      syncFile(workspace, dir, file);
-    });
+    yield* Effect.sync(() => replaceFile(workspace, cv, file, given.bytes));
   });
 
 const readRows = Effect.gen(function* () {
@@ -110,14 +133,10 @@ const readRows = Effect.gen(function* () {
   return yield* findAll(undefined);
 });
 
-/** Where `original` is in `workspace`. */
-export const originalPath = (workspace: string, { cv, file }: Pick<CvOriginal, "cv" | "file">) =>
-  join(folderOf(workspace, cv), file);
-
 type Kept = Pick<CvOriginal, "cv" | "file" | "size" | "digest">;
 
 /** Where the file of `original` is. A copy on another disk may write é as two characters. */
-function heldPath(workspace: string, { cv, file }: Kept) {
+export function heldPath(workspace: string, { cv, file }: Pick<CvOriginal, "cv" | "file">) {
   const dir = folderOf(workspace, cv);
   for (const folder of [dirname(dir), dir])
     if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
@@ -125,11 +144,16 @@ function heldPath(workspace: string, { cv, file }: Kept) {
   return held === undefined ? undefined : join(dir, held);
 }
 
-async function readOriginal(workspace: string, original: Kept) {
+/** Where the file of `original` is, while it is a plain file of the size the person gave. */
+function wholePath(workspace: string, original: Kept) {
   const path = heldPath(workspace, original);
+  const seen = path === undefined ? undefined : lstatSync(path, { throwIfNoEntry: false });
+  return seen?.isFile() && seen.nlink === 1 && seen.size === original.size ? path : undefined;
+}
+
+async function readOriginal(workspace: string, original: Kept) {
+  const path = wholePath(workspace, original);
   if (path === undefined) return null;
-  const seen = lstatSync(path, { throwIfNoEntry: false });
-  if (!seen?.isFile() || seen.nlink !== 1 || seen.size !== original.size) return null;
   const bytes = await storedBytes(workspace, path, original.size);
   return bytes !== null && digestOf(bytes) === original.digest ? bytes : null;
 }
@@ -211,22 +235,44 @@ export const sendOriginal = (cv: number, goes: boolean) =>
     yield* sql.withTransaction(choosing);
   });
 
-/** Removes the folder of each CV that has no file kept, as after the person removes the CV. */
-export const sweepOriginals = (
-  workspace: string,
-): Effect.Effect<void, never, SqlClient.SqlClient> =>
+/**
+ * Settles the folder `dir` of the CV of `row` when the one of before still stands beside it. The
+ * database says which of the two has the CV's file, whether the change was kept or not.
+ */
+function settleBefore(workspace: string, dir: string, row: Kept) {
+  const path = wholePath(workspace, row);
+  if (path === undefined || digestOf(readFileSync(path)) !== row.digest) {
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(beforeOf(dir), dir);
+  }
+  rmSync(beforeOf(dir), { recursive: true, force: true });
+}
+
+/** Settles the folders in `cvs` whose names match `named`, by the rows the database has now. */
+const sweep = (workspace: string, named: RegExp): Effect.Effect<void, never, SqlClient.SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const sweeping = Effect.gen(function* () {
-      const kept = new Set((yield* readRows).map(({ cv }) => String(cv)));
+      const kept = new Map((yield* readRows).map((row) => [String(row.cv), row]));
       yield* Effect.sync(() => {
         const cvs = join(workspace, "cvs");
         // A link there leads outside the workspace.
         if (!lstatSync(cvs, { throwIfNoEntry: false })?.isDirectory()) return;
-        for (const name of readdirSync(cvs))
-          if (/^\d+$/u.test(name) && !kept.has(name))
+        for (const name of readdirSync(cvs)) {
+          const [, cv, beside] = named.exec(name) ?? [];
+          if (cv === undefined) continue;
+          const row = kept.get(cv);
+          if (row === undefined || beside === ".new")
             rmSync(join(cvs, name), { recursive: true, force: true });
+          else if (beside === ".before") settleBefore(workspace, join(cvs, cv), row);
+        }
       });
     });
     yield* sql.withTransaction(sweeping);
   }).pipe(Effect.orDie, Effect.provideService(Scheduler.PreventSchedulerYield, true));
+
+/**
+ * Removes the folder of each CV that has no file kept, as after the person removes the CV, and
+ * what a change of a CV's file left beside its folder, also when a lost power cut it off.
+ */
+export const sweepOriginals = (workspace: string) => sweep(workspace, ANY);
