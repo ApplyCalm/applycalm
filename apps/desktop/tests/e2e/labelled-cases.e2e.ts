@@ -36,7 +36,12 @@ const EXPECTED = {
     { before: [DRIVE], tick: GONE, after: [] },
     { before: [DRIVE], tick: ACTED, after: [] },
   ],
-  files: ['button "Upload resume here"', 'button "تحميل نموذج السيرة إرفاق السيرة الذاتية"'],
+  files: ['button "Upload resume here":', 'button "تحميل نموذج السيرة إرفاق السيرة الذاتية"'],
+  // A field the page hides and one it shows say the types they take, and no other words of theirs.
+  fileTypes: [
+    'button "Upload resume here": - /accept: .pdf, image/*',
+    'button "Cover letter": - /accept: .docx',
+  ],
   // To the person a button that also sends sends, and the words before it tell nothing of it.
   sendingFiles: {
     "Resume Upload CV and apply": { refused: "not_a_file_field" },

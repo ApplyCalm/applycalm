@@ -180,7 +180,10 @@ export function twinPlace(
 }
 
 /** `line` as the head of the lines under it, and the words it held itself as one of those. */
-function opened(line: string, depth: number): { readonly head: string; readonly words: string[] } {
+export function opened(
+  line: string,
+  depth: number,
+): { readonly head: string; readonly words: string[] } {
   const parts = partsOf(line);
   if (parts === undefined || parts.tail === ":") return { head: line, words: [] };
   const head = `${line.slice(0, line.length - parts.tail.length)}:`;
