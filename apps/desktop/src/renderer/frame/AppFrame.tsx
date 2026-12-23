@@ -40,6 +40,7 @@ import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.ts";
 import { useRowDrop } from "./use-row-drop.ts";
+import { isUnread, useVisits } from "./visits.ts";
 
 export type Destination = "applications" | "workspace" | "profile" | "cv" | "answers" | "settings";
 
@@ -160,11 +161,12 @@ function useDock(): Dock {
   };
 }
 
-function useRows() {
+function useRows(openId: string | undefined) {
   const { t } = useTranslation();
   const { workingOn, base, now, threads } = useFrameData();
   const locale = useLocale();
   const states = new Map(threads?.map((entry) => [entry.applicationId, entry]));
+  const visits = useVisits(workingOn, openId);
   return workingOn
     .map((application) => {
       const state = states.get(application.id);
@@ -173,6 +175,7 @@ function useRows() {
       return {
         pinned: state?.pinned ?? false,
         snoozed,
+        ...(isUnread(visits, application) ? { unread: t("frame.unread") } : {}),
         id: application.id,
         href: `${base}workspace/${application.id}`,
         role: application.role,
@@ -247,7 +250,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
   const pages = destinations(t, base);
   const actions = { current: active, pages, close: commands.close, jobs };
-  const rows = useRows();
+  const rows = useRows(active);
   const settled = useSettled();
   const search = useSidebarSearchWords();
   const sidebar = (onPick?: () => void) => (

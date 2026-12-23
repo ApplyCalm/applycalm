@@ -1,5 +1,6 @@
 import { Button } from "@applycalm/ui";
-import { AppWindow, Archive, FileText, Pin, PinOff, Trash2 } from "lucide-react";
+import { AppWindow, Archive, FileText, MailOpen, Pin, PinOff, Trash2 } from "lucide-react";
+import type { TFunction } from "i18next";
 import { use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
@@ -10,6 +11,7 @@ import { useFrameData } from "./frame-data.ts";
 import type { Command } from "./Commands.tsx";
 import { type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
 import { restItems } from "./rest-items.ts";
+import { markUnread } from "./visits.ts";
 
 export function returnToRow(anchor: HTMLElement) {
   if (!anchor.isConnected)
@@ -74,6 +76,13 @@ const visit = (href: string) => () => {
   location.hash = href;
 };
 
+const unreadItem = (t: TFunction, id: string): Command => ({
+  label: t("record.markUnread"),
+  icon: MailOpen,
+  keepRow: true,
+  run: () => markUnread(id),
+});
+
 export function useJobGroup(
   row: { id: string; anchor: HTMLElement } | undefined,
   find: Command,
@@ -81,7 +90,7 @@ export function useJobGroup(
 ) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, threads, now } = useFrameData();
+  const { base, threads, now, workingOn } = useFrameData();
   const job = useTarget(row?.id);
   const label = job?.company.trim() || job?.role.trim() || t("frame.workingOn");
   const items: Command[] = [];
@@ -122,6 +131,7 @@ export function useJobGroup(
       state,
       save: (operation) => void save(job.role, operation),
     }),
+    ...(workingOn.includes(job) ? [unreadItem(t, application)] : []),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });
