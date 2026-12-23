@@ -1,6 +1,7 @@
 // The elements of a read the agent may act on, by ref, with the role and the name the guard decides
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
+import { isPart, onlyHow } from "./answer-words.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -158,12 +159,20 @@ const unmarked = (text: string) => text.replaceAll(/\p{Mn}|[*✱ـ]/gu, "").trim
 const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
 
 /** Whether `words` say only how to answer. */
-export const tellsHow = (words: string) => HOW.test(unmarked(words).replace(/[.…]+$/, ""));
+export const tellsHow = (words: string) =>
+  HOW.test(unmarked(words).replace(/[.…]+$/, "")) || onlyHow(words);
+
+const isMark = (one: string) => !/[\p{L}\p{N}]/u.test(one);
 
 /** Whether `words` ask for nothing: a mark, a part of an answer, as "DD/MM/YYYY", or how to answer. */
 export function asksNothing(words: string): boolean {
-  const parts = unmarked(words).match(/[\p{L}\p{N}]+/gu) ?? [];
-  return bracketed(words) || tellsHow(words) || parts.every((one) => PART.test(one));
+  // A vowel some scripts write as a mark of its own stands inside a word.
+  const parts = words.match(/[\p{L}\p{N}\p{M}\p{Cf}]+/gu) ?? [];
+  return (
+    bracketed(words) ||
+    tellsHow(words) ||
+    parts.every((one) => isMark(one) || PART.test(unmarked(one)) || isPart(one))
+  );
 }
 
 /** The words `line` shows itself: its name and its text. A button's tell what it does. */
