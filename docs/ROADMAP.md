@@ -123,7 +123,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 - [ ] Under **Start free**, ask the person to choose OpenCode’s free models or Gemini through Google Antigravity. The set-up offers Gemini and says OpenCode's models are on hold. Retest OpenCode with built-in tools off and verify Antigravity’s free allowance through ACP. Check each provider against [ARCHITECTURE §§3.3 and 3.5](./ARCHITECTURE.md) before offering it.
 - [ ] Signed and notarized macOS builds, signed Windows installer, auto-update.
 - [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems.
-- [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields.
+- [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields. The [desk research](./research/application-systems.md) of 2026-12-23 says which systems come first.
 - [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV. The [desk research](./research/arabic-job-boards.md) of 2026-12-23 proposes a route for each board, and the owner has not decided yet.
 - [ ] Error messages and recovery written for people who cannot debug.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01.
