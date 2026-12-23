@@ -3,6 +3,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   addCodexAccount: true,
   addCvFiles: true,
   addSearch: true,
+  answerApproval: true,
   answerQuestion: true,
   answerQuestionPictures: true,
   answerSite: true,

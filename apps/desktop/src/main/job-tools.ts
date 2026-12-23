@@ -7,10 +7,12 @@ import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { addRunEvent } from "@applycalm/core/runs";
+import type { AskPerson } from "@applycalm/harness-bridge/asks";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
 import type { BrowserActivity, JobActivity } from "../shared/job.ts";
+import { type Approvals, approvals } from "./job-approvals.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
@@ -58,6 +60,8 @@ export interface Runs {
   readonly helpers: Map<number, ManagedHelperRunner>;
   /** The helpers the person asked, which no turn's end stops. */
   readonly beside: PersonHelpers;
+  /** What the agents of turns with the person's own setup ask them before they act. */
+  readonly approvals: Approvals;
   /** The question about its provider each application's last turn ended with. */
   readonly asked: Map<number, ProviderQuestion>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
@@ -92,6 +96,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     tailoring: new Set(),
     helpers: new Map(),
     beside: personHelpers(options, quitting),
+    approvals: approvals(options),
     asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),
@@ -405,7 +410,8 @@ function leaveTab(runs: Runs, application: number, made: Made): void {
 }
 
 type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;
-type TurnSetup = { readonly over: AbortController; readonly useOwnSetup: boolean };
+/** `asks` is there for a turn with the person's own setup alone. */
+type TurnSetup = { readonly over: AbortController; readonly asks: AskPerson | undefined };
 
 export async function launchTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
   try {
@@ -447,7 +453,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   // A provider save or read that failed before the handover stops the turn before any tools start,
   // so held forms stay.
   if (codex && scope.unsaved) return started(Effect.fail(stopFor(agent, scope.unsaved)));
-  const work = await turnWork(runs, scope, made);
+  const work = await turnWork(runs, scope, made, setup);
   // Read once the tools are up, so a confirmation that went with a removed account confirms nothing.
   const confirmed =
     made.owner?.stopped !== undefined || !codex ? undefined : await confirmedFor(agent, scope.once);
@@ -473,7 +479,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   return started(
     confirmed instanceof Error
       ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.useOwnSetup, setupOf(agent)), takeTab),
+      : work(options.harness(confirmed, setup.asks !== undefined, setupOf(agent)), takeTab),
   );
 }
 
@@ -485,10 +491,11 @@ async function turnWork(
   runs: Runs,
   scope: TurnRun | SearchRun,
   made: Made,
+  { asks }: TurnSetup,
 ): Promise<(harness: Harness<unknown>, started: () => void) => Effect.Effect<string, unknown>> {
   if ("search" in scope) return searchWork(scope);
-  const { cwd } = scope;
-  const { turn } = scope;
+  const { cwd, turn } = scope;
+  const asking = asks === undefined ? {} : { asks };
   const told =
     typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);
   const { workspace, changed } = runs.options;
@@ -504,7 +511,7 @@ async function turnWork(
     told.pipe(
       Effect.flatMap((words) =>
         withSteers(runs, scope, (takesWords) =>
-          harness.runTurn({ ...words, cwd, server, said, started, takesWords }),
+          harness.runTurn({ ...words, cwd, server, said, started, takesWords, ...asking }),
         ),
       ),
     );

@@ -21,7 +21,7 @@ import {
   SavedEventsJson,
   shownOf,
 } from "./run-events.ts";
-import { needsHandBack, questionWaits, readyStands } from "./page-waits.ts";
+import { approvalWaits, needsHandBack, questionWaits, readyStands } from "./page-waits.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -270,7 +270,8 @@ export const changeApplication = (
 
 /**
  * Sets the status of `application` as a turn, a card or Hand back does, only while it is one of
- * `from`. One statement checks and writes, so a move the person made out of work stays.
+ * `from`. One statement checks and writes, so a move the person made out of work stays. While the
+ * agent waits on their yes or no (approvals.ts), another answer of theirs doesn't put it to work.
  */
 export const changeStatus = (
   application: number,
@@ -278,6 +279,7 @@ export const changeStatus = (
   from: readonly ApplicationStatus[] = AT_WORK,
 ) =>
   Effect.gen(function* () {
+    if (status === "in_progress" && approvalWaits(yield* runsOf(application))) return;
     const sql = yield* SqlClient.SqlClient;
     const changed = { status, updated_at: yield* now };
     yield* sql`

@@ -12,7 +12,8 @@ import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { turnThenFit } from "../../src/main/job-next.ts";
-import { type AnyScope, runsLocked } from "../../src/main/job-run.ts";
+import type { AnyScope } from "../../src/main/job-run.ts";
+import { runsLocked } from "../../src/main/own-setup.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 /** The task of a turn, whose words a follow-up job turn reads once its run is at work. */

@@ -4,10 +4,11 @@
 import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
+import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { needsHandBack } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
-import { endRun, leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
+import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
 import { markAsked } from "./tailor-ask.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
@@ -104,7 +105,7 @@ export const endWorkingRuns = Effect.gen(function* () {
     FROM agent_runs WHERE state = 'working'
   `;
   for (const { id, application, parent, tab } of rows) {
-    yield* endRun(id, "failed", { kind: "ended", reason: "stopped", cutOff: tab });
+    yield* endTurn(id, "failed", { kind: "ended", reason: "stopped", cutOff: tab });
     // A helper read none of them, and the person's own can be at work with no turn.
     if (parent === null) yield* markAsked(application, "needs_you");
   }

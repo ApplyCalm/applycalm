@@ -18,6 +18,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     const read = await workspace(storedJob(id));
     return { stored: read, heldOpen: held.open(id), heldWaiting: held.waiting(id) };
   });
+  const asked = runs.waitingApprovals(id);
   const agent = shownAgent(services.agentOf(stored.picked));
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
@@ -34,6 +35,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
       ...(hidden === undefined ? {} : { hidden }),
     })),
     helpers: stored.helpers,
+    ...(asked.length === 0 ? {} : { approvals: asked }),
     fit: stored.fit,
     language: derives ? await workspace(languageGoingOut(files.folder, id)) : kept,
     cvs: stored.cvs,

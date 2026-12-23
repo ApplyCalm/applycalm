@@ -225,6 +225,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   stopHelper: (application, helper) => done(CHANNELS.stopHelper, { application, helper }),
   askHelper: async (ask) => parseHelperAsked(await ipcRenderer.invoke(CHANNELS.askHelper, ask)),
   answerHelper: (answer) => done(CHANNELS.answerHelper, answer),
+  answerApproval: (application, given) => done(CHANNELS.answerApproval, { application, ...given }),
   tryJobAgain: (application, searchModel = null) =>
     done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),

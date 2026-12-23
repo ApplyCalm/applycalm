@@ -1,0 +1,53 @@
+// When a turn runs with the person's own setup, and how its agent asks them before it acts
+// (ARCHITECTURE §3.3). Any other turn runs locked down.
+import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
+import { addRunEvent, employerRoute } from "@applycalm/core/runs";
+import type { AskPerson } from "@applycalm/harness-bridge/asks";
+import { Effect } from "effect";
+import type { AnyScope } from "./job-run.ts";
+import type { Runs } from "./job-tools.ts";
+import { harnessOf, type RunAgent } from "./run-agent.ts";
+
+/**
+ * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
+ * search, a first or look-again turn, which has no tools of its own and opens pages the person has
+ * not confirmed (Question 72), and every turn of a run off a confirmed employer site (Question 104).
+ */
+export const runsLocked = (scope: AnyScope, onSite: boolean): boolean =>
+  "search" in scope || scope.tools === undefined || !onSite;
+
+/**
+ * Whether the route of `application` goes to the employer's site, on a card the person confirmed
+ * and still holds, matched as the guard matches a page: by scheme, host and port (Question 104).
+ */
+export const onEmployerSite = (application: number) =>
+  Effect.map(
+    employerRoute(application),
+    ({ address, sites }) => address !== undefined && onConfirmedSite(address, sites),
+  );
+
+/** The run a turn holds, its agent and its end. */
+interface Held {
+  readonly run: number;
+  readonly agent: RunAgent;
+  readonly ended: AbortSignal;
+}
+
+/**
+ * How the agent of a turn with the person's own setup asks them, or nothing for a locked turn. Read
+ * once for each run, so its badge and the mode its Codex starts in always match. A locked turn runs
+ * so for everyone, so it never carries the mark (owner, 2026-12-08, and Questions 72 and 104).
+ */
+export async function ownSetupAsks(
+  { options, approvals }: Pick<Runs, "options" | "approvals">,
+  scope: AnyScope,
+  { run, agent, ended }: Held,
+): Promise<AskPerson | undefined> {
+  const { workspace, ownSetup } = options;
+  const { application } = scope;
+  const onSite = () => workspace(onEmployerSite(application));
+  if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return undefined;
+  if (ownSetup?.() !== true) return undefined;
+  await workspace(addRunEvent(run, { kind: "ownSetup" }));
+  return approvals.asking({ application, run, ended, onSite });
+}

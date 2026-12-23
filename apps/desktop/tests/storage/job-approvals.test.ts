@@ -1,0 +1,215 @@
+// What the agent of a run with the person's own setup asks them, from the ask to the answer the
+// agent hears (ARCHITECTURE §3.3), on a real workspace. Every way out but their yes is a no.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { statusOf } from "@applycalm/core/applications";
+import { endTurn } from "@applycalm/core/approvals";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import type { HarnessAsk } from "@applycalm/harness-bridge/asks";
+import { approvals } from "../../src/main/job-approvals.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { inWorkspace, setup } from "./job-run-setup.ts";
+
+const COMMAND: HarnessAsk = {
+  kind: "command",
+  command: "ls ~/Notes",
+  cwd: "/stand-in",
+  access: [],
+};
+const QUESTIONS: HarnessAsk = {
+  kind: "questions",
+  questions: [
+    {
+      id: "shop",
+      header: "Shop",
+      question: "Which shop?",
+      options: [{ label: "Orchard", description: "" }],
+      other: false,
+      secret: false,
+    },
+  ],
+};
+const never = new AbortController().signal;
+
+/** A run at work that can ask, on a site the person holds confirmed until `site.held` is false. */
+async function asking(workspace: Workspace, folder: string) {
+  const { application, options } = await setup(workspace, folder, () => fakeHarness([]));
+  const run = await workspace(startRun(application, "codex"));
+  const site = { held: true };
+  const ended = new AbortController();
+  const failures: unknown[] = [];
+  let shown = Promise.withResolvers<void>();
+  const live = approvals({
+    ...options,
+    takeFailed: (error) => failures.push(error),
+    cleanupFailed: assert.ifError,
+    changed: (id) => {
+      assert.equal(id, application);
+      if (live.waitingApprovals(id).length > 0) shown.resolve();
+    },
+  });
+  const turn = { application, run, ended: ended.signal, onSite: async () => site.held };
+  return {
+    application,
+    run,
+    site,
+    ended,
+    failures,
+    live,
+    /** Asks for `wanted` and resolves once the page can show it, with the agent's own wait. */
+    ask: async (wanted: HarnessAsk, gone: AbortSignal = never) => {
+      shown = Promise.withResolvers();
+      const heard = live.asking(turn)(wanted, gone);
+      await Promise.race([shown.promise, heard]);
+      return { heard };
+    },
+    /** How each request of the run ended, the first first. */
+    kept: async () =>
+      ((await workspace(runsOf(application))).at(-1)?.events ?? []).flatMap((event) =>
+        event.kind === "approvalAnswer" ? [event.answer] : [],
+      ),
+    status: () => workspace(statusOf(application)),
+  };
+}
+
+void test("a request waits with what it asks, and the person's yes reaches the agent", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, kept, status } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    assert.deepEqual(live.waitingApprovals(application), [{ run, number: 1, ask: COMMAND }]);
+    assert.equal(await status(), "needs_you");
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: true });
+    assert.deepEqual(live.waitingApprovals(application), []);
+    assert.deepEqual(await kept(), ["allowed"]);
+    assert.equal(await status(), "in_progress");
+    const saved = JSON.stringify(await workspace(runsOf(application)));
+    assert.ok(!saved.includes("Notes"), "the command stays out of the workspace");
+  }));
+
+void test("the first press counts, and a press after it changes nothing", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    live.answerApproval(application, { run, number: 1, allowed: false });
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["refused"]);
+  }));
+
+void test("an answer for another request, run or application leaves the request waiting", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    live.answerApproval(application, { run, number: 2, allowed: true });
+    live.answerApproval(application, { run: run + 1, number: 1, allowed: true });
+    live.answerApproval(application + 1, { run, number: 1, allowed: true });
+    assert.equal(live.waitingApprovals(application).length, 1);
+    assert.deepEqual(await kept(), []);
+    live.answerApproval(application, { run, number: 1, allowed: false });
+    await heard;
+  }));
+
+void test("two requests at once each take their own answer", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, status } = await asking(workspace, folder);
+    const first = await ask(COMMAND);
+    const second = await ask({ ...COMMAND, command: "pwd" });
+    live.answerApproval(application, { run, number: 2, allowed: true });
+    assert.deepEqual(await second.heard, { allowed: true });
+    assert.equal(await status(), "needs_you");
+    live.answerApproval(application, { run, number: 1, allowed: false });
+    assert.deepEqual(await first.heard, { allowed: false });
+    assert.equal(await status(), "in_progress");
+  }));
+
+void test("a turn that ends refuses what waits, and its end keeps it as unanswered", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, ended, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    ended.abort();
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(live.waitingApprovals(application), []);
+    await workspace(endTurn(run, "failed"));
+    assert.deepEqual(await kept(), ["unanswered"]);
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await kept(), ["unanswered"]);
+    const late = await ask(COMMAND);
+    assert.deepEqual(await late.heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+  }));
+
+void test("a request the agent takes back goes, and the run goes on", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, live, ask, kept, status } = await asking(workspace, folder);
+    const gone = new AbortController();
+    const { heard } = await ask(COMMAND, gone.signal);
+    gone.abort();
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(live.waitingApprovals(application), []);
+    assert.deepEqual(await kept(), ["unanswered"]);
+    assert.equal(await status(), "in_progress");
+  }));
+
+void test("a site the person took back refuses what waits and shows no later request", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, site, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    await live.siteTakenBack();
+    assert.equal(live.waitingApprovals(application).length, 1, "another site was taken back");
+    site.held = false;
+    await live.siteTakenBack();
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+    const later = await ask(COMMAND);
+    assert.deepEqual(await later.heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+  }));
+
+void test("a yes on a site taken back a moment before is a no", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, site, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(COMMAND);
+    site.held = false;
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered"]);
+  }));
+
+void test("a page that goes refuses all that waits", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { live, ask, kept } = await asking(workspace, folder);
+    const first = await ask(COMMAND);
+    const second = await ask(COMMAND);
+    live.pageGone();
+    assert.deepEqual(await first.heard, { allowed: false });
+    assert.deepEqual(await second.heard, { allowed: false });
+    assert.deepEqual(await kept(), ["unanswered", "unanswered"]);
+  }));
+
+void test("a yes to questions needs an answer that fits each, and the answers are not kept", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, kept } = await asking(workspace, folder);
+    const { heard } = await ask(QUESTIONS);
+    const yes = { run, number: 1, allowed: true };
+    for (const answers of [undefined, {}, { shop: " " }, { shop: "Bakery" }, { other: "Orchard" }])
+      assert.throws(() =>
+        live.answerApproval(application, { ...yes, ...(answers === undefined ? {} : { answers }) }),
+      );
+    assert.equal(live.waitingApprovals(application).length, 1);
+    live.answerApproval(application, { ...yes, answers: { shop: "Orchard", extra: "Bakery" } });
+    assert.deepEqual(await heard, { allowed: true, answers: { shop: "Orchard" } });
+    assert.deepEqual(await kept(), ["allowed"]);
+    const saved = JSON.stringify(await workspace(runsOf(application)));
+    assert.ok(!saved.includes("Orchard"), "the answer stays out of the workspace");
+  }));
+
+void test("a request that cannot be kept is refused, and the failure is told", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { run, failures, ask } = await asking(workspace, folder);
+    await workspace(endTurn(run, "ended"));
+    const { heard } = await ask(COMMAND);
+    assert.deepEqual(await heard, { allowed: false });
+    assert.equal(failures.length, 1);
+  }));

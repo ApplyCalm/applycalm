@@ -3,6 +3,7 @@
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { Effect, Option, Schema } from "effect";
 import { PicturesUnsupported } from "./codex/traits.ts";
+import { type FakeAsk, makeAsks } from "./fake-asks.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 import { steersOf } from "./steer.ts";
@@ -31,9 +32,12 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * is stopped ends once `halted` resolves, as Codex takes a while to exit. A turn with `starts`
  * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
  * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
- * once the file a call waits for exists.
+ * once the file a call waits for exists. A turn makes the requests of `asks` before its calls. Only
+ * one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
+  readonly asks?: readonly FakeAsk[];
+  readonly ownSetup?: boolean;
   readonly textOnly?: boolean;
   readonly says?: string;
   readonly finds?: readonly (readonly string[])[];
@@ -172,8 +176,7 @@ export function fakeHarness(
   told?: (task: string) => Promise<void>,
   heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
-  const { says, finds = [], ended = "completed", fails, stops, waits = false, released } = end;
-  const { halted, starts } = end;
+  const { says, finds = [], ended = "completed", fails, stops, waits, released, halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
     turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords">,
@@ -184,7 +187,7 @@ export function fakeHarness(
     const steers = takesOf(end.reads, turn.takesWords, told);
     const made = Effect.tryPromise({
       try: async (signal) => {
-        await starts?.(signal);
+        await end.starts?.(signal);
         // A start that ends after its turn stopped, as a file written on, never starts the turn.
         signal.throwIfAborted();
         turn.started?.();
@@ -207,6 +210,7 @@ export function fakeHarness(
     runTurn: (turn) =>
       scripted(turn, async (signal) => {
         const connection = await connect(turn.server);
+        await makeAsks(end.asks ?? [], end.ownSetup ? turn.asks : undefined, signal, heard);
         let tree = "";
         // A refusal comes back as the call's answer, which an agent reads and the fake ignores.
         // Calls sent together are each heard as their answer comes.

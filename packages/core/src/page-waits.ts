@@ -63,3 +63,16 @@ export function questionWaits(runs: readonly ShownRun[]): boolean {
   const answered = new Set(events.map((event) => (event.kind === "answer" ? event.number : 0)));
   return events.some((event) => event.kind === "question" && !answered.has(event.number));
 }
+
+/** The requests of `run` that wait on the person's yes or no, the first first (approvals.ts). */
+export function waitingApprovals(run: ShownRun | undefined): readonly number[] {
+  const events = run?.events ?? [];
+  const over = new Set(events.map((event) => (event.kind === "approvalAnswer" ? event.number : 0)));
+  return events.flatMap((event) =>
+    event.kind === "approval" && !over.has(event.number) ? [event.number] : [],
+  );
+}
+
+/** Whether a run at work waits on the person's yes or no. One that ended has no agent to hear it. */
+export const approvalWaits = (runs: readonly (ShownRun & { readonly state: string })[]) =>
+  runs.some((run) => run.state === "working" && waitingApprovals(run).length > 0);

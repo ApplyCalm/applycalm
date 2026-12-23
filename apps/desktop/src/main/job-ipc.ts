@@ -17,6 +17,7 @@ import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Schema } from "effect";
+import { ApprovalAnswerSchema } from "../shared/approval-answer.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
@@ -429,6 +430,12 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);
+  handle(window, CHANNELS.answerApproval, ApprovalAnswerSchema, ({ application, ...given }) =>
+    runs.answerApproval(Number(application), given),
+  );
+  // No one sees what an agent asks once the page that shows it is gone, so it hears a no.
+  window.webContents.on("render-process-gone", runs.pageGone);
+  window.once("closed", runs.pageGone);
   serveJobActions(window, services, ordered);
   serveTailored(window, services, ordered, (id, current) =>
     againUnlessAtWork(services, id, current),

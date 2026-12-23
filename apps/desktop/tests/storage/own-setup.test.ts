@@ -17,7 +17,7 @@ import {
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, ManagedRuntime, References } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
-import { onEmployerSite } from "../../src/main/job-run.ts";
+import { onEmployerSite } from "../../src/main/own-setup.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 type Route = Parameters<typeof proposeRoute>[1];

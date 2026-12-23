@@ -1,4 +1,5 @@
 // What the preload script gives the page, and the IPC channels behind it.
+import type { ApprovalCalls } from "./approval-answer.ts";
 import type { CvAsk, CvSwitches } from "./cv-ask.ts";
 import type { AnswerEdit, SavedAnswer } from "./answers.ts";
 import type { ListedApplication } from "./applications.ts";
@@ -248,6 +249,7 @@ export const CHANNELS = {
 
 export interface ApplyCalmBridge
   extends
+    ApprovalCalls,
     BackupBridge,
     ErrorsBridge,
     JobLinkBridge,

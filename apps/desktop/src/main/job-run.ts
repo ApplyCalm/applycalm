@@ -4,7 +4,6 @@
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import type { Filling } from "@applycalm/browser-engine/guard/navigate";
-import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import {
   answeredAtWork,
   type Asked,
@@ -17,8 +16,9 @@ import {
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
+import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import { addRunEvent, answerSite, employerRoute, endRun, startRun } from "@applycalm/core/runs";
+import { addRunEvent, answerSite, startRun } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
@@ -29,7 +29,7 @@ import { Effect, Fiber } from "effect";
 import type { SiteAnswer } from "../shared/job.ts";
 import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
-import { type HelperActs, helperActs, type HelperOptions } from "./helper-runs.ts";
+import { helperActs, type HelperOptions } from "./helper-runs.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
   closedOn,
@@ -44,6 +44,7 @@ import {
   stopByPerson,
 } from "./job-cleanup.ts";
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
+import type { PersonActs } from "./job-approvals.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
@@ -74,6 +75,7 @@ import { type Endings, endings } from "./job-remove.ts";
 import { type Resumed, resumed } from "./job-resume.ts";
 import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
+import { ownSetupAsks } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
 import type { UnderWay } from "./under-way.ts";
@@ -187,24 +189,6 @@ export type AnyScope = (TurnScope | SearchScope) & Partial<Confirmed & Asked>;
  */
 export type Current = (() => boolean) & Asked;
 
-/**
- * Whether a turn runs locked down whatever the person's own setup says (ARCHITECTURE §3.3): a
- * search, a first or look-again turn, which has no tools of its own and opens pages the person has
- * not confirmed (Question 72), and every turn of a run off a confirmed employer site (Question 104).
- */
-export const runsLocked = (scope: AnyScope, onSite: boolean): boolean =>
-  "search" in scope || scope.tools === undefined || !onSite;
-
-/**
- * Whether the route of `application` goes to the employer's site, on a card the person confirmed
- * and still holds, matched as the guard matches a page: by scheme, host and port (Question 104).
- */
-export const onEmployerSite = (application: number) =>
-  Effect.map(
-    employerRoute(application),
-    ({ address, sites }) => address !== undefined && onConfirmedSite(address, sites),
-  );
-
 /** The turn keeps its folder and its fiber until cleanup. */
 interface Begun {
   readonly run: number;
@@ -219,7 +203,7 @@ interface Begun {
 }
 
 export interface JobRuns
-  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, HelperActs, Moves {
+  extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves {
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -301,17 +285,11 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     await runBegan(runs, scope, made, { run, over: turnOver.signal });
     changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
-    // Snapshot ownSetup once per run so the recorded badge and launched Codex mode always match.
-    // A locked turn runs so for everyone, so it never carries the mark (owner, 2026-12-08, and
-    // Questions 72 and 104).
-    const onSite = await workspace(onEmployerSite(scope.application));
-    const useOwnSetup =
-      harnessId === "codex" && !runsLocked(scope, onSite) && options.ownSetup?.() === true;
-    if (useOwnSetup) await workspace(addRunEvent(run, { kind: "ownSetup" }));
+    const asks = await ownSetupAsks(runs, scope, { run, agent, ended: turnOver.signal });
     const cwd = await mkdtemp(join(options.runs, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
-    const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, useOwnSetup });
+    const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, asks });
     return { run, fiber, turnOver, made, helpers: made.helpers, agent };
   } catch (error) {
     turnOver.abort();
@@ -324,7 +302,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
       [
         () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
         () => endHelpers(runs, scope.application, made.helpers),
-        () => workspace(endRun(run, "failed", stoppedEnd(closedOn(runs, scope)).note)),
+        () => workspace(endTurn(run, "failed", stoppedEnd(closedOn(runs, scope)).note)),
         ...lastSteps(runs, scope, run, made),
       ],
       error,
@@ -369,7 +347,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     readEnd,
     async () => {
       const note: TurnEnd["note"] = missing ? { kind: "ended", reason: "stopped" } : ended?.note;
-      await workspace(endRun(run, ended?.state ?? "failed", note));
+      await workspace(endTurn(run, ended?.state ?? "failed", note));
       saved = true;
     },
     () => releaseTurn(runs, scope, begun, saved && completed() && !missing),
@@ -516,6 +494,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     turnThenFit: (scope) => turnThenFit(whileAllowed(next, scope), scope),
     stop: (id) => stopByPerson(runs, id),
     ...helperActs(runs),
+    ...runs.approvals,
     ...noMoves(),
     leaveWork: (application, move, latest) =>
       starting.inTurn(() => leaveWork(runs, application, move, latest)),
