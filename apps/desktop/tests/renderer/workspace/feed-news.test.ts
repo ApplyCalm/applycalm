@@ -36,7 +36,7 @@ function readings(...feeds: readonly (readonly FeedItem[])[]) {
     return read.news;
   });
 }
-const QUIET = { started: false, done: false, entries: [], step: undefined };
+const QUIET = { started: false, done: false, entries: [], step: undefined, lastStep: undefined };
 
 void test("opening an application says nothing of what already happened in it", () => {
   const feed = [run(1, true, [step(1)]), words(2, "Hello")];
@@ -63,6 +63,19 @@ void test("a run is news when it begins and when it ends, and each step once", (
   assert.equal(began?.step, first);
   assert.deepEqual(went, { ...QUIET, step: second });
   assert.deepEqual(ended, { ...QUIET, done: true });
+});
+
+void test("a step that arrives with the end of its run is told once, before the end", () => {
+  const [first, last] = [step(1), step(2)];
+  const over = run(1, false, [first, last]);
+  const [, , ended, after] = readings([], [run(1, true, [first])], [over], [over]);
+  assert.deepEqual(ended, { ...QUIET, done: true, lastStep: last });
+  assert.deepEqual(after, QUIET);
+  // The next run may begin by then, and its own step is news too.
+  const own = step(4);
+  const [, , both] = readings([], [run(1, true, [first])], [over, run(3, true, [own])]);
+  assert.equal(both?.lastStep, last);
+  assert.equal(both?.step, own);
 });
 
 void test("a run that worked without a file of the person's is still said to be done", () => {

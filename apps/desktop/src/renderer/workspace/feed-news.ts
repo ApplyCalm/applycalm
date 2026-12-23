@@ -19,6 +19,8 @@ export interface News {
   readonly entries: readonly FeedItem[];
   /** The step the run is at now, when it is a new one. */
   readonly step: RunRow | undefined;
+  /** The last step of the run that ended, when it came with the end. */
+  readonly lastStep: RunRow | undefined;
 }
 
 // These say nothing of how the run ended. A form the person sent is their own doing.
@@ -47,6 +49,13 @@ function speaks(item: FeedItem): boolean {
 const works = (item: FeedItem): boolean =>
   item.kind === "run" && (item.live === true || item.seconds === null);
 
+const stepsOf = (item: FeedItem | undefined): readonly RunRow[] =>
+  item?.kind === "run" ? item.steps : [];
+
+/** The newest of `steps` when there are more than were `heard`. */
+const newest = (steps: readonly RunRow[], heard: number): RunRow | undefined =>
+  steps.length > heard ? steps.at(-1) : undefined;
+
 /**
  * The news of `feed` since `heard`, and what to remember of it. The first reading is a silent
  * start, so opening an application never replays what already happened in it.
@@ -58,11 +67,11 @@ export function newsOf(
   const keys = keysOf(feed);
   const at = feed.findLastIndex(works);
   const run = at < 0 ? undefined : keys[at];
-  const item = feed[at];
-  const steps = item?.kind === "run" ? item.steps : [];
+  const steps = stepsOf(feed[at]);
   const now = { keys: new Set([...(heard?.keys ?? []), ...keys]), run, steps: steps.length };
   if (heard === undefined) return { heard: now, news: undefined };
-  const before = run === heard.run ? heard.steps : 0;
+  const same = run === heard.run;
+  const ended = same || heard.run === undefined ? undefined : feed[keys.indexOf(heard.run)];
   const lastRun = feed.findLastIndex((entry) => entry.kind === "run");
   return {
     heard: now,
@@ -70,7 +79,8 @@ export function newsOf(
       started: run !== undefined && run !== heard.run,
       done: run === undefined && heard.run !== undefined && !feed.slice(lastRun).some(speaks),
       entries: feed.filter((_, index) => !heard.keys.has(keys[index] ?? "")),
-      step: steps.length > before ? steps.at(-1) : undefined,
+      step: newest(steps, same ? heard.steps : 0),
+      lastStep: newest(stepsOf(ended), heard.steps),
     },
   };
 }

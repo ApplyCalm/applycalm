@@ -81,14 +81,16 @@ export function Announcer({ feed, scroller }: AnnouncerProps) {
     const said = news.entries.flatMap(
       (item) => calls(item) ?? (announcements === "status" ? undefined : tells(item)) ?? [],
     );
+    const everything = announcements === "everything";
+    const last = everything ? news.lastStep : undefined;
     const texts = [
+      ...(last === undefined ? [] : [rowText(t, last)]),
       ...(news.started ? [t("announce.working")] : []),
       ...said,
       ...(news.done ? [t("announce.done")] : []),
     ];
     if (texts.length > 0) voice.current?.say(joined(texts));
-    if (announcements === "everything" && news.step !== undefined)
-      voice.current?.step(rowText(t, news.step));
+    if (everything && news.step !== undefined) voice.current?.step(rowText(t, news.step));
   });
   // No role="status": T3 Code found that Orca drops the updates of one.
   return <div ref={region} data-part="announcer" aria-live="polite" className="sr-only" />;
