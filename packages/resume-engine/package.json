@@ -11,6 +11,8 @@
     "./extract": "./src/extract.ts",
     "./pdf-lines": "./src/pdf-lines.ts",
     "./print": "./src/print.ts",
+    "./print-looks": "./src/print-looks.ts",
+    "./templates": "./src/templates.ts",
     "./pdf-view": "./src/pdf-view.ts",
     "./line-direction": "./src/line-direction.ts"
   },

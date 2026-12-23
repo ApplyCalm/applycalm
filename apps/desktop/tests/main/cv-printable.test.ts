@@ -249,3 +249,16 @@ void test("the CVs page reads a CV with any line and any links the profile's for
   const printable = printableCv(cv([1, 30, 31]), profile, [LUMEN, long, many], WORDS);
   assert.deepEqual(parsePrintableCv(printable), printable);
 });
+
+const templateFor = (template: string) =>
+  printableCv({ ...cv([1]), template }, PROFILE, ENTRIES, WORDS).template;
+
+void test("a CV prints in the template it keeps, and in Classic when it names none the app has", () => {
+  assert.deepEqual(["compact", "modern", "clean-classic", "classic", ""].map(templateFor), [
+    "compact",
+    "modern",
+    "clean-classic",
+    "clean-classic",
+    "clean-classic",
+  ]);
+});

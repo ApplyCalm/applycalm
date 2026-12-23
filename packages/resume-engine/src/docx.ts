@@ -1,5 +1,6 @@
 // A CV as a DOCX, which stores the letters themselves in reading order, so every application
 // system reads an Arabic CV as written (spikes/arabic-pdf). It holds the PDF's lines in its order.
+import { DOCX_LOOKS, type DocxLook } from "./docx-looks.ts";
 import {
   BULLET_LIST,
   CONTENT_TYPES,
@@ -9,7 +10,7 @@ import {
   NUMBERING,
   PACKAGE_RELS,
   SETTINGS,
-  STYLES,
+  stylesXml,
 } from "./docx-parts.ts";
 import { lineDirection } from "./line-direction.ts";
 import { directionOf, type PrintableCv, type PrintableEntry } from "./print.ts";
@@ -117,7 +118,7 @@ function apart(parts: readonly string[], look: Omit<Run, "text"> = {}): Run[] {
   return parts.flatMap((text, at) => [...(at === 0 ? [] : [{ text: GAP }]), { text, ...look }]);
 }
 
-function entryParagraphs(entry: PrintableEntry): Paragraph[] {
+function entryParagraphs(entry: PrintableEntry, { above }: DocxLook): Paragraph[] {
   return [
     {
       runs: [
@@ -127,7 +128,7 @@ function entryParagraphs(entry: PrintableEntry): Paragraph[] {
         { text: GAP },
         { text: entry.dates, grey: true },
       ],
-      before: 140,
+      before: above.entry,
     },
     ...entry.bullets.map((bullet): Paragraph => ({
       runs: [{ text: bullet }],
@@ -138,15 +139,15 @@ function entryParagraphs(entry: PrintableEntry): Paragraph[] {
 
 const heading = (text: string): Paragraph => ({ runs: [{ text }], style: "Heading1" });
 
-function paragraphsOf(cv: PrintableCv): Paragraph[] {
+function paragraphsOf(cv: PrintableCv, look: DocxLook): Paragraph[] {
   return [
     { runs: [{ text: cv.name }], style: "Title" },
     { runs: [{ text: cv.title, grey: true }] },
     ...(cv.contact.length === 0 ? [] : [{ runs: apart(cv.contact, { grey: true }) }]),
-    ...(cv.summary === "" ? [] : [{ runs: [{ text: cv.summary }], before: 200 }]),
+    ...(cv.summary === "" ? [] : [{ runs: [{ text: cv.summary }], before: look.above.summary }]),
     ...cv.sections.flatMap((section) => [
       heading(section.heading),
-      ...section.entries.flatMap(entryParagraphs),
+      ...section.entries.flatMap((entry) => entryParagraphs(entry, look)),
     ]),
     ...(cv.skills.length === 0 ? [] : [heading(cv.skillsHeading), { runs: apart(cv.skills) }]),
   ];
@@ -156,7 +157,8 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 
 /** The CV as a Word file, with Word's own styles for its title, headings and bullets. */
 export function cvDocx(cv: PrintableCv): Uint8Array {
-  const body = paragraphsOf(cv)
+  const look = DOCX_LOOKS[cv.template];
+  const body = paragraphsOf(cv, look)
     .map((paragraph) => paragraphXml(cv, paragraph))
     .join("");
   return zip([
@@ -164,7 +166,7 @@ export function cvDocx(cv: PrintableCv): Uint8Array {
     { name: "_rels/.rels", data: bytes(PACKAGE_RELS) },
     { name: "word/document.xml", data: bytes(documentXml(body)) },
     { name: "word/_rels/document.xml.rels", data: bytes(DOCUMENT_RELS) },
-    { name: "word/styles.xml", data: bytes(STYLES) },
+    { name: "word/styles.xml", data: bytes(stylesXml(look)) },
     { name: "word/numbering.xml", data: bytes(NUMBERING) },
     { name: "word/settings.xml", data: bytes(SETTINGS) },
     { name: "docProps/core.xml", data: bytes(coreProperties(xml(cv.name), xml(cv.language))) },

@@ -68,7 +68,14 @@ async function withFolder() {
 void test("an application's saved CV is the CV as Approve CV printed it", async () => {
   const { folder, workspace, id, at } = await withFolder();
   writeFileSync(join(at, "resume.json"), JSON.stringify({ printed: PRINTED, card: CARD }));
-  assert.deepEqual(await savedPrint(workspace, folder, id), PRINTED);
+  // PRINTED names no template, as a file from before there was a choice of one.
+  assert.deepEqual(await savedPrint(workspace, folder, id), {
+    ...PRINTED,
+    template: "clean-classic",
+  });
+  const kept = { ...PRINTED, template: "modern" };
+  writeFileSync(join(at, "resume.json"), JSON.stringify({ printed: kept, card: CARD }));
+  assert.deepEqual(await savedPrint(workspace, folder, id), kept);
 });
 
 void test("an application with no saved CV, or a broken one, fails", async () => {

@@ -1,6 +1,7 @@
 // A CV as the print template takes it, which the page sends for its sheet's picture, and the
 // picture the main process answers with (ARCHITECTURE §7, step 4).
-import { Schema } from "effect";
+import { CV_TEMPLATES, type CvTemplate, templateOf } from "@applycalm/resume-engine/templates";
+import { Effect, Schema, SchemaTransformation } from "effect";
 import { ENTRY_TEXT_MAX } from "./profile.ts";
 
 const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
@@ -16,11 +17,24 @@ const PrintableEntrySchema = Schema.Struct({
   bullets: Lines(100_000, ENTRY_TEXT_MAX),
 });
 
+/** The template's name. A resume.json from before templates has none, and prints as Classic. */
+const TemplateSchema = Text(100).pipe(
+  Schema.decodeTo(
+    Schema.Literals(CV_TEMPLATES),
+    SchemaTransformation.transform<CvTemplate, string>({
+      decode: templateOf,
+      encode: (template) => template,
+    }),
+  ),
+  Schema.withDecodingDefaultKey(Effect.succeed("")),
+);
+
 /**
  * A CV as the main process lists it and the page sends it back to be drawn: bounded, so one call
  * cannot hold the main process up, with room for any CV an import or the profile's forms can save.
  */
 export const PrintableCvSchema = Schema.Struct({
+  template: TemplateSchema,
   language: Text(35),
   direction: Schema.Literals(["ltr", "rtl"]),
   name: Text(500),

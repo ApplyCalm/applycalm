@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Name an application's job search over its header, where a press opens that search.
 - 2026-12-23 Group applications by job search in the sidebar, move them between searches, filter the Applications page by one and start a new application inside it.
 - 2026-12-23 Keep saved searches in the workspace, each a name and a place in the order, with an application in one at most.
+- 2026-12-23 Print a CV in one of three templates, Classic, Compact and Modern, as its PDF and as its DOCX.
 - 2026-12-23 Show a refused call's mark while the turn goes on, and check the Codex folder after the old yes to an email is taken back.
 - 2026-12-23 Name the button that stops asking Codex for what it does, and make each account's initial easy to read in the agent's menu.
 - 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
@@ -54,3 +55,16 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Show each call the agent made and what came of it, for a person who picks the detailed activity in Settings.
 - 2026-12-23 Find words on the page in the browser, with Cmd+F or Ctrl+F or from More.
 - 2026-12-23 A no to a frame's card says Ready also when the person had taken the tab of a form handed over.
+- 2026-12-23 A yes to a frame's card that came before the agent handed over the rest fills the frame too, and a no after it leaves the tab with the person.
+- 2026-12-23 Fill the part of a form in a frame when the person says yes after the rest was handed over, and keep Hand back when they took the tab first.
+- 2026-12-23 Ask the person before the agent fills a part of the form that another site shows in a frame, and fill a frame the page writes itself as part of the page.
+- 2026-12-23 Tell the agent to leave a list with two levels to the person once it shows its first options again.
+- 2026-12-23 Tell the agent when a pick that opens a second list also made its page send the form.
+- 2026-12-23 Quit in the same page task as Approve CV, and listen before the click on a picture preview, so both tests pass on a slow Mac.
+- 2026-12-23 Draft playbooks for Workday, iCIMS, Taleo and SuccessFactors, written from public guides and checked on made-up copies alone.
+- 2026-12-23 A pick that opens a second list, as Workday's question on how you heard of a job can, now tells the agent what that list offers, on any site.
+- 2026-12-23 The form score also covers made-up copies of Workday, iCIMS, Taleo and SuccessFactors: 83 of 84 required questions, with no playbook.
+- 2026-12-23 Desk research on the application systems that jobs outside tech use, with a source for each claim.
+- 2026-12-23 Quit without a stop note on the CV changes when no turn took up the person's comments, so the next start offers Continue.
+- 2026-12-23 Keep pictures of the saved CV form, its removal and the comments on CV changes.
+- 2026-12-23 Say in the removal dialog that a waiting application chooses another CV, and on a CV's page how its entries print.

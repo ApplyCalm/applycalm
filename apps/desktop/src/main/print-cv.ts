@@ -1,6 +1,7 @@
 import { BrowserWindow, session, type Session } from "electron";
 import { Schema } from "effect";
 import { cvHtml, type FontFile, type PrintableCv } from "@applycalm/resume-engine/print";
+import { marginsOf } from "@applycalm/resume-engine/print-looks";
 
 // No "persist:" prefix, so the print session keeps nothing on disk.
 const PRINT_SESSION = "cv-print";
@@ -10,8 +11,6 @@ const PRINT_SESSION = "cv-print";
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
 const SHEET_SCALE = 2;
-// On screen the page has no @page margins, so the picture takes the print margins as padding.
-const SHEET_MARGINS = "body { padding: 16mm 18mm; }";
 
 const parseLayout = Schema.decodeUnknownSync(
   Schema.Struct({ cssContentSize: Schema.Struct({ height: Schema.Number }) }),
@@ -81,7 +80,8 @@ export async function printCv(cv: PrintableCv, fonts: readonly FontFile[]): Prom
 export async function sheetPicture(cv: PrintableCv, fonts: readonly FontFile[]): Promise<string> {
   const window = await cvWindow(cv, fonts);
   try {
-    await window.webContents.insertCSS(SHEET_MARGINS);
+    // On screen the page has no @page margins, so the picture takes the print margins as padding.
+    await window.webContents.insertCSS(`body { padding: ${marginsOf(cv.template)}; }`);
     const devtools = window.webContents.debugger;
     devtools.attach("1.3");
     try {

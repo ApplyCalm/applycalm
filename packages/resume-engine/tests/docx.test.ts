@@ -4,9 +4,12 @@ import { inflateRawSync } from "node:zlib";
 import { cvDocx } from "../src/docx.ts";
 import { textOf } from "../src/extract.ts";
 import type { PrintableCv } from "../src/print.ts";
+import { CV_TEMPLATES } from "../src/templates.ts";
+import { linesOf, LONG_CVS } from "./long-cvs.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ENGLISH: PrintableCv = {
+  template: "clean-classic",
   language: "en",
   direction: "ltr",
   name: "Rana Example",
@@ -37,6 +40,7 @@ const ENGLISH: PrintableCv = {
 };
 
 const ARABIC: PrintableCv = {
+  template: "clean-classic",
   language: "ar",
   direction: "rtl",
   name: "مايا حداد",
@@ -79,25 +83,6 @@ function partOf(docx: Uint8Array, wanted: string): string {
   throw new Error(`The DOCX has no ${wanted}`);
 }
 
-/** The CV's lines as a reader should get them, each job's title, organisation and dates as one. */
-function linesOf(cv: PrintableCv): string[] {
-  return [
-    cv.name,
-    cv.title,
-    ...cv.contact,
-    cv.summary,
-    ...cv.sections.flatMap((section) => [
-      section.heading,
-      ...section.entries.flatMap((entry) => [
-        `${entry.title} ${entry.org} ${entry.dates}`,
-        ...entry.bullets,
-      ]),
-    ]),
-    cv.skillsHeading,
-    ...cv.skills,
-  ];
-}
-
 function assertInOrder(text: string, lines: readonly string[]) {
   const flat = text.replace(/\s+/g, " ");
   let from = 0;
@@ -118,6 +103,34 @@ void test("a reader gets every line of an English CV back, in order, and nothing
 void test("a reader gets every Arabic word back as it was written, marks and all", async () => {
   const text = await textOf({ kind: "docx", bytes: cvDocx(ARABIC) });
   assert.equal(spaced(text), spaced(linesOf(ARABIC).join(" ")));
+});
+
+for (const template of CV_TEMPLATES)
+  void test(`in ${template}, a reader gets a long CV and a bare one back whole, in either language`, async () => {
+    for (const written of Object.values(LONG_CVS)) {
+      const text = await textOf({ kind: "docx", bytes: cvDocx({ ...written, template }) });
+      assert.equal(spaced(text), spaced(linesOf(written).join(" ")));
+    }
+  });
+
+void test("no template puts a table, a picture or a text box in the file", () => {
+  for (const template of CV_TEMPLATES) {
+    const document = partOf(cvDocx({ ...ENGLISH, template }), "word/document.xml");
+    assert.doesNotMatch(document, /<w:(?:tbl|drawing|pict|object|txbxContent|cols)\b/);
+  }
+});
+
+void test("each template has its own sizes, and Modern its own colour, in Word's own styles", () => {
+  const styles = CV_TEMPLATES.map((template) =>
+    partOf(cvDocx({ ...ENGLISH, template }), "word/styles.xml"),
+  );
+  const sizes = styles.map((style) => /<w:rPrDefault>.*?<w:sz w:val="(\d+)"/.exec(style)?.[1]);
+  assert.deepEqual(sizes, ["20", "18", "20"]);
+  assert.deepEqual(
+    styles.map((style) => style.includes('<w:color w:val="008080"/>')),
+    [false, false, true],
+  );
+  for (const style of styles) assert.match(style, /w:styleId="Heading1"><w:name w:val="heading 1"/);
 });
 
 void test("a Latin name in an Arabic line keeps a run of its own, left to right", async () => {

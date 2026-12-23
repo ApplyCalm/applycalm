@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cvHtml, type PrintableCv } from "../src/print.ts";
+import { CV_TEMPLATES } from "../src/templates.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const CV: PrintableCv = {
+  template: "clean-classic",
   language: "en",
   direction: "ltr",
   name: "Rana Example",
@@ -180,4 +182,34 @@ void test("the name, the title, the skills and an entry's head each take their o
   );
   assert.match(english, /<span class="org"><bdi dir="rtl">استوديو كورفيد\.<\/bdi><\/span>/);
   assert.match(english, /<li><bdi dir="rtl">قلّصت وقت الإطلاق\.<\/bdi><\/li>/);
+});
+
+void test("every template prints the same page of words and elements, and changes its look alone", () => {
+  const bodies = CV_TEMPLATES.map((template) => {
+    const html = cvHtml({ ...CV, template }, FONTS);
+    return html.slice(html.indexOf("<body>"));
+  });
+  assert.equal(new Set(bodies).size, 1);
+  const looks = CV_TEMPLATES.map((template) => cvHtml({ ...CV, template }, FONTS));
+  assert.equal(new Set(looks).size, CV_TEMPLATES.length);
+});
+
+void test("no template places a line away from its order, or draws one as a picture", () => {
+  for (const template of CV_TEMPLATES) {
+    const html = cvHtml({ ...CV, template }, FONTS);
+    assert.doesNotMatch(html, /<table|<img|<svg/);
+    assert.doesNotMatch(
+      html,
+      /position:|float:|columns?:|grid|(?<![-\w])order:|row-reverse|column-reverse|opacity|content:|transform/,
+    );
+  }
+});
+
+void test("a hyphen in the person's name ends no line, so a reader gets the name's words whole", () => {
+  const html = cvHtml({ ...CV, name: "Rana Example-Haddad" }, FONTS);
+  assert.match(html, /<h1>Rana <span class="whole">Example-Haddad<\/span><\/h1>/);
+  assert.match(html, /\.whole \{ white-space: nowrap; \}/);
+  // One that no line can hold may still break, since it would run off the page.
+  const long = `${"Example-".repeat(8)}Haddad`;
+  assert.match(cvHtml({ ...CV, name: long }, FONTS), new RegExp(`<h1>${long}</h1>`));
 });
