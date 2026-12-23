@@ -6,6 +6,7 @@ import { Check, Shield, ShieldQuestionMark, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
+import { changedText } from "./approval-changes.ts";
 import type { ApprovalItem } from "./approval-item.ts";
 import { ApprovalQuestions } from "./ApprovalQuestions.tsx";
 import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
@@ -41,7 +42,17 @@ function Files({ changes }: { readonly changes: readonly AskChange[] }) {
     path,
     to: movedTo,
   }));
-  return <Rows label={t("approval.filesLabel")} rows={rows} />;
+  const text = useMemo(() => changedText(changes), [changes]);
+  return (
+    <>
+      <Rows label={t("approval.filesLabel")} rows={rows} />
+      {text === undefined ? (
+        <p className="mt-3 text-body text-pretty">{t("approval.noText")}</p>
+      ) : (
+        <Text label={t("approval.changesLabel")} text={text} />
+      )}
+    </>
+  );
 }
 
 function Command({ ask }: { readonly ask: Ask<"command"> }) {

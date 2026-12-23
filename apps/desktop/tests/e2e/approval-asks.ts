@@ -31,13 +31,13 @@ export const FILES: FakeAsk = {
     id: "files",
     status: "inProgress",
     changes: [
-      { path: `${PROJECT}/index.md`, kind: { type: "add" }, diff: "made up" },
+      { path: `${PROJECT}/index.md`, kind: { type: "add" }, diff: "final.md\nold.md\n" },
       {
         path: `${PROJECT}/draft.md`,
         kind: { type: "update", move_path: `${PROJECT}/final.md` },
-        diff: "made up",
+        diff: `@@ -1,2 +1,2 @@\n-Dear reader,\n+Dear made-up reader,\n Thank you.\n\n\nMoved to: ${PROJECT}/final.md`,
       },
-      { path: `${PROJECT}/old.md`, kind: { type: "delete" }, diff: "made up" },
+      { path: `${PROJECT}/old.md`, kind: { type: "delete" }, diff: "An old letter\n" },
     ],
   },
 };

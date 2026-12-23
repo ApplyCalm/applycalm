@@ -29,7 +29,7 @@ export const AskChange = Schema.Struct({
   change: Schema.Literals(["add", "update", "delete"]),
   path: Schema.String,
   movedTo: Schema.optionalKey(Schema.String),
-  diff: Schema.optionalKey(Schema.String),
+  diff: Schema.String,
 });
 export type AskChange = typeof AskChange.Type;
 

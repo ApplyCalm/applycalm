@@ -105,6 +105,12 @@ export function shownText(
   return { parts: start.parts, tail: end, hidden: from - start.stop };
 }
 
+/** A path in one plain line, whole, its undrawn characters named. */
+export const plainPath = (path: string): string =>
+  scan(path, true)
+    .parts.map(({ text }) => text)
+    .join("");
+
 /** A name in one plain line, such as a server's in a sentence, its undrawn characters named. */
 export function plainName(name: string): string {
   const { parts, hidden } = shownText(name, { head: 60, tail: 0, runs: 10 }, true);

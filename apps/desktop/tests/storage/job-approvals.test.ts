@@ -95,6 +95,19 @@ void test("a request waits with what it asks, and the person's yes reaches the a
     assert.ok(!saved.includes("Notes"), "the command stays out of the workspace");
   }));
 
+void test("what a change writes is there for its card alone, and never in the workspace", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask } = await asking(workspace, folder);
+    const change = { change: "add", path: "/stand-in/plum.md", diff: "+Orchard" } as const;
+    const files: HarnessAsk = { kind: "files", changes: [change] };
+    const { heard } = await ask(files);
+    assert.deepEqual(live.waitingApprovals(application)[0]?.ask, files);
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    await heard;
+    const saved = JSON.stringify(await workspace(runsOf(application)));
+    for (const word of ["plum", "Orchard"]) assert.ok(!saved.includes(word), word);
+  }));
+
 void test("the first press counts, and a press after it changes nothing", () =>
   inWorkspace(async (workspace, folder) => {
     const { application, run, live, ask, kept } = await asking(workspace, folder);

@@ -2,6 +2,7 @@
 // they cannot see, so Allow once waits until nothing is left out (ARCHITECTURE §3.3).
 import type { AskAccess, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import { createContext } from "react";
+import { changedText } from "./approval-changes.ts";
 import { LONG, PATH, shownText, type TextLimit } from "./approval-text.ts";
 
 /** A request a yes or a no answers. */
@@ -48,7 +49,7 @@ function heldBy(ask: Judged): Held {
     return { long: [ask.message, ask.toolGets, ask.sends], paths: [ask.server], rows: 0 };
   if (ask.kind === "files") {
     const paths = ask.changes.flatMap(({ path, movedTo }) => [path, movedTo]);
-    return { long: [ask.reason], paths, rows: ask.changes.length };
+    return { long: [changedText(ask.changes), ask.reason], paths, rows: ask.changes.length };
   }
   const places = placesOf(ask.access);
   if (ask.kind === "permissions")

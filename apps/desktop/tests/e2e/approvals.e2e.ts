@@ -178,6 +178,8 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
 async function answerRest(page: Page, say: Say, shot: Shot) {
   const files = await asking(page, say("approval.files"));
   await shown(files.getByText("/Users/made-up/letters/final.md", { exact: true }));
+  const changed = files.getByRole("region", { name: say("approval.changesLabel") });
+  assert.match((await changed.textContent()) ?? "", /-Dear reader,\n\+Dear made-up reader,/u);
   await shot("files");
   await press(files, say("approval.allow"));
 
@@ -214,7 +216,7 @@ async function assertKept(page: Page) {
   const answers = ["allowed", "refused", "allowed", "refused", "allowed", "allowed"];
   assert.deepEqual(await keptAnswers(page), answers);
   const kept = JSON.stringify(await runsShown(page));
-  for (const word of ["tidy", "letters", "Warm", "made-up archive"])
+  for (const word of ["tidy", "letters", "reader", "Warm", "made-up archive"])
     assert.equal(kept.includes(word), false, word);
 }
 
