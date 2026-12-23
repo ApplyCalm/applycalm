@@ -48,10 +48,7 @@ export function SearchAgentDialog({ search, settings, anchor, onClose }: SearchA
         </>
       }
     >
-      <div
-        data-part="agent-field"
-        className="flex min-h-10 items-center rounded-control border border-line-strong bg-surface p-1"
-      >
+      <div data-part="agent-field" className="flex">
         <SettingsAgentPicker
           agent={search.agent}
           settings={settings}

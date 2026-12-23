@@ -339,6 +339,7 @@ export function ApplicationRecord({
   onMove,
   savedCv,
   threadActions,
+  shownSearch,
 }: {
   readonly kept: Kept;
   /** Moves the application to the status the person chose in "Move to". */
@@ -347,6 +348,8 @@ export function ApplicationRecord({
   readonly savedCv?: SavedCv | undefined;
   /** Live-only Pin, Settle, Snooze and Delete controls for this application. */
   readonly threadActions?: ThreadActions | undefined;
+  /** The job search the page shows, which its title names. */
+  readonly shownSearch?: string | undefined;
 }) {
   const id = useId();
   return (
@@ -357,7 +360,7 @@ export function ApplicationRecord({
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
         <div className="min-w-0">
-          <ApplicationCrumb application={kept.id} />
+          <ApplicationCrumb application={kept.id} named={shownSearch} />
           <h2 id={id} className="text-title leading-snug font-medium">
             <bdi>{kept.role}</bdi>
           </h2>

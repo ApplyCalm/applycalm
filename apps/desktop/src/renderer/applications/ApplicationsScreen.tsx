@@ -59,11 +59,15 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
     const load = () => reads.read(() => readApplications(chosen));
     void load();
     if (chosen !== undefined) void window.applycalm.checkPosting(chosen);
-    const stop = window.applycalm.onJobChanged(() => void load());
+    const stops = [
+      window.applycalm.onJobChanged(() => void load()),
+      // Removing a job search changes where its applications are.
+      window.applycalm.onSearchesChanged(() => void load()),
+    ];
     return () => {
       moves.shown();
       reads.stop();
-      stop();
+      for (const stop of stops) stop();
     };
   }, [chosen, moves]);
   return loaded;

@@ -431,7 +431,14 @@ The numbers from 443 to 459 are left for other branches.
 465. Judge a posting's redirect to a sign-in page. A system whose playbook has broad `url_patterns`, such as SuccessFactors, is followed to a sign-in page on its own site, and a 404 there closes the posting (`apps/desktop/src/main/posting-request.ts`).
 466. A frame on another port of a host the person confirmed, or was asked about, gets no card, as `askFrame` in `frame-ask.ts` tells sites apart by host alone while the guard also reads the port. The part stays with the person (council on `framed-form`).
 467. Find why `takes.e2e.ts` can fail on a busy Mac. Once in four runs on 2026-12-23, a list the agent was choosing in still changed just after its turn ended (`apps/desktop/tests/e2e/tab-takes.ts`, the case "end"). The three runs after it passed.
+
 ## Job searches
 
 470. Let the person drag a job search's folder to order it and drag an application's row onto a folder, as T3 Code's sidebar does. The menus do both now.
 471. Offer "New application in" each job search in the command palette, as T3 Code's palette offers a new thread in each project.
+472. Keep the agent of a job search from changing between the check and the start. A new application is checked against the agent the page showed, then copies the search's agent in a later step, and "Save this job" is not checked at all. A pick in that moment, by the same person, decides which provider gets the job's link (council on `saved-searches`).
+473. Show Working on when one job search cannot be read, as after a restore of a damaged copy. `listSearches` then rejects and takes the whole list with it (`use-working-on.ts`).
+474. Leave a new application's page alone when the answer to an earlier Send comes after the person opened another job search's page. The first job then opens over it (`new-start.ts`).
+475. Show the job search picker on the Applications page before there is any application.
+476. Drop the Applications page's job search once the person opens an application from another. The list then shows every application, but opening one of the first search's brings that filter back (`use-search-filter.ts`).
+477. Give the focus back to the sidebar button after "Rename…" and "Agent for new applications…" in a narrow window, as "Remove…" does with `returnToRow`.

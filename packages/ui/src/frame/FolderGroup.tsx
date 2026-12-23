@@ -102,6 +102,7 @@ function Heading({ folder, list, menu, onPick }: HeadingProps) {
   };
   return (
     <div
+      data-part="folder-heading"
       className="group relative"
       onContextMenu={(event) => {
         if (!actions) return;
@@ -149,14 +150,14 @@ export function FolderGroup<R extends { readonly id: string }>(props: FolderGrou
     <li data-part="folder" className="py-0.5">
       <Heading folder={folder} list={list} menu={menu} onPick={onPick} />
       {folder.open && rows.length === 0 ? (
-        <p id={list} className="ps-7 pe-2 pb-1 text-small text-ink-muted">
+        <p id={list} className="ps-8 pe-2 pb-1 text-small text-ink-muted">
           {folder.empty}
         </p>
       ) : (
         <ul
           id={list}
           hidden={rows.length === 0}
-          className="flex flex-col divide-y divide-line ps-5 [&[hidden]]:hidden"
+          className="flex flex-col divide-y divide-line ps-6 [&[hidden]]:hidden"
         >
           {rows.map(draw)}
         </ul>

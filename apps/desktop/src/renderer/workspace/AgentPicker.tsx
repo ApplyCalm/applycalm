@@ -1,5 +1,5 @@
 import { Popover } from "@base-ui/react/popover";
-import { ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
@@ -176,13 +176,18 @@ interface ButtonProps {
   /** The model's name in its provider's list, once the list is read. */
   readonly modelName: string | undefined;
   readonly trigger: RefObject<HTMLButtonElement | null>;
+  /** Whether it is a dialog's field, and not a button in the message box's foot. */
+  readonly field: boolean;
   /** Opens the picker with a letter typed on the button in its search, as on every dropdown. */
   readonly onLetter: (letter: string) => void;
 }
 
-/** The button in the message box's foot, which names the agent of the next turn. */
+const IN_FOOT = "inline-flex h-8 max-w-full text-ink-muted hover:text-ink";
+const AS_FIELD = "flex h-9 w-full border border-line-strong bg-surface text-ink";
+
+/** The button that names the agent, of the next turn in the message box's foot. */
 function PickerButton(props: ButtonProps) {
-  const { agent, accounts, catalog, modelName, trigger, onLetter } = props;
+  const { agent, accounts, catalog, modelName, trigger, field, onLetter } = props;
   const { t } = useTranslation();
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
@@ -202,7 +207,7 @@ function PickerButton(props: ButtonProps) {
         event.preventDefault();
         onLetter(event.key);
       }}
-      className={`inline-flex h-8 min-w-0 max-w-full items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-sunken hover:text-ink data-popup-open:bg-sunken ${FOCUS}`}
+      className={`${field ? AS_FIELD : IN_FOOT} min-w-0 items-center gap-1 rounded-control px-2 text-small hover:bg-sunken data-popup-open:bg-sunken ${FOCUS}`}
     >
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
@@ -212,7 +217,7 @@ function PickerButton(props: ButtonProps) {
         </ColouredMark>
       </span>
       <AgentName picker agent={words} modelName={modelName} />
-      <Icon icon={ChevronUp} className="shrink-0" />
+      <Icon icon={field ? ChevronDown : ChevronUp} className="ms-auto shrink-0" />
     </Popover.Trigger>
   );
 }
@@ -334,6 +339,7 @@ export function AgentPicker(props: AgentPickerProps) {
         catalog={catalog}
         modelName={browser.cliModelName}
         trigger={trigger}
+        field={props.applies !== undefined}
         onLetter={search.openWith}
       />
       <PickerPopup

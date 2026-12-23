@@ -83,6 +83,12 @@ for (const [language, appearance] of [
       const dialog = await openAgent(page, say);
       await shown(dialog.getByText(say("searches.agentSettings")));
       const picker = dialog.locator("[data-part=agent-picker]");
+      // The whole field opens the list, as every dropdown does.
+      const widths = await picker.evaluate((one) => [
+        one.getBoundingClientRect().width,
+        one.closest("[data-part=agent-field]")?.getBoundingClientRect().width,
+      ]);
+      assert.equal(widths[0], widths[1]);
       await picker.click();
       const popup = page.locator("[data-part=agent-popup]");
       const opus = popup.getByRole("option").filter({ hasText: "Opus" });
