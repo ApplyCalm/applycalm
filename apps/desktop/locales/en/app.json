@@ -23,11 +23,11 @@
     },
     "notices": {
       "label": "Notifications",
-      "description": "Tells you when the agent needs you, a form is ready or the agent stopped early.",
+      "description": "Tells you when the agent needs you, a form is ready or the agent stopped early. Notifications show only while ApplyCalm's window is not in front.",
       "off": "Off",
-      "banner": "Notification",
+      "banner": "Notifications only",
       "sound": "Sound",
-      "both": "Both"
+      "both": "Notifications with sound"
     },
     "keepAwake": {
       "label": "Keep the computer awake",
@@ -361,7 +361,7 @@
     },
     "settle": {
       "section": "Quiet applications",
-      "label": "Settle after",
+      "label": "Move to Settled after",
       "description": "An application with no activity for this long moves to Settled in the sidebar. One that waits for you stays where it is.",
       "never": "Never"
     }
@@ -410,9 +410,10 @@
     "jobFailed": "Could not save the change to “{{role}}”. Try again.",
     "archiveReason": "Archiving stops any active run. You can reopen the application from its record.",
     "delete": "Delete",
+    "deleteAsk": "Delete…",
     "deleteTitle": "Delete this application?",
-    "deleteGoes": "Its messages, activity, tailored CV, answers for this job, attachments and downloads are removed from your computer. Any active run stops, and its page in the browser closes.",
-    "deleteStays": "Your profile, CVs and saved answers stay. You cannot undo this.",
+    "deleteGoes": "Its messages, activity, tailored CV, answers for this job, attachments and downloads are removed from your computer. If the agent is working on it, the agent stops. Its page in the browser closes.",
+    "deleteStays": "Your profile, CVs and saved answers stay.",
     "cancel": "Cancel",
     "recent": "Recent applications",
     "actions": "Actions",
@@ -467,8 +468,8 @@
     "openCvPdf": "Open the PDF",
     "pin": "Pin",
     "unpin": "Unpin",
-    "settle": "Settle",
-    "unsettle": "Unsettle",
+    "settle": "Move to Settled",
+    "unsettle": "Move back to Working on",
     "snooze": "Snooze",
     "snoozeAt": "Comes back at {{time}}",
     "snoozeTomorrow": "Tomorrow",

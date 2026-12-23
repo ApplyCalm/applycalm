@@ -1,5 +1,5 @@
-// When a snoozed application may come back: tomorrow, in a week or on a day the person picks, each
-// at the hour T3 Code's snoozes end.
+// When a snoozed application may come back: each of the next days in order, at the hour T3 Code's
+// snoozes end, with tomorrow and a week from now named.
 import type { TFunction } from "i18next";
 
 import { clock, dayMonth, type Locale, longDay } from "../format.ts";
@@ -24,21 +24,18 @@ export const morningAfter = (now: Date, days: number): Date =>
 export const snoozeHeading = (t: TFunction, now: Date, locale: Locale): string =>
   t("record.snoozeAt", { time: clock(morningAfter(now, 1), locale) });
 
-/** The times on offer: tomorrow and a week from now first, then each other day in order. */
+/** The times on offer, in the order of their dates. */
 export function snoozeTimes(t: TFunction, now: Date, locale: Locale): SnoozeTime[] {
-  const named = (days: number, label: string): SnoozeTime => {
-    const at = morningAfter(now, days);
-    return { until: at.toISOString(), label, day: dayMonth(at, locale) };
-  };
-  const days = Array.from({ length: DAYS }, (_, index) => index + 1).filter(
-    (ahead) => ahead !== 1 && ahead !== 7,
-  );
-  return [
-    named(1, t("record.snoozeTomorrow")),
-    named(7, t("record.snoozeWeek")),
-    ...days.map((ahead) => {
-      const at = morningAfter(now, ahead);
-      return { until: at.toISOString(), label: longDay(at, locale) };
-    }),
-  ];
+  const names = new Map([
+    [1, t("record.snoozeTomorrow")],
+    [7, t("record.snoozeWeek")],
+  ]);
+  return Array.from({ length: DAYS }, (_, index) => {
+    const at = morningAfter(now, index + 1);
+    const until = at.toISOString();
+    const name = names.get(index + 1);
+    return name === undefined
+      ? { until, label: longDay(at, locale) }
+      : { until, label: name, day: dayMonth(at, locale) };
+  });
 }

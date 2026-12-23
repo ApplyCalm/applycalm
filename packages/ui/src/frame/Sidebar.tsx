@@ -112,7 +112,8 @@ function rowDrop(drop: RowDrop | undefined, id: string, onPick: (() => void) | u
 
 type WorkingOnProps = Pick<SidebarProps, "workingOn" | "newApplication" | "onPick">;
 
-function measureEdges(list: HTMLUListElement) {
+/** Marks how far a list's rows run past each edge, which the style's fades follow. */
+export function measureEdges(list: HTMLElement) {
   const room = list.scrollHeight - list.clientHeight;
   const above = Math.max(0, Math.min(list.scrollTop, room));
   list.toggleAttribute("data-scrollable", room > 0);

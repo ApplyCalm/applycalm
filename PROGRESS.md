@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
 - 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
 - 2026-12-23 Keep the page in view when a CV goes from a small zoom to Fit width on a screen that rounds its place down.
+- 2026-12-23 Show the day a snoozed row comes back, keep Delete in sight in a small window, put the snooze days in order and name what each choice does.
 - 2026-12-23 Keep pictures of the job menu, snooze, Settled, the delete question and the notification settings.
 - 2026-12-23 Research where Arabic-speaking job seekers apply, and propose a route for each board.
 - 2026-12-23 Ask about the AI service in the person's Codex settings in plain words, with each address on its own line and what to do instead.
@@ -63,6 +64,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
 - 2026-12-23 Refuse a file name that Windows cannot hold.
 - 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
-- 2026-12-23 Close the holes the council found in the new checks.
-- 2026-12-23 Close the app when a test's last picture cannot be kept, and tie known breaks to their pages.
-- 2026-12-23 The red check says one or more tests fail, which is what it found.

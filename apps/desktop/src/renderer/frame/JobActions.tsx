@@ -127,6 +127,6 @@ export function useJobGroup(
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });
   if (job.status !== "archived")
     items.push({ label: t("commands.archive"), icon: Archive, run: asks("archive") });
-  items.push({ label: t("commands.delete"), icon: Trash2, run: asks("delete") });
+  items.push({ label: t("commands.deleteAsk"), icon: Trash2, danger: true, run: asks("delete") });
   return { label, items };
 }
