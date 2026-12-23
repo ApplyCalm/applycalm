@@ -174,12 +174,18 @@ async function runDeliverable(
   if (wrote) await runDeliverable(next, next.runIfIdle, deliverable);
 }
 
+/** Keeps the note that no CV is left to propose, which offers Try again. */
+async function tellNoCv(next: NextTurns, application: number): Promise<void> {
+  await next.workspace(noteNoCv(application));
+  next.changed(application);
+}
+
 /**
  * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
- * person chose a CV while it worked, a fill turn to filling when the person answered its
- * questions while it ended, and a pack or email turn to another when the person wrote while it
- * worked. No other turn starts itself again.
+ * person chose a CV while it worked, or to that note when they removed their last one, a fill turn
+ * to filling when the person answered its questions while it ended, and a pack or email turn to
+ * another when the person wrote while it worked. No other turn starts itself again.
  */
 async function fitAfter(
   next: NextTurns,
@@ -188,10 +194,7 @@ async function fitAfter(
   run: NextTurns["runTurn"],
 ): Promise<void> {
   const due = await next.workspace(dueTurn(application));
-  if (due === "noCv") {
-    await next.workspace(noteNoCv(application));
-    next.changed(application);
-  }
+  if (due === "noCv") await tellNoCv(next, application);
   if (due === "tailor") await tailor(next, application, link, run);
   if (due === "fill") await fill(next, application, link, run);
   if (due === "pack")
@@ -215,8 +218,9 @@ async function fitAfter(
       made.helpers(),
     );
   if (!(await run({ application, link, turn, tools }))) return;
-  if ((await next.workspace(dueTurn(application))) === "tailor")
-    await tailor(next, application, link, next.runIfIdle);
+  const after = await next.workspace(dueTurn(application));
+  if (after === "tailor") await tailor(next, application, link, next.runIfIdle);
+  if (after === "noCv") await tellNoCv(next, application);
 }
 
 /** Runs follow-up job turns while the previous turn ended well, job is still due, and new messages queued. */

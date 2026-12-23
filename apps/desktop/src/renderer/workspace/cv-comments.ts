@@ -48,10 +48,10 @@ export const deleted = (now: CvComments, index: number): CvComments => ({
 
 /**
  * The comments to send, in the order of the changes the card offers. An open box counts as what it
- * holds, so words the person wrote and did not finish go too.
+ * holds, so words the person wrote and did not finish go too, and an emptied one sends none.
  */
 export const toSend = (now: CvComments, offered: readonly number[]): CvComment[] =>
   offered.flatMap((index) => {
-    const text = (now.drafts.get(index)?.trim() || now.finished.get(index)) ?? "";
+    const text = (now.drafts.get(index) ?? now.finished.get(index) ?? "").trim();
     return text === "" ? [] : [{ index, text }];
   });

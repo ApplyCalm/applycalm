@@ -19,10 +19,10 @@ void test("a finished comment is sent with its words trimmed, in the order of th
   ]);
 });
 
-void test("words left in an open box are sent, and a blank box sends the comment it opened on", () => {
+void test("words left in an open box are sent, and an emptied box sends no comment", () => {
   const kept = finished(drafted(NO_COMMENTS, 0, "Shorter"), 0);
   assert.deepEqual(toSend(drafted(kept, 0, "Longer"), [0]), [{ index: 0, text: "Longer" }]);
-  assert.deepEqual(toSend(drafted(kept, 0, "  "), [0]), [{ index: 0, text: "Shorter" }]);
+  assert.deepEqual(toSend(drafted(kept, 0, "  "), [0]), []);
   assert.deepEqual(toSend(drafted(NO_COMMENTS, 0, "  "), [0]), []);
 });
 

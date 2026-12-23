@@ -5,10 +5,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { addCv } from "@applycalm/core/cvs";
 import { handOff } from "@applycalm/core/fill";
 import { keepMessage } from "@applycalm/core/messages";
-import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
+import { removeCv } from "@applycalm/core/remove-cv";
+import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { Schema } from "effect";
 import {
   confirmedTurns,
@@ -165,6 +167,52 @@ void test("the turn after Not this site and a Hand back still names the site the
       refused,
       handedBack: true,
     });
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("a fit turn whose last CV the person removed while it worked says no CV is left", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const link = "https://kestrel-jobs.example/jobs/12";
+    const untitled = { company: null, roleTitle: null, location: null, sourceUrl: link };
+    const application = await workspace(addApplication({ ...untitled, status: "in_progress" }));
+    const job = { company: "Kestrel Maps", role: "Engineer", description: "Draws maps." };
+    await workspace(recordJob(folder, application, { ...job, language: "en" }));
+    const first = await workspace(startRun(application, "codex"));
+    const evidence = "Only on the board.";
+    await workspace(proposeRoute(first, { kind: "board_only", evidence }));
+    await workspace(endRun(first, "ended"));
+    const blank = { name: "Maps", language: "en", title: "", summary: "", entryIds: [] };
+    const cv = await workspace(addCv({ ...blank, template: "clean-classic" }));
+    let changes = 0;
+    const runTurn: NextTurns["runTurn"] = async () => {
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(removeCv(cv));
+      await workspace(endRun(run, "ended"));
+      return true;
+    };
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => {
+        changes += 1;
+      },
+      playbooks: [],
+      appLanguage: () => "en",
+      runTurn,
+      runIfIdle: runTurn,
+    };
+    await goOn(next, application, link);
+    const runs = await workspace(runsOf(application));
+    assert.equal(runs.length, 2);
+    assert.deepEqual(
+      runs.at(-1)?.events.map(({ kind }) => kind),
+      ["noCv"],
+    );
+    assert.equal(changes, 1);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
