@@ -3,9 +3,9 @@
 // never a path.
 import { basename } from "node:path";
 import {
+  heldPath,
   keepOriginal,
   listOriginals,
-  originalPath,
   sweepOriginals,
   withOriginals,
 } from "@applycalm/core/cv-originals";
@@ -56,8 +56,9 @@ export async function showOwnFile(
   reveal: (path: string) => void,
 ): Promise<void> {
   const original = (await workspace(listOriginals(folder))).get(cv);
-  if (original === undefined) throw new Error(`CV ${cv} has no file of its own.`);
-  reveal(originalPath(folder, original));
+  const path = original && heldPath(folder, original);
+  if (path === undefined) throw new Error(`CV ${cv} has no file of its own.`);
+  reveal(path);
 }
 
 /** Removes CV `cv`, then its own file. A file that stays is reported, and the next start takes it. */
