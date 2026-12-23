@@ -37,6 +37,7 @@ import {
   type Shot,
   shotsOf,
 } from "./approval-steps.ts";
+import { untilEnded } from "./fill-steps.ts";
 import { attachmentShot, fitCard } from "./fit-steps.ts";
 import { endings, heard, runsShown, shownId, stopNote } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
@@ -253,6 +254,36 @@ void test("Stop while a request waits is a no, and its card asks nothing more", 
     await app.close();
   }
 });
+
+void test(
+  "Skip while a request waits is a no, and the skipped job asks nothing more",
+  LIMIT,
+  async () => {
+    const late = { afterCalls: true } as const;
+    const app = await askedApp("approvals-skip", [
+      { ...COMMAND, ...late },
+      { ...PERMISSIONS, ...late },
+    ]);
+    const { page, say, userData } = app;
+    try {
+      await asking(page, say("approval.command"));
+      const fit = await fitCard(page, say);
+      await fit.getByRole("button", { name: say("fit.skip"), exact: true }).click();
+      await shown(cardOf(page), { state: "detached", timeout: STEP_MS });
+      await shown(page.getByText(say("approval.unanswered"), { exact: true }), {
+        timeout: STEP_MS,
+      });
+      await untilEnded(page, "ended");
+      assert.deepEqual(await keptAnswers(page), ["unanswered"]);
+      assert.deepEqual(heard(userData, COMMAND.method), [{ decision: "decline" }]);
+      assert.equal(heard(userData, PERMISSIONS.method).length, 1);
+      const [listed] = await page.evaluate(() => window.applycalm.listApplications());
+      assert.equal(listed?.status, "archived");
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a quit while a request waits is a no, which the next start shows", LIMIT, async () => {
   const app = await askedApp("approvals-quit", [COMMAND]);
