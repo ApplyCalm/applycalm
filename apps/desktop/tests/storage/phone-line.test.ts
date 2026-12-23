@@ -15,6 +15,8 @@ import { phoneAsker } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
 import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
 import type { KeptPages } from "../../src/main/kept-tabs.ts";
+import { requestOrder } from "../../src/main/job-request-order.ts";
+import { phoneJob } from "../../src/main/phone-job.ts";
 import { phoneTries } from "../../src/main/phone-retry.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { addSupportCv, approvedFill, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
@@ -23,6 +25,7 @@ import { type Desk, deskOn } from "./phone-desk.ts";
 import { viewOf } from "./phone-view.ts";
 
 const LIMIT = { timeout: 20_000 };
+const NO_TAB = { user: undefined, formHeld: false, persons: () => false };
 const SEARCH = { recipient: { searchModel: null } };
 
 /** A tab for every application, which no turn of these tests reaches. */
@@ -361,6 +364,44 @@ for (const [what, starts] of [
         assert.equal((await app.count(search)) - before, starts);
       }),
   );
+
+void test(
+  "a phone takes its application out of the line, and a late Stop changes nothing",
+  LIMIT,
+  (t) =>
+    withPhone(async (desk, phone) => {
+      const app = await started(desk, t.signal);
+      const { workspace } = desk;
+      const answered = await readJob(workspace, app.folder);
+      await phoneAnswers(desk, app.jobs, answered, phone);
+      const seen = async () => {
+        const waitsInLine = (await app.line.placeOf(answered)) === "waits";
+        const view = await viewOf(workspace, answered, {
+          turnDue: true,
+          ...(waitsInLine ? { waitsInLine } : {}),
+        });
+        const { inLine, busy, retry, turn } = await phoneJob(workspace, view, NO_TAB);
+        return { inLine, busy, turn, tries: retry !== null };
+      };
+      assert.deepEqual(await seen(), { inLine: true, busy: true, turn: null, tries: false });
+      const { stop } = requestOrder(app.jobs, new Map());
+      const application = String(answered);
+      await stop({ application, turnId: 1 });
+      // Its Stop can wait behind another step, and the person remove the phone meanwhile.
+      await stop(
+        { application, inLine: true },
+        phoneAsker(() => false, phone),
+      );
+      assert.equal(await app.line.placeOf(answered), "waits");
+      const before = await app.count(answered);
+      await stop({ application, inLine: true });
+      assert.deepEqual(await workspace(waitingLine), []);
+      assert.deepEqual(await seen(), { inLine: undefined, busy: false, turn: null, tries: true });
+      await app.release();
+      await app.quiet();
+      assert.equal(await app.count(answered), before);
+    }),
+);
 
 void test("the app that quits as a phone's answer joins keeps the whole entry", LIMIT, (t) =>
   withPhone(async (desk, phone) => {

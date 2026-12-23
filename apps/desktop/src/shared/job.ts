@@ -31,10 +31,11 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
-export const StopJobSchema = Schema.Struct({
-  application: ApplicationIdSchema,
-  turnId: Schema.UndefinedOr(Schema.Int),
-});
+export const StopJobSchema = Schema.Union([
+  Schema.Struct({ application: ApplicationIdSchema, turnId: Schema.UndefinedOr(Schema.Int) }),
+  /** A phone's, for an application that waits in the line, whose turn has not begun. */
+  Schema.Struct({ application: ApplicationIdSchema, inLine: Schema.Literal(true) }),
+]);
 
 /** What the page calls to stop work on an application. */
 export interface JobStops extends HelperCalls {

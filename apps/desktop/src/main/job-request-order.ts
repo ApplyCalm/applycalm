@@ -10,14 +10,21 @@ import type { StopJobSchema } from "../shared/job.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { askedBy, currentWhile } from "./fill-control.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
+import { pageWork, untilOver } from "./under-way.ts";
 
 // A slow read must precede the next turn. Stop takes effect immediately, even for
 // messages that are still saving and would otherwise start that turn.
 export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) {
   const pending = new Map<number, OneAtATime>();
   const stops = new Map<number, number>();
-  async function stop({ application, turnId }: typeof StopJobSchema.Type) {
+  async function stop(
+    { application, ...what }: typeof StopJobSchema.Type,
+    { still }: Asker = THE_PAGE,
+  ) {
     const id = Number(application);
+    // A quit waits for it, as for the page's own Remove from the line.
+    if ("inLine" in what) return untilOver(pageWork, Promise.resolve(runs.line?.remove(id, still)));
+    const { turnId } = what;
     // A late click must also leave the next turn's queued messages alone.
     if (turnId !== undefined && runs.activity(id).turnId !== turnId) return;
     stops.set(id, (stops.get(id) ?? 0) + 1);
