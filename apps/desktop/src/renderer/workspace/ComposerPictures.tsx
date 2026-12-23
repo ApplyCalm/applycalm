@@ -217,8 +217,7 @@ export function DraftFilesNote({ id, attached }: DraftFilesNoteProps) {
   return (
     <div role="status" className={attached ? undefined : "sr-only"}>
       {attached ? (
-        <p id={id} className="flex items-center gap-2 text-small text-ink-muted">
-          <Icon icon={CircleAlert} className="text-attention" />
+        <p id={id} className="text-small text-ink-muted">
           {t("composer.draftFiles")}
         </p>
       ) : null}
@@ -246,21 +245,41 @@ export function FoldedNote({ name }: { readonly name: string | undefined }) {
   );
 }
 
-export function RefusedNote({ refused }: { readonly refused: Refused | undefined }) {
-  const { t } = useTranslation();
-  const locale = useLocale();
+interface DraftLineProps {
+  /** An alert says what went wrong. A status says what waits on the person. */
+  readonly role: "alert" | "status";
+  readonly words: string | null;
+  readonly part?: string;
+}
+
+/** A line that says why the draft cannot go, or what stayed out of it. */
+export function DraftLine({ role, words, part }: DraftLineProps) {
+  const [line, icon] =
+    role === "alert" ? ["text-danger", ""] : ["text-ink-muted", "text-attention"];
   // The region is there before its words, so a screen reader says them when they come.
   return (
     <p
-      role="alert"
-      data-part="attach-refused"
+      role={role}
+      data-part={part}
       className={
-        refused === undefined
+        words === null
           ? "sr-only"
-          : `max-h-[2lh] overflow-y-auto overscroll-contain text-small leading-5 wrap-anywhere text-danger ${FOCUS}`
+          : `flex max-h-[2lh] items-start gap-2 overflow-y-auto overscroll-contain text-small leading-5 ${line} ${FOCUS}`
       }
     >
-      {refused === undefined ? null : refusedWords(t, locale, refused)}
+      {words === null ? null : (
+        <>
+          <Icon icon={CircleAlert} className={`mt-0.5 ${icon}`} />
+          <span className="min-w-0 wrap-anywhere">{words}</span>
+        </>
+      )}
     </p>
   );
+}
+
+export function RefusedNote({ refused }: { readonly refused: Refused | undefined }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const words = refused === undefined ? null : refusedWords(t, locale, refused);
+  return <DraftLine role="alert" part="attach-refused" words={words} />;
 }

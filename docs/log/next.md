@@ -415,20 +415,20 @@ The numbers from 402 to 410 are left for other branches.
 427. Changing a job's skills on My profile leaves a removed skill in the kept skill order of a saved CV until that CV is saved again (`saveJobWork` in `profile-store.ts` never calls `dropGoneSkills`). The CV does not print it.
 428. Deleting an application in the moment its due turn starts can show an error, as the request still reads the deleted application (`withGoing` in `job-going.ts`, `removeJob` in `job-remove.ts`).
 
-The numbers from 429 to 439 are left for other branches.
+The number 429 is left for another branch.
+
+430. Tell the agent in the fill turn's words that an answer can come with files. The turn's data name each answer's files and give their text, and `job-task.ts` says so only of a message's files. A change to it is a task of its own (rule 28).
+431. Tell the turn which file is whose when two of an application have one name. The turn's data name an answer's files and a message's files by name alone, so with two called `certificate.pdf` the agent may read the wrong one with an answer.
+432. Show the files of each answer on an application's record. It lists the answers in words only.
+433. Three small marks of the attachment previews (screen critique of 2026-12-23). A large picture is held to about 726 px with empty bands beside it. A light picture has no edge line on the light dialog. A PDF of one page shows its page arrows, dimmed.
+
+The numbers from 434 to 439 are left for other branches.
 
 440. Stop a sign-out of Codex when neither save that takes back the yes to the email and plan went. Today it goes on, so an account signed in later in Codex itself shows its email and plan without a new yes (`signOutOf` in `codex-overview.ts`, council on the small views).
 441. Offer Cancel sign-in while the yes to the email and plan is being taken back. The button comes only once that save ends (`use-codex-accounts.ts`, council on the small views).
 442. Close find on page when a site shows another job by changing only the part of the address after `#`. A page also changes that part to scroll, so the two need telling apart (`page-find.ts`, council on the small views).
 
 The numbers from 443 to 459 are left for other branches.
-The number 429 is left for another branch.
-
-430. Tell the agent in the fill turn's words that an answer can come with files. The turn's data name each answer's files and give their text, and `job-task.ts` says so only of a message's files. A change to it is a task of its own (rule 28).
-431. Tell the turn which file is whose when two of an application have one name. The turn's data name an answer's files and a message's files by name alone, so with two called `certificate.pdf` the agent may read the wrong one with an answer.
-432. Show the files of each answer on an application's record. It lists the answers in words only.
-
-The numbers from 433 to 459 are left for other branches.
 
 460. Let the agent open a closed part of a form. A press on "Expand all sections", or on a heading with `aria-expanded="false"` such as "Profile Information", goes to the person with `button_needs_human`, on any site. On the made-up SuccessFactors form (`apps/desktop/tests/saved/shapes/successfactors.html`) all 19 questions stand in closed parts, so the person presses once before the agent can fill any. The fix is in the guard (`steps.ts`): a `type="button"` that says `aria-expanded="false"`, opens a part of its own page and names no sending.
 461. Say in the read that a button opens a list. The read shows `button "Country Canada Required"` and `button "Select One Required"` on the made-up Workday form, though each has `aria-haspopup="listbox"`, so the agent must guess that `select` works there. A `click` instead hands the tab to the person with `button_needs_human`. The fix is in `snapshot.ts`, and the guard could answer such a click with a refusal that names `select`.

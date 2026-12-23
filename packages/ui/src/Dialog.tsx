@@ -7,7 +7,7 @@ interface DialogProps {
   /** Escape or a press outside it asks to close it. The owner of `open` decides. */
   readonly onClose: (event: Event) => void;
   readonly title: string;
-  readonly description: ReactNode;
+  readonly description?: ReactNode;
   readonly children: ReactNode;
   /** Its buttons, at the end of its foot. */
   readonly footer: ReactNode;
@@ -41,12 +41,16 @@ export function Dialog(props: DialogProps) {
             return focusAfter?.current ?? true;
           }}
           // The wide size of T3 Code's wizard, which its add-account dialog takes.
-          className={`fixed inset-0 z-50 m-auto flex h-fit max-h-full w-full flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none ${props.narrow === true ? "max-w-md" : "max-w-3xl"}`}
+          className={`fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100%-2rem)] w-full flex-col gap-3 rounded-card border border-line bg-raised p-5 text-ink shadow-menu outline-none ${props.narrow === true ? "max-w-md" : "max-w-3xl"}`}
         >
-          <BaseDialog.Title className="text-heading font-medium">{props.title}</BaseDialog.Title>
-          <BaseDialog.Description className="text-body text-ink-muted">
-            {props.description}
-          </BaseDialog.Description>
+          <BaseDialog.Title className="text-heading font-medium wrap-anywhere">
+            {props.title}
+          </BaseDialog.Title>
+          {props.description === undefined ? null : (
+            <BaseDialog.Description className="text-body text-ink-muted">
+              {props.description}
+            </BaseDialog.Description>
+          )}
           {/* Long content scrolls here, so the title and the buttons stay in the window. The space
               around it holds the focus ring of a field, which the scrolling would cut. */}
           <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">

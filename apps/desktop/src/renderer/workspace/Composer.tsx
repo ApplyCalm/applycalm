@@ -7,7 +7,7 @@ import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
 import { type BoxDraft, boxes } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
-import { AttachButton } from "./ComposerPictures.tsx";
+import { AttachButton, DraftFilesNote } from "./ComposerPictures.tsx";
 import type { Preview } from "./attachment-preview.ts";
 import { DraftFiles } from "./DraftFiles.tsx";
 import { isLockedFile } from "./locked-pdf.ts";
@@ -154,8 +154,9 @@ export function Composer(props: ComposerProps) {
       {picker ? (
         <FolderDialog picker={picker} field={field} attach={files.chooser.onFiles} />
       ) : null}
-      <DraftFiles files={files} warning={warning} note="draft-files-note" />
+      <DraftFiles files={files} warning={warning} />
       <UnsentNote unsent={unsent} />
+      <DraftFilesNote id="draft-files-note" attached={attached} />
       <form
         onSubmit={(event) => {
           event.preventDefault();

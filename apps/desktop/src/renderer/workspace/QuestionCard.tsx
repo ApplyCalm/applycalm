@@ -13,7 +13,7 @@ import { useAnswerDraft } from "./answer-draft.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { pressOnce } from "./choice-press.ts";
 import { offReasonOf } from "./composer-send.ts";
-import { AttachButton } from "./ComposerPictures.tsx";
+import { AttachButton, DraftFilesNote } from "./ComposerPictures.tsx";
 import { DraftFiles } from "./DraftFiles.tsx";
 import { KeepPlace } from "./feed-follow.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
@@ -109,17 +109,14 @@ function useAnswerFiles(number: number | undefined) {
 
 type DraftFilesOf = ReturnType<typeof useDraftFiles>;
 
-/** The files that go with the answer, and where they go. */
+/** The files that go with the answer. The line under the message box says where they go. */
 function AnswerFiles({ files }: { readonly files: DraftFilesOf }) {
-  const { t } = useTranslation();
   const note = useId();
   if (!files.takes) return null;
   return (
     <div data-part="answer-draft-files" className="flex flex-col gap-2">
-      <DraftFiles files={files} warning={files.warning} note={note} />
-      {files.attached ? (
-        <p className="text-small text-ink-muted">{t("composer.toProviderWithPictures")}</p>
-      ) : null}
+      <DraftFiles files={files} warning={files.warning} />
+      <DraftFilesNote id={note} attached={files.attached} />
     </div>
   );
 }
