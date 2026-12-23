@@ -9,6 +9,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { PageAskSchema, type PageFindEvent } from "../shared/browser.ts";
 import { FIND, pressedChord } from "../shared/chord.ts";
 import { handle } from "./ipc.ts";
+import { agentHas } from "./tab-driver.ts";
 
 /** Whether a key press in the tab's page is the find shortcut. */
 const asksFind = (input: Input): boolean =>
@@ -45,11 +46,9 @@ interface Searched {
 
 /** Answers the find bar's calls, and gives what to call with the page on show at each change. */
 export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
-  const heard = new WeakSet<WebContents>();
+  const finders = new WeakMap<WebContents, PageFinder>();
   let shown: WebContents | undefined;
   let searched: Searched | undefined;
-  // Whether the shortcut came from the tab's page, which then gets the keys back.
-  let fromPage = false;
   const tell = (event: PageFindEvent) => {
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.pageFind, event);
   };
@@ -65,7 +64,6 @@ export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
   };
   const hear = (page: WebContents) => {
     hearFind(page, () => {
-      fromPage = true;
       // On macOS Electron brings the window forward with the keys, so one the person left stays.
       if (window.isFocused()) window.webContents.focus();
       tell({ kind: "asked" });
@@ -76,28 +74,39 @@ export function serveFind(window: BrowserWindow): (shown: WebContents) => void {
   };
   handle(window, CHANNELS.findOnPage, PageAskSchema, (ask) => {
     if (shown === undefined || shown.isDestroyed()) return;
-    searched ??= {
-      page: shown,
-      owner: tabOwners.ownerOf(shown.id),
-      finder: findOn(shown, (found) => tell({ kind: "found", ...found })),
-    };
+    const finder = finders.get(shown);
+    if (finder === undefined) return;
+    searched ??= { page: shown, owner: tabOwners.ownerOf(shown.id), finder };
     searched.finder.look(ask);
   });
-  handle(window, CHANNELS.stopFind, Schema.Undefined, () => {
-    const back = fromPage ? searched?.page : undefined;
+  handle(window, CHANNELS.stopFind, Schema.Boolean, (toPage) => {
+    const back = toPage ? searched?.page : undefined;
     end();
-    fromPage = false;
     if (back === undefined || back.isDestroyed()) return false;
+    // The next key in the agent's own tab would take it from the agent. A tab that one opened takes
+    // no key from it.
+    if (agentHas(back.id) && !tabOwners.isChild(back.id)) return false;
     if (window.isFocused()) back.focus();
     return true;
   });
+  const check = () => {
+    if (searched === undefined) return;
+    const { page, owner } = searched;
+    if (page !== shown || page.isDestroyed() || tabOwners.ownerOf(page.id) !== owner) close();
+  };
+  // Another application's turn takes the tab before it opens a page there.
+  window.once("closed", tabOwners.onBind(check));
   return (page) => {
-    if (!heard.has(page)) {
-      heard.add(page);
+    if (!finders.has(page)) {
+      finders.set(
+        page,
+        findOn(page, (found) => {
+          if (searched?.page === page) tell({ kind: "found", ...found });
+        }),
+      );
       hear(page);
     }
     shown = page;
-    if (searched === undefined) return;
-    if (searched.page !== page || tabOwners.ownerOf(page.id) !== searched.owner) close();
+    check();
   };
 }

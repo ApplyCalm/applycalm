@@ -52,18 +52,21 @@ export function useOutcome(): readonly [Outcome, (next: Found) => void] {
 interface StepsProps {
   /** Whether the field holds a phrase. */
   readonly has: boolean;
+  readonly waits: boolean;
   readonly outcome: Outcome;
   readonly onStep: (by: 1 | -1) => void;
   readonly onClose: () => void;
 }
 
 /** The match in hand of how many, a step each way and Close, over the end of the field. */
-function Steps({ has, outcome: { found, said }, onStep, onClose }: StepsProps) {
+function Steps({ has, waits, outcome: { found, said }, onStep, onClose }: StepsProps) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const counts = has && !waits;
+  const still = found.of === 0 || waits;
   const place = ({ at, of }: Found) => ({ at: year(at, locale), of: year(of, locale) });
   const heard = ({ found: outcome }: Said) => {
-    if (!has || outcome === undefined) return "";
+    if (!counts || outcome === undefined) return "";
     return outcome.of === 0 ? t("find.saidNone") : t("find.said", place(outcome));
   };
   return (
@@ -75,20 +78,20 @@ function Steps({ has, outcome: { found, said }, onStep, onClose }: StepsProps) {
       <bdi
         aria-hidden="true"
         data-part="find-count"
-        className={`min-w-10 shrink-0 text-center text-small tabular-nums ${has && found.of === 0 ? "text-danger" : "text-ink-muted"}`}
+        className={`min-w-10 shrink-0 text-center text-small tabular-nums ${counts && found.of === 0 ? "text-danger" : "text-ink-muted"}`}
       >
-        {has ? t("find.count", place(found)) : ""}
+        {counts ? t("find.count", place(found)) : ""}
       </bdi>
       <IconButton
         icon={ChevronUp}
         name={t("find.previous")}
-        disabled={found.of === 0}
+        disabled={still}
         onClick={() => onStep(-1)}
       />
       <IconButton
         icon={ChevronDown}
         name={t("find.next")}
-        disabled={found.of === 0}
+        disabled={still}
         onClick={() => onStep(1)}
       />
       <IconButton icon={X} name={t("find.close")} onClick={onClose} />
@@ -102,6 +105,8 @@ interface FindFieldProps {
   /** Counts the asks for the bar. Each one gives the field the keys and selects its phrase. */
   readonly asked: number;
   readonly outcome: Outcome;
+  /** Whether new words have no outcome yet, so the last one's count is not theirs. */
+  readonly waits?: boolean;
   readonly onQuery: (query: string) => void;
   readonly onStep: (by: 1 | -1) => void;
   readonly onClose: () => void;
@@ -112,7 +117,8 @@ interface FindFieldProps {
  * The phrase takes its direction from its own words, and the room kept for the count and the
  * buttons stays at the page's end.
  */
-export function FindField({ label, asked, outcome, fieldClass, ...on }: FindFieldProps) {
+export function FindField(props: FindFieldProps) {
+  const { label, asked, outcome, waits = false, fieldClass, ...on } = props;
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -145,7 +151,13 @@ export function FindField({ label, asked, outcome, fieldClass, ...on }: FindFiel
         onKeyDown={step}
         className={`w-full rounded-control border border-line-strong ps-3 pe-48 text-body [unicode-bidi:plaintext] placeholder:text-ink-muted ${fieldClass} ${FOCUS}`}
       />
-      <Steps has={query.trim() !== ""} outcome={outcome} onStep={on.onStep} onClose={on.onClose} />
+      <Steps
+        has={query.trim() !== ""}
+        waits={waits}
+        outcome={outcome}
+        onStep={on.onStep}
+        onClose={on.onClose}
+      />
     </>
   );
 }

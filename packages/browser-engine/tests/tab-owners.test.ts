@@ -54,6 +54,18 @@ void test("an application whose posting closed has no tab to come back to", () =
   assert.deepEqual([10, 11, 12].map(owners.ownerOf), [undefined, undefined, undefined]);
 });
 
+void test("a listener hears each binding of the primary tab until it stops", () => {
+  const owners = createTabOwners();
+  const heard: (number | undefined)[] = [];
+  const stop = owners.onBind(() => heard.push(owners.ownerOf(10)));
+  owners.bindPrimary(10, 1);
+  owners.inheritChild(10, 11);
+  owners.bindPrimary(10, 2);
+  stop();
+  owners.bindPrimary(10, 3);
+  assert.deepEqual(heard, [1, 2]);
+});
+
 void test("child tabs inherit their opener's application and keep it after the primary tab switches", () => {
   const owners = createTabOwners();
   owners.bindPrimary(10, 1);

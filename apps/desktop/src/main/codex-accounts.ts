@@ -350,6 +350,30 @@ export const showAccountDetails = (settings: Settings, { account, show }: CodexA
     ...(show ? { showDetails: true } : {}),
   }));
 
+/** The home whose sign-in `account` uses, with ApplyCalm's data folder by its real path. */
+const loginHome = (data: string, { home, id }: CodexAccount) => home ?? madeHome(data, id);
+
+/**
+ * The settings with the email and plan hidden for `id`, or for the person's own Codex when null,
+ * and for each account on the same sign-in. `own` is the default Codex folder, when it is there.
+ */
+export function hideAccountDetails(
+  settings: Settings,
+  id: string | null,
+  { data, own }: { readonly data: string; readonly own: string | undefined },
+): Settings {
+  const home = id === null ? own : loginHome(data, accountIn(settings, id));
+  const sharing = accountsOf(settings).filter((item) => loginHome(data, item) === home);
+  const hidden = [
+    ...(id === null || own === home ? [null] : []),
+    ...sharing.map((item) => item.id),
+  ];
+  return hidden.reduce<Settings>(
+    (current, account) => showAccountDetails(current, { account, show: false }),
+    settings,
+  );
+}
+
 /** The settings with runs on `id`, or on the person's own Codex when `id` is null. */
 export function chooseAccount(settings: Settings, id: string | null): Settings {
   const {
@@ -384,7 +408,7 @@ export async function defaultHolder(data: string, settings: Settings, own: strin
 export async function defaultAliases(data: string, settings: Settings, own: string) {
   const root = await realpath(data);
   return accountsOf(settings)
-    .filter((item) => (item.home ?? madeHome(root, item.id)) === own)
+    .filter((item) => loginHome(root, item) === own)
     .map((item) => item.id);
 }
 

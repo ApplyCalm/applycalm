@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { findOn, type PageAsk, type PageFound } from "@applycalm/browser-engine/find";
 import { agentDrives } from "@applycalm/browser-engine/owner";
-import { asAgent, mayPost } from "@applycalm/browser-engine/presses";
+import { agentMoves, asAgent, mayPost } from "@applycalm/browser-engine/presses";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, type WebContents } from "electron";
 import { hearFind } from "../../src/main/page-find.ts";
@@ -83,18 +83,27 @@ export async function findOnTab(run: { readonly page: string; readonly result: s
   const around = await ask({ text: "HIVE", forward: false, fresh: false });
   const none = await ask({ text: "orchid", forward: true, fresh: true });
   // The act has the field when the person asks, so the search waits until the act has ended.
-  const during = await asAgent(page, async () => {
+  const askDuring = async () => {
     await inPage(page, "document.getElementById('name').focus()");
     const before = heard();
     const asked = ask({ text: "HIVE", forward: true, fresh: true });
     const focus = await inPage(page, FOCUS);
     return { asked, focus, found: heard() - before };
-  });
+  };
+  const during = await asAgent(page, askDuring);
   const waited = await during.asked;
+  // Between two inputs of one act, the act still runs though none of its input does.
+  const between = await agentMoves(askDuring);
+  const waitedAgain = await between.asked;
+  // A bar closed and opened again during one act: the late stop leaves the new words' search.
+  await agentMoves(async () => stop());
+  const reopened = await ask({ text: "HIVE", forward: true, fresh: true });
+  const onward = await ask({ text: "HIVE", forward: true, fresh: false });
   stop();
   const seen = {
-    searches: [words, next, back, around, none, waited],
+    searches: [words, next, back, around, none, waited, waitedAgain, reopened, onward],
     during: { focus: during.focus, found: during.found },
+    between: { focus: between.focus, found: between.found },
     guard: {
       taken,
       persons: owner.isPersons(),

@@ -131,7 +131,10 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
     did: CallDid,
     call: Promise<Result>,
   ) => {
-    const result = await call;
+    const result = await call.catch(async (error: unknown) => {
+      await keep(did, "failed");
+      throw error;
+    });
     await keep(did, cameOf(result));
     return result;
   };

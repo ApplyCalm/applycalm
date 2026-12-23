@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, openSettings, shown, startApp, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, openSettings, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { click, handoff, read, toFill, turnsIn, type, untilEnded, upload } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -28,6 +28,7 @@ const FILL = {
   calls: [
     read,
     { name: "ac_profile_get", arguments: {} },
+    { name: "ac_playbook_get", arguments: { url: FORM } },
     type("First name *", "Rana"),
     type("Phone", PHONE),
     upload("Resume/CV *", "resume.pdf"),
@@ -64,6 +65,7 @@ const SIMPLE = (say: Say) => [
 const DETAILED = (say: Say) => [
   say("feed.did.readPage"),
   say("feed.did.readProfile"),
+  say("feed.did.readPlaybook"),
   `${say("feed.did.type")}: First name *`,
   `${say("feed.did.type")}: Phone`,
   `${say("feed.attachedCv")}: resume.pdf`,
@@ -85,7 +87,18 @@ async function readsWhole(page: Page, reason: string): Promise<void> {
   assert.equal(await step.getByRole("button").count(), 0);
 }
 
-/** Picks `choice` in Settings' Activity row, and leaves the application's page as it was. */
+/** In the narrowest agent pane, no row runs past the pane's own width. */
+async function fitsNarrow(page: Page): Promise<void> {
+  await setPageSize(page, { width: 1100, height: 768 });
+  const steps = page.locator("[data-part=run]").last().locator("[data-part=step]");
+  await shown(steps.first());
+  const wide = await steps.evaluateAll((rows) =>
+    rows.filter((row) => row.scrollWidth > row.clientWidth).map((row) => row.textContent),
+  );
+  assert.deepEqual(wide, []);
+}
+
+/** Picks `choice` in Settings' Activity section, and leaves the application's page as it was. */
 async function pick(page: Page, say: Say, choice: "simple" | "detailed", shot?: string) {
   const back = await page.evaluate(() => location.hash);
   await openSettings(page, "general");
@@ -131,6 +144,8 @@ for (const [language, appearance] of [
         hidesTyped(detailed);
         await readsWhole(page, say("feed.came.personsButton"));
         await attachmentShot(page, join(shots, `${name}-detailed.png`));
+        await fitsNarrow(page);
+        await attachmentShot(page, join(shots, `${name}-narrow.png`));
         route = await page.evaluate(() => location.hash);
       } finally {
         await app.close();

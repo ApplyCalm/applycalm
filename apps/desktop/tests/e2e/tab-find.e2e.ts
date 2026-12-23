@@ -22,8 +22,13 @@ void test("a search leaves the tab with the agent and waits for its act", LIMIT,
       { at: 0, of: 0 },
       // The act left the keys in the field after the first match, so this one starts there.
       { at: 2, of: 3 },
+      { at: 2, of: 3 },
+      // It starts after the match in hand, and the next step comes round to the first.
+      { at: 3, of: 3 },
+      { at: 1, of: 3 },
     ],
     during: { focus: "name", found: 0 },
+    between: { focus: "name", found: 0 },
     guard: { taken: 0, persons: false, mayPost: false },
     // The page keeps F alone, and loses the shortcut and its repeat while it is held.
     shortcut: { asked: 1, lost: [true, true, false] },

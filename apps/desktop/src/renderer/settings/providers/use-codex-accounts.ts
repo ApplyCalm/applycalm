@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  AccountColour,
-  CodexAccountAdd,
-  CodexAccountAdded,
-  Settings,
+import {
+  type AccountColour,
+  type CodexAccountAdd,
+  type CodexAccountAdded,
+  type Settings,
+  showsDetails,
 } from "../../../shared/settings.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import type { AddOutcome } from "./AddAccountDialog.tsx";
 import type { AccountsView } from "./ProvidersSection.tsx";
 import type { CodexView } from "./provider-status.ts";
+import type { useSignOut } from "./use-sign-out.ts";
 
 /** Codex's check in \`account\`'s home, or in the person's own home when null. */
 export async function readCodex(account: string | null): Promise<CodexView> {
@@ -137,6 +139,43 @@ export const accountsOf = (
   own: ownCodex,
   ...known,
 });
+
+interface SignInActions {
+  readonly onSignIn: (account: string | null) => void;
+  readonly onSignInKey: (account: string | null, apiKey: string) => void;
+  readonly onSignOut: ReturnType<typeof useSignOut>["onSignOut"];
+}
+
+/**
+ * The same actions, each of which first takes back the yes to an account's email and plan. The next
+ * sign-in there may be another person's, so Settings asks again. A sign-in does not start while an
+ * old yes stands. A sign-out does, as the person wants to be out whatever the disk says.
+ */
+export function askAgainAfter(
+  { settings, saveWith }: Pick<SettingsState, "settings" | "saveWith">,
+  { onSignIn, onSignInKey, onSignOut }: SignInActions,
+): SignInActions {
+  // The main process knows which accounts share the sign-in, so a yes on any page counts here.
+  const pages = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
+  const stands = pages.some((page) => showsDetails(settings, page));
+  const forget = async (account: string | null, then: (forgotten: boolean) => void) => {
+    then(await saveWith(() => window.applycalm.showCodexDetails({ account, show: false })));
+  };
+  return {
+    onSignIn: (account) => {
+      if (!stands) return onSignIn(account);
+      void forget(account, (forgotten) => forgotten && onSignIn(account));
+    },
+    onSignInKey: (account, apiKey) => {
+      if (!stands) return onSignInKey(account, apiKey);
+      void forget(account, (forgotten) => forgotten && onSignInKey(account, apiKey));
+    },
+    onSignOut: (account, sharing, defaultId) => {
+      if (!stands) return onSignOut(account, sharing, defaultId);
+      void forget(account, () => onSignOut(account, sharing, defaultId));
+    },
+  };
+}
 
 async function onBrowseHome() {
   const picked = await window.applycalm.chooseCodexHome();

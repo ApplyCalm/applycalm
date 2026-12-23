@@ -95,27 +95,29 @@ function DigitsRow({ state }: RowProps) {
 }
 
 /** How much each run in an application's activity shows, as T3 Code's tool-call display. */
-function ActivityRow({ state }: RowProps) {
+function ActivitySection({ state }: RowProps) {
   const { t } = useTranslation();
   const { settings, choose } = state;
   return (
-    <SettingsRow
-      heading="h3"
-      title={t("settings.activity.label")}
-      description={t("settings.activity.description")}
-      control={
-        <ChoiceGroup<ActivityView>
-          hideLabel
-          label={t("settings.activity.label")}
-          value={settings.activity ?? "simple"}
-          choices={[
-            { value: "simple", label: t("settings.activity.simple") },
-            { value: "detailed", label: t("settings.activity.detailed") },
-          ]}
-          onChange={(activity) => choose({ activity })}
-        />
-      }
-    />
+    <SettingsSection title={t("settings.activity.section")}>
+      <SettingsRow
+        heading="h3"
+        title={t("settings.activity.label")}
+        description={t("settings.activity.description")}
+        control={
+          <ChoiceGroup<ActivityView>
+            hideLabel
+            label={t("settings.activity.label")}
+            value={settings.activity ?? "simple"}
+            choices={[
+              { value: "simple", label: t("settings.activity.simple") },
+              { value: "detailed", label: t("settings.activity.detailed") },
+            ]}
+            onChange={(activity) => choose({ activity })}
+          />
+        }
+      />
+    </SettingsSection>
   );
 }
 
@@ -144,17 +146,19 @@ function SetupRow() {
 
 /**
  * Settings' General: the language of the app's screens, their appearance (rule 24), their digits,
- * the set-up and how much of the agent's activity shows.
+ * and the set-up. Under it, how much of the agent's activity shows.
  */
 export function GeneralSettings({ state }: RowProps) {
   const { t } = useTranslation();
   return (
-    <SettingsSection title={t("settings.general.section")}>
-      <LanguageRow state={state} />
-      <AppearanceRow state={state} />
-      <DigitsRow state={state} />
-      <SetupRow />
-      <ActivityRow state={state} />
-    </SettingsSection>
+    <>
+      <SettingsSection title={t("settings.general.section")}>
+        <LanguageRow state={state} />
+        <AppearanceRow state={state} />
+        <DigitsRow state={state} />
+        <SetupRow />
+      </SettingsSection>
+      <ActivitySection state={state} />
+    </>
   );
 }
