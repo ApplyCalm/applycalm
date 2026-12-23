@@ -94,27 +94,30 @@ void test("a tab the person took is theirs after a crash", async () => {
   assert.equal(await afterCrash(application), "person");
 });
 
-void test("a move from the bar, as the harness of a stopped turn exits, only takes the tab", async () => {
+void test("a Reload as the harness of a crashed page's turn exits only takes the tab", async () => {
   const { application, run, runs, driven } = await filling();
   const fiber = Effect.runFork(Effect.never);
   runs.working.set(application, fiber);
   fillOwner(runs, application, driven, run);
   runs.stoppedBy.set(fiber, "tabCrashed");
-  await takeControl(runs);
+  await takeControl(runs, "reload");
   assert.equal(driven.owner.isPersons(), true);
+  // Their answer to the turn's question still goes on with the form.
   assert.equal(runs.control.get(application)?.owner, "agent");
-  assert.equal(await afterCrash(application), "agent");
+  // The app closing before the run's end is kept leaves the page they opened again to them.
+  assert.equal(await afterCrash(application), "person");
 });
 
-void test("Take control there, and a move from the bar in a turn at work, keep the tab theirs", async () => {
-  for (const press of ["button", "bar"] as const) {
+void test("every other move there, and a Reload in a turn at work, keep the tab theirs", async () => {
+  for (const press of ["button", "bar", "after a reload", "at work"] as const) {
     const { application, run, runs, driven } = await filling();
     const fiber = Effect.runFork(Effect.never);
     runs.working.set(application, fiber);
     fillOwner(runs, application, driven, run);
-    if (press === "button") runs.stoppedBy.set(fiber, "tabCrashed");
+    if (press !== "at work") runs.stoppedBy.set(fiber, "tabCrashed");
+    if (press === "after a reload" || press === "at work") await takeControl(runs, "reload");
     const fill = { application: String(application), turnId: driven.turnId };
-    await takeControl(runs, press === "button" ? fill : undefined);
+    if (press !== "at work") await takeControl(runs, press === "button" ? fill : undefined);
     assert.equal(runs.control.get(application)?.owner, "person", press);
     assert.equal(await afterCrash(application), "person", press);
   }
