@@ -6,7 +6,7 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { needsHandBack } from "./questions.ts";
-import { endedEarly, endRun, runsOf, type StoredRun } from "./runs.ts";
+import { endedEarly, endRun, rewrite, runsOf, type StoredRun } from "./runs.ts";
 
 /** Whose tab the last event of `run` says it was as the app closed on it, if the app cut it off. */
 export function cutOff(run: Pick<StoredRun, "events"> | undefined): "agent" | "person" | undefined {
@@ -90,15 +90,17 @@ export const endWorkingRuns = Effect.gen(function* () {
 
 /**
  * Leaves every run the app closed on to the person's Continue, in a backup about to be restored. Its
- * jobs may be months old, so none may start by itself. Text in an event has its quotes escaped.
+ * jobs may be months old, so none may start by itself. The events are read as `goesOn` reads them,
+ * so a file another program wrote is held to it too.
  */
-export const waitForContinue = Effect.flatMap(
-  SqlClient.SqlClient,
-  (sql) => sql`
-    UPDATE agent_runs
-    SET events_json = replace(events_json, '"cutOff":"agent"', '"cutOff":"person"')
-  `,
-);
+export const waitForContinue = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ id: number }>`SELECT id FROM agent_runs`;
+  for (const { id } of rows)
+    yield* rewrite(id, (saved) =>
+      saved.map((event) => ("cutOff" in event ? { ...event, cutOff: "person" } : event)),
+    );
+});
 
 /**
  * Keeps that the person has the tab on the run of `application` still at work, which may have only
