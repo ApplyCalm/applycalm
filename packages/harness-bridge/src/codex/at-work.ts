@@ -1,8 +1,9 @@
 // What Codex has begun and not ended, in a run with the person's own setup. A request names its
 // item alone, so this is where its card gets the words from. It stays in memory, and never goes to
 // the history. The shapes are Codex 0.180.0's own.
-import { lstatSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { Option, Schema } from "effect";
 import type { AskChange } from "../asks.ts";
 import type { CodexEvent } from "./client.ts";
@@ -65,21 +66,67 @@ function changesOf(updates: readonly FileUpdate[]): readonly AskChange[] | undef
   return changes.length === updates.length && changes.length > 0 ? changes : undefined;
 }
 
-/**
- * Whether `change` puts a file where one may be already. Codex writes over it, and calls that a
- * new file or a move, so the card could not say what is lost.
- */
-export function writesOver({ change, path, movedTo }: AskChange): boolean {
-  const target = change === "add" ? path : movedTo;
-  if (target === undefined) return false;
-  // Windows signs in to another computer to look up a path that starts with two slashes.
-  if (!isAbsolute(target) || /^[\\/]{2}/u.test(target)) return true;
+const isMissing = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
+/** Where `path` leads, past every link on the way. The part that does not exist yet stays. */
+function placeOf(path: string): string {
   try {
-    return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
-  } catch {
-    // A folder that cannot be looked into may hold the file.
-    return true;
+    return realpathSync.native(path);
+  } catch (error) {
+    if (!isMissing(error) || dirname(path) === path) throw error;
+    return nameIn(path);
   }
+}
+
+/** `path` in the folder it leads to, where a link of that name is itself what changes. */
+const nameIn = (path: string): string => join(placeOf(dirname(path)), basename(path));
+
+/** `change` at the places Codex reaches, as a path can lead away from where it seems to go. */
+function reached({ movedTo, ...change }: AskChange): AskChange {
+  const stays = change.change === "update" && movedTo === undefined;
+  const path = stays ? placeOf(change.path) : nameIn(change.path);
+  return { ...change, path, ...(movedTo === undefined ? {} : { movedTo: nameIn(movedTo) }) };
+}
+
+/** What stands at `path`, which changes when the file there does. */
+function seenAt(path: string) {
+  const seen = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  return seen && [seen.ino, seen.size, seen.mtimeNs];
+}
+
+/**
+ * The changes at the places they reach and the files they take away, or nothing when one has a
+ * place nobody can tell. Nor does it take one that puts a file where one stands: Codex writes over
+ * it and calls that a new file or a move, so the card could not say what is lost.
+ */
+function lookAt(changes: readonly AskChange[]) {
+  const paths = changes.flatMap(({ path, movedTo }) => [path, ...(movedTo ? [movedTo] : [])]);
+  // Windows signs in to another computer to look up a path that starts with two slashes.
+  if (paths.some((path) => !isAbsolute(path) || /^[\\/]{2}/u.test(path))) return undefined;
+  try {
+    const places = changes.map(reached);
+    const written = places.map(({ change, path, movedTo }) => (change === "add" ? path : movedTo));
+    if (written.some((path) => path !== undefined && seenAt(path) !== undefined)) return undefined;
+    const gone = places.filter(({ change }) => change === "delete").map(({ path }) => seenAt(path));
+    return { places, gone };
+  } catch {
+    // A folder that cannot be looked into may hold a file, or lead anywhere.
+    return undefined;
+  }
+}
+
+/** Changes as their card names them, and whether a yes still does what it says. */
+export interface Judged {
+  readonly changes: readonly AskChange[];
+  readonly stands: () => boolean;
+}
+
+/** `changes` for their card, or nothing when the person could not judge what a yes does. */
+export function judged(changes: readonly AskChange[]): Judged | undefined {
+  const first = lookAt(changes);
+  if (first === undefined) return undefined;
+  return { changes: first.places, stands: () => isDeepStrictEqual(lookAt(changes), first) };
 }
 
 /** What is at work, by the item each request names. */

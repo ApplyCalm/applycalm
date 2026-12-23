@@ -465,6 +465,11 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 529. Show a site's address in its own letters beside its `xn--` form, so a person who confirms a Japanese or Hebrew site can read it. Keep the `xn--` form in view, as two alphabets can look the same (builder of `any-language-forms`).
 530. Read "Start assessment", "Take the test" and the like as a further step on a page of thanks, in all 36 languages. Only a button that says it goes on to something counts today (builder of `any-language-forms`).
 531. Treat a question in half-width kana or wide letters as the same question when it is asked and saved. `plainOf` in `packages/core/src/questions.ts` keeps the widths apart, while a fill and a lookup read them as one, so a person can be asked twice (council on `any-language-forms`).
+532. Say that a yes was refused, and not allowed, in the feed when a file changes while the workspace writes the answer down. Codex hears no then, and the history says allowed (council on `own-setup-approvals`).
+533. Bring the keyboard to a first question that takes typed words when the person presses **Go to question**. `focusAnswer` in `QuestionCard.tsx` looks for a choice and skips an input (council on `own-setup-approvals`).
+534. Show a question of Codex whose one choice is longer than 4,000 characters. The whole request gets no card today, and Codex hears no (council on `own-setup-approvals`).
+535. Refuse a form of an MCP server that lists its choices in both `enum` and `oneOf`. `elicitation.ts` reads one list, so a yes can send a value the other forbids. The server checks what it hears (council on `own-setup-approvals`).
+536. Look up no path of a file change that leads to another computer through a mapped drive or a link on Windows. ApplyCalm signs in to that computer before the card opens, on a drive the person mapped (council on `own-setup-approvals`).
 
 ## Job searches
 

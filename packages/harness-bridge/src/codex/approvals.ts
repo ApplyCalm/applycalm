@@ -11,7 +11,7 @@ import {
   type AskPerson,
   type HarnessAsk,
 } from "../asks.ts";
-import { type AtWork, makeAtWork, writesOver } from "./at-work.ts";
+import { type AtWork, judged, makeAtWork } from "./at-work.ts";
 import type { Answerer, CodexEvent } from "./client.ts";
 import { declinedElicitation, readElicitation } from "./elicitation.ts";
 import { lockedAnswer } from "./lockdown.ts";
@@ -169,12 +169,12 @@ function filesAsk(params: unknown, files: AtWork["files"]): CodexAsk | undefined
   const read = Option.getOrUndefined(readFiles(params));
   // A `grantRoot` opens a folder for the rest of the session, which one yes here never does.
   if (read === undefined || (read.grantRoot ?? null) !== null) return undefined;
-  const changes = files.get(read.itemId);
-  if (changes === undefined || changes.some(writesOver)) return undefined;
+  const card = judged(files.get(read.itemId) ?? []);
+  if (card === undefined || card.changes.length === 0) return undefined;
   return {
-    ask: { kind: "files", changes, ...because(read.reason) },
-    // A file can come to stand where the change writes while the card waits.
-    stands: () => !changes.some(writesOver),
+    ask: { kind: "files", changes: card.changes, ...because(read.reason) },
+    // The files can change, and a link can lead elsewhere, while the card waits.
+    stands: card.stands,
     allow: () => ({ decision: "accept" }),
   };
 }

@@ -31,7 +31,11 @@ function useJustMoved(): boolean {
   const [read, setRead] = useState<string>();
   useEffect(() => {
     const wait = setTimeout(setRead, READ_MS, now);
-    return () => clearTimeout(wait);
+    // Forgotten at each change, as the same requests can wait again within the second.
+    return () => {
+      clearTimeout(wait);
+      setRead(undefined);
+    };
   }, [now]);
   return read !== now;
 }

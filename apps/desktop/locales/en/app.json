@@ -1273,7 +1273,7 @@
     "answered": "You answered",
     "notAnswered": "You did not answer",
     "unanswered": "Not answered, so it was not allowed",
-    "overtaken": "You allowed it, but a file had appeared where it would write, so ApplyCalm refused it"
+    "overtaken": "You allowed it, but the files had changed by then, so ApplyCalm refused it"
   },
   "ready": {
     "filled": "Fields filled",

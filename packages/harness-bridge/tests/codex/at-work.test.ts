@@ -1,7 +1,15 @@
 // What Codex has begun and not ended, which the cards of its requests take their words from
 // (ARCHITECTURE §3.3, "User override"). The shapes are Codex 0.180.0's own.
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -139,5 +147,86 @@ void test("a yes to a change is a no once a file stands where it writes", async 
     });
   } finally {
     rmSync(folder, { recursive: true });
+  }
+});
+
+/** A folder of made-up files, by its real path, with a link to its folder `real` in it. */
+function linked(name: string) {
+  const folder = realpathSync(mkdtempSync(join(tmpdir(), `applycalm-${name}-`)));
+  const at = (...names: readonly string[]) => join(folder, ...names);
+  mkdirSync(at("real"));
+  symlinkSync(at("real"), at("letters"));
+  return { at, remove: () => rmSync(folder, { recursive: true }) };
+}
+
+/** The places the card of `change` names, and what a yes to it answers. */
+async function placesOf(change: unknown) {
+  const places: unknown[] = [];
+  const { answer, heard } = ownSetupAnswers((ask) => {
+    if (ask.kind === "files")
+      places.push(...ask.changes.map(({ path, movedTo }) => [path, movedTo]));
+    return Promise.resolve({ allowed: true });
+  });
+  await Effect.runPromise(heard(started(changing(change))));
+  const method = "item/fileChange/requestApproval";
+  await Effect.runPromise(answer(method, { ...TURN, itemId: "files" }, 1));
+  return places;
+}
+
+void test("a card names the place a change reaches, past every link on the way", async () => {
+  const { at, remove } = linked("place");
+  const update = { path: at("draft.md"), kind: { type: "update" }, diff: "@@ -1 +1 @@\n-A\n+B" };
+  try {
+    writeFileSync(at("real", "kept.md"), "Kept");
+    symlinkSync(at("real", "kept.md"), at("draft.md"));
+    const added = { ...add("Hello"), path: at("letters", "sub", "new.md") };
+    assert.deepEqual(await placesOf(added), [[at("real", "sub", "new.md"), undefined]]);
+    assert.deepEqual(await placesOf(update), [[at("real", "kept.md"), undefined]]);
+    // A move and a deletion take the link itself away, and leave the file it leads to.
+    const move_path = at("letters", "moved.md");
+    const moved = { ...update, kind: { type: "update", move_path } };
+    assert.deepEqual(await placesOf(moved), [[at("draft.md"), at("real", "moved.md")]]);
+    const gone = { path: at("draft.md"), kind: { type: "delete" }, diff: "Kept" };
+    assert.deepEqual(await placesOf(gone), [[at("draft.md"), undefined]]);
+    // Nobody can say where a path without its folder leads.
+    assert.deepEqual(await placesOf({ ...update, path: "draft.md" }), []);
+  } finally {
+    remove();
+  }
+});
+
+void test("a yes is a no once a link on the way leads to another place", async () => {
+  const { at, remove } = linked("turned");
+  const turned = { asked: 1, answered: { decision: "decline" }, stood: [true, false] };
+  const turn = (link: string, to: string) => () => {
+    unlinkSync(at(link));
+    symlinkSync(at(to), at(link));
+  };
+  try {
+    mkdirSync(at("other"));
+    const added = { ...add("Hello"), path: at("letters", "new.md") };
+    assert.deepEqual(await cards(added, turn("letters", "other")), turned);
+    const update = { kind: { type: "update" }, diff: "@@ -1 +1 @@\n-A\n+B" };
+    symlinkSync(at("real"), at("draft.md"));
+    const changed = { ...update, path: at("draft.md") };
+    assert.deepEqual(await cards(changed, turn("draft.md", "other")), turned);
+  } finally {
+    remove();
+  }
+});
+
+void test("a yes to delete a file is a no once the file holds something else", async () => {
+  const { at, remove } = linked("deleted");
+  try {
+    writeFileSync(at("old.md"), "Old");
+    const gone = { path: at("old.md"), kind: { type: "delete" }, diff: "Old" };
+    assert.deepEqual(await cards(gone, () => writeFileSync(at("old.md"), "New work")), {
+      asked: 1,
+      answered: { decision: "decline" },
+      stood: [true, false],
+    });
+    assert.deepEqual((await cards(gone, () => undefined)).answered, { decision: "accept" });
+  } finally {
+    remove();
   }
 });
