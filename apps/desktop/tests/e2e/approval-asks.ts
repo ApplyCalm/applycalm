@@ -19,6 +19,32 @@ export const COMMAND = command("command", "python3 tidy.py --keep 'letter\u202Ef
   },
 });
 
+/** A command its card shows whole, whose last line is below the box it stands in. */
+export const SCROLLS = command(
+  "scrolls",
+  [
+    ...Array.from({ length: 14 }, (_, line) => `cp letter-${line + 1}.md kept/`),
+    `rm -r ${PROJECT}/old`,
+  ].join("\n"),
+  { reason: "أريد نسخة من كل رسالة قبل أن أحذف القديم." },
+);
+
+/** The word a program at work gets, and that program. */
+export const TYPES: FakeAsk = {
+  ...command("terminal", "write_stdin --session-id 1 yes", { kind: "writeStdin" }),
+  starts: { type: "commandExecution", id: "terminal", command: "python3 sort.py --ask" },
+};
+
+export const SITE: FakeAsk = {
+  method: "item/commandExecution/requestApproval",
+  params: {
+    ...TURN,
+    itemId: "site",
+    reason: "The letters name a book I want to check.",
+    networkApprovalContext: { host: "books.example.com", protocol: "https" },
+  },
+};
+
 /** A command too long for a card at first, whose end does more than its start says. */
 export const LONG_WORDS = `echo ${"tidy letters and ".repeat(800)}; rm -r ${PROJECT}/old`;
 export const LONG_COMMAND = command("long", LONG_WORDS);
@@ -73,6 +99,32 @@ export const SERVER: FakeAsk = {
     },
   },
 };
+
+const ARABIC_QUESTION = {
+  id: "language",
+  header: "اللغة",
+  question: "بأي لغة أكتب الرسائل؟",
+  isOther: true,
+  isSecret: false,
+  options: [
+    { label: "العربية", description: "كما كتبت الرسالة الأولى" },
+    { label: "الإنجليزية", description: "إن كان القارئ لا يعرف العربية" },
+  ],
+};
+const asks = (...questions: readonly object[]): FakeAsk => ({
+  method: "item/tool/requestUserInput",
+  params: { ...TURN, itemId: "asks", isBlocking: true, autoResolutionMs: null, questions },
+});
+export const ARABIC = asks(ARABIC_QUESTION);
+/** One plain question and a secret one, which the agent may not ask for. */
+export const SECRET = asks(ARABIC_QUESTION, {
+  id: "key",
+  header: "Key",
+  question: "What is the made-up password?",
+  isOther: false,
+  isSecret: true,
+  options: null,
+});
 
 export const QUESTIONS: FakeAsk = {
   method: "item/tool/requestUserInput",

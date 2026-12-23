@@ -131,7 +131,7 @@ interface YesOrNoProps {
 /** The request, and its two answers. The yes waits until the card has shown all of it. */
 function YesOrNo({ waiting, ask }: YesOrNoProps) {
   const { t } = useTranslation();
-  const { off, answer } = useApprovalAnswer(waiting);
+  const { off, noYes, answer } = useApprovalAnswer(waiting);
   const [presses, setPresses] = useState(0);
   const room = useMemo(() => roomAt(presses), [presses]);
   const partly = useMemo(() => leavesOut(ask, room), [ask, room]);
@@ -145,10 +145,10 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
         <Button
           kind="main"
           icon={Check}
-          disabled={off || partly}
+          disabled={noYes || partly}
           onClick={() => answer({ allowed: true })}
         >
-          {t("approval.allow")}
+          {ask.kind === "permissions" ? t("approval.allowWork") : t("approval.allow")}
         </Button>
         <Button disabled={off} onClick={() => answer({ allowed: false })}>
           {t("approval.refuse")}

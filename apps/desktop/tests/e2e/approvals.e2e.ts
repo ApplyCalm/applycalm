@@ -2,24 +2,10 @@
 // card shows it whole, takes one answer, and is a no when the run stops or the app quits. A locked
 // run asks nothing. Codex is scripted, in its own protocol's shapes. Pictures in dist/e2e/approvals.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
-import type { FakeAsk } from "@applycalm/harness-bridge/fake-asks";
-import type { Locator, Page } from "playwright-core";
-import { startFormServer } from "../forms/server.ts";
-import {
-  assertNoErrorsLogged,
-  fakeHarnessFile,
-  freshFolder,
-  LIMIT,
-  setPageSize,
-  shown,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
+import type { Page } from "playwright-core";
+import { assertNoErrorsLogged, LIMIT, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import {
   COMMAND,
   FILES,
@@ -29,123 +15,44 @@ import {
   QUESTIONS,
   SERVER,
 } from "./approval-asks.ts";
-import { attachmentShot, FIT_TURN, fitCard, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import {
-  endings,
-  firstTurnCalls,
-  heard,
-  runsShown,
-  send,
-  shownId,
-  siteCard,
-  stopNote,
-} from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
+  askedApp,
+  asking,
+  belowIn,
+  cardOf,
+  closeForms,
+  keptAnswers,
+  type Look,
+  PICTURES,
+  press,
+  type Shot,
+  shotsOf,
+} from "./approval-steps.ts";
+import { attachmentShot, fitCard } from "./fit-steps.ts";
+import { endings, heard, runsShown, shownId, stopNote } from "./job-steps.ts";
+import type { Say } from "./messages.ts";
 
 const neverInFront = watchFront();
-const forms = await startFormServer();
-after(async () => {
-  await forms.close();
-});
+after(closeForms);
 
-const LINK = forms.pageUrl("employer");
-const FORM = forms.pageUrl("greenhouse");
-const PICTURES = fileURLToPath(new URL("../../dist/e2e/approvals", import.meta.url));
-mkdirSync(PICTURES, { recursive: true });
-const WIDE = { width: 1280, height: 800 };
-const NARROW = { width: 960, height: 640 };
-
-interface Start {
-  readonly language?: "en" | "ar";
-  readonly appearance?: "light" | "dark";
-  readonly ownSetup?: boolean;
-}
-
-/** The app with `asks` made on the turn after the site, and the site confirmed. */
-async function askedApp(name: string, asks: readonly FakeAsk[], start: Start = {}) {
-  const { language = "en", appearance = "light", ownSetup = true } = start;
-  const userData = freshFolder(name);
-  const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, { ...FIT_TURN, asks }];
-  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  const options = { language, appearance, ownSetup };
-  const app = await startApp(userData, options);
-  const say = messagesOf(language);
-  try {
-    await importCvs(app.page);
-    await send(app.page, say, LINK);
-    const site = await siteCard(app.page, say, FORM);
-    await site.getByRole("button", { name: say("site.confirm") }).click();
-  } catch (error) {
-    await app.close();
-    throw error;
-  }
-  return { ...app, say, userData, options };
-}
-
-const cardOf = (page: Page) => page.locator('[data-part="approval"]');
-
-/** The card that asks `title`, once the page shows it. */
-async function asking(page: Page, title: string): Promise<Locator> {
-  const card = cardOf(page).filter({ hasText: title });
-  await shown(card.getByRole("heading", { name: title }), { timeout: STEP_MS });
-  assert.equal(await cardOf(page).count(), 1);
-  return card;
-}
-
-const press = (card: Locator, name: string) =>
-  card.getByRole("button", { name, exact: true }).click();
-
-/** How each request of the application the page shows was kept and ended. */
-const keptAnswers = async (page: Page) =>
-  (await runsShown(page))
-    .flatMap((run) => run.events)
-    .flatMap((event) => (event.kind === "approvalAnswer" ? [event.answer] : []));
+const LOOKS: readonly Look[] = [
+  { language: "en", appearance: "light" },
+  { language: "ar", appearance: "dark" },
+];
 
 async function answerQuestions(page: Page, say: Say, shot: Shot) {
   const card = await asking(page, say("approval.questions"));
+  await shown(page.locator("[data-next]").getByText(say("waiting.question")).first());
+  // The header goes to it as it goes to a question about the form.
+  await page.getByRole("button", { name: say("workspace.goToQuestion") }).click();
+  const option = card.getByRole("button", { name: /Warm/ });
+  assert.ok(await option.evaluate((element) => element === document.activeElement));
   const sends = card.getByRole("button", { name: say("question.send") });
-  assert.equal(await sends.isDisabled(), true);
-  await card.getByRole("button", { name: /Warm/ }).click();
+  await option.click();
   await card.getByRole("textbox").last().fill("made-up");
-  assert.equal(await sends.isDisabled(), false);
   await shot("questions");
   await sends.click();
 }
-
-const LOOKS = [
-  { language: "en", appearance: "light" },
-  { language: "ar", appearance: "dark" },
-] as const;
-type Look = (typeof LOOKS)[number];
-type Shot = (name: string) => Promise<void>;
-
-/** Whether the person can press the card's last button without scrolling the feed. */
-async function assertInReach(page: Page) {
-  const reach = await cardOf(page).evaluate((card) => {
-    const feed = card.closest('[data-part="feed"]');
-    const button = [...card.querySelectorAll("button")].at(-1);
-    if (feed === null || button === undefined) return "no button in the feed";
-    const foot = button.getBoundingClientRect().bottom;
-    return foot <= feed.getBoundingClientRect().bottom + 1 ? "in reach" : "below the feed";
-  });
-  assert.equal(reach, "in reach");
-}
-
-/** Takes the card's picture in a narrow and a wide window, both with its buttons in reach. */
-const shotsOf =
-  (page: Page, look: Look): Shot =>
-  async (name) => {
-    const start = join(PICTURES, `${name}-${look.language}-${look.appearance}`);
-    for (const [size, file] of [
-      [NARROW, `${start}-narrow.png`],
-      [WIDE, `${start}.png`],
-    ] as const) {
-      await setPageSize(page, size);
-      await shown(cardOf(page));
-      await assertInReach(page);
-      await attachmentShot(page, file);
-    }
-  };
 
 async function answerCommands(page: Page, say: Say, shot: Shot) {
   const command = await asking(page, say("approval.command"));
@@ -161,8 +68,7 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
   assert.match((await end.textContent()) ?? "", /; rm -r \/Users\/made-up\/letters\/old$/u);
   await shot("long-command");
   // The box is still on its last line after the window went narrow and wide again.
-  const below = await end.evaluate((box) => box.scrollHeight - box.scrollTop - box.clientHeight);
-  assert.ok(below <= 1, `${below} px of the end are out of sight`);
+  assert.ok((await belowIn(end)) <= 1, "the end is out of sight");
   // What is not on the card cannot be allowed, and one press puts the rest of this text there.
   const allow = long.getByRole("button", { name: say("approval.allow"), exact: true });
   assert.equal(await allow.isDisabled(), true);
@@ -170,8 +76,11 @@ async function answerCommands(page: Page, say: Say, shot: Shot) {
   await shown(long.getByText(say("approval.allShown"), { exact: true }));
   const whole = long.getByRole("region", { name: say("approval.commandLabel") });
   assert.equal((await whole.textContent())?.length, LONG_WORDS.length);
-  assert.equal(await allow.isDisabled(), false);
-  await shot("long-command-shown");
+  // The end is what was out of sight, so the box opens on it and says where the rest is.
+  assert.ok((await belowIn(whole)) <= 1, "the end is out of sight");
+  await shown(long.getByText(say("approval.moreAbove"), { exact: true }));
+  await shown(allow.and(page.locator(":enabled")));
+  await shot("long-command-shown", "pressed");
   await press(long, say("approval.refuse"));
 }
 
@@ -186,6 +95,8 @@ async function answerRest(page: Page, say: Say, shot: Shot) {
   const permissions = await asking(page, say("approval.permissions"));
   await shown(permissions.getByText(say("approval.lasts")));
   await shot("permissions");
+  assert.equal(await permissions.getByRole("button", { name: say("approval.allow") }).count(), 0);
+  await shown(permissions.getByRole("button", { name: say("approval.allowWork"), exact: true }));
   await press(permissions, say("approval.refuse"));
 
   const server = await asking(page, say("approval.server"));

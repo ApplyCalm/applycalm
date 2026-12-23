@@ -49,6 +49,20 @@ void test("a scripted request waits for the person and logs what Codex would hea
   ]);
 });
 
+void test("a request made at once waits beside the one before it", async () => {
+  const first = Promise.withResolvers<{ allowed: boolean }>();
+  const { answers, shown } = await answersTo([COMMAND, { ...FILES, atOnce: true }], ({ kind }) => {
+    if (kind === "command") return first.promise;
+    first.resolve({ allowed: true });
+    return Promise.resolve({ allowed: false });
+  });
+  assert.deepEqual(
+    shown.map(({ kind }) => kind),
+    ["command", "files"],
+  );
+  assert.equal(answers.length, 2);
+});
+
 void test("a locked turn's scripted request is refused with no one asked", async () => {
   const { answers } = await answersTo([COMMAND, { method: "account/unknown", params: {} }]);
   assert.deepEqual(answers, [

@@ -4,7 +4,7 @@ import { type ReactNode, use } from "react";
 import { useTranslation } from "react-i18next";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
-import { ShownRoom } from "./approval-shown.ts";
+import { roomAt, ShownRoom } from "./approval-shown.ts";
 import { LineText, LongText, ScrollBox } from "./ApprovalText.tsx";
 
 interface PartProps {
@@ -66,7 +66,7 @@ export function Rows({ label, rows }: { readonly label: string; readonly rows: r
   if (rows.length === 0) return null;
   return (
     <Part label={label}>
-      <ScrollBox label={label}>
+      <ScrollBox label={label} fromEnd={more <= 0 && rows.length > roomAt(0).rows}>
         <ul className="flex flex-col gap-1">
           {rows.slice(0, most).map(({ does, path, place, to }, index) => (
             <li key={index} className="flex flex-wrap gap-x-2">
