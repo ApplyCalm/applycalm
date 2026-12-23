@@ -16,6 +16,7 @@ import { appWith } from "./fit-steps.ts";
 import { SUMMARY, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { JOB, pressLetter, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { searchOf } from "./picker-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
@@ -234,12 +235,10 @@ for (const language of ["en", "ar"] as const) {
         const [before] = await page.evaluate(() => window.applycalm.listApplications());
         assert.ok(found !== undefined && found !== STATUSES[0] && found !== before?.status);
         const status = page.locator('header [data-part="status"]');
-        const search = page.getByRole("combobox", { name: say("picker.search") });
         const typed = async () => {
           await status.focus();
           await pressLetter(page, letter);
-          await shown(search);
-          assert.equal(await search.inputValue(), letter);
+          assert.equal(await (await searchOf(page, say)).inputValue(), letter);
         };
         await typed();
         await page.keyboard.press("Escape");
