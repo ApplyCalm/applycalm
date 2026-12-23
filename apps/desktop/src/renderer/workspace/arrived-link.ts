@@ -20,6 +20,9 @@ export function draftInBox(): boolean {
   return text.trim() !== "" || sending === true;
 }
 
+/** Whether a message is on its way from that box, which gets its words back when the send fails. */
+export const sendingFromBox = (): boolean => boxes.get(NEW_BOX).sending === true;
+
 // The pages with fields the app keeps nowhere until they are saved: leaving one drops its words.
 const FORMS = /^(?:profile\/|answers\/|cv\/import$|cv\/[^/]+\/edit$)/;
 
@@ -27,16 +30,31 @@ const FORMS = /^(?:profile\/|answers\/|cv\/import$|cv\/[^/]+\/edit$)/;
 const APPLICATION = /^workspace\/\d+$/;
 
 /** What the notice of a waiting link says of the page and the box: what is in the link's way. */
-export type InTheWay = "setup" | "application" | "form" | "words";
+export type InTheWay = "setup" | "settings" | "application" | "form" | "words" | "sending";
 
-export function waitsFor(route: string, draft: boolean): readonly InTheWay[] {
+interface Meanwhile {
+  /** Settings is open over the page, and what is typed there goes with it. */
+  readonly covered?: boolean;
+  readonly sending?: boolean;
+}
+
+export function waitsFor(
+  route: string,
+  draft: boolean,
+  { covered = false, sending = false }: Meanwhile = {},
+): readonly InTheWay[] {
+  if (covered) return ["settings"];
   if (isSetup(route)) return ["setup"];
   return [
     ...(APPLICATION.test(route) ? ["application" as const] : []),
     ...(FORMS.test(route) ? ["form" as const] : []),
-    ...(draft ? ["words" as const] : []),
+    ...(sending ? ["sending" as const] : draft ? ["words" as const] : []),
   ];
 }
+
+/** Whether the person may open the job over what is in its way. The rest has to end first. */
+export const mayOpen = (ways: readonly InTheWay[]): boolean =>
+  !ways.some((way) => way === "setup" || way === "settings" || way === "sending");
 
 interface Moment {
   /** The page on screen, which the address may be about to change. */

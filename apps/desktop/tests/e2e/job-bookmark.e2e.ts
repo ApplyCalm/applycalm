@@ -18,9 +18,10 @@ import {
   watchFront,
 } from "./app.ts";
 import { messagesOf } from "./messages.ts";
-import { nothingStarted, routeOf } from "./open-link-steps.ts";
+import { breakCopy, MAIN, nothingStarted, routeOf } from "./open-link-steps.ts";
 
-const neverInFront = watchFront();
+// The test that runs MAIN starts Electron's own app.
+const neverInFront = [watchFront(), watchFront("com.github.Electron")];
 const shots = join(import.meta.dirname, "../../dist/e2e/job-bookmark");
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
@@ -107,4 +108,26 @@ for (const [language, appearance] of [
   });
 }
 
-void test("the app never came to the front while the tests ran", neverInFront);
+void test("a copy that fails says so, after one that worked", LIMIT, async () => {
+  const say = messagesOf("en");
+  const userData = freshFolder("job-bookmark-fails");
+  const app = await startApp(userData, { language: "en", appearance: "light" }, { main: MAIN });
+  try {
+    const { page } = app;
+    await openSettings(page, "browser");
+    const row = page.locator("[data-part=job-bookmark]");
+    const copy = row.getByRole("button", { name: say("settings.jobBookmark.copy"), exact: true });
+    await copy.click();
+    await shown(row.getByRole("status").getByText(say("settings.jobBookmark.copied")));
+    await breakCopy(page);
+    await copy.click();
+    await shown(row.getByRole("alert").getByText(say("settings.jobBookmark.copyFailed")));
+    assert.equal(await row.getByRole("status").count(), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("the app never came to the front while the tests ran", () => {
+  for (const check of neverInFront) check();
+});

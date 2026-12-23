@@ -6,6 +6,7 @@ import {
   arrivedLink,
   draftInBox,
   fillBox,
+  mayOpen,
   moveFor,
   waitsFor,
 } from "../../../src/renderer/workspace/arrived-link.ts";
@@ -71,6 +72,20 @@ void test("the notice says all that stands in the link's way", () => {
   assert.deepEqual(waitsFor("profile/contact", true), ["form", "words"]);
   // The set-up goes on, and the link is in the box after it.
   assert.deepEqual(waitsFor("setup/cvs", false), ["setup"]);
+});
+
+void test("Settings and a message on its way leave the person no button to open the job", () => {
+  // What is typed in Settings goes with it, whatever page it covers.
+  for (const route of ["workspace/new/3", "workspace/12", "profile/contact"])
+    assert.deepEqual(waitsFor(route, true, { covered: true }), ["settings"], route);
+  assert.equal(mayOpen(["settings"]), false);
+  assert.equal(mayOpen(["setup"]), false);
+  // A send that fails gives the box its words back, beside an address put there meanwhile.
+  assert.deepEqual(waitsFor("workspace/new", true, { sending: true }), ["sending"]);
+  assert.deepEqual(waitsFor("workspace/12", true, { sending: true }), ["application", "sending"]);
+  assert.equal(mayOpen(["application", "sending"]), false);
+  assert.equal(mayOpen(["application", "form", "words"]), true);
+  assert.equal(mayOpen([]), true);
 });
 
 void test("the box holds a draft from its first word until its message is on its way", () => {

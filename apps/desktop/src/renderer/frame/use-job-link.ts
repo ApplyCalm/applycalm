@@ -1,9 +1,16 @@
 // The "Open in ApplyCalm" links: each goes into the box of a new application by itself when that
 // takes nothing from the person, or waits in a notice above every pane (ARCHITECTURE §9).
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { type JobLink, keepLink } from "../../shared/job-link.ts";
 import { popupOpen } from "../shortcuts.ts";
-import { arrivedLink, draftInBox, fillBox, moveFor, NEW_BOX } from "../workspace/arrived-link.ts";
+import {
+  arrivedLink,
+  draftInBox,
+  fillBox,
+  moveFor,
+  NEW_BOX,
+  sendingFromBox,
+} from "../workspace/arrived-link.ts";
 import { boxes } from "../workspace/box-draft.ts";
 import { COMPOSER_FIELD } from "../workspace/composer-send.ts";
 import { useKept } from "../workspace/kept.ts";
@@ -14,7 +21,10 @@ export interface WaitingLink {
   readonly link: JobLink;
   /** The page the person is on, or the one Settings opened over. */
   readonly route: string;
+  /** Settings is open over the page. */
+  readonly covered: boolean;
   readonly draft: boolean;
+  readonly sending: boolean;
   /** Puts the address in the box in place of its words, and shows the box. */
   readonly open: (address: string) => void;
   readonly dismiss: () => void;
@@ -48,7 +58,8 @@ function showBox(): void {
 /** Moves the address that waits as far as it goes without the person, who sees the page `route`. */
 function moveOn(route: string, came: boolean): void {
   const link = arrivedLink.get(NEW_BOX);
-  if (link?.kind !== "address") return;
+  // The person has to read that another link came and was not used.
+  if (link?.kind !== "address" || link.later === true) return;
   const { address } = link;
   // The person pressed the bookmark again, or already pasted the same link.
   const same = boxes.get(NEW_BOX).text.trim() === address;
@@ -61,12 +72,6 @@ function moveOn(route: string, came: boolean): void {
   // No Enter may send a link the person has not read.
   boxField()?.blur();
   if (move === "open") showBox();
-}
-
-function openByPress(address: string): void {
-  fillBox(address);
-  showBox();
-  boxField()?.focus();
 }
 
 const dismiss = () => arrivedLink.change(NEW_BOX, () => undefined);
@@ -82,9 +87,7 @@ export function useJobLink(route: string, covered: boolean): WaitingLink | undef
   const arrive = useEffectEvent((came: JobLink) => {
     dropFocus();
     arrivedLink.change(NEW_BOX, (held) => keepLink(held, came));
-    // One that another link followed waits, so the person reads that the other was not used.
-    const now = arrivedLink.get(NEW_BOX);
-    if (now?.kind === "address" && now.later !== true) moveOn(route, true);
+    moveOn(route, true);
   });
   useEffect(() => {
     const take = async () => {
@@ -98,8 +101,19 @@ export function useJobLink(route: string, covered: boolean): WaitingLink | undef
       void take();
     });
   }, []);
+  // The person opened the job, and the page with its box is not drawn yet.
+  const opening = useRef(false);
+  const open = (address: string) => {
+    fillBox(address);
+    opening.current = !isNewWorkspaceHash(route);
+    showBox();
+    if (!opening.current) boxField()?.focus();
+  };
   useEffect(() => {
     if (!covered) moveOn(route, false);
+    if (opening.current && isNewWorkspaceHash(route)) boxField()?.focus();
+    opening.current = false;
   }, [route, covered]);
-  return link && { link, route, draft: draftInBox(), open: openByPress, dismiss };
+  const box = { draft: draftInBox(), sending: sendingFromBox() };
+  return link && { link, route, covered, ...box, open, dismiss };
 }

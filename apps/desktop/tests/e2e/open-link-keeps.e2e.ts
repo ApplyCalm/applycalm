@@ -39,6 +39,7 @@ import {
   press,
   pressEnter,
   routeOf,
+  tabAt,
   tabTakesKeys,
 } from "./open-link-steps.ts";
 import { until } from "./until.ts";
@@ -61,16 +62,10 @@ const READS = { calls: firstTurnCalls(form) };
 /** The page of the tab that shows the form. */
 const formTab = (app: RunningApp): Page => tabAt(app, form);
 
-/** The page of the tab at `address`. */
-function tabAt({ page }: RunningApp, address: string): Page {
-  const pages = page
-    .context()
-    .browser()
-    ?.contexts()
-    .flatMap((context) => context.pages());
-  const found = pages?.find((each) => each.url() === address);
-  if (found === undefined) throw new Error(`No tab shows ${address}`);
-  return found;
+/** Waits until the box holds `address` and no notice is left. */
+async function boxTook(page: Page, address: string): Promise<void> {
+  await boxReads(page, address);
+  await noticeGone(page);
 }
 
 const started = (page: Page) => page.evaluate(() => window.applycalm.listApplications());
@@ -133,9 +128,10 @@ for (const [language, appearance] of [
 
         // The press is the person's own way out of the application, which ends its search tabs.
         await press(page, say, "jobLink.open");
-        await boxReads(page, JOB);
-        await noticeGone(page);
+        await boxTook(page, JOB);
         assert.equal(await routeOf(page), "workspace/new");
+        // The person asked for the box, so they can write in it at once.
+        await shownWhen(page, () => document.activeElement?.id === "composer");
         assert.equal((await started(page)).length, 1);
 
         // The Applications page has a picker with a choice in it, which is nothing typed.
@@ -145,8 +141,7 @@ for (const [language, appearance] of [
         await page.goto("applycalm://app/index.html#applications");
         await shown(page.locator("[data-part=search-filter]").first());
         await openLinks(userData, linkTo(OTHER));
-        await boxReads(page, OTHER);
-        await noticeGone(page);
+        await boxTook(page, OTHER);
       } finally {
         await app.close();
       }
@@ -331,8 +326,59 @@ void test(
       await shown(noticeOf(page).getByText(JOB, { exact: true }));
       await boxReads(page, "");
       await press(page, say, "jobLink.open");
-      await boxReads(page, JOB);
-      await noticeGone(page);
+      await boxTook(page, JOB);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "Settings keeps what is typed there, and the search and the links under it",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const userData = freshFolder("open-link-settings");
+    const app = await startApp(userData, ENGLISH);
+    try {
+      const { page } = app;
+      await page.evaluate((name) => window.applycalm.addSearch(name), "Orchard");
+      await page.reload();
+      const route = "workspace/new/1";
+      await page.goto(`applycalm://app/index.html#${route}`);
+      await boxReads(page, "");
+      await page.evaluate(() => (location.hash = "settings/providers"));
+      const dialog = page.getByRole("dialog", { name: say("frame.settings"), exact: true });
+      await shown(dialog);
+      const field = dialog.getByRole("textbox").first();
+      await field.fill("Rana");
+
+      await openLinks(userData, linkTo(JOB));
+      await shown(noticeOf(page).getByText(say("jobLink.settings"), { exact: true }));
+      assert.deepEqual(await noticeOf(page).getByRole("button").allTextContents(), [
+        say("errors.dismiss"),
+      ]);
+      assert.equal(await field.inputValue(), "Rana");
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "detached" });
+      await boxTook(page, JOB);
+      assert.equal(await routeOf(page), route);
+
+      // The person reads that a second link came, so the first waits for their press.
+      await boxOf(page, say).fill("");
+      await page.evaluate(() => (location.hash = "settings/general"));
+      await shown(dialog);
+      await openLinks(userData, linkTo(JOB));
+      await openLinks(userData, linkTo(OTHER));
+      await shown(noticeOf(page).getByText(say("jobLink.later")));
+      await page.keyboard.press("Escape");
+      await shown(dialog, { state: "detached" });
+      await shown(noticeOf(page).getByText(say("jobLink.later")));
+      await boxReads(page, "");
+      await press(page, say, "jobLink.open");
+      await boxTook(page, JOB);
+      assert.equal(await routeOf(page), route);
+      await shownWhen(page, () => document.activeElement?.id === "composer");
     } finally {
       await app.close();
     }
