@@ -7,7 +7,7 @@ import { listPhones } from "@applycalm/core/paired-devices";
 import type { PairingShown, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
-import { PhoneGuests } from "./phone-guests.ts";
+import { PhoneGuests, type GuestsOptions } from "./phone-guests.ts";
 import { computerKey } from "./phone-key.ts";
 import { type Opened, PhoneListener } from "./phone-listener.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
@@ -19,7 +19,7 @@ const LOOK_MS = 10_000;
 const [FIRST_PORT, LAST_PORT] = [20_000, 32_000];
 const PORTS_TRIED = 20;
 
-export interface PhoneAccessOptions {
+export interface PhoneAccessOptions extends Pick<GuestsOptions, "makeCall"> {
   /** The app's data folder, which holds this computer's key. */
   readonly data: string;
   readonly workspace: Workspace;
@@ -43,9 +43,10 @@ export class PhoneAccess {
 
   constructor(options: PhoneAccessOptions) {
     this.#options = options;
-    const { workspace, changed, failed } = options;
+    const { workspace, makeCall, changed, failed } = options;
     this.#guests = new PhoneGuests({
       workspace,
+      makeCall,
       changed,
       failed,
       place: () => this.#listener.place,
@@ -78,7 +79,7 @@ export class PhoneAccess {
 
   async #turnOff(): Promise<void> {
     try {
-      await this.#stopListening();
+      await this.#stopListening("turnedOff");
     } finally {
       await this.#saveOff();
     }
@@ -138,6 +139,11 @@ export class PhoneAccess {
     return this.#guests.remove(phone);
   }
 
+  /** Tells the phones connected now that `application` changed. */
+  jobChanged(application: number): void {
+    this.#guests.jobChanged(application);
+  }
+
   async view(): Promise<PhonesView> {
     const phones = await this.#options.workspace(listPhones);
     return {
@@ -152,7 +158,7 @@ export class PhoneAccess {
   }
 
   quit(): Promise<void> {
-    return this.#turns.inTurn(() => this.#stopListening());
+    return this.#turns.inTurn(() => this.#stopListening("quit"));
   }
 
   #newListener(): PhoneListener {
@@ -177,11 +183,11 @@ export class PhoneAccess {
     await this.#look();
   }
 
-  async #stopListening(): Promise<void> {
+  async #stopListening(as: Parameters<PhoneGuests["sendAway"]>[0]): Promise<void> {
     clearInterval(this.#looking);
     this.#looking = undefined;
     try {
-      await this.#guests.sendAway();
+      await this.#guests.sendAway(as);
     } finally {
       this.#listener.close();
       this.#listening = OFF;

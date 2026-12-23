@@ -6,9 +6,12 @@ import { ComputerEnd } from "@applycalm/core/phone-link/link";
 import type { FromPhone, PairAsk, PairingCode, Place } from "@applycalm/core/phone-link/messages";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { findPhone, pairPhone, removePhone, sawPhone } from "@applycalm/core/paired-devices";
-import { Effect } from "effect";
+import { Effect, type Schema } from "effect";
+import { type Asker, phoneAsker } from "./asker.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import type { PhoneCall } from "./phone-calls.ts";
 import type { Caller, Visit } from "./phone-listener.ts";
+import { PhoneNeeds } from "./phone-needs.ts";
 import type { Workspace } from "./workspace.ts";
 
 interface Guest {
@@ -20,8 +23,15 @@ interface Guest {
   key: Uint8Array | undefined;
   /** Its number, once it is known as a phone the person allowed. */
   phone: number | undefined;
+  /** Whether it heard that it is allowed, so it may hear the rest. */
+  welcome: boolean;
+  /** The "Needs you" list as it heard it last. */
+  needs: string | undefined;
   gone: boolean;
 }
+
+/** More calls at once than a person makes. One over it is refused, and none waits in a line. */
+const CALLS_AT_ONCE = 8;
 
 interface Asking {
   readonly state: "asking";
@@ -37,18 +47,28 @@ export type Pairing =
   | Asking
   | { readonly state: "gone" };
 
-interface GuestsOptions {
+export interface GuestsOptions {
   readonly workspace: Workspace;
   /** Where a phone finds this computer now. */
   readonly place: () => Place;
+  /** Carries out a call of an allowed phone, or fails (phone-calls.ts). */
+  readonly makeCall: (call: PhoneCall, asker: Asker) => Promise<Schema.Json | undefined>;
   readonly changed: () => void;
   readonly failed: (error: unknown) => void;
 }
+
+type Said = Parameters<ComputerEnd["send"]>[0];
+type Call = Extract<FromPhone, { readonly type: "call" }>;
 
 /** Ends a connection, and lets nothing it still asked for happen. */
 function cut(guest: Guest): void {
   guest.gone = true;
   guest.end.end();
+}
+
+/** Sends `message`, unless the phone is gone. */
+async function tell({ end, gone }: Guest, message: Said): Promise<void> {
+  if (!gone) await end.send(message);
 }
 
 export class PhoneGuests {
@@ -61,9 +81,19 @@ export class PhoneGuests {
   #asker: Guest | undefined;
   #asks = 0;
   #calls = 0;
+  /** What waits on the person, read by one look at a time, and the look that has not begun yet. */
+  readonly #needs: PhoneNeeds;
+  readonly #looks = oneAtATime();
+  #look: Promise<void> | undefined;
+  /** The phones removed since the start, and how often Phone access was turned off. */
+  readonly #removed = new Set<number>();
+  #turnedOff = 0;
+  /** How many calls of each phone are being carried out, also those of a connection it lost. */
+  readonly #underWay = new Map<number, number>();
 
   constructor(options: GuestsOptions) {
     this.#options = options;
+    this.#needs = new PhoneNeeds(options.workspace);
   }
 
   get pairing(): Pairing | undefined {
@@ -92,7 +122,16 @@ export class PhoneGuests {
     });
     this.#calls += 1;
     const call = this.#calls;
-    const guest: Guest = { call, end, known, key: undefined, phone: undefined, gone: false };
+    const guest: Guest = {
+      call,
+      end,
+      known,
+      key: undefined,
+      phone: undefined,
+      welcome: false,
+      needs: undefined,
+      gone: false,
+    };
     return {
       receive: async (frame) => {
         await end.receive(frame);
@@ -151,6 +190,7 @@ export class PhoneGuests {
   remove(phone: number): Promise<void> {
     return this.#steps.inTurn(async () => {
       await this.#options.workspace(removePhone(phone));
+      this.#removed.add(phone);
       const guest = this.#here.get(phone);
       this.#here.delete(phone);
       if (guest !== undefined) await this.#refuse(guest);
@@ -158,9 +198,13 @@ export class PhoneGuests {
     });
   }
 
-  /** Ends every connection, as Phone access is turned off or the app quits. */
-  sendAway(): Promise<void> {
+  /**
+   * Ends every connection. The calls under way end too as Phone access is turned off. At a quit
+   * they are kept, as the quit waits for them and for the page's own.
+   */
+  sendAway(as: "turnedOff" | "quit"): Promise<void> {
     return this.#steps.inTurn(async () => {
+      if (as === "turnedOff") this.#turnedOff += 1;
       const here = [...this.#here];
       this.#here.clear();
       // Every phone is cut before anything is saved, which can fail.
@@ -168,6 +212,37 @@ export class PhoneGuests {
       await this.#turnAway();
       for (const [id] of here) await this.#options.workspace(sawPhone(id));
     });
+  }
+
+  /** Tells every phone that `application` changed, and what waits on the person since. */
+  jobChanged(application: number): void {
+    this.#needs.changed(application);
+    const guests = this.#welcomed();
+    // Nobody hears of it now, and the next phone is told of everything as it comes.
+    if (guests.length === 0) return;
+    const message = { type: "jobChanged", application: String(application) } as const;
+    for (const guest of guests) void tell(guest, message).catch(this.#options.failed);
+    void this.#tellNeeds();
+  }
+
+  #welcomed(): Guest[] {
+    return [...this.#here.values()].filter(({ welcome, gone }) => welcome && !gone);
+  }
+
+  /** Sends the "Needs you" list to each phone that heard another one last. */
+  #tellNeeds(): Promise<void> {
+    // A look that has not begun yet sees this change too.
+    this.#look ??= this.#looks
+      .inTurn(async () => {
+        this.#look = undefined;
+        const needs = await this.#needs.look();
+        const text = JSON.stringify(needs);
+        const others = this.#welcomed().filter((guest) => guest.needs !== text);
+        for (const guest of others) guest.needs = text;
+        await Promise.all(others.map((guest) => tell(guest, needs)));
+      })
+      .catch(this.#options.failed);
+    return this.#look;
   }
 
   async #opened(guest: Guest, theirKey: Uint8Array): Promise<void> {
@@ -197,6 +272,8 @@ export class PhoneGuests {
     this.#here.set(id, guest);
     if (before !== undefined) cut(before);
     await this.#welcome(guest);
+    this.#needs.forget();
+    await this.#tellNeeds();
     await this.#options.workspace(sawPhone(id));
   }
 
@@ -204,14 +281,37 @@ export class PhoneGuests {
   async #welcome(guest: Guest): Promise<void> {
     const place = this.#options.place();
     if (place.hosts.length === 0) cut(guest);
-    else await guest.end.allow(place);
+    else {
+      await guest.end.allow(place);
+      guest.welcome = true;
+    }
   }
 
   async #heard(guest: Guest, message: FromPhone): Promise<void> {
     if (message.type === "pair") await this.#asked(guest, message);
-    // A phone can do nothing here yet, and hears so instead of waiting for an answer.
-    else if (message.type === "call")
-      await guest.end.send({ type: "answer", id: message.id, done: false });
+    else if (message.type === "call" && guest.phone !== undefined)
+      // It is not waited for, as Remove and the phone's own Stop must not wait behind it.
+      void this.#carryOut(guest, guest.phone, message).catch(this.#options.failed);
+  }
+
+  /** Carries out a call for as long as the person allows `phone`, also once its network is gone. */
+  async #carryOut(guest: Guest, phone: number, { id, ...call }: Call): Promise<void> {
+    const turnedOff = this.#turnedOff;
+    const still = () => this.#turnedOff === turnedOff && !this.#removed.has(phone);
+    const refused = { type: "answer", id, done: false } as const;
+    const underWay = this.#underWay.get(phone) ?? 0;
+    if (underWay >= CALLS_AT_ONCE) return tell(guest, refused);
+    this.#underWay.set(phone, underWay + 1);
+    try {
+      const value = await this.#options.makeCall(call, phoneAsker(still));
+      const answer = { type: "answer", id, done: true } as const;
+      await tell(guest, value === undefined ? answer : { ...answer, value });
+    } catch {
+      // The phone shows that it failed, as the app's page does of a call of its own.
+      await tell(guest, refused);
+    } finally {
+      this.#underWay.set(phone, (this.#underWay.get(phone) ?? 1) - 1);
+    }
   }
 
   async #asked(guest: Guest, { code, name }: PairAsk): Promise<void> {

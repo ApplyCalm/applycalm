@@ -6,22 +6,29 @@ import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phon
 import { handle } from "./ipc.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
+import { phoneCalls } from "./phone-calls.ts";
 
 interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings" | "failed"> {
   /** The addresses a test gives in place of this computer's own. */
   readonly addresses: readonly string[] | undefined;
 }
 
-/** Listens for phones when the person had Phone access on, and answers how a quit ends it. */
+export interface ServedPhones extends Pick<PhoneAccess, "jobChanged"> {
+  /** Sends every phone away as the app quits. */
+  readonly quit: () => Promise<void>;
+}
+
+/** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(
   window: BrowserWindow,
   { workspace, settings, failed, addresses }: PhonesOptions,
-): () => Promise<void> {
+): ServedPhones {
   const access = new PhoneAccess({
     data: app.getPath("userData"),
     workspace,
     settings,
     failed,
+    makeCall: (call, asker) => phoneCalls.make(call, asker, workspace),
     addresses: () => addresses ?? phoneAddresses(),
     changed: () => {
       if (!window.isDestroyed()) window.webContents.send(PHONE_CHANNELS.phonesChanged);
@@ -39,5 +46,8 @@ export function servePhones(
     access.remove(Number(phone)),
   );
   void access.start().catch(failed);
-  return () => access.quit();
+  return {
+    jobChanged: (application) => access.jobChanged(application),
+    quit: () => access.quit(),
+  };
 }

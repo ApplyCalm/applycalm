@@ -7,7 +7,15 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
-import { asking, type Desk, isRefused, newInvite, paired, withPhones } from "./phone-desk.ts";
+import {
+  asking,
+  type Desk,
+  isAllowed,
+  isRefused,
+  newInvite,
+  paired,
+  withPhones,
+} from "./phone-desk.ts";
 
 /** A phone that asks, and the number of the question about it. */
 async function asks(desk: Desk) {
@@ -23,11 +31,6 @@ async function calls(invite: Invite, own?: ScriptedPhone["own"]): Promise<Script
   const phone = scriptedPhone(invite, own);
   assert.deepEqual(await phone.next(), { type: "opened" });
   return phone;
-}
-
-async function isAllowed(phone: ScriptedPhone): Promise<void> {
-  const heard = await phone.next();
-  assert.deepEqual([heard.type, "state" in heard && heard.state], ["pair", "allowed"]);
 }
 
 const sql = ({ workspace }: Desk, statement: string) =>
