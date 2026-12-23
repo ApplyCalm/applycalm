@@ -25,6 +25,8 @@ const stringLiteral = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`
 const sideStyleName =
   /\b(?:(?:margin|padding|border|scrollMargin|scrollPadding|inset)(?:Left|Right)\w*|border(?:Top|Bottom)(?:Left|Right)Radius)\b/g;
 const styleObject = /\bstyle\s*=\s*\{\{[^}]*\}\}/g;
+// The debugger protocol's own name for the main mouse button, which no layout reads.
+const mouseButton = /\bbutton: "left"/g;
 const sideKey = /\b(?:left|right)(?=\s*:)/g;
 
 interface Found {
@@ -42,7 +44,8 @@ const matchesOf = (text: string, pattern: RegExp, base = 0): Found[] =>
   [...text.matchAll(pattern)].map((match) => ({ offset: base + match.index, text: match[0] }));
 
 /** In code, a class lives in a string, and a style in a style object or a style's name. */
-function codeFaults(code: string): Found[] {
+function codeFaults(text: string): Found[] {
+  const code = text.replaceAll(mouseButton, (named) => " ".repeat(named.length));
   const inStrings = [...code.matchAll(stringLiteral)].flatMap((literal) => {
     const withoutCode = literal[0].replaceAll(/\$\{[^}]*\}/g, (part) => " ".repeat(part.length));
     return matchesOf(withoutCode, sideClass, literal.index);
