@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
 - 2026-12-23 Attach a paste too long for a message as a text file.
 - 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
+- 2026-12-23 Say more plainly what a waiting message waits for, with the shared small button.
 - 2026-12-23 Keep pictures of messages the agent has not read and of words sent to a turn at work.
 - 2026-12-23 Send a message into the turn at work from the message box or the queue, and show when the agent has read it.
 - 2026-12-23 Send the person's words into a running Codex turn, and count them only once Codex lists them.
@@ -62,4 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Hide and order the models of the agent menu in each provider's page of Settings.
 - 2026-12-23 Test that no shortcut the app takes counts as a press in a web page, so no form leaves on one.
 - 2026-12-23 Let a row of the Settings list grow with a long name, which the new Keyboard shortcuts row was cut by in longer translations.
-- 2026-12-23 Add the fixed set of keyboard shortcuts, list them in Settings and hear them while the browser's page has the keyboard.
