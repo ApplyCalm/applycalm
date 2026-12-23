@@ -154,6 +154,15 @@ void test("a list with no such option is refused with the options it offers", ()
   assert.match(offeredRefusal([], false), /other or fewer words of the same true answer/);
 });
 
+// Some of these lists show their first options again at the next pick, whatever the agent names.
+void test("a pick that opened a second list names its options, and when to leave the list", () => {
+  const words = offeredRefusal(["Job site", "Newspaper"], false, true);
+  assert.match(words, /^That option opened a second list/);
+  assert.ok(words.includes(JSON.stringify(["Job site", "Newspaper"])));
+  assert.match(words, /offers its first options again, leave it to the person/);
+  assert.doesNotMatch(offeredRefusal(["Job site"], false), /second list|first options again/);
+});
+
 // A pick in a list, and a key that picks, are held as a press is (the owner's choice, 2026-12-22).
 void test("the act tool says that what a page sends after a click or a pick waits for the person", () => {
   assert.match(
