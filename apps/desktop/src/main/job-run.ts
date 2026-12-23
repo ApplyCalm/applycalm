@@ -199,7 +199,6 @@ export const onEmployerSite = (application: number) =>
 /** The turn keeps its folder and its fiber until cleanup. */
 interface Begun {
   readonly run: number;
-  readonly cwd: string;
   readonly fiber: Fiber.Fiber<string, unknown>;
   /** Ends the turn for its tools, before its end is kept. */
   readonly turnOver: AbortController;
@@ -317,7 +316,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
     const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, useOwnSetup });
-    return { run, cwd, fiber, turnOver, made, helpers: made.helpers, agent };
+    return { run, fiber, turnOver, made, helpers: made.helpers, agent };
   } catch (error) {
     turnOver.abort();
     keepQuestion(runs, scope, run);
@@ -330,7 +329,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
         () => (fiber ? runs.ends.stop(fiber) : made.tools?.stop()),
         () => made.helpers?.stop(),
         () => workspace(endRun(run, "failed", stoppedEnd(closedOn(runs, scope)).note)),
-        ...lastSteps(options, scope, run, made.cwd),
+        ...lastSteps(options, scope, run, made),
       ],
       error,
     );
@@ -342,7 +341,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent): Promise<Begu
  * or answer can still lead to a follow-up if closing the tools fails.
  */
 async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolean> {
-  const { run, cwd, fiber, helpers } = begun;
+  const { run, fiber, helpers } = begun;
   const { workspace } = runs.options;
   let ended: TurnEnd | undefined;
   let missing = false;
@@ -384,7 +383,7 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
       if ("keepTailoring" in scope) runs.tailoring.delete(scope.application);
     },
     () => helpers?.stop(),
-    ...lastSteps(runs.options, scope, run, cwd),
+    ...lastSteps(runs.options, scope, run, begun.made),
   ]);
   // Stop can arrive during the save. Take control can still be checking for a handoff.
   return (

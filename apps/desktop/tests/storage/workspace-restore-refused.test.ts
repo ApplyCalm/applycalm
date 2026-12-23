@@ -103,8 +103,8 @@ void test("a copy whose rows or migrations cannot be read is damaged, whatever r
     "UPDATE applications SET workspace_dir = x'00ff'",
     "UPDATE applications SET source_url = x'00ff'",
     "UPDATE agent_runs SET events_json = 'cut off'",
-    // The table is there already, so its migration, the newest, cannot run again.
-    "DELETE FROM effect_sql_migrations WHERE name = 'answer_files'",
+    // The column is there already, so its migration, the newest, cannot run again.
+    "DELETE FROM effect_sql_migrations WHERE name = 'message_reads'",
   ]) {
     const odd = join(mkdtempSync(join(root, "odd-")), "copy");
     cpSync(copy, odd, { recursive: true });
@@ -184,7 +184,7 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
   const { data, folder, copy } = await exported();
   inDatabase(
     copy,
-    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files');
+    `DELETE FROM effect_sql_migrations WHERE name IN ('cli_model', 'board_form', 'application_language', 'thread_basics', 'active_time', 'cv_edits', 'saved_searches', 'answer_files', 'message_reads');
      ALTER TABLE thread_state DROP COLUMN search_id;
      DROP TABLE search_agents;
      DROP TABLE saved_searches;
@@ -199,7 +199,9 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      ALTER TABLE cvs DROP COLUMN skills_json;
      ALTER TABLE cvs DROP COLUMN removed_at;
      DROP TABLE deleted_cvs;
-     DROP TABLE answer_files;`,
+     DROP TABLE answer_files;
+     ALTER TABLE messages DROP COLUMN read_run;
+     ALTER TABLE messages DROP COLUMN steered_at;`,
   );
   await stageBackup(data, (await readBackup(data, copy)).folder, TIME);
   await workspaceFolder(data);

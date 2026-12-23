@@ -25,8 +25,11 @@ export interface BoxDraft {
   readonly refused: Refused | undefined;
   /** The file a long paste became, until the draft's files change again. */
   readonly folded?: string | undefined;
-  /** The last message was not kept, until the next send. */
-  readonly unsent: boolean | "agentChanged";
+  /**
+   * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
+   * message that came after a turn read it.
+   */
+  readonly unsent: boolean | "agentChanged" | "alreadyRead";
 }
 
 const EMPTY: BoxDraft = {

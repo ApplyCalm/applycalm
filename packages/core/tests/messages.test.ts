@@ -12,6 +12,7 @@ import {
   messagesOf,
   startFromWords,
   startsOnMessage,
+  takeMessages,
   toldMessages,
 } from "../src/messages.ts";
 import { endRun, keepFound, startRun } from "../src/runs.ts";
@@ -69,7 +70,7 @@ void test("a message is new to the next turn only, which reads it once at work",
     });
     // A turn reads its messages once its run is at work, so that run makes none old yet.
     const first = await atTime(folder, NOW + 2 * MINUTE, startRun(application, "codex"));
-    assert.deepEqual(await inStore(folder, toldMessages(application)), {
+    assert.deepEqual(await atTime(folder, NOW + 2 * MINUTE, takeMessages(application)), {
       messages: [LEAD],
       newMessages: [LEAD],
     });
@@ -80,6 +81,7 @@ void test("a message is new to the next turn only, which reads it once at work",
       newMessages: [ARABIC],
     });
     const second = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, takeMessages(application));
     await atTime(folder, NOW + 4 * MINUTE, endRun(second, "ended"));
     assert.deepEqual(await inStore(folder, toldMessages(application)), {
       messages: [LEAD, ARABIC],
@@ -116,6 +118,7 @@ void test("a search reads no message, so one sent before the page was found is n
       newMessages: [LEAD],
     });
     const read = await atTime(folder, NOW + 4 * MINUTE, startRun(application, "codex"));
+    await atTime(folder, NOW + 4 * MINUTE, takeMessages(application));
     await atTime(folder, NOW + 4 * MINUTE, endRun(read, "ended"));
     assert.deepEqual(await inStore(folder, toldMessages(application)), {
       messages: [WORDS, LEAD],

@@ -158,6 +158,8 @@ export interface Made {
   /** Set once the turn's tools open the tab, as a fill's and a first turn's do. */
   onTab?: true;
   /** Set once the turn's harness hands its agent the task. */
+  heard?: true;
+  /** Set as `heard`, unless the tab is the person's by then. */
   took?: true;
 }
 
@@ -469,6 +471,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   // does one whose tab is the person's by then, as its agent never has the tab. Either way its
   // start is over, so a form in a tab another application's page opened may go.
   const takeTab = () => {
+    made.heard = true;
     // A Send it as a job link's harness started stops the turn, and its form stays for the press.
     const keeps = made.owner?.owner.isPersons() === true || stoppedBySend(runs, scope, made.fiber);
     if (!keeps) made.took = true;

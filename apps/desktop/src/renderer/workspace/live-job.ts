@@ -20,6 +20,13 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
+import {
+  type MessageAt,
+  type Placed,
+  placesOf,
+  queuedItems,
+  withMessages,
+} from "./live-messages.ts";
 import { isSent, isWord, sentLine } from "./live-sent.ts";
 import { isCodexSource, sourceOf } from "./pending-picks.ts";
 import {
@@ -214,12 +221,6 @@ function answered(items: readonly FeedItem[], confirmed: boolean): FeedItem[] {
   );
 }
 
-/** The feed so far, and how many of the person's messages it shows. */
-interface Placed {
-  readonly items: FeedItem[];
-  readonly shown: number;
-}
-
 /**
  * The feed with `run`'s mark after its events, where it holds events a newer build saved that this
  * build can't show (Next 339). The mark takes its last event's time, so no message comes between,
@@ -230,25 +231,6 @@ function withHidden(placed: Placed, run: JobRun, until?: string): Placed {
   const last = run.events.at(-1)?.at ?? run.startedAt;
   const at = date(until !== undefined && until < last ? until : last);
   return { ...placed, items: [...placed.items, { kind: "hidden", at }] };
-}
-
-/** `placed` with the person's messages it does not show yet that were sent before `before`. */
-function withMessages(view: JobView, placed: Placed, before?: string): Placed {
-  const later = view.messages.findIndex(
-    ({ sentAt }, index) => index >= placed.shown && before !== undefined && sentAt >= before,
-  );
-  const shown = later === -1 ? view.messages.length : later;
-  const sent = view.messages
-    .slice(placed.shown, shown)
-    .map(({ text, sentAt, pictures, documents, otherFiles }): FeedItem => ({
-      kind: "person",
-      at: date(sentAt),
-      text,
-      ...(pictures.length === 0 ? {} : { pictures }),
-      ...(documents === undefined ? {} : { documents }),
-      ...(otherFiles === undefined ? {} : { otherFiles }),
-    }));
-  return { items: [...placed.items, ...sent], shown };
 }
 
 /** Whether a turn can still work on the application: it is at work, and its posting open. */
@@ -268,7 +250,7 @@ function closingOf({ application }: JobView): string | undefined {
  * What the person started the application with, which the feed opens with: the link they sent, or
  * the words they named the job in, their first message. A link a search found is the agent's step.
  */
-function startOf(view: JobView): Placed {
+function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: number } {
   const { sourceUrl, changedAt } = view.application;
   const searched = view.runs.some((run) =>
     run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
@@ -277,17 +259,24 @@ function startOf(view: JobView): Placed {
   if (sourceUrl === null || searched) {
     const [words] = view.messages;
     return words === undefined
-      ? { items: [], shown: 0 }
-      : { items: [{ kind: "person", at: date(words.sentAt), text: words.text }], shown: 1 };
+      ? { items: [], words: 0 }
+      : { items: [{ kind: "person", at: date(words.sentAt), text: words.text }], words: 1 };
   }
   const first = view.runs[0]?.startedAt ?? changedAt;
-  return { items: [{ kind: "person", at: date(first), text: sourceUrl }], shown: 0 };
+  return { items: [{ kind: "person", at: date(first), text: sourceUrl }], words: 0 };
+}
+
+/** The feed with the posting's closing at its time, between the messages before and after it. */
+function withClosing(places: readonly MessageAt[], placed: Placed, closing: string): FeedItem[] {
+  const before = withMessages(places, placed, closing);
+  const after = withMessages(places, { items: [], shown: before.shown });
+  return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
 }
 
 /**
- * The feed: what the person started with, then each run with its events, and each message the
- * person wrote at its time, before the first run line or event that came after it (Questions 19).
- * A posting closed before the person applied adds the closing at its time, after every run.
+ * The feed: what the person started with, then each run with its events, each message of the
+ * person's a run read at its place (live-messages.ts). A posting closed before the person applied
+ * adds the closing at its time, after every run.
  */
 function feedOf(
   view: JobView,
@@ -309,43 +298,46 @@ function feedOf(
 
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
   const upTo = (at: string) => (closing !== undefined && closing < at ? closing : at);
-  const placed = view.runs.reduce<Placed>((kept, run, index) => {
-    const used = usedIn(run);
-    const feeding = {
-      view,
-      language,
-      last,
-      unanswered,
-      retryRefusal,
-      ranPi: used?.pi === true,
-      ranCli: used?.cli,
-      ranAccount: used?.account ?? null,
-      workOn,
-    };
-    const before = withMessages(view, kept, upTo(run.startedAt));
-    const events = run.events.reduce<Placed>(
-      (withRun, event) => {
-        const { items, shown } = withMessages(view, withRun, upTo(event.at));
-        return { items: withEvent(items, event, feeding), shown };
-      },
-      {
-        items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now, detailed)],
-        shown: before.shown,
-      },
-    );
-    const next = view.runs[index + 1]?.startedAt;
-    return withHidden(events, run, next === undefined ? closing : upTo(next));
-  }, startOf(view));
+  const start = startOf(view);
+  const places = placesOf(view, start.words);
+  const placed = view.runs.reduce<Placed>(
+    (kept, run, index) => {
+      const used = usedIn(run);
+      const feeding = {
+        view,
+        language,
+        last,
+        unanswered,
+        retryRefusal,
+        ranPi: used?.pi === true,
+        ranCli: used?.cli,
+        ranAccount: used?.account ?? null,
+        workOn,
+      };
+      const before = withMessages(places, kept, upTo(run.startedAt), true);
+      const events = run.events.reduce<Placed>(
+        (withRun, event) => {
+          const { items, shown } = withMessages(places, withRun, upTo(event.at));
+          return { items: withEvent(items, event, feeding), shown };
+        },
+        {
+          items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now, detailed)],
+          shown: before.shown,
+        },
+      );
+      const next = view.runs[index + 1]?.startedAt;
+      return withHidden(events, run, next === undefined ? closing : upTo(next));
+    },
+    { items: start.items, shown: 0 },
+  );
   if (closing === undefined) {
-    const left = withLeftOver(view, withMessages(view, placed).items);
+    const left = withLeftOver(view, withMessages(places, placed).items);
     const feed = workOn ? withUnanswered(view, left) : left;
     return linkOnly(view.agent) && view.application.sourceUrl === null
       ? linkOnlyHistory(feed, view.agent)
       : feed;
   }
-  const before = withMessages(view, placed, closing);
-  const after = withMessages(view, { items: [], shown: before.shown });
-  return [...before.items, { kind: "closed", at: date(closing) }, ...after.items];
+  return withClosing(places, placed, closing);
 }
 
 // Keep past attempts in the feed. Only the latest one needs directions for the next search.
@@ -436,6 +428,9 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
       ? {}
       : { postingClosed: date(application.postingClosedAt) }),
     tabs: [],
-    feed: withAnswerFiles(feedOf(view, words, now, unanswered), view.answerFiles),
+    feed: [
+      ...withAnswerFiles(feedOf(view, words, now, unanswered), view.answerFiles),
+      ...queuedItems(view),
+    ],
   });
 }

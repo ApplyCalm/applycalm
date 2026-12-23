@@ -357,7 +357,7 @@ void test("the feed is given each message with the names of its own pictures, an
       keepPictures(folder, application, "And this one.", one("later.png", 64)),
     );
     assert.deepEqual(await inStore(folder, shownMessages(application)), [
-      { text: "Lead with the map work.", sentAt: iso(NOW), pictures: [] },
+      { text: "Lead with the map work.", sentAt: iso(NOW), pictures: [], queued: 1 },
       {
         text: ASKS,
         sentAt: iso(NOW + MINUTE),
@@ -365,11 +365,13 @@ void test("the feed is given each message with the names of its own pictures, an
           { id: 1, name: "question.png" },
           { id: 2, name: "photo.jpg" },
         ],
+        queued: 2,
       },
       {
         text: "And this one.",
         sentAt: iso(NOW + 2 * MINUTE),
         pictures: [{ id: 3, name: "later.png" }],
+        queued: 3,
       },
     ]);
     // What a turn before the site reads of the messages is as it was: words alone.

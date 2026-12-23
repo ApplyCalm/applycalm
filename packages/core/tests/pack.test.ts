@@ -9,7 +9,7 @@ import { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { addApplication, applicationFolder, recordJob, statusOf } from "../src/applications.ts";
 import { addCv } from "../src/cvs.ts";
-import { keepMessage, startsOnMessage, toldMessages } from "../src/messages.ts";
+import { keepMessage, startsOnMessage, takeMessages, toldMessages } from "../src/messages.ts";
 import { chooseCv, dueTurn, proposeCv } from "../src/fit.ts";
 import {
   AlreadyPrepared,
@@ -245,8 +245,9 @@ for (const route of ROUTES)
       await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
       assert.equal(await atTime(folder, NOW + 12_000, dueTurn(application)), route.turn);
       assert.equal(await atTime(folder, NOW + 12_000, startsOnMessage(application)), true);
-      // The turn that starts after the message reads it, so none is due once it started.
+      // The turn that starts after the message reads it, so none is due once it did.
       const reply = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+      await atTime(folder, NOW + 13_000, takeMessages(application));
       assert.equal(await atTime(folder, NOW + 14_000, dueTurn(application)), "none");
       // A second pack or draft that turn tries is refused, as already kept.
       const second = await failure(
@@ -266,6 +267,7 @@ for (const route of ROUTES)
       await atTime(folder, NOW + 9500, endRun(runId, "ended"));
       await atTime(folder, NOW + 11_000, keepMessage(application, "Shorten the first answer."));
       const next = await atTime(folder, NOW + 13_000, startRun(application, "codex"));
+      await atTime(folder, NOW + 13_000, takeMessages(application));
       const stopped = { kind: "ended" as const, reason: "byPerson" as const };
       await atTime(folder, NOW + 14_000, endRun(next, "ended", stopped));
       assert.equal(await atTime(folder, NOW + 15_000, dueTurn(application)), route.turn);

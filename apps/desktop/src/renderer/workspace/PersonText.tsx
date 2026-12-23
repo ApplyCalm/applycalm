@@ -7,6 +7,7 @@ import { ContentText, FOCUS } from "@applycalm/ui";
 import { KeepPlace } from "./feed-follow.ts";
 import type { Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { QueuedRow, useIsEdited } from "./QueuedRow.tsx";
 import { SentFiles } from "./SentFiles.tsx";
 
 type Person = Extract<FeedItem, { kind: "person" }>;
@@ -121,19 +122,31 @@ interface PersonTextProps {
   readonly join: Join | undefined;
 }
 
+// A message no turn has read has the dashed edge and no ground, as a queued one in T3 Code.
+const READ = "border-transparent bg-sunken";
+const QUEUED = "border-dashed border-line-strong text-ink-muted";
+const EDITED = "border-dashed border-accent";
+
 /** What the person wrote, at the end side. Its end corners flatten toward a message it joins. */
 export function PersonText({ item, join }: PersonTextProps) {
   const { t } = useTranslation();
+  const { queued } = item;
+  const edited = useIsEdited(queued);
+  const ground = queued === undefined ? READ : edited ? EDITED : QUEUED;
   const before = join?.before === true ? "rounded-se-chip" : "";
   const after = join?.after === true ? "rounded-ee-chip" : "";
   return (
     <div className="flex justify-end ps-12">
       <div className="flex min-w-0 flex-col items-end gap-2">
         <SentFiles {...item} />
-        <div data-from="person" className={`rounded-card bg-sunken px-3 py-2 ${before} ${after}`}>
+        <div
+          data-from="person"
+          className={`rounded-card border px-3 py-2 ${ground} ${before} ${after}`}
+        >
           <span className="sr-only">{t("feed.yourMessage")}</span>
           <Words item={item} />
         </div>
+        {queued === undefined ? null : <QueuedRow of={{ ...queued, text: item.text }} />}
       </div>
     </div>
   );

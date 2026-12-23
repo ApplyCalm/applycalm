@@ -1,6 +1,7 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
 import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
+import type { QueuedMessage } from "../../shared/job-queued.ts";
 import { linkOnly } from "./live-agent.ts";
 import { pageWaits } from "./live-fill.ts";
 import type { Status } from "../preview/model.ts";
@@ -56,6 +57,8 @@ export interface RunActions {
   readonly showCvFile?: () => Promise<void>;
   /** Opens the saved email draft in the person's own mail app. */
   readonly openEmailDraft?: () => Promise<OpenEmailResult>;
+  /** Takes back a message no turn has read yet, and gives whether it still was queued. */
+  readonly removeQueued?: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
   readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;

@@ -59,14 +59,18 @@ const pictured = (item: FeedItem): boolean =>
   item.kind === "person" &&
   [item.pictures, item.documents, item.otherFiles].some((files) => (files?.length ?? 0) > 0);
 
+/** A message a turn has read. A queued one stands apart, over its own mark and buttons. */
+const joinable = (item: FeedItem | undefined): boolean =>
+  item?.kind === "person" && item.queued === undefined;
+
 /** The person's messages that stand one after another, by their place in the feed. */
 export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {
   const joins = new Map<number, Join>();
   for (const [index, item] of items.entries()) {
-    if (item.kind !== "person") continue;
+    if (!joinable(item)) continue;
     const next = items[index + 1];
-    const before = !pictured(item) && items[index - 1]?.kind === "person";
-    const after = next?.kind === "person" && !pictured(next);
+    const before = !pictured(item) && joinable(items[index - 1]);
+    const after = next !== undefined && joinable(next) && !pictured(next);
     if (before || after) joins.set(index, { before, after });
   }
   return joins;

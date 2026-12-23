@@ -17,7 +17,7 @@ import {
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
-import { keepMessage, toldMessages } from "./messages.ts";
+import { keepMessage, type QueuedMessage, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
   documentKind,
@@ -327,12 +327,49 @@ const toldAttachments = (workspace: string, application: number) =>
 export const toldPictures = (workspace: string, application: number) =>
   Effect.map(toldAttachments(workspace, application), ({ pictures }) => pictures);
 
-const Sent = Schema.Struct({ id: Schema.Int, text: Schema.String, sentAt: Schema.String });
+/**
+ * Takes back a queued message with its files, and says whether it still was one. Once a run took
+ * the message, it stays.
+ */
+export const removeMessage = (workspace: string, application: number, of: QueuedMessage) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const removing = Effect.gen(function* () {
+      const queued = yield* sql`
+        SELECT id FROM messages WHERE id = ${of.message} AND application_id = ${application}
+          AND sent_at = ${of.sentAt} AND read_run IS NULL
+      `;
+      if (queued.length === 0) return undefined;
+      const files = yield* sql<{ id: number; kind: string }>`
+        DELETE FROM attachments WHERE message_id = ${of.message} RETURNING id, kind
+      `;
+      yield* sql`DELETE FROM messages WHERE id = ${of.message}`;
+      return files;
+    });
+    const files = yield* sql
+      .withTransaction(removing)
+      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    if (files === undefined) return false;
+    const dir = folderOf(workspace, application);
+    // A newer version's kind is in no file name this build writes, and goes with the application.
+    const known = files.flatMap(({ id, kind }) => (knownKind(kind) ? [fileOf(dir, id, kind)] : []));
+    yield* Effect.sync(() => removeFilesSync(known));
+    return true;
+  });
+
+const Sent = Schema.Struct({
+  id: Schema.Int,
+  text: Schema.String,
+  sentAt: Schema.String,
+  run: Schema.NullOr(Schema.Int),
+  steeredAt: Schema.NullOr(Schema.String),
+});
 const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
  * The messages the person sent about `application` as its feed shows them, the first first, each
- * with file names and sizes. The feed needs no document text.
+ * with file names and sizes. The feed needs no document text. A queued one gives the number it is
+ * changed or taken back by, and one read gives its run, with when, if it was sent into it.
  */
 export const shownMessages = (application: number) =>
   Effect.gen(function* () {
@@ -342,7 +379,8 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Sent,
       execute: (key) => sql`
-        SELECT id, text, sent_at AS sentAt FROM messages WHERE application_id = ${key} ORDER BY id
+        SELECT id, text, sent_at AS sentAt, read_run AS run, steered_at AS steeredAt
+        FROM messages WHERE application_id = ${key} ORDER BY id
       `,
     });
     const named = SqlSchema.findAll({
@@ -355,10 +393,13 @@ export const shownMessages = (application: number) =>
       `,
     });
     const files = yield* named(application);
-    return (yield* sent(application)).map(({ id: message, text, sentAt }) => ({
+    return (yield* sent(application)).map(({ id: message, text, sentAt, run, steeredAt }) => ({
       text,
       sentAt,
       ...shownFiles(files.filter((file) => file.message === message)),
+      ...(run === null ? { queued: message } : {}),
+      ...(run ? { run } : {}),
+      ...(steeredAt === null ? {} : { steeredAt }),
     }));
   });
 
@@ -405,11 +446,11 @@ export const shownPicture = (workspace: string, application: number, id: number)
 
 /**
  * What a turn of `application` after the site is confirmed reads of the person's: their messages,
- * and their attachments. A turn before it reads `toldMessages` alone.
+ * and their attachments. Its run takes the queued messages. A turn before it takes them alone.
  */
 export const toldAfterSite = (workspace: string, application: number) =>
   Effect.gen(function* () {
-    const told = yield* toldMessages(application);
+    const told = yield* takeMessages(application);
     const { pictures, documents, missing } = yield* toldAttachments(workspace, application);
     return {
       ...told,

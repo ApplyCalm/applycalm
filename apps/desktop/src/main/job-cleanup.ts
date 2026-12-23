@@ -3,6 +3,7 @@ import { dropForms } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { stopChildRuns } from "@applycalm/core/helpers";
+import { giveBackMessages } from "@applycalm/core/messages";
 import { pauseQuestions } from "@applycalm/core/questions";
 import { endRun } from "@applycalm/core/runs";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
@@ -141,15 +142,21 @@ export function lastSteps(
   options: JobRunOptions,
   scope: AnyScope,
   run: number,
-  cwd?: string,
+  made: Pick<Made, "cwd" | "heard">,
 ): Step[] {
   return [
+    // An agent that never heard its task read nothing, so what its run took is queued again. The
+    // steps are listed before the turn ends, so this looks once it is over.
+    () =>
+      made.heard === true
+        ? undefined
+        : options.workspace(giveBackMessages(run)).catch(options.cleanupFailed),
     // The parent may already have a confirmed CV choice. Keep its follow-up due.
     () => options.workspace(stopChildRuns(run)).catch(options.cleanupFailed),
     () =>
-      cwd === undefined
+      made.cwd === undefined
         ? undefined
-        : rm(cwd, { recursive: true, force: true }).catch(options.cleanupFailed),
+        : rm(made.cwd, { recursive: true, force: true }).catch(options.cleanupFailed),
     () => {
       if ("sequence" in scope && scope.sequence?.waiting) return;
       refresh(options, scope.application);

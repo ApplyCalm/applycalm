@@ -6,10 +6,23 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
+import { readsOf } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
 export type Message = typeof Message.Type;
+
+/**
+ * Runs `step` in one transaction. No other fiber runs from its start to its end, as one let in
+ * could write on another connection while this one holds the store (keepPictures).
+ */
+const whole = <A, E, R>(step: Effect.Effect<A, E, R>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql
+      .withTransaction(step)
+      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+  });
 
 /** Keeps the message the person sent about `application`, with when they sent it, and gives its id. */
 export const keepMessage = (application: number, text: string) =>
@@ -27,6 +40,10 @@ export const keepMessage = (application: number, text: string) =>
     return kept.id;
   });
 
+// The words a search starts from count as read by no run: no turn is told them as new, and they
+// are never queued.
+const STARTING_WORDS = 0;
+
 /**
  * Adds an application the person named in `words`, with no link yet, and keeps the words as its
  * first message, both or neither (ARCHITECTURE §5, step 1).
@@ -37,7 +54,8 @@ export const startFromWords = (words: string) =>
     const named = { company: null, roleTitle: null, location: null, sourceUrl: null };
     const adding = Effect.gen(function* () {
       const id = yield* addApplication({ ...named, status: "in_progress" });
-      yield* keepMessage(id, words);
+      const starting = yield* keepMessage(id, words);
+      yield* sql`UPDATE messages SET read_run = ${STARTING_WORDS} WHERE id = ${starting}`;
       return id;
     });
     return yield* sql.withTransaction(adding);
@@ -60,28 +78,82 @@ export const messagesOf = (application: number) =>
 
 /**
  * What the next turn of `application` reads: every message, the first first, and the new ones,
- * sent since its latest turn that did not end early started, which no turn has answered yet: a
- * stopped or failed turn gives no reply (PROGRESS, Questions 21 and 68). A turn reads them once
- * its run is at work, so a run still at work is the reader's own and counts as no turn. A
- * search reads the starting words alone (ARCHITECTURE §5), so the runs up to the one that found
- * the page count as no turn, and after them every message but the starting words is new.
+ * which no turn has answered yet: those still queued, and those only a stopped or failed turn
+ * read, which gives no reply (PROGRESS, Questions 21 and 68). A run still at work is the reader's
+ * own and has answered nothing.
  */
 export const toldMessages = (application: number) =>
   Effect.gen(function* () {
     const sent = yield* messagesOf(application);
+    const reads = yield* readsOf(application);
     const runs = yield* runsOf(application);
-    const found = runs.findLastIndex((run) =>
-      run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
-    );
-    const answered = (run: (typeof runs)[number]) => run.state !== "working" && !endedEarly(run);
-    const since = runs.slice(found + 1).findLast(answered)?.startedAt ?? null;
-    const words = found < 0 ? 0 : 1;
-    const isNew = ({ sentAt }: Message, index: number) =>
-      since === null ? index >= words : sentAt > since;
+    const answered = runs.findLast((run) => run.state !== "working" && !endedEarly(run))?.id ?? 0;
+    const isNew = (_message: Message, index: number) => {
+      const run = reads[index]?.run ?? null;
+      return run === null || run > answered;
+    };
     return {
       messages: sent.map(({ text }) => text),
       newMessages: sent.filter(isNew).map(({ text }) => text),
     };
+  });
+
+/**
+ * What the turn at work for `application` reads, as `toldMessages` gives it. Its run takes the
+ * queued messages in the same write, so none changes once its agent is told of it.
+ */
+export const takeMessages = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const taking = Effect.gen(function* () {
+      yield* sql`
+        UPDATE messages SET read_run = (
+          SELECT MAX(id) FROM agent_runs
+          WHERE application_id = ${application} AND parent_run_id IS NULL AND state = 'working'
+        ) WHERE application_id = ${application} AND read_run IS NULL
+      `;
+      return yield* toldMessages(application);
+    });
+    // With nothing queued it only reads, so no write of another connection holds the turn up.
+    if ((yield* queuedMessages(application)).length === 0) return yield* toldMessages(application);
+    return yield* whole(taking);
+    // No message can come between the look and the read.
+  }).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+
+/** Queues again what `run` took, as its agent never heard its task. */
+export const giveBackMessages = (run: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE messages SET read_run = NULL, steered_at = NULL WHERE read_run = ${run}`;
+  });
+
+/** The ids of the messages of `application` no turn has taken yet, the first first. */
+export const queuedMessages = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number }>`
+      SELECT id FROM messages WHERE application_id = ${application} AND read_run IS NULL ORDER BY id
+    `;
+    return rows.map(({ id }) => id);
+  });
+
+/** A message as the page names it. A number is given out again once its row is gone, a time is not. */
+export interface QueuedMessage {
+  readonly message: number;
+  readonly sentAt: string;
+}
+
+/** Changes the words of a queued message, and says whether it still was one. */
+export const editMessage = (application: number, change: QueuedMessage & { text: string }) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const changed = yield* sql`
+      UPDATE messages SET text = ${change.text}
+      WHERE id = ${change.message} AND application_id = ${application}
+        AND sent_at = ${change.sentAt} AND read_run IS NULL
+      RETURNING id
+    `;
+    return changed.length > 0;
   });
 
 /**
@@ -104,14 +176,9 @@ export const startsOnMessage = (application: number) =>
  */
 export const keepMessageStarts = (application: number, text: string) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
     const keeping = Effect.gen(function* () {
       yield* keepMessage(application, text);
       return yield* startsOnMessage(application);
     });
-    // No other fiber runs from its start to its end, as one let in could write on another
-    // connection while this one holds the store (keepPictures).
-    return yield* sql
-      .withTransaction(keeping)
-      .pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
+    return yield* whole(keeping);
   });

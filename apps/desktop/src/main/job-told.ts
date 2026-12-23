@@ -2,17 +2,22 @@
 // site is confirmed, and the app's language, which the agent writes to them in (ARCHITECTURE §12.1;
 // PROGRESS, Questions 78 and 88).
 import { noteMissingFiles, toldAfterSite } from "@applycalm/core/attachments";
-import { toldMessages } from "@applycalm/core/messages";
+import { takeMessages } from "@applycalm/core/messages";
 import type { NextTurns } from "./job-next.ts";
 
-/** What the person wrote to the agent about `application`, what is new to the next turn, and the app's language. */
+/**
+ * What the person wrote to the agent about `application`, what is new to the turn at work, which
+ * takes the queued ones, and the app's language.
+ */
 export const messagesTo = async (
-  next: Pick<NextTurns, "workspace" | "appLanguage">,
+  next: Pick<NextTurns, "workspace" | "appLanguage" | "changed">,
   application: number,
 ) => {
   // As Settings holds it when the turn starts, before any read the person can change it during.
   const appLanguage = next.appLanguage();
-  return { ...(await next.workspace(toldMessages(application))), appLanguage };
+  const told = await next.workspace(takeMessages(application));
+  next.changed(application);
+  return { ...told, appLanguage };
 };
 
 /**
@@ -25,7 +30,7 @@ export const toldAfterSiteTo = async (
 ) => {
   const appLanguage = next.appLanguage();
   const told = await next.workspace(toldAfterSite(next.folder, application));
-  if (told.missingFiles && (await next.workspace(noteMissingFiles(application, told.missingFiles))))
-    next.changed(application);
+  if (told.missingFiles) await next.workspace(noteMissingFiles(application, told.missingFiles));
+  next.changed(application);
   return { ...told, appLanguage };
 };

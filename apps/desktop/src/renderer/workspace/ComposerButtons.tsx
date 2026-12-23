@@ -1,4 +1,4 @@
-import { ArrowUp, ListPlus, LoaderCircle, Square } from "lucide-react";
+import { ArrowUp, Check, ListPlus, LoaderCircle, Square } from "lucide-react";
 import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
@@ -19,7 +19,11 @@ export interface ComposerButtonsProps {
   /** The most characters a message holds, which the reason for a long one names. */
   readonly max: number | undefined;
   readonly onStop: (() => Promise<void>) | undefined;
+  /** What is written changes a queued message. */
+  readonly editing: boolean;
 }
+
+const ICONS = { send: ArrowUp, queue: ListPlus, update: Check } as const;
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
 async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
@@ -37,7 +41,7 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
  * A button keeps its name, and its hover text says what it waits for or why it is off.
  */
 export function ComposerButtons(props: ComposerButtonsProps) {
-  const { working, run, written, sendOff, busy, onStop } = props;
+  const { working, run, written, sendOff, busy, onStop, editing } = props;
   const { t } = useTranslation();
   const { phase, press, fail } = useStopPhase(run, working);
   const reason = useOffReason(props.why, props.max);
@@ -49,9 +53,14 @@ export function ComposerButtons(props: ComposerButtonsProps) {
     press();
     void asked(onStop(), fail);
   };
-  const { submit, stop } = buttonsOf({ working, written, phase });
-  const name = submit === "queue" ? t("composer.queue") : t("composer.send");
-  const icon = submit === "queue" ? ListPlus : ArrowUp;
+  const { submit, stop } = buttonsOf({ working, written, phase, editing });
+  const names = {
+    send: t("composer.send"),
+    queue: t("composer.queue"),
+    update: t("composer.update"),
+  };
+  const name = names[submit ?? "send"];
+  const icon = ICONS[submit ?? "send"];
   const stopSays = stop === "off" ? t("composer.stopping") : t("composer.stop");
   return (
     <>

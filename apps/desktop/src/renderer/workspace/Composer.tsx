@@ -45,13 +45,15 @@ interface ComposerProps {
   readonly max?: number;
   /** The run on screen, which a pressed Stop belongs to. */
   readonly run?: string | undefined;
-  readonly attach?: "on" | AttachmentBlock;
+  readonly attach?: "on" | AttachmentBlock | undefined;
   readonly picker?: FolderPicker;
   readonly onPreview?: (file: Preview) => void;
   /** The application whose row in the sidebar hands the box the files dropped on it. */
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
   readonly onStop?: () => Promise<void>;
+  /** The box holds a queued message to change, in place of a new one (QueuedComposer.tsx). */
+  readonly editing?: boolean;
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
@@ -86,16 +88,17 @@ function fieldHeight(documents: number, pictures: number, warning: boolean) {
 }
 
 /** The line that says the last message was not kept, over the box its words came back to. */
-function UnsentNote({ unsent }: { readonly unsent: BoxDraft["unsent"] }) {
+function UnsentNote({ unsent, editing }: Pick<BoxDraft, "unsent"> & { readonly editing: boolean }) {
   const { t } = useTranslation();
+  const says = () => {
+    if (unsent === "agentChanged") return t("composer.agentChanged");
+    if (unsent === "alreadyRead") return t("composer.alreadyRead");
+    return editing ? t("composer.notSaved") : t("composer.notSent");
+  };
   // The region is there before its words, so a screen reader says them when they come.
   return (
     <p role="alert" data-part="not-sent" className={unsent ? "text-small text-danger" : "sr-only"}>
-      {unsent === "agentChanged"
-        ? t("composer.agentChanged")
-        : unsent
-          ? t("composer.notSent")
-          : null}
+      {unsent ? says() : null}
     </p>
   );
 }
@@ -135,7 +138,7 @@ function useFieldKeys(pasteKey: ReturnType<typeof useDraftFiles>["onKeyDown"]) {
 }
 
 export function Composer(props: ComposerProps) {
-  const { working, placeholder, onSend, onStop, tools, run, max, picker } = props;
+  const { working, onSend, onStop, tools, run, max, picker, editing = false } = props;
   const { t } = useTranslation();
   const key = useDraftKey();
   const [{ text, unsent, sending: busy = false }, change] = useKept(boxes, key);
@@ -144,7 +147,7 @@ export function Composer(props: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { draft, pictures, rows, attached, takes, over } = files;
   // A message with files needs words, and the empty field says so.
-  const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : placeholder;
+  const asks = draft.pictures.length > 0 ? t("composer.placeholderPictures") : props.placeholder;
   const submit = useComposerSend({ key, send: onSend, draft, change });
   const { ready, ...shows } = sendingOf(props, { text, busy, draft });
   const warning = unsent !== false || files.warning;
@@ -155,7 +158,7 @@ export function Composer(props: ComposerProps) {
         <FolderDialog picker={picker} field={field} attach={files.chooser.onFiles} />
       ) : null}
       <DraftFiles files={files} warning={warning} />
-      <UnsentNote unsent={unsent} />
+      <UnsentNote unsent={unsent} editing={editing} />
       <DraftFilesNote id="draft-files-note" attached={attached} />
       <form
         onSubmit={(event) => {
@@ -167,7 +170,7 @@ export function Composer(props: ComposerProps) {
         className={`${BOX} ${over ? BOX_UNDER_FILES : BOX_AT_REST}`}
       >
         <label htmlFor={COMPOSER_FIELD} className="sr-only">
-          {t("composer.label")}
+          {editing ? t("composer.editLabel") : t("composer.label")}
         </label>
         <textarea
           ref={field}
@@ -176,6 +179,7 @@ export function Composer(props: ComposerProps) {
           aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
           placeholder={asks ?? t("composer.placeholder")}
           value={text}
+          readOnly={editing && busy}
           onChange={({ target }) => change((now) => ({ ...now, text: target.value }))}
           onKeyDown={onKeyDown}
           onPaste={files.onPaste}
@@ -184,7 +188,7 @@ export function Composer(props: ComposerProps) {
         <div className="flex items-center gap-2 px-2 pb-2">
           {takes ? <AttachButton {...files.chooser} /> : null}
           <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">{tools}</div>
-          <ComposerButtons {...shows} {...{ working, busy, run, max, onStop }} />
+          <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing }} />
         </div>
       </form>
       <p id="composer-note" className="text-small text-ink-muted">

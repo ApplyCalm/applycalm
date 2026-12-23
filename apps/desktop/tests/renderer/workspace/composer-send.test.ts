@@ -54,6 +54,16 @@ void test("with no agent at work, the box shows Send alone", () => {
   assert.deepEqual(buttonsOf({ ...idle, written: true }), { submit: "send", stop: undefined });
 });
 
+void test("a change to a queued message has a button of its own, whether or not the agent works", () => {
+  const editing = { phase: undefined, editing: true };
+  const update = { submit: "update", stop: undefined };
+  assert.deepEqual(buttonsOf({ ...editing, working: true, written: true }), update);
+  assert.deepEqual(buttonsOf({ ...editing, working: false, written: false }), update);
+  // An empty box while the agent works still gives Stop.
+  const empty = { submit: undefined, stop: "on" };
+  assert.deepEqual(buttonsOf({ ...editing, working: true, written: false }), empty);
+});
+
 void test("a pressed Stop stays, off, beside what is written until the run ends", () => {
   const pending = { working: true, phase: "pending" } as const;
   assert.deepEqual(buttonsOf({ ...pending, written: false }), { submit: undefined, stop: "off" });

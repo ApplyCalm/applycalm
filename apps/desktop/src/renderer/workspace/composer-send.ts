@@ -78,10 +78,12 @@ export interface ButtonsWith {
   /** The box holds something to send, whether or not it can go now. */
   readonly written: boolean;
   readonly phase: StopPhase | undefined;
+  /** What is written changes a queued message. */
+  readonly editing?: boolean;
 }
 
 export interface Buttons {
-  readonly submit: "send" | "queue" | undefined;
+  readonly submit: "send" | "queue" | "update" | undefined;
   /** Stop, and whether it takes a press. */
   readonly stop: "on" | "off" | undefined;
 }
@@ -91,10 +93,11 @@ export interface Buttons {
  * stands alone while the agent works and nothing is written. What is written takes its place with
  * the button that sends it, and a pressed Stop stays after that until its run ends.
  */
-export function buttonsOf({ working, written, phase }: ButtonsWith): Buttons {
+export function buttonsOf({ working, written, phase, editing }: ButtonsWith): Buttons {
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  return { submit: working ? "queue" : "send", stop: phase === undefined ? undefined : stop };
+  const goes = working ? "queue" : "send";
+  return { submit: editing ? "update" : goes, stop: phase === undefined ? undefined : stop };
 }
 
 /**
