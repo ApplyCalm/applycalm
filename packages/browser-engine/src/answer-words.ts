@@ -97,10 +97,17 @@ const CHOOSES = new RegExp(
 /** Whether `word` names only a part of an answer, as "Monat" and "年" do. */
 export const isPart = (word: string) => PARTS.has(squashed(word)) && !holdsOdd(word);
 
+/** `text` up to the marks at its end that `ends` takes. A pattern would take ages over many of them. */
+export function lessEnd(text: string, ends: RegExp): string {
+  let end = text.length;
+  while (end > 0 && ends.test(text.charAt(end - 1))) end -= 1;
+  return text.slice(0, end);
+}
+
 /** Whether `words` as a whole say only how to answer, as "Bitte wählen" does. */
 export const onlyHow = (words: string) =>
   !holdsOdd(words) &&
-  HOW.has(squashed(words.replaceAll(/^[-–—\s(（【]+|[-–—\s.…。:：)）】]+$/gu, "")));
+  HOW.has(squashed(lessEnd(words.replace(/^[-–—\s(（【]+/u, ""), /[-–—\s.…。:：)）】]/u)));
 
 /** Whether `words` say what to choose, as "Wählen Sie Ihr Jahr" under "Geburtsjahr" does. */
 export const saysChoose = (words: string) => CHOOSES.test(bare(words)) && !holdsOdd(words);

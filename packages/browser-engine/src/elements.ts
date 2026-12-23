@@ -1,7 +1,7 @@
 // The elements of a read the agent may act on, by ref, with the role and the name the guard decides
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
-import { isPart, onlyHow } from "./answer-words.ts";
+import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
 import { holdsOdd } from "./guard/odd.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
@@ -167,7 +167,7 @@ const bracketed = (words: string) => /^\([^()]*\)$/.test(unmarked(words));
 
 /** Whether `words` say only how to answer. Words with an odd character stay, for the guard to see. */
 export const tellsHow = (words: string) =>
-  !holdsOdd(words) && (HOW.test(unmarked(words).replace(/[.…]+$/, "")) || onlyHow(words));
+  !holdsOdd(words) && (HOW.test(lessEnd(unmarked(words), /[.…]/)) || onlyHow(words));
 
 const namesPart = (part: string) =>
   (part.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => PART.test(word));

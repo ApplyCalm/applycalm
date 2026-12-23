@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPart, onlyHow, saysChoose } from "../src/answer-words.ts";
 import { asksNothing, elementsOf } from "../src/elements.ts";
+import { fewestMs, speedTest, within } from "./guard/speed.ts";
 
 const DATES: Readonly<Record<string, readonly string[]>> = {
   de: ["Geburtsdatum", "Tag", "Monat", "Jahr", "TT.MM.JJJJ", "Bitte wählen"],
@@ -79,4 +80,15 @@ void test("a word is read the same with its accents apart, wide, or with vowel m
   assert.equal(onlyHow("-- Bitte wählen --"), true);
   assert.equal(onlyHow("（必須）"), true);
   assert.equal(onlyHow("Bitte wählen Sie Ihr Geburtsjahr"), false);
+});
+
+speedTest("many marks inside a hint are read about as fast as as many letters", 45, () => {
+  const alone = fewestMs(() => asksNothing(`Wählen${"a".repeat(32_000)}x`), "letters");
+  for (const mark of ["\t", ".", "…", "- "])
+    within(
+      fewestMs(() => asksNothing(`Wählen${mark.repeat(32_000)}x`), JSON.stringify(mark)),
+      alone,
+      20,
+      JSON.stringify(mark),
+    );
 });
