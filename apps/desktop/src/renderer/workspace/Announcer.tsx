@@ -5,11 +5,11 @@ import { type RefObject, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ChoicesContext } from "../choices.ts";
 import { useLanguage } from "../i18n.ts";
-import { type FeedItem, type RunRow, wordsIn } from "../preview/model.ts";
+import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
 import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
-import { type Voice, voiceOn } from "./voice.ts";
+import { shortened, type Voice, voiceOn } from "./voice.ts";
 
 /**
  * What each new entry says. One the person made, or that asks nothing of them, says nothing, and
@@ -18,12 +18,16 @@ import { type Voice, voiceOn } from "./voice.ts";
 function useEntryWords() {
   const { t } = useTranslation();
   const language = useLanguage();
+  const brief = (text: string): string => {
+    const start = shortened(text);
+    return start === undefined ? text : t("announce.long", { text: start });
+  };
   const calls = (item: FeedItem): string | undefined => {
     if (item.kind === "site") return t("waiting.site");
     if (item.kind === "fit") return t("waiting.fit");
     if (item.kind === "cv") return t("waiting.cvChanges");
     if (item.kind === "ready") return t("status.ready");
-    if (item.kind === "question") return t("announce.question", { question: item.question });
+    if (item.kind === "question") return t("announce.question", { question: brief(item.question) });
     if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
     if (item.kind === "held") return t("feed.held", { site: item.site });
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
@@ -35,7 +39,7 @@ function useEntryWords() {
     return item.kind === "ended" || item.kind === "closed" ? t("announce.why") : undefined;
   };
   const tells = (item: FeedItem): string | undefined => {
-    if (item.kind === "agent") return wordsIn(item.text, language);
+    if (item.kind === "agent") return brief(wordsIn(item.text, language));
     if (item.kind !== "download") return undefined;
     return `${item.kept ? t("feed.downloaded") : t("feed.notDownloaded")} ${item.file}`;
   };
@@ -53,12 +57,20 @@ function rowText(t: TFunction, row: RunRow): string {
   return "did" in row && row.came !== "done" ? joined([label, detail]) : `${label} ${detail}`;
 }
 
+/** How a run ended: done, or with the tab handed to the person, as at a CAPTCHA. */
+function endWords(t: TFunction, waiting: Waiting | undefined): string {
+  if (waiting === "page") return t("waiting.page");
+  return waiting === "form" ? t("waiting.form") : t("announce.done");
+}
+
 interface AnnouncerProps {
   readonly feed: readonly FeedItem[];
+  /** What the application waits on the person for. */
+  readonly waiting: Waiting | undefined;
   readonly scroller: RefObject<HTMLElement | null>;
 }
 
-export function Announcer({ feed, scroller }: AnnouncerProps) {
+export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
   const { t } = useTranslation();
   const { announcements } = use(ChoicesContext);
   const region = useRef<HTMLDivElement>(null);
@@ -87,7 +99,7 @@ export function Announcer({ feed, scroller }: AnnouncerProps) {
       ...(last === undefined ? [] : [rowText(t, last)]),
       ...(news.started ? [t("announce.working")] : []),
       ...said,
-      ...(news.done ? [t("announce.done")] : []),
+      ...(news.done ? [endWords(t, waiting)] : []),
     ];
     if (texts.length > 0) voice.current?.say(joined(texts));
     if (everything && news.step !== undefined) voice.current?.step(rowText(t, news.step));

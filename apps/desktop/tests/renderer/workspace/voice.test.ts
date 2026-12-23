@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { voiceOn } from "../../../src/renderer/workspace/voice.ts";
+import { shortened, voiceOn } from "../../../src/renderer/workspace/voice.ts";
 
 function listen(t: TestContext) {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
@@ -62,4 +62,14 @@ void test("a stopped voice says nothing more", (t) => {
   voice.stop();
   wait(60_000);
   assert.deepEqual(said, ["One"]);
+});
+
+void test("a long text is cut after a whole word, and one that fits is left as it is", () => {
+  assert.equal(shortened("word ".repeat(59)), undefined);
+  assert.equal(shortened("a".repeat(300)), undefined);
+  const cut = shortened("word ".repeat(80));
+  assert.equal(cut, "word ".repeat(60).trim());
+  // Words with no space between them are cut between two letters a person reads.
+  assert.equal(shortened("e\u0301".repeat(200)), "e\u0301".repeat(150));
+  assert.equal(shortened(`${"a".repeat(299)}\u{1F469}\u200D\u{1F4BB}`), "a".repeat(299));
 });
