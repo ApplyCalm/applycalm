@@ -145,31 +145,58 @@ export interface Originals {
   readonly files: readonly GivenCvFile[];
 }
 
-/** Whether `read` says no contact fact other than the one the person chose, as an old phone. */
-const saysChosen = (read: ProposedCv, { contact }: ImportSave) =>
+/** Whether `read` says no contact fact other than the one `profile` holds, as an old phone. */
+const saysHeld = (read: ProposedCv, profile: Profile) =>
   CONTACT_FIELDS.every((field) => {
-    const [said, chosen] = [read.contact[field]?.trim(), contact[field]];
-    return !said || chosen === undefined || same(said) === same(chosen);
+    const said = read.contact[field]?.trim();
+    return !said || same(said) === same(profile[field] ?? "");
   });
 
+const wordsOf = (entry: ProposedEntry | StoredEntry) => [
+  entry.org.trim(),
+  entry.title.trim(),
+  entry.startDate,
+  entry.endDate,
+  entry.bullets.join("\n"),
+  entry.skills.join("\n"),
+];
+
+/** Whether `one` and `other` give an entry in the same words, dates and skills. */
+const sameWords = (one: ProposedEntry, other: ProposedEntry | StoredEntry) => {
+  const words = wordsOf(other);
+  return wordsOf(one).every((word, at) => word === words[at]);
+};
+
+/** What the review offered, and what My profile holds before and after the save. */
+interface Saving {
+  readonly offered: ReturnType<typeof reviewOf>;
+  readonly held: readonly StoredEntry[];
+  readonly profile: Profile;
+}
+
 /**
- * Whether the person left what `read` says as it is: its contact facts, its title, and each new
- * entry it shows, as it was found. Then its own file still says the same, and goes to employers.
+ * Whether the CVs of ApplyCalm say `found` as its file does: as My profile holds it, or for a new
+ * entry the review showed, as the person kept it.
  */
-function leftAsRead(read: ProposedCv, input: ImportSave, offered: ReturnType<typeof reviewOf>) {
+function saidAsFound(found: ProposedEntry, input: ImportSave, { offered, held }: Saving) {
+  const before = heldAs(found, held);
+  if (before !== undefined) return before.useInCvs && sameWords(found, before);
+  const shown = offered.groups.some(({ entries }) => entries.some(({ id }) => id === found.id));
+  if (!shown) return true;
+  return input.keep.includes(found.id) && sameWords(found, edited(found, input.edits));
+}
+
+/**
+ * Whether what is saved says all that the file of `read` says, in its words: its contact facts,
+ * its title and each entry it shows. Then the file goes to employers. An entry names its files and
+ * a CV its entries, and the agent may have written only one of the two.
+ */
+function leftAsRead(read: ProposedCv, input: ImportSave, found: ImportProposal, saving: Saving) {
   const kept = input.cvs.find((cv) => cv.file === read.file);
-  if (kept?.title.trim() !== read.title.trim() || !saysChosen(read, input)) return false;
-  const shown = offered.groups.flatMap((group) => group.entries);
-  return shown
-    .filter((entry) => read.entryIds.includes(entry.id))
-    .every((entry) => {
-      const edit = input.edits?.find((one) => one.id === entry.id);
-      const words = [entry.title, entry.text, entry.skills.join("\n")];
-      const left = edit && [edit.title, edit.bullets.join("\n"), edit.skills.join("\n")];
-      return (
-        input.keep.includes(entry.id) && (left?.every((word, at) => word === words[at]) ?? true)
-      );
-    });
+  if (kept?.title.trim() !== read.title.trim() || !saysHeld(read, saving.profile)) return false;
+  return found.entries
+    .filter((entry) => read.entryIds.includes(entry.id) || entry.files.includes(read.file))
+    .every((entry) => saidAsFound(entry, input, saving));
 }
 
 /** Saves one CV of `proposal` with the entries it shows, and the file it came from. */
@@ -182,14 +209,13 @@ const saveCv = (
   Effect.gen(function* () {
     // A CV shows no entry My profile keeps out of CVs, and shows one the files name twice
     // once, where it first stands, as the owner chose on 2026-12-08.
-    const named = [...new Set(read.entryIds.flatMap((id) => rows.ids.get(id) ?? []))];
-    const entryIds = named.filter((id) => !rows.keptOut.has(id));
+    const named = new Set(read.entryIds.flatMap((id) => rows.ids.get(id) ?? []));
+    const entryIds = [...named].filter((id) => !rows.keptOut.has(id));
     const { language, summary } = read;
     const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
     if (original.file === undefined) return;
     yield* keepOriginal(original.folder, id, original.file);
-    // The file shows an entry the person changed, or one My profile keeps out of CVs.
-    if (!original.goes || entryIds.length < named.length) yield* sendOriginal(id, false);
+    if (!original.goes) yield* sendOriginal(id, false);
   });
 
 /** Saves what the person kept of `proposal`, or nothing at all when any part is refused. */
@@ -201,14 +227,15 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
       const held = yield* listEntries;
       const offered = reviewOf(proposal, before, held);
       yield* check(input, proposal, offered);
-      yield* saveFilledProfile(yield* mergedProfile(before, proposal, input.contact));
+      const profile = yield* mergedProfile(before, proposal, input.contact);
+      yield* saveFilledProfile(profile);
       const ids = yield* saveEntries(proposal, input, held);
       const keptOut = new Set(held.filter((row) => !row.useInCvs).map((row) => row.id));
       for (const kept of input.cvs) {
         const read = proposal.cvs.find((cv) => cv.file === kept.file);
         if (read === undefined) continue;
         const file = originals.files.find((one) => one.name === kept.file);
-        const goes = leftAsRead(read, input, offered);
+        const goes = leftAsRead(read, input, proposal, { offered, held, profile });
         const own = { folder: originals.folder, goes, ...(file && { file }) };
         yield* saveCv(read, kept, { ids, keptOut }, own);
       }
