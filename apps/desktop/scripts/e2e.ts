@@ -34,6 +34,8 @@ const SLOW_FIRST: readonly string[] = [
 // Matches tests/e2e/measured.e2e.ts: 4 apps on 6+ cores (2 appearances x 2 languages), else 2.
 const MEASURED_CONCURRENT_CORES = 6;
 const STOP_GRACE_MS = 3_000;
+// Each test has its own limit, but a file can hang after or between them. The slowest takes minutes.
+const FILE_LIMIT_MS = 15 * 60_000;
 const STOP_SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 const VISUAL_SUITE = "measured.e2e.ts";
@@ -85,6 +87,8 @@ function exitCodeForSignal(signal: NodeJS.Signals): number {
 interface FileEntry {
   readonly name: string;
   readonly file: string;
+  /** How long the file may run before it is stopped and fails. */
+  readonly limitMs: number;
 }
 
 interface FileResult {
@@ -204,7 +208,19 @@ async function stopActive(active: Set<ActiveRun>, printPartial: boolean): Promis
   await allClosed;
 }
 
-function runFile(
+/** Stops `run` once `limitMs` have passed, with a line that says so. Answers how to call it off. */
+function stopAtLimit(run: ActiveRun, limitMs: number, inherit: boolean): () => void {
+  const timer = setTimeout(() => {
+    const note = `\n${run.name} was still running after ${String(limitMs / 1000)} s, and was stopped.\n`;
+    if (inherit) process.stdout.write(note);
+    else run.chunks.push(Buffer.from(note));
+    // The close of the file that follows ends its run, as at any other end.
+    void sweepGroup(run);
+  }, limitMs);
+  return () => clearTimeout(timer);
+}
+
+export function runFile(
   electron: string,
   entry: FileEntry,
   active: Set<ActiveRun>,
@@ -221,14 +237,17 @@ function runFile(
     const { promise: closed, resolve: markClosed } = Promise.withResolvers<void>();
     const tracked: ActiveRun = { child, name: entry.name, chunks, closed };
     active.add(tracked);
+    const inTime = stopAtLimit(tracked, entry.limitMs, inherit);
     child.stdout?.on("data", (chunk: Buffer) => chunks.push(chunk));
     child.stderr?.on("data", (chunk: Buffer) => chunks.push(chunk));
     child.once("error", (error) => {
+      inTime();
       active.delete(tracked);
       markClosed();
       reject(error);
     });
     child.once("close", (code, signal) => {
+      inTime();
       const done = async (): Promise<void> => {
         try {
           if (groupAlive(tracked)) await sweepGroup(tracked);
@@ -351,7 +370,11 @@ async function main(): Promise<void> {
   clearOldRuns(join(desktop, "dist", "e2e"));
   const inherit = selected.length === 1;
   const started = Date.now();
-  const entries = selected.map((name) => ({ name, file: join(folder, name) }));
+  const entries = selected.map((name) => ({
+    name,
+    file: join(folder, name),
+    limitMs: FILE_LIMIT_MS,
+  }));
   const { results, interrupted } = await runPool(electron, entries, e2eConcurrency(), inherit);
   if (interrupted !== undefined) {
     process.exitCode = exitCodeForSignal(interrupted);
