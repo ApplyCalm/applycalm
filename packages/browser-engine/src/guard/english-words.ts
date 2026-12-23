@@ -240,8 +240,34 @@ const TONGUES = `
   swedish tagalog tamil telugu thai turkish ukrainian urdu vietnamese welsh zulu
 `;
 
+// Words of an employer's own questions, as why the person applies and what they did.
+const QUESTIONS = `
+  accordance according accuracy accurately achievements acquaintance acquire actively actual
+  actually adapt adjust ads affect affirm aim align alike amazing ambition anonymous anonymously
+  anticipate anticipated anybody appeal approve arbitration armed aspect assigned assume asterisk
+  attempt auditory automate automatic automatically aware awareness backend behave belief big
+  billboard biodata bit broad broader built campus candidacy careful carefully center champion
+  chronic clarify clearly closely cognitive com combine comma commerce commit committed committee
+  component confidential confidentiality consideration console constant consult contingent
+  convince core correctly crucial deeply demand demo demographic despite difference difficulty
+  disqualify due easily eastern economy effect efficient element emotional encourage encouraged
+  enjoyed enthusiastic especially establish evaluate exactly exception explore extent failed
+  failure feature felt filter finally fix frequently frontend frustrating fully fun gain
+  generation goals grew grown guardian guideline habit happen helpful hesitate hub huge ideas
+  implement impressive improvement inclusion inclusive increase independently informed
+  institutional interesting introduce investigate involve involved judge kept learnt lessons lgbtq
+  lgbtqia likely located manner marked meaningful measure mental met miss mistakes mobility module
+  motivated natural nearby nobody notable obstacle obvious occasion okay omission optimize
+  overcome ownership pace paid passionate perceived perhaps personally perspective pre prioritize
+  produce productive promise put quickly racial react reader real realistic receipt recovery
+  reflect reliability reliable repo represent resolve respect retention routine serve signed
+  smoothly speed strengths stress structure struggle substantially succeed suggestion superpower
+  surrounding symmetry tech tend theme thrive throughout tradeoff tricky typically understood
+  useful valuable values vary virtual visual weaknesses willing win withdraw workflow worst worth
+`;
+
 export const ENGLISH_WORDS: ReadonlySet<string> = new Set(
-  [LITTLE, ASKING, PERSON, WORK, MORE, EVERYDAY, PLACES, TONGUES].flatMap((list) =>
+  [LITTLE, ASKING, PERSON, WORK, MORE, EVERYDAY, PLACES, TONGUES, QUESTIONS].flatMap((list) =>
     list.trim().split(/\s+/),
   ),
 );

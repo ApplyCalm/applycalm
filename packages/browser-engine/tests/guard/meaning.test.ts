@@ -49,6 +49,44 @@ void test("one word of another language in a short English question is not read"
   assert.equal(asksFor({ name: "Kennitala of the person who applies here" }), true);
 });
 
+void test("one word of another language keeps an English question unread, however long it is", () => {
+  for (const name of [
+    "What is your kennitala?", // Icelandic, national ID number
+    "What is your Kennitala?",
+    "Please enter your kitambulisho", // Swahili, identity card
+    "Tell us about your kitambulisho and where you got it",
+    "Questions about Your Kennitala",
+    "Please give us your CPF so that we can prepare your contract", // Brazil's tax number
+    "Do you hold a NIDA at the moment?", // Tanzania's identity number
+    "Your data za kuzaliwa",
+  ])
+    assert.equal(asksFor({ name }), true, name);
+});
+
+void test("an employer's name is read over only where English puts one", () => {
+  for (const name of [
+    "Have you worked at Fernbrook before?",
+    "How did you hear about Fernbrook?",
+    "What makes you want to join Fernbrook Lane?",
+    "May we keep your personal data for two years?",
+  ])
+    assert.equal(asksFor({ name }), false, name);
+  assert.equal(asksFor({ name: "Are you a client of Fernbrook?" }), true);
+});
+
+void test("a hint or a heading in another language counts beside an English name", () => {
+  const swahili = "Namba ya kitambulisho";
+  for (const role of ["textbox", "combobox"]) {
+    assert.equal(asksFor({ role, name: "Reference", placeholder: swahili }), true, role);
+    assert.equal(asksFor({ role, name: "Reference", groups: [swahili] }), true, role);
+    assert.equal(asksFor({ role, name: "Reference", groups: [swahili, "Details"] }), true, role);
+    assert.equal(asksFor({ role, name: "Reference", placeholder: "Your answer" }), false, role);
+  }
+  const groups = [swahili, "Do you have one?"];
+  assert.equal(needsMeaning({ role: "radio", name: "Yes", groups }, undefined), true);
+  assert.equal(asksFor({ name: "", beside: "City", placeholder: swahili }), true);
+});
+
 void test("a name that says nothing of the question leaves it to the words around the field", () => {
   const swahili = "Namba ya kitambulisho";
   for (const name of ["", "*", "Your answer", "Enter text", "Number", "12", "إجابتك"]) {
@@ -96,9 +134,9 @@ void test("plain English says what a field asks, and the page's own words do not
   assert.equal(needs("الاسم الأول"), true);
 });
 
-void test("English is read by its words' endings, and a longer question may hold an odd word", () => {
+void test("English is read by its words' endings, and every word has to be known", () => {
   assert.equal(isEnglish("Countries studied, planned moves and running agreements"), true);
-  assert.equal(isEnglish("Have you used Kubernetes?"), true);
+  assert.equal(isEnglish("Have you used Kubernetes?"), false);
   assert.equal(isEnglish("Kubernetes"), false);
   assert.equal(isEnglish("Used Kubernetes daily"), false);
   assert.equal(isRead(""), false);
