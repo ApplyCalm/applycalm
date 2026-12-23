@@ -3,7 +3,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
 import type { Phone, PhonesBridge, PhonesView } from "../../../shared/phones.ts";
-import { dayAndClock, isolated, year } from "../../format.ts";
+import { dayAndClock, isolated } from "../../format.ts";
 import { useLocale } from "../../i18n.ts";
 import { SettingsRow } from "../providers/SettingsRow.tsx";
 import { SettingsSection } from "../SettingsSection.tsx";
@@ -19,8 +19,14 @@ interface PhonesProps {
   readonly actions: PhoneActions;
 }
 
+/** The press that did not work: Off, Remove by the name of its phone, or any other. */
+type Failed = "off" | "other" | { readonly stays: string };
 /** Runs an action of the person's. A phone or a port can fail it. */
-type Run = (action: Promise<void>) => void;
+type Run = (action: Promise<void>, failed?: Failed) => void;
+
+/** On as saved. After an Off that was not saved it is neither, and the person can press both. */
+const chosenOf = ({ state }: PhonesView["access"]) =>
+  state === "offNotSaved" ? null : state === "off" ? "off" : "on";
 
 const onWindows = (): boolean => navigator.platform.startsWith("Win");
 
@@ -36,37 +42,34 @@ function AccessNote({
   readonly onOtherPort: () => void;
 }): ReactNode {
   const { t } = useTranslation();
-  const locale = useLocale();
-  const port = "port" in access ? access.port : "taken" in access ? access.taken : undefined;
-  if (access.state === "off" || (access.state === "on" && port === undefined && connected))
-    return null;
-  if (access.state === "on" && port === undefined)
+  const taken = access.state === "portTaken" || "taken" in access;
+  if (access.state === "off" || (access.state === "on" && !taken && connected)) return null;
+  if (access.state === "on" && !taken)
     return (
       <p className="text-small text-ink-muted">
         {onWindows() ? t("settings.phones.firewallWindows") : t("settings.phones.firewall")}
       </p>
     );
-  const taken = port === undefined ? "" : year(port, locale);
   const says = {
     offNotSaved: t("settings.phones.offNotSaved"),
     noAddress: t("settings.phones.noAddress"),
     failed: t("settings.phones.notStarted"),
-    portTaken: t("settings.phones.portTaken", { port: taken }),
-    on: t("settings.phones.portTakenPartly", { port: taken }),
+    portTaken: t("settings.phones.portTaken"),
+    on: t("settings.phones.portTakenPartly"),
   };
   return (
     <div className="flex flex-col items-start gap-3">
       <p role="alert" className="text-small text-danger">
         {says[access.state]}
       </p>
-      {port === undefined ? null : (
+      {taken ? (
         <>
-          <p className="text-small text-ink-muted">{t("settings.phones.portTakenHelp")}</p>
           <Button size="small" onClick={onOtherPort}>
             {t("settings.phones.otherPort")}
           </Button>
+          <p className="text-small text-ink-muted">{t("settings.phones.portTakenHelp")}</p>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -91,12 +94,14 @@ function AccessRow({
         <ChoiceGroup<"on" | "off">
           hideLabel
           label={t("settings.phones.access")}
-          value={access.state === "off" ? "off" : "on"}
+          value={chosenOf(access)}
           choices={[
             { value: "on", label: t("settings.phones.on") },
             { value: "off", label: t("settings.phones.off") },
           ]}
-          onChange={(choice) => run(actions.turnPhoneAccess(choice === "on"))}
+          onChange={(choice) =>
+            run(actions.turnPhoneAccess(choice === "on"), choice === "off" ? "off" : "other")
+          }
         />
       }
     >
@@ -139,13 +144,23 @@ function PhoneRow({ phone, onRemove }: { readonly phone: Phone; readonly onRemov
   );
 }
 
+/** Under a section, what did not work there. */
+const Trouble = ({ children }: { readonly children: string }) => (
+  <p role="alert" className="px-4 text-small text-danger">
+    {children}
+  </p>
+);
+
 /** The phones the person allowed, each with its Remove, which asks first. */
 function YourPhones({
   phones,
+  stays,
   onRemove,
 }: {
   readonly phones: readonly Phone[];
-  readonly onRemove: (id: string) => void;
+  /** The name of a phone that could not be removed. */
+  readonly stays: string | undefined;
+  readonly onRemove: (phone: Phone) => void;
 }) {
   const { t } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -157,10 +172,14 @@ function YourPhones({
     setAsked(phone);
     setOpen(true);
   };
+  const trouble =
+    stays === undefined ? null : (
+      <Trouble>{t("settings.phones.removeFailed", { name: isolated(stays) })}</Trouble>
+    );
   return (
     // The row of a removed phone takes its button away, so the list holds the focus after it.
     <div ref={list} tabIndex={-1} className="outline-none">
-      <SettingsSection title={t("settings.phones.yours")}>
+      <SettingsSection title={t("settings.phones.yours")} after={trouble}>
         {phones.length === 0 ? (
           <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>
         ) : (
@@ -180,7 +199,7 @@ function YourPhones({
           onConfirm={() => {
             confirmed.current = true;
             setOpen(false);
-            onRemove(asked.id);
+            onRemove(asked);
           }}
         >
           <p>{t("settings.phones.removeChanges")}</p>
@@ -194,20 +213,22 @@ function YourPhones({
 export function Phones({ view, codeEnded, actions }: PhonesProps) {
   const { t } = useTranslation();
   const { access, phones, pairing } = view;
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<Failed | undefined>(undefined);
   const add = useRef<HTMLButtonElement>(null);
-  const run: Run = (action) => {
-    setFailed(false);
-    action.catch(() => setFailed(true));
+  const run: Run = (action, what = "other") => {
+    setFailed(undefined);
+    action.catch(() => setFailed(what));
   };
-  const trouble = failed ? (
-    <p role="alert" className="px-4 text-small text-danger">
-      {t("settings.phones.failed")}
-    </p>
-  ) : null;
+  // The row says why an Off was not saved.
+  const inFirst = failed === "other" || (failed === "off" && access.state !== "offNotSaved");
+  const trouble = inFirst ? <Trouble>{t("settings.phones.failed")}</Trouble> : null;
   return (
     <>
-      <SettingsSection title={t("settings.phones.section")} after={trouble}>
+      <SettingsSection
+        title={t("settings.phones.section")}
+        description={t("settings.phones.sectionDescription")}
+        after={trouble}
+      >
         <AccessRow
           access={access}
           connected={phones.some(({ here }) => here)}
@@ -228,7 +249,11 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
         ) : null}
       </SettingsSection>
       {access.state === "off" && phones.length === 0 ? null : (
-        <YourPhones phones={phones} onRemove={(id) => run(actions.removePhone(id))} />
+        <YourPhones
+          phones={phones}
+          stays={typeof failed === "object" ? failed.stays : undefined}
+          onRemove={({ id, name }) => run(actions.removePhone(id), { stays: name })}
+        />
       )}
       {pairing === null ? null : (
         <AddPhone
@@ -236,7 +261,7 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
           key={pairing.state}
           pairing={pairing}
           ended={codeEnded}
-          failed={failed}
+          failed={failed === "other"}
           focusAfter={add}
           onAnswer={(ask, allow) => run(actions.answerPhone({ ask, allow }))}
           onNewCode={() => run(actions.showPhoneCode())}

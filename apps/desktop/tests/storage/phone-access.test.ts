@@ -238,11 +238,9 @@ void test("an Off that could not be saved is said, as Phone access comes back at
   await next.access.start();
   assert.deepEqual((await next.access.view()).access, { state: "on" });
   await next.access.quit();
-  // On works from there, and so does Off once more.
-  rmdirSync(inTheWay);
+  // On works from there, as the file says On already, and Off does once it can be saved.
   await desk.access.turn(true);
   assert.deepEqual((await desk.access.view()).access, { state: "on" });
-  mkdirSync(inTheWay);
   await assert.rejects(desk.access.turn(false));
   rmdirSync(inTheWay);
   await desk.access.turn(false);
@@ -318,13 +316,46 @@ void test("a port taken on one network only is said, and another port is open on
     await once(other, "listening");
     desk.addresses = [HERE, "::1"];
     await desk.access.turn(true);
-    assert.deepEqual((await desk.access.view()).access, { state: "on", taken: port });
+    assert.deepEqual((await desk.access.view()).access, { state: "on", taken: true });
     assert.deepEqual((await newInvite(desk)).hosts, [HERE]);
     await desk.access.otherPort();
     assert.deepEqual((await desk.access.view()).access, { state: "on" });
     const invite = await newInvite(desk);
     assert.notEqual(invite.port, port);
     assert.deepEqual(invite.hosts, [HERE, "::1"]);
+    other.close();
+  }));
+
+void test("another port that cannot be saved leaves the phones where they were", () =>
+  withPhones(async (desk) => {
+    const { phone, invite } = await paired(desk, "Rana’s phone");
+    const other = createServer().unref();
+    other.listen(invite.port, "::1");
+    await once(other, "listening");
+    desk.addresses = [HERE, "::1"];
+    // Off and On read the addresses again.
+    await desk.access.turn(false);
+    await desk.access.turn(true);
+    assert.deepEqual(await phone.next(), { type: "closed" });
+    const again = scriptedPhone(invite, phone.own);
+    assert.deepEqual(await again.next(), { type: "opened" });
+    assert.equal((await again.next()).type, "pair");
+    // From the moment the new port is looked for, nothing can be saved.
+    const inTheWay = join(desk.data, "settings.json.next");
+    Object.defineProperty(desk, "addresses", {
+      get: () => {
+        mkdirSync(inTheWay, { recursive: true });
+        return [HERE, "::1"];
+      },
+    });
+    const [moved] = await Promise.allSettled([desk.access.otherPort()]);
+    rmdirSync(inTheWay);
+    await again.send({ type: "call", id: 7, name: "getJob", input: "1" });
+    assert.deepEqual(await again.next(), { type: "answer", id: 7, done: false });
+    assert.equal(moved.status, "rejected");
+    assert.deepEqual((await desk.access.view()).access, { state: "on", taken: true });
+    const { settings } = await readSettings(join(desk.data, "settings.json"), ["en"]);
+    assert.deepEqual(settings.phones, { on: true, port: invite.port });
     other.close();
   }));
 
@@ -358,7 +389,7 @@ void test("no network, a port another program holds and a broken key are each sa
     other.listen(port, HERE);
     await once(other, "listening");
     await desk.access.turn(true);
-    assert.deepEqual((await desk.access.view()).access, { state: "portTaken", port });
+    assert.deepEqual((await desk.access.view()).access, { state: "portTaken" });
     await desk.access.showCode();
     assert.equal((await desk.access.view()).pairing, null);
     await desk.access.otherPort();

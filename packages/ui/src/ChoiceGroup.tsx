@@ -12,7 +12,8 @@ export interface Choice<V extends string> {
 interface ChoiceGroupProps<V extends string> {
   readonly label: string;
   readonly choices: readonly Choice<V>[];
-  readonly value: V;
+  /** Null while none of them is what holds now, so the person can press each. */
+  readonly value: V | null;
   readonly onChange: (value: V) => void;
   /** In a settings row, whose title shows its name, the name is only read aloud. */
   readonly hideLabel?: boolean;
@@ -35,10 +36,10 @@ export function ChoiceGroup<V extends string>({
       >
         {label}
       </span>
-      <RadioGroup<V>
+      <RadioGroup<V | null>
         aria-labelledby={labelId}
         value={value}
-        onValueChange={(next) => onChange(next)}
+        onValueChange={(next) => (next === null ? undefined : onChange(next))}
         className="inline-flex min-h-9 w-fit gap-1 rounded-control border border-line-strong bg-surface p-0.5"
       >
         {choices.map((choice) => (

@@ -35,13 +35,14 @@ export type PairingShown = typeof PairingSchema.Type;
 
 const PhonesSchema = Schema.Struct({
   access: Schema.Union([
-    Schema.Struct({ state: Schema.Literals(["off", "offNotSaved", "noAddress", "failed"]) }),
+    Schema.Struct({
+      state: Schema.Literals(["off", "offNotSaved", "noAddress", "portTaken", "failed"]),
+    }),
     Schema.Struct({
       state: Schema.Literal("on"),
-      /** The port, when another program holds it on some of this computer's networks. */
-      taken: Schema.optionalKey(Schema.Int),
+      /** Another program holds the port on some of this computer's networks. */
+      taken: Schema.optionalKey(Schema.Literal(true)),
     }),
-    Schema.Struct({ state: Schema.Literal("portTaken"), port: Schema.Int }),
   ]),
   phones: Schema.Array(PhoneSchema),
   pairing: Schema.NullOr(PairingSchema),

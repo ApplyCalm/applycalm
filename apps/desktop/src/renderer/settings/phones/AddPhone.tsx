@@ -59,34 +59,43 @@ function StepDialog({ title, description, footer, children, ...step }: StepDialo
   );
 }
 
-interface CodeToReadProps {
-  readonly code: Shown<"code">;
-  readonly copyFailed: boolean;
+/** The code's text, for a person who has to copy it themselves. */
+function CodeText({ text }: { readonly text: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p role="alert" className="text-small text-danger">
+        {t("settings.phones.copyFailed")}
+      </p>
+      <p
+        dir="ltr"
+        data-part="phone-code"
+        className="rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere select-all"
+      >
+        {text}
+      </p>
+    </>
+  );
 }
 
 /**
- * The code as a picture the phone scans, when it ends, and the text a person can copy. The text
- * is last, as a small window with large text cuts the end of this off until it is scrolled.
+ * The code as a picture the phone scans, and when it ends. Its text comes last, once a copy failed,
+ * as a small window with large text cuts the end of this off until it is scrolled.
  */
-function CodeToRead({ code, copyFailed }: CodeToReadProps) {
+function CodeToRead({
+  code,
+  copyFailed,
+}: {
+  readonly code: Shown<"code">;
+  readonly copyFailed: boolean;
+}) {
   const { t } = useTranslation();
   const time = clock(new Date(code.until), useLocale());
   return (
     <>
       <QrCode text={code.text} name={t("settings.phones.codePicture")} />
       <p className="text-small text-ink-muted">{t("settings.phones.codeEnds", { time })}</p>
-      {copyFailed ? (
-        <p role="alert" className="text-small text-danger">
-          {t("settings.phones.copyFailed")}
-        </p>
-      ) : null}
-      <p
-        dir="ltr"
-        data-part="phone-code"
-        className="rounded-control bg-sunken px-3 py-2 text-small wrap-anywhere select-all"
-      >
-        {code.text}
-      </p>
+      {copyFailed ? <CodeText text={code.text} /> : null}
     </>
   );
 }
@@ -104,7 +113,7 @@ function CodeStep({
   const copies = useRef<HTMLButtonElement>(null);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const onCopy = () =>
-    void navigator.clipboard.writeText(code.text).then(
+    void window.applycalm.copyText(code.text).then(
       () => setCopy("copied"),
       () => setCopy("failed"),
     );

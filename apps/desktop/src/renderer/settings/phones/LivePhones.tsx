@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PhonesView } from "../../../shared/phones.ts";
 import { latestReads } from "../../latest.ts";
+import { SettingsSection } from "../SettingsSection.tsx";
 import { Phones } from "./Phones.tsx";
 
 const readPhones = (): Promise<PhonesView | "failed"> =>
@@ -44,9 +45,14 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
   if (view === undefined) return null;
   if (view === "failed")
     return (
-      <p role="alert" className="px-4 text-small text-danger">
-        {t("settings.phones.loadFailed")}
-      </p>
+      <SettingsSection
+        title={t("settings.phones.section")}
+        description={t("settings.phones.sectionDescription")}
+      >
+        <p role="alert" className="px-4 py-3 text-small text-danger">
+          {t("settings.phones.loadFailed")}
+        </p>
+      </SettingsSection>
     );
   return <Phones view={view} codeEnded={ended} actions={window.applycalm} />;
 }
