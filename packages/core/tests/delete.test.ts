@@ -30,6 +30,8 @@ import {
   wipeDeleted,
 } from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
+import { clearWords } from "../src/message-clear.ts";
+import { takeMessages } from "../src/messages.ts";
 import { askQuestion } from "../src/questions.ts";
 import { addRunEvent, proposeRoute, startRun } from "../src/runs.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
@@ -53,6 +55,8 @@ async function full(folder: string): Promise<number> {
   await atTime(folder, NOW, addActiveTime(id, 60_000));
   const run = await atTime(folder, NOW, startRun(id, "codex"));
   await atTime(folder, NOW, startHelperRun(run, { harness: "codex" }));
+  await atTime(folder, NOW, takeMessages(id));
+  await atTime(folder, NOW, clearWords(id));
   const number = await atTime(
     folder,
     NOW,

@@ -198,6 +198,7 @@ const bridge: ApplyCalmBridge = {
   editJobMessage: (edit) => answeredTrue(CHANNELS.editJobMessage, edit),
   removeJobMessage: (of) => answeredTrue(CHANNELS.removeJobMessage, of),
   steerJobMessage: (of) => answeredTrue(CHANNELS.steerJobMessage, of),
+  clearJobMessages: (application) => answeredTrue(CHANNELS.clearJobMessages, application),
   jobDocument: async (ask) =>
     parseDocumentText(await ipcRenderer.invoke(CHANNELS.jobDocument, ask)),
   jobPicture: async (ask) =>

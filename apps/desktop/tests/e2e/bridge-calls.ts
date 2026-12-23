@@ -40,6 +40,7 @@ export const CALLS: Record<keyof ApplyCalmBridge, true> = {
   chooseBackup: true,
   removeJobMessage: true,
   steerJobMessage: true,
+  clearJobMessages: true,
   restoreBackup: true,
   findCvEntries: true,
   findOnPage: true,

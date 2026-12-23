@@ -294,7 +294,8 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
 /**
  * The files the turn at work for `application` reads, those of messages before those of answers,
  * or none while the job, its route or its site is not ready, as after the person took their yes to
- * the site back. A queued message can still be taken back, so its files wait with it. `missing`
+ * the site back. A queued message can still be taken back, so its files wait with it, and the files
+ * of a message the person cleared stay out as it does. `missing`
  * names those whose file is gone, also when a later one has its name, as pasted pictures share
  * one. A file replaced by a link or another file stops the turn.
  */
@@ -312,7 +313,7 @@ const toldAttachments = (workspace: string, application: number) =>
       execute: (key) => sql`
         SELECT id, name, kind, bytes AS size FROM (${filesOf(sql, key)}) WHERE id NOT IN (
           SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id
-          WHERE m.application_id = ${key} AND m.read_run IS NULL
+          WHERE m.application_id = ${key} AND (m.read_run IS NULL OR m.cleared_at IS NOT NULL)
         ) ORDER BY id
       `,
     });

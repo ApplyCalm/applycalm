@@ -29,6 +29,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.editJobMessage,
     CHANNELS.removeJobMessage,
     CHANNELS.steerJobMessage,
+    CHANNELS.clearJobMessages,
     CHANNELS.saveContact,
     CHANNELS.saveSetupFacts,
     CHANNELS.deleteApplication,

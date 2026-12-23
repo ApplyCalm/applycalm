@@ -24,6 +24,7 @@ import { type Application, type FeedItem, wordsIn } from "../preview/model.ts";
 import { ContentText, FOCUS, Icon } from "@applycalm/ui";
 import { Announcer } from "./Announcer.tsx";
 import { AgentChanged } from "./AgentChanged.tsx";
+import { Cleared } from "./Cleared.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
 import { HelperNote } from "./Helper.tsx";
 import { FitCard, ReadyCard, SiteCard } from "./Cards.tsx";
@@ -150,6 +151,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "closed") return <Closed item={item} />;
   if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
+  if (item.kind === "cleared") return <Cleared item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
   if (item.kind === "missingFile") return <MissingFile item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;

@@ -79,3 +79,21 @@ void test("a queued message joins no message around it", () => {
   const feed = feedOf([run([], "working")], messages);
   assert.equal(joinsOf(feed).size, 0);
 });
+
+void test("a clear stands between the message read before it and what came after, with the queued last", () => {
+  const messages = [
+    wrote("Shorter, please.", 5, { run: 1 }),
+    wrote("And in Lisbon.", 45, { run: 2 }),
+    wrote("One more thing.", 50, { queued: 4 }),
+  ];
+  const job = { ...view([run([]), later(2, 46)]), messages, clears: [at(44), at(48)] };
+  const { feed } = applicationOf(job, WORDS, NOW);
+  assert.deepEqual(
+    feed.slice(1).map((item) => (item.kind === "person" ? item.text : item.kind)),
+    ["Shorter, please.", "run", "cleared", "And in Lisbon.", "run", "cleared", "One more thing."],
+  );
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "cleared" ? [item.at.toISOString()] : [])),
+    [at(44), at(48)],
+  );
+});

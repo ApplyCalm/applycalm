@@ -258,6 +258,8 @@ export type FeedItem =
   | { readonly kind: "signIn"; readonly at: Date; readonly site: string }
   /** ApplyCalm found the posting closed before the person applied, and the agent stopped. */
   | { readonly kind: "closed"; readonly at: Date }
+  /** The person's /clear: no later turn is told what was said before it. */
+  | { readonly kind: "cleared"; readonly at: Date }
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */

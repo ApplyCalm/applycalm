@@ -31,6 +31,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.editJobMessage,
   CHANNELS.removeJobMessage,
   CHANNELS.steerJobMessage,
+  CHANNELS.clearJobMessages,
   CHANNELS.answerSite,
   CHANNELS.answerQuestion,
   CHANNELS.answerQuestionPictures,

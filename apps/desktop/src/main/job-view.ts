@@ -46,6 +46,8 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...dueShown(stored, runs.touched(id)),
     goingOn: runs.goingOn(id),
     messages: stored.messages,
+    ...(stored.clears.length === 0 ? {} : { clears: stored.clears }),
+    canClear: stored.canClear,
     ...(stored.answerFiles.length === 0 ? {} : { answerFiles: stored.answerFiles }),
     takesPictures: stored.takesPictures,
     formPictures: await keptFormPictures(files.folder, id),

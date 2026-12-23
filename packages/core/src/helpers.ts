@@ -9,7 +9,8 @@ import {
   storedRoute,
 } from "./applications.ts";
 import { everyCv } from "./cvs.ts";
-import { messagesOf } from "./messages.ts";
+import { agentWords } from "./message-clear.ts";
+import { tellable } from "./messages.ts";
 import { givenAnswers, waitingQuestions } from "./questions.ts";
 import { isKnownEvent, type RunEvent, SavedEventsJson } from "./run-events.ts";
 import { confirmedHosts, rewrite, RunEnded, RunNotFound, runsOf, RunState } from "./runs.ts";
@@ -119,18 +120,16 @@ export const buildHandoverBrief = (application: number) =>
     const confirmedSites = yield* confirmedHosts(application);
     const answeredQuestions = yield* givenAnswers(application);
     const openQuestions = (yield* waitingQuestions(application)).map((q) => q.question);
-    const userMessages = (yield* messagesOf(application)).map((m) => ({
+    const userMessages = (yield* tellable(application)).map((m) => ({
       at: m.sentAt,
       who: "user" as const,
       text: clip(m.text),
     }));
-    const agentMessages = runs
-      .flatMap((run) => run.events)
-      .flatMap((event) =>
-        event.kind === "agent"
-          ? [{ at: event.at, who: "agent" as const, text: clip(event.text) }]
-          : [],
-      );
+    const agentMessages = (yield* agentWords(application)).map(({ at, text }) => ({
+      at,
+      who: "agent" as const,
+      text: clip(text),
+    }));
     const recentMessages = [...userMessages, ...agentMessages]
       .toSorted((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
       .slice(-MAX_RECENT_MESSAGES)

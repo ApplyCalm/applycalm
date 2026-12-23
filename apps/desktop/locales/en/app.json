@@ -865,6 +865,7 @@
     "moveBack": "Move back to {{status}}",
     "maybeSent": "You sent a form on {{site}}, but ApplyCalm can't tell whether your application arrived. Check the page. If it arrived, mark it as applied.",
     "formSent": "You sent a form on {{site}}.",
+    "cleared": "You started fresh here. From its next turn, the agent won’t read the messages above.",
     "agentChanged": "Agent changed",
     "agentChangedTo": "to",
     "helper": {
