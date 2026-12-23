@@ -51,7 +51,7 @@ void test(
     try {
       const { page } = app;
       await toFill(page, say, FORM);
-      await shown(page.getByText("When could you start?"), { timeout: STEP_MS });
+      await shown(page.getByText("When could you start?", { exact: true }), { timeout: STEP_MS });
       await untilEnded(page, "ended");
       await setPageSize(page, { width: 1280, height: 800 });
       const card = page.locator("article").filter({ hasText: WHY });
