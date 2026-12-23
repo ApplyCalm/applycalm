@@ -34,7 +34,7 @@ A playbook is a Markdown file in [playbooks](./playbooks) that tells the agent w
 1. Copy [greenhouse.md](./playbooks/greenhouse.md) and read the [playbook format](./docs/ATS_PLAYBOOKS.md).
 2. Set `status: draft`, `tier: community` and an empty `allowed_buttons` list.
 3. Give `url_patterns` that match only this system's own addresses.
-4. Describe what you saw on real forms. Name a field by its label and never by its CSS class.
+4. Describe what you saw on real forms. Name a field by its label and never by its CSS class. When a form stands behind an account, work from the system's documentation and employers' guides, and say in the note at the top that nobody has checked it on a real form.
 5. In the pull request, say which public forms you looked at and when. Don't send an application to test a playbook.
 
 No playbook can let the agent submit an application. ApplyCalm's code stops that whatever the file says.

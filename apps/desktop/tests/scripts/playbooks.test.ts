@@ -21,7 +21,7 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
   const shipped = readPlaybooks();
   assert.deepEqual(
     shipped.map((playbook) => playbook.id),
-    ["ashby", "greenhouse", "lever"],
+    ["ashby", "greenhouse", "icims", "lever", "successfactors", "taleo", "workday"],
   );
   const greenhouse = shipped.find((playbook) => playbook.id === "greenhouse");
   const lever = shipped.find((playbook) => playbook.id === "lever");
@@ -81,6 +81,44 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
   );
 });
 
+void test("a community playbook is a draft that gives its form's shape and no button to press", () => {
+  const shipped = readPlaybooks();
+  const community = shipped.filter((playbook) => playbook.tier === "community");
+  assert.deepEqual(
+    community.map(({ id, form_shape }) => [id, form_shape]),
+    [
+      ["icims", "multi_step"],
+      ["successfactors", "single_page"],
+      ["taleo", "multi_step"],
+      ["workday", "multi_step"],
+    ],
+  );
+  for (const draft of community) {
+    assert.equal(draft.status, "draft");
+    assert.equal(draft.requires_login, true);
+    assert.deepEqual(draft.allowed_buttons, []);
+    assert.deepEqual(draft.submit_request_patterns, []);
+    assert.ok(draft.guidance.includes("made-up copy"));
+    assert.ok(draft.guidance.includes('ac_handoff(reason: "ready_to_submit")'));
+    assert.match(draft.guidance, /The user does\.$/);
+  }
+  const pages = {
+    workday: "https://orchard.wd5.myworkdayjobs.com/en-US/careers/job/Gardener_R-1/apply",
+    icims: "https://careers-orchard.icims.com/jobs/1042/gardener/job",
+    taleo: "https://orchard.taleo.net/careersection/2/jobapply.ftl?job=1042",
+    successfactors: "https://career4.successfactors.com/careers?company=orchard",
+  };
+  for (const [id, address] of Object.entries(pages))
+    assert.equal(playbookFor(shipped, address)?.id, id);
+  // The systems' own sites, and an address that only names one, get none.
+  for (const address of [
+    "https://www.icims.com/customers/",
+    "https://www.taleo.net/",
+    "https://myworkdayjobs.com.orchard.example/apply",
+  ])
+    assert.equal(playbookFor(shipped, address), undefined);
+});
+
 const FRONT = [
   "id: stepwise",
   "name: Stepwise",
@@ -105,6 +143,11 @@ void test("each shipped playbook says what a closed posting answers", () => {
     ashby: [{ status: 404 }],
     greenhouse: [{ redirect }],
     lever: [{ status: 404 }],
+    // Nobody has recorded a closed posting of these.
+    icims: [],
+    successfactors: [],
+    taleo: [],
+    workday: [],
   });
   // Where a posting closed since 2024 moved to on 2026-12-22, and one that is open.
   assert.ok(matchesAddress(redirect, "https://job-boards.greenhouse.io/kestrel?error=true"));

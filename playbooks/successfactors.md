@@ -1,0 +1,51 @@
+---
+id: successfactors
+name: SAP SuccessFactors
+version: 1
+status: draft
+url_patterns:
+  - "*.successfactors.com/*"
+  - "*.successfactors.eu/*"
+tier: community
+requires_login: true
+form_shape: single_page
+allowed_buttons: []
+submit_request_patterns: []
+posting_closed: []
+---
+
+> **Draft.** Checked on 2026-12-23 on a made-up copy of the form's shape only, with nothing sent. The copy follows the guides of a Texas state agency and a university ([sources](../docs/research/application-systems.md)). Nobody has checked it on a real SuccessFactors form, and the URL patterns are unchecked too. The `.eu` one is a guess. `allowed_buttons` and `submit_request_patterns` are empty until someone does.
+
+## Overview
+
+SuccessFactors asks for an account before its form shows. The form is one long page of parts that open and close: My Documents, Profile Information, Employment History, Formal Education and Job-Specific Information. SAP also offers a newer form in steps, which this playbook does not describe.
+
+## Reading the job description
+
+- The posting shows the full description, with an apply button.
+- That press and the sign-in are the person's. Hand over with `ac_handoff(reason: "button_needs_human")` when the description is read.
+
+## Form quirks
+
+- **Closed parts.** A part can be closed, and then its fields are not in your read. You cannot press "Expand all sections". When a part shows its name and no field, hand over with `ac_handoff(reason: "button_needs_human")` and ask the person to press it and hand the tab back.
+- **Apply sends.** The button named "Apply" at the end of the form sends the application. "Save" keeps a draft. Both are the person's.
+- **Lists.** A field that reads "No Selection" is a list. Use `select` on it, never `type`.
+- **Dates.** A date is one text field in the order its hint shows, such as MM/DD/YYYY.
+- **Jobs and schools.** Each part has an Add button. Press it once for each entry you have, then read the page again.
+- **Date of birth.** It can stand among the equal opportunity questions. Leave it to the person and name it in the summary.
+- **Signature.** The form can end with a box that says the answers are true and a field for the person's full name. Leave both to the person and name them in the summary.
+
+## Always hand over when
+
+- The page asks to sign in, create an account or accept a privacy statement.
+- A CAPTCHA or an anti-bot challenge appears.
+- A field asks for a government ID number, date of birth or bank details.
+- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+
+## Before handing over for submission
+
+1. Every part is open, and the tailored `resume.pdf` shows under My Documents.
+2. Every required field is filled, apart from the ones left to the person, and no validation error is showing.
+3. Call `ac_handoff(reason: "ready_to_submit")` with a short summary of what was filled and anything the person should check.
+
+The agent does not click the final button. The user does.
