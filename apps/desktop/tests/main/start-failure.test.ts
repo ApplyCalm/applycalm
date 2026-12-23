@@ -6,7 +6,11 @@ import { startMainI18n } from "../../src/main/main-i18n.ts";
 import { NotPrivate } from "../../src/main/private-folder.ts";
 import { SignInsEncrypted } from "../../src/main/kept-sign-ins.ts";
 import { NoSandbox } from "../../src/main/sandbox.ts";
-import { startFailureWords } from "../../src/main/start-failure.ts";
+import {
+  startFailureWords,
+  stoppedBefore,
+  workspaceTroubleWords,
+} from "../../src/main/start-failure.ts";
 
 // A made-up folder and log file (AGENTS.md, rule 8).
 const FOLDER = "/Users/rana/Library/Application Support/ApplyCalm";
@@ -81,4 +85,29 @@ void test("the two languages say why in their own words", async () => {
   const ar = await startMainI18n("ar");
   assert.notEqual(ar.t("errors.startNotPrivate"), en.t("errors.startNotPrivate"));
   assert.notEqual(ar.t("errors.startNoFolder"), en.t("errors.startNoFolder"));
+});
+
+for (const language of ["en", "ar"] as const) {
+  void test(`in ${language}, the box says whether the saved work is damaged or from a newer version`, async () => {
+    const text = await startMainI18n(language);
+    const where = `${text.t("errors.logged")}\n${LOG}`;
+    const log = { written: true, file: LOG };
+    const damaged = workspaceTroubleWords("damaged", text, log);
+    const newer = workspaceTroubleWords("newer", text, log);
+    assert.deepEqual(damaged, {
+      message: text.t("errors.startDamaged"),
+      detail: `${text.t("errors.startDamagedDetail")}\n\n${where}`,
+    });
+    assert.deepEqual(newer, {
+      message: text.t("errors.startNewer"),
+      detail: `${text.t("errors.startNewerDetail")}\n\n${where}`,
+    });
+    assert.match(newer.detail, /Releases/);
+  });
+}
+
+void test("a start that stopped for its folder or its package never looks at the workspace", () => {
+  for (const cause of [notMade, notAlone, new SignInsEncrypted(FOLDER), new NoSandbox()])
+    assert.equal(stoppedBefore(cause), true);
+  assert.equal(stoppedBefore(system), false);
 });

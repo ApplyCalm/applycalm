@@ -8,14 +8,12 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { setImmediate } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { addApplication, listApplications, recordJob } from "@applycalm/core/applications";
 import { append, changeStatus, startRun } from "@applycalm/core/runs";
@@ -38,7 +36,9 @@ import {
   watchFront,
 } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { endAgain } from "./restarted.ts";
 import { shownWhen } from "./shown.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const shots = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "dist", "e2e", "restore");
@@ -61,28 +61,6 @@ const inWorkspace = <A, E>(folder: string, effect: Effect.Effect<A, E, SqlClient
 const companies = async (folder: string) =>
   (await inWorkspace(folder, listApplications)).map((each) => String(each.company)).toSorted();
 
-/** Reads `look` until it gives something, or fails after STEP_MS. */
-async function until<T>(what: string, look: () => T | undefined | Promise<T | undefined>) {
-  const deadline = Date.now() + STEP_MS;
-  const found = async (): Promise<T> => {
-    const value = await look();
-    if (value !== undefined) return value;
-    if (Date.now() > deadline) throw new Error(`No ${what} in time`);
-    await setImmediate();
-    return found();
-  };
-  return found();
-}
-
-/** The process that has the app's lock on `userData`, as Chromium names it in the lock's link. */
-function lockedBy(userData: string): number | undefined {
-  try {
-    return Number(readlinkSync(join(userData, "SingletonLock")).split("-").at(-1));
-  } catch {
-    return undefined;
-  }
-}
-
 const portFile = (userData: string) => join(userData, "DevToolsActivePort");
 const portOf = (userData: string) =>
   existsSync(portFile(userData)) ? readFileSync(portFile(userData), "utf8").split("\n")[0] : "";
@@ -102,14 +80,6 @@ async function startedAgain(userData: string, before: string | undefined) {
   const page = browser.contexts()[0]?.pages()[0];
   if (page === undefined) throw new Error("The app's window has no page");
   return { page, close: () => browser.close() };
-}
-
-/** Ends the app this test's own restore started, by the lock on the test's own folder. */
-async function endAgain(userData: string) {
-  const id = lockedBy(userData);
-  if (id === undefined) return;
-  process.kill(id, "SIGTERM");
-  await until("end of the app", () => (lockedBy(userData) === undefined ? true : undefined));
 }
 
 async function openData(page: Page, say: Say) {
