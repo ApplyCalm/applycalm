@@ -2,7 +2,7 @@
 // waits on the person. A scripted phone hears it over a real socket (phone-desk.ts), from a real
 // workspace. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { noteHeld } from "@applycalm/core/held-forms";
@@ -12,6 +12,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { moveApplication } from "@applycalm/core/tracking";
 import { Effect } from "effect";
+import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
@@ -65,6 +66,25 @@ void test("a phone hears what waits as something new does, and that nothing wait
     assert.deepEqual(await phone.next(), changed(application));
     assert.deepEqual(await phone.next(), list());
   }));
+
+void test("a phone hears the list again while nothing changes, so it knows the computer is there", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    await withPhones(async (desk) => {
+      const { phone } = await paired(desk, "Rana’s phone");
+      mock.timers.tick(LOOK_MS);
+      assert.deepEqual(await phone.next(), list());
+      const { application, needs } = await asked(desk);
+      desk.access.jobChanged(application);
+      assert.deepEqual(await phone.next(), changed(application));
+      assert.deepEqual(await phone.next(), list(needs));
+      mock.timers.tick(LOOK_MS);
+      assert.deepEqual(await phone.next(), list(needs));
+    });
+  } finally {
+    mock.timers.reset();
+  }
+});
 
 const SITE = "apply.orchard-lane.example";
 const PROVIDER = { kind: "provider", provider: "Orchard proxy" } as const;

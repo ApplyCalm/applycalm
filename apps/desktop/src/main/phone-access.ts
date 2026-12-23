@@ -13,8 +13,9 @@ import { type Opened, PhoneListener } from "./phone-listener.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** How often the addresses are read again, as the computer can join another network. */
-const LOOK_MS = 10_000;
+/** How often the addresses are read again, as the computer can join another network, and how often
+ * a phone hears that the computer is still there. */
+export const LOOK_MS = 10_000;
 /** Below the ports systems give out by themselves, so another program rarely takes one. */
 const [FIRST_PORT, LAST_PORT] = [20_000, 32_000];
 const PORTS_TRIED = 20;
@@ -180,6 +181,7 @@ export class PhoneAccess {
 
   async #begin(): Promise<void> {
     this.#looking = setInterval(() => {
+      this.#guests.sayAgain();
       void this.#turns.inTurn(() => this.#look()).catch(this.#options.failed);
     }, LOOK_MS);
     await this.#look();

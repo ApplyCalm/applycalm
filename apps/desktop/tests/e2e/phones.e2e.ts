@@ -17,6 +17,7 @@ import {
   codeCopied,
   codeInPanel,
   codeShown,
+  hearsNext,
   HERE,
   pairOne,
   phoneRow,
@@ -30,7 +31,7 @@ const neverInFront = watchFront();
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
 
 async function refused(phone: ScriptedPhone): Promise<void> {
-  assert.deepEqual(await phone.next(), { type: "pair", state: "refused" });
+  assert.deepEqual(await hearsNext(phone), { type: "pair", state: "refused" });
   assert.deepEqual(await phone.next(), { type: "closed" });
 }
 
@@ -84,7 +85,7 @@ for (const language of ["en", "ar"] as const)
       } finally {
         await first.close();
       }
-      assert.deepEqual(await paired.phone.next(), { type: "closed" });
+      assert.deepEqual(await hearsNext(paired.phone), { type: "closed" });
       const app = await startApp(folder, undefined, HERE);
       try {
         // Nobody opened Settings yet, and the phone finds the computer where it was.

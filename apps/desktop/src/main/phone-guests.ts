@@ -234,6 +234,24 @@ export class PhoneGuests {
     void this.#tellNeeds();
   }
 
+  /**
+   * Sends the "Needs you" list again, and the phone that asks its digits. A computer that sleeps
+   * closes no connection, so a phone knows it by its silence.
+   */
+  sayAgain(): void {
+    void this.#steps.inTurn(() => this.#sayDigits()).catch(this.#options.failed);
+    const guests = this.#welcomed();
+    if (guests.length === 0) return;
+    for (const guest of guests) guest.needs = undefined;
+    void this.#tellNeeds();
+  }
+
+  async #sayDigits(): Promise<void> {
+    const [asking, asker] = [this.#pairing, this.#asker];
+    if (asking?.state !== "asking" || asker === undefined || asker.gone) return;
+    await asker.end.answerPairing({ type: "pair", state: "waiting", digits: asking.digits });
+  }
+
   #welcomed(): Guest[] {
     return [...this.#here.values()].filter(({ welcome, gone }) => welcome && !gone);
   }
