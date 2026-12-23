@@ -33,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Name the set-up's journeys, and end every program of a stopped sign-in on Windows.
 - 2026-12-23 Fix what the first review of the set-up found, in its Codex account, its saves and its sign-ins.
 - 2026-12-23 First run with an AI's install and sign-in, and its buttons in Settings.
+- 2026-12-23 Look again a moment later when the check for a notification fails, so one failed press of Take control shows one error.
 - 2026-12-23 Take two races out of the end-to-end tests that failed on GitHub's slower Macs.
 - 2026-12-23 Keep the page in view when a CV goes from a small zoom to Fit width on a screen that rounds its place down.
 - 2026-12-23 Show the day a snoozed row comes back, keep Delete in sight in a small window, put the snooze days in order and name what each choice does.
@@ -55,11 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Read nothing of another application's page the tab goes back to during a read, and credit a page to a turn only when its own load led there.
 - 2026-12-23 Keep the hidden labels of Settings' choices inside the part that scrolls, which longer words pushed out of the window.
 - 2026-12-23 Keep the pictures and error logs of a failed guard suite in the Release workflow.
-- 2026-12-23 Wait for the feed's first move to its end before the thread tests scroll it, which failed the Release run on GitHub's Mac.
-- 2026-12-23 Test that no try of the agent to submit a filled Lever-style or Ashby-style form reaches the site.
-- 2026-12-23 Give the packer ready-made Mac and Windows icons, since its own converter hung on GitHub's machines.
-- 2026-12-23 Take one yes from each question about a Codex provider, however often its button is pressed, and tell the turn it starts of the person's Hand back.
-- 2026-12-23 Tell a Google Vertex AI address the person set from the one Codex makes of a project and a location, and ask again when either changes.
-- 2026-12-23 Close a gap in how the checks read code, and count a reason in a pull request only where GitHub shows it.
-- 2026-12-23 Refuse a file name that Windows cannot hold.
-- 2026-12-23 Fix what the second review of the new checks found: a helper's own test, a division in a template, a narrowed list of languages, a quoted count and an error outside a test.
