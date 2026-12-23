@@ -202,7 +202,8 @@ function lineEntries(options: LineOptions) {
     await workspace(joinLine(application, joinsAs(given, before)));
     const one = await entry(application);
     // They ask for it at the computer now, so nothing a phone asked for counts any more.
-    const taken = !phones && before?.phone !== undefined;
+    const phoned = before?.phone !== undefined || asked.get(application)?.phone !== undefined;
+    const taken = !phones && phoned;
     if (one !== undefined) await wake(one, given, taken ? "drop" : "keep");
     changed(application);
   };
@@ -230,7 +231,8 @@ function lineEntries(options: LineOptions) {
       if (asks.atOnce === true) return false;
       if (free(application)) {
         if (asks.phone === undefined) await takeOver(application);
-        return false;
+        // A Hand back can have taken the line meanwhile, so it is asked again.
+        if (free(application)) return false;
       }
       const due = await workspace(dueTurn(application));
       if (due === "none" || due === "noCv") return false;

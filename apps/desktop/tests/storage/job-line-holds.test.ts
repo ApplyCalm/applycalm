@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { statusOf } from "@applycalm/core/applications";
+import { waitingLine } from "@applycalm/core/waiting-line";
+import type { Asks } from "../../src/main/job-next.ts";
 import { LIMIT, lineOf, order, pressing, type Then, three } from "./job-line-setup.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 
@@ -26,6 +28,36 @@ void test("a Hand back saved as the next is picked keeps it waiting", LIMIT, (t)
     const next = await nth(2, t.signal);
     assert.equal(next.application, second);
     next.end();
+  }),
+);
+
+void test("a press on what a phone asked for waits for a Hand back saved meanwhile", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const then: Then = {};
+    const starts: Asks[] = [];
+    const { line, started, full, ask, nth } = lineOf(workspace, {
+      workspace: pressing(workspace, then),
+      start: (_, asks) => Promise.resolve(void starts.push(asks)),
+    });
+    // It waits for room while nobody works.
+    full.add(first);
+    await ask(first, { phone: 7, allowed: () => true });
+    full.clear();
+    const over = Promise.withResolvers<() => void>();
+    then.press = () => over.resolve(line.holds(second));
+    await Promise.race([ask(first), nth(1, t.signal)]);
+    const release = await over.promise;
+    assert.equal(started.length, 0);
+    assert.deepEqual(await workspace(waitingLine), [{ application: first, handedBack: false }]);
+    release();
+    while (starts.length === 0) {
+      t.signal.throwIfAborted();
+      await setImmediate();
+    }
+    // The person asked for it at the computer, so no phone has a say in its turn.
+    assert.equal(starts[0]?.phone, undefined);
+    assert.equal(starts[0]?.allowed, undefined);
   }),
 );
 
