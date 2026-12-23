@@ -29,11 +29,11 @@ import {
   activityOf,
   browserActivityOf,
   type Driven,
-  offTheWeb,
   personDrives,
   stopDriving,
   tookControl,
 } from "../../src/main/job-tools.ts";
+import { offTheWeb } from "../../src/main/tools-end.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { turnEnds } from "../../src/main/turn-ends.ts";

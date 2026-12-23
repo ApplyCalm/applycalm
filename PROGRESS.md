@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `crash-recovery`, `original-cv`, `follow-up-reminders`, `helper-cards`, `phone-link` and `phone-press`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `original-cv`, `follow-up-reminders`, `helper-cards`, `phone-link` and `phone-press`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-23 End a turn of a stand-in tool after 10 seconds when the words sent to it never arrive.
 - 2026-12-23 End a test of words sent to an agent after 20 seconds when the words never arrive.
+- 2026-12-23 Keep how a turn's own tools end it in a file of its own, as the file it was in had grown past its limit.
 - 2026-12-23 Keep a finished turn finished when Antigravity cancels a second message unread.
 - 2026-12-23 Queue a message with Shift too when the agent at work takes no words.
 - 2026-12-23 Keep every file of a queued message when one of them can't be removed.
@@ -55,24 +56,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Say that a browser page crashed, with a Reload that sends nothing, and end the agent's work on it with that reason.
 - 2026-12-23 Bring the app's window back after a crash or when it stops answering, and ask the person when it keeps crashing.
 - 2026-12-23 Name a damaged workspace or one from a newer version when the app cannot start, and restore a copy from there.
-- 2026-12-23 Finish keeping an answer with a file before the app quits, say on the card where its files go, and tidy up after a closed PDF preview.
-- 2026-12-23 Fix the five marks of the attachments' screen review.
-- 2026-12-23 Read a PDF of a draft in a worker that ends after 15 seconds, and let an unlock that comes too late change nothing.
-- 2026-12-23 Leave the names of an answer's files out of answers.json, and read its documents before other answers wait.
-- 2026-12-23 Keep every paste and file a person adds while a message or an answer is on its way, and let the Edit menu paste long text as it is.
-- 2026-12-23 Attach files and pictures to the answer on a question card, and let the next turn read them.
-- 2026-12-23 Ask for a locked PDF's password in the message box, and open it on this computer.
-- 2026-12-23 Attach a paste too long for a message as a text file.
-- 2026-12-23 Open a sent picture in a preview, and show the pages of a PDF attached to a draft.
-- 2026-12-23 Open an agent that is ready, and never the one that failed, from a refused CV import, and give Check again its words.
-- 2026-12-23 Tell a screen reader that the form or the site needs the person when the agent hands the tab over, and only the start of a long message or question.
-- 2026-12-23 Say what happened and what to do in the errors that needed a terminal, with buttons that install a missing agent, open its page in Settings or open the agent menu.
-- 2026-12-23 Tick what is built and tested on `main` in the roadmap, say under each open item what is missing, and name the jobs the branch rules require.
-- 2026-12-23 Test what a tab hears of a phone's tap, text and key, which of them let a form leave, and which pictures it gives, with its window hidden, minimized, covered or in view.
-- 2026-12-23 Find the hyphenated words of a name in one pass, and count an apostrophe as one letter.
-- 2026-12-23 Show the top corner of a CV large enough to read on each template's card, and stop the window scrolling behind the CV's form.
-- 2026-12-23 Print Compact's list dots whole, keep a heading with what follows it, and break a name too wide for the page.
-- 2026-12-23 Leave a CV's newest template on the page when the save of an earlier choice fails after it.
-- 2026-12-23 Describe the three CV templates in the specs, with pictures of each page and of the picker.
-- 2026-12-23 Choose a CV's template on its page or in its form, from pictures of that CV in each one.
-- 2026-12-23 Keep the template a person chooses for a CV, and print the CVs tailored from it in that template.
