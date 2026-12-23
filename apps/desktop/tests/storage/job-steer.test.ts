@@ -165,6 +165,11 @@ void test("a turn whose tab the person has takes no words", () =>
     await first;
   }));
 
+const NAMED = () => Promise.resolve("Orchard Lane");
+const NONE = () => Promise.resolve(undefined);
+/** Words the person clears between the search's turn and its run. */
+const ONCE = (run?: number) => (run === undefined ? NAMED() : NONE());
+
 void test("a search takes no words, as it reads the starting words alone", () =>
   inWorkspace(async (workspace, folder) => {
     const [begun, ends] = [cue(), cue()];
@@ -175,7 +180,7 @@ void test("a search takes no words, as it reads the starting words alone", () =>
         return ends.promise;
       },
     });
-    const search = app.next.runTurn(searchScope(app.next, app.application, "Orchard Lane"));
+    const search = app.next.runTurn(searchScope(app.next, app.application, NAMED));
     await begun.promise;
     const of = await app.queued();
     assert.equal(app.steers.activity(app.application).working, true);
@@ -185,4 +190,21 @@ void test("a search takes no words, as it reads the starting words alone", () =>
     await search;
     assert.equal(timesTold(app.told), 0);
     assert.equal((await app.shown())[0]?.queued, of.message);
+  }));
+
+void test("a search whose words the person cleared while it waited to start is told none of them", () =>
+  inWorkspace(async (workspace, folder) => {
+    const app = await working(workspace, folder, {
+      reads: () => Promise.resolve(),
+      released: () => Promise.resolve(),
+    });
+    const { application, next } = app;
+    const runs = async () => (await workspace(runsOf(application))).length;
+    // Cleared before its turn came: it takes nothing over and starts no run.
+    assert.equal(await next.runTurn(searchScope(next, application, NONE)), false);
+    assert.equal(await runs(), 0);
+    // Cleared as its run was starting: the run ends with nothing said to the agent.
+    assert.equal(await next.runTurn(searchScope(next, application, ONCE)), false);
+    assert.equal(await runs(), 1);
+    assert.deepEqual(app.told, []);
   }));

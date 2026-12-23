@@ -2,6 +2,7 @@
 // stays queued until its agent shows that it has the words, so the next turn tells it otherwise.
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { clearOf } from "./message-reads.ts";
 import type { QueuedMessage } from "./messages.ts";
 
 /** The message of `application` queued last with the words `text`, by its name. */
@@ -37,13 +38,16 @@ export interface Steered extends QueuedMessage {
 
 /**
  * Keeps that the run at work read a queued message, and says whether it did. One whose words
- * changed on the way stays queued, as the agent has the old ones.
+ * changed on the way stays queued, as the agent has the old ones. An agent can say late that it
+ * read them, so one it got before the person's clear is cleared too.
  */
 export const keepSteered = (application: number, of: Steered) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const at = new Date(of.at).toISOString();
     const read = yield* sql`
-      UPDATE messages SET read_run = ${of.run}, steered_at = ${new Date(of.at).toISOString()}
+      UPDATE messages SET read_run = ${of.run}, steered_at = ${at},
+        clear_id = ${yield* clearOf(application, of.run, at)}
       WHERE id = ${of.message} AND application_id = ${application} AND sent_at = ${of.sentAt}
         AND text = ${of.text} AND read_run IS NULL
       RETURNING id

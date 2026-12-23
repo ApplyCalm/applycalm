@@ -7,7 +7,7 @@ import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { HelperSchema } from "./helpers.ts";
 import { FormEventSchema } from "./sent-form.ts";
-import { ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
+import { ClearSchema, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { SENT_MAX } from "./sent-job.ts";
 import {
   CliProviderSchema,
@@ -477,8 +477,8 @@ export const JobViewSchema = Schema.Struct({
    * files they attached to it.
    */
   messages: Schema.Array(ShownMessageSchema),
-  /** When the person cleared what was said, the first first. */
-  clears: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Each time the person cleared what was said, the first first. */
+  clears: Schema.optionalKey(Schema.Array(ClearSchema)),
   /** Whether anything was said since, which /clear keeps from the next turn. */
   canClear: Schema.optionalKey(Schema.Boolean),
   /** The files of each question the person answered with any, by the question's number. */

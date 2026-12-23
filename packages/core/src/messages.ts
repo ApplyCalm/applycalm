@@ -6,7 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
-import { type MessageRead, readsOf } from "./message-reads.ts";
+import { clearOf, type MessageRead, readsOf } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
@@ -76,13 +76,17 @@ export const messagesOf = (application: number) =>
     return yield* findAll(application);
   });
 
-/** Each message a turn of `application` may be told, with how it was read: none the person cleared. */
-export const tellable = (application: number) =>
+/**
+ * Each message a turn of `application` may be told, with how it was read: none the person cleared,
+ * but those `reader`, the run at work, took itself.
+ */
+export const tellable = (application: number, reader?: number) =>
   Effect.gen(function* () {
     const reads = yield* readsOf(application);
     return (yield* messagesOf(application)).flatMap((message, index) => {
-      const read = reads[index] ?? { run: null, steeredAt: null, clearedAt: null };
-      return read.clearedAt === null ? [{ ...message, ...read }] : [];
+      const read = reads[index] ?? { run: null, steeredAt: null, clear: null };
+      const told = read.clear === null || read.run === reader;
+      return told ? [{ ...message, ...read }] : [];
     });
   });
 
@@ -94,9 +98,9 @@ export const tellable = (application: number) =>
  * run handed the tab over, as it makes the fill due again (fit.ts). A run still at work is the
  * reader's own and has answered nothing.
  */
-export const toldMessages = (application: number) =>
+export const toldMessages = (application: number, reader?: number) =>
   Effect.gen(function* () {
-    const sent = yield* tellable(application);
+    const sent = yield* tellable(application, reader);
     const runs = yield* runsOf(application);
     const last = runs.findLast((run) => run.state !== "working" && !endedEarly(run));
     const answered = last?.id ?? 0;
@@ -111,24 +115,38 @@ export const toldMessages = (application: number) =>
     };
   });
 
+/** The run at work for `application`, or undefined while none is. */
+export const readerOf = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [last] = yield* sql<{ id: number }>`
+      SELECT id FROM agent_runs
+      WHERE application_id = ${application} AND parent_run_id IS NULL AND state = 'working'
+      ORDER BY id DESC LIMIT 1
+    `;
+    return last?.id;
+  });
+
 /**
  * What the turn at work for `application` reads, as `toldMessages` gives it. Its run takes the
- * queued messages in the same write, so none changes once its agent is told of it.
+ * queued messages in the same write, so none changes once its agent is told of it. The feed shows
+ * them where the run began, so a clear since then keeps them from every turn but this one.
  */
 export const takeMessages = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const taking = Effect.gen(function* () {
+      const run = yield* readerOf(application);
+      if (run === undefined) return yield* toldMessages(application);
       yield* sql`
-        UPDATE messages SET read_run = (
-          SELECT MAX(id) FROM agent_runs
-          WHERE application_id = ${application} AND parent_run_id IS NULL AND state = 'working'
-        ) WHERE application_id = ${application} AND read_run IS NULL
+        UPDATE messages SET read_run = ${run}, clear_id = ${yield* clearOf(application, run)}
+        WHERE application_id = ${application} AND read_run IS NULL
       `;
-      return yield* toldMessages(application);
+      return yield* toldMessages(application, run);
     });
     // With nothing queued it only reads, so no write of another connection holds the turn up.
-    if ((yield* queuedMessages(application)).length === 0) return yield* toldMessages(application);
+    if ((yield* queuedMessages(application)).length === 0)
+      return yield* toldMessages(application, yield* readerOf(application));
     return yield* whole(taking);
     // No message can come between the look and the read.
   }).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
@@ -138,7 +156,7 @@ export const giveBackMessages = (run: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
-      UPDATE messages SET read_run = NULL, steered_at = NULL, cleared_at = NULL
+      UPDATE messages SET read_run = NULL, steered_at = NULL, clear_id = NULL
       WHERE read_run = ${run}
     `;
   });

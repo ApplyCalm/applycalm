@@ -79,7 +79,7 @@ void test("words start an application with no link, the words its first message,
       appLanguage: () => "en",
       // The search ends badly here, so no turn follows it.
       runTurn: async (scope) => {
-        tasks.push("search" in scope ? scope.turn.task : "a job turn");
+        tasks.push("search" in scope ? ((await scope.search.turn())?.task ?? "") : "a job turn");
         return false;
       },
       runIfIdle: async () => false,

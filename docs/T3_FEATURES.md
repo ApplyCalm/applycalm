@@ -43,7 +43,7 @@ ApplyCalm aims to be for job applications what T3 Code is for coding. This docum
 | Thread titles, with regenerate                                                                           | Title is "Company, Role" from the application record. No model needed                                                                                                                                                                                                                                                                                          | **P1**                              |
 | Fork a thread                                                                                            | Fork an application to try a different CV for the same job                                                                                                                                                                                                                                                                                                     | **P3**                              |
 | Edit from here (rewind to before a message)                                                              | Rewind the conversation. Form state on the site cannot be rewound                                                                                                                                                                                                                                                                                              | **P3**                              |
-| `/clear` for a fresh session in the same thread                                                          | Same. The feed keeps every message and shows a line at the clear. Later turns are told no message or agent words from before it. The job, the person's answers, the confirmed sites, the CV and the form stay. It clears at once, where T3 Code waits for the next message                                                                                     | **P2**                              |
+| `/clear` for a fresh session in the same thread                                                          | Same. The feed keeps every message and shows a line at the clear. Later turns are told no message or agent words from before it, and a search is not repeated with cleared words. The job, the person's answers, the confirmed sites, the CV and the form stay. It clears at once, where T3 Code waits for the next message                                    | **P2**                              |
 | `/compact`                                                                                               | Left out, as no harness can use it here. Every turn starts a new session from the stored application and ends it, so nothing is left between turns to compact. During a turn, Codex's own `thread/compact/start` stops the turn, and Claude Code takes `/compact` only in a conversation it continues. Codex and Claude Code compact a long turn by themselves | **No**                              |
 | Side chats (`/side`, `/btw`)                                                                             | Ask a question about the job without disturbing the form filling                                                                                                                                                                                                                                                                                               | **P3**                              |
 | Goals (`/goal`)                                                                                          | A goal for the search, such as five careful applications this week, that the scout and the Needs you list work toward                                                                                                                                                                                                                                          | **P5**                              |
@@ -75,29 +75,29 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 
 ## 3. Messages and composer
 
-|T3 Code|ApplyCalm|Decision|
+| T3 Code | ApplyCalm | Decision |
 
-|Message the agent in a thread|Same|**P1**|
-|Composer: a card whose field grows with its lines, Enter to send and Shift with Enter for a new line, a round send button that becomes Stop, and the model picker in its foot|Same, with the agent picker in the foot. Asked for by the owner on 2026-12-08|**P1**|
-|The person's message as a bubble at the end side, with its pictures over it|Same. Its smaller parts, such as the cut of a long message, each have a row in `docs/t3/timeline.md`|**P1**|
-|Queue or steer a follow-up while the agent works|Same. The message box steers a turn that takes words and queues otherwise. The setting that changes the default is not built|**P2**|
-|Attachments: files, images, folders|Attach pictures, PDFs and DOCX files to messages. The app reads document text locally. The fit, tailoring, fill, pack and email turns read them. Asked for by the owner on 2026-12-08.|**P1**|
-|Context chips: files, PRs (`#`), threads (`@`), models (`@`)|Chips for other applications, profile entries and models|**P3**|
-|`@model` in a prompt: ask another model without switching the thread|Same. "Ask a stronger model to review this CV"|**P2**|
-|Slash commands and skills|A short list of ApplyCalm commands, which "/" at the start of the message box opens. It holds `/clear`. Playbooks play the role of skills|**P2**|
-|Cite an assistant reply with a comment|Same|**P3**|
-|Prompt recall, prompt stash, suggested next prompt|Convenience|**P3**|
-|Voice dictation|Answer question cards by voice|**P3**|
-|Remember last provider and model, and a default model and effort in Settings|Each application keeps its own choice. Settings holds the default for new applications|**P1**|
-|Reasoning menu: effort, Fast and context size, per model|Effort for every provider, plus Fast for Codex, only where the harness itself lists them for the model. A default in Settings and a choice per application. Chosen by the owner on 2026-12-06|**P1**|
-|Fallback model while the default provider is out of usage|Same, once a second account or provider runs|**P3**|
-|Favourite, hide and reorder models|The owner asked for favourites by provider and account on 2026-12-19. Each provider's page in Settings hides and orders its models in the agent menu, with buttons to move one up or down. A model in use, the default and a favourite always show|**P1** favourites, **P3** hide and reorder|
-|Long pastes become a text attachment; locked PDF attachments unlock|Paste a long job description; open a locked certificate|**P2**|
-|Structured results: a message asks for data in a schema (`t3_submit_output`)|The `ac_*` tools already take checked data, such as the fit and the CV changes|**P1**|
-|Custom models: the person types a model the list lacks|Not offered: a locked run starts only a model in Codex's bundled catalog, which the lockdown rewrites (a safety rule)|**No**|
-|File preview (code, PDF, images, HTML)|Preview the CV PDF and attachments|**P1** for the CV, the rest **P2**|
-|Custom models: the person types a model the list lacks|Not offered: a locked run starts only a model in Codex's bundled catalog, which the lockdown rewrites (a safety rule)|**No**|
-|File preview (code, PDF, images, HTML)|Preview the CV PDF and attachments|**P1** for the CV, the rest **P2**|
+| Message the agent in a thread | Same | **P1** |
+| Composer: a card whose field grows with its lines, Enter to send and Shift with Enter for a new line, a round send button that becomes Stop, and the model picker in its foot | Same, with the agent picker in the foot. Asked for by the owner on 2026-12-08 | **P1** |
+| The person's message as a bubble at the end side, with its pictures over it | Same. Its smaller parts, such as the cut of a long message, each have a row in `docs/t3/timeline.md` | **P1** |
+| Queue or steer a follow-up while the agent works | Same. The message box steers a turn that takes words and queues otherwise. The setting that changes the default is not built | **P2** |
+| Attachments: files, images, folders | Attach pictures, PDFs and DOCX files to messages. The app reads document text locally. The fit, tailoring, fill, pack and email turns read them. Asked for by the owner on 2026-12-08. | **P1** |
+| Context chips: files, PRs (`#`), threads (`@`), models (`@`) | Chips for other applications, profile entries and models | **P3** |
+| `@model` in a prompt: ask another model without switching the thread | Same. "Ask a stronger model to review this CV" | **P2** |
+| Slash commands and skills | A short list of ApplyCalm commands, which "/" at the start of the message box opens. It holds `/clear`. Playbooks play the role of skills | **P2** |
+| Cite an assistant reply with a comment | Same | **P3** |
+| Prompt recall, prompt stash, suggested next prompt | Convenience | **P3** |
+| Voice dictation | Answer question cards by voice | **P3** |
+| Remember last provider and model, and a default model and effort in Settings | Each application keeps its own choice. Settings holds the default for new applications | **P1** |
+| Reasoning menu: effort, Fast and context size, per model | Effort for every provider, plus Fast for Codex, only where the harness itself lists them for the model. A default in Settings and a choice per application. Chosen by the owner on 2026-12-06 | **P1** |
+| Fallback model while the default provider is out of usage | Same, once a second account or provider runs | **P3** |
+| Favourite, hide and reorder models | The owner asked for favourites by provider and account on 2026-12-19. Each provider's page in Settings hides and orders its models in the agent menu, with buttons to move one up or down. A model in use, the default and a favourite always show | **P1** favourites, **P3** hide and reorder |
+| Long pastes become a text attachment; locked PDF attachments unlock | Paste a long job description; open a locked certificate | **P2** |
+| Structured results: a message asks for data in a schema (`t3_submit_output`) | The `ac_*` tools already take checked data, such as the fit and the CV changes | **P1** |
+| Custom models: the person types a model the list lacks | Not offered: a locked run starts only a model in Codex's bundled catalog, which the lockdown rewrites (a safety rule) | **No** |
+| File preview (code, PDF, images, HTML) | Preview the CV PDF and attachments | **P1** for the CV, the rest **P2** |
+| Custom models: the person types a model the list lacks | Not offered: a locked run starts only a model in Codex's bundled catalog, which the lockdown rewrites (a safety rule) | **No** |
+| File preview (code, PDF, images, HTML) | Preview the CV PDF and attachments | **P1** for the CV, the rest **P2** |
 
 ---
 

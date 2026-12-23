@@ -203,7 +203,7 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      ALTER TABLE messages DROP COLUMN read_run;
      ALTER TABLE messages DROP COLUMN steered_at;
      DROP TABLE message_clears;
-     ALTER TABLE messages DROP COLUMN cleared_at;`,
+     ALTER TABLE messages DROP COLUMN clear_id;`,
   );
   await stageBackup(data, (await readBackup(data, copy)).folder, TIME);
   await workspaceFolder(data);

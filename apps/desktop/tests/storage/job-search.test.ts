@@ -15,6 +15,7 @@ import { testFolder } from "./folder.ts";
 const WORDS = "Orchard Lane, support engineer";
 const POSTING = "https://orchard-lane.example/careers/support-engineer";
 const BOARD = "https://jobs.example.com/orchard-lane/support";
+const words = () => Promise.resolve(WORDS);
 const folder = testFolder("job-search");
 
 /** A search turn at work on a new application named by WORDS, with what the page was told. */
@@ -31,7 +32,7 @@ async function searching(name: string) {
   );
   const changed: number[] = [];
   const next = { workspace, changed: (id: number) => changed.push(id) };
-  const scope = searchScope(next, application, WORDS);
+  const scope = searchScope(next, application, words);
   const run = await workspace(startRun(application, "codex"));
   const kept = async () => {
     const [stored] = await workspace(listApplications);
@@ -40,7 +41,7 @@ async function searching(name: string) {
   };
   // A later search of the same application, as a Try again pressed while the first one ends.
   const again = async () => ({
-    scope: searchScope(next, application, WORDS),
+    scope: searchScope(next, application, words),
     run: await workspace(startRun(application, "codex")),
   });
   return { scope, run, kept, changed, again };
@@ -81,7 +82,8 @@ void test("an Arabic result stays clickable when its escaped address exceeds the
 
 void test("the turn is told the person's words, and nothing else of theirs", async () => {
   const { scope } = await searching("told");
-  const data: unknown = JSON.parse(scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1));
+  const { task = "" } = (await scope.search.turn()) ?? {};
+  const data: unknown = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
   assert.deepEqual(data, { words: WORDS });
 });
 

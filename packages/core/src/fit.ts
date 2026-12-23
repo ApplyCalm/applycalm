@@ -18,7 +18,7 @@ import {
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { type MessageRead, readsOf } from "./message-reads.ts";
+import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
 import { readyStands } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import {
@@ -409,7 +409,9 @@ const dueOf = (application: number, heed: boolean) =>
   Effect.gen(function* () {
     if (!AT_WORK.includes(yield* statusOf(application))) return due("none");
     if (yield* closedBeforeApplying(application)) return due("none");
-    if (yield* startedFromWords(application)) return due("search");
+    // Once the person cleared the words, there is nothing to search for until they write again.
+    if (yield* startedFromWords(application))
+      return due((yield* searchWords(application)) === undefined ? "none" : "search");
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     const runs = yield* runsOf(application);
     if (runs.some((run) => run.events.some((event) => event.kind === "fit"))) {

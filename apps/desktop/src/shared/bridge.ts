@@ -28,7 +28,7 @@ import type {
   SiteAnswer,
   StartJobResult,
 } from "./job.ts";
-import type { MessageClear, QueuedEdit, QueuedMessage } from "./job-queued.ts";
+import type { MessageCalls } from "./job-queued.ts";
 import type { ShownAgent } from "./shown-agent.ts";
 import type {
   DocumentAsk,
@@ -245,7 +245,7 @@ export const CHANNELS = {
   errorsChanged: "errors:changed",
 } satisfies Record<string, string>;
 
-export interface ApplyCalmBridge extends JobStops, MessageClear {
+export interface ApplyCalmBridge extends JobStops, MessageCalls {
   /** The settings in use, and where a settings file the app could not read was set aside. */
   readonly getSettings: () => Promise<LoadedSettings>;
   /** Saves one change and answers with the settings as saved. */
@@ -424,12 +424,6 @@ export interface ApplyCalmBridge extends JobStops, MessageClear {
    * message. Gives why when the pictures are refused.
    */
   readonly sendJobPictures: (message: PicturedMessage) => Promise<PicturesAnswer>;
-  /** Changes the words of a queued message. Gives false when a turn read it first. */
-  readonly editJobMessage: (edit: QueuedEdit) => Promise<boolean>;
-  /** Takes back a queued message with its files. Gives false when a turn read it first. */
-  readonly removeJobMessage: (of: QueuedMessage) => Promise<boolean>;
-  /** Sends a queued message into the turn at work. Gives false when no turn takes words now. */
-  readonly steerJobMessage: (of: QueuedMessage) => Promise<boolean>;
   /** Copy only if the text still matches the preview the person read. */
   readonly jobDocument: (ask: DocumentAsk) => Promise<string | null>;
   /** One picture of an application's feed, as an address the page draws, or null when it is gone. */

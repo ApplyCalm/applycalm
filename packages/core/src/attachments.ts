@@ -23,7 +23,8 @@ import {
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
-import { keepMessage, type QueuedMessage, takeMessages } from "./messages.ts";
+import { MessageRead, readColumns } from "./message-reads.ts";
+import { keepMessage, Message, type QueuedMessage, readerOf, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
   documentKind,
@@ -295,7 +296,7 @@ export async function fileBytes(file: string): Promise<Uint8Array | null> {
  * The files the turn at work for `application` reads, those of messages before those of answers,
  * or none while the job, its route or its site is not ready, as after the person took their yes to
  * the site back. A queued message can still be taken back, so its files wait with it, and the files
- * of a message the person cleared stay out as it does. `missing`
+ * of a message the person cleared stay out as it does, unless this turn took it. `missing`
  * names those whose file is gone, also when a later one has its name, as pasted pictures share
  * one. A file replaced by a link or another file stops the turn.
  */
@@ -307,13 +308,16 @@ const toldAttachments = (workspace: string, application: number) =>
     const documents: ToldDocument[] = [];
     const missing: string[] = [];
     if (dir === null) return { pictures, documents, missing };
+    const reader = (yield* readerOf(application)) ?? null;
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: AttachedRow,
       execute: (key) => sql`
         SELECT id, name, kind, bytes AS size FROM (${filesOf(sql, key)}) WHERE id NOT IN (
           SELECT a.id FROM attachments a JOIN messages m ON m.id = a.message_id
-          WHERE m.application_id = ${key} AND (m.read_run IS NULL OR m.cleared_at IS NOT NULL)
+          WHERE m.application_id = ${key} AND (
+            m.read_run IS NULL OR (m.clear_id IS NOT NULL AND m.read_run IS NOT ${reader})
+          )
         ) ORDER BY id
       `,
     });
@@ -377,13 +381,7 @@ export const removeMessage = (workspace: string, application: number, of: Queued
     return removed;
   });
 
-const Sent = Schema.Struct({
-  id: Schema.Int,
-  text: Schema.String,
-  sentAt: Schema.String,
-  run: Schema.NullOr(Schema.Int),
-  steeredAt: Schema.NullOr(Schema.String),
-});
+const Sent = Schema.Struct({ id: Schema.Int, ...Message.fields, ...MessageRead.fields });
 const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
@@ -399,7 +397,7 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Sent,
       execute: (key) => sql`
-        SELECT id, text, sent_at AS sentAt, read_run AS run, steered_at AS steeredAt
+        SELECT id, text, sent_at AS sentAt, ${readColumns(sql)}
         FROM messages WHERE application_id = ${key} ORDER BY id
       `,
     });
@@ -413,13 +411,14 @@ export const shownMessages = (application: number) =>
       `,
     });
     const files = yield* named(application);
-    return (yield* sent(application)).map(({ id: message, text, sentAt, run, steeredAt }) => ({
+    return (yield* sent(application)).map(({ id: message, text, sentAt, run, ...read }) => ({
       text,
       sentAt,
       ...shownFiles(files.filter((file) => file.message === message)),
       ...(run === null ? { queued: message } : {}),
       ...(run ? { run } : {}),
-      ...(steeredAt === null ? {} : { steeredAt }),
+      ...(read.steeredAt === null ? {} : { steeredAt: read.steeredAt }),
+      ...(read.clear === null ? {} : { clear: read.clear }),
     }));
   });
 

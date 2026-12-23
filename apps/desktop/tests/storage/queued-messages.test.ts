@@ -16,7 +16,9 @@ import { type AnyScope, runsLocked } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 
 /** The task of a turn, whose words a follow-up job turn reads once its run is at work. */
-async function taskOf({ turn }: AnyScope): Promise<string> {
+async function taskOf(scope: AnyScope): Promise<string> {
+  if ("search" in scope) return assert.fail("no search is due");
+  const { turn } = scope;
   const words = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
   return words.task;
 }

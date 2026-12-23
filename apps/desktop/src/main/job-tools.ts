@@ -19,7 +19,7 @@ import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { type TurnSteers, withSteers } from "./job-steer.ts";
-import type { SearchScope } from "./job-search.ts";
+import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
@@ -412,7 +412,7 @@ function leaveTab(runs: Runs, application: number, made: Made): void {
   if (heldForms(application, tab().id).size === 0) runs.readers.giveBack(application);
 }
 
-type TurnScope = (TurnRun | SearchRun) & Partial<Confirmed>;
+type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;
 type TurnSetup = { readonly over: AbortController; readonly useOwnSetup: boolean };
 
 export async function launchTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
@@ -485,9 +485,6 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   );
 }
 
-/** A search turn at work: its scope and the folder made for it. */
-export type SearchRun = SearchScope & Pick<TurnRun, "cwd" | "agent" | "run">;
-
 /**
  * Starts what the turn of `scope` works with, and gives the work a harness runs for it: a search,
  * which has none of ApplyCalm's tools, or a turn with its tools, kept in `made`.
@@ -497,11 +494,8 @@ async function turnWork(
   scope: TurnRun | SearchRun,
   made: Made,
 ): Promise<(harness: Harness<unknown>, started: () => void) => Effect.Effect<string, unknown>> {
+  if ("search" in scope) return searchWork(scope);
   const { cwd } = scope;
-  if ("search" in scope) {
-    const { said, found } = scope.search;
-    return (harness) => harness.runSearch({ ...scope.turn, cwd, said, found });
-  }
   const { turn } = scope;
   const told =
     typeof turn === "function" ? Effect.promise((signal) => turn(signal)) : Effect.succeed(turn);

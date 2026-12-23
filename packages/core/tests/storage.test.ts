@@ -252,6 +252,6 @@ void test("the migrations make the messages table, which keeps what the person w
       "sent_at",
       "read_run",
       "steered_at",
-      "cleared_at",
+      "clear_id",
     ]);
   }));

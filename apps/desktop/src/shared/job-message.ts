@@ -20,4 +20,17 @@ export const ShownMessageSchema = Schema.Struct({
   /** The run that read it, and when, if it was sent into that run. */
   run: Schema.optionalKey(Schema.Int),
   steeredAt: Schema.optionalKey(Schema.String),
+  /** The clear that took it, by its number, for one no later turn is told. */
+  clear: Schema.optionalKey(Schema.Int),
+});
+
+/**
+ * A `/clear` of the person: when, the last run by then, or 0, and how often that run's agent had
+ * spoken. Its place comes from the runs, as the clock can be set back.
+ */
+export const ClearSchema = Schema.Struct({
+  id: Schema.Int,
+  at: Schema.String,
+  run: Schema.Int,
+  words: Schema.Int,
 });

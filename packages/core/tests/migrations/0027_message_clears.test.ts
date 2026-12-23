@@ -39,12 +39,12 @@ void test("a message from before stays as it was, and nothing counts as cleared"
     const read = Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const clears = plain(yield* sql`SELECT id FROM message_clears`);
-      const rows = plain(yield* sql`SELECT id, text, read_run, cleared_at FROM messages`);
+      const rows = plain(yield* sql`SELECT id, text, read_run, clear_id FROM messages`);
       return { clears, rows };
     });
     const after = layerOf(folder, { ...EARLIER, "0027_message_clears": messageClears });
     assert.deepEqual(await run(after, read), {
       clears: [],
-      rows: [{ id: 1, text: "Keep it short.", read_run: 3, cleared_at: null }],
+      rows: [{ id: 1, text: "Keep it short.", read_run: 3, clear_id: null }],
     });
   }));

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { addCv } from "@applycalm/core/cvs";
 import { handOff } from "@applycalm/core/fill";
+import { clearWords } from "@applycalm/core/message-clear";
 import { keepMessage, startFromWords } from "@applycalm/core/messages";
 import { removeCv } from "@applycalm/core/remove-cv";
 import { askSite, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
@@ -20,6 +21,7 @@ import {
   searchThenJob,
   turnThenFit,
 } from "../../src/main/job-next.ts";
+import { storedJob } from "../../src/main/stored-job.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 
@@ -108,7 +110,9 @@ void test("a first turn that gave the tab to the person starts no other, and the
     const application = await workspace(addApplication({ ...untitled, status: "in_progress" }));
     const handedBack: unknown[] = [];
     // The first turn hands over at a sign-in, and the person writes before it ends.
-    const runTurn: NextTurns["runTurn"] = async ({ turn }) => {
+    const runTurn: NextTurns["runTurn"] = async (scope) => {
+      if ("search" in scope) return assert.fail("no search is due");
+      const { turn } = scope;
       const run = await workspace(startRun(application, "codex"));
       const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
       handedBack.push(told(task.slice(task.lastIndexOf("\n") + 1)).handedBack);
@@ -242,8 +246,9 @@ async function named(folder: string, listed: readonly string[]) {
         ran.push("a turn that stops the one at work");
         return false;
       }
-      ran.push(`a search for ${scope.turn.task.slice(scope.turn.task.lastIndexOf("\n") + 1)}`);
       const run = await workspace(startRun(application, "codex"));
+      const { task = "" } = (await scope.search.turn(run)) ?? {};
+      ran.push(`a search for ${task.slice(task.lastIndexOf("\n") + 1)}`);
       if (listed.length > 0) await scope.search.found(listed);
       await scope.search.said(POSTING);
       const note = await scope.search.settle(run);
@@ -290,6 +295,26 @@ void test("a search that found no page starts no other turn, and Try again searc
     await next.workspace(keepMessage(application, LATER));
     await goOn(next, application, null);
     assert.deepEqual(ran, [SEARCH, SEARCH]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+void test("Try again searches for nothing the person cleared, and for what they wrote since", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-next-"));
+  try {
+    const { application, next, ran } = await named(folder, []);
+    await searchThenJob(next, application);
+    assert.equal(await next.workspace(clearWords(application)), true);
+    // With no words left, no search runs and the page offers no Try again.
+    assert.equal((await next.workspace(storedJob(application))).due, "none");
+    await goOn(next, application, null);
+    assert.deepEqual(ran, [SEARCH]);
+    const words = "Birch Mill, support engineer";
+    await next.workspace(keepMessage(application, words));
+    assert.equal((await next.workspace(storedJob(application))).due, "search");
+    await goOn(next, application, null);
+    assert.deepEqual(ran, [SEARCH, `a search for ${JSON.stringify({ words })}`]);
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

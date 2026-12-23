@@ -423,6 +423,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     if (await workspace(closedBeforeApplying(scope.application))) return undefined;
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
     if ("stands" in scope && !(await scope.stands())) return undefined;
+    if ("search" in scope && (await scope.search.turn()) === undefined) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;
     if ("keepTailoring" in scope) runs.tailoring.add(scope.application);
