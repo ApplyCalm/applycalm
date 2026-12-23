@@ -127,7 +127,11 @@ function PreviewCvs({ route, path, state }: MadeUpProps) {
     () => previewCvsView(id, (language) => i18n.getFixedT(language)),
     [id, i18n],
   );
-  const edited = part === "edit" ? previewCvToEdit(id) : undefined;
+  const edited = useMemo(
+    () =>
+      part === "edit" ? previewCvToEdit(id, (language) => i18n.getFixedT(language)) : undefined,
+    [part, id, i18n],
+  );
   if (edited !== undefined)
     return (
       <CvForm

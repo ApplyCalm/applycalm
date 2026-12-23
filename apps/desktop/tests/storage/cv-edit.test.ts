@@ -13,6 +13,7 @@ import { Effect } from "effect";
 import { createInstance } from "i18next";
 import en from "../../locales/en/app.json" with { type: "json" };
 import { toApprove } from "../../src/main/cv-approval.ts";
+import { listCvRows } from "../../src/main/cvs-view.ts";
 import { cvToEdit, saveCvEdit, saveCvTemplate } from "../../src/main/cv-edit.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { type CvEditInput, parseCvToEdit } from "../../src/shared/cvs.ts";
@@ -40,6 +41,9 @@ const CV = {
   template: "clean-classic",
 };
 
+const messages = createInstance();
+await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
+
 /** A workspace with a CV of the job alone, and what its form reads once `change` is saved over it. */
 async function withCv() {
   const folder = testFolder("cv-edit");
@@ -47,7 +51,8 @@ async function withCv() {
   const add = Effect.all([addEntry(ROLE), addEntry(STUDY), addEntry(NIGHTS)]);
   const [role, study, nights] = await workspace(add);
   const cv = await workspace(addCv({ ...CV, entryIds: [role] }));
-  const { choices: _choices, ...form } = (await workspace(cvToEdit(String(cv)))) ?? assert.fail();
+  const open = (id: number) => workspace(cvToEdit(String(id), messages));
+  const { choices: _choices, printable: _printable, ...form } = (await open(cv)) ?? assert.fail();
   const save = (change: Partial<CvEditInput>) => workspace(saveCvEdit({ ...form, ...change }));
   return {
     folder,
@@ -56,13 +61,15 @@ async function withCv() {
     role: String(role),
     study: String(study),
     nights: String(nights),
+    open,
     save,
   };
 }
 
 void test("a CV's form holds what the CV says, and every entry a CV may show", async () => {
-  const { workspace, cv, role, study } = await withCv();
-  assert.deepEqual(await workspace(cvToEdit(String(cv))), {
+  const { workspace, cv, role, study, open } = await withCv();
+  const { printable, ...form } = (await open(cv)) ?? assert.fail();
+  assert.deepEqual(form, {
     id: String(cv),
     name: "Maps",
     language: "en",
@@ -76,7 +83,9 @@ void test("a CV's form holds what the CV says, and every entry a CV may show", a
       { id: study, name: "BSc Geography", org: "Sample Geo", skills: ["Statistics"] },
     ],
   });
-  assert.equal(await workspace(cvToEdit(String(cv + 1))), null);
+  // The form's templates show the CV as the CVs page prints it.
+  assert.deepEqual(printable, (await workspace(listCvRows(messages)))[0]?.printable);
+  assert.equal(await open(cv + 1), null);
 });
 
 void test("a save changes the CV's words, language, entries and the order of its skills", async () => {
@@ -123,14 +132,14 @@ void test("a skill none of the CV's entries names is not kept", async () => {
 });
 
 void test("a skill an entry gained while the form was open is not kept in the order, and prints after it", async () => {
-  const { workspace, cv, role, save } = await withCv();
+  const { workspace, cv, role, open, save } = await withCv();
   const many = Array.from({ length: 1000 }, (_, at) => `Skill ${String(at)}`);
   await workspace(changeEntry(Number(role), { ...ROLE, skills: [...many, "Welding"] }, []));
   const order = many.toReversed();
   await save({ skillOrder: order });
   assert.deepEqual((await workspace(listCvs))[0]?.skillOrder, order);
   // The page refuses a form with a longer order, so the CV would never open again.
-  const form = parseCvToEdit(await workspace(cvToEdit(String(cv))));
+  const form = parseCvToEdit(await open(cv));
   assert.equal(form?.skillOrder.length, 1000);
 });
 
@@ -158,10 +167,10 @@ void test("a template chosen on the CV's page changes that CV's template and not
 });
 
 void test("a CV whose template the app does not have opens and saves as Classic", async () => {
-  const { workspace, role } = await withCv();
+  const { workspace, role, open } = await withCv();
   const cv = { ...CV, template: "from-a-newer-build", entryIds: [Number(role)] };
   const id = await workspace(addCv(cv));
-  assert.equal((await workspace(cvToEdit(String(id))))?.template, "clean-classic");
+  assert.equal((await open(id))?.template, "clean-classic");
 });
 
 /** An application whose agent proposed a new summary and a new order of skills for CV `cv`. */
@@ -189,8 +198,6 @@ void test("a summary and an order of skills the person saves stand over the chan
   const { folder, workspace, cv, role, study, save } = await withCv();
   const entries = [role, study];
   await save({ entries });
-  const messages = createInstance();
-  await messages.init({ resources: { en: { app: en } }, lng: "en", defaultNS: "app" });
   const application = await workspace(proposedFor(folder, cv, Number(role)));
   const waiting = async () => {
     const { card } = await workspace(toApprove(application, [], messages));

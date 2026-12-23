@@ -2,11 +2,13 @@
 // application that has its file already keeps it: only the CV itself changes.
 import { cvSkills } from "@applycalm/core/cv-skills";
 import { CvNotFound, listCvs, updateCv } from "@applycalm/core/cvs";
-import { listEntries, type StoredEntry } from "@applycalm/core/profile";
+import { listEntries, loadProfile, type StoredEntry } from "@applycalm/core/profile";
 import { templateOf } from "@applycalm/resume-engine/templates";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import type { i18n } from "i18next";
 import type { CvEditInput, CvTemplateInput, CvToEdit } from "../shared/cvs.ts";
+import { cvWords, printableCv } from "./cv-printable.ts";
 
 /** The entries with `ids` in that order, those My profile lets CVs use. */
 const shownOf = (ids: readonly number[], entries: readonly StoredEntry[]) =>
@@ -16,10 +18,11 @@ const savedCv = (id: string) =>
   Effect.map(listCvs, (cvs) => cvs.find((cv) => String(cv.id) === id));
 
 /** The CV with this id and what it may show, or null when there is none. */
-export const cvToEdit = (id: string) =>
+export const cvToEdit = (id: string, messages: i18n) =>
   Effect.gen(function* () {
     const [cv, entries] = [yield* savedCv(id), yield* listEntries];
     if (cv === undefined) return null;
+    const profile = yield* loadProfile;
     const shown = shownOf(cv.entryIds, entries);
     const form: CvToEdit = {
       id,
@@ -30,6 +33,7 @@ export const cvToEdit = (id: string) =>
       entries: shown.map((entry) => String(entry.id)),
       skillOrder: cv.skillOrder,
       template: templateOf(cv.template),
+      printable: printableCv(cv, profile, entries, cvWords(messages, cv.language)),
       choices: entries
         .filter((entry) => entry.useInCvs)
         .map((entry) => ({

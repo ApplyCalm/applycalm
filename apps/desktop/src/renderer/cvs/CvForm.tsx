@@ -22,6 +22,7 @@ import { type Save, SaveRow, useProblemText, useSubmit } from "../profile/use-su
 import type { SettingsState } from "../use-settings.ts";
 import { readCv } from "./cv-values.ts";
 import { OrderList } from "./OrderList.tsx";
+import { TemplatePicker } from "./TemplatePicker.tsx";
 
 interface CvFormProps {
   readonly route: string;
@@ -124,6 +125,29 @@ function CvEntries({ shown, choices, change }: EntriesProps) {
   );
 }
 
+interface SkillsProps {
+  readonly skills: readonly string[];
+  readonly change: (order: string[]) => void;
+}
+
+/** The skills of the CV's entries, in the order they print. */
+function CvSkills({ skills, change }: SkillsProps) {
+  const { t } = useTranslation();
+  return (
+    <Group name={t("cvs.skills")} hint={t("cvs.skillsHint")}>
+      {skills.length === 0 ? (
+        <None>{t("cvs.noSkills")}</None>
+      ) : (
+        <OrderList
+          label={t("cvs.skills")}
+          rows={skills.map((skill) => ({ id: skill, name: skill }))}
+          onOrder={change}
+        />
+      )}
+    </Group>
+  );
+}
+
 /** Remove CV, whose dialog names the CV as it is saved and says what stays. */
 function CvRemoval({ cv, remove, asked }: Pick<CvFormProps, "cv" | "remove" | "asked">) {
   const { t } = useTranslation();
@@ -143,16 +167,18 @@ function CvRemoval({ cv, remove, asked }: Pick<CvFormProps, "cv" | "remove" | "a
 function usePicks(cv: CvToEdit) {
   const [language, setLanguage] = useState(cv.language);
   const [entries, setEntries] = useState<readonly string[]>(cv.entries);
+  const [template, setTemplate] = useState(cv.template);
   const [skillOrder, setSkillOrder] = useState<readonly string[]>(cv.skillOrder);
   const shown = entries.flatMap((id) => cv.choices.filter((choice) => choice.id === id));
   const skills = cvSkills(skillOrder, shown);
-  const picks = { id: cv.id, language, entries, skillOrder, template: cv.template };
-  return { picks, shown, skills, setLanguage, setEntries, setSkillOrder };
+  const picks = { id: cv.id, language, entries, skillOrder, template };
+  return { picks, shown, skills, setLanguage, setTemplate, setEntries, setSkillOrder };
 }
 
 export function CvForm({ route, cv, state, save, remove, asked }: CvFormProps) {
   const { t } = useTranslation();
-  const { picks, shown, skills, setLanguage, setEntries, setSkillOrder } = usePicks(cv);
+  const { picks, shown, skills, setLanguage, setTemplate, setEntries, setSkillOrder } =
+    usePicks(cv);
   const { problems, failed, onSubmit } = useSubmit((get) => readCv(get, picks), save);
   const problemText = useProblemText(CV_SUMMARY_MAX);
   const first = useMemo(() => [cv.language], [cv.language]);
@@ -189,18 +215,11 @@ export function CvForm({ route, cv, state, save, remove, asked }: CvFormProps) {
           choose={setLanguage}
         />
       </Group>
-      <CvEntries shown={shown} choices={cv.choices} change={setEntries} />
-      <Group name={t("cvs.skills")} hint={t("cvs.skillsHint")}>
-        {skills.length === 0 ? (
-          <None>{t("cvs.noSkills")}</None>
-        ) : (
-          <OrderList
-            label={t("cvs.skills")}
-            rows={skills.map((skill) => ({ id: skill, name: skill }))}
-            onOrder={setSkillOrder}
-          />
-        )}
+      <Group name={t("cvs.template")} hint={t("cvs.templateHint")}>
+        <TemplatePicker printable={cv.printable} chosen={picks.template} choose={setTemplate} />
       </Group>
+      <CvEntries shown={shown} choices={cv.choices} change={setEntries} />
+      <CvSkills skills={skills} change={setSkillOrder} />
       <p className="text-small text-pretty text-ink-muted">{t("cvs.keepFile")}</p>
       <SaveRow
         label={t("cvs.save")}

@@ -1,13 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PrintableCv } from "@applycalm/resume-engine/print";
 import { directionOf } from "../../shared/settings.ts";
 import { useLanguage } from "../i18n.ts";
-
-/** The picture the main process drew for one CV, or that it could not draw it. */
-type Drawn =
-  | { readonly of: PrintableCv; readonly picture: string }
-  | { readonly of: PrintableCv; readonly failed: true };
+import { inEachTemplate } from "./templates.ts";
+import { usePicture } from "./use-picture.ts";
 
 // The paper the picture lies on, which stays light in dark mode.
 const PAPER = "min-h-40 overflow-hidden rounded-sheet bg-paper shadow-sheet";
@@ -28,28 +25,13 @@ export function Sheet({ printable, name }: SheetProps) {
   // The page is in the CV's language, and what is read aloud of it is in the app's.
   const language = useLanguage();
   const own = { lang: language, dir: directionOf(language) };
-  const [drawn, setDrawn] = useState<Drawn | undefined>(undefined);
+  const drawn = usePicture(printable);
   // The CV whose picture the page has decoded and shows, which ends the sheet's busy state.
   const [decoded, setDecoded] = useState<PrintableCv | undefined>(undefined);
-  useEffect(() => {
-    let open = true;
-    const draw = async () => {
-      try {
-        const picture = await window.applycalm.cvSheet(printable);
-        if (open) setDrawn({ of: printable, picture });
-      } catch (error) {
-        // The sheet says it could not be drawn. The cause goes to the console.
-        console.error(error);
-        if (open) setDrawn({ of: printable, failed: true });
-      }
-    };
-    void draw();
-    return () => {
-      open = false;
-    };
-  }, [printable]);
-  const shown = drawn?.of === printable ? drawn : undefined;
-  const busy = shown === undefined || ("picture" in shown && decoded !== printable);
+  // A CV in a template just chosen keeps the picture it had until its own is there.
+  const same = drawn !== undefined && inEachTemplate(printable)[drawn.of.template] === drawn.of;
+  const shown = same ? drawn : undefined;
+  const busy = shown?.of !== printable || ("picture" in shown && decoded !== printable);
   return (
     <div
       data-paper=""
@@ -64,7 +46,7 @@ export function Sheet({ printable, name }: SheetProps) {
           {...own}
           src={shown.picture}
           alt={t("cvs.sheet", { name })}
-          onLoad={() => setDecoded(printable)}
+          onLoad={() => setDecoded(shown.of)}
           className="block h-auto w-full"
         />
       ) : (

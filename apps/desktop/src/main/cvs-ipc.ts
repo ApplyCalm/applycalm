@@ -25,7 +25,9 @@ export interface CvsSources {
 /** Serves the CVs page from the workspace's file (ARCHITECTURE §6). */
 export function serveCvs(window: BrowserWindow, { workspace, messages, faces }: CvsSources): void {
   handle(window, CHANNELS.listCvs, Schema.Undefined, () => workspace(listCvRows(messages)));
-  handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) => workspace(cvToEdit(id)));
+  handle(window, CHANNELS.cvToEdit, CvEditInputSchema.fields.id, (id) =>
+    workspace(cvToEdit(id, messages)),
+  );
   handle(window, CHANNELS.saveCv, CvEditInputSchema, (input) => workspace(saveCvEdit(input)));
   handle(window, CHANNELS.chooseCvTemplate, CvTemplateInputSchema, (input) =>
     workspace(saveCvTemplate(input)),
