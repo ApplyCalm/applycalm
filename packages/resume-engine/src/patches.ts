@@ -163,15 +163,20 @@ interface Copies {
 }
 
 /**
- * A kept patch with the words of the line it names, as the CV had it when proposed. An added line
- * holds those of the line it goes before, or null for the entry's end. An older one holds none.
+ * A kept patch with what it changes, as the CV had it when proposed: the summary or the words of
+ * its line in `line`, or the skills in `was`. An added line holds those of the line it goes
+ * before, or null for the entry's end. An older one holds none.
  */
 export type BoundPatch =
-  | Exclude<Patch, BulletPatch>
+  | (Extract<Patch, { readonly kind: "replace_summary" }> & { readonly line?: string })
+  | (Extract<Patch, { readonly kind: "reorder_skills" }> & { readonly was?: readonly string[] })
   | (Exclude<BulletPatch, { readonly kind: "add_bullet" }> & { readonly line?: string } & Copies)
   | (Extract<Patch, { readonly kind: "add_bullet" }> & { readonly line?: string | null } & Copies);
 
 const sameWords = (one: string, other: string): boolean => one.trim() === other.trim();
+
+const sameOrder = (one: readonly string[], other: readonly string[]): boolean =>
+  one.length === other.length && one.every((name, at) => name === other[at]);
 
 const copiesOf = (cv: TailorableCv, entry: EntryId, line: string): number =>
   (cv.entries.find((shown) => shown.id === entry)?.bullets ?? []).filter((bullet) =>
@@ -181,10 +186,11 @@ const copiesOf = (cv: TailorableCv, entry: EntryId, line: string): number =>
 const placeIn = (patch: BulletPatch): number =>
   patch.kind === "add_bullet" ? patch.before : patch.bullet;
 
-/** Each of `patches`, which `checkPatches` accepted for `cv`, with the words of its line. */
+/** Each of `patches`, which `checkPatches` accepted for `cv`, with what it changes there. */
 export function bound(cv: TailorableCv, patches: readonly Patch[]): BoundPatch[] {
   return patches.map((patch, index): BoundPatch => {
-    if (!("entry" in patch)) return patch;
+    if (patch.kind === "replace_summary") return { ...patch, line: cv.summary };
+    if (patch.kind === "reorder_skills") return { ...patch, was: cv.skills };
     const line = bulletOf(cv, patch.entry, placeIn(patch));
     if (line !== undefined) return { ...patch, line, copies: copiesOf(cv, patch.entry, line) };
     if (patch.kind === "add_bullet") return { ...patch, line: null };
@@ -193,11 +199,15 @@ export function bound(cv: TailorableCv, patches: readonly Patch[]): BoundPatch[]
 }
 
 /**
- * Whether the line `patch` names still has its words, and the entry as many lines with them: the
- * form cannot tell which twin the person deleted. Space around a line is not its words.
+ * Whether what `patch` changes is still as it was: the summary's words, the skills' order, or the
+ * words of its line and how many lines of the entry have them, as the form cannot tell which twin
+ * the person deleted. Space around a line is not its words.
  */
 function unmoved(cv: TailorableCv, patch: BoundPatch): boolean {
-  if (!("entry" in patch) || patch.line === undefined) return true;
+  if (patch.kind === "reorder_skills")
+    return patch.was === undefined || sameOrder(patch.was, cv.skills);
+  if (patch.line === undefined) return true;
+  if (patch.kind === "replace_summary") return sameWords(patch.line, cv.summary);
   const now = bulletOf(cv, patch.entry, placeIn(patch));
   if (patch.line === null || now === undefined) return patch.line === null && now === undefined;
   if (!sameWords(now, patch.line)) return false;

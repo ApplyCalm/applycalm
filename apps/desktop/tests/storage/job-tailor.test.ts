@@ -204,7 +204,9 @@ void test("Try again and a message during failed shutdown keep one CV proposal w
     await done;
   }
   assert.equal(starts, 1);
-  assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, [patch]);
+  assert.deepEqual((await workspace(waitingTailoring(application)))?.patches, [
+    { ...patch, line: "" },
+  ]);
 });
 
 async function startTools(scope: TurnScope, run: number) {
