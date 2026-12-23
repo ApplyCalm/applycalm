@@ -110,6 +110,11 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     title:
       "in ${language}, Settings keeps the look of the browser's pages, and Remove forgets a confirmed site",
   },
+  "settings/phones": {
+    file: "phones.e2e.ts",
+    title:
+      "in ${language}, a phone pairs once the person allows it, is known after a restart, and is cut off by Remove",
+  },
   "settings/data": LIVE_SETTINGS,
   "settings/advanced": {
     file: "own-setup.e2e.ts",

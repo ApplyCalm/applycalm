@@ -41,6 +41,7 @@ void test("a test build runs in the background and in the folder the test names"
     fail: undefined,
     providerRoot: undefined,
     localSites: [],
+    phoneAddresses: [],
   });
 });
 
@@ -52,6 +53,7 @@ void test("a person's build ignores the variables, even when another program set
         APPLYCALM_FAIL: "start",
         APPLYCALM_PROVIDER_ROOT: "/x",
         APPLYCALM_LOCAL_SITES: LOCAL,
+        APPLYCALM_PHONE_ADDRESSES: "127.0.0.1",
       },
       false,
     ),
@@ -61,6 +63,7 @@ void test("a person's build ignores the variables, even when another program set
       fail: undefined,
       providerRoot: undefined,
       localSites: [],
+      phoneAddresses: undefined,
     },
   );
 });
@@ -72,6 +75,7 @@ void test("a test build with no variable runs as a person's build does", () => {
     fail: undefined,
     providerRoot: undefined,
     localSites: [],
+    phoneAddresses: [],
   });
   const empty = {
     APPLYCALM_USER_DATA: "",
@@ -84,6 +88,7 @@ void test("a test build with no variable runs as a person's build does", () => {
     fail: undefined,
     providerRoot: undefined,
     localSites: [],
+    phoneAddresses: [],
   });
 });
 

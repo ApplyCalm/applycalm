@@ -69,6 +69,7 @@ import {
   parseExportResult,
 } from "../shared/settings-info.ts";
 import { parseSavedSearches, parseSearchId } from "../shared/searches.ts";
+import { parsePhones, PHONE_CHANNELS } from "../shared/phones.ts";
 import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 
@@ -188,6 +189,18 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     const receive = () => listener();
     ipcRenderer.on(SCOUT_CHANNELS.changed, receive);
     return () => ipcRenderer.off(SCOUT_CHANNELS.changed, receive);
+  },
+  getPhones: async () => parsePhones(await ipcRenderer.invoke(PHONE_CHANNELS.getPhones)),
+  turnPhoneAccess: (on) => done(PHONE_CHANNELS.turnPhoneAccess, on),
+  otherPhonePort: () => done(PHONE_CHANNELS.otherPhonePort),
+  showPhoneCode: () => done(PHONE_CHANNELS.showPhoneCode),
+  stopPairing: () => done(PHONE_CHANNELS.stopPairing),
+  answerPhone: (answer) => done(PHONE_CHANNELS.answerPhone, answer),
+  removePhone: (id) => done(PHONE_CHANNELS.removePhone, id),
+  onPhonesChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(PHONE_CHANNELS.phonesChanged, receive);
+    return () => ipcRenderer.off(PHONE_CHANNELS.phonesChanged, receive);
   },
   startJob: async (sent, to, search = null) =>
     parseStartResult(await ipcRenderer.invoke(CHANNELS.startJob, { sent, to, search })),

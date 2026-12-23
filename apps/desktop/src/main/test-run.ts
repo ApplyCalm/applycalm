@@ -130,7 +130,15 @@ export interface TestRun {
    * read as the public web: the test's own form servers (ARCHITECTURE §4.4).
    */
   readonly localSites: readonly string[];
+  /**
+   * Where phones reach this computer, in place of its addresses on the owner's network. A test
+   * build with none is on no network, so a test never makes the firewall ask.
+   */
+  readonly phoneAddresses: readonly string[] | undefined;
 }
+
+const wordsOf = (value: string | undefined): string[] =>
+  (value ?? "").split(/\s+/).filter((word) => word !== "");
 
 const failOf = (cue: string | undefined): TestRun["fail"] =>
   cue === "start" || cue === "moves" ? cue : undefined;
@@ -154,6 +162,7 @@ export function testRun(
       fail: undefined,
       providerRoot: undefined,
       localSites: [],
+      phoneAddresses: undefined,
     };
   }
   return {
@@ -161,7 +170,8 @@ export function testRun(
     userData: folderOf(env["APPLYCALM_USER_DATA"]),
     fail: failOf(env["APPLYCALM_FAIL"]),
     providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
-    localSites: (env["APPLYCALM_LOCAL_SITES"] ?? "").split(/\s+/).filter((site) => site !== ""),
+    localSites: wordsOf(env["APPLYCALM_LOCAL_SITES"]),
+    phoneAddresses: wordsOf(env["APPLYCALM_PHONE_ADDRESSES"]),
   };
 }
 

@@ -15,6 +15,8 @@ interface SettingsContentProps {
   readonly providers: ReactNode;
   /** The confirmed sites: the person's own, or the preview's made-up ones. */
   readonly sites: ReactNode;
+  /** The phones that may connect: the person's own, or the preview's made-up ones. */
+  readonly phones: ReactNode;
   /** Your data, whose buttons the preview leaves made up. */
   readonly data: ReactNode;
   /** Advanced, whose choice the preview leaves unsaved. */
@@ -49,6 +51,7 @@ export function SettingsContent(props: SettingsContentProps) {
       )}
       {part("shortcuts", <ShortcutsSettings state={state} />)}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
+      {part("phones", props.phones)}
       {part("data", props.data)}
       {part("advanced", props.advanced)}
     </>

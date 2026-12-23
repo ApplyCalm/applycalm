@@ -11,6 +11,8 @@ interface DialogProps {
   readonly children: ReactNode;
   /** Its buttons, at the end of its foot. */
   readonly footer: ReactNode;
+  /** What takes the focus as it opens. Without it, the first control does. */
+  readonly focusFirst?: RefObject<HTMLElement | null>;
   /** What takes the focus once it closes, when the control that opened it may be gone. */
   readonly focusAfter?: RefObject<HTMLElement | null>;
   /** The width of a question, for a dialog of one field. */
@@ -32,9 +34,15 @@ export function Dialog(props: DialogProps) {
       }}
     >
       <BaseDialog.Portal>
-        <BaseDialog.Backdrop className="fixed inset-0 z-40 bg-(--shade)" />
+        {/* Base UI leaves the shade out of a dialog that another one opened, such as Settings. */}
+        <BaseDialog.Backdrop
+          forceRender
+          data-part="dialog-shade"
+          className="fixed inset-0 z-40 bg-(--shade)"
+        />
         <BaseDialog.Popup
           ref={hold}
+          initialFocus={props.focusFirst}
           // Runs on every close, as a press, Escape or the owner's own choice, before the focus moves.
           finalFocus={() => {
             release();
@@ -53,7 +61,7 @@ export function Dialog(props: DialogProps) {
           )}
           {/* Long content scrolls here, so the title and the buttons stay in the window. The space
               around it holds the focus ring of a field, which the scrolling would cut. */}
-          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+          <div className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1 empty:hidden">
             {props.children}
           </div>
           <div className="mt-2 flex flex-wrap justify-end gap-2">{props.footer}</div>

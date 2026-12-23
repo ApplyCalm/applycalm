@@ -63,6 +63,7 @@ import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
+import { servePhones } from "./phones-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
@@ -108,6 +109,7 @@ const {
   fail,
   providerRoot,
   localSites,
+  phoneAddresses: addresses,
 } = testRun(process.env, APPLYCALM_TEST_BUILD);
 // A person's build allows no site of this computer; a test build, its own form servers alone.
 allowLocalSites(localSites);
@@ -378,8 +380,7 @@ async function start(): Promise<void> {
   const told = { ...last, changed, settings: settings.current };
   const { held, watches } = formWatches(told, () => runs);
   const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
-  const asked = { downloads, ...watches, ...asks };
-  const browser = serveBrowser(window, workspace, asked);
+  const browser = serveBrowser(window, workspace, { downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
@@ -389,6 +390,7 @@ async function start(): Promise<void> {
   serveCvs(window, { workspace, messages: text, faces });
   serveApplications(window, workspace, folder, changed);
   serveAnswers(window, workspace);
+  const endPhones = servePhones(window, { ...last, settings, addresses });
   const going = await settleStart(last, tell, settings.current);
   const endVendors = serveSettingsInfo(window, {
     workspace,
@@ -402,7 +404,7 @@ async function start(): Promise<void> {
   });
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, active }, { messages: text, faces });
-  stops.push(imports.quit, runs.quit, endVendors, active.leaves);
+  stops.push(imports.quit, runs.quit, endVendors, active.leaves, endPhones);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.

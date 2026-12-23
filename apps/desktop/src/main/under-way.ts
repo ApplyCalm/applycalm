@@ -3,6 +3,7 @@
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
+import { PHONE_CHANNELS } from "../shared/phones.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -82,6 +83,9 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.removeSavedAnswer,
   CHANNELS.changeSettings,
   CHANNELS.revokeConfirmedSite,
+  PHONE_CHANNELS.turnPhoneAccess,
+  PHONE_CHANNELS.answerPhone,
+  PHONE_CHANNELS.removePhone,
 ]);
 
 /** The work a call of the page on `channel` counts among, if it keeps something. */

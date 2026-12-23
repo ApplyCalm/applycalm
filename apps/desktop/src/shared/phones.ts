@@ -2,6 +2,8 @@
 // (docs/ARCHITECTURE.md §8).
 import { Schema } from "effect";
 
+export const PhoneIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
+
 const PhoneSchema = Schema.Struct({
   id: Schema.String,
   /** What the phone calls itself. It came from outside, in any language. */
@@ -10,6 +12,7 @@ const PhoneSchema = Schema.Struct({
   /** It is connected now. */
   here: Schema.Boolean,
 });
+export type Phone = typeof PhoneSchema.Type;
 
 const PairingSchema = Schema.Union([
   Schema.Struct({
@@ -40,3 +43,37 @@ const PhonesSchema = Schema.Struct({
   pairing: Schema.NullOr(PairingSchema),
 });
 export type PhonesView = typeof PhonesSchema.Type;
+export const parsePhones = Schema.decodeUnknownSync(PhonesSchema);
+
+/** The person's answer to the question numbered `ask`, which one phone asks. */
+export const AnswerPhoneSchema = Schema.Struct({ ask: Schema.Int, allow: Schema.Boolean });
+type AnswerPhone = typeof AnswerPhoneSchema.Type;
+
+/** The IPC channels behind `PhonesBridge`. */
+export const PHONE_CHANNELS = {
+  getPhones: "phones:get",
+  turnPhoneAccess: "phones:turn-access",
+  otherPhonePort: "phones:other-port",
+  showPhoneCode: "phones:show-code",
+  stopPairing: "phones:stop-pairing",
+  answerPhone: "phones:answer",
+  removePhone: "phones:remove",
+  phonesChanged: "phones:changed",
+} satisfies Record<string, string>;
+
+/** What the page asks of the main process for Settings' Phones. */
+export interface PhonesBridge {
+  /** Whether phones may connect, the ones allowed, and how adding one stands. */
+  readonly getPhones: () => Promise<PhonesView>;
+  readonly turnPhoneAccess: (on: boolean) => Promise<void>;
+  /** Leaves a port another program holds. Each phone then has to read a new code. */
+  readonly otherPhonePort: () => Promise<void>;
+  /** Shows a code for one phone. It does nothing while no phone can reach this computer. */
+  readonly showPhoneCode: () => Promise<void>;
+  /** Puts the code away, or refuses the phone that asks. */
+  readonly stopPairing: () => Promise<void>;
+  readonly answerPhone: (answer: AnswerPhone) => Promise<void>;
+  /** Removes an allowed phone and cuts it off at once. */
+  readonly removePhone: (id: string) => Promise<void>;
+  readonly onPhonesChanged: (listener: () => void) => () => void;
+}
