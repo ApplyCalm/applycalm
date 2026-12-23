@@ -10,12 +10,24 @@ const IBAN_LENGTHS = new Map(
     .map((entry): [string, number] => [entry.slice(0, 2), Number(entry.slice(2))]),
 );
 // The start of an IBAN, and all that may follow it in one. How much does is the country's to say.
-const IBAN = /(?<![\p{L}\p{N}])([A-Z]{2})\d{2}(?=((?:[ -]?[A-Z0-9]){1,60}))/gu;
+const IBAN = /(?<![\p{L}\p{N}])([A-Z]{2})\d{2}(?=((?:[^\p{L}\p{N}]{0,3}[A-Z0-9]){1,60}))/gu;
 const AFTER_IBAN = /^[\p{L}\p{N}]/u;
 
-// Card numbers as they are written: whole, in fours, or in the groups of a card with 15 or 14 digits.
-const CARD =
-  /(?<![\p{L}\p{N}+/=_-])(?:\d{13,19}|\d{4}([ -])\d{4}\1\d{4}\1\d{4}(?:\1\d{3})?|\d{4}([ -])\d{6}\2\d{4,5})(?![\p{L}\p{N}_-]|[ -]\d)/gu;
+// Card numbers as they are written: whole, in fours, or in the groups of a card with 15 or 14
+// digits. More digits may follow a space, as an expiry date or the code on the back does, so each
+// shape is tried at every group. Those of a link, of a phone and of a code's own letters are none.
+const CARDS = [
+  String.raw`\d{13,19}`,
+  String.raw`\d{4}(?:~\d{4}){3}`,
+  String.raw`\d{4}(?:~\d{4}){3}~\d{3}`,
+  String.raw`\d{4}~\d{6}~\d{4,5}`,
+].map(
+  (shape) =>
+    new RegExp(
+      String.raw`(?<![\p{L}\p{N}+/=_]|\p{L}\p{Pd})(?=(${shape.replaceAll("~", String.raw`[^\p{L}\p{N}]{1,3}`)})(?![\p{L}\p{N}_]|\p{Pd}\p{L}))`,
+      "gu",
+    ),
+);
 // The first digits and the lengths of the networks' cards: Visa, Mastercard, American Express,
 // Diners Club, Discover, JCB, UnionPay, RuPay, Mir and Troy.
 const NETWORK =
@@ -58,22 +70,17 @@ function rightCard(digits: string): boolean {
 }
 
 const holdsCard = (text: string): boolean =>
-  [...text.matchAll(CARD)].some(([written]) => {
-    const digits = written.replaceAll(/\D/g, "");
-    return NETWORK.test(digits) && rightCard(digits);
-  });
+  CARDS.some((card) =>
+    [...text.matchAll(card)].some(([, written = ""]) => {
+      const digits = written.replaceAll(/\D/g, "");
+      return NETWORK.test(digits) && rightCard(digits);
+    }),
+  );
 
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]/gu;
-const SPACE_OR_DASH: readonly (readonly [RegExp, string])[] = [
-  [/\p{Zs}/gu, " "],
-  [/\p{Pd}/gu, "-"],
-];
 
 /** Whether `text` holds an IBAN or a card number. */
 export function holdsBankNumber(text: string): boolean {
-  const plain = SPACE_OR_DASH.reduce(
-    (read, [of, by]) => read.replaceAll(of, by),
-    plainDigits(text.normalize("NFKC").replaceAll(INVISIBLE, "")),
-  );
+  const plain = plainDigits(text.normalize("NFKC").replaceAll(INVISIBLE, ""));
   return holdsCard(plain) || holdsIban(plain.toUpperCase());
 }

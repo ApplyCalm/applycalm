@@ -35,6 +35,35 @@ void test("a card number with a right checksum is found, whole or in the groups 
     assert.equal(holdsBankNumber(text), true, text);
 });
 
+void test("a card number is found with more digits around it, and with other marks between its groups", () => {
+  for (const text of [
+    "4111 1111 1111 1111 12/28",
+    "4111 1111 1111 1111 123",
+    "4111111111111111 123",
+    "4111-1111-1111-1111-123",
+    "3782 822463 10005 1234",
+    "12/28 4111 1111 1111 1111",
+    "123 4111 1111 1111 1111",
+    "4111.1111.1111.1111",
+    "4111 1111-1111 1111",
+    "4111  1111  1111  1111",
+    "4111 - 1111 - 1111 - 1111",
+    "4111 1111\n1111 1111",
+    "4000 0000 0000 0000 006", // Nineteen digits, with the last three apart.
+  ])
+    assert.equal(holdsBankNumber(text), true, text);
+});
+
+void test("an IBAN is found with other marks between its groups and more words after it", () => {
+  for (const text of [
+    "DE89.3704.0044.0532.0130.00",
+    "DE89  3704  0044  0532  0130  00",
+    "DE89 3704 0044\n0532 0130 00",
+    "DE89 3704 0044 0532 0130 00 COBADEFFXXX",
+  ])
+    assert.equal(holdsBankNumber(text), true, text);
+});
+
 void test("a number with a wrong checksum, length or first digits is none", () => {
   for (const text of [
     "DE88370400440532013000",

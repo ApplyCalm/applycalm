@@ -32,8 +32,12 @@ const LONE_LETTER = /^[a-z]$/;
 // The dots of initials, as in "N.I.D.", which make one word.
 const INITIALS = /(?<=(?<!\p{L})\p{L})\.(?=\p{L}(?!\p{L}))/gu;
 const WORDS = /[\p{L}\p{M}]+/gu;
-// Of a sentence's words, one in this many may be a name or a word the list lacks.
-const UNKNOWN = 4;
+// An employer's name, as in "Why Orchard?", "at Orchard Lane" and "about Orchard". A title's "About
+// Your" starts none.
+const EMPLOYER =
+  /(?<!\p{L})([Ww]hy|[Aa]t|[Aa]bout|[Jj]oin|[Jj]oining)(?: (?!(?:An?|His|Her|Its|My|Our|The|Their|This|Your) )\p{Lu}\p{Ll}[\p{L}\p{M}]*){1,3}/gu;
+// Polish and Italian ask for a date with this word, and only English puts it among its own.
+const DATA = "data";
 
 // Two more words of the list, which the layout check would take for a style there.
 const SIDES = /^(?:left|right)$/;
@@ -55,16 +59,14 @@ const wordsOf = (text: string): readonly string[] =>
     ?.filter((word) => !LONE_LETTER.test(word)) ?? [];
 
 /**
- * Whether `known` knows the words of `text`: the first, all of two or fewer, and all but one in four
- * of a longer one, so an employer's name does not make a question unread, as in "Why Orchard?".
+ * Whether `known` knows every word of `text`, but for an employer's name where English puts one. One
+ * unknown word may be the one that says what is asked, as "kennitala" in "What is your kennitala?".
  */
 function reads(text: string, known: (word: string) => boolean): boolean {
-  const words = wordsOf(text);
-  const [first] = words;
-  if (first === undefined || !known(first)) return false;
-  const unknown = words.filter((word) => !known(word)).length;
-  const allowed = words.length > 2 ? Math.floor(words.length / UNKNOWN) : Number(first === "why");
-  return unknown <= allowed;
+  const words = wordsOf(text.replaceAll(EMPLOYER, "$1"));
+  return (
+    words.length > 0 && words.every((word) => known(word) || (word === DATA && words.length > 2))
+  );
 }
 
 /** Whether `text` is plainly English or Arabic. */
@@ -100,14 +102,18 @@ const ANSWERS = new Set(
 );
 
 /** The words that say what `field` asks, or none when it shows nothing that says it. */
-function askedWith({ name, role = "", groups = [], placeholder, beside, written }: AskedWords) {
-  const group = groups.findLast(tells);
-  const around = ANSWERS.has(role) ? (group ?? [beside, name].find(tells)) : undefined;
-  if (around !== undefined) return [around.replaceAll(SHORT_FORM, "")];
+function askedWith(field: AskedWords): readonly string[] {
+  const { name, role = "", placeholder, beside, written } = field;
+  const groups = (field.groups ?? []).filter(tells);
+  if (ANSWERS.has(role)) {
+    const around = groups.length > 0 ? groups : [[beside, name].find(tells)].filter(tells);
+    return around.map((text) => text.replaceAll(SHORT_FORM, ""));
+  }
+  const hints = [placeholder, ...groups].filter(tells);
   // The words beside a list that has a name may be the answer it shows.
-  if (tells(name)) return (role === "combobox" ? [name] : [name, beside]).filter(tells);
-  const wrote = written === "unread" ? [] : (written ?? []);
-  return [[beside, placeholder, group, ...wrote].find(tells)].filter(tells);
+  if (tells(name)) return [name, ...(role === "combobox" ? [] : [beside]), ...hints].filter(tells);
+  const around = [beside, ...hints].filter(tells);
+  return around.length > 0 || written === "unread" ? around : (written ?? []).filter(tells);
 }
 
 /**
