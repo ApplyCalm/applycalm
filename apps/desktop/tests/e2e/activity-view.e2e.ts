@@ -87,6 +87,28 @@ async function readsWhole(page: Page, reason: string): Promise<void> {
   assert.equal(await step.getByRole("button").count(), 0);
 }
 
+/** Only the step that was refused has the mark, which a screen reader hears in words. */
+async function marksRefused(page: Page, say: Say): Promise<void> {
+  const marked = page.locator("[data-part=step]").filter({ hasText: say("feed.notDone") });
+  assert.equal(await marked.count(), 1);
+  await shown(marked.filter({ hasText: say("feed.came.personsButton") }).locator("svg"));
+}
+
+/** The time on a run's line starts where the times of its steps do. */
+async function timesLineUp(page: Page): Promise<void> {
+  const run = page.locator("[data-part=run]").last();
+  const starts = await run.locator("time").evaluateAll((times) =>
+    times.map((time) => {
+      const words = document.createRange();
+      words.selectNodeContents(time);
+      const { left, right } = words.getBoundingClientRect();
+      return Math.round(document.dir === "rtl" ? right : left);
+    }),
+  );
+  assert.ok(starts.length > 1);
+  assert.equal(new Set(starts).size, 1, starts.join(", "));
+}
+
 /** In the narrowest agent pane, no row runs past the pane's own width. */
 async function fitsNarrow(page: Page): Promise<void> {
   await setPageSize(page, { width: 1100, height: 768 });
@@ -143,6 +165,8 @@ for (const [language, appearance] of [
         assert.deepEqual(detailed, DETAILED(say));
         hidesTyped(detailed);
         await readsWhole(page, say("feed.came.personsButton"));
+        await marksRefused(page, say);
+        await timesLineUp(page);
         await attachmentShot(page, join(shots, `${name}-detailed.png`));
         await fitsNarrow(page);
         await attachmentShot(page, join(shots, `${name}-narrow.png`));

@@ -68,6 +68,17 @@ const ACTS = [
     { handoff: "button_needs_human" },
     ["pressButton", "personsButton"],
   ],
+  [
+    { kind: "select", ref: "e6", option: TYPED },
+    { handoff: "button_needs_human", pagePosted: true },
+    ["choose", "pageSends"],
+  ],
+  // The page tried to send its form and does not say that it took the answer, so it was not chosen.
+  [
+    { kind: "select", ref: "e7", option: TYPED },
+    { handoff: "button_needs_human", pagePosted: true, kept: false },
+    ["choose", "sendsNotHeld"],
+  ],
   [{ kind: "scroll", direction: "down" }, { failed: TYPED }, ["scroll", "failed"]],
 ] as const;
 

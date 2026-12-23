@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-23 Mark a refused or failed step in the detailed activity, and say when the page showed no sign of keeping an answer.
 - 2026-12-23 Close find on page when the site changes the page in place, and leave it out of More while no page is on show.
 - 2026-12-23 Take back the yes to a Codex account's email and plan in the main process at each sign-in and sign-out, and drop hidden ones from memory.
 - 2026-12-23 Count the find shortcut pressed in the page, and Cmd or Ctrl alone, as no press there, so neither lets a form go nor takes the tab.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-23 Drop a proposed summary or order of skills once the person changed that part of the CV, and say in My profile that no saved CV shows an entry.
 - 2026-12-23 Measure the form of a saved CV and its removal dialog in the visual pass.
 - 2026-12-23 Let the person remove a saved CV, which the applications that use it keep with its file.
-- 2026-12-23 Let the person edit a saved CV: its name, title, summary, language, entries and the order of its skills.

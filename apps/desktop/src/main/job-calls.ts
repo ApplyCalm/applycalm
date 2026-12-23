@@ -59,7 +59,8 @@ const REFUSED: Record<Refusal, CallCame> = {
 /** What came of a read, a move or an act, by its own result. */
 function cameOf(result: SnapshotResult | NavigateResult | ActResult): CallCame {
   if ("refused" in result) return REFUSED[result.refused];
-  if ("pagePosted" in result) return "pageSends";
+  // A page that says nothing of the answer as it sends its form did not take it for certain.
+  if ("pagePosted" in result) return result.kept === false ? "sendsNotHeld" : "pageSends";
   if ("handoff" in result)
     return result.handoff === "button_needs_human" ? "personsButton" : "siteNotConfirmed";
   return "failed" in result ? "failed" : "done";
