@@ -464,6 +464,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 528. Keep from the page a key or click of the person's that matches the agent's own input at that very moment while they point. It counts for no form today, but the page still hears it (council on `field-picker`).
 529. Show a site's address in its own letters beside its `xn--` form, so a person who confirms a Japanese or Hebrew site can read it. Keep the `xn--` form in view, as two alphabets can look the same (builder of `any-language-forms`).
 530. Read "Start assessment", "Take the test" and the like as a further step on a page of thanks, in all 36 languages. Only a button that says it goes on to something counts today (builder of `any-language-forms`).
+531. Treat a question in half-width kana or wide letters as the same question when it is asked and saved. `plainOf` in `packages/core/src/questions.ts` keeps the widths apart, while a fill and a lookup read them as one, so a person can be asked twice (council on `any-language-forms`).
 
 ## Job searches
 
