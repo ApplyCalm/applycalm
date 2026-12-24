@@ -3,6 +3,7 @@
 import type { StashedDraft, StashedMessage } from "@applycalm/core/stashed-message";
 import type { BoxDraft } from "./box-draft.ts";
 import { fieldKey, withField } from "./field-draft.ts";
+import { mentionKey, withMention } from "./mention-draft.ts";
 import { restoredText } from "./picture-draft.ts";
 import { ownWords } from "./quote.ts";
 
@@ -15,7 +16,8 @@ export function putBlock(box: BoxDraft, reading: boolean): PutBlock | undefined 
   if (box.pictures.length > 0 || box.interrupted.length > 0 || box.preparing || reading)
     return "files";
   if (box.asks) return "model";
-  return box.text.trim() === "" && box.fields.length === 0 ? "empty" : undefined;
+  const holds = box.text.trim() !== "" || box.fields.length + box.mentions.length > 0;
+  return holds ? undefined : "empty";
 }
 
 /**
@@ -27,25 +29,27 @@ export function takeBlock(box: BoxDraft): "sending" | "model" | undefined {
   return box.asks ? "model" : undefined;
 }
 
+type Held = Pick<BoxDraft, "text" | "fields" | "mentions">;
+
 /** The box without what was put aside, or as it is when the person changed it meanwhile. */
-export const emptied = (box: BoxDraft, { text, fields }: StashedDraft): BoxDraft =>
-  box.text === text && box.fields === fields
-    ? { ...box, text: "", fields: [], unsent: false }
+export const emptied = (box: BoxDraft, was: Held): BoxDraft =>
+  box.text === was.text && box.fields === was.fields && box.mentions === was.mentions
+    ? { ...box, text: "", fields: [], mentions: [], unsent: false }
     : box;
 
 /** The box with a message put back into it, and whether all of the message is there. */
-export function takenBack(box: BoxDraft, { text, fields }: StashedDraft) {
-  const joined = fields.reduce(withField, box);
-  const held = new Set(joined.fields.map(fieldKey));
+export function takenBack(box: BoxDraft, { text, fields, mentions = [] }: StashedDraft) {
+  const joined = mentions.reduce(withMention, fields.reduce(withField, box));
+  const held = new Set([...joined.fields.map(fieldKey), ...joined.mentions.map(mentionKey)]);
   return {
     box: { ...joined, text: text === "" ? box.text : restoredText(box.text, text) },
-    whole: fields.every((field) => held.has(fieldKey(field))),
+    whole: [...fields.map(fieldKey), ...mentions.map(mentionKey)].every((key) => held.has(key)),
   };
 }
 
 const SNIPPET = 90;
 
-/** A message on one line of the list, cut where T3 Code cuts it. One of fields alone reads `named`. */
+/** A message on one line of the list, cut where T3 Code cuts it. One with no words reads `named`. */
 export function snippetOf({ text }: StashedMessage, named: string): string {
   const line = ownWords(text.trim() === "" ? named : text)
     .replace(/\s+/gu, " ")

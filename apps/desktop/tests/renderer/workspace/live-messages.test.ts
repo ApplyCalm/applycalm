@@ -191,3 +191,9 @@ void test("a message about a field of the page stands in the feed with that fiel
   const last = feedOf([run([])], [wrote("Should say Berlin.", 5, { queued: 3, fields })]).at(-1);
   assert.deepEqual(last?.kind === "person" ? last.fields : undefined, fields);
 });
+
+void test("a message keeps what it mentions in the feed", () => {
+  const mentions = [{ kind: "entry" as const, id: 2, title: "Map renderer", org: "Lumen Atlas" }];
+  const last = feedOf([run([])], [wrote("Say it as there.", 5, { queued: 3, mentions })]).at(-1);
+  assert.deepEqual(last?.kind === "person" ? last.mentions : undefined, mentions);
+});

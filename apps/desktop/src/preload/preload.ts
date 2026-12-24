@@ -77,7 +77,7 @@ import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { lineBridge } from "./line.ts";
 import { answeredTrue, done } from "./send.ts";
-import { stashCalls } from "./stash-calls.ts";
+import { boxCalls } from "./box-calls.ts";
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...cvChoiceCalls,
@@ -397,4 +397,4 @@ window.addEventListener("focus", () => {
   void done(CHANNELS.getPiModels, "retire");
   void done(CHANNELS.getOpenCodeModels, "retire");
 });
-contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge, ...stashCalls });
+contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge, ...boxCalls });

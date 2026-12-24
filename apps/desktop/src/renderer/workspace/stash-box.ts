@@ -4,6 +4,7 @@ import { STASH_MOST, type Stash, type StashedMessage } from "@applycalm/core/sta
 import type { StashCalls } from "../../shared/message-stash.ts";
 import { boxes, reads } from "./box-draft.ts";
 import { keptStore } from "./kept.ts";
+import { withMentions } from "./mention-draft.ts";
 import { emptied, type PutBlock, putBlock, takeBlock, takenBack } from "./stash.ts";
 
 interface StashState {
@@ -77,9 +78,11 @@ export async function openNow(application: string, calls: StashCalls): Promise<v
 /** Puts the box's message aside and empties the box once it is kept. */
 export async function putNow(application: string, calls: StashCalls): Promise<boolean> {
   if (busy(application) || blockOf(application) !== undefined) return false;
-  const { text, fields } = boxes.get(application);
-  await step(application, "put", () => calls.putMessageAside({ application, text, fields }));
-  boxes.change(application, (now) => emptied(now, { text, fields }));
+  const box = boxes.get(application);
+  const { text, fields } = box;
+  const draft = { application, text, fields, ...withMentions(box.mentions) };
+  await step(application, "put", () => calls.putMessageAside(draft));
+  boxes.change(application, (now) => emptied(now, box));
   set(application, { said: "kept" });
   return true;
 }
@@ -133,8 +136,8 @@ export async function undoNow(application: string, calls: StashCalls): Promise<v
     ? deleted
     : deleted.toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
   try {
-    for (const { text, fields } of left) {
-      await step(application, "undo", () => calls.putMessageAside({ application, text, fields }));
+    for (const { id: _id, at: _at, ...draft } of left) {
+      await step(application, "undo", () => calls.putMessageAside({ application, ...draft }));
       left = left.slice(1);
     }
     set(application, { said: "back" });

@@ -60,6 +60,8 @@ export function QueuedComposer(props: QueuedComposerProps) {
         clear: () => window.applycalm.clearJobMessages(application),
       },
       asking: { models: settingsModels(view.agent, settings), ask },
+      // The agent is told what a message mentions once the site is confirmed, as with its files.
+      mentioning: view.takesPictures ? application : undefined,
     };
   // Files go with a new message alone, so the box takes none for a change of words.
   const words = {

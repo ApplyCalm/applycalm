@@ -17,6 +17,7 @@ const box = (pictures: readonly DraftAttachment[]) => ({
   text: "Read this",
   pictures,
   fields: [],
+  mentions: [],
   interrupted: [],
   refused: { reason: "longText" as const, picture: "certificate.pdf" },
   unsent: false,

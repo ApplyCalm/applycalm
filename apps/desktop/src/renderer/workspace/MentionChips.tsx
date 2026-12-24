@@ -1,0 +1,184 @@
+// What a message names with "@" besides a model, each a chip as T3 Code shows a mentioned thread.
+// Over the box, a press on one shows all the agent is given of it (docs/T3_FEATURES.md §3).
+import { Popover } from "@base-ui/react/popover";
+import type { Mention } from "@applycalm/core/mentions";
+import { BriefcaseBusiness, UserRound, X } from "lucide-react";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
+import { isolated, listed } from "../format.ts";
+import { useLanguage } from "../i18n.ts";
+import { boxes } from "./box-draft.ts";
+import { draftField } from "./draft-field.ts";
+import { useKept } from "./kept.ts";
+import { mentionKey, withoutMentionOf } from "./mention-draft.ts";
+import { MentionFacts } from "./MentionFacts.tsx";
+
+const ICONS = { application: BriefcaseBusiness, entry: UserRound } as const;
+const LIST = "flex max-w-full flex-wrap gap-1";
+const CHIP =
+  "flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-chip border border-line bg-surface text-small text-ink";
+
+interface NameProps {
+  readonly mention: Mention;
+}
+
+export const MentionIcon = ({ mention: { kind } }: NameProps) => (
+  <Icon icon={ICONS[kind]} className="text-accent" />
+);
+
+/** Its role or title and its company, each name in its own direction. */
+export function MentionName({ mention: { title, org } }: NameProps) {
+  return (
+    <>
+      <bdi dir="auto" title={title} className="min-w-0 truncate">
+        {title}
+      </bdi>
+      {org === "" ? null : (
+        <bdi
+          dir="auto"
+          title={org}
+          className="max-w-1/2 shrink-0 truncate text-small text-ink-muted"
+        >
+          {org}
+        </bdi>
+      )}
+    </>
+  );
+}
+
+const nameIn = ({ title, org }: Mention): string =>
+  org === "" ? isolated(title) : `${isolated(title)} · ${isolated(org)}`;
+
+/** What a message in the feed mentions. */
+export function MentionChips({ mentions }: { readonly mentions: readonly Mention[] }) {
+  const { t } = useTranslation();
+  if (mentions.length === 0) return null;
+  return (
+    <ul
+      aria-label={t("composer.mention.list")}
+      data-part="mentions"
+      className={`${LIST} justify-end`}
+    >
+      {mentions.map((mention) => (
+        <li key={mentionKey(mention)} className={`${CHIP} px-2`}>
+          <MentionIcon mention={mention} />
+          <MentionName mention={mention} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface ChipProps extends NameProps {
+  readonly application: string;
+  readonly list: RefObject<HTMLUListElement | null>;
+  readonly onRemove: () => void;
+}
+
+/** The chip's popover, as wide as the box, since the browser's view covers what lies under it. */
+function FactsPopup({ application, mention, list }: Omit<ChipProps, "onRemove">) {
+  const { t } = useTranslation();
+  const { hold, release } = useInertBehind();
+  const attach = useCallback((shown: HTMLDivElement | null) => hold(shown), [hold]);
+  return (
+    <Popover.Portal container={document.body}>
+      <Popover.Positioner
+        anchor={list}
+        side="top"
+        align="start"
+        collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
+        className="z-60"
+      >
+        <Popover.Popup
+          ref={attach}
+          data-part="mention-facts"
+          finalFocus={() => {
+            release();
+            return true;
+          }}
+          className="mb-1 flex max-h-(--available-height) w-(--anchor-width) flex-col gap-2 overflow-hidden rounded-card border border-line bg-raised p-3 text-ink shadow-menu outline-none"
+        >
+          <Popover.Title className="text-body font-medium">
+            {t("composer.mention.gets")}
+          </Popover.Title>
+          <MentionFacts application={application} mention={mention} />
+        </Popover.Popup>
+      </Popover.Positioner>
+    </Popover.Portal>
+  );
+}
+
+function DraftChip({ application, mention, list, onRemove }: ChipProps) {
+  const { t } = useTranslation();
+  const name = nameIn(mention);
+  return (
+    <li className={`${CHIP} pe-1`}>
+      <Popover.Root>
+        <Popover.Trigger
+          data-part="mention"
+          aria-label={t("composer.mention.open", { name })}
+          title={t("composer.mention.open", { name })}
+          className={`flex h-full min-w-0 items-center gap-1.5 rounded-chip ps-2 pe-1 hover:bg-lit data-popup-open:bg-lit ${FOCUS}`}
+        >
+          <MentionIcon mention={mention} />
+          <MentionName mention={mention} />
+        </Popover.Trigger>
+        <FactsPopup application={application} mention={mention} list={list} />
+      </Popover.Root>
+      <IconButton
+        icon={X}
+        size="small"
+        name={t("composer.mention.remove", { name })}
+        onClick={(event) => {
+          // The next chip moves under the pointer, so a double press takes out one.
+          if (event.detail <= 1) onRemove();
+        }}
+      />
+    </li>
+  );
+}
+
+/** What the message being written mentions, over its box as its files and fields are. */
+export function DraftMentions({ draftKey }: { readonly draftKey: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const [{ mentions }, change] = useKept(boxes, draftKey);
+  const list = useRef<HTMLUListElement>(null);
+  const names = listed(mentions.map(nameIn), language);
+  const last = useRef(mentions.length);
+  // One picked is added at the end, which can be out of sight under the rows that show.
+  useEffect(() => {
+    if (mentions.length > last.current) list.current?.scrollTo({ top: list.current.scrollHeight });
+    last.current = mentions.length;
+  }, [mentions.length]);
+  return (
+    <>
+      {/* The region is there before its words, so a screen reader says them when they come. */}
+      <p aria-live="polite" className="sr-only">
+        {mentions.length === 0 ? null : t("composer.mention.said", { names })}
+      </p>
+      {mentions.length === 0 ? null : (
+        <ul
+          ref={list}
+          aria-label={t("composer.mention.list")}
+          data-part="draft-mentions"
+          className={`${LIST} max-h-24 overflow-y-auto`}
+        >
+          {mentions.map((mention) => (
+            <DraftChip
+              key={mentionKey(mention)}
+              application={draftKey}
+              mention={mention}
+              list={list}
+              onRemove={() => {
+                change((now) => withoutMentionOf(now, mention));
+                draftField(draftKey)?.focus();
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

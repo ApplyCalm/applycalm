@@ -31,6 +31,7 @@ import {
 } from "./composer-send.ts";
 import { useDraftKey, useKept } from "./kept.ts";
 import { CommandMenu } from "./CommandMenu.tsx";
+import { DraftMentions } from "./MentionChips.tsx";
 import { AskedModelNote, ModelMenu } from "./ModelMenu.tsx";
 import { type AttachmentBlock, pastRoom } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
@@ -83,6 +84,8 @@ interface ComposerProps {
   readonly goOn?: (() => (() => void) | undefined) | undefined;
   /** The box takes "@" with a model's name, which asks a helper on it. */
   readonly asking?: Asking | undefined;
+  /** The application whose messages may mention others and the profile with "@". */
+  readonly mentioning?: string | undefined;
   /** The messages the person sent here, which Up in the empty box brings back (use-recall.ts). */
   readonly sent?: RecallOf["sent"];
   /** Controls of the box's foot before its button, such as the agent picker. */
@@ -131,11 +134,14 @@ interface Held {
   readonly draft: PictureDraft;
 }
 
+/** How many fields and mentions the message names, each a chip over the box. */
+const namesOf = ({ fields, mentions }: BoxDraft): number => fields.length + mentions.length;
+
 /** What the box's buttons go by: whether it sends, what it holds and why its button is off. */
 function sendingOf(props: ComposerProps, { box, draft }: Held) {
   const { text, sending: busy = false } = box;
   const asks = box.asks !== undefined;
-  const pointed = box.fields.length > 0;
+  const pointed = namesOf(box) > 0;
   const { off, onSend, canSend, max } = props;
   const sends = onSend !== undefined;
   const interrupted = draft.interrupted.length > 0;
@@ -144,12 +150,14 @@ function sendingOf(props: ComposerProps, { box, draft }: Held) {
   const { reading } = draft;
   const past = pastRoom(draft.pictures);
   const askFiles = asks && (pictured || reading || interrupted);
-  const askFields = asks && pointed;
-  const held = busy || askFiles || askFields || reading || interrupted || locked || past;
-  const waits = { busy, askFiles, askFields, reading, interrupted, locked, pastRoom: past };
+  const askFields = asks && box.fields.length > 0;
+  const askMentions = asks && box.mentions.length > 0;
+  const told = askFiles || askFields || askMentions;
+  const held = busy || told || reading || interrupted || locked || past;
+  const waits = { busy, askFiles, askFields, askMentions, reading, interrupted, locked };
   return {
     ...sendStateOf({ off: off !== undefined || held, sends, canSend }, text),
-    why: offReasonOf({ off, ...waits, pictured, pointed, max }, text),
+    why: offReasonOf({ off, ...waits, pastRoom: past, pictured, pointed, max }, text),
     // A draft cannot be queued until the job loads. Keep Stop within reach.
     written: off === undefined && writtenIn({ sends, pictured, pointed }, text),
     ignoresStop: props.ignoresStop === true,
@@ -200,11 +208,11 @@ function useWay({ steers, working, text, asks, goOn }: WayOf, pasteKey: PasteKey
   };
 }
 
-/** What the empty field of a message with files or fields asks for, as such a message needs words. */
-function useNeeds(pictures: PictureDraft["pictures"], fields: BoxDraft["fields"]) {
+/** What the empty field of a message that holds more than words asks for, as it needs words. */
+function useNeeds(box: BoxDraft) {
   const { t } = useTranslation();
-  if (fields.length > 0) return t("composer.placeholderFields");
-  return pictures.length > 0 ? t("composer.placeholderPictures") : undefined;
+  if (namesOf(box) > 0) return t("composer.placeholderFields");
+  return box.pictures.length > 0 ? t("composer.placeholderPictures") : undefined;
 }
 
 interface FieldProps extends ComponentProps<"textarea"> {
@@ -252,7 +260,7 @@ interface AboveProps extends Pick<BoxDraft, "unsent"> {
   readonly warning: boolean;
 }
 
-/** What stands over the box: its files, its fields, and why the last message was not kept. */
+/** What stands over the box: its files, its fields, what it mentions, and why the last message was not kept. */
 function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: AboveProps) {
   return (
     <>
@@ -261,6 +269,7 @@ function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: 
       ) : null}
       <DraftFiles files={files} warning={warning} />
       <DraftFields draftKey={draftKey} />
+      <DraftMentions draftKey={draftKey} />
       <UnsentNote unsent={unsent} editing={editing} />
       <DraftFilesNote id="draft-files-note" attached={files.attached} />
     </>
@@ -271,8 +280,9 @@ function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: 
 function useBoxWords({ placeholder }: ComposerProps, { draftKey, asks, box, takes }: BoxState) {
   const { t } = useTranslation();
   const saved = useSavedLine(draftKey, box);
-  const needs = useNeeds(box.pictures, box.fields);
-  const provider = takes ? t("composer.toProviderWithPictures") : t("composer.toProvider");
+  const needs = useNeeds(box);
+  const alone = takes ? t("composer.toProviderWithPictures") : t("composer.toProvider");
+  const provider = box.mentions.length > 0 ? t("composer.mention.toProvider") : alone;
   return {
     placeholder: asks ? t("composer.placeholderAsk") : (needs ?? placeholder),
     note: saved ?? (asks ? t("composer.toHelper") : provider),
@@ -299,14 +309,14 @@ export function Composer(props: ComposerProps) {
   const { working, onStop, tools, run, max, picker, asking, editing = false } = props;
   const key = useDraftKey();
   const [box, change] = useKept(boxes, key);
-  const { text, fields, asks: model, unsent, sending: busy = false, held = false } = box;
+  const { text, asks: model, unsent, sending: busy = false, held = false } = box;
   const files = useDraftFiles(props, key);
   const field = useRef<HTMLTextAreaElement>(null);
   const { draft, pictures, rows, attached, takes, over } = files;
   const asks = model !== undefined;
   const words = useBoxWords(props, { draftKey: key, asks, box, takes });
   const submit = useComposerSend({ key, send: props.onSend, draft, change });
-  const steers = props.takesWords === true && !attached && fields.length === 0;
+  const steers = props.takesWords === true && !attached && namesOf(box) === 0;
   const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { box, draft }), ...way.button };
   const menus = useBoxMenus({ ...props, box, change, field, draftKey: key });
@@ -342,7 +352,7 @@ export function Composer(props: ComposerProps) {
             readOnly={held || (editing && busy)}
             onKeyDown={way.onKeyDown}
             onPaste={files.onPaste}
-            className={`${FIELD} ${fieldHeight(rows + fields.length, pictures.length, warning)}`}
+            className={`${FIELD} ${fieldHeight(rows + namesOf(box), pictures.length, warning)}`}
           />
           <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing, asks }}>
             {takes ? <AttachButton {...files.chooser} /> : null}

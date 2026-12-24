@@ -5,7 +5,8 @@ import { test } from "node:test";
 import {
   askable,
   mentionAt,
-  namedBy,
+  modelName,
+  named,
   typedMention,
   withoutMention,
 } from "../../../src/renderer/workspace/model-mention.ts";
@@ -45,7 +46,7 @@ const GROUPS: readonly ItemGroup[] = [
   { id: "openCode", label: "OpenCode", items: [item(OPENCODE, "openai/one", "openai/one")] },
 ];
 const MODELS = askable(GROUPS);
-const found = (query: string) => namedBy(MODELS, query).map(({ key }) => key);
+const found = (query: string) => named(MODELS, modelName, query).map(({ key }) => key);
 
 void test("an @ names a model at the start of any word, up to the caret", () => {
   assert.deepEqual(mentionAt("@", 1), { query: "", start: 0, end: 1 });
@@ -121,7 +122,7 @@ void test("the models the person starred come first, and each model stands once"
     keys.slice(1),
     found("").filter((key) => key !== "claude:claude/opus"),
   );
-  assert.equal(namedBy(models, "o")[0]?.key, "claude:claude/opus");
+  assert.equal(named(models, modelName, "o")[0]?.key, "claude:claude/opus");
 });
 
 void test("a name finds a model by the start of its words or of its provider's", () => {

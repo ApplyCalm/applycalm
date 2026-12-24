@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FIELDS_MOST, type PointedField } from "@applycalm/core/message-fields";
+import { type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
 import type { BoxDraft } from "../../../src/renderer/workspace/box-draft.ts";
 import type { AskedModel } from "../../../src/renderer/workspace/model-mention.ts";
 import {
@@ -17,6 +18,7 @@ const EMPTY: BoxDraft = {
   text: "",
   pictures: [],
   fields: [],
+  mentions: [],
   interrupted: [],
   refused: undefined,
   unsent: false,
@@ -101,4 +103,24 @@ void test("a row reads the person's own words on one line, cut at 90 letters", (
   const long = snippetOf(entry("👩‍💻".repeat(120)), "");
   assert.equal([...new Intl.Segmenter().segment(long)].length, 91);
   assert.ok(long.endsWith("…"));
+});
+
+const MAPS: Mention = { kind: "entry", id: 2, title: "Map renderer", org: "Lumen Atlas" };
+const TERN: Mention = { kind: "application", id: 3, title: "Mobile Engineer", org: "Tern Labs" };
+
+void test("what a message mentions is put aside with it and comes back with it", () => {
+  const draft = { ...EMPTY, text: "Short.", mentions: [MAPS] };
+  assert.equal(putBlock({ ...EMPTY, mentions: [MAPS] }, false), undefined);
+  assert.deepEqual(emptied(draft, draft), EMPTY);
+  const { box, whole } = takenBack(
+    { ...EMPTY, mentions: [TERN] },
+    { ...entry("Short."), mentions: [MAPS] },
+  );
+  assert.deepEqual([box.mentions, box.text, whole], [[TERN, MAPS], "Short.", true]);
+});
+
+void test("a message comes back in full or stays when the box has no room for what it mentions", () => {
+  const mentions = Array.from({ length: MENTIONS_MOST }, (_, at) => ({ ...MAPS, id: at + 5 }));
+  const { whole } = takenBack({ ...EMPTY, mentions }, { ...entry("Short."), mentions: [TERN] });
+  assert.equal(whole, false);
 });

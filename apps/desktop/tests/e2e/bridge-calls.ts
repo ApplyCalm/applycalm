@@ -38,6 +38,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   dismissErrors: true,
   dropSearchAgent: true,
   dropStashed: true,
+  mentionFacts: true,
+  offeredMentions: true,
   editJobMessage: true,
   editSavedAnswer: true,
   exportWorkspace: true,

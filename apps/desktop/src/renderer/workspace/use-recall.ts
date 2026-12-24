@@ -18,11 +18,11 @@ interface RecallWith extends RecallOf {
 }
 
 /** Whether the box holds more than words, which a recalled message would seem to go with. */
-const holdsMore = ({ held = false, asks, pictures, fields, interrupted, preparing }: BoxDraft) =>
+const holdsMore = ({ held = false, asks, preparing, ...box }: BoxDraft) =>
   held ||
   asks !== undefined ||
   preparing !== undefined ||
-  [pictures, fields, interrupted].some(({ length }) => length > 0);
+  [box.pictures, box.fields, box.mentions, box.interrupted].some(({ length }) => length > 0);
 
 /** Up and Down in the field, which go through what the person sent, until they change it. */
 export function useRecall({ draftKey, sent = [], box, change }: RecallWith) {

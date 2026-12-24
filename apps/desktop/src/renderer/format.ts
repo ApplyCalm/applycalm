@@ -91,6 +91,12 @@ export function dayMonth(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
 }
 
+/** A month as the store keeps it, such as 2021-03, in words. */
+export function monthYear(month: string, locale: Locale): string {
+  const style = { month: "short", year: "numeric", timeZone: "UTC" } as const;
+  return new Intl.DateTimeFormat(locale, style).format(new Date(`${month}-01T00:00:00Z`));
+}
+
 /** A day by its name and date, such as Friday, December 25. */
 export function longDay(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {

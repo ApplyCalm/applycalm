@@ -1,7 +1,6 @@
 // The messages the person puts aside in an application and takes back, kept in its own folder.
 import { applicationFolder } from "@applycalm/core/applications";
 import { dropStashed, putAside, readStash } from "@applycalm/core/message-stash";
-import type { StashedDraft } from "@applycalm/core/stashed-message";
 import type { DropStashed, PutAside } from "../shared/message-stash.ts";
 import type { FileWriters } from "./file-writers.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -25,9 +24,8 @@ export function jobStash({ workspace, folder, writers }: StashServices) {
   };
   return {
     read: (application: string) => readStash(folder, Number(application)),
-    put: ({ application, text, fields }: PutAside) => {
+    put: ({ application, ...draft }: PutAside) => {
       const id = Number(application);
-      const draft: StashedDraft = { text, fields };
       return change(id, () => putAside(folder, id, draft));
     },
     drop: ({ application, id: message }: DropStashed) => {

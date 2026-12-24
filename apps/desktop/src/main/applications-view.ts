@@ -34,6 +34,9 @@ const STORED: Readonly<Record<Status, ApplicationStatus>> = {
   archived: "archived",
 };
 
+/** A status core keeps, as the page names it. */
+export const listedStatus = (status: ApplicationStatus): Status => STATUSES[status];
+
 /** A status the page sends, as core keeps it. */
 export const storedStatus = (status: Status): ApplicationStatus => STORED[status];
 

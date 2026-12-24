@@ -84,10 +84,10 @@ export interface Join {
   readonly after: boolean;
 }
 
-/** Whether the entry is a message of the person's with files, or with fields of the page. */
+/** Whether the entry is a message of the person's with something that stands over its bubble. */
 export const hasFiles = (item: FeedItem): boolean =>
   item.kind === "person" &&
-  [item.pictures, item.documents, item.otherFiles, item.fields].some(
+  [item.pictures, item.documents, item.otherFiles, item.fields, item.mentions].some(
     (files) => (files?.length ?? 0) > 0,
   );
 

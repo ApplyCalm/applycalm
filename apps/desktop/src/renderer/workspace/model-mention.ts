@@ -67,21 +67,27 @@ const plain = (text: string): string => text.normalize("NFKC").toLowerCase();
 const squashed = (text: string): string => plain(text).replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 /**
- * The `models` that `query` finds: those with a word that begins with each of its words, or else,
- * as "gpt55" for GPT-5.5, those that hold it once both lose their marks and spaces.
+ * Those of `options` that `query` finds: the ones with a word that begins with each of its words, or
+ * else, as "gpt55" for GPT-5.5, those that hold it once both lose their marks and spaces.
  */
-export function namedBy(models: readonly AskedModel[], query: string): AskedModel[] {
-  const namesOf = ({ label, alias = "", source, agent }: AskedModel) =>
-    plain([label, alias, source.name, agent.model ?? ""].join(" "));
+export function named<O>(
+  options: readonly O[],
+  nameOf: (option: O) => string,
+  query: string,
+): readonly O[] {
   const words = plain(query)
     .split(/[^\p{L}\p{M}\p{N}.]+/u)
     .filter(Boolean);
-  const begins = models.filter((model) => {
-    const names = namesOf(model).split(/[^\p{L}\p{M}\p{N}.]+/u);
+  const begins = options.filter((option) => {
+    const names = plain(nameOf(option)).split(/[^\p{L}\p{M}\p{N}.]+/u);
     return words.every((word) => names.some((name) => name.startsWith(word)));
   });
   const whole = squashed(query);
   return begins.length > 0
     ? begins
-    : models.filter((model) => squashed(namesOf(model)).includes(whole));
+    : options.filter((option) => squashed(nameOf(option)).includes(whole));
 }
+
+/** What a search looks in to find a model. */
+export const modelName = ({ label, alias = "", source, agent }: AskedModel): string =>
+  [label, alias, source.name, agent.model ?? ""].join(" ");
