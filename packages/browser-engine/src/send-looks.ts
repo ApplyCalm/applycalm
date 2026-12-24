@@ -74,11 +74,20 @@ export async function saidAt({ said, press, addresses }: Look): Promise<Said> {
   return new Map(landed === "doubt" ? others : [...others, [landed.frame, landed.said]]);
 }
 
-/** Whether the press of `look` may have been on a button that sends, though which is in doubt. */
-export const mayHaveSent = ({ press, addresses }: Look): boolean =>
-  press !== undefined &&
-  landedOn(press, addresses) === "doubt" &&
-  press.told.some(({ said }) => pressSends(said));
+/**
+ * Whether the press of `look` may have been on a button that sends, though which is in doubt. Its
+ * frame may tell nothing, so what the app itself read of the page is asked too.
+ */
+export async function mayHaveSent({
+  said,
+  press,
+  addresses,
+}: Pick<Look, "said" | "press" | "addresses">): Promise<boolean> {
+  if (press === undefined || landedOn(press, addresses) !== "doubt") return false;
+  return (
+    press.told.some((one) => pressSends(one.said)) || [...(await said).values()].some(pressSends)
+  );
+}
 
 /** Notes what `page` shows now, as the person presses in it, and what their press lands on. */
 export const lookBefore = (page: WebContents, by: PressedBy, press?: Press): void =>

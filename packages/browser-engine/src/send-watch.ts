@@ -231,7 +231,7 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   const sends = before !== undefined && pressSends(before);
   // A step the person already went on from needs no word of its own.
   const step = ending === "goesOn" && sends && !pressSubmits(before);
-  const asks = sending.loads || sending.letGo || sends || mayHaveSent(sending.before);
+  const asks = sending.loads || sending.letGo || sends || (await mayHaveSent(sending.before));
   if (ending !== "applied" && (step || !asks)) return;
   const from = ids.flatMap((id) => addresses.get(id) ?? []);
   // A frame the page wrote itself has no host, and is the page's.
