@@ -5,6 +5,8 @@
 export interface TabOwners {
   /** Binds the primary tab `tabId` to `application` (replaces any prior primary owner). */
   readonly bindPrimary: (tabId: number, application: number) => void;
+  /** Binds `tabId`, where the person opens a page and no turn of `application` worked yet. */
+  readonly bindPersons: (tabId: number, application: number) => void;
   /** Calls `hear` after each binding of the primary tab, until what it gives back is run. */
   readonly onBind: (hear: () => void) => () => void;
   /** Marks `childTabId` as a child of `openerTabId`, inheriting its owner if one is bound. */
@@ -14,6 +16,8 @@ export interface TabOwners {
   readonly sourceOf: (tabId: number) => number | undefined;
   /** The application bound to `tabId`, or undefined when none is bound. */
   readonly ownerOf: (tabId: number) => number | undefined;
+  /** The same, or undefined while the person alone used the tab: what they open is not read there. */
+  readonly turnOf: (tabId: number) => number | undefined;
   /** Whether `tabId` is a child (popup) tab rather than the primary tab. */
   readonly isChild: (tabId: number) => boolean;
   /** The applications bound to a child tab. */
@@ -43,6 +47,32 @@ function handOver(application: number, from: Map<number, number>, to: Map<number
   return tabs;
 }
 
+/** How a tab gets its application, by a turn or by the person, which `bound` notes. */
+function bindings(bound: (tabId: number, application: number) => void) {
+  const persons = new Set<number>();
+  const hearers = new Set<() => void>();
+  const bind = (tabId: number, application: number) => {
+    bound(tabId, application);
+    for (const hear of hearers) hear();
+  };
+  return {
+    /** The tabs the person alone used. */
+    persons,
+    bindPrimary: (tabId: number, application: number) => {
+      persons.delete(tabId);
+      bind(tabId, application);
+    },
+    bindPersons: (tabId: number, application: number) => {
+      persons.add(tabId);
+      bind(tabId, application);
+    },
+    onBind: (hear: () => void) => {
+      hearers.add(hear);
+      return () => void hearers.delete(hear);
+    },
+  };
+}
+
 /** Creates an isolated tab-ownership registry. */
 export function createTabOwners(): TabOwners {
   const owners = new Map<number, number>();
@@ -50,18 +80,13 @@ export function createTabOwners(): TabOwners {
   const children = new Set<number>();
   // The tabs of each application that left work, until another has them.
   const left = new Map<number, number>();
-  const hearers = new Set<() => void>();
+  const { persons, ...binds } = bindings((tabId, application) => {
+    children.delete(tabId);
+    left.delete(tabId);
+    owners.set(tabId, application);
+  });
   return {
-    bindPrimary: (tabId, application) => {
-      children.delete(tabId);
-      left.delete(tabId);
-      owners.set(tabId, application);
-      for (const hear of hearers) hear();
-    },
-    onBind: (hear) => {
-      hearers.add(hear);
-      return () => void hearers.delete(hear);
-    },
+    ...binds,
     bindSource: (tabId, application) => {
       children.add(tabId);
       sources.set(tabId, application);
@@ -69,12 +94,14 @@ export function createTabOwners(): TabOwners {
     sourceOf: (tabId) => sources.get(tabId),
     inheritChild: (openerTabId, childTabId) => {
       children.add(childTabId);
+      if (persons.has(openerTabId)) persons.add(childTabId);
       const source = sources.get(openerTabId);
       if (source !== undefined) sources.set(childTabId, source);
       const openerOwner = owners.get(openerTabId);
       if (openerOwner !== undefined) owners.set(childTabId, openerOwner);
     },
     ownerOf: (tabId) => owners.get(tabId),
+    turnOf: (tabId) => (persons.has(tabId) ? undefined : owners.get(tabId)),
     isChild: (tabId) => children.has(tabId),
     childOwners: () => {
       const found = new Set<number>();
@@ -94,6 +121,7 @@ export function createTabOwners(): TabOwners {
       sources.delete(tabId);
       children.delete(tabId);
       left.delete(tabId);
+      persons.delete(tabId);
     },
     forgetOwner: (application) => {
       handOver(application, owners, left);

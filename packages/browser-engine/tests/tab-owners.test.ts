@@ -54,6 +54,28 @@ void test("an application whose posting closed has no tab to come back to", () =
   assert.deepEqual([10, 11, 12].map(owners.ownerOf), [undefined, undefined, undefined]);
 });
 
+void test("a tab the person opened for an application had no turn of it until one takes it", () => {
+  const owners = createTabOwners();
+  const heard: number[] = [];
+  owners.onBind(() => heard.push(10));
+  owners.bindPersons(10, 1);
+  owners.inheritChild(10, 11);
+  assert.deepEqual([owners.ownerOf(10), owners.turnOf(10)], [1, undefined]);
+  assert.deepEqual([owners.ownerOf(11), owners.turnOf(11)], [1, undefined]);
+  // It leaves work and comes back with its tab, and still no turn had it.
+  owners.leaveOwner(1);
+  owners.returnOwner(1);
+  assert.deepEqual([owners.ownerOf(10), owners.turnOf(10)], [1, undefined]);
+  owners.bindPrimary(10, 1);
+  assert.equal(owners.turnOf(10), 1);
+  owners.bindPersons(10, 2);
+  assert.deepEqual([owners.ownerOf(10), owners.turnOf(10)], [2, undefined]);
+  owners.forget(10);
+  owners.bindPrimary(10, 3);
+  assert.equal(owners.turnOf(10), 3);
+  assert.equal(heard.length, 4);
+});
+
 void test("a listener hears each binding of the primary tab until it stops", () => {
   const owners = createTabOwners();
   const heard: (number | undefined)[] = [];

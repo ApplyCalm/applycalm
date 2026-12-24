@@ -316,10 +316,11 @@ function tabsOnShow(
 function serveKeysTo(window: BrowserWindow, { tabs, now }: OnShow): void {
   // Review the form gives the keys to the page as T3 Code's preview takes them (Manager.ts). On
   // macOS Electron brings the window forward with them, so a window the person is not in keeps
-  // its place. Only tabs whose first page is this application's show for it.
+  // its place. Only tabs that a turn of this application had show its form.
   handle(window, CHANNELS.reviewForm, ApplicationIdSchema, (application) => {
     const tab = tabs.of(Number(application));
     if (tab === undefined || tab !== now() || tab.page.isDestroyed()) return false;
+    if (tabOwners.turnOf(tab.page.id) === undefined) return false;
     tab.show(0);
     if (window.isFocused() && !tab.page.isFocused()) tab.page.focus();
     return true;

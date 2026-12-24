@@ -153,12 +153,15 @@ export function followPages(page: FollowedPage): void {
 }
 
 /**
- * ApplyCalm opens `url` in `page` for the application that has the tab: its agent does, or the
- * person from the browser bar. The address the tab shows already is a reload, whoever asks.
+ * ApplyCalm opens `url` in `page`: the agent for the application that has the tab, or the person
+ * from the browser bar, for the one whose turn had it. The address the tab shows already is a
+ * reload, whoever asks.
  */
 export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"): void {
   if (by === "person" && url === page.getURL()) return;
-  const whose = { application: tabOwners.ownerOf(page.id), persons: by === "person" };
+  const byPerson = by === "person";
+  const application = byPerson ? tabOwners.turnOf(page.id) : tabOwners.ownerOf(page.id);
+  const whose = { application, persons: byPerson };
   const shown = shownIn(page);
   shown.last = { url, whose };
   shown.opening = { url, whose, led: new Set() };

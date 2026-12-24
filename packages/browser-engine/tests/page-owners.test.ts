@@ -232,6 +232,19 @@ void test("Hand back gives an application the page the person opened, and no oth
   assert.deepEqual([readableFor(others, 1), readableFor(others, 3)], [true, false]);
 });
 
+void test("a page the person opens where no turn worked is not the application's until Hand back", () => {
+  const tab = new Tab();
+  followPages(tab);
+  tabOwners.bindPersons(tab.id, 1);
+  tab.opens(OTHER, "person");
+  assert.equal(readableFor(tab, 1), false);
+  // A turn that takes the tab reads the page no sooner.
+  tabOwners.bindPrimary(tab.id, 1);
+  assert.equal(readableFor(tab, 1), false);
+  handedTo(tab, 1);
+  assert.equal(readableFor(tab, 1), true);
+});
+
 void test("a tab a page opens is of the page's application, and an emptied one of none", () => {
   const tab = filling(1);
   tabOwners.bindPrimary(tab.id, 2);
