@@ -8,7 +8,7 @@ import {
   watchTab,
 } from "@applycalm/browser-engine/pictures";
 import { nativeImage, type WebContents } from "electron";
-import { DRAWN } from "./tab-phone.ts";
+import { DRAWN, type Point } from "./tab-phone.ts";
 import { inPage, type Runs } from "./tab-press.ts";
 
 /** The number the page showed just before a picture was made. */
@@ -57,6 +57,36 @@ export function numberIn({ jpeg, width }: Pick<Numbered, "jpeg" | "width">): num
     if (blue < 128) number += 2 ** bit;
   }
   return number;
+}
+
+type Colour = readonly [red: number, green: number, blue: number];
+/** How far a colour may be off on a picture, which the screen and the JPEG both change a little. */
+const NEAR = 70;
+
+/** The middle of the first and the last of `all`, which are in their order. */
+const middle = (all: readonly number[]) => ((all.at(0) ?? 0) + (all.at(-1) ?? 0) + 1) / 2;
+
+/**
+ * The middle of what a picture shows in `colour`, found on the picture alone, in the size it says it
+ * has.
+ */
+export function seenOn(picture: Omit<TabPicture<unknown>, "mark">, colour: Colour): Point {
+  const image = nativeImage.createFromBuffer(Buffer.from(picture.jpeg));
+  const { width, height } = image.getSize();
+  const pixels = image.toBitmap();
+  const [xs, ys]: [number[], number[]] = [[], []];
+  for (let at = 0; at < width * height; at += 1) {
+    const [blue = 0, green = 0, red = 0] = pixels.subarray(at * 4, at * 4 + 3);
+    const off = [red - colour[0], green - colour[1], blue - colour[2]];
+    if (off.some((by) => Math.abs(by) > NEAR)) continue;
+    xs.push(at % width);
+    ys.push(Math.floor(at / width));
+  }
+  const x = middle(xs.toSorted((one, other) => one - other));
+  return {
+    x: Math.round((x / width) * picture.width),
+    y: Math.round((middle(ys) / height) * picture.height),
+  };
 }
 
 const numberOf = async (page: Runs) => Number(await inPage(page, "window.number"));

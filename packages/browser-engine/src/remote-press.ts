@@ -175,10 +175,12 @@ async function tap(page: WebContents, made: Picture, { x, y }: InputOf<"tap">) {
 }
 
 async function scroll(page: WebContents, made: Picture, input: InputOf<"scroll">) {
-  const { x, y, right: deltaX, down: deltaY } = input;
+  const { x, y, right, down } = input;
   const refused = refusal(page, made, "loads");
   if (refused !== undefined) return refused;
-  const params = { type: "mouseWheel", x, y, deltaX, deltaY };
+  // Chromium takes the place in the page's own pixels, and how far in the screen's units.
+  const zoom = page.getZoomFactor();
+  const params = { type: "mouseWheel", x, y, deltaX: right * zoom, deltaY: down * zoom };
   return goes(page, { method: "Input.dispatchMouseEvent", params });
 }
 

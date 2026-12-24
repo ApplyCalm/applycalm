@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
 import type { PhoneSeat, SeatOptions } from "../../src/main/phone-seat.ts";
 import type { BrowserActivity } from "../../src/shared/job.ts";
-import { middleOf, type PhoneTab, type Point } from "./tab-phone.ts";
+import { middleOf, type PhoneTab, placeOn } from "./tab-phone.ts";
 
 export const JOB = 7;
 export const PHONE = { width: 390, height: 400 };
@@ -77,8 +77,8 @@ export function liveOn({ page, controls }: PhoneTab) {
 
 export interface Watcher {
   readonly seat: PhoneSeat;
-  /** The number of the last picture that came. */
-  readonly picture: () => number;
+  /** The last picture that came. */
+  readonly picture: () => Of<"picture">;
   /** The next message of this kind that was not taken yet, once it comes. */
   readonly next: <K extends Told["type"]>(type: K) => Promise<Of<K>>;
   /** What became of `input` on the picture `on`, or on the last one. */
@@ -118,13 +118,13 @@ function heardBy() {
 /** A phone that watches the tab, and says of each picture at once that it arrived. */
 export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => true): Watcher {
   const { adds, more, next } = heardBy();
-  let last = 0;
+  let last: Of<"picture"> | undefined;
   let id = 0;
   const seat = live.sit({
     tell: (message) => {
       if (message.type === "picture") {
-        last = message.number;
-        seat.hear({ type: "seen", picture: last });
+        last = message;
+        seat.hear({ type: "seen", picture: last.number });
       }
       adds(message);
     },
@@ -133,7 +133,11 @@ export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => tru
       throw error;
     },
   });
-  const makes = async (input: Bare<Input>, on = last) => {
+  const picture = () => {
+    if (last === undefined) throw new Error("No picture came");
+    return last;
+  };
+  const makes = async (input: Bare<Input>, on = picture().number) => {
     id += 1;
     seat.hear(whole(input, { id, tab: page.id, picture: on }));
     for (;;) {
@@ -142,23 +146,18 @@ export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => tru
     }
   };
   const after = async (number: number): Promise<void> => {
-    if (last > number) return;
+    if (picture().number > number) return;
     await more();
     await after(number);
   };
-  const tapsAt = async (at: Point): Promise<string> => {
-    const on = last;
-    const became = await makes({ type: "tap", ...at }, on);
+  const taps = async (script: string): Promise<string> => {
+    const on = picture();
+    const at = await placeOn(page, on, await middleOf(page, script));
+    const became = await makes({ type: "tap", ...at }, on.number);
     if (became !== "oldPicture") return became;
-    await after(on);
-    return tapsAt(at);
+    await after(on.number);
+    return taps(script);
   };
   seat.hear({ type: "watch", tab: page.id, ...PHONE });
-  return {
-    seat,
-    picture: () => last,
-    next,
-    makes,
-    taps: async (script) => tapsAt(await middleOf(page, script)),
-  };
+  return { seat, picture, next, makes, taps };
 }

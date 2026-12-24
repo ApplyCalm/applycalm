@@ -187,6 +187,21 @@ export async function middleOf(within: Pick<WebContents, "executeJavaScript">, s
   );
 }
 
+const PAGE_SIZE = "({ x: innerWidth, y: innerHeight })";
+
+/**
+ * Where the place `at` of `page` is on `picture`, as a phone works it out: its share of what the
+ * picture shows, in the size the picture says it has.
+ */
+export async function placeOn(
+  { mainFrame }: WebContents,
+  { width, height }: { readonly width: number; readonly height: number },
+  at: Point,
+): Promise<Point> {
+  const page = readPoint(await mainFrame.executeJavaScript(PAGE_SIZE));
+  return { x: Math.round((at.x / page.x) * width), y: Math.round((at.y / page.y) * height) };
+}
+
 /** The phone's tap: a press and a release through the tab's debugger, which marks no act. */
 export async function taps(page: WebContents, at: Point, session?: string): Promise<void> {
   for (const type of ["mousePressed", "mouseReleased"]) {

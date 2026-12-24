@@ -37,6 +37,7 @@ type PhoneRun =
   | "phone-lists"
   | "phone-boxes"
   | "phone-width"
+  | "phone-zoom"
   | "phone-seat";
 
 /** The runs tab-host.ts knows. */
@@ -219,7 +220,7 @@ export const coveredInHost = (folder: string, address: string) =>
  * Runs tab-host.ts's phone companion on `address`: `run` says whether what a page hears of its
  * input, how many pictures come, how they share the debugger with the agent, which boxes take its
  * text, which input lets a form leave, which input the engine refuses, what its lists hold, who
- * answers its messages, or how wide it is.
+ * answers its messages, how wide it is, or where its places are at a zoom.
  */
 export const phoneInHost = (folder: string, address: string, run: PhoneRun) =>
   runHost(folder, address, run);

@@ -2,7 +2,8 @@
 // picture may show what the person typed: it goes to its viewers alone, never to a file, a log or an
 // agent, and nothing the harness can call reaches this file. Chromium tells of what a tab draws
 // through its debugger, which look.ts shares out. Tested on real tabs in
-// apps/desktop/tests/e2e/phone-stream.e2e.ts, phone-stream-ends.e2e.ts and phone-turns.e2e.ts.
+// apps/desktop/tests/e2e/phone-stream.e2e.ts, phone-stream-ends.e2e.ts, phone-turns.e2e.ts and
+// phone-zoom.e2e.ts.
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
 import { asksOf, DRAWN, framesDrew, untilHeld } from "./drawings.ts";
@@ -317,7 +318,12 @@ export function watchTab<Mark>(page: WebContents, watching: Watching<Mark>): Vie
     number += 1;
     Object.assign(seat, { ready: false, stale: false, saw: frame.data });
     const { deviceWidth, deviceHeight } = frame.metadata;
-    const size = { width: Math.round(deviceWidth), height: Math.round(deviceHeight) };
+    // Chromium gives the size in the screen's units, and a page at a zoom has other pixels than those.
+    const zoom = page.getZoomFactor();
+    const size = {
+      width: Math.round(deviceWidth / zoom),
+      height: Math.round(deviceHeight / zoom),
+    };
     const jpeg = Buffer.from(frame.data, "base64");
     watching.picture({ number, tab: page.id, mark, ...size, jpeg });
   };
