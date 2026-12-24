@@ -1,5 +1,5 @@
 // When an application's tabs may pass to another browser profile (ARCHITECTURE §4.1): between its
-// turns, and with no form of it held.
+// turns, and with no form of it held or still on its way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
@@ -20,6 +20,9 @@ const withRuns = (
   body: (made: {
     readonly runs: ReturnType<typeof sharedRuns>;
     readonly held: Set<string>;
+    /** Whether a form the person sent has no answer yet. */
+    readonly way: { sends: boolean };
+    readonly keeps: (application?: number) => string | null;
     readonly starting: ReturnType<typeof oneAtATime>;
     readonly moves: (application?: number) => Promise<{ said: string; moved: boolean }>;
   }) => Promise<void>,
@@ -33,17 +36,21 @@ const withRuns = (
     const readers = readerManager(() => assert.fail("No turn opens a page"), asked.changed, asked);
     const runs = sharedRuns(asked, readers);
     const starting = oneAtATime();
-    const { movesTabs } = tabsGivenUp(runs, starting);
+    const way = { sends: false };
+    const sending = () => way.sends;
+    const { keepsTabs, movesTabs } = tabsGivenUp(runs, starting);
     const moves = async (application?: number) => {
       let moved = false;
-      const said = await movesTabs(application, async (givesUp) => {
+      const move = async (givesUp: () => void) => {
         givesUp();
         moved = true;
-      });
+      };
+      const said = await movesTabs(application, { sending, move });
       return { said, moved };
     };
     try {
-      await body({ runs, held, starting, moves });
+      const keeps = (application?: number) => keepsTabs(application, sending);
+      await body({ runs, held, way, keeps, starting, moves });
     } finally {
       tabOwners.forget(TAB);
     }
@@ -65,6 +72,23 @@ void test("tabs stay while a turn of their application works or a form of it wai
     held.clear();
     assert.deepEqual(await moves(APPLICATION), { said: "given", moved: true });
     assert.equal(tabOwners.ownerOf(TAB), undefined, "its next page opens in tabs of the profile");
+  }));
+
+void test("tabs stay while a form the person sent has no answer yet, a new application's too", () =>
+  withRuns(async ({ held, way, keeps, moves }) => {
+    tabOwners.bindPrimary(TAB, APPLICATION);
+    way.sends = true;
+    assert.deepEqual(await moves(APPLICATION), { said: "sending", moved: false });
+    assert.deepEqual(await moves(), { said: "sending", moved: false });
+    assert.equal(tabOwners.ownerOf(TAB), APPLICATION);
+    // The person is told so before the question, not after their yes.
+    assert.deepEqual([keeps(APPLICATION), keeps()], ["sending", "sending"]);
+    held.add("a form");
+    assert.equal(keeps(APPLICATION), "held", "the form that waits for their Send it comes first");
+    held.clear();
+    way.sends = false;
+    assert.deepEqual([keeps(APPLICATION), keeps()], [null, null]);
+    assert.deepEqual(await moves(APPLICATION), { said: "given", moved: true });
   }));
 
 void test("a turn that is starting has begun before the tabs may move", () =>

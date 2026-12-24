@@ -4,7 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { profileFolder } from "@applycalm/browser-engine/browser-profiles";
-import { addApplication, type ApplicationStatus } from "@applycalm/core/applications";
+import {
+  addApplication,
+  type ApplicationStatus,
+  listApplications,
+} from "@applycalm/core/applications";
+import { Effect } from "effect";
 import { browserProfiles } from "../../src/main/browser-profiles.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
@@ -15,6 +20,15 @@ import { testFolder } from "./folder.ts";
 const all = testFolder("browser-profiles");
 const WORK = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const LOST = "0f8fad5b-d9cb-469f-a165-70867728950f";
+
+// Made-up data only (AGENTS.md, rule 8).
+const job = (roleTitle: string, status: ApplicationStatus = "in_progress") => ({
+  company: "Orchard Lane",
+  roleTitle,
+  location: null,
+  sourceUrl: `https://orchard-lane.example/${encodeURIComponent(roleTitle)}`,
+  status,
+});
 
 /** The profiles of an app started with `settings` on a data folder that has the folders of `on`. */
 async function started(settings: Partial<Settings>, on: readonly string[] = []) {
@@ -37,18 +51,9 @@ async function started(settings: Partial<Settings>, on: readonly string[] = []) 
     foundName: "Found",
     failed: (error) => failures.push(error),
   });
-  // Made-up data only (AGENTS.md, rule 8).
-  const adds = (roleTitle: string, status: ApplicationStatus = "in_progress") =>
-    workspace(
-      addApplication({
-        company: "Orchard Lane",
-        roleTitle,
-        location: null,
-        sourceUrl: `https://orchard-lane.example/${encodeURIComponent(roleTitle)}`,
-        status,
-      }),
-    );
-  return { data, keeper, profiles, adds, failures };
+  const adds = (roleTitle: string, status?: ApplicationStatus) =>
+    workspace(addApplication(job(roleTitle, status)));
+  return { data, keeper, profiles, adds, failures, workspace };
 }
 
 const work = { browserProfiles: [{ id: WORK, name: "Work" }] };
@@ -61,7 +66,7 @@ void test("an application keeps the profile it was given, and a new one takes th
     [profiles.of(first), profiles.of(second), profiles.of(undefined)],
     [WORK, "1", "1"],
   );
-  await profiles.choose(WORK);
+  await profiles.choose(WORK, false);
   assert.equal(
     profiles.of(second),
     "1",
@@ -73,14 +78,12 @@ void test("an application keeps the profile it was given, and a new one takes th
 });
 
 void test("the profile given on New application goes to the one that begins next, and to no other", async () => {
-  const { profiles, adds } = await started(work);
+  const { profiles } = await started(work);
   await profiles.give(undefined, WORK);
   assert.equal(profiles.of(undefined), WORK);
-  const first = await adds("Designer");
-  await profiles.begins(first);
+  const first = await profiles.adds(addApplication(job("Designer")));
   assert.deepEqual([profiles.of(first), profiles.of(undefined)], [WORK, "1"]);
-  const second = await adds("Writer");
-  await profiles.begins(second);
+  const second = await profiles.adds(addApplication(job("Writer")));
   assert.equal(profiles.of(second), "1");
 
   await profiles.give(undefined, WORK);
@@ -88,9 +91,60 @@ void test("the profile given on New application goes to the one that begins next
   assert.equal(profiles.of(undefined), WORK, "an application at work kept the profile");
   await profiles.give(first, "1");
   await profiles.remove(WORK, () => Promise.resolve());
-  const third = await adds("Editor");
-  await profiles.begins(third);
+  const third = await profiles.adds(addApplication(job("Editor")));
   assert.equal(profiles.of(third), "1", "the profile given for it is gone");
+});
+
+void test("one saved from the page of another begins in its profile, and leaves the pick alone", async () => {
+  const { profiles, adds } = await started(work);
+  const [open, plain] = [await adds("Designer"), await adds("Writer")];
+  await profiles.give(open, WORK);
+  const saved = await profiles.adds(addApplication(job("Editor")), open);
+  assert.equal(profiles.of(saved), WORK, "its page is signed in as the one it was saved from");
+  await profiles.give(undefined, WORK);
+  const other = await profiles.adds(addApplication(job("Painter")), plain);
+  assert.deepEqual([profiles.of(other), profiles.of(undefined)], ["1", WORK]);
+});
+
+void test("a new application that could not be kept keeps the pick, and leaves no other", async () => {
+  const { profiles, workspace } = await started(work);
+  await profiles.give(undefined, WORK);
+  const refused = new Error("The disk refused.");
+  const failing = Effect.andThen(addApplication(job("Designer")), Effect.fail(refused));
+  await assert.rejects(profiles.adds(failing), refused);
+  assert.equal(profiles.of(undefined), WORK);
+  const kept = await profiles.adds(addApplication(job("Designer")));
+  assert.equal(profiles.of(kept), WORK);
+  assert.equal((await workspace(listApplications)).length, 1);
+});
+
+void test("a new default moves neither the page open on New application nor its pick", async () => {
+  const { profiles } = await started({
+    browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
+  });
+  await profiles.choose(WORK, true);
+  assert.equal(profiles.of(undefined), "1", "the page there keeps its sign-ins");
+  const first = await profiles.adds(addApplication(job("Designer")));
+  assert.deepEqual([profiles.of(first), profiles.of(undefined)], ["1", WORK]);
+  await profiles.give(undefined, "1");
+  await profiles.choose(LOST, false);
+  assert.equal(profiles.of(undefined), "1", "what the person picked there stands");
+  await profiles.adds(addApplication(job("Writer")));
+  assert.equal(profiles.of(undefined), LOST);
+  await profiles.choose(WORK, false);
+  assert.equal(profiles.of(undefined), WORK, "with no page and no pick the new default counts");
+});
+
+void test("a profile the settings lost follows no later default", async () => {
+  const { keeper, profiles, adds } = await started({
+    browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
+  });
+  const application = await adds("Designer");
+  await profiles.give(application, LOST);
+  await keeper.edit(() => ({ language: "en", appearance: "system", ...work }));
+  assert.equal(profiles.of(application), "1");
+  await profiles.choose(WORK, false);
+  assert.equal(profiles.of(application), "1", "its page stays where it was open");
 });
 
 void test("a profile an application at work uses stays, whether it was given or is the default", async () => {
@@ -103,7 +157,7 @@ void test("a profile an application at work uses stays, whether it was given or 
   await profiles.give(given, "1");
   const sent = await adds("Writer", "applied");
   await profiles.give(sent, WORK);
-  await profiles.choose(WORK);
+  await profiles.choose(WORK, false);
   const plain = await adds("Editor");
   assert.deepEqual(await profiles.atWork(WORK), [
     { application: String(plain), name: "Editor, Orchard Lane" },

@@ -10,6 +10,8 @@ const WEB_SCHEME = /^https?:\/\//i;
 
 export interface SaveTabJobServices {
   readonly currentTab: () => TabState | null;
+  /** The application whose page that tab shows, or none on New application. */
+  readonly openJob: () => number | undefined;
   readonly busy: () => boolean;
   readonly start: (sent: string, as: StartsAs) => Promise<StartResult>;
   readonly changed: (application: number) => void;
@@ -35,8 +37,9 @@ export async function saveTabJob(
 ): Promise<SaveTabJobResult> {
   if (services.busy()) return { kind: "none" };
   const page = pageToSave(services.currentTab());
+  const from = services.openJob();
   if (page === undefined) return { kind: "none" };
-  const started = await services.start(page.url.href, { roleTitle: page.title, search });
+  const started = await services.start(page.url.href, { roleTitle: page.title, search, from });
   if (started.kind !== "started") return { kind: "none" };
   services.changed(started.application);
   return { kind: "started", application: String(started.application) };

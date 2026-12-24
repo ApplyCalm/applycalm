@@ -191,8 +191,8 @@ export interface ServedBrowser {
   readonly openJob: () => number | undefined;
   /** Gives every open tab the look Settings changed to. Before a page opened there is none. */
   readonly lookAll: (look: Look) => void;
-  /** Hears of a new application before its first turn, so its pages open in the profile given it. */
-  readonly begins: (application: number) => Promise<void>;
+  /** Adds a new application in the browser profile its pages open in. */
+  readonly adds: ServedProfiles["adds"];
 }
 
 /** Calls `placeAt` with where the page puts the tab, and with nothing once it shows none. */
@@ -334,7 +334,8 @@ function tabsOnShow(
     if (on === undefined) shown = undefined;
     send(on);
   });
-  const sets = { open: make, close, profileOf: profiles.of };
+  const alone = (tab: BrowserTab) => (states.get(tab)?.tabs.length ?? 0) <= 1;
+  const sets = { open: make, close, profileOf: profiles.of, alone };
   const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
   const follow = (stay = shown) => {
@@ -454,7 +455,7 @@ export function serveBrowser(
     return picture === undefined || moves !== before ? null : picture;
   });
   serveKeysTo(window, onShow);
-  options.profiles.serve(profilePages({ ...onShow, byPerson }));
+  options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
   const { turned } = options;
   const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
@@ -469,6 +470,6 @@ export function serveBrowser(
     lookAll: (chosen) => {
       for (const one of tabs.all()) void one.lookAll(chosen);
     },
-    begins: options.profiles.begins,
+    adds: options.profiles.adds,
   };
 }

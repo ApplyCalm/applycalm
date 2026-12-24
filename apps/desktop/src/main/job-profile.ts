@@ -1,42 +1,59 @@
 // The runs' side of a change of an application's browser profile (ARCHITECTURE §4.1): its tabs pass
 // to no other while a turn works or a form waits, and no turn starts meanwhile.
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import type { ProfileGiven } from "../shared/profile-calls.ts";
+import type { ProfileGiven, ProfileKept } from "../shared/profile-calls.ts";
 import { forgetTab } from "./job-cleanup.ts";
 import { activityOf, type Runs } from "./job-tools.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
+
+/** The tabs a change of profile closes. */
+interface Leaving {
+  /** Whether a form the person sent from one of them has no answer yet, which closing it drops. */
+  readonly sending: () => boolean;
+  /** Moves their pages. `givesUp` takes the tabs from the application. */
+  readonly move: (givesUp: () => void) => Promise<void>;
+}
 
 export interface TabsGivenUp {
   /** Runs `step` while no turn starts. */
   readonly betweenTurns: OneAtATime["inTurn"];
   /**
-   * Runs `move` while no turn starts, unless a turn of `application` is at work or a form of it
-   * waits for Send it. `givesUp` takes its tabs from it.
+   * What keeps the tabs of `application`, or with none of a new one, in their profile now: a turn
+   * at work, a form that waits for Send it, or one on its way. Null once nothing does.
    */
-  readonly movesTabs: (
+  readonly keepsTabs: (
     application: number | undefined,
-    move: (givesUp: () => void) => Promise<void>,
-  ) => Promise<ProfileGiven>;
+    sending: Leaving["sending"],
+  ) => ProfileKept | null;
+  /** Runs `move` while no turn starts, unless something keeps the tabs. */
+  readonly movesTabs: (application: number | undefined, leaving: Leaving) => Promise<ProfileGiven>;
 }
 
 type Turns = Pick<Runs, "working" | "driven" | "readers"> & {
   readonly options: Pick<Runs["options"], "heldForms">;
 };
 
-export const tabsGivenUp = (runs: Turns, starting: OneAtATime): TabsGivenUp => ({
-  betweenTurns: starting.inTurn,
-  movesTabs: (application, move) =>
-    starting.inTurn(async () => {
-      if (application === undefined) {
-        await move(() => undefined);
-        return "given";
-      }
+export function tabsGivenUp(runs: Turns, starting: OneAtATime): TabsGivenUp {
+  const keepsTabs: TabsGivenUp["keepsTabs"] = (application, sending) => {
+    if (application !== undefined) {
       if (activityOf(runs, application).working) return "working";
       if (runs.options.heldForms(application).size > 0) return "held";
-      await move(() => {
-        forgetTab(runs.readers, application);
-        tabOwners.forgetOwner(application);
-      });
-      return "given";
-    }),
-});
+    }
+    return sending() ? "sending" : null;
+  };
+  return {
+    betweenTurns: starting.inTurn,
+    keepsTabs,
+    movesTabs: (application, { sending, move }) =>
+      starting.inTurn(async () => {
+        const kept = keepsTabs(application, sending);
+        if (kept !== null) return kept;
+        await move(() => {
+          if (application === undefined) return;
+          forgetTab(runs.readers, application);
+          tabOwners.forgetOwner(application);
+        });
+        return "given";
+      }),
+  };
+}

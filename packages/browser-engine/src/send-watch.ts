@@ -2,9 +2,9 @@
 // the page says after, so the application can move to Applied by itself on any site (PRD, Journey B
 // step 9). It lets nothing go and holds nothing: the guard has decided before it is told.
 import type { WebContents } from "electron";
-import { counts } from "./agent-press.ts";
 import { frameLoads } from "./frame-loads.ts";
 import { framesOf } from "./frames.ts";
+import { onTheirWay, sendsNothing } from "./on-their-way.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
 import { hostOf, keepPresses, pressLands, type Said } from "./press-said.ts";
@@ -105,6 +105,7 @@ const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
 const byRequest = new Map<number, Sending>();
+const way = onTheirWay();
 const loadsIn = new WeakMap<WebContents, ReturnType<typeof frameLoads>>();
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
@@ -280,9 +281,8 @@ async function follow(sending: Sending): Promise<void> {
   return endAs(sending, "unclear");
 }
 
-const READS = new Set(["GET", "HEAD", "OPTIONS"]);
-// A page hears no answer to these, so none tells of a form.
-const REPORTS = new Set(["ping", "cspReport"]);
+/** Whether one of the tabs `tabs` sent a form on the person's press that no site answered yet. */
+export const stillSending = (tabs: Iterable<number>): boolean => way.anyOf(tabs);
 
 function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Leaving): void {
   // What the page sends by itself tells nothing of a form that failed.
@@ -305,12 +305,10 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
   byRequest.set(id, sending);
 }
 
-/**
- * The guard let the request `left` of `page` go. A request that asks only for a page, or tells a
- * counter of the visit, sends no form.
- */
+/** The guard let the request `left` of `page` go. */
 export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void {
-  if (READS.has(left.method) || REPORTS.has(left.type ?? "") || counts(left.url)) return;
+  if (sendsNothing(left)) return;
+  if (leaving.pressed) way.left(left.id, page.id);
   // A site that moves a request on has it asked about again.
   if (byRequest.has(left.id)) return;
   const known = sendings.get(page);
@@ -352,12 +350,15 @@ export function heldLeft(
   loads: boolean,
 ): void {
   lookLetGo(page, named);
-  for (const left of lefts)
+  for (const left of lefts) {
+    way.left(left.id, page.id);
     sendLeft(page, left, { loads: loads && left.id === named, pressed: true, letGo: true });
+  }
 }
 
 /** The site of the request `id` answered with `status`, a redirect to another page among them. */
 export function sendAnswered(id: number, status: number): void {
+  way.over(id);
   const sending = byRequest.get(id);
   if (sending === undefined) return;
   const pressed = sending.open.get(id) !== false;
@@ -383,6 +384,7 @@ export type Failed = "neverLeft" | "dropped" | "noAnswer";
 
 /** The request `id` is over, as `failed` says when its site gave no answer. */
 export async function sendOver(id: number, failed?: Failed): Promise<void> {
+  way.over(id);
   heldLookOver(id);
   const sending = byRequest.get(id);
   if (sending?.open.has(id) !== true || failed === undefined) return void byRequest.delete(id);

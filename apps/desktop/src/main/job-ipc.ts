@@ -108,6 +108,8 @@ export interface JobServices {
   readonly tab: () => WebContents;
   /** The shown tab's latest state, for Save this job (PRD, Journey B step 1). */
   readonly currentTab: () => TabState | null;
+  /** The application whose Workspace is open, which that tab's page is of. */
+  readonly openJob: () => number | undefined;
   /** The lines of the forms the guard held, with Send it (ARCHITECTURE §4.4). */
   readonly held: HeldLines;
   /** Writes the active time counted so far, before the record tells it, and reports a failure. */
@@ -444,6 +446,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
       saveTabJob(
         {
           currentTab: services.currentTab,
+          openJob: services.openJob,
           busy: runs.anyWorking,
           start: runs.start,
           changed: services.changed,

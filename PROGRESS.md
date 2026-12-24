@@ -54,6 +54,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The test of a pointing that ends asks for today's rule: a frame that loads another page takes only its own fields from the agent's last read.
 - 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
+- 2026-12-25 A change of browser profile opens the page on show again and closes the application's other tabs, and waits for a form on its way. Save this job stays in the profile of its page, and a new default leaves an open page alone.
 - 2026-12-25 Settings says what goes and what stays before a browser profile is removed, tells what changed, and takes no second profile called Main in either language.
 - 2026-12-24 More in the browser shows its tooltip again. A picker without a hint had cleared the title of its button.
 - 2026-12-24 Settings has browser profiles, so one site can stay signed in with two accounts. The person picks one for an application in the browser pane, and Remove deletes what the sites kept there.
@@ -83,4 +84,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
 - 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
-- 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.

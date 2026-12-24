@@ -2,6 +2,7 @@
 export const CALLS: Record<keyof Window["applycalm"], true> = {
   addBrowserProfile: true,
   chooseBrowserProfile: true,
+  getProfileKept: true,
   getProfileOf: true,
   getProfileUse: true,
   giveProfile: true,

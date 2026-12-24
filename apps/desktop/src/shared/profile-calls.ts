@@ -29,10 +29,15 @@ export type ProfileUse = typeof ProfileUseSchema.Type;
 export const parseProfileUse = Schema.decodeUnknownSync(ProfileUseSchema);
 
 /**
- * How the change of an application's profile went. A turn at work and a form that waits for the
- * person's Send it each keep the profile as it is.
+ * What keeps an application in its profile: a turn at work, a form that waits for the person's
+ * Send it, or one they sent that its site has not answered yet.
  */
-const ProfileGivenSchema = Schema.Literals(["given", "working", "held"]);
+const ProfileKeptSchema = Schema.Literals(["working", "held", "sending"]);
+export type ProfileKept = typeof ProfileKeptSchema.Type;
+export const parseProfileKept = Schema.decodeUnknownSync(Schema.NullOr(ProfileKeptSchema));
+
+/** How the change of an application's profile went, or what kept it as it is. */
+const ProfileGivenSchema = Schema.Union([Schema.Literal("given"), ProfileKeptSchema]);
 export type ProfileGiven = typeof ProfileGivenSchema.Type;
 export const parseProfileGiven = Schema.decodeUnknownSync(ProfileGivenSchema);
 export const parseProfileId = Schema.decodeUnknownSync(ProfileIdSchema);
@@ -50,6 +55,7 @@ export const PROFILE_CHANNELS = {
   use: "browser-profiles:use",
   remove: "browser-profiles:remove",
   of: "browser-profiles:of",
+  kept: "browser-profiles:kept",
   give: "browser-profiles:give",
 } as const;
 
@@ -64,6 +70,8 @@ export interface ProfilesBridge {
   readonly removeBrowserProfile: (id: string) => Promise<Settings | "busy">;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly getProfileOf: (application: string | null) => Promise<string>;
+  /** What keeps an application, or a new one's page, in its profile now, or nothing. */
+  readonly getProfileKept: (application: string | null) => Promise<ProfileKept | null>;
   /** Gives an application, or the next new one, another profile, and opens its page again there. */
   readonly giveProfile: (given: typeof ProfileGiveSchema.Type) => Promise<ProfileGiven>;
 }

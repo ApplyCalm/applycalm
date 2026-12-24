@@ -66,6 +66,8 @@ export interface TabSets<T extends Tabs> {
   readonly close: (tabs: T) => void;
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly profileOf: (application: number | undefined) => string;
+  /** Whether `tabs` hold their first page alone, with no other opened beside it. */
+  readonly alone: (tabs: T) => boolean;
 }
 
 export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "given"> {
@@ -127,7 +129,8 @@ type Opened<T extends Tabs> = (page: T["page"]) => readonly Page[];
 
 /**
  * The sets there are, and which of them the agent works in. A set stays in the profile it was made
- * in, so at the most the app keeps, one no page needs makes way for one in another profile.
+ * in, so at the most the app keeps, one no page needs makes way for one in another profile. One
+ * with pages opened from it never does, as the person may have typed in them.
  */
 function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>) {
   const tabs: T[] = [];
@@ -151,7 +154,8 @@ function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>
     spent,
     /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
     add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
-      const spare = tabs.length > MOST_KEPT ? tabs.filter((one) => mayDrop(one) && spent(one)) : [];
+      const goes = (one: T) => mayDrop(one) && spent(one) && sets.alone(one);
+      const spare = tabs.length > MOST_KEPT ? tabs.filter(goes) : [];
       const old = spare.find((one) => one !== now.agents) ?? spare[0];
       if (old !== undefined) drop(old);
       const made = sets.open(sets.profileOf(application));
@@ -221,7 +225,7 @@ export function keptTabs<T extends Tabs>(
       const held = tabs.filter((one) => !free(one));
       return held.filter((one) => ownerOf(one) !== running).length;
     },
-    // One more than the app keeps is better than a form lost.
+    // One more than the app keeps is better than a form lost, for the person's page as here.
     take: (application) => {
       const taken = next(application) ?? add(application);
       now.agents = taken;

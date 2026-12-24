@@ -1698,9 +1698,11 @@
     "profileIs": "Browser profile: {{name}}",
     "profileTitle": "Open this page in “{{name}}”?",
     "profileReloads": "The page opens again with the sign-ins of that profile. What was typed on it and not sent is lost.",
+    "profileOthers": "Your other tabs here close. What was typed in them and not sent is lost too.",
     "profileYes": "Change profile",
     "profileWorking": "The agent is at work on this application. Stop it, then change the profile.",
     "profileHeld": "A form waits for you to press Send it. Send it or drop it, then change the profile.",
+    "profileSending": "A form you sent is still on its way. Wait for the site to answer, then change the profile.",
     "profileFailed": "The profile could not be changed. Try again.",
     "profileDismiss": "Dismiss"
   },
