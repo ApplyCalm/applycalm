@@ -10,6 +10,11 @@ export const COMMENT_MAX = 500;
 export type CvChanges = NonNullable<PhoneJob["cvChanges"]>;
 export type ChangedLine = CvChanges["sections"][number]["lines"][number];
 
+interface Comment {
+  readonly index: number;
+  readonly text: string;
+}
+
 export interface Review {
   /** The switches the person moved, each by its change. The others stand as the computer keeps them. */
   readonly moved: ReadonlyMap<number, boolean>;
@@ -19,6 +24,8 @@ export interface Review {
   readonly before: ReadonlyMap<number, boolean> | undefined;
   /** What they wrote on a change, by the change. Its field is open while it is here. */
   readonly comments: ReadonlyMap<number, string>;
+  /** The comments sent from this screen, shown until the agent proposes others. */
+  readonly sent: readonly Comment[];
 }
 
 export const NEW_REVIEW: Review = {
@@ -26,6 +33,7 @@ export const NEW_REVIEW: Review = {
   own: undefined,
   before: undefined,
   comments: new Map(),
+  sent: [],
 };
 
 /** The places of the changes the card offers. A line moved shows twice, as one change. */

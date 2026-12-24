@@ -120,6 +120,56 @@
     "framedConfirm": "Fill it for me",
     "framedReject": "I'll fill it myself"
   },
+  "fit": {
+    "title": "How you fit",
+    "strengths": "Matches",
+    "gaps": "Gaps",
+    "tailor": "Tailor and fill",
+    "skip": "Skip",
+    "cv": "CV for this job",
+    "proposed": "Proposed",
+    "why": "Why {{cv}}",
+    "proposedGone": "The agent proposed {{cv}}, which you removed. Choose another CV.",
+    "language": "Application language",
+    "postingLanguage": "As in the posting",
+    "languageHelp": "The agent writes your answers and any email in this language. Your CV keeps its own language."
+  },
+  "cv": {
+    "keep": "Keep this change",
+    "kept": "Kept",
+    "dropped": "Dropped",
+    "from": "From {{entry}}",
+    "unchanged": "The agent found nothing to change in this CV for this job.",
+    "comment": "Comment on this change",
+    "commentLabel": "Comment for the agent",
+    "commentHint": "For example: shorter, or name the city.",
+    "commentDelete": "Delete comment",
+    "sendComments": "Send comments",
+    "unansweredTryAgain": "The agent has not answered your comments. Press Try again to send them again.",
+    "unansweredGoOn": "The agent has not answered your comments. Press Continue to send them again.",
+    "unansweredYet": "The agent has not answered your comments yet.",
+    "revising": "The agent is working on your comments. Its new changes will replace these.",
+    "file": "File this employer gets",
+    "fileHint": "Your file has none of the changes above. Choosing it turns them off, and turning one on sends ApplyCalm’s PDF. If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file.",
+    "fileHintUnchanged": "If the form doesn’t take your file’s type, the agent attaches ApplyCalm’s PDF or Word file."
+  },
+  "sentFile": {
+    "own": "Your file",
+    "made": "ApplyCalm’s PDF",
+    "noText": "ApplyCalm found no text in your file. It may be a scan, and employers’ systems may not be able to read it."
+  },
+  "pdf": {
+    "page": "Page {{at}} of {{of}}",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out"
+  },
+  "picker": {
+    "search": "Search",
+    "none": "No matches"
+  },
+  "workspace": {
+    "approveCv": "Approve CV"
+  },
   "feed": {
     "foundJob": "Found the job's page",
     "openedJob": "Opened the job page",
@@ -190,8 +240,7 @@
       "notArrived": "Your computer has not taken this. Send it again.",
       "answered": "Your computer no longer waits for what you sent. Below is where the application stands now.",
       "cvChanged": "This CV changed. Review the changes again before you approve it.",
-      "cvAtWork": "The agent is working on your comments. Its new changes will replace these.",
-      "skipped": "You skipped this job. The application moved to Archived on your computer."
+      "cvAtWork": "The agent is working on your comments. Its new changes will replace these."
     },
     "past": {
       "choseCv": "You chose a CV",
@@ -222,7 +271,38 @@
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still on your computer."
     },
     "site": "Confirm the site",
-    "questions": "The agent has questions for you ({{number}})"
+    "questions": "The agent has questions for you ({{number}})",
+    "skip": {
+      "ask": "Skip this job?",
+      "help": "The application moves to Archived, and the agent does no more on it. You can bring it back on your computer.",
+      "done": "You skipped this job",
+      "doneHelp": "The application moved to Archived. You can bring it back on your computer."
+    },
+    "fit": {
+      "noneLeft": "The agent proposed {{cv}}, which you removed. Add a CV on your computer, then choose it here."
+    },
+    "cv": {
+      "review": "Review the changes to your CV ({{number}})",
+      "before": "Before",
+      "after": "After",
+      "added": "Added",
+      "removed": "Removed",
+      "made": "Your CV with the changes you keep",
+      "madeUnchanged": "Your CV as it is in ApplyCalm",
+      "unsent": "Not sent yet. Send comments comes after all the changes.",
+      "typed": "Done"
+    },
+    "pages": {
+      "see": "See this file",
+      "loading": "Page {{number}} is loading",
+      "failed": "This page did not load.",
+      "silent": "Page {{at}} of {{of}}. Its text can be read on your computer.",
+      "more": "This file has more pages. Read them on your computer.",
+      "over": "This changed on your computer",
+      "overHelp": "Go back to the application to see what waits now.",
+      "none": "This phone cannot show this file",
+      "noneHelp": "Open it on your computer to read it."
+    }
   },
   "settings": {
     "title": "Settings",

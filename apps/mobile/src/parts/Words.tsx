@@ -30,6 +30,8 @@ export interface WordsProps extends Pick<
   readonly heading?: boolean;
   /** An address of a site, which is read from left to right in every language. */
   readonly address?: boolean;
+  /** A line that goes away, struck through. */
+  readonly struck?: boolean;
   /** Takes the room beside other parts of its row, and no more. */
   readonly fills?: boolean;
 }
@@ -43,6 +45,7 @@ export function Words(props: WordsProps) {
     centred,
     heading,
     fills,
+    struck,
     address,
     ...text
   } = props;
@@ -64,6 +67,7 @@ export function Words(props: WordsProps) {
         lineHeight: Math.round(SIZE[size] * LINE_HEIGHT[language]),
         paddingBottom: below,
         marginBottom: -below,
+        ...(struck === true ? { textDecorationLine: "line-through" as const } : {}),
         ...(address === true ? { writingDirection: "ltr" as const } : {}),
         textAlign: centred === true ? "center" : "start",
       }}

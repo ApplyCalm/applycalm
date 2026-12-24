@@ -20,9 +20,11 @@ void test("the words of a card, a step and a stop are the desktop's, in both lan
     [ar, desktopAr],
   ] as const) {
     const theirs = new Map(flat(desktop));
-    const { question, site, feed, run, errors, announce, composer, line } = phone;
-    const ours = flat({ question, site, feed, run, errors, announce, composer, line });
-    assert(ours.length > 50);
+    const { question, site, fit, cv, sentFile, pdf, picker, workspace } = phone;
+    const { feed, run, errors, announce, composer, line } = phone;
+    const cards = { question, site, fit, cv, sentFile, pdf, picker, workspace };
+    const ours = flat({ ...cards, feed, run, errors, announce, composer, line });
+    assert(ours.length > 90);
     for (const [key, words] of ours) assert.equal(words, theirs.get(key), key);
   }
 });

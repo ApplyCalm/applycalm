@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   onComputerOnly,
   quiet,
+  revising,
+  sendsAgain,
   stopped,
   waitsNow,
 } from "../../../src/screens/application/waits.ts";
@@ -23,16 +25,13 @@ void test("what the phone has no card for is left to the computer", () => {
   assert.equal(onComputerOnly(JOB), false);
   assert.equal(onComputerOnly({ ...FREE, waits: "ready" }), false);
   assert.equal(onComputerOnly({ ...FREE, waits: "failed", ended, retry }), false);
-  for (const waits of [
-    "failed",
-    "agent",
-    "form",
-    "helper",
-    "approval",
-    "fit",
-    "cvChanges",
-  ] as const)
+  for (const waits of ["failed", "agent", "form", "helper", "approval"] as const)
     assert.equal(onComputerOnly({ ...FREE, waits, ended }), true, waits);
+  const none = { reasons: [], strengths: [], gaps: [], cvs: [] };
+  const fit = { proposed: "2", language: "en", ...none };
+  assert.equal(onComputerOnly({ ...FREE, waits: "fit", fit }), false);
+  const cvChanges = { revision: "a", language: "en", sections: [], off: [] };
+  assert.equal(onComputerOnly({ ...FREE, waits: "cvChanges", cvChanges }), false);
 });
 
 void test("a stop is over once the next turn waits in the line", () => {
@@ -43,6 +42,31 @@ void test("a stop is over once the next turn waits in the line", () => {
   }
   const form = { ...inLine, waits: "form" } as const;
   assert.deepEqual([waitsNow(form), onComputerOnly(form)], ["form", true]);
+});
+
+void test("the agent works on the comments only once its turn runs", () => {
+  const cvChanges = { revision: "a", language: "en", sections: [], off: [] };
+  const job = { ...FREE, waits: "cvChanges", busy: true } as const;
+  const asked = { ...job, cvChanges: { ...cvChanges, asked: true } } as const;
+  assert.equal(revising(asked), true);
+  assert.equal(waitsNow(asked), null);
+  assert.equal(waitsNow({ ...asked, waits: "question" }), "question");
+  for (const other of [
+    { ...job, cvChanges },
+    { ...asked, busy: false },
+    { ...asked, inLine: true },
+  ] as const)
+    assert.deepEqual([revising(other), waitsNow(other)], [false, "cvChanges"]);
+});
+
+void test("Try again sends the comments again only while it shows and none was answered", () => {
+  const cvChanges = { revision: "a", language: "en", sections: [], off: [] };
+  const asked = { ...cvChanges, asked: true } as const;
+  const job = { ...FREE, waits: "cvChanges", ended, retry, cvChanges: asked } as const;
+  assert.equal(sendsAgain(job), true);
+  assert.equal(sendsAgain({ ...job, ended: null }), true);
+  for (const change of [{ cvChanges }, { retry: null }, { busy: true, inLine: true }] as const)
+    assert.equal(sendsAgain({ ...job, ...change }), false);
 });
 
 void test("an application is quiet when nothing waits, runs or has stopped", () => {

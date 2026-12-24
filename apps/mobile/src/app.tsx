@@ -11,6 +11,7 @@ import {
   type NativeStackNavigationOptions,
   type NativeStackNavigationProp,
 } from "@react-navigation/native-stack";
+import type { TFunction } from "i18next";
 import SettingsIcon from "lucide-react-native/icons/settings";
 import { useEffect, useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
@@ -33,7 +34,9 @@ import { Icon } from "./parts/Icon.tsx";
 import { link, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
 import { Connect } from "./screens/Connect.tsx";
+import { CvPages } from "./screens/CvPages.tsx";
 import { groupOf } from "./screens/group.ts";
+import { Languages } from "./screens/Languages.tsx";
 import { NeedsYou } from "./screens/NeedsYou.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { Unreadable } from "./screens/Unreadable.tsx";
@@ -49,6 +52,9 @@ export type Screens = {
   readonly unreadable: undefined;
   readonly needsYou: undefined;
   readonly application: { readonly application: string };
+  /** The two that a card of an application opens. */
+  readonly languages: { readonly application: string };
+  readonly cvPages: { readonly application: string };
   readonly settings: undefined;
 };
 
@@ -94,6 +100,16 @@ const barLook = (colours: Colours, language: Language): NativeStackNavigationOpt
   contentStyle: { backgroundColor: colours.surface },
 });
 
+/** The screens of a phone that has a computer. */
+const pairedScreens = (t: TFunction) => (
+  <>
+    <Stack.Screen name="needsYou" component={NeedsYou} options={{ title: t("needs.title") }} />
+    <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
+    <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
+    <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
+  </>
+);
+
 function Navigator() {
   const { t } = useTranslation();
   const view = useLink();
@@ -112,18 +128,7 @@ function Navigator() {
       })}
     >
       {view.state === "paired" ? (
-        <>
-          <Stack.Screen
-            name="needsYou"
-            component={NeedsYou}
-            options={{ title: t("needs.title") }}
-          />
-          <Stack.Screen
-            name="application"
-            component={Application}
-            options={{ title: t("job.title") }}
-          />
-        </>
+        pairedScreens(t)
       ) : view.state === "unreadable" ? (
         <Stack.Screen name="unreadable" component={Unreadable} options={{ title: NAME }} />
       ) : (

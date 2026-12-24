@@ -2,20 +2,32 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { askedOn } from "../need-lines.ts";
 
-/** What the application waits for, as the list says it: a stop is over once the next turn waits. */
-export const waitsNow = ({ waits, inLine }: PhoneJob): PhoneJob["waits"] =>
-  askedOn(waits, inLine) ? null : waits;
+/** Whether the agent works on the person's comments. While that turn waits in the line, the CV's card
+ * can still be answered, as on the desktop. */
+export const revising = ({ busy, inLine, cvChanges }: PhoneJob): boolean =>
+  busy && inLine !== true && cvChanges?.asked === true;
+
+/** What the application waits for: a stop is over once the next turn waits, and the CV's changes wait
+ * for no one while the agent makes new ones. */
+export function waitsNow(job: PhoneJob): PhoneJob["waits"] {
+  const { waits, inLine } = job;
+  return askedOn(waits, inLine) || (waits === "cvChanges" && revising(job)) ? null : waits;
+}
 
 /** Whether to say that the agent stopped, and why. */
 export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>
   !busy && (ended !== null || retry !== null);
 
+/** Whether Try again or Continue sends the person's comments on the CV again. */
+export const sendsAgain = (job: PhoneJob): boolean =>
+  stopped(job) && job.retry !== null && job.cvChanges?.asked === true;
+
 /** Whether something waits that has no card here, so the person goes on at the computer. */
 export function onComputerOnly(job: PhoneJob): boolean {
-  const { questions, site, retry } = job;
+  const { questions, site, fit, cvChanges, retry } = job;
   const waits = waitsNow(job);
-  if (waits === null || waits === "ready") return false;
-  return questions.length === 0 && site === null && retry === null;
+  if (waits === null || waits === "ready" || questions.length > 0) return false;
+  return site === null && fit === null && cvChanges === null && retry === null;
 }
 
 /** Whether the application neither waits for the person nor has anything to tell them. */

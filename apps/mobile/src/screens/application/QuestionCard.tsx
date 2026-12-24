@@ -1,6 +1,6 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import Send from "lucide-react-native/icons/send";
-import { use, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
 import type { Draft } from "../../jobs/open-job.ts";
@@ -9,9 +9,10 @@ import { nameOfLanguage, UNKNOWN_LANGUAGE } from "../../language-names.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Field } from "../../parts/Field.tsx";
-import { LiftOver, type Shown } from "../../parts/Page.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
+import { Rows } from "../../parts/Rows.tsx";
 import { Tick } from "../../parts/Tick.tsx";
+import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
@@ -56,29 +57,6 @@ function useDraft({ open, asked }: QuestionProps): [Draft, (draft: Draft) => voi
     setDraft(next);
   };
   return [draft, write];
-}
-
-/** While the person types, the page keeps the field and Send answer over the keyboard. */
-function useOverKeyboard() {
-  const part = useRef<Shown>(null);
-  const typing = useRef(false);
-  const lift = use(LiftOver);
-  useEffect(() => {
-    const shown = Keyboard.addListener("keyboardDidShow", ({ endCoordinates }) => {
-      if (typing.current && part.current !== null) lift(part.current, endCoordinates.screenY);
-    });
-    return () => shown.remove();
-  }, [lift]);
-  const onFocus = () => {
-    typing.current = true;
-    // Coming from another field, the keyboard is up already and tells nobody.
-    const up = Keyboard.metrics();
-    if (up && part.current !== null) lift(part.current, up.screenY);
-  };
-  const onBlur = () => {
-    typing.current = false;
-  };
-  return { part, onFocus, onBlur };
 }
 
 /** An answer of Yes or No alone, which sends at once, as on the computer. */
@@ -191,15 +169,17 @@ export function QuestionCard(props: QuestionProps) {
       </View>
       {options.length === 0 ? null : (
         <View accessibilityRole="radiogroup" accessibilityLabel={asked.question}>
-          {options.map((option) => (
-            <Choice
-              key={option}
-              label={option}
-              chosen={option === draft.text}
-              disabled={off}
-              onChoose={() => write({ ...draft, text: option })}
-            />
-          ))}
+          <Rows>
+            {options.map((option) => (
+              <Choice
+                key={option}
+                label={option}
+                chosen={option === draft.text}
+                disabled={off}
+                onChoose={() => write({ ...draft, text: option })}
+              />
+            ))}
+          </Rows>
         </View>
       )}
       {options.length === 0 ? null : (

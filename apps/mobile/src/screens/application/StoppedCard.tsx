@@ -12,6 +12,7 @@ import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { needMark } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
+import { sendsAgain } from "./waits.ts";
 import { whyWords } from "./why-words.ts";
 
 /** The person's own Stop, Take control or work on another application is no fault. */
@@ -42,6 +43,11 @@ export function StoppedCard({ job, open, off }: CardOf) {
             {t("run.searchRetry", { model: retry.searchModel })}
           </Words>
         )}
+        {sendsAgain(job) ? (
+          <Words tone="inkMuted">
+            {ended === null ? t("cv.unansweredGoOn") : t("cv.unansweredTryAgain")}
+          </Words>
+        ) : null}
         {retry === null ? null : (
           <Button
             kind="main"

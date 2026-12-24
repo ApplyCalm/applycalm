@@ -240,10 +240,12 @@ export class OpenJob {
   /** What the person set on the CV's changes that the computer does not hold now. */
   #unsent(pressed: Pressed | undefined): Review {
     const { review } = this.#shown;
-    if (pressed?.press.name === "keepCvSwitches") return { ...review, moved: NEW_REVIEW.moved };
-    const took = pressed?.end.state === "done" && pressed.end.value === true;
-    if (pressed?.press.name !== "askCvChanges" || !took) return review;
-    return { ...NEW_REVIEW, own: review.own };
+    if (pressed === undefined) return review;
+    const { press, end } = pressed;
+    if (press.name === "keepCvSwitches") return { ...review, moved: NEW_REVIEW.moved };
+    const took = end.state === "done" && end.value === true;
+    if (press.name !== "askCvChanges" || !took) return review;
+    return { ...NEW_REVIEW, own: review.own, sent: [...review.sent, ...press.input.comments] };
   }
 
   /** Nobody is told to send again what someone else has answered since. */

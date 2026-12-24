@@ -108,7 +108,12 @@ const APPROVAL = {
 } as const satisfies Press;
 const COMMENTS = {
   name: "askCvChanges",
-  input: { application: "7", revision: "a", comments: [], dropped: [0] },
+  input: {
+    application: "7",
+    revision: "a",
+    comments: [{ index: 0, text: "Shorter." }],
+    dropped: [1],
+  },
 } as const satisfies Press;
 const CHANGES = { revision: "a", language: "en", sections: [], off: [] };
 
@@ -263,12 +268,13 @@ void test(
     }),
 );
 
+// Taken, they leave their fields and stay to be read under their changes.
 for (const [took, kept] of [
-  [true, NEW_REVIEW],
+  [true, { ...NEW_REVIEW, sent: COMMENTS.input.comments }],
   [false, WRITTEN],
 ] as const)
   void test(
-    `comments the computer answered ${took} stay ${took ? "no longer" : "here"}`,
+    `comments the computer answered ${took} are ${took ? "shown as sent" : "still to send"}`,
     LIMIT,
     () =>
       reviewed(async ({ guest, job, shown }) => {
