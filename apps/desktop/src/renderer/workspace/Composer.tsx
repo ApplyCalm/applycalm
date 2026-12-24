@@ -339,11 +339,10 @@ export function Composer(props: ComposerProps) {
             onPaste={files.onPaste}
             className={`${FIELD} ${fieldHeight(rows + fields.length, pictures.length, warning)}`}
           />
-          <div className="flex items-center gap-2 px-2 pb-2">
+          <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing, asks }}>
             {takes ? <AttachButton {...files.chooser} /> : null}
             <Tools>{tools}</Tools>
-            <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing, asks }} />
-          </div>
+          </ComposerButtons>
         </form>
       </div>
       <p id="composer-note" className="text-small text-ink-muted">

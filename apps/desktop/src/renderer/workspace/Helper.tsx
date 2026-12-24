@@ -63,7 +63,7 @@ function StopHelper({ helper }: { readonly helper: HelperRow }) {
   const { phase, press, fail } = useStopPhase(String(helper.id), true);
   const stopNow = async () => {
     if (stop === undefined) return;
-    press();
+    press(false);
     try {
       await stop(helper.id);
     } catch (error) {

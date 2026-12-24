@@ -3,6 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  forceOf,
+  LANDED_MS,
   PENDING_MS,
   pressed,
   failed,
@@ -70,4 +72,31 @@ void test("a stop that failed gives the button back at once, for the run it was 
   assert.deepEqual(failed(pending, RUN), { run: RUN, phase: undefined });
   assert.equal(failed(pending, NEXT), pending);
   assert.equal(failed(working, RUN), working);
+});
+
+const clicked = pressed(working, true, true);
+
+void test("a clicked stop that landed holds the box's foot for half a second, as T3 Code's does", () => {
+  assert.equal(LANDED_MS, 500);
+  const landed = seen(clicked, undefined, false);
+  assert.deepEqual(landed, { run: undefined, phase: "landed" });
+  assert.equal(seen(landed, undefined, false), landed);
+  assert.deepEqual(waited(landed), { run: undefined, phase: undefined });
+  assert.equal(seen(seen(waited(clicked), RUN, true), undefined, false).phase, "landed");
+  // A run that starts takes the press at once, and so does another application's box.
+  assert.equal(seen(landed, NEXT, true).phase, undefined);
+  assert.equal(seen(landed, OTHER, false).phase, undefined);
+});
+
+void test("a stop pressed by key holds nothing once it landed, as no pointer waits there", () => {
+  assert.equal(seen(pending, undefined, false).phase, undefined);
+  assert.equal(seen(failed(clicked, RUN), undefined, false).phase, undefined);
+});
+
+void test("a clicked Stop still counts where Force stop took its place and the run then ended", () => {
+  const offered = seen(clicked, forceOf(RUN), true);
+  assert.equal(offered.phase, undefined);
+  assert.equal(seen(offered, undefined, false).phase, "landed");
+  assert.equal(seen(seen(pending, forceOf(RUN), true), undefined, false).phase, undefined);
+  assert.equal(seen(seen(clicked, NEXT, true), undefined, false).phase, undefined);
 });

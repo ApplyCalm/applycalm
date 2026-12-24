@@ -60,7 +60,8 @@ async function atWork(workspace: Workspace, folder: string, program?: string) {
   const { options, application, link } = await setup(workspace, folder, () =>
     fakeHarness([], ends.shift() ?? {}),
   );
-  const jobs = jobRuns({ ...options, changed: () => undefined });
+  let told = 0;
+  const jobs = jobRuns({ ...options, changed: () => void (told += 1) });
   const { stop } = requestOrder(jobs, new Map());
   const scope = (id: number) => ({
     application: id,
@@ -79,6 +80,8 @@ async function atWork(workspace: Workspace, folder: string, program?: string) {
     application,
     link,
     turn,
+    /** How often the page was told to read the application again. */
+    told: () => told,
     erase: () => workspace(deleteApplication(folder, application, join(folder, "aside"))),
     /** The harness lets go at last. */
     late: late.resolve,
@@ -103,11 +106,15 @@ const STOPPED = { kind: "ended", reason: "byPerson" };
 
 void test("an agent that ignores Stop is forced to end, and the application goes on at once", () =>
   stubborn(async (at) => {
+    assert.equal(at.jobs.activity(at.application).stopping, undefined);
+    const before = at.told();
     const stopped = at.stop();
-    assert.equal(at.jobs.activity(at.application).ignoresStop, undefined);
+    const asked = at.jobs.activity(at.application);
+    assert.deepEqual([asked.stopping, asked.ignoresStop], [true, undefined]);
+    assert.ok(at.told() > before, "The page is not told that the turn stops");
     patienceEnds();
     const waiting = at.jobs.activity(at.application);
-    assert.deepEqual([waiting.working, waiting.ignoresStop], [true, true]);
+    assert.deepEqual([waiting.working, waiting.stopping, waiting.ignoresStop], [true, true, true]);
     await Promise.all([at.force(), at.force(), stopped]);
     await at.turn;
     assert.deepEqual(at.jobs.activity(at.application), {

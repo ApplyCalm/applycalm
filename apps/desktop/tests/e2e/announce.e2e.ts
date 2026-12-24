@@ -195,11 +195,13 @@ for (const language of ["en", "ar"] as const) {
 }
 
 void test(
-  "a run the person stopped says so, and leaves its reason to the activity",
+  "a run the person stops says so once at once and again as it ends, and leaves its reason to the activity",
   LIMIT,
   async () => {
     const userData = freshFolder("announce-stop");
-    const turns = [{ calls: firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1), waits: true }];
+    const lands = join(userData, "stop-lands");
+    const calls = firstTurnCalls(forms.pageUrl("greenhouse")).slice(0, 1);
+    const turns = [{ calls, waits: true, stopsWhen: lands }];
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
     const app = await startApp(userData, { language: "en", appearance: "light" });
     const say = messagesOf("en");
@@ -209,13 +211,19 @@ void test(
       await send(page, say, forms.pageUrl("employer"));
       const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
       await stop.click({ timeout: STEP_MS });
+      await hears(page, say("composer.stopping"));
+      writeFileSync(lands, "");
       await hears(page, say("announce.stopped"));
-      const all = (await said(page)).join("\n");
+      const heard = await said(page);
+      const all = heard.join("\n");
+      assert.equal(heard.filter((text) => text.includes(say("composer.stopping"))).length, 1, all);
       assert.ok(
         !all.includes(say("announce.done")) && !all.includes(say("run.ended.byPerson")),
         all,
       );
     } finally {
+      // A test that failed before its cue leaves no stop held.
+      writeFileSync(lands, "");
       await app.close();
     }
   },

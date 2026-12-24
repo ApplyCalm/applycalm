@@ -189,13 +189,19 @@ for (const language of ["en", "ar"] as const) {
         );
         const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
         await stop.click();
-        await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+        // The run's own line reads so too, before the button.
+        const stopping = page
+          .getByRole("button", { name: say("composer.stopping"), exact: true })
+          .last();
+        await shown(stopping);
         unblock();
         await page.getByRole("button", { name: say("workspace.reload") }).click();
         await shown(page.getByRole("heading", { name: JOB.role }));
-        await shown(stop);
-        await shown(mark);
-        assert.equal(await stop.isDisabled(), true);
+        await shown(stopping);
+        // A stopped turn reads nothing more, so the page is the person's while it ends.
+        await shown(bar.getByText(say("browser.personDriving")));
+        assert.equal(await mark.count(), 0);
+        assert.equal(await stopping.isDisabled(), true);
         writeFileSync(lands, "");
         await shown(stopNote(page, say));
       } finally {

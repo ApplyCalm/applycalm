@@ -15,7 +15,8 @@ import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
-import { freshFolder, LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { pressedButton, pressFoot } from "./composer-buttons-steps.ts";
 import { browserBar, choose, read, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldData } from "./job-steps.ts";
@@ -39,6 +40,9 @@ const ANSWER = "The one by the orchard.";
 /** The turn after the stop, which asks about the site of the form. */
 const NEXT = { calls: firstTurnCalls(FORM) };
 const WORDS = "Lead with the map work.";
+/** A job named in words, and a job board's result for it, which no turn opens. */
+const SOUGHT = "Orchard Lane, garden planner engineer";
+const BOARD = "https://jobs.example.com/orchard-lane/garden-planner";
 const LANGUAGES = ["en", "ar"] as const;
 
 const sent = () => forms.requests.filter((request) => request.submit).length;
@@ -67,6 +71,23 @@ const running = (pids: readonly number[]) =>
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const notice = (page: Page) => page.locator("[data-part=ignores-stop]");
+const box = (page: Page, say: Say) => page.getByRole("textbox", { name: say("composer.label") });
+/** What the person sent. */
+const messages = (page: Page) => page.locator('[data-from="person"]');
+const picker = (page: Page) => page.locator("[data-part=agent-popup]");
+/** The id of what has the keyboard's focus. */
+const focused = (page: Page) => page.evaluate(() => document.activeElement?.id);
+
+/**
+ * Sets the programs `pids` going again each time the app holds them still, so the app takes its
+ * longest for a force stop, and a picture can show it. The answer lets them be.
+ */
+function keepGoing(pids: readonly number[]): () => void {
+  const timer = setInterval(() => {
+    for (const pid of running(pids)) process.kill(pid, "SIGCONT");
+  }, 1);
+  return () => clearInterval(timer);
+}
 
 /** Presses Stop, and waits until Force stop has its place. */
 async function stopUnheard(page: Page, say: Say) {
@@ -89,9 +110,9 @@ async function inBoth(page: Page, name: string) {
 async function offersForce(page: Page, say: Say) {
   const says = await notice(page).innerText();
   assert.ok(says.includes(say("composer.ignoresStop")));
-  assert.ok(says.includes(say("composer.ignoresStopHelp")));
+  assert.ok(says.includes(say("composer.ignoresStopHelpPage")));
   assert.equal(await button(page, say("composer.stop")).count(), 0);
-  const field = page.getByRole("textbox", { name: say("composer.label") });
+  const field = box(page, say);
   await field.fill(WORDS);
   await shown(button(page, say("composer.queue")));
   assert.equal(await button(page, say("composer.forceStop")).count(), 1);
@@ -216,6 +237,108 @@ void test(
       const told = await until("task of the new agent", () => toldData(userData)[before]);
       for (const kept of [JOB.role, FORM, ANSWER])
         assert.ok(told.includes(kept), `${kept} in ${told}`);
+    } finally {
+      agent.clear();
+      await app.close();
+    }
+  },
+);
+
+for (const language of LANGUAGES)
+  void test(
+    `in ${language}, Force stop has room beside a written message in a small window, and a press right after it landed does nothing`,
+    LIMIT,
+    async () => {
+      const agent = stubborn(`force-narrow-${language}`);
+      const calls = firstTurnCalls(FORM).slice(0, 3);
+      const turns = [{ calls, waits: true, program: agent.program }, NEXT];
+      const app = await appWith(`force-narrow-${language}`, language, turns);
+      const { page } = app;
+      const say = messagesOf(language);
+      let rest: (() => void) | undefined;
+      try {
+        await setPageSize(page, { width: 960, height: 640 });
+        await send(page, say, LINK);
+        const pids = await agent.pids();
+        const force = await stopUnheard(page, say);
+        await box(page, say).fill(WORDS);
+        await shown(button(page, say("composer.queue")));
+        await attachmentShot(page, join(shots, `narrow-offered-${language}-light.png`));
+        const at = await force.boundingBox();
+        assert.ok(at);
+        // Once Force stop has gone, the agent menu stands under its left end in English, and in
+        // Arabic the button that sends what is written.
+        const point = { x: at.x + 10, y: at.y + at.height / 2 };
+        const forcing = say("composer.forceStopping");
+        await page.evaluate(pressFoot, { ...point, after: forcing });
+        rest = keepGoing(pids);
+        await force.click();
+        await shown(button(page, forcing));
+        await attachmentShot(page, join(shots, `narrow-forcing-${language}-light.png`));
+        rest();
+        await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
+        assert.deepEqual(running(pids), []);
+        assert.equal(await page.evaluate(pressedButton), "");
+        assert.equal(await picker(page).count(), 0);
+        assert.equal(await box(page, say).inputValue(), WORDS);
+        assert.equal(await messages(page).count(), 1);
+        // Half a second later the same press counts.
+        await shownWhen(
+          page,
+          () => performance.now() - Number(document.body.dataset["pressedAt"]) > 600,
+        );
+        await page.evaluate(pressFoot, point);
+        await shown(language === "ar" ? messages(page).nth(1) : picker(page));
+      } finally {
+        rest?.();
+        agent.clear();
+        await app.close();
+      }
+    },
+  );
+
+void test(
+  "by keyboard alone, a search is stopped and then ended by force, and the focus is in the message box after each press",
+  LIMIT,
+  async () => {
+    const agent = stubborn("force-keys");
+    const search = { calls: [], finds: [[BOARD]], waits: true, program: agent.program };
+    const app = await appWith("force-keys", "en", [search]);
+    const { page } = app;
+    const say = messagesOf("en");
+    /** Tabs on from the box until the button `name` has the focus. */
+    const reach = async (name: string, left = 6): Promise<void> => {
+      const there = await button(page, name).evaluate((one) => one === document.activeElement);
+      if (there) return;
+      assert.ok(left > 0, `The keyboard does not reach ${name}`);
+      await page.keyboard.press("Tab");
+      await reach(name, left - 1);
+    };
+    try {
+      await box(page, say).focus();
+      await page.keyboard.type(SOUGHT);
+      await page.keyboard.press("Enter");
+      const pids = await agent.pids();
+      await shown(button(page, say("composer.stop")), { timeout: STEP_MS });
+      await box(page, say).focus();
+      await reach(say("composer.stop"));
+      await page.keyboard.press("Enter");
+      await shown(button(page, say("composer.stopping")).last());
+      assert.equal(await focused(page), "composer");
+      await shown(button(page, say("composer.forceStop")), { timeout: STEP_MS });
+      assert.equal(await focused(page), "composer");
+      // A search has no page, so none is said to stay open. A screen reader hears the notice.
+      const says = page.getByRole("alert").filter({ hasText: say("composer.ignoresStop") });
+      const lines = [say("composer.ignoresStop"), say("composer.ignoresStopHelp")];
+      assert.deepEqual(await says.locator("p").allInnerTexts(), lines);
+      await reach(say("composer.forceStop"));
+      await page.keyboard.press("Space");
+      await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
+      assert.deepEqual(running(pids), []);
+      assert.equal(await focused(page), "composer");
+      // No key of the journey wrote in the box or sent anything.
+      assert.equal(await box(page, say).inputValue(), "");
+      assert.equal(await messages(page).count(), 1);
     } finally {
       agent.clear();
       await app.close();

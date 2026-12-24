@@ -100,16 +100,17 @@ const stepsOf = (run: JobRun): StepRow[] => [
   ).rows,
 ];
 
-/** One run's line: how long it worked, with its steps, live while it works. */
-function lineOf(run: JobRun, now: Date | null, detailed: boolean): FeedItem {
+/** One run's line: how long it worked, with its steps, live while it works, and whether it stops. */
+function lineOf(run: JobRun, now: Date | null, detailed: boolean, stopping = false): FeedItem {
   const steps: readonly RunRow[] = detailed ? detailedRows(run.events, stepOf) : stepsOf(run);
   const started = date(run.startedAt);
   const ended = run.endedAt === null ? now : date(run.endedAt);
   // Activity tells us a turn is running, but cannot identify it as this saved run.
   if (ended === null) return { kind: "run", at: started, seconds: null, steps };
   const seconds = Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000));
-  const live = run.state === "working" ? { live: true } : {};
-  return { kind: "run", at: started, seconds, steps, ...live };
+  if (run.state !== "working") return { kind: "run", at: started, seconds, steps };
+  const stops = stopping ? { stopping } : {};
+  return { kind: "run", at: started, seconds, steps, live: true, ...stops };
 }
 
 /** What the feed is built from: the run whose events are read, the page's language and more. */
@@ -337,7 +338,11 @@ function feedOf(
           return { items: withEvent(items, event, feeding), shown };
         },
         {
-          items: [...before.items, ...tookOverLine(view.runs, index), lineOf(run, now, detailed)],
+          items: [
+            ...before.items,
+            ...tookOverLine(view.runs, index),
+            lineOf(run, now, detailed, view.stopping),
+          ],
           shown: before.shown,
         },
       );

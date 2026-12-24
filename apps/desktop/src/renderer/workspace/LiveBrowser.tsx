@@ -27,7 +27,7 @@ import { usePointing } from "./use-pointing.ts";
  * The tab's latest state, from the main process, or undefined before a page opens. The pane asks
  * for it on mount, because the tab keeps its page while the person visits another page of the app.
  */
-function useTabState(onTrouble: () => void): TabState | undefined {
+export function useTabState(onTrouble: (error: unknown) => void): TabState | undefined {
   const [state, setState] = useState<TabState>();
   useEffect(() => {
     let heard = false;

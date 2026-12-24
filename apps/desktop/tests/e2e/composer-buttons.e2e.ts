@@ -30,11 +30,11 @@ import {
   watchButton,
   watchedStates,
   watchedTimes,
-  watchedWords,
-  watchWords,
+  watchedName,
+  watchName,
 } from "./composer-buttons-steps.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, send, stopNote } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { drawnPng, holds, pick, png } from "./picture-steps.ts";
 
@@ -65,7 +65,15 @@ const WORDS = {
 const field = (page: Page, say: Say) => page.getByRole("textbox", { name: say("composer.label") });
 /** The box's send, queue and Stop buttons, from the start of the foot to its end. */
 const buttons = (page: Page, say: Say) =>
-  page.evaluate(boxButtons, [say("composer.send"), say("composer.queue"), say("composer.stop")]);
+  page.evaluate(boxButtons, [
+    say("composer.send"),
+    say("composer.queue"),
+    say("composer.stop"),
+    say("composer.stopping"),
+  ]);
+/** The run's line while its turn stops. */
+const heading = (page: Page, say: Say) =>
+  page.locator("[data-part=run]").getByRole("button", { name: say("composer.stopping") });
 /** A button at rest: its hover text is its name. */
 const on = (name: string) => ({ name, off: false, says: name });
 
@@ -95,8 +103,9 @@ for (const language of ["en", "ar"] as const) {
         await page.screenshot({ path: join(shots, `${language}-queue.png`) });
         await field(page, say).fill("");
         await stop.click({ timeout: STEP_MS });
-        const stopping = { name: stops, off: true, says: say("composer.stopping") };
+        const stopping = { ...on(say("composer.stopping")), off: true };
         await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+        await shown(heading(page, say));
         assert.deepEqual(await buttons(page, say), [stopping]);
         await page.screenshot({ path: join(shots, `${language}-stopping.png`) });
         // What is written meanwhile gets its button, and the pressed Stop keeps the foot's end.
@@ -139,7 +148,7 @@ for (const language of ["en", "ar"] as const) {
         await field(page, say).fill("a".repeat(MESSAGE_MAX));
         assert.deepEqual(await buttons(page, say), [on(sends)]);
         await field(page, say).fill("");
-        await page.evaluate(watchButton, sends);
+        await page.evaluate(watchButton, [sends]);
         await pick(page, [png("question.png", await drawnPng(page, "Why this job?"))]);
         await holds(page, say, 1);
         assert.deepEqual(await buttons(page, say), [off(say("composer.placeholderPictures"))]);
@@ -207,7 +216,7 @@ void test(
       await send(page, say, LINK);
       const stop = page.getByRole("button", { name: stops, exact: true });
       await shown(stop, { timeout: STEP_MS });
-      await page.evaluate(watchButton, stops);
+      await page.evaluate(watchButton, [stops, say("composer.stopping")]);
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       await page.screenshot({ path: join(shots, "en-dark-stopping.png") });
@@ -220,11 +229,12 @@ void test(
       const waited = (await page.evaluate(() => performance.now())) - went;
       assert.ok(waited >= PATIENCE_MS - 50, `Force stop came after ${waited} ms`);
       assert.deepEqual(await buttons(page, say), []);
+      assert.equal(await heading(page, say).count(), 1, "The run no more says that it stops");
       assert.equal(await stopNote(page, say).count(), 0);
-      await page.evaluate(watchWords, forcing);
+      await page.evaluate(watchName, forcing);
       await force.click({ timeout: STEP_MS });
       await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
-      assert.equal(await page.evaluate(watchedWords), "off");
+      assert.equal(await page.evaluate(watchedName), "off");
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");
@@ -264,6 +274,38 @@ void test(
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       writeFileSync(lands, "");
       await shown(stopNote(page, say), { timeout: STEP_MS });
+    } finally {
+      // A test that failed before its cue leaves no stop held.
+      writeFileSync(lands, "");
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "the focus on a Stop that goes as its run ends goes on in the message box",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("composer-buttons-focus");
+    const lands = join(userData, "stop-lands");
+    const turns = [{ calls: firstTurnCalls(FORM).slice(0, 1), waits: true, stopsWhen: lands }];
+    writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(userData, { language: "en", appearance: "light" });
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await send(page, say, LINK);
+      const stop = page.getByRole("button", { name: say("composer.stop"), exact: true });
+      await shown(stop, { timeout: STEP_MS });
+      await stop.focus();
+      // Stopped from elsewhere, as a phone does, so no press of this Stop moved the focus.
+      const stopped = page.evaluate((id) => window.applycalm.stopJob(id), shownId(page));
+      await shown(heading(page, say));
+      assert.equal(await stop.evaluate((button) => button === document.activeElement), true);
+      writeFileSync(lands, "");
+      await stopped;
+      await shown(stopNote(page, say), { timeout: STEP_MS });
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "composer");
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");

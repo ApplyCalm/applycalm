@@ -88,6 +88,7 @@ export function steeringOf(runs: Sharing): Steering {
         ...activityOf(runs, application),
         ...(takingOf(runs, application) === undefined ? {} : { takesWords: true }),
         ...(steering.length === 0 ? {} : { steering }),
+        ...(fiber && runs.stoppedBy.has(fiber) ? { stopping: true } : {}),
         ...(fiber && runs.ends.ignoresStop(fiber) ? { ignoresStop: true } : {}),
       };
     },
