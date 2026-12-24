@@ -1,11 +1,13 @@
 // Phone access: whether this computer listens for the person's phones, where, and what Settings
 // shows of it (docs/ARCHITECTURE.md §8). It is off until the person turns it on.
 import { randomInt } from "node:crypto";
+import { hostname } from "node:os";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
 import { listPhones, stillPaired } from "@applycalm/core/paired-devices";
 import type { PairingShown, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
+import { computerName } from "./computer-name.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { PhoneGuests, type GuestsOptions } from "./phone-guests.ts";
 import { computerKey } from "./phone-key.ts";
@@ -50,7 +52,7 @@ export class PhoneAccess {
       makeCall,
       changed,
       failed,
-      place: () => this.#listener.place,
+      place: () => ({ ...this.#listener.place, ...computerName(hostname()) }),
     });
     this.#listener = this.#newListener();
   }

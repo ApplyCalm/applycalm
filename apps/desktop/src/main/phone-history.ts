@@ -1,0 +1,78 @@
+// What happened last on an application, for the short history under a phone's cards. It names steps
+// and what they were about, and none of the person's answers or the CV's lines.
+import type { PastStep, PhoneJob } from "@applycalm/core/phone-link/job";
+import type { FeedEvent, JobView } from "../shared/job.ts";
+
+type Past = NonNullable<PhoneJob["history"]>[number];
+/** What happened, and what it was about. */
+type Step = Pick<Past, "about"> & { readonly what: PastStep };
+type Seen = Pick<JobView, "runs" | "cvs">;
+type Of<K extends FeedEvent["kind"]> = Extract<FeedEvent, { kind: K }>;
+
+/** The most a phone shows. The whole feed is on the computer. */
+const MOST = 8;
+
+/** What is named by its kind alone. */
+const PLAIN: ReadonlyMap<FeedEvent["kind"], PastStep> = new Map([
+  ["tailor", "wroteCv"],
+  ["tailorAsked", "askedCvChanges"],
+  ["tailorApproved", "savedCv"],
+  ["filled", "filled"],
+  ["attached", "attachedCv"],
+  ["handoff", "ready"],
+]);
+
+const siteAnswer = (confirmed: boolean, site: Of<"site"> | undefined): Step => {
+  const about = site === undefined ? {} : { about: site.domain };
+  if (site?.board) return { what: confirmed ? "boardConfirmed" : "boardRefused", ...about };
+  if (site?.framed) return { what: confirmed ? "framedConfirmed" : "framedRefused", ...about };
+  return { what: confirmed ? "siteConfirmed" : "siteRefused", ...about };
+};
+
+class History {
+  readonly #view: Seen;
+  readonly #past: Past[] = [];
+  #site: Of<"site"> | undefined;
+  readonly #questions = new Map<number, string>();
+
+  constructor(view: Seen) {
+    this.#view = view;
+    for (const event of view.runs.flatMap(({ events }) => events)) this.#add(event);
+  }
+
+  get last(): Past[] {
+    return this.#past.slice(-MOST);
+  }
+
+  #add(event: FeedEvent): void {
+    if (event.kind === "site") this.#site = event;
+    if (event.kind === "question") this.#questions.set(event.number, event.question);
+    const past = this.#of(event);
+    // A form is filled field by field, which is one thing to a person who looks back.
+    if (past === undefined || (past.what === "filled" && this.#past.at(-1)?.what === "filled"))
+      return;
+    this.#past.push({ ...past, at: event.at });
+  }
+
+  #of(event: FeedEvent): Step | undefined {
+    if (event.kind === "step") return { what: event.step };
+    if (event.kind === "siteAnswer") return siteAnswer(event.confirmed, this.#site);
+    if (event.kind === "cvChoice") return { what: "choseCv", ...this.#cv(event.cv) };
+    if (event.kind === "answer") return { what: "answered", ...this.#question(event.number) };
+    if (event.kind === "handoff" && event.reason !== "ready_to_submit") return undefined;
+    const what = PLAIN.get(event.kind);
+    return what === undefined ? undefined : { what };
+  }
+
+  #cv(id: number): { readonly about?: string } {
+    const cv = this.#view.cvs.find((one) => one.id === String(id));
+    return cv === undefined ? {} : { about: cv.name };
+  }
+
+  #question(number: number): { readonly about?: string } {
+    const question = this.#questions.get(number);
+    return question === undefined ? {} : { about: question };
+  }
+}
+
+export const phoneHistory = (view: Seen): Past[] => new History(view).last;

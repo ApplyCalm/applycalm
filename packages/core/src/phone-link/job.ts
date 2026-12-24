@@ -114,6 +114,36 @@ export const CvApproved = Schema.Union([
 ]);
 export type CvApproved = typeof CvApproved.Type;
 
+/** The steps the computer names in the history, and the phone has words for. */
+export type PastStep =
+  | "foundJob"
+  | "openedJob"
+  | "readJob"
+  | "foundApplyPage"
+  | "foundBoardForm"
+  | "siteConfirmed"
+  | "siteRefused"
+  | "boardConfirmed"
+  | "boardRefused"
+  | "framedConfirmed"
+  | "framedRefused"
+  | "choseCv"
+  | "wroteCv"
+  | "askedCvChanges"
+  | "savedCv"
+  | "filled"
+  | "attachedCv"
+  | "answered"
+  | "ready";
+
+/** One thing that happened. A phone passes over a `what` it does not know. */
+const Past = Schema.Struct({
+  what: Schema.String,
+  at: Schema.String,
+  /** The site, the CV or the question it is about. */
+  about: Schema.optionalKey(Schema.String),
+});
+
 export const PhoneJob = Schema.Struct({
   application: Schema.String,
   /** Null until the agent reads the job. */
@@ -148,5 +178,7 @@ export const PhoneJob = Schema.Struct({
   cvSaved: Schema.Boolean,
   /** The name of the person's own file, when they approved it and the form took no other. */
   ownSent: Schema.optionalKey(Schema.String),
+  /** The last things that happened, the latest last. A computer from before this sends none. */
+  history: Schema.optionalKey(Schema.Array(Past)),
 });
 export type PhoneJob = typeof PhoneJob.Type;

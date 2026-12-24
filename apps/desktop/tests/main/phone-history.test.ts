@@ -1,0 +1,72 @@
+// The short history of an application on a phone. Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { phoneHistory } from "../../src/main/phone-history.ts";
+import type { FeedEvent } from "../../src/shared/job.ts";
+
+const at = "2026-12-24T09:00:00.000Z";
+const domain = "jobs.example.com";
+const SITE = { kind: "site", address: `https://${domain}/7`, domain, at } as const;
+const FILLED = { kind: "filled", field: "City", from: "profile", at } as const;
+const WHY = "Why do you want to work with books?";
+const QUESTION = { kind: "question", number: 1, question: WHY, draft: "", at } as const;
+
+const pastOf = (...events: readonly FeedEvent[]) => {
+  const run = { id: 1, state: "ended", startedAt: at, endedAt: at, events } as const;
+  const cvs = [{ id: "2", name: "Shops", language: "en", title: "Manager" }];
+  return phoneHistory({ runs: [run], cvs });
+};
+
+void test("each step is named with the site, the CV or the question it is about", () => {
+  const past = pastOf(
+    { kind: "step", step: "readJob", at },
+    SITE,
+    { kind: "siteAnswer", confirmed: true, at },
+    { kind: "cvChoice", cv: 2, at },
+    { ...QUESTION, saveable: true },
+    { kind: "answer", number: 1, text: "I love them.", saved: false, at },
+  );
+  assert.deepEqual(past, [
+    { what: "readJob", at },
+    { what: "siteConfirmed", about: domain, at },
+    { what: "choseCv", about: "Shops", at },
+    { what: "answered", about: WHY, at },
+  ]);
+});
+
+const answered = (site: { board?: true; framed?: true }, confirmed: boolean) =>
+  pastOf({ ...SITE, ...site }, { kind: "siteAnswer", confirmed, at }).map(({ what }) => what);
+
+void test("an answer on a job board or a frame is named as such", () => {
+  assert.deepEqual(answered({ board: true }, true), ["boardConfirmed"]);
+  assert.deepEqual(answered({ board: true }, false), ["boardRefused"]);
+  assert.deepEqual(answered({ framed: true }, true), ["framedConfirmed"]);
+  assert.deepEqual(answered({ framed: true }, false), ["framedRefused"]);
+  assert.deepEqual(answered({}, false), ["siteRefused"]);
+});
+
+void test("fields filled in a row are one step, and the last eight steps are sent", () => {
+  const attached = { kind: "attached", field: "CV", file: "resume.pdf", at } as const;
+  const names = pastOf(FILLED, FILLED, attached, FILLED).map(({ what }) => what);
+  assert.deepEqual(names, ["filled", "attachedCv", "filled"]);
+  const many = Array.from({ length: 6 }, () => [FILLED, attached]).flat();
+  assert.equal(pastOf(...many).length, 8);
+});
+
+void test("nothing the person answered, filled in or approved is in it", () => {
+  const past = pastOf(
+    { ...FILLED, field: "Phone number" },
+    { kind: "answer", number: 1, text: "A private answer", saved: true, at },
+    { kind: "tailorAsked", comments: [{ line: "A line", text: "Shorter" }], dropped: [], at },
+    { kind: "tailorApproved", kept: [0], file: "resume.pdf", at },
+    { kind: "handoff", reason: "login_required", message: "Sign in.", at },
+    { kind: "handoff", reason: "ready_to_submit", message: "Read it.", at },
+  );
+  assert.deepEqual(past, [
+    { what: "filled", at },
+    { what: "answered", at },
+    { what: "askedCvChanges", at },
+    { what: "savedCv", at },
+    { what: "ready", at },
+  ]);
+});

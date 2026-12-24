@@ -11,6 +11,7 @@ import { waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
 import type { FeedEvent, JobView } from "../shared/job.ts";
+import { phoneHistory } from "./phone-history.ts";
 import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
 import type { Workspace } from "./workspace.ts";
@@ -147,5 +148,6 @@ export async function phoneJob(
     cvChanges: cards.tailoring ? changesCard(view, cards.off) : null,
     ended: endedOf(runs.at(-1)?.events.at(-1)),
     ...approvedCv(events),
+    history: phoneHistory(view),
   };
 }

@@ -54,7 +54,15 @@ const Waiting = Schema.Struct({
 });
 const Refused = Schema.Struct({ ...pair, state: Schema.Literal("refused") });
 /** Sent on each connection of a phone the person allowed, so it learns a new address in time. */
-const Allowed = Schema.Struct({ ...pair, state: Schema.Literal("allowed"), ...Place.fields });
+const Allowed = Schema.Struct({
+  ...pair,
+  state: Schema.Literal("allowed"),
+  ...Place.fields,
+  /** What the computer calls itself. One from before this says only where it is. */
+  name: Schema.optionalKey(PhoneName),
+});
+/** What a phone hears of the computer that allowed it. */
+export type Computer = Omit<typeof Allowed.Type, "type" | "state">;
 export type NotAllowed = typeof Waiting.Type | typeof Refused.Type;
 
 /** An application, as the desktop's own calls name it (`ApplicationIdSchema`). */

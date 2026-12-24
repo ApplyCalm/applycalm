@@ -63,7 +63,8 @@ void test("a phone sees each question that waits, and nothing of the person's pr
     await workspace(askQuestion(fill, { question, draft: "Leeds", options }));
     await workspace(endRun(fill, "ended"));
     const view = await viewOf(workspace, application);
-    assert.deepEqual(await phoneViewOf(workspace, view), {
+    const { history, ...job } = await phoneViewOf(workspace, view);
+    assert.deepEqual(job, {
       ...NOTHING,
       application: String(application),
       company: "Orchard Lane",
@@ -75,6 +76,17 @@ void test("a phone sees each question that waits, and nothing of the person's pr
       questions: [{ number: 1, question, draft: "Leeds", saveable: true, options }],
       cvSaved: true,
     });
+    // Each step so far, about a site or a CV, and none of the person's own words.
+    assert.deepEqual(
+      history?.map(({ what, about }) => [what, about]),
+      [
+        ["foundApplyPage", undefined],
+        ["siteConfirmed", new URL(ORCHARD).hostname],
+        ["choseCv", "Support"],
+        ["wroteCv", undefined],
+        ["savedCv", undefined],
+      ],
+    );
     // Once the person moves it out of work, its question waits no more.
     await workspace(moveApplication(application, "applied"));
     const moved = await phoneViewOf(workspace, await viewOf(workspace, application));

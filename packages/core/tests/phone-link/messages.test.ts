@@ -46,6 +46,7 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "pair", state: "waiting", digits: "004210" },
   { type: "pair", state: "refused" },
   { type: "pair", state: "allowed", ...PLACE },
+  { type: "pair", state: "allowed", ...PLACE, name: "Mina’s Mac" },
   { type: "needsYou", waiting: [{ ...WAITING, kind: "site" }] },
   { type: "jobChanged", application: "42" },
   {
