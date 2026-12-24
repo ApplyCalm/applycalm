@@ -61,11 +61,17 @@ export function QueuedComposer(props: QueuedComposerProps) {
       asking: { models: settingsModels(view.agent, settings), ask },
     };
   // Files go with a new message alone, so the box takes none for a change of words.
-  const words = { onSend: save, attach: undefined, dropsOf: undefined, goOn: undefined };
+  const words = {
+    onSend: save,
+    attach: undefined,
+    dropsOf: undefined,
+    goOn: undefined,
+    sent: undefined,
+  };
   const editing = edit && { editing: true, ...words };
   return (
     <DraftOwnerContext value={edit === undefined ? application : editBox(application)}>
-      <Composer {...box} goOn={goOn} {...editing} {...menus} />
+      <Composer {...box} goOn={goOn} sent={messages} {...editing} {...menus} />
     </DraftOwnerContext>
   );
 }

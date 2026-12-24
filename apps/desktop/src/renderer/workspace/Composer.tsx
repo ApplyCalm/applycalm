@@ -37,6 +37,7 @@ import { useDraftFiles } from "./use-draft-files.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
 import { type BoxMenus, useBoxMenus } from "./use-box-menus.ts";
 import type { Asking } from "./use-model-menu.ts";
+import type { RecallOf } from "./use-recall.ts";
 import type { Clearing } from "./use-slash-menu.ts";
 
 /**
@@ -76,6 +77,8 @@ interface ComposerProps {
   readonly goOn?: (() => (() => void) | undefined) | undefined;
   /** The box takes "@" with a model's name, which asks a helper on it. */
   readonly asking?: Asking | undefined;
+  /** The messages the person sent here, which Up in the empty box brings back (use-recall.ts). */
+  readonly sent?: RecallOf["sent"];
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
@@ -286,7 +289,7 @@ export function Composer(props: ComposerProps) {
   const steers = props.takesWords === true && !attached && fields.length === 0;
   const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
   const { ready, ...shows } = { ...sendingOf(props, { box, draft }), ...way.button };
-  const menus = useBoxMenus({ box, change, clearing: props.clearing, asking, field });
+  const menus = useBoxMenus({ ...props, box, change, field, draftKey: key });
   const sendNow = () => {
     // A command is no message, so what holds a message back does not hold it.
     if (menus.commands.takesSend()) field.current?.focus();

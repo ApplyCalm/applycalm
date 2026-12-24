@@ -512,6 +512,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 576. Stop an act of the agent on a field that waits once its turn has ended. Playwright asks the page again and again whether the field is ready, and one such script that is already on its way still acts after the turn's end (`act.ts`). `takes.e2e.ts` failed twice on a busy Mac, each time on a choice in a list that came after the turn's end. This is the likely cause, read from the code and not proven.
 568. Go from a quote in a sent message to the reply it comes from, as T3 Code's citation chip does. The quote is plain text today and does not know its reply.
 569. Quote a helper's answer in the message box. Its row in the feed has no quote or copy button (`QuoteMessage.tsx` stands under the agent's own words).
+570. Bring back the messages a person sent to a helper with Up too. The feed keeps them in the helpers' rows, so `use-recall.ts` never sees them.
 
 ## Job searches
 
