@@ -4,12 +4,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { listApplications } from "@applycalm/core/applications";
 import { dueTurn } from "@applycalm/core/fit";
-import { keepMessage } from "@applycalm/core/messages";
+import { keepMessage, messagesOf } from "@applycalm/core/messages";
 import type { ProposedJob } from "@applycalm/core/other-applications";
-import type { ApprovalAnswer } from "@applycalm/core/run-events";
 import { runsOf, startRun } from "@applycalm/core/runs";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { approvals } from "../../src/main/job-approvals.ts";
+import { type AddEnded, approvals } from "../../src/main/job-approvals.ts";
 import {
   linksIn,
   MOST_PROPOSED,
@@ -17,6 +18,7 @@ import {
   proposals,
   turnProposals,
 } from "../../src/main/proposed-jobs.ts";
+import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
 
@@ -26,10 +28,11 @@ const GRID: ProposedJob = { company: "Harbor Grid", role: "Designer" };
 const LINK = "https://harbor-grid.example/jobs/7?from=list";
 const still = () => new AbortController().signal;
 
+const NO: AddEnded = { ended: "refused" };
+
 /** The proposals of a turn whose person answers as `answers` says, in order. */
-function turn(answers: readonly ApprovalAnswer[], part: Partial<Proposing> = {}) {
+function turn(answers: readonly AddEnded[], part: Partial<Proposing> = {}) {
   const shown: ProposedJob[] = [];
-  const added: ProposedJob[] = [];
   const said = { words: 0, looked: false };
   const propose = proposals({
     ask: async (job) => {
@@ -38,25 +41,60 @@ function turn(answers: readonly ApprovalAnswer[], part: Partial<Proposing> = {})
       assert.ok(answer);
       return answer;
     },
-    add: async (job) => added.push(job),
     links: async () => linksIn([`Add this one too: ${LINK}.`]),
     words: async () => said.words,
     looked: () => said.looked,
     holdMs: 10_000,
     ...part,
   });
-  return { propose: (job: ProposedJob) => propose(job, still()), shown, added, said };
+  return { propose: (job: ProposedJob) => propose(job, still()), shown, said };
 }
 
 void test("a yes adds the job once, however often the agent proposes it", LIMIT, async () => {
-  const { propose, shown, added } = turn(["allowed"]);
-  assert.deepEqual(await propose({ ...GRID, link: LINK }), { status: "added", threadId: 1 });
-  assert.deepEqual(await propose({ ...GRID, link: LINK }), { status: "added", threadId: 1 });
-  assert.deepEqual([shown.length, added], [1, [{ ...GRID, link: LINK }]]);
+  const { propose, shown, said } = turn([{ added: 4 }]);
+  const added = { status: "added", threadId: 4 };
+  const link = "https://harbor-grid.example/jobs/9";
+  assert.deepEqual(await propose({ ...GRID, link }), added);
+  // The agent looked since, and the link is none of the person's, but its card is over already.
+  said.looked = true;
+  said.words = 1;
+  assert.deepEqual(await propose({ ...GRID, link }), added);
+  assert.deepEqual(await propose(GRID), added);
+  assert.deepEqual(shown, [{ ...GRID, link }]);
 });
 
+void test(
+  "a card still open takes the same job again after a look, with its link or without",
+  LIMIT,
+  async () => {
+    const answered = Promise.withResolvers<AddEnded>();
+    const { propose, said } = turn([], { ask: () => answered.promise, holdMs: 1 });
+    const link = "https://harbor-grid.example/jobs/9";
+    assert.deepEqual(await propose({ ...GRID, link }), { status: "waitsForYes" });
+    said.looked = true;
+    for (const job of [{ ...GRID, link }, GRID])
+      assert.deepEqual(await propose(job), { status: "waitsForYes" });
+    answered.resolve({ added: 4 });
+    assert.deepEqual(await propose(GRID), { status: "added", threadId: 4 });
+  },
+);
+
+void test(
+  "a yes ApplyCalm could not keep tells the agent that nothing was added",
+  LIMIT,
+  async () => {
+    const { propose, shown } = turn([{ ended: "overtaken" }]);
+    for (let at = 0; at < 2; at += 1) {
+      const came = await propose(GRID);
+      assert.ok(came.status === "no");
+      assert.match(came.message, /could not add/);
+    }
+    assert.equal(shown.length, 1);
+  },
+);
+
 void test("a no holds until the person writes again, and nothing is added", LIMIT, async () => {
-  const { propose, shown, added, said } = turn(["refused", "unanswered", "allowed"]);
+  const { propose, shown, said } = turn([NO, { ended: "unanswered" }]);
   const [first, again] = [await propose(GRID), await propose(GRID)];
   assert.ok(first.status === "no" && again.status === "no");
   assert.match(first.message, /said no/);
@@ -66,23 +104,22 @@ void test("a no holds until the person writes again, and nothing is added", LIMI
   const left = await propose(GRID);
   assert.ok(left.status === "no");
   assert.match(left.message, /ended with no answer/);
-  assert.deepEqual(added, []);
 });
 
 void test(
   "another job waits for the first one's answer, and a turn proposes five at most",
   LIMIT,
   async () => {
-    const answered = Promise.withResolvers<ApprovalAnswer>();
+    const answered = Promise.withResolvers<AddEnded>();
     const { propose, shown } = turn([], { ask: () => answered.promise, holdMs: 1 });
     assert.deepEqual(await propose(GRID), { status: "waitsForYes" });
     const second = await propose({ ...GRID, role: "Engineer" });
     assert.ok(second.status === "no");
     assert.match(second.message, /still waits/);
     assert.equal(shown.length, 0);
-    answered.resolve("refused");
+    answered.resolve(NO);
 
-    const many = turn(Array.from({ length: MOST_PROPOSED }, () => "refused" as const));
+    const many = turn(Array.from({ length: MOST_PROPOSED }, () => NO));
     for (let at = 0; at < MOST_PROPOSED; at += 1)
       await many.propose({ ...GRID, role: `Role ${at}` });
     const over = await many.propose({ ...GRID, role: "One more" });
@@ -96,7 +133,7 @@ void test(
   "a link is checked as a pasted one, and after a look only the person's own is taken",
   LIMIT,
   async () => {
-    const { propose, shown, said } = turn(["refused", "refused", "refused"]);
+    const { propose, shown, said } = turn([NO, NO, NO]);
     const refused = async (job: ProposedJob) => {
       const came = await propose(job);
       return came.status === "no" ? came.message : came.status;
@@ -111,7 +148,7 @@ void test(
     assert.equal(shown.length, 0);
     assert.match(await refused({ ...GRID, link: LINK }), /said no/);
     assert.match(await refused(GRID), /said no/);
-    assert.equal(shown.length, 2);
+    assert.equal(shown.length, 1);
   },
 );
 
@@ -128,8 +165,10 @@ async function realTurn(workspace: Workspace, folder: string) {
   const run = await workspace(startRun(application, "codex"));
   const card = Promise.withResolvers<void>();
   const changed: number[] = [];
+  const failed: unknown[] = [];
   const running = {
     ...options,
+    takeFailed: (error: unknown) => failed.push(error),
     changed: (id: number) => {
       changed.push(id);
       if (live.waitingApprovals(application).length > 0) card.resolve();
@@ -143,7 +182,7 @@ async function realTurn(workspace: Workspace, folder: string) {
     () => true,
     { holdMs: 10_000, awayMs: 10_000 },
   );
-  return { application, run, live, card: card.promise, changed, propose, ended };
+  return { application, run, live, card: card.promise, changed, failed, propose, ended };
 }
 
 void test(
@@ -169,8 +208,45 @@ void test(
       assert.deepEqual(await workspace(runsOf(added.threadId)), []);
       assert.equal(await workspace(dueTurn(added.threadId)), "job");
       assert.ok(changed.includes(added.threadId));
-      const kept = JSON.stringify(await workspace(runsOf(application)));
-      assert.ok(!kept.includes("harbor-grid"), "the run keeps no word of the card");
+      assert.deepEqual(await workspace(messagesOf(added.threadId)), []);
+      const opened = await workspace(storedJob(added.threadId));
+      assert.deepEqual([opened.messages, opened.suggestedAt], [[], made?.createdAt]);
+      assert.equal((await workspace(storedJob(application))).suggestedAt, undefined);
+      const kept = (await workspace(runsOf(application))).flatMap(({ events }) => events);
+      const answer = kept.find((event) => event.kind === "approvalAnswer");
+      assert.equal(answer?.added, added.threadId);
+      assert.ok(!JSON.stringify(kept).includes("Harbor"), "the run names it by its id alone");
+    }),
+);
+
+void test(
+  "a yes whose application can't be kept says so in the run and to the person, and adds nothing",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const { application, run, live, card, failed, propose } = await realTurn(workspace, folder);
+      const came = propose(GRID, still());
+      await card;
+      await workspace(
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) => sql`
+          CREATE TRIGGER full BEFORE INSERT ON applications
+          BEGIN SELECT RAISE(ABORT, 'no room'); END
+        `,
+        ),
+      );
+      live.answerApproval(application, { run, number: 1, allowed: true });
+      const heard = await came;
+      assert.ok(heard.status === "no");
+      assert.match(heard.message, /said yes, but ApplyCalm could not add/);
+      assert.equal(failed.length, 1);
+      assert.equal((await workspace(listApplications)).length, 1);
+      const kept = (await workspace(runsOf(application))).flatMap(({ events }) => events);
+      assert.deepEqual(
+        kept.flatMap((event) => (event.kind === "approvalAnswer" ? [event.answer] : [])),
+        ["overtaken"],
+      );
     }),
 );
 

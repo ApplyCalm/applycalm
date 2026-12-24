@@ -1,7 +1,14 @@
 // What the agent asks the person before it acts, in a run with their own setup (ARCHITECTURE
 // §3.3) or in the mode that asks before each step (step-asks.ts). What it wants to do lives here alone
 // while it waits: the workspace keeps that it asked and how that ended (core's approvals.ts).
-import { answerApproval, askApproval, yesNotHeard } from "@applycalm/core/approvals";
+import {
+  answerAdding,
+  answerApproval,
+  type ApprovalAsk,
+  askApproval,
+  yesNotHeard,
+} from "@applycalm/core/approvals";
+import { addProposed } from "@applycalm/core/other-applications";
 import type { ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import type { ApprovalGiven } from "../shared/approval-answer.ts";
@@ -32,6 +39,16 @@ export type AskHow = (...ask: Parameters<AskPerson>) => Promise<AskEnded>;
 
 const UNANSWERED: AskEnded = { answer: NO, ended: "unanswered" };
 
+type NewApplication = Extract<HarnessAsk, { readonly kind: "application" }>;
+
+/** How a suggested application ended: added under its id, or not. */
+export type AddEnded =
+  | { readonly added: number }
+  | { readonly ended: Exclude<ApprovalAnswer, "allowed"> };
+
+/** Shows the person the application an agent suggests, until `gone`, and adds it on their yes. */
+export type AskToAdd = (ask: NewApplication, gone: AbortSignal) => Promise<AddEnded>;
+
 /** The person's answer, or none when the request went before they gave one. */
 type Given = AskAnswer | undefined;
 
@@ -45,6 +62,8 @@ export interface Approvals {
   readonly asking: (turn: AskingTurn) => AskPerson;
   /** As `asking`, for a caller that tells a no from a request that went unanswered. */
   readonly askingHow: (turn: AskingTurn) => AskHow;
+  /** Asks about the application the agent of `turn` suggests. */
+  readonly askingToAdd: (turn: AskingTurn) => AskToAdd;
   /** The requests of `application` that wait on the person now, the first first. */
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /** The person's answer to one request of one live run. An answer to any other does nothing. */
@@ -56,7 +75,7 @@ export interface Approvals {
 }
 
 /** What the person does with what can wait for their yes: helpers, and requests of the agent. */
-export type PersonActs = HelperActs & Omit<Approvals, "asking" | "askingHow">;
+export type PersonActs = HelperActs & Omit<Approvals, "asking" | "askingHow" | "askingToAdd">;
 
 const wordOf = (given: Given): ApprovalAnswer => {
   if (given === undefined) return "unanswered";
@@ -124,55 +143,115 @@ async function endingOf(
   }
 }
 
+/** What the run keeps of `ask`: its kind, a server's name and the names of a suggested job. */
+function keptOf(ask: HarnessAsk): ApprovalAsk {
+  if (ask.kind === "server") return { asks: ask.kind, server: ask.server };
+  if (ask.kind !== "application") return { asks: ask.kind };
+  return { asks: ask.kind, job: { company: ask.company, role: ask.role } };
+}
+
 const requestOf = (held: Set<Held>, application: number, given: ApprovalGiven) =>
   [...held].find(
     ({ turn, run, number }) =>
       turn.application === application && run === given.run && number === given.number,
   );
 
+/** A request that is over: its number in its run, and the answer that still counts. */
+interface Heard {
+  readonly number: number;
+  readonly given: Given;
+}
+
+type Hears = (turn: AskingTurn, ask: HarnessAsk, over: AbortSignal) => Promise<Heard | undefined>;
+
+/** Keeps each request in its run and shows it. None comes back once its turn is over. */
+function hearing(options: JobRunOptions, held: Set<Held>): Hears {
+  const { workspace } = options;
+  return async (turn, ask, over) => {
+    const { application, run, ended, onSite } = turn;
+    if (over.aborted || !(await onSite())) return undefined;
+    const number = await workspace(askApproval(run, keptOf(ask)));
+    const { promise } = await answered(held, { turn, run, number, ask }, over);
+    refresh(options, application);
+    const given = await promise;
+    // The turn's own end keeps it as unanswered, with why the turn ended (core's endTurn).
+    if (ended.aborted) return undefined;
+    // The person can take the site back between the page's last look and their press.
+    const onIt = given?.allowed === true ? await onSite() : true;
+    return { number, given: onIt && !over.aborted ? given : undefined };
+  };
+}
+
+/** Runs `ask` for `turn`, or answers `none` when it failed, which the person is told. */
+async function told<A>(options: JobRunOptions, turn: AskingTurn, none: A, ask: () => Promise<A>) {
+  try {
+    return await ask();
+  } catch (error) {
+    // A turn that ended as this was kept has nothing to say of it.
+    if (!turn.ended.aborted) options.takeFailed(error);
+    return none;
+  } finally {
+    refresh(options, turn.application);
+  }
+}
+
+/** Asks about the applications the agent suggests. A yes and what it adds are kept together. */
+function addingFor(options: JobRunOptions, hears: Hears): Approvals["askingToAdd"] {
+  const { workspace } = options;
+  const add = async (turn: AskingTurn, ask: NewApplication, over: AbortSignal) => {
+    const heard = await hears(turn, ask, over);
+    if (heard === undefined) return { ended: "unanswered" } as const;
+    const { number, given } = heard;
+    const keep = (how: ApprovalAnswer) => workspace(answerApproval(turn.run, number, how));
+    if (given?.allowed !== true) {
+      const ended = given === undefined ? "unanswered" : "refused";
+      await keep(ended);
+      return { ended } as const;
+    }
+    try {
+      return { added: await workspace(answerAdding(turn.run, number, addProposed(ask))) };
+    } catch (error) {
+      if (turn.ended.aborted) return { ended: "unanswered" } as const;
+      options.takeFailed(error);
+      await keep("overtaken");
+      return { ended: "overtaken" } as const;
+    }
+  };
+  return (turn) => (ask, gone) =>
+    told<AddEnded>(options, turn, { ended: "unanswered" }, () =>
+      add(turn, ask, AbortSignal.any([turn.ended, gone])),
+    );
+}
+
 export function approvals(options: JobRunOptions): Approvals {
   const { workspace } = options;
   const held = new Set<Held>();
+  const hears = hearing(options, held);
   const ask = async (
     turn: AskingTurn,
     wanted: HarnessAsk,
     over: AbortSignal,
     stands: Parameters<AskPerson>[2],
   ): Promise<AskEnded> => {
-    const { application, run, ended, onSite } = turn;
-    if (over.aborted || !(await onSite())) return UNANSWERED;
-    const server = wanted.kind === "server" ? { server: wanted.server } : {};
-    const number = await workspace(askApproval(run, { asks: wanted.kind, ...server }));
-    const { promise } = await answered(held, { turn, run, number, ask: wanted }, over);
-    refresh(options, application);
-    const given = await promise;
-    // The turn's own end keeps it as unanswered, with why the turn ended (core's endTurn).
-    if (ended.aborted) return UNANSWERED;
-    // The person can take the site back between the page's last look and their press.
-    const onIt = given?.allowed === true ? await onSite() : true;
-    const kept = onIt && !over.aborted ? given : undefined;
-    const keep = (how: ApprovalAnswer) => workspace(answerApproval(run, number, how));
-    const how = await endingOf(kept, stands, () => keep("unanswered"));
+    const heard = await hears(turn, wanted, over);
+    if (heard === undefined) return UNANSWERED;
+    const { number, given } = heard;
+    const keep = (how: ApprovalAnswer) => workspace(answerApproval(turn.run, number, how));
+    const how = await endingOf(given, stands, () => keep("unanswered"));
     await keep(how);
-    const answer = how === "overtaken" || kept === undefined ? NO : kept;
+    const answer = how === "overtaken" || given === undefined ? NO : given;
     if (!over.aborted) return { answer, ended: how };
     // The agent went while the yes was being kept, so it never heard it.
-    if (how === "allowed") await workspace(yesNotHeard(run, number));
+    if (how === "allowed") await workspace(yesNotHeard(turn.run, number));
     return UNANSWERED;
   };
-  const askingHow: Approvals["askingHow"] = (turn) => async (wanted, gone, stands) => {
-    try {
-      return await ask(turn, wanted, AbortSignal.any([turn.ended, gone]), stands);
-    } catch (error) {
-      // A turn that ended as this was kept has nothing to say of it.
-      if (!turn.ended.aborted) options.takeFailed(error);
-      return UNANSWERED;
-    } finally {
-      refresh(options, turn.application);
-    }
-  };
+  const askingHow: Approvals["askingHow"] = (turn) => (wanted, gone, stands) =>
+    told(options, turn, UNANSWERED, () =>
+      ask(turn, wanted, AbortSignal.any([turn.ended, gone]), stands),
+    );
   return {
     askingHow,
+    askingToAdd: addingFor(options, hears),
     asking: (turn) => {
       const how = askingHow(turn);
       return async (...asked) => (await how(...asked)).answer;

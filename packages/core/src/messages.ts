@@ -3,7 +3,7 @@
 // this while the owner was away (PROGRESS, Questions 19).
 import { Clock, Effect, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { addApplication, type NewApplication, statusOf } from "./applications.ts";
+import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
 import { marker } from "./mention-marks.ts";
@@ -15,7 +15,7 @@ import {
   toColumn,
   type Written,
 } from "./message-fields.ts";
-import { clearOf, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
+import { clearOf, isPersons, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
 export const Message = Schema.Struct({ text: Schema.String, sentAt: Schema.String });
@@ -83,7 +83,7 @@ const STARTING_WORDS = 0;
  * Adds an application the person named in `words`, with no link yet, and keeps the words as its
  * first message, both or neither (ARCHITECTURE §5, step 1).
  */
-export const startFromWords = (words: string, job: Partial<NewApplication> = {}) =>
+export const startFromWords = (words: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const named = { company: null, roleTitle: null, location: null };
@@ -91,7 +91,6 @@ export const startFromWords = (words: string, job: Partial<NewApplication> = {})
       const id = yield* addApplication({
         ...named,
         status: "in_progress",
-        ...job,
         sourceUrl: null,
       });
       const starting = yield* keepMessage(id, words);
@@ -114,7 +113,7 @@ export const messagesOf = (application: number) =>
       Result: MessageRow,
       execute: (key) => sql`
         SELECT text, sent_at AS sentAt, fields FROM messages
-        WHERE application_id = ${key} ORDER BY id
+        WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });
     const stored = yield* findAll(application);

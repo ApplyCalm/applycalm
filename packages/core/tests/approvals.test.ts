@@ -2,7 +2,10 @@
 // (ARCHITECTURE §3.3): that it asked, and how that ended.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
+import { addApplication, listApplications } from "../src/applications.ts";
 import {
+  answerAdding,
   answerApproval,
   askApproval,
   endTurn,
@@ -48,6 +51,43 @@ void test("a request waits on the person, and their yes puts the agent back to w
     assert.deepEqual(await lastEvents(folder, application, 2), [
       { kind: "approval", number: 1, asks: "command", at },
       { kind: "approvalAnswer", number: 1, answer: "allowed", at },
+    ]);
+  }));
+
+const JOB = { company: "Orchard Lane", role: "Designer" };
+
+void test("a yes to a suggested application is kept with what it added, or neither is", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW, startRun(application, "claude"));
+    const asking = askApproval(run, { asks: "application", job: JOB });
+    const number = await atTime(folder, NOW, asking);
+    assert.deepEqual(await waits(folder, application), {
+      kind: "approval",
+      key: `approval:${run}:1`,
+      request: true,
+      suggestion: true,
+    });
+    const add = addApplication({
+      company: JOB.company,
+      roleTitle: JOB.role,
+      location: null,
+      sourceUrl: null,
+      status: "needs_you",
+    });
+    const fails = Effect.andThen(add, Effect.fail("no room"));
+    assert.equal(await failure(folder, answerAdding(run, number, fails)), "no room");
+    assert.equal((await inStore(folder, listApplications)).length, 1);
+    const asks = { kind: "approval", number: 1, asks: "application" };
+    assert.deepEqual(await lastEvents(folder, application, 1), [{ ...asks, job: JOB, at }]);
+
+    const added = await atTime(folder, NOW, answerAdding(run, number, add));
+    const ids = (await inStore(folder, listApplications)).map(({ id }) => id);
+    assert.deepEqual(new Set(ids), new Set([application, added]));
+    // The run names it by its id alone, so its delete takes the name along.
+    assert.deepEqual(await lastEvents(folder, application, 2), [
+      { ...asks, at },
+      { kind: "approvalAnswer", number: 1, answer: "allowed", added, at },
     ]);
   }));
 

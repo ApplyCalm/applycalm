@@ -46,3 +46,15 @@ void test("a job board's site or a frame's is not called the employer's", async 
     assert.deepEqual([title({}), title({ otherSite: true })], [own, other]);
   }
 });
+
+void test("a new application the agent suggests is told of as no permission", async () => {
+  for (const [language, permission, suggestion] of [
+    ["en", "The agent needs your permission to go on", "The agent suggests a new application"],
+    ["ar", "الوكيل بحاجة إلى إذنك ليتابع", "يقترح الوكيل طلبًا جديدًا"],
+  ] as const) {
+    const { t } = await startMainI18n(language);
+    const title = (waits: { suggestion?: true }) =>
+      noticeWords(t, { kind: "approval", ...waits }, { role: null, company: null }).title;
+    assert.deepEqual([title({}), title({ suggestion: true })], [permission, suggestion]);
+  }
+});
