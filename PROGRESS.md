@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Read the whole page anew just before the person is asked and again just before the act, so a yes cannot go to another field.
 - 2026-12-24 Find the option of a list before the person is asked about it, show its label on the card, and choose it only while its label, value and place are the same.
 - 2026-12-24 The agent also reads that its step may wait behind a card about a step it sent before, not only behind its own.
 - 2026-12-24 Say in the specs how Ask before each step works and what it keeps, with pictures of its card, its picker and its setting.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Tell a phone the size of a picture in the page's own pixels at any zoom, so a tap lands on what the picture shows there. On a page at 125% it landed a quarter too far.
 - 2026-12-24 Say in ARCHITECTURE §8 and PRIVACY what a phone sees and does in the live tab.
 - 2026-12-24 Test the live tab from a scripted phone in the real app, from the list of what waits to Submit.
-- 2026-12-24 Let a phone the person allowed watch the live tab of any application, take control of it, fill it and press Submit there. The phone app cannot show it yet.

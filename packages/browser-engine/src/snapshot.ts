@@ -2,7 +2,7 @@
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
-import { asideOf, type ReadsAside, takingTurns, timedReads } from "./aside.ts";
+import { asideOf, nowOf, type ReadsAside, takingTurns, timedReads } from "./aside.ts";
 import { asksPerson } from "./asks-person.ts";
 import { byAgent } from "./box-owner.ts";
 import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
@@ -77,6 +77,12 @@ export interface PageReader {
       found: Found,
     ) => Promise<A>,
   ) => Promise<A | undefined>;
+  /**
+   * Reads what the tab shows now, within `inRead`, by the refs of the agent's last read, for an act
+   * the person is asked about, or nothing when the page takes too long. The agent sees nothing of
+   * it, and its last read stays as it was, unless a frame shows another document since.
+   */
+  readonly shownNow: (tab: Page) => Promise<ReadonlyMap<string, Seen> | undefined>;
   /**
    * Reads the tab for the person, as `snapshot` does for the agent, and runs `use` on what it gave
    * before any other read or act. The agent's last read, the hosts it may open and what boxes told
@@ -526,6 +532,7 @@ export function pageReaderFor(
         const { tab } = await open;
         return byAgent(page, () => use(tab, shown, page, state.found));
       }),
+    shownNow: nowOf(last, limit, async (tab) => (await readLabelled(tab, state.seen)).seen),
     aside: asideOf({ inTurn, read: reads.aside, connected: playwright.current, limit }),
     boxWaits: held,
     links: () => state.links,
