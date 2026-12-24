@@ -76,15 +76,36 @@ export function finderOnPage(kit: Reads): Finder {
     const text = isHtml(of) ? call("HTMLElement", "innerText", of) : "";
     return typeof text === "string" ? text : "";
   };
+  const styleOf = (of: unknown, name: string): unknown => {
+    const computed: unknown = Reflect.get(globalThis, "getComputedStyle");
+    const style: unknown =
+      typeof computed === "function" ? Reflect.apply(computed, globalThis, [of]) : undefined;
+    return call("CSSStyleDeclaration", "getPropertyValue", style, name);
+  };
+  // A slot has no box of its own, so what stands in it shows where the box around the slot does.
+  const hasBox = (of: unknown): boolean => {
+    if (styleOf(of, "display") !== "contents")
+      return (
+        styleOf(of, "content-visibility") !== "hidden" &&
+        call("Element", "checkVisibility", of, { opacityProperty: true }) === true
+      );
+    const around = call("Node", "parentElement", of);
+    const root = around === null ? call("Node", "getRootNode", of) : null;
+    return hasBox(around ?? call("ShadowRoot", "host", root));
+  };
+  const shows = (of: unknown): boolean => styleOf(of, "visibility") === "visible" && hasBox(of);
+  // An SVG may hold an element of that name too, which is no slot.
+  const slotsIn = (of: unknown): unknown[] =>
+    listOf(call("Element", "querySelectorAll", of, "slot")).filter(isHtml);
   // The words of an element leave out what stands in a slot of it, though a person sees it there.
   const put = (slot: unknown): string[] =>
-    listOf(call("HTMLSlotElement", "assignedNodes", slot)).flatMap((each) => {
+    (shows(slot) ? listOf(call("HTMLSlotElement", "assignedNodes", slot)) : []).flatMap((each) => {
       if (call("Node", "nodeType", each) !== 1) return String(call("Node", "textContent", each));
-      if (call("Element", "matches", each, "slot") === true) return put(each);
-      return seen(each) ? label(each) : [];
+      if (isHtml(each) && call("Element", "matches", each, "slot") === true) return put(each);
+      return shows(each) ? label(each) : [];
     });
   const label = (of: unknown): string =>
-    [words(of), ...listOf(call("Element", "querySelectorAll", of, "slot")).flatMap(put)]
+    [words(of), ...slotsIn(of).flatMap(put)]
       .map((each) => each.trim())
       .filter((each) => each !== "")
       .join(" ");
