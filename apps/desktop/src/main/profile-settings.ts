@@ -8,6 +8,7 @@ import {
   PROFILE_NAME_MAX,
   profilesOf,
 } from "../shared/browser-profiles.ts";
+import { nameTaken } from "../shared/profile-names.ts";
 
 interface Named {
   readonly id: string;
@@ -21,10 +22,8 @@ function mustKnow(settings: KeptProfiles, id: string): void {
   if (!known(settings, id)) throw new Error("There is no such browser profile.");
 }
 
-/** Refuses a name another profile has, as the person could not tell the two apart. */
 function mustBeFree(settings: KeptProfiles, name: string, id?: string): void {
-  if (profilesOf(settings).some((one) => one.id !== id && one.name === name))
-    throw new Error("Another browser profile has this name.");
+  if (nameTaken(settings, name, id)) throw new Error("Another browser profile has this name.");
 }
 
 /** `settings` with a new profile called `name`. */

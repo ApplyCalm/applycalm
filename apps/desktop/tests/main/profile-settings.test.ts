@@ -20,6 +20,7 @@ import {
   profileOr,
   profilesOf,
 } from "../../src/shared/browser-profiles.ts";
+import { nameTaken } from "../../src/shared/profile-names.ts";
 import { isSettings, type Settings, SettingsChangeSchema } from "../../src/shared/settings.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "applycalm-profiles-"));
@@ -61,6 +62,18 @@ void test("no two profiles have one name", () => {
   assert.throws(() => withProfile(TWO, "Work"));
   assert.throws(() => withName(TWO, { id: "1", name: "Work" }));
   assert.deepEqual(withName(TWO, { id: WORK, name: "Work" }), TWO, "its own name is no clash");
+});
+
+void test("the word the app calls the first profile by is taken in every language of the app", () => {
+  for (const word of ["Main", "الرئيسي"]) {
+    assert.throws(() => withProfile(TWO, word), /has this name/, word);
+    assert.throws(() => withName(TWO, { id: WORK, name: word }), /has this name/, word);
+    assert.equal(nameTaken(TWO, word, WORK), true);
+    assert.equal(nameTaken(TWO, word, "1"), false, "the first one can keep it as its own name");
+    // Once the first has a name of its own, nothing on screen says the word any more.
+    const named = withName(TWO, { id: "1", name: "Private" });
+    assert.equal(profilesOf(withName(named, { id: WORK, name: word }))[1]?.name, word);
+  }
 });
 
 void test("there are only as many profiles as the app keeps", () => {

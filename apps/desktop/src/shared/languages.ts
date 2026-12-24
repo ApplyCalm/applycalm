@@ -10,11 +10,16 @@ export type Language = (typeof LANGUAGES)[number];
 /** The language every message is first written in, and the one shown when no other fits. */
 export const SOURCE_LANGUAGE: Language = "en";
 
-const MESSAGES: Readonly<Record<Language, object>> = { en, ar };
+const MESSAGES = { en, ar } satisfies Readonly<Record<Language, object>>;
 
 /** Every language's messages, as i18next takes them. */
 export const messageResources = () =>
   Object.fromEntries(Object.entries(MESSAGES).map(([code, app]) => [code, { app }]));
+
+/** What `word` picks from the messages of each language, such as a word no name may take. */
+export const inEveryLanguage = (
+  word: (messages: (typeof MESSAGES)[Language]) => string,
+): readonly string[] => LANGUAGES.map((language) => word(MESSAGES[language]));
 
 /** The language of the app's for a tag such as ar-EG or en_GB, or undefined when it has none. */
 export function languageOfTag(tag: string): Language | undefined {

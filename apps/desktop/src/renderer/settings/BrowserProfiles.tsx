@@ -1,6 +1,6 @@
 // Settings' browser profiles, which keep two sign-ins of one site apart (ARCHITECTURE §4.1).
 import { Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import {
@@ -30,30 +30,29 @@ function Problem({ children }: { readonly children: ReactNode }) {
 }
 
 /** What Remove takes with the profile called `name`, which the person reads before they choose. */
-function RemoveDialog({
-  name,
-  use,
-  onClose,
-  onRemove,
-}: {
-  readonly name: string;
-  readonly use: ProfileUse;
-  readonly onClose: () => void;
-  readonly onRemove: () => void;
-}) {
+function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
   const { t } = useTranslation();
+  const { use, open, close, remove } = removal;
+  const confirmed = useRef(false);
+  if (use === undefined) return null;
   return (
     <ConfirmDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+      open={open}
+      onOpenChange={(opens) => {
+        confirmed.current = false;
+        if (!opens) close();
       }}
+      finalFocus={() => (confirmed.current ? (list.current ?? true) : true)}
       title={t("settings.profiles.removeTitle", { name: isolated(name) })}
       confirm={t("settings.profiles.remove")}
       cancel={t("remove.cancel")}
-      onConfirm={onRemove}
+      onConfirm={() => {
+        confirmed.current = true;
+        remove();
+      }}
     >
-      <p>{t("settings.profiles.removeWhat")}</p>
+      <p>{t("settings.profiles.removeWhat", { name: isolated(next) })}</p>
+      <p className="text-ink-muted">{t("remove.final")}</p>
       {use.sites.length === 0 ? (
         <p>{t("settings.profiles.removeNone")}</p>
       ) : (
@@ -68,19 +67,19 @@ function RemoveDialog({
           </ul>
         </div>
       )}
-      <p className="text-ink-muted">{t("remove.final")}</p>
     </ConfirmDialog>
   );
 }
 
 /** Asks what Remove would take with a profile, then removes it, or says what keeps it. */
-function useRemove(profile: BrowserProfile, state: SettingsState) {
-  const [asked, setAsked] = useState<ProfileUse>();
+function useRemove(profile: BrowserProfile, state: SettingsState, onRemoved: () => void) {
+  const [use, setUse] = useState<ProfileUse>();
+  const [open, setOpen] = useState(false);
   const [kept, setKept] = useState<ProfileUse["atWork"] | "failed">();
   const read = async () => {
-    const use = await window.applycalm.getProfileUse(profile.id);
-    setKept(use.atWork.length === 0 ? undefined : use.atWork);
-    return use;
+    const now = await window.applycalm.getProfileUse(profile.id);
+    setKept(now.atWork.length === 0 ? undefined : now.atWork);
+    return now;
   };
   const tried = (step: () => Promise<void>) => {
     step().catch((error: unknown) => {
@@ -89,16 +88,19 @@ function useRemove(profile: BrowserProfile, state: SettingsState) {
     });
   };
   return {
-    asked,
+    /** What Remove was last asked about, which its dialog still shows while it closes. */
+    use,
+    open,
     kept,
     ask: () =>
       tried(async () => {
-        const use = await read();
-        setAsked(use.atWork.length === 0 ? use : undefined);
+        const now = await read();
+        setUse(now);
+        setOpen(now.atWork.length === 0);
       }),
-    close: () => setAsked(undefined),
+    close: () => setOpen(false),
     remove: () => {
-      setAsked(undefined);
+      setOpen(false);
       tried(async () => {
         let busy = false;
         const saved = await state.saveWith(async () => {
@@ -108,7 +110,8 @@ function useRemove(profile: BrowserProfile, state: SettingsState) {
         });
         // An application came to work in it since the person was asked.
         if (busy) await read();
-        else if (!saved) setKept("failed");
+        else if (saved) onRemoved();
+        else setKept("failed");
       });
     },
   };
@@ -132,19 +135,48 @@ function Kept({ kept }: { readonly kept: ProfileUse["atWork"] | "failed" }) {
   );
 }
 
+interface RemoveDialogProps {
+  readonly name: string;
+  /** What the person calls the profile its finished applications move to. */
+  readonly next: string;
+  readonly list: RefObject<HTMLDivElement | null>;
+  readonly removal: ReturnType<typeof useRemove>;
+}
+
 interface RowProps {
   readonly profile: BrowserProfile;
   readonly state: SettingsState;
+  /** The section, where the focus goes once the row is gone. */
+  readonly list: RefObject<HTMLDivElement | null>;
   readonly onRename: () => void;
+  /** Says what the row did, or nothing again as it begins something else. */
+  readonly onSaid: (said: string | undefined) => void;
 }
 
-function ProfileRow({ profile, state, onRename }: RowProps) {
+/** The profile the finished applications of `profile` move to once it is removed. */
+function afterRemoval({ settings }: SettingsState, profile: BrowserProfile): BrowserProfile {
+  const id = defaultProfile(settings) === profile.id ? FIRST : defaultProfile(settings);
+  return profilesOf(settings).find((one) => one.id === id) ?? { id: FIRST };
+}
+
+function ProfileRow({ profile, state, list, onRename, onSaid }: RowProps) {
   const { t } = useTranslation();
-  const name = useProfileName()(profile);
+  const nameOf = useProfileName();
+  const rename = useRef<HTMLButtonElement>(null);
+  const name = nameOf(profile);
   const title = <bdi className="wrap-anywhere">{name}</bdi>;
-  const removal = useRemove(profile, state);
+  const removal = useRemove(profile, state, () =>
+    onSaid(t("settings.profiles.removed", { name: isolated(name) })),
+  );
   const isDefault = defaultProfile(state.settings) === profile.id;
-  const choose = () => void state.saveWith(() => window.applycalm.chooseBrowserProfile(profile.id));
+  const choose = async () => {
+    onSaid(undefined);
+    const chosen = await state.saveWith(() => window.applycalm.chooseBrowserProfile(profile.id));
+    if (!chosen) return;
+    // The button pressed is gone with the choice, so the next one of the row takes the focus.
+    rename.current?.focus();
+    onSaid(t("settings.profiles.nowDefault", { name: isolated(name) }));
+  };
   return (
     <SettingsRow
       heading="h3"
@@ -154,15 +186,23 @@ function ProfileRow({ profile, state, onRename }: RowProps) {
       control={
         <>
           {isDefault ? null : (
-            <Button size="small" onClick={choose}>
+            <Button size="small" onClick={() => void choose()}>
               {t("settings.profiles.makeDefault")}
             </Button>
           )}
-          <Button size="small" onClick={onRename}>
+          <Button ref={rename} size="small" onClick={onRename}>
             {t("settings.profiles.rename")}
           </Button>
           {profile.id === FIRST ? null : (
-            <Button size="small" kind="remove" icon={Trash2} onClick={removal.ask}>
+            <Button
+              size="small"
+              kind="remove"
+              icon={Trash2}
+              onClick={() => {
+                onSaid(undefined);
+                removal.ask();
+              }}
+            >
               {t("settings.profiles.remove")}
             </Button>
           )}
@@ -170,14 +210,12 @@ function ProfileRow({ profile, state, onRename }: RowProps) {
       }
     >
       {removal.kept === undefined ? null : <Kept kept={removal.kept} />}
-      {removal.asked === undefined ? null : (
-        <RemoveDialog
-          name={name}
-          use={removal.asked}
-          onClose={removal.close}
-          onRemove={removal.remove}
-        />
-      )}
+      <RemoveDialog
+        name={name}
+        next={nameOf(afterRemoval(state, profile))}
+        list={list}
+        removal={removal}
+      />
     </SettingsRow>
   );
 }
@@ -186,40 +224,56 @@ function ProfileRow({ profile, state, onRename }: RowProps) {
 export function BrowserProfiles({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
   const [naming, setNaming] = useState<Naming>();
+  const [said, setSaid] = useState<string>();
+  const list = useRef<HTMLDivElement>(null);
   const profiles = profilesOf(state.settings);
   const full = profiles.length > MOST_PROFILES;
+  const name = (what: BrowserProfile | "new") => {
+    setSaid(undefined);
+    setNaming(what);
+  };
   return (
-    <SettingsSection
-      title={t("settings.profiles.title")}
-      description={t("settings.profiles.description")}
-      part="browser-profiles"
-    >
-      {profiles.map((profile) => (
-        <ProfileRow
-          key={profile.id}
-          profile={profile}
-          state={state}
-          onRename={() => setNaming(profile)}
-        />
-      ))}
-      <SettingsRow
-        heading="h3"
-        title={t("settings.profiles.another")}
-        description={full ? t("settings.profiles.full") : t("settings.profiles.addHelp")}
-        control={
-          <Button size="small" icon={Plus} disabled={full} onClick={() => setNaming("new")}>
+    // The row of a removed profile takes its button away, so the focus comes in here after it.
+    <div ref={list} tabIndex={-1} className="outline-none">
+      <SettingsSection
+        title={t("settings.profiles.title")}
+        description={t("settings.profiles.description")}
+        action={
+          <Button size="small" icon={Plus} disabled={full} onClick={() => name("new")}>
             {t("settings.profiles.add")}
           </Button>
         }
+        after={
+          <>
+            {full ? (
+              <p className="px-4 text-small text-ink-muted">{t("settings.profiles.full")}</p>
+            ) : null}
+            {/* It stands here while empty too, so a screen reader hears what comes into it. */}
+            <p role="status" className="px-4 text-small text-ink-muted empty:sr-only">
+              {said}
+            </p>
+          </>
+        }
+        part="browser-profiles"
       >
-        {naming === undefined ? null : (
-          <ProfileNameDialog
-            profile={naming === "new" ? undefined : naming}
+        {profiles.map((profile) => (
+          <ProfileRow
+            key={profile.id}
+            profile={profile}
             state={state}
-            onClose={() => setNaming(undefined)}
+            list={list}
+            onRename={() => name(profile)}
+            onSaid={setSaid}
           />
-        )}
-      </SettingsRow>
-    </SettingsSection>
+        ))}
+      </SettingsSection>
+      {naming === undefined ? null : (
+        <ProfileNameDialog
+          profile={naming === "new" ? undefined : naming}
+          state={state}
+          onClose={() => setNaming(undefined)}
+        />
+      )}
+    </div>
   );
 }
