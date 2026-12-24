@@ -222,7 +222,7 @@ export async function fillingTurn(
   let fields = noFields;
   let persons = notYetPersons;
   const told = async (stops: AbortSignal) => {
-    const { pointed, ...rest } = await toldAfterSiteTo(next, application);
+    const { pointed, ...rest } = await toldAfterSiteTo(next, application, stops);
     if (pointed === undefined) return rest;
     return { ...rest, pointed: pointedOn(pointed, await whileAgents(fields, persons, stops)) };
   };

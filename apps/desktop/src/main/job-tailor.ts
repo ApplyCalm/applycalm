@@ -81,9 +81,9 @@ export async function tailoringTurn(
   const job = await next.workspace(recordedJob(next.folder, application));
   const turn: { run?: number; proposed?: readonly Patch[] } = {};
   let snapshot: Snapshot | undefined;
-  const words = async () => {
+  const words = async (stops: AbortSignal) => {
     // An exclusion can be saved while the turn waits or reads the person's attachments.
-    const told = await toldAfterSiteTo(next, application);
+    const told = await toldAfterSiteTo(next, application, stops);
     const { tailoring, cv, citable, asked } = await next.workspace(tailoringData(application));
     snapshot = { cv: tailoring.tailorable, citable: new Set(tailoring.citable), asked };
     if (asked !== undefined) await next.workspace(markAsked(application, "in_progress"));

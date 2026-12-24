@@ -74,10 +74,11 @@ export async function packTurnScope(
       answer,
       language,
     }));
-  const told = () => toldAfterSiteTo(next, application);
   // An answer the person removed or changed while the reader read is not told.
-  const turn = async (signal: AbortSignal) =>
-    packTurn({ ...data, ...(await told()), savedAnswers: await savedNow() }, signal, savedNow);
+  const turn = async (signal: AbortSignal) => {
+    const told = await toldAfterSiteTo(next, application, signal);
+    return packTurn({ ...data, ...told, savedAnswers: await savedNow() }, signal, savedNow);
+  };
   return { application, link, turn, tools };
 }
 
@@ -90,8 +91,9 @@ export async function emailTurnScope(
   const data = await next.workspace(approvedData(next.folder, application, keptDraft));
   const tools = ({ run }: TurnTools) =>
     startEmailTools({ folder: next.folder, run }, () => next.changed(application));
-  const told = () => toldAfterSiteTo(next, application);
-  return { application, link, turn: async () => emailTurn({ ...data, ...(await told()) }), tools };
+  const turn = async (signal: AbortSignal) =>
+    emailTurn({ ...data, ...(await toldAfterSiteTo(next, application, signal)) });
+  return { application, link, turn, tools };
 }
 
 /** Result of opening a saved email draft in the user's mail app. */
