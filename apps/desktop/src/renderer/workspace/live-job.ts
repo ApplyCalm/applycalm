@@ -23,6 +23,7 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { heldLine } from "./live-held.ts";
+import { withLook } from "./live-looks.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
 import {
   type MessageAt,
@@ -221,6 +222,7 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     );
   if (event.kind === "answer") return answeredCard(items, event);
   if (event.kind === "approvalAnswer") return answeredApproval(items, event);
+  if (event.kind === "lookedAt") return withLook(items, event);
   // The question about a provider stays only while nothing came after it.
   if (event.kind === "provider") {
     if (event !== feeding.last) return items;

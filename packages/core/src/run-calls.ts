@@ -59,6 +59,8 @@ export const CallCame = Schema.Literals([
   "notThere",
   "fileRefused",
   "notAllowed",
+  // The agent looked at the person's other applications before it.
+  "afterLook",
   "failed",
 ]);
 export type CallCame = typeof CallCame.Type;

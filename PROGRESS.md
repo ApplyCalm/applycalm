@@ -70,6 +70,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The test of a pointing that ends asks for today's rule: a frame that loads another page takes only its own fields from the agent's last read.
 - 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
+- 2026-12-24 The feed names each other application an agent looked at. The run keeps their ids alone.
 - 2026-12-24 Core can list, search and read the other applications of a person, for an agent that helps with one.
 - 2026-12-24 The foot of the message box gives Drafts, the mode and the agent a room each. The agent picker had measured a shared one, and at some widths the whole page went blank.
 - 2026-12-24 A test shows that a phone that takes the tab while a step waits for a yes takes its card back as a no.
@@ -99,4 +100,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Down no longer empties the message box after you changed a message you brought back and then undid the change. A message of nothing but ">" is not blank in the feed, and in a message that waits your own words stand out from what they quote.
 - 2026-12-24 A message put aside comes back whole or not at all, with fields of one name kept apart, and its list opens on the message box while a question waits. Coming back late, it takes no keys from another application.
 - 2026-12-24 Put a half-written message aside in its application and take it back, also after a restart. It stays on this computer.
-- 2026-12-24 Bring back what you sent in an application with Up in the empty message box, and come forward with Down.

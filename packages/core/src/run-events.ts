@@ -54,8 +54,20 @@ export type AgentUsed = Omit<typeof AgentUsed.Type, "kind">;
 /** A call the agent made of one of ApplyCalm's tools, which only the detailed view shows. */
 const Call = Schema.Struct({ kind: Schema.Literal("call"), did: CallDid, came: CallCame });
 
+/**
+ * The agent looked at the person's applications `applications` with a thread tool (§3.6). It holds
+ * their ids alone, so a name goes with its application. `asksSteps` is on a fill's look, after which
+ * each step in the page asks the person until the turn ends.
+ */
+const LookedAt = Schema.Struct({
+  kind: Schema.Literal("lookedAt"),
+  how: Schema.Literals(["found", "read"]),
+  applications: Schema.Array(Schema.Int),
+  asksSteps: Schema.optionalKey(Schema.Literal(true)),
+});
+
 /** What a run's host adds to its feed. A route, a site ask and its answer have calls of their own. */
-export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed, Call]);
+export const RunEventInput = Schema.Union([Step, Said, OwnSetup, AgentUsed, Call, LookedAt]);
 export type RunEventInput = typeof RunEventInput.Type;
 
 /**
@@ -234,6 +246,7 @@ export const NewRunEvent = Schema.Union([
   Schema.Struct({ ...OwnSetup.fields, ...at }),
   Schema.Struct({ ...AgentUsed.fields, ...at }),
   Schema.Struct({ ...Call.fields, ...at }),
+  Schema.Struct({ ...LookedAt.fields, ...at }),
   /** The address the agent is about to fill, and the host the person confirms or not. */
   Schema.Struct({
     kind: Schema.Literal("site"),
