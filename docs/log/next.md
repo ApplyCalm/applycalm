@@ -493,6 +493,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 557. Take a removed phone's applications out of the line as the person removes it. Each one leaves when its turn comes now, so the sidebar shows it as waiting until then (builder of `waiting-line`).
 558. Remove the feed's text for a Send it that waits for the agent at work (`feed.heldWaits`). A held form has a tab of its own now, so nothing shows it (builder of `waiting-line`).
 559. Give the first tab a size when an agent begins before the browser pane was ever on show, as after a start of the app with only a phone in use. The page is then 0 wide, and a read finds no label by where it's drawn (`onPage` in `packages/browser-engine/src/labelled-look.ts`). Each later tab gets the pane's last size (`startsTab` in `apps/desktop/src/main/browser.ts`), and there is none yet then (builder of `waiting-line`).
+560. Scroll to a field the person steps to while the agent acts in another application's tab. `stepBy` in `packages/browser-engine/src/point.ts` asks `agentActing`, which counts the acts in every tab, so a field out of sight is named and not shown until the next step. The count per page (`agentActsOn` in `presses.ts`) leaves out the page loads, so it can't take its place as it is (builder of `waiting-line`).
 
 ## Job searches
 

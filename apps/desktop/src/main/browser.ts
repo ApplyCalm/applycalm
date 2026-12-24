@@ -120,6 +120,7 @@ function serveKeys(window: BrowserWindow, reads: PersonReads): ServedPointing {
       find.shows(page);
       pointing.shows(page);
     },
+    opens: pointing.opens,
     takesKey: (input) => find.takesKey(input) || forApp(input) || pointing.takesKey(input),
     takesMouse: pointing.takesMouse,
   };
@@ -204,7 +205,7 @@ function startsTab(tab: BrowserTab, look: Parameters<typeof setLook>[1], place?:
 function tabsOnShow(
   window: BrowserWindow,
   { look, holdsPage, onSwitch, ...options }: Omit<BrowserOptions, "personReads">,
-  takes: Omit<ServedPointing, "shows">,
+  { opens, ...takes }: Omit<ServedPointing, "shows">,
   send: Shows,
 ): OnShow {
   let bounds: Bounds | undefined;
@@ -245,6 +246,7 @@ function tabsOnShow(
   };
   followApplication(window, (application) => {
     open = application;
+    opens(application);
     for (const tab of tabs.all()) tab.closeOtherSources(application);
     follow();
   });

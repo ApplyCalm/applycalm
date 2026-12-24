@@ -16,8 +16,11 @@ import {
 } from "../shared/page-point.ts";
 import { documentOf } from "./page-find.ts";
 
-/** The reader of the first tab for `application`, or nothing while the tab is not its own. */
-export type PersonReads = (application: number) => Promise<PageReader | undefined>;
+/** The reader of `page` for `application`, or nothing while the page is not its own. */
+export type PersonReads = (
+  application: number,
+  page: WebContents,
+) => Promise<PageReader | undefined>;
 
 type OfEach<A> = A extends unknown ? Omit<A, keyof PointingName> : never;
 
@@ -38,6 +41,8 @@ export interface PagePointing extends Required<KeyOptions> {
   readonly pointer: () => FieldPointer | undefined;
   /** Hears the page on show. */
   readonly shows: (page: WebContents) => void;
+  /** Hears which application is open, and ends the pointing in another one. */
+  readonly opens: (application?: number) => void;
   /** Ends a pointing whose page is no longer on show, or no longer its application's. */
   readonly check: () => void;
   /** `page` went to `address`, or loads another page with none. */
@@ -106,7 +111,7 @@ function startsAndEnds({ reads, tell, now }: PagePointingOptions, state: State) 
   const begins = async (mine: Asked): Promise<boolean> => {
     const { ask, page } = mine;
     const application = Number(ask.application);
-    const reader = await reads(application);
+    const reader = await reads(application, page);
     // The person may have ended it, or left the page, while another application's reader closed.
     if (reader === undefined || state.asked !== mine) return false;
     if (!isOwn(page, state.shown, application)) return false;
@@ -174,6 +179,10 @@ export function pagePointing(options: PagePointingOptions): PagePointing {
     shows: (page) => {
       state.shown = page;
       check();
+    },
+    opens: (application) => {
+      if (state.asked !== undefined && Number(state.asked.ask.application) !== application)
+        end("moved");
     },
     moved: (page, address) => {
       if (state.asked?.page === page && state.asked.address !== address) end("moved");
