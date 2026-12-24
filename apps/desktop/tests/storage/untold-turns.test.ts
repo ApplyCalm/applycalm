@@ -3,11 +3,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
-import { listConfirmedSites, revokeConfirmedSite, runsOf } from "@applycalm/core/runs";
+import {
+  endRun,
+  listConfirmedSites,
+  revokeConfirmedSite,
+  runsOf,
+  startRun,
+} from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { jobRuns } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
-import { confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
+import { addSupportCv, choose, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
 import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
 
 const TASK = "Work at Lumen Atlas, Support Engineer";
@@ -58,7 +64,7 @@ const onSite = (
     const jobs = jobRuns({ ...options, changed: () => undefined });
     const turn = (tools = emptyServer) => {
       const given = { ...words(LINK), task: TASK };
-      return jobs.turnThenFit({ application, link: LINK, turn: given, tools });
+      return jobs.turnThenFit({ application, link: LINK, turn: given, tools, onSite: true });
     };
     const ended = async () => {
       // The first run confirmed the site.
@@ -141,3 +147,42 @@ void test("a turn whose agent has its task goes on when the site is taken back",
     assert.equal(await ended(), "ended");
   });
 });
+
+void test("a site taken back before its turn starts gives that turn no agent", () =>
+  onSite({}, async ({ workspace, application, told, turn, ended }) => {
+    await takeBack(workspace, application);
+    await turn();
+    assert.deepEqual(told, []);
+    assert.equal(await ended(), "byPerson");
+  }));
+
+void test("the turn an application goes on with starts no agent once its site is taken back", async () => {
+  const starting = Promise.withResolvers<void>();
+  const up = Promise.withResolvers<void>();
+  const starts = () => {
+    starting.resolve();
+    return up.promise;
+  };
+  await onSite({ starts }, async ({ workspace, jobs, application, told, ended }) => {
+    await addSupportCv(workspace);
+    const over = jobs.goOn(application, LINK);
+    await starting.promise;
+    await takeBack(workspace, application);
+    await jobs.siteTakenBack();
+    up.resolve();
+    await over;
+    assert.deepEqual(told, []);
+    assert.equal(await ended(), "byPerson");
+  });
+});
+
+void test("tailoring asked for after the site was taken back still runs, as it reads no site", () =>
+  onSite({}, async ({ workspace, jobs, application, told }) => {
+    const cv = await addSupportCv(workspace);
+    const run = await workspace(startRun(application, "codex"));
+    await choose(workspace, application, run, cv);
+    await workspace(endRun(run, "ended"));
+    await takeBack(workspace, application);
+    await jobs.goOn(application, LINK);
+    assert.equal(told.length, 1);
+  }));

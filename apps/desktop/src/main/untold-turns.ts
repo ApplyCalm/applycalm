@@ -7,20 +7,30 @@ import { stopTurn } from "./job-cleanup.ts";
 import type { Made, Runs } from "./job-tools.ts";
 import { cleanup } from "./turn-ends.ts";
 
+/** Whether the site was confirmed as a turn became due, so it starts no agent once that is gone. */
+export interface DueOnSite {
+  readonly onSite?: boolean;
+}
+
 /** A turn whose agent has no task yet, and whether the person took its site back meanwhile. */
 export interface Untold {
   takenBack: boolean;
 }
 
-/** Keeps that the turn of `application` has no task yet, when its site is confirmed as it starts. */
+/**
+ * Keeps that the turn of `application`, due while its site was confirmed, has no task yet. With the
+ * site gone by now, the person took it back as the turn was made.
+ */
 export async function startsUntold(
   runs: Pick<Runs, "untold" | "options">,
   application: number,
   made: Made,
 ): Promise<void> {
-  if (!(await runs.options.workspace(takesPictures(application)))) return;
-  made.untold = { takenBack: false };
-  runs.untold.set(application, made.untold);
+  // Kept before the read, so a site taken back meanwhile finds the turn.
+  const untold: Untold = { takenBack: false };
+  made.untold = untold;
+  runs.untold.set(application, untold);
+  if (!(await runs.options.workspace(takesPictures(application)))) untold.takenBack = true;
 }
 
 /** The turn's agent never gets its task, or has it. */
@@ -44,14 +54,17 @@ export function hears(runs: Pick<Runs, "untold">, application: number, made: Mad
  * whose agent has no task yet ends.
  */
 async function siteTakenBack(runs: Runs): Promise<void> {
-  const untold = [...runs.untold].map(([application, turn]) => async () => {
+  const ends = async ([application, turn]: readonly [number, Untold]) => {
     if (await runs.options.workspace(takesPictures(application))) return;
     if (runs.untold.get(application) !== turn) return;
     // One still making its tools has nothing to stop yet, and starts no agent once it reads this.
     turn.takenBack = true;
     await stopTurn(runs, application, "siteTakenBack");
-  });
-  await cleanup([runs.approvals.siteTakenBack, ...untold]);
+  };
+  // All at once, as an agent can get its task while another turn takes seconds to end.
+  const begun = [...[...runs.untold].map(ends), runs.approvals.siteTakenBack()];
+  await Promise.allSettled(begun);
+  await cleanup(begun.map((each) => () => each));
 }
 
 /** What the person answers, asks a helper and takes back while turns work. */

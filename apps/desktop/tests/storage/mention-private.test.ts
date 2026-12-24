@@ -36,6 +36,7 @@ void test("work at a bank or with passwords is no sensitive fact", async () => {
     ),
     { skills: ["CI/CD", "Password management", "OAuth2", "Social security"] },
     { skills: ["Password auditing", "Password hygiene", "Password cracking"] },
+    { skills: ["Password reset automation", "Password policy compliance"] },
     { title: "Software Engineer", org: "Fernbrook Bank", bullets: ["Upgraded Java 17.0.2"] },
     { title: "Passport Officer", org: "Home Office", bullets: ["Read 400 applications a day"] },
     { title: "Password Manager", org: "Side project", bullets: ["Wrote it in Rust"] },
@@ -66,6 +67,7 @@ void test("a line of an entry that holds a private value keeps the entry back, w
     ),
     { skills: ["TypeScript", "Password lavender!7"] },
     { skills: ["TypeScript", "Password lavender"] },
+    { skills: ["Password manager lavender"] },
     { title: "Password lavender!7" },
     { title: "Home WiFi password", bullets: ["lavender"] },
   ]);

@@ -3,6 +3,7 @@
 // proposes a CV (ARCHITECTURE §7, step 2), then, once the person chose one, tailoring (step 3),
 // and after Approve CV the fill turn, on the site the person confirmed (Questions 14).
 import { addressToOpen } from "@applycalm/browser-engine/address";
+import { takesPictures } from "@applycalm/core/attachments";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { refusedSite, waitsForHandBack } from "@applycalm/core/fill";
 import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fit";
@@ -225,18 +226,25 @@ async function tellNoCv(next: NextTurns, application: number): Promise<void> {
 }
 
 /**
- * The turn due once the route is settled, run by `run`: the fit turn, or, with no CV, the note
+ * The turn due once the route is settled, run by `given`: the fit turn, or, with no CV, the note
  * that says so, or tailoring, or filling. A fit turn that ends well goes on to tailoring when the
  * person chose a CV while it worked, or to that note when they removed their last one, a fill turn
  * to filling when the person answered its questions while it ended, and a pack or email turn to
  * another when the person wrote while it worked. No other turn starts itself again.
  */
 async function fitAfter(
-  next: NextTurns,
+  given: NextTurns,
   application: number,
   link: string,
-  run: NextTurns["runTurn"],
+  runGiven: NextTurns["runTurn"],
 ): Promise<void> {
+  // Each turn is told whether the site was confirmed as it became due (untold-turns.ts).
+  const confirmed = () => given.workspace(takesPictures(application));
+  const onSite = await confirmed();
+  const run = (scope: AnyScope) => runGiven({ ...scope, onSite });
+  const runIfIdle = async (scope: AnyScope) =>
+    given.runIfIdle({ ...scope, onSite: await confirmed() });
+  const next = { ...given, runIfIdle };
   const due = await next.workspace(dueTurn(application));
   if (due === "noCv") await tellNoCv(next, application);
   if (due === "tailor") await tailor(next, application, link, run);
