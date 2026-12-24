@@ -393,6 +393,8 @@ void test(
       await attachmentShot(page, join(shots, "deleted.png"));
       await page.keyboard.press("Escape");
       await shown(draft, gone);
+      await shown(chips(page).getByText(deleted, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await chips(page).getByText(words.company).count(), 0);
       await saysWhy(page, say("composer.mention.wasDeleted"));
       // The menu offers it no more, and nothing else has its name.
       await box(page).focus();

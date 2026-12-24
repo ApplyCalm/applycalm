@@ -11,6 +11,7 @@ import {
   mentionsLeft,
   withMention,
   withoutMentionOf,
+  withoutNameOf,
 } from "../../../src/renderer/workspace/mention-draft.ts";
 
 const EMPTY = boxes.get("none");
@@ -31,6 +32,14 @@ void test("something named twice stands once, and an entry with an application's
   const both = withMention(twice, MAPS);
   assert.deepEqual(both.mentions, [LUMEN, MAPS]);
   assert.deepEqual(withoutMentionOf(both, LUMEN).mentions, [MAPS]);
+});
+
+void test("what was deleted stays in the message with no name, and the others keep theirs", () => {
+  const box = withoutNameOf(withMention(withMention(EMPTY, LUMEN), TERN), LUMEN);
+  assert.deepEqual(box.mentions, [
+    { kind: "application", id: LUMEN.id, title: "", org: "", deleted: true },
+    TERN,
+  ]);
 });
 
 void test("a message that names the most it holds takes no more", () => {

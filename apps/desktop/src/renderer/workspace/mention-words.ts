@@ -24,6 +24,7 @@ type Nothing = Extract<ShownFacts, { readonly gone: true }>;
 export function whyNothing(t: TFunction, { source, why }: Nothing): string {
   if (why === "renamed") return t("composer.mention.renamed");
   if (why === "private") return t("composer.mention.private");
+  if (why === "site") return t("composer.mention.site");
   return source === "application"
     ? t("composer.mention.wasDeleted")
     : t("composer.mention.wasRemoved");

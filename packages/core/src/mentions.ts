@@ -20,6 +20,15 @@ export const Mention = Schema.Struct({
 });
 export type Mention = typeof Mention.Type;
 
+/** What stays of a mention once the person deleted what it names. */
+export const deletedMention = ({ kind, id }: Mention): Mention => ({
+  kind,
+  id,
+  title: "",
+  org: "",
+  deleted: true,
+});
+
 export const Mentions = Schema.Array(Mention).check(
   Schema.isMinLength(1),
   Schema.isMaxLength(MENTIONS_MOST),

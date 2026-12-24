@@ -11,7 +11,7 @@ import { useLanguage } from "../i18n.ts";
 import { boxes } from "./box-draft.ts";
 import { draftField } from "./draft-field.ts";
 import { useKept } from "./kept.ts";
-import { mentionKey } from "./mention-draft.ts";
+import { mentionKey, withoutNameOf } from "./mention-draft.ts";
 import { nameIn, titleOf, whyNothing } from "./mention-words.ts";
 import { MentionFacts } from "./MentionFacts.tsx";
 import { useMentionFacts } from "./use-mention-facts.ts";
@@ -121,7 +121,12 @@ function DraftChip({ application, mention, list, onRemove }: ChipProps) {
   const { t } = useTranslation();
   const { facts, read } = useMentionFacts({ application, mention });
   const name = nameIn(t, mention);
-  const why = typeof facts === "object" && "gone" in facts ? whyNothing(t, facts) : undefined;
+  const nothing = typeof facts === "object" && "gone" in facts ? facts : undefined;
+  const why = nothing && whyNothing(t, nothing);
+  const unnamed = nothing?.why === "deleted" && !mention.deleted;
+  useEffect(() => {
+    if (unnamed) boxes.change(application, (box) => withoutNameOf(box, mention));
+  }, [unnamed, application, mention]);
   const says =
     why === undefined
       ? t("composer.mention.open", { name })
@@ -156,6 +161,13 @@ function DraftChip({ application, mention, list, onRemove }: ChipProps) {
       />
     </li>
   );
+}
+
+/** One that loses its name keeps its key, so its open popover stays. Two may share a number. */
+function chipKey(mentions: readonly Mention[], at: number): string {
+  const same = mentions.map(({ kind, id }) => `${kind} ${id}`);
+  const own = same[at];
+  return `${own} ${same.slice(0, at).filter((one) => one === own).length}`;
 }
 
 export interface DraftMentionsProps {
@@ -198,9 +210,9 @@ export function DraftMentions({ draftKey, removed, onRemove }: DraftMentionsProp
           data-part="draft-mentions"
           className={`${LIST} max-h-24 overflow-y-auto`}
         >
-          {mentions.map((mention) => (
+          {mentions.map((mention, at) => (
             <DraftChip
-              key={mentionKey(mention)}
+              key={chipKey(mentions, at)}
               application={draftKey}
               mention={mention}
               list={list}

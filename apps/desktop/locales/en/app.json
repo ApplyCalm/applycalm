@@ -1542,6 +1542,7 @@
       "wasRemoved": "The agent gets nothing of this, because you removed the entry from your profile. Remove it from your message.",
       "renamed": "The agent gets nothing of this, because its name changed. Remove it and mention it again.",
       "private": "The agent gets nothing of this, because it now holds something that looks private. Remove it from your message.",
+      "site": "The agent gets nothing of this, because this application has no confirmed site now. Confirm the site when the agent asks.",
       "openNothing": "{{name}}. {{why}}",
       "removed": "Removed: {{name}}",
       "noModels": "No models are listed, because a helper gets none of your mentions. Remove them to ask one."

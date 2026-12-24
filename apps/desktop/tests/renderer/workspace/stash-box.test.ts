@@ -271,6 +271,76 @@ void test("the list is read again when an application one of its messages mentio
   assert.deepEqual(now("stash-18").list, ["One."]);
 });
 
+/** The same calls, whose next read of the list answers only once `answer` is called. */
+function readHeld(calls: StashCalls) {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const stashedMessages = async (application: string) => {
+    await promise;
+    return calls.stashedMessages(application);
+  };
+  return { calls: { ...calls, stashedMessages }, answer: resolve };
+}
+
+/** An application whose only message was just deleted. */
+async function deletedIn(key: string, calls: StashCalls) {
+  await readNow(key, calls);
+  const [one] = stashes.get(key).held;
+  assert.ok(one !== undefined);
+  await deleteNow(key, one, calls);
+}
+
+void test("an undo pressed while the list is read again puts the message back once the read is over", async () => {
+  const { calls, asked } = callsOver(held("One."));
+  await deletedIn("stash-19", calls);
+  const slow = readHeld(calls);
+  const reading = readNow("stash-19", slow.calls);
+  const undone = undoNow("stash-19", calls);
+  // The seconds of the offer end meanwhile, and a second press puts back no second one.
+  fade("stash-19");
+  assert.deepEqual(offered("stash-19"), ["One."]);
+  const again = undoNow("stash-19", calls);
+  slow.answer();
+  await Promise.all([reading, undone, again]);
+  assert.deepEqual(asked, ["drop", "put One."]);
+  assert.deepEqual([now("stash-19").list, offered("stash-19")], [["One."], []]);
+  assert.equal(stashes.get("stash-19").said, "back");
+});
+
+void test("an undo that waited for a read and then failed is still offered", async () => {
+  const { calls } = callsOver(held("One."));
+  await deletedIn("stash-20", calls);
+  const slow = readHeld(calls);
+  const reading = readNow("stash-20", slow.calls);
+  const undone = undoNow("stash-20", callsOver([], fail).calls);
+  fade("stash-20");
+  slow.answer();
+  await reading;
+  await assert.rejects(undone, /disk is full/);
+  assert.deepEqual([offered("stash-20"), now("stash-20").problem], [["One."], "undo"]);
+});
+
+void test("an undo pressed while another message is deleted puts both back", async () => {
+  const { calls } = callsOver(held("One.", "Two."));
+  await deletedIn("stash-21", calls);
+  const [two] = stashes.get("stash-21").held;
+  assert.ok(two !== undefined);
+  await Promise.all([deleteNow("stash-21", two, calls), undoNow("stash-21", calls)]);
+  assert.deepEqual([now("stash-21").list.toSorted(), offered("stash-21")], [["One.", "Two."], []]);
+});
+
+void test("a list to read again while a message is put aside is read once that is over", async () => {
+  write("stash-22", "Mine.");
+  const { calls } = callsOver(held("One."));
+  await readNow("stash-22", calls);
+  const marked = { ...calls, stashedMessages: async () => held("Marked.") };
+  await Promise.all([
+    putNow("stash-22", calls),
+    readNow("stash-22", marked),
+    readNow("stash-22", marked),
+  ]);
+  assert.deepEqual(now("stash-22").list, ["Marked."]);
+});
+
 void test("a message that was not deleted is not offered back, and one taken back is not either", async () => {
   const { calls } = callsOver(held("One."), fail);
   await readNow("stash-13", calls);

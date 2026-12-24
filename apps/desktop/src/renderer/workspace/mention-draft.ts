@@ -1,6 +1,6 @@
 // What the message box names with "@" besides a model: other applications and entries of the
 // profile (docs/T3_FEATURES.md §3).
-import { type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
+import { deletedMention, type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
 import type { BoxDraft } from "./box-draft.ts";
 
 /** Names what is mentioned by all the agent's turn finds it by. */
@@ -21,6 +21,14 @@ export const withMention = (box: BoxDraft, mention: Mention): BoxDraft => ({
 export const withoutMentionOf = (box: BoxDraft, mention: Mention): BoxDraft => ({
   ...box,
   mentions: box.mentions.filter((held) => mentionKey(held) !== mentionKey(mention)),
+});
+
+/** Takes the name of what the person deleted out of the draft, as the store does in its messages. */
+export const withoutNameOf = (box: BoxDraft, mention: Mention): BoxDraft => ({
+  ...box,
+  mentions: box.mentions.map((held) =>
+    mentionKey(held) === mentionKey(mention) ? deletedMention(held) : held,
+  ),
 });
 
 /** Puts back what a message that was not kept named, before anything the person named since. */

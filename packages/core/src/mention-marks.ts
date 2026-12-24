@@ -2,7 +2,7 @@
 // stays with its message as a mark that holds no name, so the message says that something is gone.
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import type { Mention } from "./mentions.ts";
+import { deletedMention, type Mention } from "./mentions.ts";
 import { FieldsColumn, fromColumn, toColumn } from "./message-fields.ts";
 
 /** Gives a mention as it is, or its mark when what it names was deleted. */
@@ -19,7 +19,7 @@ export const marker = Effect.gen(function* () {
   const mark: Mark = (mention) => {
     const { kind, id, deleted } = mention;
     if (deleted || there.has(`${kind} ${String(id)}`)) return mention;
-    return { kind, id, title: "", org: "", deleted: true };
+    return deletedMention(mention);
   };
   return mark;
 });
