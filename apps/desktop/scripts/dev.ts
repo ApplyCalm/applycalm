@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { writeBesideMain } from "./beside-main.ts";
+import { buildPdfPage } from "./pdf-page.ts";
 import { bundlePreload } from "./preload-bundle.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,6 +72,7 @@ async function bundleMain(): Promise<boolean> {
     bundlePreload(src("preload/preload.ts"), out, "preload.cjs"),
     // The one script of the app that a site's page runs, in a world of its own.
     bundlePreload(PRESS_READER, out, "press-reader.cjs"),
+    buildPdfPage(out),
   ]);
   for (const log of results.flatMap((result) => result.logs)) console.error(log);
   return results.every((result) => result.success);
@@ -136,7 +138,7 @@ let rebuilding: Promise<void> = (async () => {
   if (!(await bundleMain())) throw new Error("The main process did not build");
   startApp();
 })();
-for (const folder of ["main", "preload", "shared"]) {
+for (const folder of ["main", "pdf-page", "preload", "shared"]) {
   watch(src(folder), { recursive: true }, () => {
     clearTimeout(pending);
     pending = setTimeout(() => {

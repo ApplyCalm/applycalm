@@ -29,6 +29,7 @@ import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { checkMacApp, macApps } from "./mac-app.ts";
 import { writeNotices } from "./notices.ts";
 import { ABOUT, encryptsCookies, packConfig } from "./pack-config.ts";
+import { buildPdfPage } from "./pdf-page.ts";
 import { bundlePreload } from "./preload-bundle.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
 
@@ -202,8 +203,9 @@ async function buildRenderer(stageRenderer: string): Promise<void> {
 
 await Promise.all([
   bundleMain(stage, false),
+  buildPdfPage(stage),
   buildRenderer(join(stage, "renderer")),
-  ...(forTests ? [bundleMain(devTest, true)] : []),
+  ...(forTests ? [bundleMain(devTest, true), buildPdfPage(devTest)] : []),
 ]);
 // The measured pass loads axe-core from the page's own address, which the page's policy allows.
 // Only a test build carries it.

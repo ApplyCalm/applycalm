@@ -5,15 +5,19 @@ import { askedTailoring } from "@applycalm/core/tailor-ask";
 import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { CvAskSchema, CvSwitchesSchema } from "../shared/cv-ask.ts";
+import { CvPageSchema } from "../shared/cv-page.ts";
 import { CvApprovalSchema } from "../shared/job.ts";
 import { type Asker, queueOf } from "./asker.ts";
 import { approveCv } from "./cv-approve.ts";
 import { askCvChanges, keepCvSwitches } from "./cv-ask.ts";
-import { handle } from "./ipc.ts";
+import { cvPage } from "./cv-page.ts";
+import { handle, handlePhone } from "./ipc.ts";
 import type { JobServices, Ordered } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import { pdfPage } from "./pdf-page.ts";
+import { CV_PAGE } from "./phone-calls.ts";
 import { printCv } from "./print-cv.ts";
 
 /** Serves the CV changes card. `goOn` starts the turn a decision of the person's makes due. */
@@ -59,6 +63,15 @@ export function serveTailored(
   handle(window, CHANNELS.approveCv, CvApprovalSchema, (request, asker) =>
     decided<CvApproved>(request.application, asker, "agentAtWork", () =>
       approveCv(services.files, request, printCv, asker),
+    ),
+  );
+  // A phone can ask for several pages at once, and each takes a hidden window or two to draw.
+  const drawing = oneAtATime();
+  handlePhone(CV_PAGE, CvPageSchema, (asked, asker) =>
+    queueOf(drawing, asker).inTurn(async () =>
+      (await agents(Number(asked.application)))
+        ? ("agentAtWork" as const)
+        : cvPage(services.files, asked, { print: printCv, draw: pdfPage }, asker),
     ),
   );
   handle(window, CHANNELS.askCvChanges, CvAskSchema, (ask, asker) =>

@@ -91,8 +91,11 @@ export interface JobServices {
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly settings: () => Settings;
-  /** Where the tailored CV's files go, and what prints them. */
-  readonly files: TailoredFiles;
+  /**
+   * Where the tailored CV's files go, and what prints them. `drawing` is the folder of the hidden
+   * page that draws a PDF for a phone.
+   */
+  readonly files: TailoredFiles & { readonly drawing: string };
   /** Tells the page that the application's feed changed. */
   readonly changed: (application: number) => void;
   /** The tab the agent's turns drive. */

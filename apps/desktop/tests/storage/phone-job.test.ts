@@ -162,6 +162,10 @@ void test("a phone sees the CV the agent proposes with the person's others, and 
       language: "ar",
       cvs: [{ id: String(cv.id), name: "Support", language: "en", title: "Support engineer" }],
     });
+    // The person removed the CV since, so the phone names it as they knew it.
+    const gone = view.cvs.map((one) => ({ ...one, removed: true as const }));
+    const { fit: without } = await phoneViewOf(workspace, { ...view, cvs: gone });
+    assert.deepEqual([without?.removed, without?.cvs], ["Support", []]);
     // The other application, whose CV is chosen, has no such card.
     assert.equal((await phoneViewOf(workspace, await viewOf(workspace, before))).fit, null);
   }));
@@ -188,9 +192,12 @@ void test("a phone sees the changes to approve, those the person turned off, and
     language: "en",
     sections: [{ heading: "Sample Geo · Cartographer", lines: [{ text, was: shared, change }] }],
     off: [],
+    proposal: 2,
+    pictured: true,
   });
   await workspace(askForChanges(application, { comments: [], dropped: [0] }));
-  assert.deepEqual((await seen()).cvChanges?.off, [0]);
+  const asked = (await seen()).cvChanges;
+  assert.deepEqual([asked?.off, asked?.asked, asked?.proposal], [[0], true, 2]);
   assert.equal(first.cvSaved, false);
   await workspace(approveTailoring(application, [], "resume.pdf"));
   const last = await seen();

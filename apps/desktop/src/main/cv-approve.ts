@@ -25,7 +25,7 @@ export interface TailoredFiles {
 }
 
 /** Why `error` refused an approval, when the card changed since the person read it. */
-function refusalOf(error: unknown): Exclude<CvApproved, true> {
+export function refusalOf(error: unknown): Exclude<CvApproved, true> {
   if (error instanceof CvChanged || error instanceof EntryKeptOut) return "changed";
   if (error instanceof NoTailoringWaiting) return "notWaiting";
   throw error;
