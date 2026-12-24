@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Finger, Fingers } from "../../src/live/fingers.ts";
-import type { Point } from "../../src/live/lie.ts";
+import { type Point, WHOLE } from "../../src/live/lie.ts";
 import { TestClock } from "../link/test-clock.ts";
 
 const ROOM = { width: 400, height: 600 };
@@ -173,6 +173,40 @@ void test("touches the phone took for itself do nothing, and neither does one wi
   fingers.touches([finger(50, 90)], 50);
   fingers.touches([], 60);
   assert.deepEqual([taps, clock.waiting], [[], []]);
+});
+
+void test("the zoom button goes twice as close to the middle of the page, and back to all of it", () => {
+  const { fingers, taps, scrolls } = fingersOn();
+  let told = 0;
+  fingers.listen(() => (told += 1));
+  fingers.zooms();
+  assert.deepEqual(fingers.lie(), { zoom: 2, x: -200, y: -300 });
+  // A tap still lands under the finger.
+  fingers.touches([finger(10, 10)], 0);
+  fingers.touches([], 10);
+  assert.deepEqual(taps[0]?.place, { x: 105, y: 155 });
+  fingers.zooms();
+  assert.deepEqual(fingers.lie(), WHOLE);
+  // From any other size it goes back too.
+  fingers.touches([finger(0, 0), finger(100, 0, 2)], 20);
+  fingers.touches([finger(0, 0), finger(150, 0, 2)], 30);
+  fingers.touches([], 40);
+  assert.equal(fingers.lie().zoom, 1.5);
+  fingers.zooms();
+  assert.deepEqual([fingers.lie(), told, scrolls.length], [WHOLE, 4, 0]);
+  fingers.shows(undefined);
+  fingers.zooms();
+  assert.deepEqual(fingers.lie(), WHOLE);
+});
+
+void test("the zoom button goes to the field the person types in", () => {
+  const { fingers } = fingersOn();
+  fingers.keeps({ x: 300, y: 200 });
+  fingers.zooms();
+  // The field lies in the middle.
+  assert.deepEqual(fingers.lie(), { zoom: 2, x: -400, y: -100 });
+  fingers.zooms();
+  assert.deepEqual(fingers.lie(), WHOLE);
 });
 
 void test("a field stays in view as the keyboard takes its room, until the person moves the picture", () => {

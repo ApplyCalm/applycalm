@@ -111,6 +111,21 @@ export class Fingers {
     if (this.#room !== undefined) this.sized(this.#room);
   }
 
+  /** Goes twice as close to the middle of what is in view, or to the field the person types in, and
+   * back to the whole picture. */
+  zooms(): void {
+    const room = this.#room;
+    if (room === undefined) return;
+    this.halt();
+    const [lie, kept, picture] = [this.#lie, this.#kept, this.#picture];
+    const centre = { x: room.width / 2, y: room.height / 2 };
+    const scale = picture ? scaleOf(lie, room, picture) : 1;
+    const to = kept ? { x: lie.x + kept.x * scale, y: lie.y + kept.y * scale } : centre;
+    const closer = pinched(lie, { centre: to, apart: 1 }, { centre, apart: 2 });
+    this.#lies(lie.zoom > 1 ? WHOLE : closer);
+    this.sized(room);
+  }
+
   /** The picture before the person. One of another page lies whole again. */
   shows(picture: Shows | undefined): void {
     const before = this.#picture;

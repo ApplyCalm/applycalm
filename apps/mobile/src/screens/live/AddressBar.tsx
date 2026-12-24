@@ -1,8 +1,12 @@
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Layers from "lucide-react-native/icons/layers";
+import ZoomIn from "lucide-react-native/icons/zoom-in";
+import ZoomOut from "lucide-react-native/icons/zoom-out";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { splitAddress } from "../../live/address.ts";
+import { WHOLE } from "../../live/lie.ts";
 import type { LivePage } from "../../live/live-page.ts";
 import type { PageShown } from "../../live/page-shown.ts";
 import { IconButton } from "../../parts/IconButton.tsx";
@@ -62,8 +66,24 @@ export function AddressBar({ page, shown, drives, onTabs }: AddressBarProps) {
       {tabs.length > 1 ? (
         <IconButton icon={Layers} label={t("browser.tabs")} onPress={onTabs} />
       ) : null}
+      <Zoom page={page} off={shown.drawn === undefined} />
       <Reload page={page} bar={bar} drives={drives} />
     </View>
+  );
+}
+
+/** Twice the size and back, for a person who cannot spread two fingers. */
+function Zoom({ page, off }: { readonly page: LivePage; readonly off: boolean }) {
+  const { t } = useTranslation();
+  const { fingers } = page;
+  const { zoom } = useSyncExternalStore(fingers.listen, fingers.lie, () => WHOLE);
+  return (
+    <IconButton
+      icon={zoom > 1 ? ZoomOut : ZoomIn}
+      label={zoom > 1 ? t("pdf.zoomOut") : t("pdf.zoomIn")}
+      disabled={off}
+      onPress={() => fingers.zooms()}
+    />
   );
 }
 
