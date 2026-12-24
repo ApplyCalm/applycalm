@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, SidebarButton } from "@applycalm/ui";
+import { choicesOf } from "../../shared/choices.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
@@ -18,6 +19,7 @@ import { undos } from "../frame/undo.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { useShownAgent } from "../menu-models.ts";
+import { StepModePicker } from "../StepModePicker.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
@@ -247,25 +249,33 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-/** The drafts of application `id`, and the agent that runs its next turn. */
-function LiveTools({
-  id,
-  view,
-  state,
-}: {
+interface LiveToolsProps {
   readonly id: string;
   readonly view: JobView;
   readonly state: SettingsState;
-}) {
+}
+
+/**
+ * The message box's controls: the drafts of application `id`, whether its agent asks before each
+ * step, and the agent that runs its next turn.
+ */
+function LiveTools({ id, view, state }: LiveToolsProps) {
   useShownAgent(view.agent);
   return (
     <>
       <StashControl application={id} />
-      <SettingsAgentPicker
-        agent={view.agent}
-        settings={state.settings}
-        onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
-      />
+      <div className="flex min-w-0 items-center gap-1">
+        <StepModePicker
+          place="box"
+          mode={view.stepMode ?? choicesOf(state.settings).stepMode}
+          onPick={(mode) => void window.applycalm.pickStepMode({ application: id, mode })}
+        />
+        <SettingsAgentPicker
+          agent={view.agent}
+          settings={state.settings}
+          onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
+        />
+      </div>
     </>
   );
 }

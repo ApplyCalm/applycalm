@@ -1,6 +1,8 @@
 import { ChoiceGroup } from "@applycalm/ui";
 import { useTranslation } from "react-i18next";
+import { choicesOf } from "../../shared/choices.ts";
 import { keepsAwake, type NoticeMode, noticesOf } from "../../shared/settings.ts";
+import { StepModePicker } from "../StepModePicker.tsx";
 import type { SettingsState } from "../use-settings.ts";
 import { SaveFailed } from "./GeneralSettings.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -12,6 +14,18 @@ export function WhileWorking({ state }: { readonly state: SettingsState }) {
   const { settings, choose } = state;
   return (
     <SettingsSection title={t("settings.working.section")} after={<SaveFailed state={state} />}>
+      <SettingsRow
+        heading="h3"
+        title={t("stepMode.default")}
+        description={t("stepMode.defaultNote")}
+        control={
+          <StepModePicker
+            place="settings"
+            mode={choicesOf(settings).stepMode}
+            onPick={(stepMode) => choose({ stepMode })}
+          />
+        }
+      />
       <SettingsRow
         heading="h3"
         title={t("settings.notices.label")}

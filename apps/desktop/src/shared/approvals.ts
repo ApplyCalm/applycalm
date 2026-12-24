@@ -2,7 +2,10 @@
 // while it waits, and what its feed keeps (ARCHITECTURE §3.3).
 import { ApprovalAnswer, ApprovalKind } from "@applycalm/core/run-events";
 import { HarnessAsk } from "@applycalm/harness-bridge/asks";
+import { StepMode } from "@applycalm/core/step-mode";
 import { Schema } from "effect";
+
+export { StepMode };
 
 /** What names a request. */
 export const ApprovalRequest = {
@@ -14,6 +17,14 @@ export const ApprovalRequest = {
 /** A request that waits on the person now, with what the agent wants to do. */
 export const WaitingApprovalSchema = Schema.Struct({ ...ApprovalRequest, ask: HarnessAsk });
 export type WaitingApproval = typeof WaitingApprovalSchema.Type;
+
+/** What an application's page is told of its agent's asks. */
+export const askFields = {
+  /** What the agent asks the person now before it acts. */
+  approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
+  /** Whether its agent waits for a yes before each step, where the person picked that here. */
+  stepMode: Schema.optionalKey(StepMode),
+};
 
 const at = { at: Schema.String };
 

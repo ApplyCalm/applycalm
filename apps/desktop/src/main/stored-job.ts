@@ -8,6 +8,7 @@ import { helpersOf } from "@applycalm/core/helpers";
 import { canClear, clearsOf } from "@applycalm/core/message-clear";
 import { leftOver } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
+import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
 
@@ -21,6 +22,7 @@ export const storedJob = (id: number) =>
     const left = yield* leftOver(id);
     const messages = yield* shownMessages(id);
     const picked = yield* agentChoiceOf(id);
+    const mode = yield* stepModeOf(id);
     return {
       application: found,
       appliedAt: yield* appliedAtOf(id),
@@ -36,5 +38,6 @@ export const storedJob = (id: number) =>
       answerFiles: yield* shownAnswerFiles(id),
       takesPictures: yield* takesPictures(id),
       picked,
+      ...(mode === undefined ? {} : { stepMode: mode }),
     };
   });

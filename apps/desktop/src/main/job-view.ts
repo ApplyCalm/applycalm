@@ -58,5 +58,6 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     heldOpen,
     heldWaiting,
     agent,
+    ...(stored.stepMode === undefined ? {} : { stepMode: stored.stepMode }),
   };
 }

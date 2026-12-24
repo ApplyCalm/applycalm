@@ -14,6 +14,8 @@ export interface PickerChoice {
   readonly ltr?: boolean | undefined;
   /** Quiet words after the name, such as the model's own default. */
   readonly note?: string | undefined;
+  /** What the choice does, in quiet words under its name. */
+  readonly description?: string | undefined;
   /** An icon before the name, such as the mark of a status. */
   readonly mark?: ReactNode;
 }
@@ -36,6 +38,8 @@ interface SearchPickerProps {
   /** The look of the trigger, which shows `trigger`. */
   readonly triggerClass: string;
   readonly trigger?: ReactNode;
+  /** What the pointer reads on the trigger, where that shows no more than an icon. */
+  readonly hint?: string | undefined;
   /** Draws the trigger as this element, such as an icon button, in place of `trigger`. */
   readonly render?: ReactElement | undefined;
   /** Whether the list is open, when its caller opens it, as once a picture it lies over is ready. */
@@ -52,6 +56,8 @@ interface SearchPickerProps {
   readonly align: "start" | "end";
   /** The popup's width. */
   readonly popupClass: string;
+  /** A line under the choices that holds for all of them, such as when a pick applies. */
+  readonly foot?: string | undefined;
 }
 
 interface Item extends PickerChoice {
@@ -65,7 +71,7 @@ interface ItemGroup {
 }
 
 const ITEM =
-  "flex h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-lit";
+  "flex min-h-8 items-center gap-2 rounded-control px-2 text-body outline-none data-highlighted:bg-lit";
 
 function itemGroups(groups: readonly PickerGroup[]): ItemGroup[] {
   return groups.map((group, index) => ({
@@ -82,8 +88,11 @@ function Choice({ item }: { readonly item: Item }) {
   return (
     <Combobox.Item value={item} className={ITEM}>
       {item.mark}
-      <span className="flex-1 truncate">
+      <span className={`min-w-0 flex-1 ${item.description === undefined ? "truncate" : "py-1.5"}`}>
         {item.ltr === true ? <bdi dir="ltr">{item.label}</bdi> : item.label}
+        {item.description === undefined ? null : (
+          <span className="block text-small text-ink-muted">{item.description}</span>
+        )}
       </span>
       {item.note === undefined ? null : (
         <span className="text-small text-ink-muted">{item.note}</span>
@@ -108,6 +117,7 @@ function Trigger({ props, onLetter, onEscape }: TriggerProps) {
       render={props.render}
       data-part={props.part}
       aria-label={props.label}
+      title={props.hint}
       aria-disabled={props.readOnly || undefined}
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
@@ -183,6 +193,11 @@ function Popup({ props, search }: PopupProps) {
               </Combobox.Group>
             )}
           </Combobox.List>
+          {props.foot === undefined ? null : (
+            <p className="mt-1 border-t border-line px-2 pt-2 pb-1 text-small text-ink-muted">
+              {props.foot}
+            </p>
+          )}
         </Combobox.Popup>
       </Combobox.Positioner>
     </Combobox.Portal>

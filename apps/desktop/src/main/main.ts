@@ -33,6 +33,7 @@ import { homeHolds, runAccount } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
+import { runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
@@ -260,8 +261,7 @@ async function runSetup(
     settings: currentSettings,
     recipientRevision,
     playbooks,
-    ownSetup: () => currentSettings().ownSetup === true,
-    appLanguage: () => currentSettings().language,
+    ...runSettings(currentSettings),
   };
 }
 

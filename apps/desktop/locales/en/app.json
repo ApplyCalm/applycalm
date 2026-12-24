@@ -1386,6 +1386,17 @@
     "previous": "Previous turn",
     "next": "Next turn"
   },
+  "stepMode": {
+    "title": "Permissions",
+    "label": "Permissions: {{mode}}",
+    "ask": "Ask before each step",
+    "askNote": "The agent waits for your yes before it types, chooses, attaches or presses anything in the page.",
+    "fill": "Fill and ask when unsure",
+    "fillNote": "The agent fills the form and asks you only what it doesn’t know.",
+    "applies": "Applies from the agent’s next step. A request already waiting still needs your answer. The agent can’t submit in either mode.",
+    "default": "Default permissions",
+    "defaultNote": "How the agent works in the page, until you pick otherwise in an application’s message box. It can’t submit in either mode."
+  },
   "composer": {
     "label": "Message to the agent",
     "placeholder": "Write to the agent",

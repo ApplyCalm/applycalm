@@ -13,6 +13,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     announcements: "status",
     askBeforeArchive: true,
     askBeforeForget: true,
+    stepMode: "fill",
   });
 });
 
