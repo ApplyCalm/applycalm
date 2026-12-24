@@ -1,6 +1,7 @@
 // A scripted phone sees the CV before it approves it, page by page as pictures (ARCHITECTURE §8):
 // the PDF ApplyCalm makes from the changes kept, or the person's own file. Then it approves, and
-// the file kept is the one it saw. The AI is the scripted stand-in. Made-up data only (AGENTS.md,
+// the file kept is the one it saw. The window is closed meanwhile, as pages are drawn in windows of
+// their own. The AI is the scripted stand-in. Made-up data only (AGENTS.md,
 // rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-cv-pages
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ import { CvPage } from "@applycalm/core/phone-link/job";
 import { Schema } from "effect";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, watchFront } from "./app.ts";
+import { AWAY, firstClose, iconShown } from "./close-steps.ts";
 import { drawnPages } from "./draw-run.ts";
 import { handoff, read, SUMMARY, turnsIn } from "./fill-steps.ts";
 import { send } from "./job-steps.ts";
@@ -42,7 +44,8 @@ for (const language of ["en", "ar"] as const) {
     async () => {
       const done = "Read the form, then submit.";
       const turns = turnsIn(language, FORM, [{ calls: [read, handoff("ready_to_submit", done)] }]);
-      const { app, say, person } = await withPhone(`phone-pages-${language}`, language, turns);
+      const name = `phone-pages-${language}`;
+      const { app, say, person, folder } = await withPhone(name, language, turns, { start: AWAY });
       const { call, waitsFor, job } = person;
       try {
         await send(app.page, say, FORM);
@@ -54,6 +57,8 @@ for (const language of ["en", "ar"] as const) {
         const approval = { application, kept, revision, own: false };
         const tailored = await seen(person, { ...approval, page: 1 });
         assert.ok(tailored.text.includes(SUMMARY));
+        await firstClose(app.page, say, folder, 0);
+        await iconShown(folder);
         // Each choice of the card makes a file of its own, and the picture follows it.
         const without = await seen(person, { ...approval, kept: [], page: 1 });
         assert.ok(!without.text.includes(SUMMARY));
