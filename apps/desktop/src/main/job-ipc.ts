@@ -30,8 +30,8 @@ import {
   RetrySchema,
   type SiteAnswer,
   SiteAnswerSchema,
-  StopJobSchema,
 } from "../shared/job.ts";
+import { StopJobSchema } from "../shared/stop-job.ts";
 import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
 import { StartJobSchema } from "../shared/shown-agent.ts";
 import { SearchIdSchema, searchNumber } from "../shared/searches.ts";

@@ -16,7 +16,9 @@ import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { type ConfirmedProvider, reasonOf } from "./cv-import-run.ts";
 import { destinationOf, type Recipient } from "./helper-targets.ts";
+import { forcedEnd } from "./forced-end.ts";
 import type { RunAgent } from "./run-agent.ts";
+import { turnEnds } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HELPER_TIMEOUT_SEC = 120;
@@ -167,19 +169,22 @@ async function helperTurn(
   if (stopped.aborted) return undefined;
   const said: string[] = [];
   let timedOut = false;
-  const fiber = Effect.runFork(
-    options.harness(agent, provider).runTurn({
-      prompt: HELPER_PROMPT,
-      compactPrompt: HELPER_COMPACT_PROMPT,
-      task: helperTaskText(brief, task),
-      cwd: at.cwd,
-      server: { ...at.tools, toolTimeoutSec: HELPER_TIMEOUT_SEC },
-      said: async (words) => {
-        said.push(words);
-      },
-    }),
-  );
-  const interrupt = () => void Effect.runPromise(Fiber.interrupt(fiber));
+  const work = forcedEnd();
+  const turn = options.harness(agent, provider).runTurn({
+    prompt: HELPER_PROMPT,
+    compactPrompt: HELPER_COMPACT_PROMPT,
+    task: helperTaskText(brief, task),
+    cwd: at.cwd,
+    server: { ...at.tools, toolTimeoutSec: HELPER_TIMEOUT_SEC },
+    said: async (words) => {
+      said.push(words);
+    },
+  });
+  const fiber = Effect.runFork(work.run(turn));
+  // A helper has no Force stop of its own, so one that does not answer is ended by force.
+  const ends = turnEnds();
+  ends.keep(fiber, { over: new AbortController(), work });
+  const interrupt = () => void ends.stop(fiber, "alone");
   const timer = setTimeout(() => {
     timedOut = true;
     interrupt();

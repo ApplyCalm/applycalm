@@ -62,14 +62,15 @@ function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
 }
 
 /**
- * Who stopped a turn: the person's Stop, their Send it on a held form, which stops a job link's
- * turn, their Take control of the tab it filled in, a turn they started on another application,
- * as one is worked on at a time (PRD §2), the posting watch, which found the job's posting closed
- * (ARCHITECTURE §6.3), or the turn's own tools, at a page off the public web (§4.4, Question 77)
+ * Who stopped a turn: the person's Stop, their Force stop after it, their Send it on a held form,
+ * which stops a job link's turn, their Take control of the tab it filled in, a turn they started on
+ * another application, as one is worked on at a time (PRD §2), the posting watch, which found the
+ * job's posting closed (ARCHITECTURE §6.3), or the turn's own tools, at a page off the public web (§4.4, Question 77)
  * or as the page they work on crashed (§9).
  */
 export type StoppedBy =
   | "byPerson"
+  | "forced"
   | "sentForm"
   | "tookControl"
   | "otherApplication"
@@ -84,22 +85,28 @@ const endsFirst = (by?: StoppedBy): by is "notPublic" | "tabCrashed" | "postingC
 /**
  * Who a turn is kept as stopped by when `by` stops it, and `had`, if set, stopped it before. A
  * start on another application only makes it give way, so it keeps the reason it had (council on
- * #215). A turn its tools ended was over before any later stop, unless its
+ * #215). A force stop ends a turn that already stops, so only the person's own Stop, or a start on
+ * another application, becomes one. A turn its tools ended was over before any later stop, unless its
  * posting closed meanwhile, as Try again starts no turn for a closed posting, and one whose
  * posting closed was over before any later stop.
  */
 export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy =>
   ((had === "notPublic" || had === "tabCrashed") && by !== "postingClosed") ||
   had === "postingClosed" ||
-  (by === "otherApplication" && had !== undefined)
+  (by === "otherApplication" && had !== undefined) ||
+  (by === "forced" && (had === "sentForm" || had === "tookControl"))
     ? had
     : by;
 
-/** The note of a turn `by` stopped. A Send it is the person's Stop, marked as sent (Next 338). */
-export const stopNote = (by: StoppedBy): RunEndNote =>
-  by === "sentForm"
-    ? { kind: "ended", reason: "byPerson", sentForm: true }
-    : { kind: "ended", reason: by };
+/**
+ * The note of a turn `by` stopped. A Send it is the person's Stop, marked as sent (Next 338), and so
+ * is a force stop, marked as forced.
+ */
+export function stopNote(by: StoppedBy): RunEndNote {
+  if (by === "sentForm") return { kind: "ended", reason: "byPerson", sentForm: true };
+  if (by === "forced") return { kind: "ended", reason: "byPerson", forced: true };
+  return { kind: "ended", reason: by };
+}
 
 /** Whose tab a turn had as the app quit on it, which decides whether it goes on by itself (resume.ts). */
 export type ClosedOn = "agent" | "person";

@@ -3,8 +3,9 @@
 // Codex has gone before the app exits. A stop that fails still lets the app quit, and rises.
 import { app } from "electron";
 
-// Longer than a turn and its Codex take to stop, so a second Quit as the first starts waits.
-const STALL_MS = 10_000;
+// Longer than a turn takes to stop, by force if need be (PATIENCE_MS in turn-ends.ts), so a second
+// Quit as the first starts waits.
+const STALL_MS = 13_000;
 
 /** The browser can still hear from a site as turns stop. Save those answers before exit. */
 export function quitAfter(

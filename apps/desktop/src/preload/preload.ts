@@ -217,7 +217,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     parseJobView(await ipcRenderer.invoke(CHANNELS.getJob, application)),
   getJobActivity: async (application) =>
     parseJobActivity(await ipcRenderer.invoke(CHANNELS.getJobActivity, application)),
-  stopJob: (application, turnId) => done(CHANNELS.stopJob, { application, turnId }),
+  stopJob: (application, turnId, force) =>
+    done(CHANNELS.stopJob, { application, turnId, ...(force ? { force } : {}) }),
   stopHelper: (application, helper) => done(CHANNELS.stopHelper, { application, helper }),
   askHelper: async (ask) => parseHelperAsked(await ipcRenderer.invoke(CHANNELS.askHelper, ask)),
   answerHelper: (answer) => done(CHANNELS.answerHelper, answer),

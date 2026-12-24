@@ -23,13 +23,14 @@ import { fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
-import { type TurnSteers, withSteers } from "./job-steer.ts";
+import { leaveSteers, type TurnSteers, withSteers } from "./job-steer.ts";
 import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
+import { forcedEnd } from "./forced-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
@@ -423,10 +424,15 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     return fiber;
   };
   const started = (task: Effect.Effect<string, unknown>) => {
-    const fiber = Effect.runFork(
-      task.pipe(Effect.ensuring(Effect.sync(() => leaveTab(runs, application, made)))),
-    );
-    runs.ends.keep(fiber, { over: setup.over, tools: made.tools });
+    const work = forcedEnd();
+    const left = () => {
+      // Work ended by force did not take its own way in down.
+      leaveSteers(runs, scope);
+      leaveTab(runs, application, made);
+    };
+    const fiber = Effect.runFork(work.run(task).pipe(Effect.ensuring(Effect.sync(left))));
+    const ignored = () => refresh(options, application);
+    runs.ends.keep(fiber, { over: setup.over, tools: made.tools, work, ignored });
     runs.working.set(application, fiber);
     made.fiber = fiber;
     options.changed(application);

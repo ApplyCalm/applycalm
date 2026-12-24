@@ -10,9 +10,9 @@ import {
   CvChoiceSchema,
   QuestionAnswerSchema,
   SiteAnswerSchema,
-  StopJobSchema,
   RetrySchema,
 } from "../../src/shared/job.ts";
+import { StopJobSchema } from "../../src/shared/stop-job.ts";
 import { CV_PAGES_MAX } from "@applycalm/core/phone-link/job";
 import { COMMENT_MAX } from "../../../mobile/src/jobs/cv-review.ts";
 import { ANSWER_MAX, type Press } from "../../../mobile/src/jobs/press.ts";

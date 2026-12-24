@@ -51,7 +51,7 @@ export async function quitRuns(runs: Runs, starting: OneAtATime): Promise<void> 
   await starting.idle();
   for (const [id, driven] of runs.driven) stopDriving(runs, id, driven);
   try {
-    const turns = [...runs.working.values()].map((fiber) => runs.ends.stop(fiber));
+    const turns = [...runs.working.values()].map((fiber) => runs.ends.stop(fiber, "alone"));
     await Promise.all([...turns, runs.beside.stop()]);
   } finally {
     // Even if a tool server fails to close, each turn must save its end and remove its folder.
@@ -88,7 +88,10 @@ export async function releaseTurn(
       completed &&
       !driven &&
       !("keepTailoring" in scope) &&
-      (reason === "byPerson" || reason === "sentForm" || reason === "otherApplication")
+      (reason === "byPerson" ||
+        reason === "forced" ||
+        reason === "sentForm" ||
+        reason === "otherApplication")
     )
       await runs.options.workspace(endRun(begun.run, "ended", stopNote(reason)));
     return;
@@ -121,12 +124,15 @@ export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) 
 }
 
 /** The person's Stop, which ends the turn at work and every helper of the application, theirs too. */
-export async function stopByPerson(runs: Runs, application: number) {
+export async function stopByPerson(runs: Runs, application: number, force?: true) {
+  const fiber = runs.working.get(application);
+  // A Force stop pressed as the turn let go is only the Stop it had.
+  const by = force && fiber && runs.ends.ignoresStop(fiber) ? "forced" : "byPerson";
   // Both hear of it at once, so neither waits for the other's end.
-  await Promise.all([stopTheTurn(runs, application), runs.beside.stop(application)]);
+  await Promise.all([stopTheTurn(runs, application, by), runs.beside.stop(application)]);
 }
 
-async function stopTheTurn(runs: Runs, application: number) {
+async function stopTheTurn(runs: Runs, application: number, by: "byPerson" | "forced") {
   const driven = runs.driven.get(application);
   const had = runs.control.get(application);
   const stopped = had?.owner !== "person" || had.stopped === true;
@@ -135,7 +141,7 @@ async function stopTheTurn(runs: Runs, application: number) {
     if (driven?.run === "saving") {
       cancelWaiting(runs, application, (id) => refresh(runs.options, id));
     }
-    return stopTurn(runs, application, "byPerson");
+    return stopTurn(runs, application, by);
   }
   driven.stopped = "byPerson";
   driven.owner.toPerson();
@@ -197,13 +203,14 @@ type Stopping = Pick<Runs, "working" | "stoppedBy" | "ends">;
 export async function stopTurn(
   runs: Stopping,
   application: number,
-  by: "postingClosed" | "byPerson" | "move",
+  by: "postingClosed" | "byPerson" | "forced" | "move",
 ): Promise<void> {
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
   runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by === "move" ? "byPerson" : by));
   if (by === "move") return runs.ends.stopForHandover(fiber);
-  await runs.ends.stop(fiber);
+  if (by === "forced") return runs.ends.force(fiber);
+  await runs.ends.stop(fiber, by === "postingClosed" ? "alone" : undefined);
 }
 
 /** The tab is `application`'s no more, nor goes back to it after another turn's failed start. */
