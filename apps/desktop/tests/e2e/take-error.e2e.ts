@@ -98,9 +98,6 @@ for (const language of ["en", "ar"] as const) {
       try {
         await toFill(page, say, form);
         const job = shownId(page);
-        const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-        await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-        await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
         const bar = browserBar(page);
         const take = bar.getByRole("button", { name: say("browser.takeControl") });
         await shown(take);
@@ -116,6 +113,9 @@ for (const language of ["en", "ar"] as const) {
         assert.match(readFileSync(expected, "utf8"), / takeControl\n.*no such table: agent_runs/s);
         assert.equal((await page.evaluate(() => window.applycalm.getErrors()))?.count, 1);
         await attachmentShot(page, join(shots, language + "-notice.png"));
+        // The notice stays as the person goes to another page, where it leaves the heading in view.
+        const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
+        await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
         await checkSmallWindow(page, language);
         await notice.getByRole("button", { name: say("errors.dismiss") }).click();
         await shown(notice, { state: "detached" });
@@ -124,7 +124,11 @@ for (const language of ["en", "ar"] as const) {
         const end = view.runs.at(-1)?.events.at(-1);
         assert.ok(end?.kind === "ended" && end.reason === "tookControl");
         assert.equal(await tabPage(app, form).locator("#first_name").inputValue(), "Rana");
-        assert.deepEqual(errors, []);
+        // The open application reads the table this test moved away too, and that read may fail.
+        assert.deepEqual(
+          errors.filter((message) => !message.includes("'job:get'")),
+          [],
+        );
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
           [],
@@ -160,10 +164,7 @@ for (const language of ["en", "ar"] as const) {
       const { page } = app;
       try {
         await toFill(page, say, form);
-        const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-        await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
         const bar = browserBar(page);
-        await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
         await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
         const loaded = tabPage(app, form).waitForEvent("load");
         await failLookup(app.userData, stopAsked, () =>
@@ -250,9 +251,6 @@ void test("a failed click takeover reaches the same notice as Take control", LIM
   const { page } = app;
   try {
     await toFill(page, say, form);
-    const rows = page.getByRole("navigation", { name: say("frame.workingOn") });
-    await rows.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-    await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
     const bar = browserBar(page);
     await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
     await failLookup(app.userData, stopAsked, () =>

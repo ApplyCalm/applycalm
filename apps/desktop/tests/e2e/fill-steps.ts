@@ -102,3 +102,12 @@ export async function untilEnded(page: Page, ending: string): Promise<void> {
   };
   await ended();
 }
+
+/** How many tabs of the browser pane show `address`, whichever application they are of. */
+export const tabsAt = (page: Page, address: string) =>
+  page
+    .context()
+    .browser()
+    ?.contexts()
+    .flatMap((each) => each.pages())
+    .filter((each) => each.url() === address).length;

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 (waiting-line): three more end-to-end files expect the browser pane to show only the open application's page and a job the agent has not read to go by its link.
 - 2026-12-24 Pictures of the waiting line are in docs/design/reviews/waiting-line.
 - 2026-12-24 The waiting line says after which application the next one starts and the place of the others, names what Start now stops, and lists its applications once. After a restart nothing starts until Continue.
 - 2026-12-24 The browser pane shows the open application's own page alone. An application that waits in the line has an empty pane, and Take control acts on the open application only.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
 - 2026-12-24 Fixed what three reviewers found in the guard's languages: a step's button counts only by its whole name, ordinary answers and short names no longer count as commands or ID numbers, a private field stays the person's when its page renames or redraws it, and no option that sends an account number is picked. Lists for Azerbaijani, Estonian, Latvian and Lithuanian. A bare "Pincode", "BI" or "CI" is the person's on every form, and so is an answer button named "Fine".
 - 2026-12-24 Let the agent fill labels that mix Latin letters with Japanese, Chinese, Korean or Hindi ones, or hold the joiner of Persian and Hindi, as the owner chose on 2026-12-23. Private ones among them stay the person's.
-- 2026-12-24 Fitted the guard's languages to the forms of ten countries now tested: more words for sending an application in 29 languages, and one list for the words that say how to answer.
