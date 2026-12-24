@@ -27,6 +27,18 @@ void test("on Android the app's connections read through the check of each frame
   match(code, /private object ShortFrames : javax\.net\.SocketFactory/);
 });
 
+void test("on Android a compressed frame ends the connection, as it could unpack to any size", () => {
+  match(
+    withCheckedSockets(MADE),
+    /at == 0 && \(byte and 0xf0\) != 0x80 .*throw java\.io\.IOException/,
+  );
+});
+
+void test("on Android a header line that ends without a return ends the connection", () => {
+  const code = withCheckedSockets(MADE);
+  match(code, /byte == 10 && headerEnd % 2 == 0\) throw java\.io\.IOException/);
+});
+
 void test("Android's switcher shows no picture of the app", () => {
   const code = withoutPicture(ACTIVITY);
   match(code, /super\.onCreate\(null\)\n.*setRecentsScreenshotEnabled\(false\).*FLAG_SECURE/);

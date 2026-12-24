@@ -10,9 +10,9 @@ const LINE =
   "    com.facebook.react.modules.websocket.WebSocketModule.setCustomClientBuilder { it.followRedirects(false).socketFactory(ShortFrames) }\n";
 
 /**
- * Reads what a WebSocket server sends and ends the connection at a frame over 65,535 bytes, or at a
- * message in several frames, before Android keeps any of it. The computer sends neither (noise.ts).
- * It reads the header's end first, and then each frame's own head and length.
+ * Ends a connection at a frame over 65,535 bytes, a message in several frames or a compressed one,
+ * before Android keeps any of it. The computer sends none of them (noise.ts, phone-listener.ts).
+ * Android also takes a header line that ends in LF alone, so one ends the connection too.
  */
 const SHORT_FRAMES = `
 private object ShortFrames : javax.net.SocketFactory() {
@@ -46,7 +46,8 @@ private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputS
 
   private fun check(byte: Int) {
     if (headerEnd < 4) {
-      headerEnd = if (byte == (if (headerEnd % 2 == 0) 13 else 10)) headerEnd + 1 else if (byte == 13) 1 else 0
+      if (byte == 10 && headerEnd % 2 == 0) throw java.io.IOException("Not a whole line end")
+      headerEnd = if (byte == 10) headerEnd + 1 else if (byte == 13) (if (headerEnd == 2) 3 else 1) else 0
     } else if (at == 4) {
       rest -= 1
       if (rest == 0) at = 0
@@ -54,7 +55,7 @@ private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputS
   }
 
   private fun checkHead(byte: Int) {
-    if (at == 0 && byte < 128 || at == 1 && byte > 126) throw java.io.IOException("Not a short frame")
+    if (at == 0 && (byte and 0xf0) != 0x80 || at == 1 && byte > 126) throw java.io.IOException("Not a short frame")
     rest = if (at == 3) rest * 256 + byte else if (at == 0) 0 else byte
     at = if (at == 1 && byte < 126) 4 else at + 1
     if (at == 4 && rest == 0) at = 0
