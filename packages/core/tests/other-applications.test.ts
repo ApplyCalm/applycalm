@@ -9,7 +9,7 @@ import {
   addProposed,
   otherApplication,
   otherApplications,
-  searchOthers,
+  othersWithAnswers,
 } from "../src/other-applications.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import { goesOn, leftOver } from "../src/resume.ts";
@@ -51,25 +51,16 @@ const seeded = (folder: string) =>
     return { own, kestrel, arabic };
   });
 
-void test("an application's agent finds the person's others, never its own, by the job and the questions asked", () =>
+void test("an application's agent finds the person's others, never its own, with the answers they gave", () =>
   inFolder(async (folder) => {
     const { own, kestrel, arabic } = await inStore(folder, seeded(folder));
-    const ids = async (words: string) =>
-      (await inStore(folder, searchOthers(folder, own, words))).map(({ id }) => id);
     const all = await inStore(folder, otherApplications(own));
     assert.deepEqual(new Set(all.map(({ id }) => id)), new Set([kestrel, arabic]));
-    assert.deepEqual(await ids("kestrel COURIERS"), [kestrel]);
-    assert.deepEqual(await ids("want this job"), [kestrel]);
-    assert.deepEqual(await ids("مهندسه"), [arabic]);
-    assert.deepEqual(await ids("lumen"), []);
-    assert.deepEqual(await ids("  "), []);
-  }));
-
-void test("a search never matches the person's answers, messages, own name for it, place or link, so nothing can be guessed there word by word", () =>
-  inFolder(async (folder) => {
-    const { own } = await inStore(folder, seeded(folder));
-    for (const words of ["walk by map", "sabbatical", "courier one", "berlin", "friend"])
-      assert.deepEqual(await inStore(folder, searchOthers(folder, own, words)), [], words);
+    const answered = await inStore(folder, othersWithAnswers(own));
+    assert.deepEqual(
+      answered.map(({ application, answers }) => [application, answers.length]),
+      all.map((application) => [application, application.id === kestrel ? 1 : 0]),
+    );
   }));
 
 void test("another application is read with the answers the person gave, and no question left open", () =>

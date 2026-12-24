@@ -159,7 +159,7 @@ const parseAnswersJson = Schema.decodeUnknownOption(
 );
 
 /** Reads a regular file inside `workspaceRoot`, ignoring missing files, symlinks, and unreadable entries. */
-export async function readContainedFile(workspaceRoot: string, file: string): Promise<string> {
+async function readContainedFile(workspaceRoot: string, file: string): Promise<string> {
   try {
     const info = await lstat(file);
     if (!info.isFile() || info.isSymbolicLink()) return "";
