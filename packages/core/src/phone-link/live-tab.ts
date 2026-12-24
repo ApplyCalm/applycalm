@@ -135,7 +135,14 @@ const Choices = Schema.Struct({
   list: Schema.NullOr(
     Schema.Struct({
       id: Id,
-      options: Schema.Array(Schema.Struct({ label: Schema.String, disabled: Schema.Boolean })),
+      options: Schema.Array(
+        Schema.Struct({
+          label: Schema.String,
+          disabled: Schema.Boolean,
+          /** The heading it stands under. */
+          group: Schema.optionalKey(Schema.String),
+        }),
+      ),
       /** The option chosen now, by its place in `options`. */
       chosen: Schema.NullOr(Between(0, 100_000)),
     }),

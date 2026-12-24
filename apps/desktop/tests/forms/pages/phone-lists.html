@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- A made-up form with every kind of drop-down list a phone may meet: a plain one with a hint
+     that cannot be chosen, one in groups, one that shows its options in the page, one that is
+     off, and one that sends its form once a choice is made. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Gardener</h1>
+    <select id="city" name="city">
+      <option value="" hidden>Choose a city</option>
+      <option>London</option>
+      <option disabled>Leeds</option>
+      <option>القاهرة</option>
+      <option>大阪市</option>
+    </select>
+    <select id="shift" name="shift">
+      <option value="">No shift</option>
+      <optgroup label="Weekdays">
+        <option>Early</option>
+      </optgroup>
+      <optgroup label="Weekends" disabled>
+        <option selected>Early</option>
+      </optgroup>
+    </select>
+    <select id="tools" name="tools" multiple size="3">
+      <option>Spade</option>
+      <option id="rake">Rake</option>
+    </select>
+    <select id="off" name="off" disabled>
+      <option>Nothing</option>
+    </select>
+    <form method="post" action="/sent/redirect">
+      <select id="start" name="start" onchange="this.form.requestSubmit()">
+        <option value="">Choose a month</option>
+        <option>March</option>
+      </select>
+    </form>
+    <input id="name" name="name" aria-label="Name" />
+  </body>
+</html>

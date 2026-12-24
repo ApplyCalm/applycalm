@@ -31,6 +31,7 @@
     "./presses": "./src/presses.ts",
     "./reach": "./src/reach.ts",
     "./relay": "./src/relay.ts",
+    "./remote-fields": "./src/remote-fields.ts",
     "./remote-press": "./src/remote-press.ts",
     "./send-watch": "./src/send-watch.ts",
     "./snapshot": "./src/snapshot.ts",
