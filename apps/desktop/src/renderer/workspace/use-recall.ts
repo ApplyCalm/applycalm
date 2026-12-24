@@ -24,11 +24,12 @@ const holdsMore = ({ held = false, asks, pictures, fields, interrupted, preparin
   preparing !== undefined ||
   [pictures, fields, interrupted].some(({ length }) => length > 0);
 
-/** Up and Down in the field, which go through what the person sent. Answers whether it took the key. */
+/** Up and Down in the field, which go through what the person sent, until they change it. */
 export function useRecall({ draftKey, sent = [], box, change }: RecallWith) {
   const last = useRef<{ readonly draftKey: string; readonly recalled: Recalled | undefined }>(null);
   const words = useMemo(() => sentWords(sent), [sent]);
-  return (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+  /** Answers whether it took the key. */
+  const takesKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     const { key, shiftKey, altKey, metaKey, ctrlKey, keyCode, currentTarget } = event;
     const { isComposing } = event.nativeEvent;
     const press = { key, shiftKey, altKey, metaKey, ctrlKey, isComposing, keyCode };
@@ -43,5 +44,12 @@ export function useRecall({ draftKey, sent = [], box, change }: RecallWith) {
     flushSync(() => change((now) => ({ ...now, text: next.text })));
     focusFieldEnd();
     return true;
+  };
+  return {
+    takesKey,
+    /** A change by hand makes the words a draft of the person's own, even one they take back. */
+    onChange: () => {
+      last.current = null;
+    },
   };
 }

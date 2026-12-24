@@ -89,6 +89,11 @@ for (const language of ["en", "ar"] as const)
           await goes(page, "ArrowUp", lines);
           await page.keyboard.type("!");
           await goes(page, "ArrowDown", `${lines}!`);
+          // Changed back to what it was, it is still their own, so Down leaves it.
+          await page.keyboard.press("Backspace");
+          await goes(page, "ArrowDown", lines);
+          await page.keyboard.type("!");
+          await boxReads(page, `${lines}!`);
           await page.keyboard.press("ArrowUp");
           await goes(page, "ArrowUp", `${lines}!`);
           // New application has nothing to bring back, and this application's box keeps its draft.

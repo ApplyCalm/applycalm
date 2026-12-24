@@ -29,9 +29,11 @@ export function partsOf(message: string): readonly Part[] {
     if (last?.quote === quote) last.lines.push(words);
     else parts.push({ quote, lines: [words] });
   }
-  return parts
+  const written = parts
     .map(({ quote, lines: held }) => ({ quote, text: held.join("\n").trim() }))
     .filter(({ text }) => text !== "");
+  // A message of nothing but ">" would show as an empty bubble.
+  return written.length > 0 ? written : [{ quote: false, text: message }];
 }
 
 /** What the person wrote under the quotes, or the quotes of a message that holds nothing else. */

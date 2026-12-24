@@ -153,7 +153,7 @@ interface PersonTextProps {
 const READ = "bg-sunken px-3 py-2";
 // The padding is one step less, since the edge adds to the bubble's size.
 const EDGE = "border border-dashed px-2.5 py-1.5";
-const QUEUED = `${EDGE} border-line-strong text-ink-muted`;
+const QUEUED = `${EDGE} border-line-strong`;
 const EDITED = `${EDGE} border-accent`;
 
 /** What the person wrote, at the end side. Its end corners flatten toward a message it joins. */

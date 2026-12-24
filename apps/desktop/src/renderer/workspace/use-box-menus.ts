@@ -1,5 +1,5 @@
 // The menus a word of the message box opens: "/" for a command and "@" for a model to ask.
-import type { KeyboardEvent, RefObject } from "react";
+import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import { type BoxDraft, takesModel } from "./box-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
@@ -42,11 +42,14 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
     commands,
     models,
     removeModel,
-    onChange: place.onChange,
+    onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
+      recalls.onChange();
+      place.onChange(event);
+    },
     /** Whether a menu, a message sent before or the model before the words took the key. */
     takesKey: (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (commands.takesKey(event) || models.takesKey(event)) return true;
-      if (recalls(event)) return true;
+      if (recalls.takesKey(event)) return true;
       if (asks === undefined || held || !erases(event)) return false;
       event.preventDefault();
       removeModel();

@@ -9,7 +9,7 @@ export interface SentWords {
   readonly text: string;
 }
 
-/** The message in the box, while it still reads as it came back. */
+/** The message in the box, until the person changes it. */
 export type Recalled = SentWords;
 
 /** The words of `messages` to go back through, the first first. A repeat right after counts once. */
