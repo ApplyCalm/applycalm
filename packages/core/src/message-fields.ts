@@ -2,6 +2,7 @@
 // and the app name them. A field is named by what the page asks at it, never by what it holds, so
 // no password, ID or birth date the page shows can reach a message.
 import { Schema } from "effect";
+import { type Mention, Mentions } from "./mentions.ts";
 
 /** The kinds of field the browser engine names (packages/browser-engine/src/pointed.ts). */
 export const FieldKind = Schema.Literals([
@@ -49,15 +50,42 @@ export const PointedFields = Schema.Array(PointedField).check(
   Schema.isMaxLength(FIELDS_MOST),
 );
 
-/** The column of `messages` that holds them. */
-export const FieldsColumn = Schema.NullOr(Schema.fromJsonString(PointedFields));
+const WithMentions = Schema.Struct({
+  fields: Schema.optionalKey(PointedFields),
+  mentions: Mentions,
+});
 
-/** What the person sent: their words, with the fields they pointed at. */
+/**
+ * The column of `messages` that holds what goes with a message. Fields alone stand in it as
+ * earlier builds keep and read them.
+ */
+export const FieldsColumn = Schema.NullOr(
+  Schema.fromJsonString(Schema.Union([PointedFields, WithMentions])),
+);
+
+/** What the person sent: their words, the fields they pointed at and what they mentioned. */
 export interface Written {
   readonly text: string;
   readonly fields?: readonly PointedField[] | undefined;
+  readonly mentions?: readonly Mention[] | undefined;
 }
 
 /** The fields of a message as a part of it, and no part of one that has none. */
 export const withFields = (fields: readonly PointedField[] | null | undefined) =>
   fields ? { fields } : {};
+
+/** What the column holds for a message with these, or null for one of words alone. */
+export function toColumn({ fields = [], mentions = [] }: Omit<Written, "text">): string | null {
+  if (mentions.length > 0)
+    return JSON.stringify({ ...withFields(fields.length > 0 ? fields : null), mentions });
+  return fields.length > 0 ? JSON.stringify(fields) : null;
+}
+
+/** The fields and the mentions the column holds, each a part of the message only when it has any. */
+export function fromColumn(column: typeof FieldsColumn.Type): {
+  readonly fields?: readonly PointedField[];
+  readonly mentions?: readonly Mention[];
+} {
+  if (column === null) return {};
+  return "mentions" in column ? column : { fields: column };
+}

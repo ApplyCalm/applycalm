@@ -23,7 +23,7 @@ import {
 import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
-import { withFields, type Written } from "./message-fields.ts";
+import { fromColumn, type Written } from "./message-fields.ts";
 import { MessageRead, readColumns } from "./message-reads.ts";
 import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
@@ -415,7 +415,7 @@ export const shownMessages = (application: number) =>
     return (yield* sent(application)).map(({ id: message, text, sentAt, run, ...read }) => ({
       text,
       sentAt,
-      ...withFields(read.fields),
+      ...fromColumn(read.fields),
       ...shownFiles(files.filter((file) => file.message === message)),
       ...(run === null ? { queued: message } : {}),
       ...(run ? { run } : {}),

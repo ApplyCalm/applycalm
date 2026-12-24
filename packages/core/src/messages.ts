@@ -6,7 +6,14 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
-import { FieldsColumn, type PointedField, withFields, type Written } from "./message-fields.ts";
+import type { Mention } from "./mentions.ts";
+import {
+  FieldsColumn,
+  fromColumn,
+  type PointedField,
+  toColumn,
+  type Written,
+} from "./message-fields.ts";
 import { clearOf, type MessageRead, readsOf, searchMessage } from "./message-reads.ts";
 import { endedEarly, runsOf } from "./runs.ts";
 
@@ -49,9 +56,8 @@ export const keepMessage = (application: number, said: string | Written) =>
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
     const at = yield* sentNow(application);
-    const { text, fields }: Written = typeof said === "string" ? { text: said } : said;
-    const pointed = fields?.length ? JSON.stringify(fields) : null;
-    const sent = { application_id: application, text, sent_at: at, fields: pointed };
+    const { text, ...parts }: Written = typeof said === "string" ? { text: said } : said;
+    const sent = { application_id: application, text, sent_at: at, fields: toColumn(parts) };
     const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert(sent)}
       RETURNING id
@@ -100,7 +106,7 @@ export const messagesOf = (application: number) =>
       `,
     });
     const stored = yield* findAll(application);
-    return stored.map(({ fields, ...message }) => ({ ...message, ...withFields(fields) }));
+    return stored.map(({ fields, ...message }) => ({ ...message, ...fromColumn(fields) }));
   });
 
 /**
@@ -129,6 +135,22 @@ function pointedIn(sent: readonly Written[]): { readonly pointed?: readonly Poin
   return pointed.length === 0 ? {} : { pointed };
 }
 
+/** A message with what the person mentioned in it. */
+export interface MentioningMessage {
+  readonly words: string;
+  readonly mentions: readonly Mention[];
+}
+
+/** Each message of `sent` that mentions anything, and no part of what is told when none does. */
+function mentionedIn(sent: readonly Written[]): {
+  readonly mentioned?: readonly MentioningMessage[];
+} {
+  const mentioned = sent.flatMap(({ text, mentions }) =>
+    mentions ? [{ words: text, mentions }] : [],
+  );
+  return mentioned.length === 0 ? {} : { mentioned };
+}
+
 /**
  * What the next turn of `application` reads: every message since the person's last clear
  * (message-clear.ts), the first first, and the new ones,
@@ -152,6 +174,7 @@ export const toldMessages = (application: number, reader?: number) =>
       messages: sent.map(({ text }) => text),
       newMessages: sent.filter(isNew).map(({ text }) => text),
       ...pointedIn(sent),
+      ...mentionedIn(sent),
     };
   });
 
