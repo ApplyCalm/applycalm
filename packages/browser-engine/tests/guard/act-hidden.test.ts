@@ -182,7 +182,7 @@ void test("a school named by a word another language sends with is ticked once i
 });
 
 void test("a short answer that another language sends with is ticked, hidden, drawn over or on a button", () => {
-  for (const name of ["Fine", "Fine Arts", "No", "Yes", "Do", "IN", "OR", "ME", "N/A"]) {
+  for (const name of ["No", "Yes", "Do", "IN", "OR", "ME", "N/A"]) {
     for (const element of [RADIO, BOX]) {
       const styled = { ...element, name, drawn: [name] };
       assert.equal(verdictOf(CHECK, styled), "allow", name);
@@ -207,6 +207,8 @@ void test("a short answer that another language sends with is ticked, hidden, dr
     "Submit",
     "Absenden",
     "Invia",
+    "Fine",
+    "Fine Arts",
   ])
     assert.equal(verdictOf(CHECK, { ...RADIO, name, drawn: [name] }), "refuse:not_a_choice", name);
 });

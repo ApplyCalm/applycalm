@@ -145,33 +145,43 @@ void test("Pincode beside a word of an address is India's postal code, and one o
 });
 
 /** The guard's word on the field `name` among the text fields named `others`. */
-const amongOthers = (name: string, others: readonly string[], more = ""): boolean => {
+const amongOthers = (name: string, others: readonly string[]): boolean => {
   const lines = others.map(
     (other, at) => `- textbox ${JSON.stringify(other)} [ref=e${String(at)}]`,
   );
-  const tree = [...lines, more, `- textbox ${JSON.stringify(name)} [ref=e99]`]
-    .filter(Boolean)
-    .join("\n");
+  const tree = [...lines, `- textbox ${JSON.stringify(name)} [ref=e99]`].join("\n");
   const seen = elementsOf(tree).get("e99");
   assert.ok(seen);
   return isPersonsField({ ...seen, tag: "input" });
 };
 
+const LINKS = ["Email", "LinkedIn", "Website", "Portfolio", "GitHub"];
 const ENGLISH = ["First name", "Last name", "Address line", "City", "Country"];
-const DUTCH = ["Voornaam", "Achternaam", "Adres", "Woonplaats", "Land"];
 
-void test("Pincode, BI and CI alone are what they are in English only on a form in English", () => {
-  for (const name of ["Pincode", "Pincode *", "BI", "CI"]) {
-    assert.equal(amongOthers(name, ENGLISH), false, name);
-    assert.equal(amongOthers(name, DUTCH), true, name);
-    assert.equal(amongOthers(name, []), true, name);
-    assert.equal(amongOthers(name, ["First name", "City"]), true, name);
-    assert.equal(amongOthers(name, [...ENGLISH.slice(0, 3), ...DUTCH.slice(0, 2)]), true, name);
-    assert.equal(amongOthers(name, ENGLISH, "- text: Vul hier je geheime code in"), true, name);
+void test("Pincode, BI and CI alone are the person's on every form, whatever its other fields are named", () => {
+  assert.equal(amongOthers("BI", ["Nome completo", ...LINKS]), true);
+  assert.equal(amongOthers("CI", ["Nume", ...LINKS]), true);
+  assert.equal(amongOthers("Pincode", ["Naam", ...LINKS]), true);
+  for (const name of ["Pincode", "Pincode *", "BI", "CI", "PIN", "BSN", "NIS", "PAN"])
+    for (const others of [ENGLISH, LINKS, []]) assert.equal(amongOthers(name, others), true, name);
+  assert.equal(amongOthers("ZIP / Pincode", LINKS), false);
+  // A frame's fields stand in the page's read, so one that asks for a code stands beside its form.
+  const names = ENGLISH.map((name, at) => `- textbox "${name}" [ref=e${String(at)}]`);
+  const framed = '- iframe [ref=e90]:\n  - generic [ref=f1e1]:\n    - textbox "Pincode" [ref=f1e2]';
+  const seen = elementsOf([...names, framed].join("\n")).get("f1e2");
+  assert.ok(seen);
+  assert.equal(isPersonsField({ ...seen, tag: "input" }), true);
+});
+
+void test("Pincode in a group that asks for a code sent to the person is the person's, and one in an address is not", () => {
+  for (const group of ["Verify your phone", "Enter the code we sent to your phone"]) {
+    const field = `- group "${group}":\n  - textbox "Pincode" [ref=e98]`;
+    const names = ENGLISH.map((name, at) => `- textbox "${name}" [ref=e${String(at)}]`);
+    const seen = elementsOf([...names, field].join("\n")).get("e98");
+    assert.ok(seen);
+    assert.equal(isPersonsField({ ...seen, tag: "input" }), true, group);
   }
-  // Those that are an identity number in English forms too, or a secret.
-  for (const name of ["PIN", "BSN", "NIS", "NIE", "PAN", "RUT", "CNP", "Your pincode for the card"])
-    assert.equal(amongOthers(name, ENGLISH), true, name);
+  assert.equal(asks("Pincode", { groups: ["Permanent address"] }), false);
 });
 
 void test("a currency, a degree and a country's code are no private number in an English label", () => {

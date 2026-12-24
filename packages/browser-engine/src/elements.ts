@@ -2,7 +2,6 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
-import { markedByForm } from "./form-language.ts";
 import { holdsOdd } from "./guard/odd.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
@@ -15,8 +14,6 @@ export interface Seen {
   readonly inList?: boolean;
   /** For a field whose own name the words beside it do not show: those words, as a question's. */
   readonly beside?: string;
-  /** Whether the form around it is in English, for a name that hangs on it, as "BI" does. */
-  readonly inEnglish?: boolean;
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -371,7 +368,7 @@ export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): Ele
       open = [...open, { depth, name: seen.name }];
     if (LIST_ROLES.has(seen.role)) inside = [...inside, depth];
   }
-  return markedByForm(withBeside(lines, found, lists), ASKS);
+  return withBeside(lines, found, lists);
 }
 
 // The tree each map of elements came from, as an act asks more of it than most acts need.

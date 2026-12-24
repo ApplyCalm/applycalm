@@ -121,6 +121,13 @@ void test("a button named for sending is no answer, whatever the page says of it
   assert.equal(verdictOf(TICK, { ...YES, role: "checkbox", name: "Send me news" }), "allow");
 });
 
+void test("a button whose name ends a form in any language is no answer, though English says it too", () => {
+  const groups = ["Come valuti la tua esperienza?"];
+  assert.equal(verdictOf(TICK, { ...YES, name: "Buona", groups }), "refuse:needs_meaning");
+  for (const name of ["Fine", "Fine *", "FINE", "Fine Arts"])
+    assert.equal(verdictOf(TICK, { ...YES, name, groups }), "refuse:not_a_choice", name);
+});
+
 void test("a click on an answer button is refused, as a second one could clear the answer", () => {
   assert.equal(verdictOf({ kind: "click", ref: "e4" }, YES), "refuse:answer_button");
   assert.equal(

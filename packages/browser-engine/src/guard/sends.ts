@@ -3,7 +3,6 @@
 // off, and a script's request shows as no form, so a button with such a name never counts as an
 // answer (ARCHITECTURE §4.4).
 
-import { hasOnlyEnglish } from "./english.ts";
 import { inTwoScripts, waysOf } from "./readings.ts";
 import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
@@ -47,8 +46,8 @@ export const namesSending = (name: string, role: string): boolean =>
   waysOf(name).some((way) => sendsNamed(way, role, role === "button" || inTwoScripts(name)));
 
 function sendsNamed(name: string, role: string, anywhere: boolean): boolean {
-  // "Fine" is an answer, though Italian ends a form with it.
-  if (!hasOnlyEnglish(name) && sendsOrMoves(name, role)) return true;
+  // "Fine" counts too, since Italian ends a form with it and no page's language is sure.
+  if (sendsOrMoves(name, role)) return true;
   const words = wordsOf(name).filter((word) => !isOne(word, WHOSE));
   const after = (at: number) => words[at + 1];
   const from = words.findIndex((word) => !isOne(word, BEFORE));

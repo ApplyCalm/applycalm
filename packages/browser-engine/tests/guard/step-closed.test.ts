@@ -115,8 +115,7 @@ const LETTERS = Array.from({ length: 26 }, (_, at) => String.fromCodePoint(65 + 
 const ANSWERS = [
   ...`${STATES} ${PROVINCES}`.split(" "),
   ...LETTERS,
-  ..."N/A n/a N.A. n.a. NA Yes No None Fine Do Till Sand".split(" "),
-  "Fine Arts",
+  ..."N/A n/a N.A. n.a. NA Yes No None Do Till".split(" "),
   ...Array.from({ length: 11 }, (_, at) => String(at)),
 ];
 
@@ -127,6 +126,14 @@ void test("a short answer names no command and no step, whatever a table's word 
         assert.equal(namesSending(name, role), false, `${role} ${name}`);
       assert.equal(namesStep(name), false, name);
     }
+});
+
+void test("an English word another language sends or ends with names a command, and no step", () => {
+  for (const name of ["Fine", "fine", "Fine Arts", "Sand", "sand"]) {
+    for (const role of ["button", "radio", "checkbox"])
+      assert.equal(namesSending(name, role), true, `${role} ${name}`);
+    assert.equal(namesStep(name), false, name);
+  }
 });
 
 void test("words that only lead to a step name no command in any language", () => {

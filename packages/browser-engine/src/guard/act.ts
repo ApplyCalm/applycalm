@@ -44,8 +44,6 @@ export interface Element {
    * before an answer's button.
    */
   readonly beside?: string;
-  /** Whether the form around it is in English (form-language.ts). */
-  readonly inEnglish?: boolean;
   /**
    * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
    * its name. Everything else here is read of the hidden control itself.
