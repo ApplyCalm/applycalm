@@ -9,20 +9,30 @@ import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
 const LOOK_MS = 50;
+const MOST = 150;
 
 /**
  * What the agent runs: a program beside it, one in a session of its own, and one whose parent ended.
  */
 const PROGRAMS = ["agent", "beside", "apart", "orphan"] as const;
 
-/** The pid of each program that runs in `folder`, once all of them do. */
+export const runs = (pid: number): boolean => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
+/** The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended. */
 export async function pidsOnce(folder: string): Promise<readonly number[]> {
+  const pidOf = (name: string) => Number(readFileSync(join(folder, name), "utf8"));
   const running = () => {
     const there = new Set(readdirSync(folder));
-    return PROGRAMS.every((name) => there.has(name));
+    return [...PROGRAMS, "between"].every((name) => there.has(name)) && !runs(pidOf("between"));
   };
   while (!running()) await setImmediate();
-  return PROGRAMS.map((name) => Number(readFileSync(join(folder, name), "utf8")));
+  return PROGRAMS.map(pidOf);
 }
 
 /** Writes a program to `folder` that starts the made-up agent with `runtime`, and gives its path. */
@@ -33,11 +43,33 @@ export function plantAgent(folder: string, runtime: string): string {
   return program;
 }
 
+/**
+ * Starts an agent with a program in a session of its own that keeps starting others, which writes
+ * its pid to `folder` once it does.
+ */
+export const startBreeding = (folder: string) =>
+  spawn(process.execPath, [SELF, folder, "keeper"], { detached: true, stdio: "ignore" });
+
+/** Starts a program each moment, and its parent ends at once. It stops at `MOST` if none stops it. */
+function breed(folder: string): void {
+  const young = `while [ -d "$0" ]; do sleep 1; done &`;
+  let started = 0;
+  const breeding = setInterval(() => {
+    if (++started === MOST) clearInterval(breeding);
+    spawn("/bin/sh", ["-c", young, folder], { stdio: "ignore" });
+  }, 5);
+}
+
 function run(folder: string, name: string): void {
   const start = (other: string, detached = false) =>
     spawn(process.execPath, [SELF, folder, other], { detached, stdio: "ignore" });
+  const told = () => {
+    writeFileSync(join(folder, `${name}.part`), String(process.pid));
+    renameSync(join(folder, `${name}.part`), join(folder, name));
+  };
   if (name === "between") {
-    start("orphan");
+    start("orphan").unref();
+    told();
     return;
   }
   process.on("SIGTERM", () => undefined);
@@ -46,8 +78,9 @@ function run(folder: string, name: string): void {
     start("apart", true);
     start("between");
   }
-  writeFileSync(join(folder, `${name}.part`), String(process.pid));
-  renameSync(join(folder, `${name}.part`), join(folder, name));
+  if (name === "keeper") start("breeder", true);
+  if (name === "breeder") breed(folder);
+  told();
   setInterval(() => {
     if (!existsSync(folder)) process.exit();
   }, LOOK_MS);
