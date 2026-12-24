@@ -10,6 +10,7 @@ import {
   fade,
   openNow,
   putNow,
+  readIfMentioned,
   readNow,
   stashes,
   takeNow,
@@ -257,6 +258,17 @@ void test("the menu reads the list as it opens when it was never read or its las
   await assert.rejects(putNow("stash-17", callsOver([], fail).calls), /disk is full/);
   await openNow("stash-17", calls);
   assert.equal(now("stash-17").problem, "put");
+});
+
+void test("the list is read again when an application one of its messages mentions changed", async () => {
+  const mention = { kind: "application" as const, id: 7, title: "Engineer", org: "Tern Labs" };
+  const naming = held("One.").map((message) => ({ ...message, mentions: [mention] }));
+  await readNow("stash-18", callsOver([...naming, ...held("Two.")]).calls);
+  const marked = callsOver(held("One.")).calls;
+  await readIfMentioned("stash-18", "8", marked);
+  assert.deepEqual(now("stash-18").list, ["One.", "Two."]);
+  await readIfMentioned("stash-18", "7", marked);
+  assert.deepEqual(now("stash-18").list, ["One."]);
 });
 
 void test("a message that was not deleted is not offered back, and one taken back is not either", async () => {

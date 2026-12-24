@@ -15,6 +15,7 @@ import {
   fade,
   openNow,
   putNow,
+  readIfMentioned,
   readNow,
   stashes,
   takeNow,
@@ -109,6 +110,9 @@ export function useStash(application: string) {
   const calls = window.applycalm;
   useEffect(() => {
     void readNow(application, calls);
+    return calls.onJobChanged((changed) => {
+      void readIfMentioned(application, changed, calls);
+    });
   }, [application, calls]);
 
   const ask = (fromBox: boolean) => {

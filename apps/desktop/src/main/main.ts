@@ -405,7 +405,7 @@ async function start(): Promise<void> {
   const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
-  serveProfile(window, workspace);
+  serveProfile(window, last);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace, folder });

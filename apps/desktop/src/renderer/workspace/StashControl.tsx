@@ -18,6 +18,7 @@ import { clockOrDay, count, isolated, listed } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { chordLabel, onMac, pressedChord, STASH, UNDO, withShortcut } from "../shortcuts.ts";
 import { DraftOwnerContext } from "./kept.ts";
+import { titleOf } from "./mention-words.ts";
 import { snippetOf } from "./stash.ts";
 import { useFieldWords } from "./use-field-words.ts";
 import { type StashMenuState, useStash } from "./use-stash.ts";
@@ -68,7 +69,7 @@ function StashRow({ message, now, stash }: RowProps) {
   const fieldWords = useFieldWords();
   const named = message.fields.map((field) => fieldWords(field, message.fields).whole);
   const mentions = message.mentions ?? [];
-  const all = [...named, ...mentions.map(({ title }) => title)];
+  const all = [...named, ...mentions.map((mention) => titleOf(t, mention))];
   const words = snippetOf(message, listed(all, language));
   const fields = named.length;
   return (

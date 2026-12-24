@@ -303,9 +303,31 @@ void test(
       const { page } = app;
       await toFitTurn(page, say, LINK, FORM);
       await fitCard(page, say);
-      await box(page).pressSequentially(words.find);
-      await options(page).getByText(words.role).click();
+      const mentionsIt = async () => {
+        await box(page).pressSequentially(words.find);
+        await options(page).getByText(words.role).click();
+        await shown(chips(page).getByText(words.company));
+      };
+      // One goes in a message, one in a draft, and one stands in the box.
+      await mentionsIt();
+      await box(page).pressSequentially(words.after);
+      await box(page).press("Enter");
+      const sent = page.locator("[data-part=mentions]");
+      await shown(sent.getByText(words.company), { timeout: STEP_MS });
+      await mentionsIt();
+      await box(page).press("ControlOrMeta+s");
+      await shown(chips(page), gone);
+      await mentionsIt();
       await page.evaluate(() => window.applycalm.deleteApplication("1"));
+      const deleted = say("composer.mention.deletedApplication");
+      await shown(sent.getByText(deleted, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await sent.getByText(words.company).count(), 0);
+      await page.locator("[data-part=stash]").click();
+      const draft = page.locator("[data-part=stash-menu] [data-part=take-back]");
+      await shown(draft.getByText(deleted), { timeout: STEP_MS });
+      await attachmentShot(page, join(shots, "deleted.png"));
+      await page.keyboard.press("Escape");
+      await shown(draft, gone);
       await chips(page).getByText(words.company).click();
       await shown(popover(page).getByText(say("composer.mention.gone")), { timeout: STEP_MS });
       await attachmentShot(page, join(shots, "gone.png"));

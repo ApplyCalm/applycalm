@@ -42,10 +42,11 @@ const savedOf = (application: number) =>
 
 /**
  * The facts of `mention` in a message to `application`, or undefined when what the person saw is
- * gone or has another name. SQLite gives a removed entry's number out again, so the name counts.
+ * gone or has another name.
  */
-export const mentionFacts = (application: number, { kind, id, title, org }: Mention) =>
+export const mentionFacts = (application: number, { kind, id, title, org, deleted }: Mention) =>
   Effect.gen(function* () {
+    if (deleted) return undefined;
     const { entries, applications } = yield* mentionable(application);
     if (kind === "entry") {
       const entry = entries.find((one) => one.id === id);

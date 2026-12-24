@@ -66,6 +66,17 @@ export async function readNow(application: string, calls: StashCalls): Promise<v
   if (!busy(application)) await step(application, "read", () => calls.stashedMessages(application));
 }
 
+/** Reads the list again when a message of it mentions the application `changed`, as after its delete. */
+export async function readIfMentioned(
+  application: string,
+  changed: string,
+  calls: StashCalls,
+): Promise<void> {
+  const names = ({ mentions = [] }: StashedMessage) =>
+    mentions.some(({ kind, id }) => kind === "application" && String(id) === changed);
+  if (stashes.get(application).held.some(names)) await readNow(application, calls);
+}
+
 /**
  * Reads the list as the menu opens, when it was never read or the last read failed. Another step
  * that failed opens the menu with its own words, which a read would take away.

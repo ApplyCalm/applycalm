@@ -21,7 +21,7 @@ export interface FileWriters {
    * Runs `erase` once nothing writes for `application` any more. An `erase` that fails lets it have
    * files again.
    */
-  readonly erase: (application: number, erase: () => Promise<void>) => Promise<void>;
+  readonly erase: (application: number, erase: () => Promise<unknown>) => Promise<void>;
 }
 
 /** The keys of `held` that are of `application`. */

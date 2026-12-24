@@ -43,6 +43,7 @@
     "./message-clear": "./src/message-clear.ts",
     "./message-fields": "./src/message-fields.ts",
     "./mentions": "./src/mentions.ts",
+    "./mention-marks": "./src/mention-marks.ts",
     "./mention-facts": "./src/mention-facts.ts",
     "./message-reads": "./src/message-reads.ts",
     "./message-stash": "./src/message-stash.ts",

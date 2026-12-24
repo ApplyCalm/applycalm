@@ -3,9 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { Schema } from "effect";
 import { folderThere, prepareFolder } from "./attachment-file.ts";
 import { folderOf } from "./attachments.ts";
+import type { Mark } from "./mention-marks.ts";
 import { isMissing, writePrivateFile } from "./private-file.ts";
 import { Stash, STASH_MOST, type StashedDraft } from "./stashed-message.ts";
 
@@ -41,6 +43,19 @@ export async function readStash(workspace: string, application: number): Promise
     throw error;
   }
   return parse(text);
+}
+
+/** Marks what the person deleted in what is put aside in `application`, and answers with the stash. */
+export async function markStash(
+  workspace: string,
+  application: number,
+  mark: Mark,
+): Promise<Stash> {
+  const stash = await readStash(workspace, application);
+  const marked = stash.map(({ mentions, ...message }) =>
+    mentions ? { ...message, mentions: mentions.map(mark) } : message,
+  );
+  return isDeepStrictEqual(marked, stash) ? stash : write(workspace, application, marked);
 }
 
 /** Puts `draft` aside and answers with the stash, which holds it once this is over. */
