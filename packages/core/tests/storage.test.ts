@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { inFolder, plain, run } from "./folder.ts";
@@ -131,6 +131,21 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 35, name: "step_mode" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
+  }));
+
+void test("connections of one process that open a new file at once wait for no one", () =>
+  inFolder(async (folder) => {
+    // Any fiber gives way after this many steps, long before every table is made.
+    const opened = () =>
+      Effect.runPromise(
+        migrations.pipe(
+          Effect.provide(storageLayer(folder)),
+          Effect.provideService(Scheduler.MaxOpsBeforeYield, 100),
+        ),
+      );
+    const [first, ...others] = await Promise.all([opened(), opened(), opened()]);
+    assert.ok(first.length > 0);
+    assert.deepEqual(others, [first, first]);
   }));
 
 void test("attachments track extracted characters separately from original bytes", () =>

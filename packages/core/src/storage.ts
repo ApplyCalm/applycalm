@@ -1,7 +1,7 @@
 // The workspace folder's SQLite file, opened with every migration applied (ARCHITECTURE §6).
 import { join } from "node:path";
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-node";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { ensurePrivateFile, restrictExistingFiles } from "./private-file.ts";
 import profile from "./migrations/0001_profile.ts";
@@ -101,6 +101,17 @@ const settings = (filename: string) =>
     }),
   );
 
+/**
+ * Runs the migrations a file lacks. A second connection in this process cannot wait for a writer
+ * that yielded to it, so they run without a stop.
+ */
+const migrated = () =>
+  Layer.effectDiscard(
+    SqliteMigrator.run({ loader: migrations }).pipe(
+      Effect.provideService(Scheduler.PreventSchedulerYield, true),
+    ),
+  );
+
 const prepareDatabaseFiles = async (filename: string): Promise<void> => {
   await ensurePrivateFile(filename);
   // Tighten any pre-existing WAL/SHM sidecars before SQLite opens them.
@@ -110,7 +121,7 @@ const prepareDatabaseFiles = async (filename: string): Promise<void> => {
 /** The SQLite file in `folder`, ready once every migration has run. */
 export const storageLayer = (folder: string) => {
   const filename = join(folder, DATABASE_FILE);
-  return Layer.mergeAll(settings(filename), SqliteMigrator.layer({ loader: migrations })).pipe(
+  return Layer.mergeAll(settings(filename), migrated()).pipe(
     Layer.provideMerge(
       SqliteClient.layer({ filename }).pipe(
         Layer.provide(Layer.effectDiscard(Effect.promise(() => prepareDatabaseFiles(filename)))),
