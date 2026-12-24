@@ -12,19 +12,32 @@ const readView = Schema.decodeUnknownSync(
 /** How far a frame is scrolled, and how many scrolls of the lists in it there were. */
 export type FrameView = ReturnType<typeof readView>;
 
+// A list that left the page is forgotten, or a page that goes on in one document would keep each.
+// One that scrolled after a picture shows its start again when it comes back, so that picture stays
+// an old one.
 const VIEW = `() => {
   if (globalThis.listScrolls === undefined) {
-    globalThis.listScrolls = { count: 0, last: new Map() };
+    globalThis.listScrolls = { count: 0, last: new Map(), gone: 0, forgets: () => {
+      for (const [list, at] of listScrolls.last) if (!list.isConnected) {
+        listScrolls.last.delete(list);
+        listScrolls.gone = Math.max(listScrolls.gone, at);
+      }
+    } };
     addEventListener("scroll", ({ target }) => {
-      if (target !== document) listScrolls.last.set(target, (listScrolls.count += 1));
+      if (target === document) return;
+      listScrolls.last.set(target, (listScrolls.count += 1));
+      listScrolls.forgets();
     }, true);
   }
+  listScrolls.forgets();
   return { x: scrollX, y: scrollY, scrolls: listScrolls.count };
 }`;
 
 // A list that holds the place moved what is there. With no place, any list in the frame may have.
 const MOVED = `({ x, y, scrolls }, place) => {
   if (scrollX !== x || scrollY !== y || globalThis.listScrolls === undefined) return true;
+  listScrolls.forgets();
+  if (listScrolls.gone > scrolls) return true;
   return [...listScrolls.last].some(([list, at]) => {
     if (at <= scrolls) return false;
     const box = list.getBoundingClientRect();

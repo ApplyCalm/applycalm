@@ -63,6 +63,7 @@ async function phoneRun(name: string, made: { readonly page: string; readonly re
   if (name === "phone-boxes") return (await import("./tab-phone-boxes.ts")).phoneBoxesOfTab(made);
   if (name === "phone-width") return (await import("./tab-phone-width.ts")).phoneWidthOfTab(made);
   if (name === "phone-zoom") return (await import("./tab-phone-zoom.ts")).phoneZoomOfTab(made);
+  if (name === "phone-gone") return (await import("./tab-phone-gone.ts")).phoneGoneOfTab(made);
   if (name === "phone-seat") return (await import("./tab-phone-seat.ts")).phoneSeatOfTab(made);
   return picturesRun(name, made);
 }

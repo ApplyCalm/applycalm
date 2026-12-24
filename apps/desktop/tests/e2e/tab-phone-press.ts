@@ -6,10 +6,9 @@ import {
   type Picture,
   type RemoteAnswer,
   type RemoteInput,
-  remotePress,
 } from "@applycalm/browser-engine/remote-press";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
-import { mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
+import { mayPost } from "@applycalm/browser-engine/presses";
 import type { WebContents, WebFrameMain } from "electron";
 import { catchBoxes, type DrawnBoxes } from "./page-boxes.ts";
 import {
@@ -23,6 +22,7 @@ import {
   type Opening,
   otherSitesFrame,
   phones,
+  phonesOn,
   pictured,
   type PhoneTab,
   placeInPage,
@@ -49,11 +49,11 @@ async function thenSends(tab: PhoneTab, send: () => Promise<unknown>) {
 /** What each input on the older picture `made` gets, and a tap on one made just now. */
 async function answers(page: WebContents, made: Picture, at: { x: number; y: number }) {
   return {
-    tap: await remotePress(page, made, { kind: "tap", ...at }),
-    enter: await remotePress(page, made, ENTER),
-    text: await remotePress(page, made, { kind: "text", text: "a" }),
+    tap: await phonesOn(page, made, { kind: "tap", ...at }),
+    enter: await phonesOn(page, made, ENTER),
+    text: await phonesOn(page, made, { kind: "text", text: "a" }),
     fresh: await phones(page, { kind: "tap", ...at }),
-    scroll: await remotePress(page, made, { kind: "scroll", ...at, right: 0, down: 1 }),
+    scroll: await phonesOn(page, made, { kind: "scroll", ...at, right: 0, down: 1 }),
   };
 }
 
@@ -80,7 +80,7 @@ async function unready(open: (address: string) => Opening, address: string) {
         page,
         "new Promise((begun) => document.startViewTransition(() => new Promise(() => begun(true))))",
       );
-      return thenSends(tab, () => remotePress(page, made, { kind: "tap", ...at }));
+      return thenSends(tab, () => phonesOn(page, made, { kind: "tap", ...at }));
     }),
     // This one runs its scripts for a drawing, and yet takes no input before its look is there.
     unpainted: await inPhoneTab(form, async (tab) => {
@@ -185,11 +185,11 @@ const placed = (opening: Opening) =>
     await inPage(page, "scrollTo(0, 0); null");
     const made = await pictured(page);
     const down = { x: 100, y: 100, right: 0, down: 120 };
-    const scrolled = await remotePress(page, made, { kind: "scroll", ...down });
+    const scrolled = await phonesOn(page, made, { kind: "scroll", ...down });
     // A finger that goes on scrolls on the picture it began on.
-    const again = await remotePress(page, made, { kind: "scroll", ...down });
-    const stale = await remotePress(page, made, { kind: "tap", x: 100, y: 100 });
-    const enter = await remotePress(page, made, ENTER);
+    const again = await phonesOn(page, made, { kind: "scroll", ...down });
+    const stale = await phonesOn(page, made, { kind: "tap", x: 100, y: 100 });
+    const enter = await phonesOn(page, made, ENTER);
     const moved = await inPage(page, "scrollY > 0");
     return { zoomed, active, scrolled, again, stale, enter, moved };
   });
@@ -206,7 +206,7 @@ const asks = (opening: Opening, boxes: DrawnBoxes) =>
       const submit = 'document.querySelector("form:not([hidden]) button")';
       const at = await middleOf(page, submit);
       const made = await pictured(page);
-      const tapped = remotePress(page, made, { kind: "tap", ...at });
+      const tapped = phonesOn(page, made, { kind: "tap", ...at });
       const box = await boxes.next();
       // The tap counts by the time its page asks, so an OK counts however late it comes.
       const counted = mayPost(page, Date.now());
@@ -248,8 +248,8 @@ const keysIn = (opening: Opening) =>
 /** Taps the field `script` gives in `frame`, whose place in the page `inPageAt` gives, and types there. */
 async function typesIn(page: WebContents, frame: WebFrameMain, field: string, at: Point) {
   const tap = await phones(page, { kind: "tap", ...at });
+  // Text ends the press of the tap, so what counts after it is the key.
   await phones(page, { kind: "text", text: "Miraa" });
-  personHandsBack(page);
   const key = await phones(page, { kind: "key", key: "Backspace" });
   const counted = mayPost(page, Date.now());
   return { tap, key, counted, value: await frame.executeJavaScript(`${field}.value`) };
@@ -279,6 +279,33 @@ const framesIn = async (open: (path: string) => Opening) => ({
   }),
 });
 
+/** A tap on the middle of a frame from another site that the page mirrored, turned or skewed. */
+const turned = (opening: Opening) =>
+  inPhoneTab(opening, async ({ page }) => {
+    const frame = otherSitesFrame(page);
+    await frame.executeJavaScript(LISTENS);
+    const seen: Record<string, unknown> = {};
+    for (const how of [
+      "none",
+      "scaleX(-1)",
+      "scaleY(-1)",
+      "rotate(20deg)",
+      "rotate(180deg)",
+      "skewX(20deg)",
+      "perspective(400px) rotateY(30deg)",
+    ]) {
+      await inPage(
+        page,
+        `{ const { style } = document.querySelector("iframe"); style.height = "200px"; style.transform = "${how}"; } null`,
+      );
+      const at = await middleOf(page, 'document.querySelector("iframe")');
+      const answer = await phones(page, { kind: "tap", ...at });
+      seen[how] = [answer, await frame.executeJavaScript("heard")];
+      await frame.executeJavaScript("heard = 0");
+    }
+    return seen;
+  });
+
 export async function phonePressOfTab({ page: address, result }: Run): Promise<void> {
   const open = (path: string): Opening => ({
     address: new URL(path, address).href,
@@ -300,6 +327,7 @@ export async function phonePressOfTab({ page: address, result }: Run): Promise<v
     asks: await asks(form, boxes),
     keys: await keysIn(open("/greenhouse")),
     frames: await framesIn(open),
+    turned: await turned(open("/employer")),
   };
   writeFileSync(result, JSON.stringify(seen));
 }

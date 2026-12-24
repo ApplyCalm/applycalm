@@ -4,6 +4,7 @@
 // T3 Code's GuestInput.ts has it. A change here is the owner's to read line by line (rule 28).
 import { Option, Schema } from "effect";
 import type { WebContents } from "electron";
+import { turnsOf } from "./presses.ts";
 
 /** What a page that cannot take an input now throws: one that is gone, moved on or does not answer. */
 export class NotReady extends Error {
@@ -22,8 +23,11 @@ interface Followed {
   moves: number;
   /** The same, and how many inputs went to the page, whoever's, as each may change its look. */
   changes: number;
-  /** The document of a frame from another site that heard the phone's last tap, if one did. */
-  tapped: string | undefined;
+  /**
+   * The document of a frame from another site that heard the phone's last tap, if one did, and how
+   * often the tab had changed hands.
+   */
+  tapped: { readonly document: string; readonly turns: number } | undefined;
 }
 
 const followed = new WeakMap<WebContents, Followed>();
@@ -318,11 +322,25 @@ const readHit = Schema.decodeUnknownSync(
   Schema.Struct({ backendNodeId: Schema.Number, frameId: Schema.String }),
 );
 
-function bounds(quad: readonly number[]) {
-  const xs = quad.filter((_, index) => index % 2 === 0);
-  const ys = quad.filter((_, index) => index % 2 === 1);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+const apart = (one: number, other: number) => Math.abs(one - other) > 0.5;
+
+/** The box of `quad`, whose corners go around from the top left. */
+function bounds([
+  left = 0,
+  top = 0,
+  right = 0,
+  top2 = 0,
+  right2 = 0,
+  bottom = 0,
+  left2 = 0,
+  bottom2 = 0,
+]: readonly number[]) {
+  const [width, height] = [right2 - left, bottom - top];
+  // Where a place is in a frame the page mirrored, turned or skewed, nobody works out here.
+  const slants =
+    apart(left, left2) || apart(right, right2) || apart(top, top2) || apart(bottom, bottom2);
+  if (slants || width < 0 || height < 0) throw new NotReady("a frame is not upright");
+  return { left, top, width, height };
 }
 
 export interface Point {
@@ -330,7 +348,7 @@ export interface Point {
   readonly y: number;
 }
 
-/** Where `at` is within the frame that `element` holds, or nothing on its border. */
+/** Where `at` is within the upright frame that `element` holds, or nothing on its border. */
 async function insideOf(
   page: WebContents,
   element: object,
@@ -422,4 +440,11 @@ export async function documentIn(page: WebContents, { id, session }: Frame): Pro
   const shown = (await framesOf(page, session)).find((frame) => frame.id === id);
   if (shown === undefined) throw new NotReady("a frame is gone");
   return JSON.stringify([id, shown.document]);
+}
+
+/** Whether the phone's last tap was in `frame`, as it is now, with the tab in the same hands since. */
+export async function tappedIn(page: WebContents, frame: Frame): Promise<boolean> {
+  const shown = await documentIn(page, frame);
+  const { tapped } = followedOf(page);
+  return tapped?.document === shown && tapped.turns === turnsOf(page);
 }

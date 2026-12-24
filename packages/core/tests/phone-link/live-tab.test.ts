@@ -43,12 +43,17 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   {
     type: "choices",
     tab: 3,
-    list: { id: 1, options: [{ label: "London", disabled: false }], chosen: null },
+    list: { id: 1, options: [{ label: "London", disabled: false }], chosen: null, cut: true },
   },
   {
     type: "choices",
     tab: 3,
-    list: { id: 2, options: [{ label: "Leeds", disabled: true, group: "North" }], chosen: 0 },
+    list: {
+      id: 2,
+      options: [{ label: "Leeds", disabled: true, group: "North" }],
+      chosen: 0,
+      cut: false,
+    },
   },
   { type: "box", tab: 3, box: { id: 1, kind: "confirm", message: "Leave this page?" } },
   { type: "box", tab: 3, box: null },

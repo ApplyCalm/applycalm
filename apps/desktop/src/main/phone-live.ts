@@ -120,13 +120,14 @@ export class PhoneLive {
    * it has it. The tab shows first of its application's, which Back, Forward and Reload move.
    */
   async take(seat: PhoneSeat, watched: WatchedTab): Promise<boolean> {
+    // A phone that left meanwhile must not stop the agent, as nobody would have the tab then.
+    if (!this.#mayTake(seat, watched)) return false;
     const fill = this.#app.activity(watched.tab);
     if (typeof fill === "object") {
       if (Number(fill.application) !== watched.application) return false;
       await this.#app.takeControl(fill);
     }
-    if (!seat.isAt(watched) || !this.#stands(watched)) return false;
-    if (!this.#free(watched.tab) || this.locked() !== null) return false;
+    if (!this.#mayTake(seat, watched) || !this.#free(watched.tab)) return false;
     const before = this.#holder?.seat;
     if (before !== undefined && before !== seat) this.release(before, "taken");
     this.#holder = { ...watched, seat, turns: turnsOf(watched.page) };
@@ -150,6 +151,7 @@ export class PhoneLive {
     if (holder?.seat !== seat) return;
     this.#holder = undefined;
     if (why === "taken" && !holder.page.isDestroyed()) personHandsBack(holder.page);
+    seat.lost(holder.page);
     this.#app.sizeFor(holder.tab, undefined);
   }
 
@@ -187,6 +189,11 @@ export class PhoneLive {
 
   #tabsWith(tab: number): TabsOf | undefined {
     return this.#app.tabs().find(({ state }) => state.tabs.some(({ id }) => id === tab));
+  }
+
+  /** Whether `seat` still watches the open tab `watched`, which no lock keeps every phone off. */
+  #mayTake(seat: PhoneSeat, watched: WatchedTab): boolean {
+    return seat.isAt(watched) && this.#stands(watched) && this.locked() === null;
   }
 
   /** Whether no agent uses the tab, or the turn at work there gave it to the person. */

@@ -10,6 +10,7 @@ import {
   takesText,
   tapOpens,
 } from "@applycalm/browser-engine/remote-fields";
+import { writeFromComputer } from "@applycalm/core/phone-link/messages";
 import type { WebContents, WebFrameMain } from "electron";
 import {
   DRAWN,
@@ -31,6 +32,10 @@ const named = (id: string) => `document.querySelector("#${id}")`;
 const HEARS = `window.events = []; for (const type of ["mousedown", "input", "change"])
   addEventListener(type, ({ target, defaultPrevented }) => events.push(type === "mousedown" ? [type, target.id, defaultPrevented] : [type, target.id])); null`;
 
+/** Chooses from `list` as a phone that holds the tab does. */
+const chooses = (page: WebContents, list: OpenList, option: number) =>
+  chooseFrom(page, list, option, () => true);
+
 const tapAt = (page: WebContents, at: Point) =>
   tapOpens(page, at, () => phones(page, { kind: "tap", ...at }));
 const taps = async (page: WebContents, id: string) => tapAt(page, await middleOf(page, named(id)));
@@ -43,7 +48,7 @@ async function opensOn(page: WebContents, id: string): Promise<OpenList> {
 }
 
 const told = (list: OpenList | undefined) =>
-  list === undefined ? null : { chosen: list.chosen, options: list.options };
+  list === undefined ? null : { chosen: list.chosen, options: list.options, cut: list.cut };
 
 const eachList = (opening: Opening) =>
   inPhoneTab(opening, async ({ page }) => {
@@ -58,19 +63,19 @@ const eachList = (opening: Opening) =>
     return { seen, events: await inPage(page, "events") };
   });
 
-const chooses = (opening: Opening) =>
+const eachChoice = (opening: Opening) =>
   inPhoneTab(opening, async ({ page }) => {
     await inPage(page, HEARS);
     const list = await opensOn(page, "city");
     const pressed = mayPost(page, Date.now());
     const answers = [
-      await chooseFrom(page, list, 1),
-      await chooseFrom(page, list, 9),
-      await chooseFrom(page, list, 3),
+      await chooses(page, list, 1),
+      await chooses(page, list, 9),
+      await chooses(page, list, 3),
     ];
     const counts = mayPost(page, Date.now());
     // The same option again is no change, as at the computer.
-    answers.push(await chooseFrom(page, list, 3));
+    answers.push(await chooses(page, list, 3));
     const value = await inPage(page, `${named("city")}.value`);
     const focused = await listInFocus(page);
     return {
@@ -83,21 +88,69 @@ const chooses = (opening: Opening) =>
     };
   });
 
-/** What a choice gets once `change` came between it and the list. */
-const later = (opening: Opening, change: (page: WebContents) => Promise<unknown>) =>
+/** What a choice of `option` in the list `id` gets once `change` came between it and the list. */
+const later = (
+  opening: Opening,
+  change: (page: WebContents) => Promise<unknown>,
+  { id, option } = { id: "city", option: 0 },
+) =>
   inPhoneTab(opening, async ({ page }) => {
-    const list = await opensOn(page, "city");
+    const list = await opensOn(page, id);
     await change(page);
-    const answer = await chooseFrom(page, list, 0);
-    return [answer, await inPage(page, `${named("city")}?.value ?? null`)];
+    const answer = await chooses(page, list, option);
+    return [answer, await inPage(page, `${named(id)}?.value ?? null`)];
+  });
+
+/** The page hides an option, or the group it stands in, that the phone still shows. */
+const hidden = async (opening: Opening) => ({
+  option: await later(opening, (page) =>
+    inPage(page, `${named("city")}.options[1].hidden = true; null`),
+  ),
+  undrawn: await later(opening, (page) =>
+    inPage(page, `${named("city")}.options[1].style.display = "none"; null`),
+  ),
+  group: await later(
+    opening,
+    (page) => inPage(page, `${named("shift")}.querySelector("optgroup").hidden = true; null`),
+    { id: "shift", option: 1 },
+  ),
+});
+
+/** What a phone gets of a list of `count` options that are each called `label` and their number. */
+const long = (opening: Opening, count: number, label: string) =>
+  inPhoneTab(opening, async ({ page }) => {
+    await inPage(
+      page,
+      `${named("city")}.innerHTML = Array.from({ length: ${count} }, (_, at) => "<option>" + at + ${JSON.stringify(label)}).join(""); ${named("city")}.style.width = "100px"; ${named("city")}.selectedIndex = ${count - 1}; null`,
+    );
+    const { id, options, chosen, cut } = await opensOn(page, "city");
+    const list = { id, options, chosen, cut };
+    const { bytes } = writeFromComputer({ type: "choices", tab: page.id, list });
+    return {
+      some: options.length > 1000,
+      all: options.length === count,
+      chosen,
+      cut,
+      fits: bytes.length < 1_100_000,
+    };
   });
 
 /** What a choice gets when `change` comes once it is on its way, before the page hears of it. */
 const between = (opening: Opening, change: (page: WebContents) => void) =>
   inPhoneTab(opening, async ({ page }) => {
     const list = await opensOn(page, "city");
-    const going = chooseFrom(page, list, 0);
+    const going = chooses(page, list, 0);
     change(page);
+    return [await going, await inPage(page, `${named("city")}.value`)];
+  });
+
+/** What a choice gets when its phone leaves once it is on its way. */
+const left = (opening: Opening) =>
+  inPhoneTab(opening, async ({ page }) => {
+    const list = await opensOn(page, "city");
+    let holds = true;
+    const going = chooseFrom(page, list, 0, () => holds);
+    holds = false;
     return [await going, await inPage(page, `${named("city")}.value`)];
   });
 
@@ -122,6 +175,7 @@ const changed = async (opening: Opening) => ({
   handedBack: await later(opening, async (page) => personHandsBack(page)),
   agents: await later(opening, async (page) => agentDrives(page, () => undefined)),
   handedBackBetween: await between(opening, personHandsBack),
+  leftBetween: await left(opening),
   agentsBetween: await between(opening, (page) => void agentDrives(page, () => undefined)),
 });
 
@@ -129,7 +183,7 @@ const changed = async (opening: Opening) => ({
 const sends = (opening: Opening) =>
   inPhoneTab(opening, async (tab) => {
     const list = await opensOn(tab.page, "start");
-    return endOf(tab, () => chooseFrom(tab.page, list, 1));
+    return endOf(tab, () => chooses(tab.page, list, 1));
   });
 
 /** The same in a frame from another site, whose list no script of the page's reaches. */
@@ -146,7 +200,7 @@ const framed = (opening: Opening) =>
     const at = await placeInPage(page, await middleOf(frame, named("city")));
     const { answer, list } = await tapAt(page, at);
     if (list === undefined) throw new Error("No list opened in the frame");
-    const chosen = await chooseFrom(page, list, 0);
+    const chosen = await chooses(page, list, 0);
     const byKey = told(await listInFocus(page))?.chosen;
     return {
       answer,
@@ -161,8 +215,14 @@ export async function phoneListsOfTab({ page: address, result }: Run): Promise<v
   const opening: Opening = { address, place: "never-shown", reader: "nobody" };
   const seen = {
     each: await eachList(opening),
-    chosen: await chooses(opening),
+    chosen: await eachChoice(opening),
     changed: await changed(opening),
+    hidden: await hidden(opening),
+    long: {
+      labels: await long(opening, 5000, "大".repeat(290)),
+      many: await long(opening, 5001, ""),
+      whole: await long(opening, 5000, ""),
+    },
     sends: await sends(opening),
     framed: await framed({ ...opening, address: new URL("/employer", address).href }),
   };

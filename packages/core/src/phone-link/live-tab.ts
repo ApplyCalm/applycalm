@@ -150,8 +150,10 @@ const Choices = Schema.Struct({
           group: Schema.optionalKey(Schema.String),
         }),
       ),
-      /** The option chosen now, by its place in `options`. */
+      /** The option chosen now, by its place in `options`, or null when none of these is. */
       chosen: Schema.NullOr(Between(0, 100_000)),
+      /** The page has more options than a message holds. The person finds the rest at the computer. */
+      cut: Schema.Boolean,
     }),
   ),
 });

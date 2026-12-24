@@ -11,7 +11,15 @@ import {
   takesText,
   tapOpens,
 } from "@applycalm/browser-engine/remote-fields";
-import { markPicture, type Picture, remotePress } from "@applycalm/browser-engine/remote-press";
+import {
+  forgetTap,
+  keyRefused,
+  markPicture,
+  type Picture,
+  type RemoteAnswer,
+  type RemoteInput,
+  remotePress,
+} from "@applycalm/browser-engine/remote-press";
 import type { Became, FromWatcher } from "@applycalm/core/phone-link/live-tab";
 import type { ComputerEnd } from "@applycalm/core/phone-link/link";
 import type { WebContents } from "electron";
@@ -82,6 +90,7 @@ const BECAME = {
   "other-tab": "otherTab",
   "agents-tab": "agentsTab",
   "tap-first": "tapFirst",
+  "no-control": "noControl",
   gone: "gone",
 } as const satisfies Record<string, Became>;
 
@@ -138,6 +147,11 @@ export class PhoneSeat {
   /** Whether the phone is still allowed and watches this very tab. */
   isAt({ tab, page }: WatchedTab): boolean {
     return this.#options.still() && this.#watched?.tab === tab && this.#watched.page === page;
+  }
+
+  /** The control of `page` ended, whichever way. */
+  lost(page: WebContents): void {
+    forgetTap(page);
   }
 
   /** Whether the phone may touch the tab `tab` now, for `application` where one is named. */
@@ -321,21 +335,29 @@ export class PhoneSeat {
   }
 
   async #presses(watched: Watched, made: Picture, input: OnPicture): Promise<Became> {
-    const { page } = watched;
-    if (input.type === "text")
-      return BECAME[await remotePress(page, made, { kind: "text", text: input.text })];
+    const sends = (what: RemoteInput) =>
+      remotePress(watched.page, made, what, () => this.#has(watched));
+    if (input.type === "text") return this.#said(await sends({ kind: "text", text: input.text }));
     if (input.type === "key") return this.#strikes(watched, made, input.key);
     const { x, y } = input;
     if (input.type === "scroll") {
       const { byX: right, byY: down } = input;
-      return BECAME[await remotePress(page, made, { kind: "scroll", x, y, right, down })];
+      return this.#said(await sends({ kind: "scroll", x, y, right, down }));
     }
-    // The page was asked for its lists meanwhile, and the phone may hold nothing by now.
-    const tap = async () =>
-      this.holds(watched.tab) ? remotePress(page, made, { kind: "tap", x, y }) : "agents-tab";
-    const { answer, list } = await tapOpens(page, { x, y }, tap);
+    const tap = () => sends({ kind: "tap", x, y });
+    const { answer, list } = await tapOpens(watched.page, { x, y }, tap);
     this.#offers(watched, list);
-    return BECAME[answer];
+    return this.#said(answer);
+  }
+
+  /** Whether the phone still holds the tab it watched as its input came, and never left it since. */
+  #has(watched: Watched): boolean {
+    return this.#watched === watched && this.holds(watched.tab);
+  }
+
+  /** What the phone hears of `answer`. */
+  #said(answer: RemoteAnswer | "gone"): Became {
+    return (answer === "no-control" ? this.#live.locked() : null) ?? BECAME[answer];
   }
 
   async #strikes(
@@ -343,13 +365,18 @@ export class PhoneSeat {
     made: Picture,
     key: Extract<Input, { readonly type: "key" }>["key"],
   ): Promise<Became> {
+    const { page } = watched;
+    const holds = () => this.#has(watched);
+    const refused = keyRefused(page, made, key);
+    if (refused !== undefined) return this.#said(refused);
     // Each of these would open the list on the computer alone.
     const opens = key === "Enter" || key === "ArrowUp" || key === "ArrowDown";
-    const list = opens ? await listInFocus(watched.page) : undefined;
-    // The page was asked meanwhile, and the phone may hold nothing by now.
-    if (!this.holds(watched.tab)) return "noControl";
+    const list = opens ? await listInFocus(page) : undefined;
     if (list === undefined)
-      return BECAME[await remotePress(watched.page, made, { kind: "key", key })];
+      return this.#said(await remotePress(page, made, { kind: "key", key }, holds));
+    // The page was asked meanwhile: the phone may hold nothing by now, or the page have moved on.
+    const late = holds() ? keyRefused(page, made, key) : "no-control";
+    if (late !== undefined) return this.#said(late);
     this.#offers(watched, list);
     return "sent";
   }
@@ -361,7 +388,7 @@ export class PhoneSeat {
     const { list, page } = watched;
     if (list?.id !== id) return "gone";
     this.#offers(watched, undefined);
-    return BECAME[await chooseFrom(page, list, option)];
+    return this.#said(await chooseFrom(page, list, option, () => this.#has(watched)));
   }
 
   /** Shows `list` on the phone, or closes the one there. */
@@ -369,8 +396,8 @@ export class PhoneSeat {
     if (this.#watched !== watched || watched.list === list) return;
     watched.list = list;
     const { tab } = watched;
-    const shown =
-      list === undefined ? null : { id: list.id, options: list.options, chosen: list.chosen };
-    this.#options.tell({ type: "choices", tab, list: shown });
+    if (list === undefined) return this.#options.tell({ type: "choices", tab, list: null });
+    const { id, options, chosen, cut } = list;
+    this.#options.tell({ type: "choices", tab, list: { id, options, chosen, cut } });
   }
 }

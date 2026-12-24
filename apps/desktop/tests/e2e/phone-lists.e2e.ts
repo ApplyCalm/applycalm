@@ -24,6 +24,8 @@ const CHOSE = [
   ["input", "city"],
   ["change", "city"],
 ];
+const CUT = { some: true, all: false, chosen: null, cut: true, fits: true };
+const LONG = { labels: CUT, many: CUT, whole: { ...CUT, all: true, chosen: 4999, cut: false } };
 /** A list that shows its options in the page takes the press itself. */
 const IN_PAGE = [
   ["mousedown", "rake", false],
@@ -45,12 +47,13 @@ void test(
       each: {
         seen: {
           // The hint cannot be chosen, so it is no option.
-          city: { ...none, list: { chosen: null, options: CITIES }, focus: "city" },
+          city: { ...none, list: { chosen: null, options: CITIES, cut: false }, focus: "city" },
           shift: {
             ...none,
             list: {
               chosen: 2,
               options: SHIFTS,
+              cut: false,
             },
             focus: "shift",
           },
@@ -78,8 +81,12 @@ void test(
         handedBack: ["gone", ""],
         agents: ["agents-tab", ""],
         handedBackBetween: ["gone", ""],
+        leftBetween: ["no-control", ""],
         agentsBetween: ["agents-tab", ""],
       },
+      hidden: { option: ["gone", ""], undrawn: ["gone", ""], group: ["gone", "Early"] },
+      // What a phone gets always fits in a message, and says when it is not the whole list.
+      long: LONG,
       sends: { gave: "sent", end: "held" },
       framed: {
         answer: "sent",

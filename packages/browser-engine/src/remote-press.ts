@@ -20,6 +20,7 @@ import {
   type Point,
   send,
   starts,
+  tappedIn,
   viewOf,
 } from "./remote-frames.ts";
 import { framesNow, type FrameView, scrolledUnder } from "./remote-scrolls.ts";
@@ -40,6 +41,11 @@ export interface Picture {
   readonly width: number;
   readonly height: number;
   readonly frames: ReadonlyMap<string, FrameView>;
+}
+
+/** The picture an input was made on, and whether the phone still holds the tab. */
+interface Held extends Picture {
+  readonly holds: () => boolean;
 }
 
 export type RemoteKey = keyof typeof KEYS;
@@ -65,6 +71,7 @@ type InputOf<K extends RemoteInput["kind"]> = Extract<RemoteInput, { kind: K }>;
  * what of a text went before: "not-ready" is a page that does not draw or answer, "old-picture" and
  * "other-tab" ask for a new picture, and the last two ask for a tap first. "agents-tab" is a tab the
  * agent drives, and "tap-first" one whose focus is in another site's frame that no tap put it in.
+ * "no-control" is a phone that holds the tab no more, as one that left while the page drew.
  */
 export type RemoteAnswer =
   | "sent"
@@ -73,7 +80,8 @@ export type RemoteAnswer =
   | "old-picture"
   | "other-tab"
   | "agents-tab"
-  | "tap-first";
+  | "tap-first"
+  | "no-control";
 
 // Each key's name for Electron, its number for a page that reads one, and the character it types.
 const KEYS = {
@@ -104,16 +112,26 @@ export async function markPicture(page: WebContents): Promise<Picture | undefine
 }
 
 /**
- * Why an input made on `made` may not go to `page` now. A tap needs a page with no change since,
- * Enter one that moved on nowhere, and the rest only the same document.
+ * Why `page` is no longer what `made` shows, as far as the input on it needs. A tap needs a page with
+ * no change since, Enter one that moved on nowhere, and the rest only the same document.
  */
-function refusal(page: WebContents, made: Picture, needs: "loads" | "moves" | "changes") {
+function movedOn(page: WebContents, made: Picture, needs: "loads" | "moves" | "changes") {
   if (page.isDestroyed()) return "not-ready";
   if (made.tab !== page.id || made.application !== tabOwners.ownerOf(page.id)) return "other-tab";
   // What the person sent before Hand back or the agent's turn is no answer to what came of it.
   if (made.turns !== turnsOf(page)) return "old-picture";
   return made[needs] === followedOf(page)[needs] ? undefined : "old-picture";
 }
+
+/** Why an input made on `made` may not go to `page` now, asked with nothing between it and the input. */
+const refusal = (page: WebContents, made: Held, needs: "loads" | "moves" | "changes") =>
+  made.holds() ? movedOn(page, made, needs) : "no-control";
+
+const needsOf = (key: RemoteKey) => (key === "Enter" ? "moves" : "loads");
+
+/** Why `key`, struck on the picture `made`, may not go to `page` now, or nothing when it may. */
+export const keyRefused = (page: WebContents, made: Picture, key: RemoteKey) =>
+  movedOn(page, made, needsOf(key));
 
 /** Whether the page has the size and the scroll of `made`. */
 async function looksAs(page: WebContents, made: Picture): Promise<boolean> {
@@ -144,7 +162,7 @@ async function goes(page: WebContents, ...commands: Command[]) {
 
 const OUTSIDE: Point = { x: -1, y: -1 };
 
-async function tap(page: WebContents, made: Picture, { x, y }: InputOf<"tap">) {
+async function tap(page: WebContents, made: Held, { x, y }: InputOf<"tap">) {
   const onPicture = x >= 0 && y >= 0 && x < made.width && y < made.height;
   if (!onPicture || !(await looksAs(page, made))) return "old-picture";
   const { frame, place, passes } = await frameAt(page, { x, y });
@@ -169,12 +187,13 @@ async function tap(page: WebContents, made: Picture, { x, y }: InputOf<"tap">) {
   // that has yet to hear an unheard press would click late, on whatever is there by then.
   const release = answer === "unheard" && waits ? OUTSIDE : place;
   await Promise.allSettled([send(page, mouse("mouseReleased", release))]);
-  followedOf(page).tapped = answer === "sent" ? tapped : undefined;
+  const typesThere = answer === "sent" && tapped !== undefined && made.holds();
+  followedOf(page).tapped = typesThere ? { document: tapped, turns: made.turns } : undefined;
   changes(page);
   return answer;
 }
 
-async function scroll(page: WebContents, made: Picture, input: InputOf<"scroll">) {
+async function scroll(page: WebContents, made: Held, input: InputOf<"scroll">) {
   const { x, y, right, down } = input;
   const refused = refusal(page, made, "loads");
   if (refused !== undefined) return refused;
@@ -203,8 +222,8 @@ function strikes(page: WebContents, { session }: Frame, stroke: Stroke) {
   );
 }
 
-async function press(page: WebContents, made: Picture, { key }: InputOf<"key">) {
-  const needs = key === "Enter" ? "moves" : "loads";
+async function press(page: WebContents, made: Held, { key }: InputOf<"key">) {
+  const needs = needsOf(key);
   const frame = await focusedFrame(page);
   await drawn(page, frame);
   const { electron: keyCode, ...stroke } = KEYS[key];
@@ -225,9 +244,10 @@ async function press(page: WebContents, made: Picture, { key }: InputOf<"key">) 
   });
   changes(page);
   if (page.isDestroyed()) return answer;
-  // A field sends its form on the character of Enter, so none follows a key nobody heard.
+  // A field sends its form on the character of Enter, so none follows a key nobody heard. It is
+  // part of a key that was pressed, so it goes also when the phone's connection ended since.
   const typed = answer === "sent" && key === "Enter";
-  if (typed && refusal(page, made, "loads") === undefined)
+  if (typed && movedOn(page, made, "loads") === undefined)
     page.sendInputEvent({ type: "char", keyCode });
   page.sendInputEvent({ type: "keyUp", keyCode });
   return answer;
@@ -239,7 +259,7 @@ const agentsTab = (page: WebContents) => (agentDrivesTab(page) ? "agents-tab" : 
 /** What a person types for one site must not go to a frame of another's that took the focus itself. */
 async function tapFirst(page: WebContents, frame: Frame) {
   if (frame.session === undefined) return undefined;
-  return (await documentIn(page, frame)) === followedOf(page).tapped ? undefined : "tap-first";
+  return (await tappedIn(page, frame)) ? undefined : "tap-first";
 }
 
 // A longer text goes in at once, as a page takes some milliseconds for each key.
@@ -259,7 +279,7 @@ function strokeOf(character: string): Stroke {
 const inserts = (page: WebContents, { session }: Frame, text: string) =>
   goes(page, { method: "Input.insertText", params: { text }, session });
 
-async function types(page: WebContents, made: Picture, input: InputOf<"text">) {
+async function types(page: WebContents, made: Held, input: InputOf<"text">) {
   const frame = await focusedFrame(page);
   await drawn(page, frame);
   const field = await fieldIn(page, frame);
@@ -285,17 +305,9 @@ async function types(page: WebContents, made: Picture, input: InputOf<"text">) {
 }
 
 /** Sends `input` once the page is ready for it, or says why not. */
-async function answerTo(
-  page: WebContents,
-  made: Picture,
-  input: RemoteInput,
-): Promise<RemoteAnswer> {
-  const enters = input.kind === "key" && input.key === "Enter";
-  const refused = refusal(
-    page,
-    made,
-    input.kind === "tap" ? "changes" : enters ? "moves" : "loads",
-  );
+async function answerTo(page: WebContents, made: Held, input: RemoteInput): Promise<RemoteAnswer> {
+  const needs = input.kind === "key" ? needsOf(input.key) : "loads";
+  const refused = refusal(page, made, input.kind === "tap" ? "changes" : needs);
   if (refused !== undefined) return refused;
   try {
     await readies(page);
@@ -309,19 +321,26 @@ async function answerTo(
   }
 }
 
+/** The phone holds `page` no more, so the next one types in no frame that it did not tap itself. */
+export function forgetTap(page: WebContents): void {
+  followedOf(page).tapped = undefined;
+}
+
 const last = new WeakMap<WebContents, Promise<unknown>>();
 
 /**
  * Sends the phone's `input`, made on the picture `made`, to `page`, after every one before it, and
- * says what became of it.
+ * says what became of it. `holds` says whether the phone still holds the tab, and is asked again
+ * right before each press, key and letter: a phone that left meanwhile presses nothing more.
  */
 export async function remotePress(
   page: WebContents,
   made: Picture,
   input: RemoteInput,
+  holds: () => boolean,
 ): Promise<RemoteAnswer> {
   const before = last.get(page);
-  const answer = Promise.allSettled([before]).then(() => answerTo(page, made, input));
+  const answer = Promise.allSettled([before]).then(() => answerTo(page, { ...made, holds }, input));
   last.set(page, answer);
   return answer;
 }

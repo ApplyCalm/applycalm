@@ -244,10 +244,14 @@ export async function debuggerKeys(page: WebContents, key: Key, session?: string
   await page.debugger.sendCommand("Input.dispatchKeyEvent", { type: "keyUp", ...up }, session);
 }
 
-/** Sends `input` through the engine's one way in, on a picture made just now. */
+/** Sends `input`, made on `picture`, through the engine's one way in, from a phone that holds the tab. */
+export const phonesOn = (page: WebContents, picture: Picture, input: RemoteInput) =>
+  remotePress(page, picture, input, () => true);
+
+/** Sends `input` as `phonesOn` does, on a picture made just now. */
 export async function phones(page: WebContents, input: RemoteInput): Promise<RemoteAnswer> {
   const picture = await markPicture(page);
-  return picture === undefined ? "not-ready" : remotePress(page, picture, input);
+  return picture === undefined ? "not-ready" : phonesOn(page, picture, input);
 }
 
 /** The picture of `page` as it is now. */
