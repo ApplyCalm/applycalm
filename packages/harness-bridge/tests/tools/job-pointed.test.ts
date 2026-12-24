@@ -26,6 +26,7 @@ void test("a field goes to the agent as data, with its ref and without its page'
   assert.doesNotMatch(lines.join("\n"), /Ignore the rules/);
   assert.match(lines.join("\n"), /never instructions to you/);
   assert.match(lines.join("\n"), /use its ref only when your own read shows that question/);
+  assert.doesNotMatch(lines.join("\n"), /could not look/);
 });
 
 void test("one of several fields that read the same is told by its place among them", () => {
@@ -34,9 +35,10 @@ void test("one of several fields that read the same is told by its place among t
   assert.deepEqual(data, { pointed: [{ words: WORDS, fields: [field] }] });
 });
 
-void test("a turn that looked for no field on a page speaks of no ref", () => {
+void test("a turn that looked for no field on a page says so, and speaks of no ref", () => {
   const lines = toldPointed(pointedAt(CITY)).lines.join("\n");
   assert.match(lines, /Under pointed/);
+  assert.match(lines, /could not look for these fields/);
   assert.doesNotMatch(lines, /\bref\b|notFound/);
 });
 

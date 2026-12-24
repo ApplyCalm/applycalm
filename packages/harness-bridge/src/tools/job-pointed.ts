@@ -16,6 +16,9 @@ const POINTED =
 const LOOKED_UP =
   "ApplyCalm looked for each of these fields as this turn began. Read the page before you act on one, and use its ref only when your own read shows that question at it. With notFound, ApplyCalm could not tell for certain which field of the page it is: look for its question, its group and its place in your read, and when you cannot tell either, change nothing and tell the person so in your last words.";
 
+const NOT_LOOKED =
+  "ApplyCalm could not look for these fields as this turn began, so nothing here says where one stands now or whether the page still shows it.";
+
 /** A field as the agent is told it: with no address or heading, and its place among several only. */
 const told = ({ page: _page, over: _over, nth, of, ...field }: ToldField) => ({
   ...field,
@@ -29,6 +32,6 @@ export function toldPointed(pointed: readonly ToldPointed[] | undefined) {
   const looked = fields.some(({ ref, notFound }) => ref !== undefined || notFound === true);
   return {
     data: { pointed: pointed.map(({ words, fields: of }) => ({ words, fields: of.map(told) })) },
-    lines: looked ? [POINTED, LOOKED_UP] : [POINTED],
+    lines: [POINTED, looked ? LOOKED_UP : NOT_LOOKED],
   };
 }
