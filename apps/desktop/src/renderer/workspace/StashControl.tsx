@@ -22,9 +22,8 @@ import { snippetOf } from "./stash.ts";
 import { useFieldWords } from "./use-field-words.ts";
 import { type StashMenuState, useStash } from "./use-stash.ts";
 
-// The Arabic picker stays by the start of the foot, so there the button leaves it no room between.
 const TRIGGER =
-  "ltr:me-auto rtl:me-2 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit";
+  "me-2 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit";
 
 interface TriggerProps {
   readonly stash: StashMenuState;
@@ -43,8 +42,8 @@ function StashTrigger({ stash, trigger }: TriggerProps) {
       className={`${TRIGGER} ${FOCUS}`}
     >
       <Icon icon={StickyNote} />
-      {/* A narrow box has room for the icon and the number alone, beside the agent's name. */}
-      <span data-part="stash-word" className="@max-[16rem]/tools:sr-only">
+      {/* The icon and the number stand alone where the two pickers after them need the room. */}
+      <span data-part="stash-word" className="@max-[22rem]/tools:sr-only">
         {t("composer.stash.short")}
       </span>
       {stash.held.length === 0 ? null : <span data-part="stash-count">{total}</span>}

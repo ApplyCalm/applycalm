@@ -1,6 +1,6 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { Check } from "lucide-react";
-import { type ReactElement, type ReactNode, useCallback, useRef } from "react";
+import { type ReactElement, type ReactNode, type RefObject, useCallback, useRef } from "react";
 import { FOCUS } from "./Button.tsx";
 import { Icon } from "./Icon.tsx";
 import { useInertBehind } from "./inert-behind.ts";
@@ -54,6 +54,8 @@ interface SearchPickerProps {
   readonly words: PickerWords;
   readonly side: "top" | "bottom";
   readonly align: "start" | "end";
+  /** A selector of the element around the button that the list opens at, in place of the button. */
+  readonly over?: string | undefined;
   /** The popup's width. */
   readonly popupClass: string;
   /** A line under the choices that holds for all of them, such as when a pick applies. */
@@ -109,11 +111,13 @@ interface TriggerProps {
   /** Opens the list with a letter typed on the closed button as its search. */
   readonly onLetter: (letter: string) => void;
   readonly onEscape: () => void;
+  readonly button: RefObject<HTMLButtonElement | null>;
 }
 
-function Trigger({ props, onLetter, onEscape }: TriggerProps) {
+function Trigger({ props, onLetter, onEscape, button }: TriggerProps) {
   return (
     <Combobox.Trigger
+      ref={button}
       render={props.render}
       data-part={props.part}
       aria-label={props.label}
@@ -137,9 +141,20 @@ function Trigger({ props, onLetter, onEscape }: TriggerProps) {
 interface PopupProps {
   readonly props: SearchPickerProps;
   readonly search: Pick<ReturnType<typeof useSearch>, "query" | "takeTyped" | "catchTyped">;
+  readonly button: RefObject<HTMLButtonElement | null>;
 }
 
-function Popup({ props, search }: PopupProps) {
+/** Where the list opens: at the button, or at the element around it that `over` names. */
+const placeOf = (
+  { side, align, over }: SearchPickerProps,
+  button: RefObject<HTMLButtonElement | null>,
+) => ({
+  side,
+  align,
+  anchor: over === undefined ? undefined : () => button.current?.closest(over) ?? null,
+});
+
+function Popup({ props, search, button }: PopupProps) {
   const { hold, release } = useInertBehind();
   const { catchTyped } = search;
   // One ref for the popup's life, so the page behind does not turn live and inert at each render.
@@ -158,7 +173,7 @@ function Popup({ props, search }: PopupProps) {
     // On the body, not inside the window that opened it, so the window is inert behind it too.
     <Combobox.Portal container={document.body}>
       {/* A dialog can open a picker. Its inert backdrop still paints over lower layers. */}
-      <Combobox.Positioner side={props.side} align={props.align} sideOffset={4} className="z-60">
+      <Combobox.Positioner {...placeOf(props, button)} sideOffset={4} className="z-60">
         <Combobox.Popup
           ref={attach}
           data-part="picker"
@@ -211,6 +226,7 @@ function Popup({ props, search }: PopupProps) {
 function useOpen(props: SearchPickerProps) {
   const search = useSearch();
   const actionsRef = useRef<Combobox.Root.Actions>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const setOpen: OpenChange = (next, details) => {
     search.setOpen(next);
     props.onOpenChange?.(next, details);
@@ -220,6 +236,7 @@ function useOpen(props: SearchPickerProps) {
     open: props.open ?? search.open,
     setOpen,
     actionsRef,
+    button,
     onOpenChange: (next: boolean, details: Combobox.Root.OpenChangeEventDetails) => {
       if (next && props.readOnly) {
         details.cancel();
@@ -253,7 +270,7 @@ function useOpen(props: SearchPickerProps) {
  * or the key that picked.
  */
 export function SearchPicker(props: SearchPickerProps) {
-  const { search, open, setOpen, actionsRef, onOpenChange, onLetter, onEscape } = useOpen(props);
+  const { search, open, setOpen, actionsRef, button, ...keys } = useOpen(props);
   const { contains } = Combobox.useFilter();
   const groups = itemGroups(props.groups);
   const chosen = groups.flatMap((group) =>
@@ -267,7 +284,7 @@ export function SearchPicker(props: SearchPickerProps) {
     items: groups,
     open,
     actionsRef,
-    onOpenChange,
+    onOpenChange: keys.onOpenChange,
     inputValue: search.query,
     onInputValueChange: search.setQuery,
     autoHighlight: true,
@@ -286,8 +303,8 @@ export function SearchPicker(props: SearchPickerProps) {
   };
   const body = (
     <>
-      <Trigger props={props} onLetter={onLetter} onEscape={onEscape} />
-      <Popup props={props} search={search} />
+      <Trigger props={props} onLetter={keys.onLetter} onEscape={keys.onEscape} button={button} />
+      <Popup props={props} search={search} button={button} />
     </>
   );
   // With more than one group, each keeps its own choice, so the list holds several at once.
