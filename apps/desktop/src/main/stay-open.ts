@@ -14,7 +14,8 @@ export interface StayOptions {
   /** Tells the person once what closing does, and answers false when they would rather quit. */
   readonly agreed: () => Promise<boolean>;
   readonly showIcon: () => AppIcon;
-  readonly hide: () => void;
+  /** Hides the window, and gives how to call that off while it still leaves the full screen. */
+  readonly hide: () => () => void;
   readonly quit: () => void;
   readonly failed: (error: unknown) => void;
 }
@@ -24,7 +25,7 @@ export interface StayOpen {
   readonly closing: (event: { readonly preventDefault: () => void }) => void;
   /** Whether the app goes on without its window now. */
   readonly closed: () => boolean;
-  /** The window is opened again, or stays open after all. */
+  /** The window is asked for, which opens it again or calls a close off. The box's answer counts. */
   readonly opened: () => void;
   /** Phone access was turned on or off. With the window closed, Off quits. */
   readonly turned: () => void;
@@ -33,21 +34,32 @@ export interface StayOpen {
 }
 
 export function stayOpen(options: StayOptions): StayOpen {
-  let state: "open" | "closing" | "closed" | "quitting" = "open";
-  let icon: AppIcon | undefined;
+  let state: "open" | "closing" | "asking" | "closed" | "quitting" = "open";
+  /** Takes the icon away and calls off a hiding still to come. */
+  let bringBack: (() => void) | undefined;
   /** Asked again after each wait, as the person can quit or open the window meanwhile. */
   const now = () => state;
   const putAway = async () => {
-    const stays = (await options.iconShows()) && (await options.agreed()) && options.needed();
-    if (now() === "quitting") return;
-    if (!stays) {
+    const shows = await options.iconShows();
+    if (now() !== "closing") return;
+    if (!shows || !options.needed()) {
       options.quit();
       return;
     }
-    if (now() !== "closing") return;
-    icon = options.showIcon();
+    state = "asking";
+    const stays = await options.agreed();
+    if (now() === "quitting") return;
+    if (!stays || !options.needed()) {
+      options.quit();
+      return;
+    }
+    const icon = options.showIcon();
     state = "closed";
-    options.hide();
+    const stopHiding = options.hide();
+    bringBack = () => {
+      icon.remove();
+      stopHiding();
+    };
   };
   return {
     closing: (event) => {
@@ -62,9 +74,9 @@ export function stayOpen(options: StayOptions): StayOpen {
     },
     closed: () => state === "closed",
     opened: () => {
-      if (state === "quitting") return;
-      icon?.remove();
-      icon = undefined;
+      if (state === "quitting" || state === "asking") return;
+      bringBack?.();
+      bringBack = undefined;
       state = "open";
     },
     turned: () => {

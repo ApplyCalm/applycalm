@@ -594,9 +594,9 @@
   },
   "closing": {
     "title": "{{product}} keeps running for your phones",
-    "detailMac": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon in the menu bar at the top of the screen.",
-    "detailWindows": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon beside the clock in the taskbar. If you don’t see it there, press the arrow for hidden icons.",
-    "detailLinux": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon in the system tray.",
+    "detailMac": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon in the Dock or in the menu bar at the top of the screen. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
+    "detailWindows": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon beside the clock in the taskbar. If you don’t see it there, press the arrow for hidden icons. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
+    "detailLinux": "Phone access is on, so your phones can still reach ApplyCalm and this computer stays awake. To open the window again or quit, use the ApplyCalm icon in the system tray. If you want closing the window to quit, turn off Phone access in Settings, under Phones.",
     "close": "Close the window",
     "open": "Open {{product}}"
   },

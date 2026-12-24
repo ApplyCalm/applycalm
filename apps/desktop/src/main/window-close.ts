@@ -48,19 +48,23 @@ async function agreed(window: BrowserWindow, options: CloseOptions): Promise<boo
     cancelId: 0,
     noLink: true,
   });
-  // One that cannot be kept is said again at the next close.
+  if (response !== 0) return false;
+  // Waited for, so that a close right after this one knows. One that cannot be kept is said again.
   await settings.edit((current) => ({ ...current, toldItStays: true })).catch(failed);
-  return response === 0;
+  return true;
 }
 
-/** macOS leaves an empty screen behind when a window in full screen is hidden. */
-function hide(window: BrowserWindow): void {
-  if (!window.isFullScreen()) {
-    window.hide();
-    return;
-  }
-  window.once("leave-full-screen", () => window.hide());
-  window.setFullScreen(false);
+/**
+ * macOS leaves an empty screen behind when a window in full screen is hidden, so it leaves that
+ * first. Gives how to call the hiding off until then.
+ */
+function hide(window: BrowserWindow): () => void {
+  const away = () => window.hide();
+  if (window.isFullScreen()) {
+    window.once("leave-full-screen", away);
+    window.setFullScreen(false);
+  } else away();
+  return () => window.off("leave-full-screen", away);
 }
 
 /** From now on closing `window` hides it while the phones can need the app. */
