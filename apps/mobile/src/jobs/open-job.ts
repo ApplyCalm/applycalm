@@ -129,8 +129,10 @@ export class OpenJob {
     const before = this.#connected;
     this.#connected = open;
     if (!open && before) this.#lost();
+    // The computer tells of no CV the person adds there, so a job without one is read again too.
+    const noCv = this.#shown.job?.fit?.cvs.length === 0;
     // A read that ended without an answer is made again here, and not at once.
-    if (open && (!before || this.#again)) this.#look();
+    if (open && (!before || this.#again || noCv)) this.#look();
   }
 
   /** The computer said that the application changed, or the person asks to read it again. */

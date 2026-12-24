@@ -14,6 +14,7 @@ import {
   ownGoes,
   sameProposal,
   sending,
+  sendsSame,
   switchesPress,
 } from "../../src/jobs/cv-review.ts";
 
@@ -59,6 +60,17 @@ void test("picking the own file turns every change off, and picking the PDF brin
   const kept = keeping(own, 2, true);
   assert.deepEqual([inputOf(kept).kept, inputOf(kept).own], [[2], false]);
   assert.deepEqual(inputOf(sending(CHANGES, kept, false)).kept, [2]);
+});
+
+void test("the pages opened are those Approve CV sends until a switch or the file moves", () => {
+  const opened = inputOf();
+  assert.equal(sendsSame(opened, inputOf()), true);
+  // The computer moved a switch, or the CV changed under the same proposal.
+  assert.equal(sendsSame(opened, inputOf(NEW_REVIEW, { ...CHANGES, off: [1] })), false);
+  assert.equal(sendsSame(opened, inputOf(NEW_REVIEW, { ...CHANGES, revision: "b" })), false);
+  const off = { ...CHANGES, off: [0, 1, 2] };
+  const made = { ...off, original: { ...original, goes: false } };
+  assert.equal(sendsSame(inputOf(NEW_REVIEW, off), inputOf(NEW_REVIEW, made)), false);
 });
 
 void test("the way back holds after the computer took the switches as they were turned off", () => {

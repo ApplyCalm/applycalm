@@ -42,6 +42,8 @@ export class CvPages {
   /** The pages in view, which are asked for in order. */
   #wanted: readonly number[] = [];
   #asking = false;
+  /** Whether the person has them in front of them. */
+  #watched = true;
   /** Raised as the pages are dropped, so one that comes after is not kept. */
   #round = 0;
 
@@ -77,6 +79,15 @@ export class CvPages {
     this.want(this.#wanted);
   }
 
+  /** The person sees the pages' screen, or another one or another app over it. Pages nobody sees are
+   * dropped, and none is asked for until they are back. */
+  watched(now: boolean): void {
+    if (now === this.#watched) return;
+    this.#watched = now;
+    if (now) this.want(this.#wanted);
+    else this.forget();
+  }
+
   /** Drops every page. The next `want` asks for them anew. */
   forget(): void {
     this.#round += 1;
@@ -87,7 +98,7 @@ export class CvPages {
 
   #next(): number | undefined {
     const { count, pictures, failed, none } = this.#shown;
-    if (none !== undefined) return undefined;
+    if (none !== undefined || !this.#watched) return undefined;
     return this.#wanted.find(
       (page) => page <= (count ?? 1) && !pictures.has(page) && !failed.has(page),
     );

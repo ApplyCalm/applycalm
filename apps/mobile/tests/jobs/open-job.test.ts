@@ -384,6 +384,29 @@ void test("the CV and the language picked stay for the same proposal alone", LIM
   });
 });
 
+void test("a job without a CV to choose is read again with the computer's list", LIMIT, () => {
+  const none = { proposed: "1", removed: "Shop", reasons: [], strengths: [], gaps: [] };
+  const cv = { id: "2", name: "Books", language: "en", title: "" };
+  const fitting = (cvs: readonly (typeof cv)[]) => ({
+    ...JOB,
+    fit: { ...none, language: "en", cvs },
+  });
+  return opened(async ({ guest, shown }) => {
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await give(guest, await callTo(guest, "getJob", 2), fitting([]));
+    await shown((one) => one.job?.fit?.cvs.length === 0);
+    await guest.end.send(needs());
+    await give(guest, await callTo(guest, "getJob", 3), fitting([cv]));
+    await shown((one) => one.job?.fit?.cvs.length === 1);
+    // With one to choose, it is read once the computer says that it changed.
+    await guest.end.send(needs());
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await give(guest, await callTo(guest, "getJob", 4), ANSWERED);
+    await shown((one) => one.job?.busy === true);
+    assert.equal(callsOf(guest, "getJob").length, 4);
+  });
+});
+
 void test("an application the computer does not give is said to be missing", LIMIT, () =>
   opened(async ({ guest, shown }) => {
     await guest.end.send({ type: "jobChanged", application: "7" });

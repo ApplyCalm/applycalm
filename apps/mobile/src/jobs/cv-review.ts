@@ -101,6 +101,15 @@ export const approval = (application: string, changes: CvChanges, review: Review
     },
   }) satisfies Of<"approveCv">;
 
+type Approved = ReturnType<typeof approval>["input"];
+
+/** Whether the approval `now` sends the PDF that `before` did. A switch and the file can move on
+ * the computer too, which leaves the revision as it is. */
+export const sendsSame = (before: Approved, now: Approved): boolean =>
+  before.revision === now.revision &&
+  before.own === now.own &&
+  before.kept.join() === now.kept.join();
+
 /** Send comments, with the changes that are off. */
 export const commentsPress = (application: string, changes: CvChanges, review: Review) =>
   ({

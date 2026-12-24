@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 On the phone, a permission only the computer gives shows over Stop, the CV's pages go when Settings opens over them or a switch moves on the computer, a job without a CV is read again, and a CV that keeps its language as a word no longer hides that language.
 - 2026-12-24 The phone sees when its comments on the CV came although the answer was lost, keeps the way back from the person's own file, and moves the switches only of the changes it read.
 - 2026-12-24 A test shows that a phone still sees the pages of the CV and approves it once the window on the computer is closed. What the phone's CV cards leave open is Next 568 to 573.
 - 2026-12-24 On the phone the person picks the CV and the language or skips the job, reviews each change to the CV, comments on it, chooses the file, reads the pages of its PDF and approves it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app names whose CV file an approval sends, and reads why the computer did not take one.
 - 2026-12-24 A phone's view of an application says once that the agent took the same step twice in a row, such as opening the job.
 - 2026-12-24 Tests answer each question and site card from a scripted phone, in English and Arabic, and one answer that comes too late.
-- 2026-12-24 The phone sends each press once, and says so when it does not know whether the computer took it. It then reads the application to find out.

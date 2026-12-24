@@ -7,6 +7,7 @@ import {
   sendsAgain,
   stopped,
   waitsNow,
+  workOf,
 } from "../../../src/screens/application/waits.ts";
 import { ANSWERED, JOB } from "../../jobs/open-here.ts";
 
@@ -57,6 +58,28 @@ void test("the agent works on the comments only once its turn runs", () => {
     { ...asked, inLine: true },
   ] as const)
     assert.deepEqual([revising(other), waitsNow(other)], [false, "cvChanges"]);
+});
+
+void test("a request only the computer answers comes before the agent's work on the comments", () => {
+  const cvChanges = { revision: "a", language: "en", sections: [], off: [], asked: true } as const;
+  const job = { ...FREE, waits: "cvChanges", busy: true, turn: 4, cvChanges } as const;
+  assert.deepEqual([onComputerOnly(job), workOf(job)], [false, "revising"]);
+  const asks = { ...job, waits: "approval", onComputer: true } as const;
+  assert.deepEqual(
+    [waitsNow(asks), onComputerOnly(asks), workOf(asks)],
+    ["approval", true, "onComputer"],
+  );
+  // The changes stay the agent's, so nobody approves them meanwhile.
+  assert.equal(revising(asks), true);
+  // An earlier question about the form keeps its card beside the request.
+  const { questions } = JOB;
+  assert.equal(onComputerOnly({ ...asks, waits: "question", questions }), true);
+  assert.equal(onComputerOnly({ ...asks, waits: "ready" }), false);
+});
+
+void test("the agent at work is about to start until it has a turn", () => {
+  const job = { ...FREE, busy: true };
+  assert.deepEqual([workOf(job), workOf({ ...job, turn: 4 })], ["starting", "working"]);
 });
 
 void test("Try again sends the comments again only while it shows and none was answered", () => {

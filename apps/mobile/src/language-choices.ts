@@ -9,6 +9,12 @@ export interface LanguageChoice {
   readonly name: string;
 }
 
+// As core's languages.ts has it, whose other patterns the phone's engine may not take.
+const CODE = /^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|\d{3}))?$/;
+
+/** Whether `code` is written as a language's code. A CV can keep its language as a word. */
+export const isCode = (code: string): boolean => CODE.test(code);
+
 /** Codes that stand for a language with a newer code, which the desktop's list leaves out too. */
 const OLD: ReadonlySet<string> = new Set("in iw ji jw mo".split(" "));
 
@@ -23,7 +29,7 @@ export function languageChoices(first: readonly string[], language: Language): L
     .filter((code) => !OLD.has(code))
     .map(named);
   const names = new Set<string>();
-  return [...[...first, ...LANGUAGES].map(named), ...others].filter(({ name }) => {
+  return [...[...first.filter(isCode), ...LANGUAGES].map(named), ...others].filter(({ name }) => {
     const fresh = !names.has(name);
     names.add(name);
     return fresh;

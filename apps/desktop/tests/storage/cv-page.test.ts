@@ -146,6 +146,15 @@ void test("a phone sees no page once nothing waits for its approval", async () =
   assert.deepEqual([archived.drawn.length, approved.drawn.length], [0, 0]);
 });
 
+void test("a phone sees no page that was drawn while the approval stopped waiting", async () => {
+  const { revision, workspace, application, sees } = await card();
+  const approved: Draws = async () => {
+    await workspace(approveTailoring(application, [], "resume.pdf"));
+    return DRAWN;
+  };
+  assert.equal(await sees({ revision: await revision() }, approved), "notWaiting");
+});
+
 void test("a page past the last one and a phone removed meanwhile are refused", async () => {
   const { revision, sees } = await card();
   const read = await revision();

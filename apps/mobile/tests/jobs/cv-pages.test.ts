@@ -116,6 +116,26 @@ void test("pages that are dropped are gone, and so is one that was on its way", 
   assert.deepEqual([...pages.shown().pictures.keys()], [1]);
 });
 
+void test(
+  "pages nobody sees are dropped, and read again once the person is back",
+  LIMIT,
+  async () => {
+    const { pages, calls, answers } = pagesHere();
+    pages.want([1]);
+    await answers(1, 1, done(picture()));
+    await until(() => pages.shown().pictures.get(1));
+    pages.watched(false);
+    assert.deepEqual([pages.shown().pictures.size, pages.shown().count], [0, undefined]);
+    // Their screen still says which pages would be in view.
+    pages.want([1]);
+    assert.equal(calls.length, 1);
+    pages.watched(true);
+    await answers(2, 1, done(picture()));
+    await until(() => pages.shown().pictures.get(1));
+    assert.equal(calls.length, 2);
+  },
+);
+
 void test("a phone shows twenty pages and says that there are more", LIMIT, async () => {
   const { pages, answers } = pagesHere();
   pages.want([1]);
