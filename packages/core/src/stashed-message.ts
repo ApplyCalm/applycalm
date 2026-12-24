@@ -18,8 +18,8 @@ export const StashedId = Schema.String.check(Schema.isPattern(/^[0-9a-f-]{36}$/)
 
 export const StashedMessage = Schema.Struct({
   id: StashedId,
-  /** When it was put aside, as an ISO date. */
-  at: Schema.String,
+  /** When it was put aside, as an ISO date. One that is no date would break the list's drawing. */
+  at: Schema.String.check(Schema.makeFilter((text) => !Number.isNaN(Date.parse(text)))),
   ...StashedDraft.fields,
 });
 export type StashedMessage = typeof StashedMessage.Type;

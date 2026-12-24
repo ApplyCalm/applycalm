@@ -1,6 +1,7 @@
 // The message box and the list of messages put aside, as one changes the other. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FIELDS_MOST, type PointedField } from "@applycalm/core/message-fields";
 import type { Stash } from "@applycalm/core/stashed-message";
 import type { StashCalls } from "../../../src/shared/message-stash.ts";
 import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
@@ -40,6 +41,13 @@ function callsOver(start: Stash, during: () => void = () => {}) {
   };
   return { calls, asked };
 }
+const field = (nth: number): PointedField => ({
+  question: `Question ${nth}`,
+  kind: "textbox",
+  nth: 1,
+  of: 1,
+  page: "https://jobs.example.com/apply",
+});
 const write = (key: string, text: string) => boxes.change(key, (now) => ({ ...now, text }));
 const now = (key: string) => {
   const { held: list, problem } = stashes.get(key);
@@ -50,56 +58,97 @@ const fail = () => {
 };
 
 void test("the box empties once its message is kept, and a second press meanwhile puts none aside", async () => {
-  write("1", "Lead with the maps.");
+  write("stash-1", "Lead with the maps.");
   const { calls, asked } = callsOver([]);
-  const first = putNow("1", calls);
-  assert.equal(boxes.get("1").text, "Lead with the maps.");
-  assert.deepEqual(await Promise.all([first, putNow("1", calls)]), [true, false]);
+  const first = putNow("stash-1", calls);
+  assert.equal(boxes.get("stash-1").text, "Lead with the maps.");
+  assert.deepEqual(await Promise.all([first, putNow("stash-1", calls)]), [true, false]);
   assert.deepEqual(asked, ["put Lead with the maps."]);
-  assert.deepEqual(now("1"), { text: "", list: ["Lead with the maps."], problem: undefined });
+  assert.deepEqual(now("stash-1"), { text: "", list: ["Lead with the maps."], problem: undefined });
 });
 
 void test("what the person wrote while the message was being kept stays in the box", async () => {
-  write("2", "Lead with the maps.");
-  const { calls } = callsOver([], () => write("2", "Lead with the maps. And"));
-  await putNow("2", calls);
-  assert.equal(now("2").text, "Lead with the maps. And");
+  write("stash-2", "Lead with the maps.");
+  const { calls } = callsOver([], () => write("stash-2", "Lead with the maps. And"));
+  await putNow("stash-2", calls);
+  assert.equal(now("stash-2").text, "Lead with the maps. And");
 });
 
 void test("a message that was not kept stays in the box, and the list says so until the next try", async () => {
-  write("3", "Lead with the maps.");
-  await assert.rejects(putNow("3", callsOver([], fail).calls), /disk is full/);
-  assert.deepEqual(now("3"), { text: "Lead with the maps.", list: [], problem: "put" });
-  await putNow("3", callsOver([]).calls);
-  assert.deepEqual(now("3"), { text: "", list: ["Lead with the maps."], problem: undefined });
+  write("stash-3", "Lead with the maps.");
+  await assert.rejects(putNow("stash-3", callsOver([], fail).calls), /disk is full/);
+  assert.deepEqual(now("stash-3"), { text: "Lead with the maps.", list: [], problem: "put" });
+  await putNow("stash-3", callsOver([]).calls);
+  assert.deepEqual(now("stash-3"), { text: "", list: ["Lead with the maps."], problem: undefined });
 });
 
 void test("a message taken back leaves the list, and comes back once however often it is pressed", async () => {
   const { calls } = callsOver(held("One.", "Two."));
-  await readNow("4", calls);
-  const [one] = stashes.get("4").held;
+  await readNow("stash-4", calls);
+  const [one] = stashes.get("stash-4").held;
   assert.ok(one !== undefined);
-  assert.deepEqual(await Promise.all([takeNow("4", one, calls), takeNow("4", one, calls)]), [
-    true,
-    false,
-  ]);
-  assert.deepEqual(now("4"), { text: "One.", list: ["Two."], problem: undefined });
+  assert.deepEqual(
+    await Promise.all([takeNow("stash-4", one, calls), takeNow("stash-4", one, calls)]),
+    [true, false],
+  );
+  assert.deepEqual(now("stash-4"), { text: "One.", list: ["Two."], problem: undefined });
 });
 
-void test("a message the app could not take out of the list is in the box all the same", async () => {
+void test("a message the app could not take out of the list leaves the box as it was, so a second try adds it once", async () => {
+  write("stash-5", "Mine.");
   const { calls } = callsOver(held("One."), fail);
-  await readNow("5", calls);
-  const [one] = stashes.get("5").held;
+  await readNow("stash-5", calls);
+  const [one] = stashes.get("stash-5").held;
   assert.ok(one !== undefined);
-  await assert.rejects(takeNow("5", one, calls), /disk is full/);
-  assert.deepEqual(now("5"), { text: "One.", list: ["One."], problem: "drop" });
+  await assert.rejects(takeNow("stash-5", one, calls), /disk is full/);
+  assert.deepEqual(now("stash-5"), { text: "Mine.", list: ["One."], problem: "drop" });
+  await takeNow("stash-5", one, callsOver(held("One.")).calls);
+  assert.deepEqual(now("stash-5"), { text: "Mine.\n\nOne.", list: [], problem: undefined });
+});
+
+void test("words the person wrote while a take-back failed stay in the box", async () => {
+  const { calls } = callsOver(held("One."), () => {
+    write("stash-7", "One. And more.");
+    fail();
+  });
+  await readNow("stash-7", calls);
+  const [one] = stashes.get("stash-7").held;
+  assert.ok(one !== undefined);
+  await assert.rejects(takeNow("stash-7", one, calls), /disk is full/);
+  assert.equal(now("stash-7").text, "One. And more.");
+});
+
+void test("a message whose fields do not all fit moves nothing, and the list says so", async () => {
+  const full = Array.from({ length: FIELDS_MOST }, (_, at) => field(at));
+  boxes.change("stash-8", (box) => ({ ...box, text: "Mine.", fields: full }));
+  const [one] = held("One.").map((message) => ({ ...message, fields: [field(50)] }));
+  assert.ok(one !== undefined);
+  const { calls, asked } = callsOver([one]);
+  await readNow("stash-8", calls);
+  assert.equal(await takeNow("stash-8", one, calls), false);
+  assert.deepEqual(asked, []);
+  assert.deepEqual(boxes.get("stash-8").fields, full);
+  assert.deepEqual(now("stash-8"), { text: "Mine.", list: ["One."], problem: "fields" });
+});
+
+void test("a list that was never read is known as such, whatever failed after", async () => {
+  write("stash-9", "Lead with the maps.");
+  const none = { ...callsOver([], fail).calls, stashedMessages: async () => fail() };
+  await assert.rejects(readNow("stash-9", none), /disk is full/);
+  await assert.rejects(putNow("stash-9", none), /disk is full/);
+  assert.deepEqual([stashes.get("stash-9").read, stashes.get("stash-9").problem], [false, "put"]);
+  await readNow("stash-9", callsOver(held("One.")).calls);
+  assert.deepEqual([stashes.get("stash-9").read, now("stash-9").list], [true, ["One."]]);
+  // An application with nothing put aside is one that was read too.
+  await readNow("stash-10", callsOver([]).calls);
+  assert.equal(stashes.get("stash-10").read, true);
 });
 
 void test("a message taken out of the list never reaches the box", async () => {
   const { calls } = callsOver(held("One.", "Two."));
-  await readNow("6", calls);
-  const [one] = stashes.get("6").held;
+  await readNow("stash-6", calls);
+  const [one] = stashes.get("stash-6").held;
   assert.ok(one !== undefined);
-  await dropNow("6", one.id, calls);
-  assert.deepEqual(now("6"), { text: "", list: ["Two."], problem: undefined });
+  await dropNow("stash-6", one.id, calls);
+  assert.deepEqual(now("stash-6"), { text: "", list: ["Two."], problem: undefined });
 });

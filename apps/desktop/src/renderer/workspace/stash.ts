@@ -18,15 +18,20 @@ export function putBlock(box: BoxDraft, reading: boolean): PutBlock | undefined 
   return box.text.trim() === "" && box.fields.length === 0 ? "empty" : undefined;
 }
 
-/** Why no message comes back now: its words were not written for the provider the box names. */
+/**
+ * Why no message comes back now. One on its way may return with its fields and leave no room, and
+ * words put aside were not written for the provider the box names.
+ */
 export function takeBlock(box: BoxDraft): "sending" | "model" | undefined {
-  if (box.held) return "sending";
+  if (box.held || box.sending) return "sending";
   return box.asks ? "model" : undefined;
 }
 
 /** The box without what was put aside, or as it is when the person changed it meanwhile. */
 export const emptied = (box: BoxDraft, { text, fields }: StashedDraft): BoxDraft =>
-  box.text === text && box.fields === fields ? { ...box, text: "", fields: [] } : box;
+  box.text === text && box.fields === fields
+    ? { ...box, text: "", fields: [], unsent: false }
+    : box;
 
 /** The box with a message put back into it, and whether all of the message is there. */
 export function takenBack(box: BoxDraft, { text, fields }: StashedDraft) {
@@ -40,10 +45,11 @@ export function takenBack(box: BoxDraft, { text, fields }: StashedDraft) {
 
 const SNIPPET = 90;
 
-/** A message on one line of the list, cut where T3 Code cuts it. */
-export function snippetOf({ text, fields }: StashedMessage): string {
-  const words = text.trim() === "" ? fields.map(({ question }) => question).join(", ") : text;
-  const line = ownWords(words).replace(/\s+/gu, " ").trim();
+/** A message on one line of the list, cut where T3 Code cuts it. One of fields alone reads `named`. */
+export function snippetOf({ text }: StashedMessage, named: string): string {
+  const line = ownWords(text.trim() === "" ? named : text)
+    .replace(/\s+/gu, " ")
+    .trim();
   const letters = [...new Intl.Segmenter().segment(line)];
   const end = letters[SNIPPET];
   return end === undefined ? line : `${line.slice(0, end.index)}…`;

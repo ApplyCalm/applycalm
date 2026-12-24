@@ -1457,7 +1457,7 @@
       "readFailed": "ApplyCalm couldn’t read the messages you put aside. Close this and open it again.",
       "putFailed": "Your message was not put aside. It is still in the box.",
       "dropFailed": "ApplyCalm couldn’t change this list. Try again.",
-      "fieldsLeft": "Some fields didn’t fit in the box, so the message stays here too."
+      "fieldsLeft": "The box has no room for this message’s fields, so it stayed here. Remove some fields from the box first."
     },
     "notCleared": "ApplyCalm couldn’t start fresh, so the agent still reads your earlier messages. Try again.",
     "askModels": "Models a helper can use",

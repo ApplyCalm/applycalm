@@ -3,25 +3,32 @@
 import { Popover } from "@base-ui/react/popover";
 import { STASH_MOST, type StashedMessage } from "@applycalm/core/stashed-message";
 import { Bookmark, Trash2 } from "lucide-react";
-import { useCallback, useContext } from "react";
+import { type RefObject, useCallback, useContext, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
-import { count, dayAndClock, isolated } from "../format.ts";
-import { useLocale } from "../i18n.ts";
+import { count, dayAndClock, isolated, listed } from "../format.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import { chordLabel, onMac, STASH, withShortcut } from "../shortcuts.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { snippetOf } from "./stash.ts";
+import { useFieldWords } from "./use-field-words.ts";
 import { type StashMenuState, useStash } from "./use-stash.ts";
 
 const TRIGGER =
   "me-auto rtl:ms-2 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit";
 
-function StashTrigger({ stash }: { readonly stash: StashMenuState }) {
+interface TriggerProps {
+  readonly stash: StashMenuState;
+  readonly trigger: RefObject<HTMLButtonElement | null>;
+}
+
+function StashTrigger({ stash, trigger }: TriggerProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const total = count(stash.held.length, locale);
   return (
     <Popover.Trigger
+      ref={trigger}
       data-part="stash"
       title={withShortcut(t, t("composer.stash.title"), STASH)}
       className={`${TRIGGER} ${FOCUS}`}
@@ -42,8 +49,11 @@ interface RowProps {
 function StashRow({ message, stash }: RowProps) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const words = snippetOf(message);
-  const fields = message.fields.length;
+  const language = useLanguage();
+  const fieldWords = useFieldWords();
+  const named = message.fields.map((field) => fieldWords(field).whole);
+  const words = snippetOf(message, listed(named, language));
+  const fields = named.length;
   return (
     <li className="flex items-center gap-1">
       <button
@@ -80,14 +90,14 @@ function StashRow({ message, stash }: RowProps) {
 }
 
 /** Why the box's message stays where it is, or a message stays in the list. */
-function useWhy({ block, takeBlock, written, held }: StashMenuState): string | undefined {
+function useWhy({ block, takeBlock, written, held, read }: StashMenuState): string | undefined {
   const { t } = useTranslation();
   const locale = useLocale();
   if (written && block === "files") return t("composer.stash.files");
   if (block === "model" || takeBlock === "model") return t("composer.stash.model");
   if (block === "sending" || takeBlock === "sending") return t("composer.sending");
   if (block === "full") return t("composer.stash.full", { total: count(STASH_MOST, locale) });
-  return held.length === 0 && !written ? t("composer.stash.empty") : undefined;
+  return read && held.length === 0 && !written ? t("composer.stash.empty") : undefined;
 }
 
 function StashList({ stash }: { readonly stash: StashMenuState }) {
@@ -152,14 +162,15 @@ function StashMenu({ stash }: { readonly stash: StashMenuState }) {
   );
 }
 
-function StashPopup({ stash }: { readonly stash: StashMenuState }) {
+function StashPopup({ stash, trigger }: TriggerProps) {
   const { hold, release } = useInertBehind();
   const attach = useCallback((shown: HTMLDivElement | null) => hold(shown), [hold]);
   return (
     <Popover.Portal container={document.body}>
       <Popover.Positioner
         // The browser's view covers what lies under it, so the menu keeps to the box's width.
-        anchor={() => document.querySelector("form[data-draft]")}
+        // A question card's form keeps a draft too, so the box is the one the button stands in.
+        anchor={() => trigger.current?.closest("form") ?? null}
         side="top"
         align="start"
         collisionAvoidance={{ align: "shift", fallbackAxisSide: "none" }}
@@ -185,14 +196,15 @@ function OwnStash({ application }: { readonly application: string }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const stash = useStash(application);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Popover.Root open={stash.open} onOpenChange={stash.onOpenChange}>
-      <StashTrigger stash={stash} />
+      <StashTrigger stash={stash} trigger={trigger} />
       {/* The region is there before its words, so a screen reader says them when they come. */}
       <span role="status" className="sr-only">
         {stash.kept ? t("composer.stash.said", { total: count(stash.held.length, locale) }) : null}
       </span>
-      <StashPopup stash={stash} />
+      <StashPopup stash={stash} trigger={trigger} />
     </Popover.Root>
   );
 }

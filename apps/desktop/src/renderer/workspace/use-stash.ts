@@ -40,27 +40,57 @@ function useStashKey(application: string, { put, take, show }: Steps): void {
   }, []);
 }
 
+/** Whether this control is still drawn, as another application may be open once an answer comes. */
+function useOnScreen(): () => boolean {
+  const drawn = useRef(false);
+  useEffect(() => {
+    drawn.current = true;
+    return () => {
+      drawn.current = false;
+    };
+  }, []);
+  return () => drawn.current;
+}
+
+/** The menu's opening and closing, and which way the keys go as it closes. */
+function useMenuOpen() {
+  const [open, setOpen] = useState(false);
+  // Whether the keys go to the box as the menu closes, and not to the button that opened it.
+  const toBox = useRef(false);
+  const turn = (next: boolean, box: boolean) => {
+    toBox.current = box;
+    setOpen(next);
+  };
+  return {
+    open,
+    show: (fromBox: boolean) => turn(true, fromBox),
+    leave: () => turn(false, true),
+    close: () => setOpen(false),
+    /** Answers whether the box takes the keys as the menu closes. */
+    toBox: () => {
+      if (!toBox.current) return false;
+      focusFieldEnd();
+      return true;
+    },
+  };
+}
+
 export function useStash(application: string) {
   const [state] = useKept(stashes, application);
   const [box] = useKept(boxes, application);
   // Drawn again as a file's read begins or ends, which `blockOf` asks about.
   useKept(reads, application);
-  const [open, setOpen] = useState(false);
-  // Whether the keys go to the box as the menu closes, and not to the button that opened it.
-  const toBox = useRef(false);
+  const { open, show, leave, close, toBox } = useMenuOpen();
+  const onScreen = useOnScreen();
   const calls = window.applycalm;
   useEffect(() => {
     void readNow(application, calls);
   }, [application, calls]);
 
-  const show = (fromBox: boolean) => {
-    toBox.current = fromBox;
-    if (stashes.get(application).problem === "read") void readNow(application, calls);
-    setOpen(true);
-  };
-  const leave = () => {
-    toBox.current = true;
-    setOpen(false);
+  // A step that failed opens the menu with its own words, which a read here would take away.
+  const ask = (fromBox: boolean) => {
+    if (!stashes.get(application).read) void readNow(application, calls);
+    show(fromBox);
   };
   const put = async () => {
     try {
@@ -72,16 +102,17 @@ export function useStash(application: string) {
   };
   const take = async (message: StashedMessage) => {
     try {
-      if (await takeNow(application, message, calls)) {
-        flushSync(leave);
-        focusFieldEnd();
-      } else show(true);
+      const taken = await takeNow(application, message, calls);
+      if (!onScreen()) return;
+      if (!taken) return show(true);
+      flushSync(leave);
+      focusFieldEnd();
     } catch (error) {
       show(true);
       throw error;
     }
   };
-  useStashKey(application, { put, take, show: () => show(true) });
+  useStashKey(application, { put, take, show: () => ask(true) });
 
   return {
     ...state,
@@ -90,13 +121,8 @@ export function useStash(application: string) {
     takeBlock: takeBlock(box),
     /** The box holds something, so the menu offers to put it aside or says why it can't. */
     written: blockOf(application) !== "empty",
-    onOpenChange: (next: boolean) => (next ? show(false) : setOpen(false)),
-    /** Answers whether the box takes the keys as the menu closes. */
-    toBox: () => {
-      if (!toBox.current) return false;
-      focusFieldEnd();
-      return true;
-    },
+    onOpenChange: (next: boolean) => (next ? ask(false) : close()),
+    toBox,
     put,
     take,
     drop: (message: StashedMessage) => dropNow(application, message.id, calls),
