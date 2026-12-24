@@ -35,8 +35,23 @@ void test("only a test build with its own folder can interrupt activity reads", 
   }
 });
 
+/** What a run reads, with the addresses of its first look. */
+function readRun(...given: Parameters<typeof testRun>) {
+  const run = testRun(...given);
+  return { ...run, phoneAddresses: run.phoneAddresses?.() };
+}
+
+void test("a test build looks for the phones' addresses each time, and a person's never", () => {
+  const changing: Record<string, string> = { APPLYCALM_PHONE_ADDRESSES: "127.0.0.1" };
+  const { phoneAddresses } = testRun(changing, true);
+  assert.deepEqual(phoneAddresses?.(), ["127.0.0.1"]);
+  changing["APPLYCALM_PHONE_ADDRESSES"] = "127.0.0.1 100.64.0.9";
+  assert.deepEqual(phoneAddresses?.(), ["127.0.0.1", "100.64.0.9"]);
+  assert.equal(testRun(changing, false).phoneAddresses, undefined);
+});
+
 void test("a test build runs in the background and in the folder the test names", () => {
-  assert.deepEqual(testRun(set, true), {
+  assert.deepEqual(readRun(set, true), {
     background: true,
     userData: "/tmp/applycalm-test",
     fail: undefined,
@@ -48,7 +63,7 @@ void test("a test build runs in the background and in the folder the test names"
 
 void test("a person's build ignores the variables, even when another program set them", () => {
   assert.deepEqual(
-    testRun(
+    readRun(
       {
         ...set,
         APPLYCALM_FAIL: "start",
@@ -70,7 +85,7 @@ void test("a person's build ignores the variables, even when another program set
 });
 
 void test("a test build with no variable runs as a person's build does", () => {
-  assert.deepEqual(testRun({}, true), {
+  assert.deepEqual(readRun({}, true), {
     background: false,
     userData: undefined,
     fail: undefined,
@@ -83,7 +98,7 @@ void test("a test build with no variable runs as a person's build does", () => {
     APPLYCALM_PROVIDER_ROOT: "",
     APPLYCALM_LOCAL_SITES: " ",
   };
-  assert.deepEqual(testRun(empty, true), {
+  assert.deepEqual(readRun(empty, true), {
     background: false,
     userData: undefined,
     fail: undefined,

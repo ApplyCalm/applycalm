@@ -1,12 +1,12 @@
 // The app's own main process, which writes down when it keeps the computer awake and when it hides
-// its window. A hidden run has no close button, no icon in the Dock and no full screen, so
-// each happens when the page says so on its console. A page's own window.close() goes past the
-// window's close event.
+// its window. A hidden run has no close button, no icon in the Dock and no full screen, and no test
+// turns the owner's Tailscale on, so each happens when the page says so on its console. A page's own
+// window.close() goes past the window's close event.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { env } from "node:process";
 import { app, powerSaveBlocker } from "electron";
-import { CLOSE, DOCK, FULL, HAPPENED, LEFT } from "./close-words.ts";
+import { CLOSE, DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
 
 const happened = (what: string) =>
   appendFileSync(join(env["APPLYCALM_USER_DATA"] ?? "", HAPPENED), `${what}\n`);
@@ -39,6 +39,7 @@ app.on("browser-window-created", (_event, window) => {
         window.emit("leave-full-screen");
       },
     ],
+    [TAILSCALE, () => (env["APPLYCALM_PHONE_ADDRESSES"] = "127.0.0.1 100.64.0.9")],
   ]);
   window.webContents.on("console-message", ({ message }) => cues.get(message)?.());
 });

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPrivateAddress, PRIVATE_RANGES } from "../../src/link/private-addresses.ts";
+import {
+  isPrivateAddress,
+  isTailscaleAddress,
+  PRIVATE_RANGES,
+} from "../../src/link/private-addresses.ts";
 
 void test("the phone calls private addresses and itself, and nothing on the internet", () => {
   for (const near of [
@@ -38,6 +42,20 @@ void test("the phone calls private addresses and itself, and nothing on the inte
     "::ffff:10.0.0.1",
   ])
     assert.equal(isPrivateAddress(other), false, other);
+});
+
+void test("the phone tells Tailscale's addresses from those of a home or an office", () => {
+  for (const [address, tailscales] of [
+    ["100.64.0.1", true],
+    ["100.127.255.254", true],
+    ["fd7a:115c:a1e0::1234:5678", true],
+    ["100.128.0.1", false],
+    ["192.168.1.20", false],
+    ["10.0.0.1", false],
+    ["127.0.0.1", false],
+    ["fd00::1", false],
+  ] as const)
+    assert.equal(isTailscaleAddress(address), tailscales, address);
 });
 
 void test("an address written so that two programs could read it differently is refused", () => {

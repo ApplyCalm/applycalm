@@ -10,7 +10,7 @@ import { phoneCalls } from "./phone-calls.ts";
 
 interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings" | "failed"> {
   /** The addresses a test gives in place of this computer's own. */
-  readonly addresses: readonly string[] | undefined;
+  readonly addresses: (() => readonly string[]) | undefined;
   /** Hears that Phone access may be on or off now. */
   readonly turned: () => void;
 }
@@ -33,7 +33,7 @@ export function servePhones(
     settings,
     failed,
     makeCall: (call, asker) => phoneCalls.make(call, asker, workspace),
-    addresses: () => addresses ?? phoneAddresses(),
+    addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();
       if (!window.isDestroyed()) window.webContents.send(PHONE_CHANNELS.phonesChanged);

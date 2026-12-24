@@ -3,9 +3,7 @@
 // from others, follow T3 Code's (startupAccess.ts, DesktopServerExposure.ts, PrivateNetworkListener.ts).
 import { BlockList, isIP, isIPv4 } from "node:net";
 import { type NetworkInterfaceInfo, networkInterfaces } from "node:os";
-
-/** The most a phone takes, by the schema of its place (messages.ts). */
-const MOST = 16;
+import { MOST_HOSTS } from "@applycalm/core/phone-link/messages";
 
 const PRIVATE = new BlockList();
 PRIVATE.addSubnet("10.0.0.0", 8);
@@ -68,7 +66,7 @@ export function phoneAddresses(interfaces: Interfaces = networkInterfaces()): st
         ),
   );
   const tailscale = all.flatMap(([name, addresses = []]) => tailscalesOf(name, addresses));
-  const away = [...new Set(tailscale)].toSorted().slice(0, MOST);
+  const away = [...new Set(tailscale)].toSorted().slice(0, MOST_HOSTS);
   const home = [...new Set(near.map(({ address }) => address))].toSorted();
-  return [...home.slice(0, MOST - away.length), ...away];
+  return [...home.slice(0, MOST_HOSTS - away.length), ...away];
 }

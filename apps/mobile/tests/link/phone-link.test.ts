@@ -212,6 +212,40 @@ void test("a phone learns the computer's new addresses over the open connection"
   }),
 );
 
+void test(
+  "a phone keeps the Tailscale addresses while Tailscale is off at the computer",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { link, computer, box, clock } = at;
+      const guest = await paired(at);
+      const learns = async (hosts: readonly string[], keeps = hosts) => {
+        const before = box.text;
+        await guest.end.allow({ ...computer.place, hosts });
+        await until(() => box.text !== before);
+        assert.deepEqual((await new KeptComputer(box).read())?.hosts, keeps);
+      };
+      const away = ["100.64.0.9", "fd7a:115c:a1e0::9"];
+      await learns([HERE, "192.168.1.20", ...away]);
+      // Tailscale stops there, as when it updates itself, and the home address changed too.
+      await learns([HERE, "192.168.1.21"], [HERE, "192.168.1.21", ...away]);
+      // A list that names Tailscale's addresses again takes the place of all of them.
+      await learns([HERE, "100.64.0.10"]);
+      // A phone keeps no more addresses than the computer may send it.
+      const home = Array.from({ length: 14 }, (_, place) => `10.0.0.${place + 1}`);
+      await learns([HERE, ...home], [HERE, ...home, "100.64.0.10"]);
+      await learns([HERE, ...home, "10.0.0.15"]);
+      // At home the call still goes first to where the computer answered last.
+      const { calls } = computer;
+      computer.close();
+      await computer.open();
+      await nextCall(clock);
+      await (await computer.guest(2)).end.allow(computer.place);
+      await connection(link, "open");
+      assert.equal(computer.calls, calls + 1);
+    }),
+);
+
 void test("a person who asks again during a call sees that the phone is calling", LIMIT, () =>
   here(async (at) => {
     const { link, clock } = at;

@@ -24,7 +24,10 @@ function useEnded(until: number | undefined): boolean {
   return until !== undefined && ended === until;
 }
 
-/** The person's phones, read again at each change the app tells of. */
+/**
+ * The person's phones, read again at each change the app tells of. With Phone access off it tells
+ * of none, so they are read as the person comes back too, who may have turned Tailscale on.
+ */
 export function LivePhones({ visible }: { readonly visible: boolean }) {
   const { t } = useTranslation();
   const [view, setView] = useState<PhonesView | "failed" | undefined>(undefined);
@@ -35,7 +38,9 @@ export function LivePhones({ visible }: { readonly visible: boolean }) {
     const load = () => void reader.read(readPhones);
     load();
     const stop = window.applycalm.onPhonesChanged(load);
+    window.addEventListener("focus", load);
     return () => {
+      window.removeEventListener("focus", load);
       stop();
       reader.stop();
     };

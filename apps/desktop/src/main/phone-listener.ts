@@ -58,6 +58,8 @@ const isOwnOrigin = ({ headers }: IncomingMessage, { address, port }: AddressInf
 export class PhoneListener {
   readonly #options: ListenerOptions;
   readonly #servers = new Map<string, Server>();
+  /** What it was last told to listen on, in the order a phone tries them. */
+  #addresses: readonly string[] = [];
   #port = 0;
   readonly #sockets = new Map<Socket, string>();
   readonly #strangers = new Map<Socket, NodeJS.Timeout>();
@@ -75,7 +77,7 @@ export class PhoneListener {
 
   /** Where a phone finds this computer now. */
   get place(): Place {
-    return { hosts: [...this.#servers.keys()], port: this.#port };
+    return { hosts: this.#hosts(), port: this.#port };
   }
 
   /** Listens on `port` of exactly these addresses from now on. */
@@ -83,17 +85,23 @@ export class PhoneListener {
     for (const address of this.#servers.keys())
       if (!addresses.includes(address) || this.#port !== port) this.#shut(address);
     this.#port = port;
+    this.#addresses = addresses;
     const taken: string[] = [];
     for (const address of addresses) {
       if (this.#servers.has(address)) continue;
       if ((await this.#open(address, port)) === "taken") taken.push(address);
     }
-    return { hosts: [...this.#servers.keys()], taken };
+    return { hosts: this.#hosts(), taken };
   }
 
   /** Stops listening and cuts every connection. */
   close(): void {
     for (const address of this.#servers.keys()) this.#shut(address);
+  }
+
+  /** The addresses it listens on now. One that came later keeps its place in the order. */
+  #hosts(): string[] {
+    return this.#addresses.filter((address) => this.#servers.has(address));
   }
 
   #shut(address: string): void {

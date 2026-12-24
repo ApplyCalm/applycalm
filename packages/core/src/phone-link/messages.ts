@@ -29,10 +29,13 @@ export const PairingCode = Schema.RedactedFromValue(
 );
 export type PairingCode = typeof PairingCode.Type;
 
+/** The most addresses a phone takes and keeps. */
+export const MOST_HOSTS = 16;
+
 /** Where a phone finds the computer: its private IP addresses and the one port it listens on. */
 export const Place = Schema.Struct({
   hosts: Schema.Array(Schema.String.check(Schema.isPattern(/^[\d.:a-f]{2,45}$/i))).check(
-    Schema.isBetweenLength(1, 16),
+    Schema.isBetweenLength(1, MOST_HOSTS),
   ),
   port: Between(1, 65_535),
 });
