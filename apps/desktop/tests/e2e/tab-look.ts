@@ -10,6 +10,8 @@ import {
   relayLeaves,
   relayTakes,
   setLook,
+  type Shared,
+  shareDebugger,
 } from "@applycalm/browser-engine/look";
 import { relayTabOf } from "@applycalm/browser-engine/relay";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
@@ -286,6 +288,44 @@ async function pictured(tab: BrowserTab) {
   return { pictures, kept, reached, freed, twoAsked, left: held([tab.page]) };
 }
 
+/**
+ * A tab on System whose debugger has a sharer, as the pictures for a phone have it: an agent reads
+ * it meanwhile, a look comes and goes, a picture is asked for, and the debugger is taken away.
+ */
+async function sharedDebugger(tab: BrowserTab) {
+  const { page } = tab;
+  const heard: string[] = [];
+  const hears = ({ relay, fresh }: Shared) =>
+    void heard.push(`${relay ? "relay" : "own"}, ${fresh ? "new" : "same"}`);
+  const leave = shareDebugger(page, hears);
+  const twice = throws(() => shareDebugger(page, hears));
+  const reader = pageReaderFor(page);
+  const read = await reader.snapshot();
+  await reader.close();
+  const reached = "read" in read && read.read.tree.includes(FRAME_FIELD);
+  const afterReader = held([page]);
+  await setLook(page, "light");
+  const light = await prefersDark(page);
+  await setLook(page, "system");
+  await pictureOf(page);
+  const afterLook = [await prefersDark(page), ...held([page])];
+  page.debugger.detach();
+  const inGap = [(await pictureOf(page)) ?? "none", ...held([page])];
+  await turn();
+  const taken = held([page]);
+  // The sharer goes with a picture on its way, which lets the debugger go as it ends.
+  const last = pictureOf(page);
+  leave();
+  leave();
+  const atEnd = [...held([page]), (await last) !== undefined, ...held([page])];
+  await setLook(page, "light");
+  shareDebugger(page, hears)();
+  const lookKeeps = held([page]);
+  await setLook(page, "system");
+  const afterwards = { afterLook, inGap, taken, atEnd, lookKeeps, left: held([page]) };
+  return { heard, twice, reached, afterReader, light, ...afterwards };
+}
+
 /** The relay takes the debugger and lets it go, each time with a telling of the look on its way. */
 async function handedOver(tab: BrowserTab, sent: readonly Sent[]) {
   const waiting = () => sent.filter((one) => !one.answered).length;
@@ -417,11 +457,12 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   const whilePictured = await closedWhilePictured(window, tab);
   const inGap = await picturedInGap(tab);
   const pictures = await pictured(tab);
+  const shared = await sharedDebugger(tab);
   const handed = await handedOver(tab, toFirst);
   const media = await mediaKept(tab);
   const crashed = await crashedAndBack(tab, page, () => marked);
   const first = { system, inherited, ...read, ...moves, ...changed, outside, released, sent };
   const closes = { closing, whileTold, whilePictured };
-  const seen = { ...first, ...closes, inGap, pictures, handed, media, crashed };
+  const seen = { ...first, ...closes, inGap, pictures, shared, handed, media, crashed };
   writeFileSync(result, `${JSON.stringify(seen)}\n`);
 }

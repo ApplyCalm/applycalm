@@ -1,8 +1,8 @@
 // The colour scheme the person chose for a tab's pages: Light or Dark over the app's own, as T3
 // Code's preview has it (ARCHITECTURE §4.5). A scheme is the debugger's to set, and one debugger
 // serves a tab, so the look takes it when no agent reads the tab and hands it to the relay when
-// one does. A picture of the page comes through whoever holds it. Tested on a real tab in
-// apps/desktop/tests/e2e/tab-look.e2e.ts.
+// one does. A picture of the page comes through whoever holds it, and so does a stream of them
+// (pictures.ts). Tested on a real tab in apps/desktop/tests/e2e/tab-look.e2e.ts.
 import { once } from "node:events";
 import { Schema } from "effect";
 import type { Debugger, WebContents } from "electron";
@@ -21,7 +21,16 @@ interface Holding {
   readonly debuggee: Debugger;
 }
 
+/** What a sharer of a tab's debugger hears as its holder changes. */
+export interface Shared {
+  /** Whether the relay holds it now. */
+  readonly relay: boolean;
+  /** Whether its session is a new one, which holds nothing the sharer asked of the last. */
+  readonly fresh: boolean;
+}
+
 const looks = new WeakMap<WebContents, "light" | "dark">();
+const sharers = new WeakMap<WebContents, (shared: Shared) => void>();
 const holdings = new WeakMap<WebContents, Holding>();
 // Tabs whose debugger this file is detaching itself, so the detach is not taken for Chromium's.
 const quiet = new WeakSet<WebContents>();
@@ -40,6 +49,9 @@ const ANSWERS = "Page.getLayoutMetrics";
 
 /** The look the person chose for the tab, System when none. */
 export const lookOf = (page: WebContents): Look => looks.get(page) ?? "system";
+
+/** Whether something but the relay needs the tab's debugger: a chosen look, or a sharer. */
+const needed = (page: WebContents): boolean => looks.has(page) || sharers.has(page);
 
 /** The scheme the tab's page is told: empty for System, which is no scheme of the tab's own. */
 const schemeOf = (page: WebContents): string => looks.get(page) ?? "";
@@ -116,18 +128,42 @@ function take(page: WebContents, relay: boolean): Holding {
   watch(page, debuggee);
   const holding = { relay, debuggee };
   holdings.set(page, holding);
+  sharers.get(page)?.({ relay, fresh: true });
   return holding;
 }
 
-/** Holds the tab's look when the person chose one and nothing holds the tab's debugger. */
+/** Holds the tab's debugger when a look or a sharer needs it and nothing holds it. */
 async function keep(page: WebContents): Promise<void> {
-  if (!looks.has(page) || holdings.has(page) || page.isDestroyed()) return;
-  await tell(page, take(page, false));
+  if (!needed(page) || holdings.has(page) || page.isDestroyed()) return;
+  const holding = take(page, false);
+  if (looks.has(page)) await tell(page, holding);
+}
+
+/**
+ * Shares the tab's debugger with whoever holds it, and holds it while nobody else does. `hears` is
+ * told who holds it, now and at each change. A tab has one sharer. What this gives ends the sharing,
+ * and lets the debugger go when nothing else needs it, once the page's boxes have gone.
+ */
+export function shareDebugger(page: WebContents, hears: (shared: Shared) => void): () => void {
+  if (sharers.has(page)) throw new Error("The tab's debugger has a sharer already");
+  sharers.set(page, hears);
+  const holding = holdings.get(page);
+  if (holding === undefined) void keep(page);
+  else hears({ relay: holding.relay, fresh: true });
+  return () => {
+    if (sharers.get(page) !== hears) return;
+    sharers.delete(page);
+    afterBoxes(page, () => {
+      const left = holdings.get(page);
+      const pictured = left !== undefined && (shots.get(left) ?? 0) > 0;
+      if (!needed(page) && !pictured) letGo(page);
+    });
+  };
 }
 
 /**
  * Sets the look of the tab's pages, and ends once the page is told. With System the page is told
- * the app's own appearance again, and the look holds no debugger. A debugger taken from outside
+ * the app's own appearance again, and the debugger goes unless a sharer needs it. A debugger taken from outside
  * while the telling is on its way ends the call, and the page is told one turn later.
  */
 export async function setLook(page: WebContents, look: Look): Promise<void> {
@@ -135,7 +171,7 @@ export async function setLook(page: WebContents, look: Look): Promise<void> {
   else looks.set(page, look);
   const holding = holdings.get(page);
   if (holding === undefined) return keep(page);
-  if (look === "system" && !holding.relay) return letGo(page);
+  if (!needed(page) && !holding.relay) return letGo(page);
   await tell(page, holding);
 }
 
@@ -148,6 +184,7 @@ export function relayTakes(page: WebContents): void {
   const held = holdings.get(page);
   if (held !== undefined && (!held.relay || leaving.has(held))) {
     holdings.set(page, { relay: true, debuggee: held.debuggee });
+    sharers.get(page)?.({ relay: true, fresh: false });
     return;
   }
   const holding = take(page, true);
@@ -163,7 +200,7 @@ export function relayHolds(page: WebContents): boolean {
 
 /**
  * The relay lets the tab's debugger go, once the page's boxes have gone (afterBoxes), unless
- * another holder took it by then. The look takes it back at once when one is chosen.
+ * another holder took it by then. It is taken back at once for a chosen look or a sharer.
  */
 export function relayLeaves(page: WebContents): void {
   const holding = holdings.get(page);
@@ -210,9 +247,9 @@ async function shotThrough(page: WebContents, debuggee: Debugger): Promise<strin
  */
 export async function pictureOf(page: WebContents): Promise<string | undefined> {
   if (page.isDestroyed() || page.isCrashed()) return undefined;
-  // A chosen look that nothing holds is in the turn after Chromium ended the tab's session. The
-  // tab may be closing, so nothing attaches for a picture, and the look takes it back a turn on.
-  if (looks.has(page) && !holdings.has(page)) return undefined;
+  // A needed debugger that nothing holds is in the turn after Chromium ended the tab's session. The
+  // tab may be closing, so nothing attaches for a picture, and it is taken back a turn on.
+  if (needed(page) && !holdings.has(page)) return undefined;
   const holding = holdings.get(page) ?? take(page, false);
   shots.set(holding, (shots.get(holding) ?? 0) + 1);
   try {
@@ -227,6 +264,6 @@ export async function pictureOf(page: WebContents): Promise<string | undefined> 
     shots.set(holding, left);
     // Only the debugger this call asked is let go, never one a later call took for itself, and
     // not while another picture is on its way through it.
-    if (left === 0 && !looks.has(page) && holdings.get(page) === holding) letGo(page);
+    if (left === 0 && !needed(page) && holdings.get(page) === holding) letGo(page);
   }
 }

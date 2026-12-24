@@ -117,7 +117,7 @@ export async function phoneShareOfTab({ page: address, result }: Run): Promise<v
     { address, place, reader: "agent" },
     async ({ page, reader }) => {
       await inPage(page, MOVES);
-      // The agent's reader answers each picture, and an answer of ours could outlive the debugger.
+      // An answer to a picture could outlive the debugger, so none is given.
       const stream = await streamOf(page, false);
       await inPage(page, DRAWS);
       const during = stream.pictures() > 0;

@@ -146,8 +146,8 @@ for (const place of PLACES)
         assert.deepEqual(seen.untold, { answered: last, unanswered: last, draws: 0 });
       }
       streams(seen.told, "the page told of the focus");
-      // The agent's reader says itself that each picture came, so the phone cannot slow them.
-      assert.ok(seen.agent.answered >= MANY && seen.agent.unanswered >= MANY);
+      // The agent's reader hears of no picture, so it answers none, and the phone sets the pace.
+      streams(seen.agent, "the page the agent reads");
       // A single picture of a tab put away waits until Electron asks for a drawing.
       assert.deepEqual(seen.told.shot, { alone: place !== "put-away", drawn: true });
       assert.ok(seen.told.shots >= FEW);

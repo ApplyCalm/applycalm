@@ -62,6 +62,8 @@ export function relayTabOf(page: WebContents): RelayTab {
       const heard = (_event: unknown, method: string, params: unknown, sessionId: string) => {
         // Playwright answers every box it hears of with Cancel, and this one has its answer (§4.3).
         if (method === "Page.javascriptDialogOpening" && answersBoxes(page)) return;
+        // It answers every picture too, and the phone sets the pace of its own (§8).
+        if (PICTURED.has(method)) return;
         listener(method, params, sessionId);
       };
       debuggee.on("message", heard);
@@ -93,6 +95,8 @@ const readTarget = Schema.decodeUnknownSync(
 const SubSessionEvent = Schema.Struct({ sessionId: Schema.String });
 const decodeSubSession = Schema.decodeUnknownOption(SubSessionEvent);
 
+/** What a tab tells of its stream of pictures, which Playwright never asked for. */
+const PICTURED = new Set(["Page.screencastFrame", "Page.screencastVisibilityChanged"]);
 const PAGE_SESSION = "applycalm-page";
 const CONTEXT_ID = "applycalm-context";
 // Browser commands Playwright sends that a browser of one context answers by doing nothing. The
