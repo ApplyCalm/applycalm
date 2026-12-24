@@ -2,9 +2,9 @@
 import { FIELDS_MOST, type PointedField } from "@applycalm/core/message-fields";
 import type { BoxDraft } from "./box-draft.ts";
 
-/** Names a field among those of a message: what it reads as, and which of its page's it is. */
-export const fieldKey = ({ page, kind, group, question, nth }: PointedField): string =>
-  JSON.stringify([page, kind, group, question, nth]);
+/** Names a field among those of a message by all the browser engine tells it apart by. */
+export const fieldKey = ({ page, kind, group, over, question, nth }: PointedField): string =>
+  JSON.stringify([page, kind, group, over, question, nth]);
 
 function joined(
   first: readonly PointedField[],

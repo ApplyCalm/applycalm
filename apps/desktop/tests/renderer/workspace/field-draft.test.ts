@@ -25,6 +25,11 @@ void test("a field picked twice stands once, and its twin on the page beside it"
   const one = withField(withField(EMPTY, asks("City", { of: 2 })), asks("City", { of: 2 }));
   assert.equal(one.fields.length, 1);
   assert.equal(withField(one, asks("City", { nth: 2, of: 2 })).fields.length, 2);
+  // Two fields of one name under two headings are two fields, as the browser tells them apart.
+  const current = asks("City", { over: "Current address" });
+  const both = withField(withField(EMPTY, current), asks("City", { over: "Previous address" }));
+  assert.equal(both.fields.length, 2);
+  assert.equal(withoutField(both, current).fields[0]?.over, "Previous address");
   // The page grew a third field that reads the same, and this is still the first of them.
   assert.equal(withField(one, asks("City", { of: 3 })).fields.length, 1);
 });

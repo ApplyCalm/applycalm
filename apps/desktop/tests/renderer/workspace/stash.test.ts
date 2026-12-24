@@ -58,12 +58,16 @@ void test("only words and fields can be put aside, and the reason says what is i
 void test("a box whose words go to another provider takes no message back", () => {
   assert.equal(takeBlock({ ...EMPTY, text: "Mine." }), undefined);
   assert.equal(takeBlock({ ...EMPTY, held: true }), "sending");
+  // A message that fails comes back with its fields first, which could leave no room for others.
+  assert.equal(takeBlock({ ...EMPTY, sending: true }), "sending");
   assert.equal(takeBlock({ ...EMPTY, asks: MODEL }), "model");
 });
 
 void test("the box empties only of what was put aside", () => {
   const draft = { ...EMPTY, text: "Short.", fields: fields(1, 1) };
   assert.deepEqual(emptied(draft, draft), EMPTY);
+  // The words that were not sent left the box, and the line over it goes with them.
+  assert.deepEqual(emptied({ ...draft, unsent: true }, draft), EMPTY);
   const since = { ...draft, text: "Short. And more." };
   assert.equal(emptied(since, draft), since);
 });
@@ -86,11 +90,15 @@ void test("a message whose fields do not all fit loses none that the box held, a
 
 void test("a row reads the person's own words on one line, cut at 90 letters", () => {
   assert.equal(
-    snippetOf(entry("> The agent said this.\n\nIn March.\nOr April.")),
+    snippetOf(entry("> The agent said this.\n\nIn March.\nOr April."), "City"),
     "In March. Or April.",
   );
-  assert.equal(snippetOf(entry("", fields(1, 2))), "Question 1, Question 2");
-  const long = snippetOf(entry("👩‍💻".repeat(120)));
+  // One with no words of its own reads as its fields' chips do, where a field may have no name.
+  assert.equal(
+    snippetOf(entry(" ", fields(1, 2)), "City, a field with no name"),
+    "City, a field with no name",
+  );
+  const long = snippetOf(entry("👩‍💻".repeat(120)), "");
   assert.equal([...new Intl.Segmenter().segment(long)].length, 91);
   assert.ok(long.endsWith("…"));
 });

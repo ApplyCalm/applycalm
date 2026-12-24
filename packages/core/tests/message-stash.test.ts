@@ -1,7 +1,15 @@
 // The messages the person put aside in an application (docs/T3_FEATURES.md §3) stay on this
 // computer, in a file that is theirs alone. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
@@ -51,6 +59,8 @@ void test("a message taken back leaves the others, and the last one leaves no fi
     assert.deepEqual(await dropStashed(folder, APPLICATION, one.id), [two]);
     // One that is gone already is no failure, as a second press of the same button.
     assert.deepEqual(await dropStashed(folder, APPLICATION, one.id), [two]);
+    // A write that a crash cut short holds words the person takes out here too.
+    writeFileSync(join(folderOf(folder), "stash.json.part"), '[{"text":"Two."');
     assert.deepEqual(await dropStashed(folder, APPLICATION, two.id), []);
     assert.deepEqual(readdirSync(folderOf(folder)), []);
   }));
@@ -73,6 +83,25 @@ void test("a file it cannot read is never written over", () =>
     await assert.rejects(readStash(folder, APPLICATION));
     await assert.rejects(putAside(folder, APPLICATION, { text: "One.", fields: [] }));
     assert.equal(statSync(file).size, 10);
+  }));
+
+void test("a message whose time is no date is refused, since the list could not say when", () =>
+  inFolder(async (folder) => {
+    await putAside(folder, APPLICATION, { text: "One.", fields: [] });
+    const file = join(folderOf(folder), "stash.json");
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, text.replace(/"at":"[^"]+"/, '"at":"yesterday"'));
+    await assert.rejects(readStash(folder, APPLICATION));
+  }));
+
+void test("a message is never written through a link that stands for the application's folder", () =>
+  inFolder(async (folder) => {
+    const elsewhere = join(folder, "elsewhere");
+    mkdirSync(elsewhere);
+    mkdirSync(join(folder, "attachments"));
+    symlinkSync(elsewhere, folderOf(folder), "junction");
+    await assert.rejects(putAside(folder, APPLICATION, { text: "One.", fields: [] }), /is a link/);
+    assert.deepEqual(readdirSync(elsewhere), []);
   }));
 
 void test("a deleted application takes its messages put aside with it", () =>

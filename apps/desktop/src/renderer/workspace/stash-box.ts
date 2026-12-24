@@ -8,18 +8,26 @@ import { emptied, type PutBlock, putBlock, takeBlock, takenBack } from "./stash.
 
 interface StashState {
   readonly held: Stash;
+  /** The list has come from the main process, so an empty one is known to be empty. */
+  readonly read: boolean;
   readonly busy: boolean;
   /** The last step was a message put aside, which a screen reader is told of. */
   readonly kept: boolean;
-  /** What did not work, until the next step. "fields" is a message that came back in part. */
+  /** What did not work, until the next step. "fields" is a message with no room for them. */
   readonly problem: "read" | "put" | "drop" | "fields" | undefined;
 }
 
-const EMPTY: StashState = { held: [], busy: false, kept: false, problem: undefined };
+const EMPTY: StashState = {
+  held: [],
+  read: false,
+  busy: false,
+  kept: false,
+  problem: undefined,
+};
 
 export const stashes = keptStore(
   EMPTY,
-  ({ held, busy, problem, kept }) => held.length === 0 && !busy && !kept && problem === undefined,
+  ({ read, busy, problem }) => !read && !busy && problem === undefined,
 );
 
 /** Why the box's message cannot be put aside in `application` now. */
@@ -37,7 +45,7 @@ async function step(
     stashes.change(application, (now) => ({ ...now, ...by }));
   change({ busy: true, kept: false, problem: undefined });
   try {
-    change({ held: await run(), busy: false });
+    change({ held: await run(), read: true, busy: false });
   } catch (error) {
     change({ busy: false, problem });
     throw error;
@@ -60,18 +68,28 @@ export async function putNow(application: string, calls: StashCalls): Promise<bo
   return true;
 }
 
-/** Puts `message` back into the box, then takes it out of the list, if all of it came back. */
+/** Puts `message` back into the box and takes it out of the list, both or neither. */
 export async function takeNow(
   application: string,
   message: StashedMessage,
   calls: StashCalls,
 ): Promise<boolean> {
   if (busy(application) || takeBlock(boxes.get(application)) !== undefined) return false;
-  const { box, whole } = takenBack(boxes.get(application), message);
+  const before = boxes.get(application);
+  const { box, whole } = takenBack(before, message);
+  if (!whole) {
+    stashes.change(application, (now) => ({ ...now, kept: false, problem: "fields" }));
+    return false;
+  }
   boxes.change(application, () => box);
-  if (whole) await dropNow(application, message.id, calls);
-  else stashes.change(application, (now) => ({ ...now, kept: false, problem: "fields" }));
-  return whole;
+  try {
+    await dropNow(application, message.id, calls);
+  } catch (error) {
+    // The message is still in the list, so a second try would add its words once more.
+    boxes.change(application, (now) => (now === box ? before : now));
+    throw error;
+  }
+  return true;
 }
 
 export async function dropNow(application: string, id: string, calls: StashCalls): Promise<void> {
