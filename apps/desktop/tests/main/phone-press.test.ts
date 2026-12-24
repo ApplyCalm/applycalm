@@ -48,7 +48,7 @@ const PRESSES: readonly (readonly [Press, Schema.Top])[] = [
     { name: "askCvChanges", input: { ...ask, comments: [{ index: 0, text: "Shorter." }] } },
     CvAskSchema,
   ],
-  [{ name: "keepCvSwitches", input: { application, dropped: [1] } }, CvSwitchesSchema],
+  [{ name: "keepCvSwitches", input: ask }, CvSwitchesSchema],
   [{ name: "tryJobAgain", input: { application, searchModel: null } }, RetrySchema],
   [{ name: "stopJob", input: { application, turnId: 4 } }, StopJobSchema],
 ];

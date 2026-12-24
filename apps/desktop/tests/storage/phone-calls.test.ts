@@ -13,6 +13,7 @@ import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { CV_PAGE, PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
+import { CvSwitchesSchema } from "../../src/shared/cv-ask.ts";
 import { ApplicationIdSchema, StopJobSchema, WrittenAnswerSchema } from "../../src/shared/job.ts";
 import { MoveSchema } from "../../src/shared/record.ts";
 import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
@@ -70,7 +71,7 @@ void test("a phone reaches the calls of the list and no other, though the page h
         reached.add(channel);
         return channel === CHANNELS.getJob ? seen : undefined;
       });
-    const approval = { revision: "", kept: [], own: false };
+    const approval = { revision: "a".repeat(64), kept: [], own: false, dropped: [] };
     const input = { application: String(failed), status: "applied", ...approval };
     const tried = await Promise.allSettled(
       CallName.literals.map((name) => calls.make({ name, input }, THE_PAGE, workspace)),
@@ -113,6 +114,21 @@ void test("a phone marks an application as applied and moves it nowhere else", (
       await assert.rejects(move({ application: "1", status }));
     assert.equal(await move({ application: "1", status: "applied", fromRow: true }), true);
     assert.deepEqual(moves, [{ application: "1", status: "applied" }]);
+  }));
+
+void test("a phone's switches name the changes they are of, and ones that name none are refused", () =>
+  withPhones(async ({ workspace }) => {
+    const calls = new PhoneCalls();
+    const kept: unknown[] = [];
+    serve(calls, CHANNELS.keepCvSwitches, CvSwitchesSchema, (switches) => {
+      kept.push(switches);
+    });
+    const keep = (input: Schema.Json) =>
+      calls.make({ name: "keepCvSwitches", input }, THE_PAGE, workspace);
+    await assert.rejects(keep({ application: "1", dropped: [0] }));
+    const switches = { application: "1", revision: "a".repeat(64), dropped: [0] };
+    await keep(switches);
+    assert.deepEqual(kept, [switches]);
   }));
 
 void test("a phone's Stop names the turn at work, and one that names none is refused", () =>

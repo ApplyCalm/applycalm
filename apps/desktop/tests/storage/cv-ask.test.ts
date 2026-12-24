@@ -6,12 +6,13 @@ import { statusOf } from "@applycalm/core/applications";
 import { dueTurn } from "@applycalm/core/fit";
 import { messagesOf } from "@applycalm/core/messages";
 import { listEntries, updateEntry } from "@applycalm/core/profile";
-import { runsOf, startRun } from "@applycalm/core/runs";
-import { approveTailoring, waitingTailoring } from "@applycalm/core/tailor";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { approveTailoring, keepTailoring, waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring, keepSwitches } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
 import { Schema } from "effect";
 import { connect } from "../../../../packages/harness-bridge/src/mcp-client.ts";
+import { toApprove } from "../../src/main/cv-approval.ts";
 import { askCvChanges, keepCvSwitches } from "../../src/main/cv-ask.ts";
 import { type NextTurns, noteNotStarted } from "../../src/main/job-next.ts";
 import type { TurnScope } from "../../src/main/job-run.ts";
@@ -106,13 +107,38 @@ void test("switches moved on a phone reach the card the computer shows, and refu
   const held = await waiting();
   await askCvChanges(held.files, held.ask);
   const changed: number[] = [];
-  const services = { workspace: held.workspace, changed: (id: number) => changed.push(id) };
+  const services = { files: held.files, changed: (id: number) => changed.push(id) };
   const application = String(held.application);
   await keepCvSwitches(services, { application, dropped: [0] });
   assert.deepEqual(changed, [held.application]);
   assert.deepEqual((await held.workspace(askedTailoring(held.application)))?.dropped, [0]);
   await assert.rejects(keepCvSwitches(services, { application, dropped: [99] }));
   assert.deepEqual(changed, [held.application]);
+});
+
+void test("switches of changes the agent has replaced turn off none of the new ones", async () => {
+  const held = await waiting();
+  const { workspace, application, files, ask } = held;
+  await askCvChanges(files, ask);
+  const services = { files, changed: () => undefined };
+  const { revision } = ask;
+  const late = { application: String(application), revision, dropped: [1] };
+  assert.equal(await keepCvSwitches(services, late), undefined);
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(keepTailoring(run, held.kept.slice(0, 2)));
+  await workspace(endRun(run, "ended"));
+  const { revision: now } = await workspace(toApprove(application, [], files.messages));
+  await askCvChanges(files, { ...ask, revision: now, dropped: [] });
+  assert.equal(await keepCvSwitches(services, late), "changed");
+  assert.deepEqual((await workspace(askedTailoring(application)))?.dropped, []);
+  // The computer's own page shows the changes it moves a switch of, and names none.
+  assert.equal(
+    await keepCvSwitches(services, { application: late.application, dropped: [1] }),
+    undefined,
+  );
+  assert.deepEqual((await workspace(askedTailoring(application)))?.dropped, [1]);
+  await workspace(approveTailoring(application, [0], "resume.pdf"));
+  assert.equal(await keepCvSwitches(services, { ...late, revision: now }), "notWaiting");
 });
 
 const unused = () => assert.fail("Tailoring reached outside its CV tool");

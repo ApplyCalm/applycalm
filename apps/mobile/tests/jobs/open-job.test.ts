@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import { commenting, keeping, NEW_REVIEW } from "../../src/jobs/cv-review.ts";
+import { commenting, isKept, keeping, NEW_REVIEW, sending } from "../../src/jobs/cv-review.ts";
 import type { Press } from "../../src/jobs/press.ts";
 import { CALL_MS } from "../../src/link/calls.ts";
 import { connection, LIMIT, needs, nextCall } from "../link/phone-here.ts";
@@ -126,6 +126,12 @@ for (const [press, answer, now, told] of [
   // The computer answers comments with false for both reasons.
   [COMMENTS, false, JOB, "cvChanged"],
   [COMMENTS, false, { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
+  [
+    COMMENTS,
+    false,
+    { ...JOB, cvChanges: { ...CHANGES, comments: COMMENTS.input.comments } },
+    "cvAtWork",
+  ],
 ] as const)
   void test(`${press.name} answered ${String(answer)} is told as ${told}`, LIMIT, () =>
     opened(async ({ guest, job, shown }) => {
@@ -286,6 +292,54 @@ for (const [took, kept] of [
       }),
   );
 
+for (const [held, told, kept] of [
+  [COMMENTS.input.comments, "answered", { ...NEW_REVIEW, sent: COMMENTS.input.comments }],
+  [[{ index: 0, text: "From before." }], "notArrived", WRITTEN],
+] as const)
+  void test(
+    `comments without an answer are told as ${told} by what the computer holds`,
+    LIMIT,
+    () =>
+      reviewed(async ({ at, guest, job, shown }) => {
+        job.set(WRITTEN);
+        void job.press(COMMENTS);
+        await callTo(guest, "askCvChanges");
+        at.clock.waiting.find(({ ms }) => ms === CALL_MS)?.run();
+        const cvChanges = { ...OFFERED, asked: true as const, comments: held };
+        await give(guest, await callTo(guest, "getJob", 3), { ...REVIEWING, cvChanges });
+        const after = await shown((one) => one.sending === undefined);
+        assert.deepEqual([after.told, after.review], [told, kept]);
+      }),
+  );
+
+void test(
+  "the way back from the person's own file holds after the comments are sent",
+  LIMIT,
+  () => {
+    const original = { name: "cv.pdf", goes: false, hasText: true };
+    const changes = { ...OFFERED, original };
+    return reviewed(
+      async ({ guest, job, shown }) => {
+        job.set(sending(changes, commenting(NEW_REVIEW, 0, "Shorter."), true));
+        void job.press(COMMENTS);
+        await give(guest, await callTo(guest, "askCvChanges"), true);
+        const cvChanges = { ...changes, asked: true as const, off: [0, 1] };
+        await give(guest, await callTo(guest, "getJob", 3), { ...REVIEWING, cvChanges });
+        const { review } = await shown((one) => one.sending === undefined);
+        const back = sending(cvChanges, review, false);
+        assert.deepEqual(
+          [0, 1].map((index) => [isKept(cvChanges, review, index), isKept(cvChanges, back, index)]),
+          [
+            [false, true],
+            [false, true],
+          ],
+        );
+      },
+      { ...REVIEWING, cvChanges: changes },
+    );
+  },
+);
+
 for (const [arrived, off, told] of [
   [true, [1], undefined],
   [false, [], "notTaken"],
@@ -298,7 +352,7 @@ for (const [arrived, off, told] of [
         async ({ guest, job, shown }) => {
           job.move(keeping(job.shown().review, 1, false));
           const call = await callTo(guest, "keepCvSwitches");
-          assert.deepEqual(call.input, { application: "7", dropped: [1] });
+          assert.deepEqual(call.input, { application: "7", revision: "a", dropped: [1] });
           await (arrived ? give(guest, call) : refuse(guest, call));
           const cvChanges = { ...OFFERED, asked: true as const, off };
           await give(guest, await callTo(guest, "getJob", 3), { ...REVIEWING, cvChanges });

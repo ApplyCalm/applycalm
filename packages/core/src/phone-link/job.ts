@@ -85,6 +85,10 @@ const CvChanges = Schema.Struct({
   proposal: Schema.optionalKey(Schema.Int),
   /** The person sent comments that the agent has not answered. */
   asked: Schema.optionalKey(Schema.Literal(true)),
+  /** Those comments, the last on each change. A phone whose sending was cut off sees if they came. */
+  comments: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ index: Schema.Int, text: Schema.String })),
+  ),
   /** The computer draws the pages of the PDF for `cvPage`. */
   pictured: Schema.optionalKey(Schema.Literal(true)),
   /** The file the person gave for this CV, while the app has it. ApplyCalm's PDF goes without one. */

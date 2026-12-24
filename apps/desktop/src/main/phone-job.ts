@@ -84,6 +84,10 @@ function fitCard(view: JobView, events: readonly FeedEvent[]): PhoneJob["fit"] {
   };
 }
 
+/** The person's comments without the lines of the CV they are on. */
+const ownWords = ({ comments }: NonNullable<Cards["asked"]>) =>
+  comments.map(({ index, text }) => ({ index, text }));
+
 /** Each change before and after. The lines that stay as they were are left out. */
 function changesCard(
   { tailored }: JobView,
@@ -102,7 +106,7 @@ function changesCard(
     sections,
     off: asked?.dropped ?? [],
     proposal: events.filter(isOf("tailor")).length,
-    ...(asked === undefined ? {} : { asked: true as const }),
+    ...(asked === undefined ? {} : { asked: true as const, comments: ownWords(asked) }),
     pictured: true as const,
   };
   if (tailored.original === undefined) return card;

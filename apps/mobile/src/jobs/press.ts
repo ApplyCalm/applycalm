@@ -7,6 +7,7 @@ export const ANSWER_MAX = 4000;
 
 // A type and not an interface, as only a type passes for the JSON of a call.
 type On = { readonly application: string };
+type Comments = readonly { readonly index: number; readonly text: string }[];
 type Answered = On & { readonly number: number; readonly save: boolean };
 
 export type Press =
@@ -40,13 +41,14 @@ export type Press =
       readonly name: "askCvChanges";
       readonly input: On & {
         readonly revision: string;
-        readonly comments: readonly { readonly index: number; readonly text: string }[];
+        readonly comments: Comments;
         readonly dropped: readonly number[];
       };
     }
   | {
       readonly name: "keepCvSwitches";
-      readonly input: On & { readonly dropped: readonly number[] };
+      /** `revision` is of the changes it moves the switches of, which another proposal replaces. */
+      readonly input: On & { readonly revision: string; readonly dropped: readonly number[] };
     }
   | {
       readonly name: "tryJobAgain";
@@ -63,6 +65,18 @@ const keepsOthers = ({ cvChanges }: PhoneJob, dropped: readonly number[]): boole
   cvChanges !== null &&
   (cvChanges.off.length !== dropped.length || cvChanges.off.some((at) => !dropped.includes(at)));
 
+/** Whether the computer has each of `comments`. One from before it said so never does. */
+export const holds = ({ cvChanges }: PhoneJob, comments: Comments): boolean => {
+  const held = cvChanges?.comments ?? [];
+  return comments.every(({ index, text }) =>
+    held.some((one) => one.index === index && one.text === text),
+  );
+};
+
+/** Whether the CV's changes are still the ones the person read as `revision`. */
+export const isRead = ({ cvChanges }: PhoneJob, revision: string): boolean =>
+  cvChanges?.revision === revision;
+
 /** Whether what `press` answered waits in `job`, so that the press can be made again. */
 export function stillWaits(press: Press, job: PhoneJob): boolean {
   const { name, input } = press;
@@ -73,5 +87,7 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "stopJob")
     return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
   if (name === "keepCvSwitches") return keepsOthers(job, input.dropped);
-  return job.cvChanges?.revision === input.revision;
+  // Comments change no line of the CV, so what it holds tells whether they came.
+  if (name === "askCvChanges" && holds(job, input.comments)) return false;
+  return isRead(job, input.revision);
 }

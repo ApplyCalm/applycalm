@@ -120,7 +120,7 @@ export const commentsPress = (application: string, changes: CvChanges, review: R
 export const switchesPress = (application: string, changes: CvChanges, review: Review) =>
   ({
     name: "keepCvSwitches",
-    input: { application, dropped: droppedIn(changes, review) },
+    input: { application, revision: changes.revision, dropped: droppedIn(changes, review) },
   }) satisfies Of<"keepCvSwitches">;
 
 /** Which proposal of the agent's a review is of. Its switches and comments stay while the CV under
