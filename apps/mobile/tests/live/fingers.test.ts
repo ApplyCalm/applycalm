@@ -174,3 +174,25 @@ void test("touches the phone took for itself do nothing, and neither does one wi
   fingers.touches([], 60);
   assert.deepEqual([taps, clock.waiting], [[], []]);
 });
+
+void test("a field stays in view as the keyboard takes its room, until the person moves the picture", () => {
+  const { fingers } = fingersOn();
+  const low = { width: 400, height: 300 };
+  fingers.keeps({ x: 50, y: 500 });
+  assert.equal(fingers.lie().y, 0);
+  fingers.sized(low);
+  // The picture ends at the keyboard, and the field lies 200 down.
+  assert.equal(fingers.lie().y, -300);
+  fingers.sized(ROOM);
+  assert.equal(fingers.lie().y, 0);
+  // One that is well in view already moves nothing.
+  fingers.keeps({ x: 50, y: 100 });
+  fingers.sized(low);
+  assert.equal(fingers.lie().y, 0);
+  fingers.touches([finger(50, 200)], 0);
+  fingers.touches([finger(50, 100)], 10);
+  fingers.touches([], 200);
+  assert.equal(fingers.lie().y, -100);
+  fingers.sized({ ...low, height: 280 });
+  assert.equal(fingers.lie().y, -100);
+});

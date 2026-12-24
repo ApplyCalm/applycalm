@@ -25,6 +25,9 @@ export const WHOLE: Lie = { zoom: 1, x: 0, y: 0 };
 /** Close enough to press the smallest link of a page as wide as the computer's. */
 const MOST = 4;
 
+/** How far down the room a field may lie while the person types in it, as it has a height. */
+const CLEAR = 0.8;
+
 const between = (least: number, value: number, most: number) =>
   Math.min(Math.max(value, least), most);
 
@@ -42,6 +45,13 @@ export function within(lie: Lie, room: Size, picture: Size): Lie {
     x: between(most(room.width, picture.width), lie.x, 0) + 0,
     y: between(most(room.height, picture.height), lie.y, 0) + 0,
   };
+}
+
+/** `lie` moved up or down, only as far as it must, so that `place` of the page is well in view. */
+export function showing(lie: Lie, place: Point, room: Size, picture: Size): Lie {
+  const at = lie.y + place.y * scaleOf(lie, room, picture);
+  const clear = at >= 0 && at <= room.height * CLEAR;
+  return clear ? lie : within({ ...lie, y: lie.y - at + room.height / 2 }, room, picture);
 }
 
 /** The page's own pixel under `at`, a place in the room, or nothing beside the picture. */
