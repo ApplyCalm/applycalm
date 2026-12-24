@@ -22,6 +22,38 @@ Under Settings → Providers, each provider has **Add to menu** or **Remove from
 
 Codex supports two kinds of credentials. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.
 
+## The command line tool
+
+ApplyCalm ships `applycalm-cli`, a small script that runs commands with the app you installed. Nothing puts it on your path. To do that yourself, link to it from a folder that is on your path:
+
+```sh
+# macOS
+ln -s /Applications/ApplyCalm.app/Contents/Resources/bin/applycalm-cli ~/.local/bin/
+# Debian and Ubuntu, from the .deb package
+ln -s /opt/ApplyCalm/resources/bin/applycalm-cli ~/.local/bin/
+```
+
+On Windows, add `%LOCALAPPDATA%\Programs\applycalm\resources\bin` to your Path. With the AppImage there is no folder to link to, so put `-- command` after the file's name instead, as in `./ApplyCalm.AppImage -- command list`.
+
+| Command                              | What it does                                                                                                                                      |
+| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `applycalm-cli list [--json]`        | Lists your applications with their number, status and what each needs from you                                                                    |
+| `applycalm-cli show NUMBER [--json]` | Shows one application and what happened on it last                                                                                                |
+| `applycalm-cli start LINK [--wait]`  | Puts a job link in the box of a new application, and opens the app if it is closed. You press Send there                                          |
+| `applycalm-cli send NUMBER TEXT`     | Sends a message to an application's agent, as the message box does. The app has to be open. With `-` in place of the text it reads standard input |
+
+`start --wait` ends when the application needs you, is ready, failed or was stopped. The exit code says which.
+
+| Code | Meaning                                                                          |
+| :--- | :------------------------------------------------------------------------------- |
+| 0    | Done. After `--wait`: ready for you to review and submit, or you already sent it |
+| 1    | The agent stopped before it finished                                             |
+| 2    | The application needs you in the app                                             |
+| 3    | The work on the application was stopped                                          |
+| 4    | The command could not be carried out                                             |
+
+The tool cannot submit, confirm a site, answer a question or change a setting. It speaks the app's language. `--json` gives `{"version": 1, "applications": […]}` or `{"version": 1, "application": {…}}`, and the version changes when a field changes its name or meaning. Put quotes around a link, since a shell reads `&` and `?` itself. In a script, pass text from another program on standard input and never as an argument, above all on Windows, where the command prompt acts on some of its characters.
+
 ## Going back to a build without OpenCode
 
 Before trying a build with OpenCode, quit ApplyCalm and back up the entire ApplyCalm data folder to a private location. It contains the workspace, application files and account data. Keep the backup together so the database and files match.
