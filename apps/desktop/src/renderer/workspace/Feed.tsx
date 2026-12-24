@@ -40,6 +40,7 @@ import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { AppliedByItself, MaybeSent, SentSaid } from "./SentForm.tsx";
 import { LookedAt } from "./LookedAt.tsx";
+import { Suggested } from "./Suggested.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
@@ -164,6 +165,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "closed") return <Closed item={item} />;
   if (item.kind === "signIn") return <SignIn item={item} />;
   if (item.kind === "lookedAt") return <LookedAt item={item} />;
+  if (item.kind === "suggested") return <Suggested item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "cleared") return <Cleared item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
@@ -359,9 +361,12 @@ export function Feed({ application }: { readonly application: Application }) {
   // interrupts its smooth move, and keeping the space on another run can hide its heading.
   const room =
     "has-[[data-part=step]:focus-within_[role=link]]:mb-11 has-[[data-part=step]:focus-within_[role=link]]:scroll-pb-0";
-  // Leave nothing behind the button while reading a step. Clipping keeps the scroll range stable.
+  // Leave nothing behind the button while reading a step, or a card that waits for a yes or a no.
+  // Clipping keeps the scroll range stable.
   const clear =
-    atEnd || finding ? "" : "has-[[data-reading-step]]:[clip-path:inset(0_0_--spacing(10))]";
+    atEnd || finding
+      ? ""
+      : "has-[[data-reading-step],[data-part=approval]]:[clip-path:inset(0_0_--spacing(10))]";
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (

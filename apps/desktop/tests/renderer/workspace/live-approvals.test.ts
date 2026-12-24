@@ -67,6 +67,36 @@ void test("what stops the agent is named before a helper that waits for a yes", 
   );
 });
 
+const JOB = { company: "Harbor Grid", role: "Designer" };
+const suggests = (number: number, second: number): FeedEvent => ({
+  kind: "approval",
+  number,
+  asks: "application",
+  job: JOB,
+  at: at(second),
+});
+
+void test("an application whose agent suggests another waits on that suggestion", () => {
+  const ask = { kind: "application", ...JOB } as const;
+  assert.equal(shown([[suggests(1, 12)]], [{ run: 1, number: 1, ask }]).waiting, "suggestion");
+});
+
+void test("the line of a suggestion keeps its job, and an added one its application", () => {
+  const grid = { id: 9, ...JOB };
+  const { job: _, ...unnamed } = { job: JOB, ...suggests(2, 14) };
+  const yes = { kind: "approvalAnswer", number: 2, answer: "allowed", added: 9 } as const;
+  const events = [suggests(1, 12), ended(1, "refused", 13), unnamed];
+  assert.deepEqual(
+    cards(shown([[...events, { ...yes, named: grid, at: at(15) }]], [])).map(
+      ({ answer, job, added }) => ({ answer, job, added }),
+    ),
+    [
+      { answer: "refused", job: JOB, added: undefined },
+      { answer: "allowed", job: undefined, added: grid },
+    ],
+  );
+});
+
 void test("an application whose agent asks a question first waits on that question", () => {
   const events = [{ ...asked(1, 12), asks: "questions" } as const, asked(2, 13)];
   const question = { ...waits(1, 1), ask: { kind: "questions", questions: [] } } as const;

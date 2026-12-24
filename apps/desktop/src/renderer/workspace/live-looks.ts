@@ -12,6 +12,8 @@ export interface Looks {
   readonly gone: readonly number[];
   /** Each step in the page asks the person from here until the turn ends. */
   readonly asksSteps: boolean;
+  /** How many looks the line tells of. */
+  readonly looks: number;
 }
 
 /** `first` with those of `more` it lacks, each once. */
@@ -25,7 +27,7 @@ export function withLook(items: readonly FeedItem[], event: LookedAt): FeedItem[
   const line =
     last?.kind === "lookedAt"
       ? last
-      : { at: new Date(event.at), found: [], read: [], gone: [], asksSteps: false };
+      : { at: new Date(event.at), found: [], read: [], gone: [], asksSteps: false, looks: 0 };
   const { how, applications, named } = event;
   const read = how === "read" ? joined(line.read, named) : line.read;
   const found = how === "found" ? joined(line.found, named) : line.found;
@@ -37,6 +39,7 @@ export function withLook(items: readonly FeedItem[], event: LookedAt): FeedItem[
     found: found.filter(({ id }) => !read.some((one) => one.id === id)),
     gone: [...new Set([...line.gone, ...missing])],
     asksSteps: line.asksSteps || event.asksSteps === true,
+    looks: line.looks + 1,
   };
   return last?.kind === "lookedAt" ? [...items.slice(0, -1), looked] : [...items, looked];
 }

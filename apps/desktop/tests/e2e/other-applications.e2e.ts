@@ -1,7 +1,7 @@
 // The agent looks at the person's other applications and proposes a new one, in the real app
 // (ARCHITECTURE §3.6). The agent is scripted. Pictures in dist/e2e/other-applications.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
@@ -9,6 +9,7 @@ import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -19,14 +20,25 @@ import {
   type RunningApp,
   setPageSize,
   shown,
+  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
 import { asking, cardOf, closeForms, keptAnswers, type Look, on, press } from "./approval-steps.ts";
 import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
-import { attachmentShot, FIT_TURN, importCvs, importTurn, toFitCard } from "./fit-steps.ts";
-import { firstTurnCalls, heard, runsShown, shownId, untilKind } from "./job-steps.ts";
+import { attachmentShot, FIT_TURN, importCvs, fitCard, importTurn } from "./fit-steps.ts";
+import { hears, listen } from "./helper-steps.ts";
+import {
+  firstTurnCalls,
+  heard,
+  runsShown,
+  send,
+  shownId,
+  siteCard,
+  stopNote,
+  untilKind,
+} from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -60,6 +72,10 @@ const WORDS = {
     birth: ["When were you born?", "4 May 1991"],
     first: ["Tern Instruments", "Interface Designer"],
     second: ["Slate Harbour", "Map Designer"],
+    long: [
+      "The Northern Harbour Society for Tidal Charts, Lighthouse Records and Public Maps",
+      "Senior Interface Designer for Accessible Maps and Printed Harbour Guides",
+    ],
   },
   ar: {
     others: [
@@ -72,6 +88,10 @@ const WORDS = {
     birth: ["ما تاريخ ميلادك؟", "4 مايو 1991"],
     first: ["أجهزة الخرشنة", "مصممة واجهات"],
     second: ["ميناء الأردواز", "مصممة خرائط"],
+    long: [
+      "جمعية الميناء الشمالي لخرائط المد والجزر وسجلات المنارات والخرائط العامة",
+      "مصممة واجهات أولى للخرائط الميسرة وأدلة الموانئ المطبوعة",
+    ],
   },
 } as const;
 
@@ -116,29 +136,96 @@ async function appIn(name: string, look: Look, turns: readonly object[]) {
 
 const shotsOf =
   (page: Page, { language, appearance }: Look) =>
-  async (name: string) => {
+  async (name: string, settled?: (size: typeof WIDE) => Promise<void>) => {
     for (const [size, end] of [
       [WIDE, ""],
       [NARROW, "-narrow"],
     ] as const) {
       await setPageSize(page, size);
+      await settled?.(size);
       await attachmentShot(page, join(SHOTS, `${name}-${language}-${appearance}${end}.png`));
     }
     await setPageSize(page, WIDE);
+    await settled?.(WIDE);
   };
 
 const feedOf = (page: Page) => page.locator("[data-part=feed]");
+const apart = (name: string) => `\u2068${name}\u2069`;
+/** A job as the feed names it, each name kept apart from the words around it. */
+const nameOf = (say: Say, [company, role]: readonly [string, string]) =>
+  say("feed.lookedName", { role: apart(role), company: apart(company) });
+
+/** Waits until the page has the width of `size`, with nothing over an answer of the card. */
+const answersInSight = (page: Page) => (size: typeof WIDE) =>
+  shownWhen(
+    page,
+    ({ width }) => {
+      const buttons = [...document.querySelectorAll("[data-part=approval] button")];
+      return (
+        innerWidth === width &&
+        buttons.length === 2 &&
+        buttons.every((one) => {
+          const box = one.getBoundingClientRect();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          return one.contains(document.elementFromPoint(x, y));
+        })
+      );
+    },
+    size,
+  );
+
+/** From now on the workspace of `userData` keeps no new application. */
+const keepNoMore = (userData: string) =>
+  Effect.runPromise(
+    Effect.provide(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`
+          CREATE TRIGGER full BEFORE INSERT ON applications
+          BEGIN SELECT RAISE(ABORT, 'no room'); END
+        `,
+      ),
+      storageLayer(join(userData, "workspace")),
+    ),
+  );
+
 const askedOfNew = () => forms.requests.filter(({ path }) => path === new URL(NEW_LINK).pathname);
 const said = (userData: string, tool: string) => JSON.stringify(heard(userData, tool));
+
+/** Fails unless the feed names the applications the agent looked at, and claims nothing more. */
+async function namesThem(page: Page, say: Say, others: readonly (readonly [string, string])[]) {
+  await hears(page, say("feed.looked"));
+  await shown(feedOf(page).getByText(say("feed.looked"), { exact: true }));
+  for (const [company, role] of others) {
+    await shown(feedOf(page).getByText(company).first());
+    await shown(feedOf(page).getByText(role).first());
+  }
+  assert.equal(await feedOf(page).getByText(say("feed.lookedAsks")).count(), 0);
+}
+
+/** Sends the job link and confirms its site, so the turn that asks starts. */
+async function toAsking(page: Page, say: Say) {
+  await send(page, say, FORM);
+  const site = await siteCard(page, say, FORM);
+  await site.getByRole("button", { name: say("site.confirm") }).click();
+}
+
+/** Fails unless the add that was refused is in the log, which it then leaves as expected. */
+function failedInLog(userData: string) {
+  const log = join(freshFolder("others-expected-log"), "expected.log");
+  renameSync(join(userData, "logs", "errors.log"), log);
+  assert.match(readFileSync(log, "utf8"), /no room/);
+}
 
 /** Fails unless the application the person said yes to waits for them, with no run. */
 async function waitsForContinue(app: RunningApp, say: Say, role: string) {
   const { page } = app;
   const own = shownId(page);
-  await page.locator("[data-part=sidebar]").getByRole("link", { name: role }).click();
+  await feedOf(page).getByRole("link", { name: role }).click();
   await shown(page.getByText(say("run.ended.notStarted"), { exact: true }));
   assert.notEqual(shownId(page), own);
   assert.deepEqual(await runsShown(page), []);
+  await shown(feedOf(page).getByText(say("feed.suggested"), { exact: true }));
 }
 
 const LOOKS = [
@@ -171,28 +258,29 @@ for (const look of LOOKS)
       const before = askedOfNew().length;
       try {
         await importCvs(page);
-        const fitted = toFitCard(page, say, { link: FORM, form: FORM });
+        await listen(page);
+        await toAsking(page, say);
         const card = await asking(page, say("approval.application"));
         for (const text of [...first, NEW_LINK])
           await shown(card.getByText(text, { exact: true }).first());
         await on(card, say("approval.addApplication"));
-        await shot("card");
+        await hears(page, `${say("approval.application")}. ${nameOf(say, first)}`);
+        await shot("card", answersInSight(page));
         await press(card, say("approval.addApplication"));
 
         const next = cardOf(page).filter({ hasText: second[0] });
         await shown(next, { timeout: STEP_MS });
         await on(next, say("approval.addNothing"));
-        const line = feedOf(page).getByText(say("feed.looked"), { exact: true });
-        await shown(line);
-        for (const [company, role] of others.slice(0, 2)) {
-          await shown(feedOf(page).getByText(company).first());
-          await shown(feedOf(page).getByText(role).first());
-        }
-        assert.equal(await feedOf(page).getByText(say("feed.lookedAsks")).count(), 0);
+        await shown(page.locator("[data-next]").getByText(say("waiting.suggestion")).first());
+        await namesThem(page, say, others.slice(0, 2));
         await shot("looked");
         await press(next, say("approval.addNothing"));
-        await fitted;
+        await fitCard(page, say);
         assert.deepEqual(await keptAnswers(page), ["allowed", "refused"]);
+        const refused = feedOf(page).getByText(nameOf(say, second), { exact: true });
+        await shown(refused);
+        await shown(feedOf(page).getByText(say("approval.notAdded"), { exact: true }));
+        await refused.evaluate((line) => line.scrollIntoView({ block: "center" }));
         await shot("after");
 
         const told = said(userData, "ac_thread_read");
@@ -206,6 +294,56 @@ for (const look of LOOKS)
         await page.getByRole("button", { name: say("run.continue"), exact: true }).click();
         await untilKind(page, "step");
         assert.equal(await tabPage(app, NEW_LINK).evaluate(() => location.href), NEW_LINK);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+for (const look of LOOKS)
+  void test(
+    `in ${look.language} and ${look.appearance}, the feed says when a job could not be added, when nothing was found and when nobody answered`,
+    LIMIT,
+    async () => {
+      const { first, long } = WORDS[look.language];
+      const calls = [launch(long, NEW_LINK), thread("search", { words: "zither" }), launch(first)];
+      const app = await appIn(`others-ends-${look.language}-${look.appearance}`, look, [
+        importTurn(look.language),
+        { calls: firstTurnCalls(FORM) },
+        { calls: [...calls, ...FIT_TURN.calls] },
+      ]);
+      const { page, say, userData } = app;
+      const shot = shotsOf(page, look);
+      const line = (text: string) => shown(feedOf(page).getByText(text, { exact: true }));
+      try {
+        await importCvs(page);
+        await toAsking(page, say);
+        const card = await asking(page, say("approval.application"));
+        await on(card, say("approval.addApplication"));
+        await answersInSight(page)(WIDE);
+        // At the smaller size it is taller than the feed, so it opens at its heading.
+        await shot("long");
+        await keepNoMore(userData);
+        await press(card, say("approval.addApplication"));
+
+        const next = cardOf(page).filter({ hasText: first[0] });
+        await shown(next, { timeout: STEP_MS });
+        await line(say("approval.addFailed"));
+        await line(say("feed.lookedNone"));
+        await on(next, say("approval.addApplication"));
+        // The notice of the error names the log's own path, which no kept picture may show.
+        const notice = page.locator('[data-part="error-notice"]');
+        await notice.getByRole("button", { name: say("errors.dismiss") }).click();
+        await shown(notice, { state: "hidden" });
+        await shot("failed");
+        await page.getByRole("button", { name: say("composer.stop"), exact: true }).click();
+        await shown(stopNote(page, say), { timeout: STEP_MS });
+        await line(say("approval.unansweredAdd"));
+        await line(nameOf(say, first));
+        await line(nameOf(say, long));
+        assert.deepEqual(await keptAnswers(page), ["overtaken", "unanswered"]);
+        await shot("ended");
+        failedInLog(userData);
       } finally {
         await app.close();
       }
@@ -241,6 +379,7 @@ for (const look of LOOKS.slice(0, 2))
         assert.deepEqual([await valueOf("first_name"), await valueOf("email")], ["Rana", ""]);
         assert.match(said(userData, "ac_browser_act"), /no longer scrolls for you/);
         await on(card, say("approval.allowSteps"));
+        await shown(card.getByText(say("approval.afterLook"), { exact: true }));
         await shotsOf(page, look)("fill");
         await press(card, say("approval.allowSteps"));
 

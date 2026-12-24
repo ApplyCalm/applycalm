@@ -1,10 +1,12 @@
 // The words of a request the agent makes before it acts, in a run with the person's own setup
 // (ARCHITECTURE §3.3): what its card asks, and the line it leaves once it is over.
+import type { ApprovalAnswer } from "@applycalm/core/run-events";
 import type { HarnessAsk } from "@applycalm/harness-bridge/asks";
 import type { TFunction } from "i18next";
 import { count, isolated, type Locale } from "../format.ts";
 import type { ApprovalItem } from "./approval-item.ts";
 import { plainName } from "./approval-text.ts";
+import { applicationName } from "./looked-words.ts";
 
 /** The heading of the card that waits. */
 export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): string {
@@ -21,24 +23,40 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk, locale: Locale): st
   return ask.into === undefined ? t("approval.command") : t("approval.typing");
 }
 
-function askedWords(t: TFunction, { asks, server }: ApprovalItem): string {
+/** The application a suggestion was about, by the names the run or the person still has of it. */
+function suggested(t: TFunction, { job, added }: ApprovalItem): string | undefined {
+  const names = added ?? job;
+  return names && applicationName(t, names);
+}
+
+function askedWords(t: TFunction, item: ApprovalItem): string {
+  const { asks, server } = item;
   if (asks === "command") return t("approval.askedCommand");
   if (asks === "files") return t("approval.askedFiles");
   if (asks === "permissions") return t("approval.askedPermissions");
   if (asks === "questions") return t("approval.askedQuestions");
   if (asks === "steps") return t("approval.askedSteps");
-  if (asks === "application") return t("approval.askedApplication");
+  if (asks === "application")
+    return suggested(t, item) === undefined
+      ? t("approval.askedApplication")
+      : t("approval.askedApplicationNamed");
   return server === undefined
     ? t("approval.server")
     : t("approval.askedServer", { server: isolated(plainName(server)) });
 }
 
+const suggestionOutcomes = (t: TFunction): Record<ApprovalAnswer, string> => ({
+  allowed: t("approval.added"),
+  refused: t("approval.notAdded"),
+  unanswered: t("approval.unansweredAdd"),
+  overtaken: t("approval.addFailed"),
+});
+
 function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | undefined {
   if (answer === undefined) return undefined;
+  if (asks === "application") return suggestionOutcomes(t)[answer];
   if (asks === "questions")
     return answer === "allowed" ? t("approval.answered") : t("approval.notAnswered");
-  if (asks === "application" && answer !== "unanswered")
-    return answer === "allowed" ? t("approval.added") : t("approval.notAdded");
   if (answer === "allowed") return t("approval.allowed");
   if (answer === "overtaken")
     return asks === "steps" ? t("approval.pageChanged") : t("approval.overtaken");
@@ -49,12 +67,14 @@ function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | un
 /** What a request that is over asked, and what came of it, where the feed keeps that. */
 export const approvalLine = (t: TFunction, item: ApprovalItem) => ({
   asked: askedWords(t, item),
+  named: suggested(t, item),
   outcome: outcomeWords(t, item),
 });
 
 /** What the entry says as one line: its card's heading while it waits, else how it ended. */
 export function approvalWords(t: TFunction, item: ApprovalItem, locale: Locale): string {
   if (item.waiting !== undefined) return approvalTitle(t, item.waiting.ask, locale);
-  const { asked, outcome } = approvalLine(t, item);
-  return outcome === undefined ? asked : `${asked}. ${outcome}`;
+  const { asked, named, outcome } = approvalLine(t, item);
+  const said = named === undefined ? asked : `${asked} ${named}`;
+  return outcome === undefined ? said : `${said}. ${outcome}`;
 }

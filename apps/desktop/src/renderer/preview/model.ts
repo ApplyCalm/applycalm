@@ -40,6 +40,8 @@ export type Waiting =
   | "fit"
   | "question"
   | "approval"
+  /** The agent suggested a new application. */
+  | "suggestion"
   | "cvChanges"
   /** A helper waits for the person's yes to who gets the details. */
   | "helper"
@@ -259,6 +261,15 @@ export type FeedItem =
   | { readonly kind: "cleared"; readonly at: Date; readonly wantsWords?: true }
   /** The agent looked at the person's other applications (ARCHITECTURE §3.6). */
   | ({ readonly kind: "lookedAt"; readonly at: Date } & Looks)
+  /**
+   * The person added this application, which the agent of another one suggested, with the job's link
+   * where it gave one.
+   */
+  | {
+      readonly kind: "suggested";
+      readonly at: Date;
+      readonly link?: string;
+    }
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */

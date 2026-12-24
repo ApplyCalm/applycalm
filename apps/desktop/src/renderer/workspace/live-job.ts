@@ -277,9 +277,15 @@ function closingOf({ application }: JobView): string | undefined {
  */
 function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: number } {
   const { sourceUrl, changedAt } = view.application;
+  const { suggestedAt } = view;
   const searched = view.runs.some((run) =>
     run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
   );
+  // The agent of another application suggested it, so neither its link nor its name is the person's.
+  if (suggestedAt !== undefined) {
+    const link = sourceUrl === null || searched ? {} : { link: sourceUrl };
+    return { items: [{ kind: "suggested", at: date(suggestedAt), ...link }], words: 0 };
+  }
   // The words come first though their search started in the same instant.
   if (sourceUrl === null || searched) {
     const [words] = view.messages;
@@ -419,13 +425,12 @@ const readyByPack = (view: JobView): boolean =>
     run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"),
   );
 
-/** What the first request of the agent's own setup waits for: a yes or a no, or an answer. */
-function approvalWaits({ approvals = [] }: JobView) {
-  const [first] = approvals;
-  if (first === undefined) return {};
-  return {
-    waiting: first.ask.kind === "questions" ? ("question" as const) : ("approval" as const),
-  };
+/** What the agent's first request waits for: an answer, a look at its suggestion, or a yes or a no. */
+function approvalWaits({ approvals = [] }: JobView): Pick<Application, "waiting"> {
+  const kind = approvals[0]?.ask.kind;
+  if (kind === undefined) return {};
+  if (kind === "questions") return { waiting: "question" };
+  return { waiting: kind === "application" ? "suggestion" : "approval" };
 }
 
 /** Whether any run of this application ran with the person's own Codex setup (§3.3). */
