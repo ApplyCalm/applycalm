@@ -4,6 +4,7 @@
 import type { JobRecord } from "@applycalm/core/applications";
 import type { ToldDocument, ToldPicture } from "@applycalm/core/attachments";
 import type { StoredEntry } from "@applycalm/core/profile";
+import { type ToldMentioned, toldMentioned } from "./job-mentioned.ts";
 import { type ToldPointed, toldPointed } from "./job-pointed.ts";
 import { savedForAgent, stillSaved } from "./person-reader.ts";
 
@@ -74,14 +75,17 @@ export interface ToldAfterSite extends ToldMessages {
   readonly documents?: readonly ToldDocument[];
   /** The names of the files they attached that ApplyCalm can no longer open. */
   readonly missingFiles?: readonly string[];
+  /** What they mentioned in the messages, as the agent may be given it now. */
+  readonly mentioned?: ToldMentioned;
 }
 
-type Data = Pick<ToldMessages, "pointed"> & { readonly [name: string]: unknown };
+type Data = Pick<ToldAfterSite, "pointed" | "mentioned"> & { readonly [name: string]: unknown };
 
-const asked = ({ pointed, ...data }: Data, lines: readonly string[]) => {
+const asked = ({ pointed, mentioned, ...data }: Data, lines: readonly string[]) => {
   const fields = toldPointed(pointed);
-  const all = JSON.stringify({ ...data, ...fields.data });
-  return [...lines, ...fields.lines, "The data is one object:", all].join("\n");
+  const mentions = toldMentioned(mentioned);
+  const all = JSON.stringify({ ...data, ...fields.data, ...mentions.data });
+  return [...lines, ...fields.lines, ...mentions.lines, "The data is one object:", all].join("\n");
 };
 
 /**
@@ -103,7 +107,7 @@ const askedWith = (data: Data, pictures: readonly ToldPicture[], lines: readonly
 };
 
 // A turn before the site is confirmed reads the messages and nothing handed to it with them, so
-// attachments stay out of its data.
+// attachments and mentions stay out of its data.
 const messagesOnly = (told: ToldMessages): ToldMessages => ({
   messages: told.messages,
   newMessages: told.newMessages,

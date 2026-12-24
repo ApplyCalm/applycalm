@@ -31,6 +31,7 @@
     "./turn-programs": "./src/turn-programs.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
+    "./tools/job-mentioned": "./src/tools/job-mentioned.ts",
     "./tools/job-pointed": "./src/tools/job-pointed.ts",
     "./tools/job-task": "./src/tools/job-task.ts",
     "./tools/person-reader": "./src/tools/person-reader.ts",

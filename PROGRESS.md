@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The turns after the site is confirmed are told what a message mentions: an entry of the profile in full, or another application's company, role and status with the answers saved from it. An answer or an entry that looks private is left out. Nothing writes a mention yet.
 - 2026-12-24 The store keeps what a message mentions, an application or an entry of the profile, and reads what that is again for each turn. Nothing writes a mention yet.
 - 2026-12-24 The tests of a long message find the part that cuts it again, now that a message can quote the agent.
 - 2026-12-24 The heading of a run opened a second time stays in place when the agent's next step arrives.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Turn a card's buttons off again for a second when the window comes back into sight.
 - 2026-12-24 Name an option with no words by its value on the card of a step, where it read as clearing the field.
 - 2026-12-24 Run on a yes only the steps its card showed, and hold a no to an option wherever the page moves it in its list.
-- 2026-12-24 Keep what the agent read of the page and its other frames when one frame loads another page, so an allowed step still runs.

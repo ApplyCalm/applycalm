@@ -254,7 +254,8 @@ async function fitAfter(
   if (due !== "fit") return;
   const job = await next.workspace(recordedJob(next.folder, application));
   // The fit turn comes after the site is confirmed, so it reads the person's pictures too, at work.
-  const turn = async () => fitTurn(job, await toldAfterSiteTo(next, application));
+  const turn = async (stops: AbortSignal) =>
+    fitTurn(job, await toldAfterSiteTo(next, application, stops));
   const tools = (made: TurnTools) =>
     startFitTools(
       { folder: next.folder, run: made.run },
