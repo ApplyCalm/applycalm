@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
 import { keepPictures, shownMessages } from "../src/attachments.ts";
 import { handOff } from "../src/fill.ts";
-import { keepSteered, lastQueued, wordsToSteer } from "../src/message-steer.ts";
+import { keepSteered, lastQueued, steeredInto, wordsToSteer } from "../src/message-steer.ts";
 import { editMessage, keepMessage, queuedMessages, toldMessages } from "../src/messages.ts";
 import { endRun, startRun } from "../src/runs.ts";
 import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
@@ -44,6 +44,16 @@ void test("a message the run at work has read is queued no more, and is not new 
     assert.equal(await inStore(folder, keepSteered(application, read)), false);
     await atTime(folder, NOW + 2 * MINUTE, endRun(run, "ended"));
     assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, []);
+  }));
+
+void test("a run counts the messages that went into it while it worked, and none that waits", () =>
+  inFolder(async (folder) => {
+    const { application, run, of } = await atWork(folder, LEAD);
+    assert.equal(await inStore(folder, steeredInto(run)), 0);
+    const read = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    await inStore(folder, keepSteered(application, read));
+    await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, SHORT));
+    assert.equal(await inStore(folder, steeredInto(run)), 1);
   }));
 
 void test("a message read after its run handed the tab over is new to the turn that answers it", () =>

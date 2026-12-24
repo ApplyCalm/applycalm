@@ -36,6 +36,7 @@ import pairedDevices from "./migrations/0031_paired_devices.ts";
 import messageFields from "./migrations/0032_message_fields.ts";
 import originalCvs from "./migrations/0033_original_cvs.ts";
 import waitingLine from "./migrations/0034_waiting_line.ts";
+import stepMode from "./migrations/0035_step_mode.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -77,6 +78,7 @@ const MIGRATIONS = {
   "0032_message_fields": messageFields,
   "0033_original_cvs": originalCvs,
   "0034_waiting_line": waitingLine,
+  "0035_step_mode": stepMode,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

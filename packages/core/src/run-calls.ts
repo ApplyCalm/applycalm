@@ -58,6 +58,7 @@ export const CallCame = Schema.Literals([
   "notHeld",
   "notThere",
   "fileRefused",
+  "notAllowed",
   "failed",
 ]);
 export type CallCame = typeof CallCame.Type;
