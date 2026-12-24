@@ -34,6 +34,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A phone's view of an application ends with the last things that happened on it, and a phone hears the computer's name.
 - 2026-12-24 The phone app keeps a pairing allowed while it was stopped, hears of the computer's new addresses, marks an old list until the new one comes, hides itself in the app switcher, refuses oversized messages on Android, and leaves the computer's list when the person presses Cancel just after Allow.
 - 2026-12-24 Tell two quick presses on a busy page apart by when each came, and read a button whose label stands outside its shadow root.
+- 2026-12-24 Let the security test pass Electron's setting for scripts in frames, for the tabs of sites alone.
 - 2026-12-24 The test that times the guard's word lists takes the quickest of 100 rounds, so a busy computer no longer fails it.
 - 2026-12-24 A tab only the person used stays theirs alone after a turn fails to start there, and after its application was archived and brought back.
 - 2026-12-24 Hand back gives the agent only the page the browser pane shows with that application open. A page the person opened in another application stays unread, also when the turn takes its tab.
@@ -61,4 +62,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Ask whose tab it is where a form is held, so the person's own Submit, a refused form and a download stay with their application.
 - 2026-12-24 Keep a page the person uses theirs while its application joins the line or is about to start.
 - 2026-12-24 Prepare several applications one after another: the next ones wait in a line in the sidebar, and a filled form stays as it is.
-- 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
