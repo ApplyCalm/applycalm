@@ -42,7 +42,7 @@ On Windows, add `%LOCALAPPDATA%\Programs\applycalm\resources\bin` to your Path. 
 | `applycalm-cli start LINK [--wait]`  | Puts a job link in the box of a new application, and opens the app if it is closed. You press Send there                                          |
 | `applycalm-cli send NUMBER TEXT`     | Sends a message to an application's agent, as the message box does. The app has to be open. With `-` in place of the text it reads standard input |
 
-`start --wait` ends when the application needs you, is ready, failed or was stopped. The exit code says which.
+`start --wait` ends when the application needs you, is ready, failed or was stopped. The exit code says which. The wait goes on while the application stands in the waiting line, and after a quit when the app takes the work up again by itself. When the agent stops and nothing says what comes next, the wait ends after ten quiet seconds with code 2.
 
 | Code | Meaning                                                                          |
 | :--- | :------------------------------------------------------------------------------- |

@@ -1,12 +1,24 @@
 // How far an application has come, for `start --wait` of the command line tool (ARCHITECTURE §9).
-import { AT_WORK, listApplications, statusOf } from "@applycalm/core/applications";
+import {
+  type ApplicationStatus,
+  AT_WORK,
+  listApplications,
+  statusOf,
+} from "@applycalm/core/applications";
 import { type Attention, attentionOf } from "@applycalm/core/attention";
+import { closedBeforeApplying } from "@applycalm/core/postings";
+import { cutOff, goesOn } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
+import { waitsInLine } from "@applycalm/core/waiting-line";
 import { Effect } from "effect";
 
 /** Where the wait ends. Each has an exit code of its own (run.ts). */
 export type EndStage = "ready" | "failed" | "needsYou" | "stopped";
-export type Stage = EndStage | "goingOn";
+/**
+ * `goingOn` while a turn works, waits in the line or goes on after a quit. `idle` while none does
+ * and nothing says whose move it is: the app starts the next turn in seconds, or never.
+ */
+export type Stage = EndStage | "goingOn" | "idle";
 
 interface Come {
   readonly stage: Stage;
@@ -17,27 +29,31 @@ interface Come {
 const come = (stage: Stage, needs?: Attention): Come =>
   needs === undefined ? { stage } : { stage, needs };
 
-/** Whether the last turn of `application` ended for good: by the person, or as its posting closed. */
-const wasStopped = (application: number) =>
-  Effect.map(runsOf(application), (runs) => {
-    const last = runs.at(-1);
-    return last !== undefined && last.state !== "working" && last.events.at(-1)?.kind === "ended";
+/** The stage of an application at `status` that asks nothing of the person by a card or a failure. */
+const quietStage = (application: number, status: ApplicationStatus) =>
+  Effect.gen(function* () {
+    const last = (yield* runsOf(application)).at(-1);
+    if (last?.state === "working" || (yield* waitsInLine(application))) return "goingOn";
+    // The app takes most of these up again when it opens, and leaves the others to Continue.
+    if (cutOff(last) !== undefined)
+      return (yield* goesOn).some((one) => one.application === application)
+        ? "goingOn"
+        : "needsYou";
+    if (last?.events.at(-1)?.kind === "ended") return "stopped";
+    // Their answer or request ends this status at once, so here no turn comes by itself.
+    return status === "needs_you" ? "needsYou" : "idle";
   });
 
-/** Between two turns, and before the first, an application is going on. */
 export const stageOf = (application: number) =>
   Effect.gen(function* () {
     const status = yield* statusOf(application);
-    if (status === "archived") return come("stopped");
+    if (status === "archived" || (yield* closedBeforeApplying(application))) return come("stopped");
     if (status !== "inbox" && !AT_WORK.includes(status)) return come("ready");
     const needs = yield* attentionOf(application);
     if (needs?.kind === "ready" || needs?.kind === "failed") return come(needs.kind, needs);
     if (needs !== undefined) return come("needsYou", needs);
-    return come((yield* wasStopped(application)) ? "stopped" : "goingOn");
-  }).pipe(
-    // The person deleted it meanwhile.
-    Effect.catchTag("ApplicationNotFound", () => Effect.succeed(come("stopped"))),
-  );
+    return come(yield* quietStage(application, status));
+  });
 
 /** The application the person started from `link` at `since` or later, if they did. */
 export const startedFrom = (link: string, since: string) =>

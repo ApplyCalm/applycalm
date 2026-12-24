@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The first test of the job words stands below the constants it reads, so it runs again.
 - 2026-12-24 In a narrow menu of models, the note for screen readers on the picked model stays inside its row.
 - 2026-12-24 In a narrow window the buttons of an error stand under its words, which had little room since the button Open Your data came.
+- 2026-12-25 The wait of `applycalm-cli start --wait` ends when nothing more happens by itself: the person took the application out of the line, its posting closed, or its turn led to no other. It goes on after a quit when the app takes the work up again.
 - 2026-12-24 A command line tool for developers, `applycalm-cli`, comes with the app. It lists and shows applications, puts a job link in the app's box, waits for the application, and sends a message to its agent. It cannot submit, confirm or answer anything.
 - 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
 - 2026-12-24 The test of a force stop on Windows runs on Linux too, whose shell takes no `--` before the number of a group to end.
@@ -72,4 +73,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Say "Waiting for you" on the browser's bar while a card waits, name several steps and a refused one on their cards, and turn both buttons on once the window has shown the card for a second.
 - 2026-12-24 Run a step the person allowed once, write one that ran after its call left to the run's record, and hold a no in every way the step comes back.
 - 2026-12-24 Read the whole page anew just before the person is asked and again just before the act, so a yes cannot go to another field.
-- 2026-12-24 Find the option of a list before the person is asked about it, show its label on the card, and choose it only while its label, value and place are the same.

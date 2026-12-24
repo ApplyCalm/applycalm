@@ -6,10 +6,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication, ApplicationNotFound } from "@applycalm/core/applications";
 import { handOff } from "@applycalm/core/fill";
+import { leaveLine } from "@applycalm/core/leave-line";
+import { keepPostingAnswer } from "@applycalm/core/postings";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, startRun } from "@applycalm/core/runs";
+import type { RunEndReason } from "@applycalm/core/run-events";
+import { changeStatus, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { moveApplication } from "@applycalm/core/tracking";
+import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
 import { listEntries, showEntry } from "../../../src/main/command/entries.ts";
@@ -37,17 +41,31 @@ function at<A, E>(name: string, work: Effect.Effect<A, E, SqlClient.SqlClient>):
 
 const stage = (id: number) => Effect.map(stageOf(id), (now) => now.stage);
 
+/** The stage of an application whose one turn ended as `state`, with `why`. */
+const ending = (
+  state: "ended" | "failed",
+  why: { reason: RunEndReason; cutOff?: "agent" | "person" },
+) =>
+  Effect.gen(function* () {
+    const id = yield* adding("Baker");
+    yield* endRun(yield* startRun(id, "codex"), state, { kind: "ended", ...why });
+    return yield* stage(id);
+  });
+
 void test("an application is followed from its start to a ready form", () =>
   at(
     "ready",
     Effect.gen(function* () {
       const id = yield* adding("Baker");
+      // Its first turn has not begun, and nothing says that it will.
+      assert.equal(yield* stage(id), "idle");
+      yield* joinLine(id, {});
       assert.equal(yield* stage(id), "goingOn");
       const reading = yield* startRun(id, "codex");
       assert.equal(yield* stage(id), "goingOn");
       yield* endRun(reading, "ended");
       // The next turn has not begun, and nothing waits on the person.
-      assert.equal(yield* stage(id), "goingOn");
+      assert.equal(yield* stage(id), "idle");
       const fill = yield* startRun(id, "codex");
       yield* askQuestion(fill, { question: "When can you start?" });
       const asks = yield* stageOf(id);
@@ -65,19 +83,37 @@ void test("an application ends as failed or stopped", () =>
   at(
     "ends",
     Effect.gen(function* () {
-      const ending = (state: "ended" | "failed", reason: "stopped" | "byPerson" | "tookControl") =>
-        Effect.gen(function* () {
-          const id = yield* adding("Baker");
-          yield* endRun(yield* startRun(id, "codex"), state, { kind: "ended", reason });
-          return yield* stage(id);
-        });
-      assert.equal(yield* ending("failed", "stopped"), "failed");
-      assert.equal(yield* ending("ended", "byPerson"), "stopped");
-      assert.equal(yield* ending("ended", "tookControl"), "stopped");
+      assert.equal(yield* ending("failed", { reason: "stopped" }), "failed");
+      assert.equal(yield* ending("ended", { reason: "byPerson" }), "stopped");
+      assert.equal(yield* ending("ended", { reason: "tookControl" }), "stopped");
       const archived = yield* adding("Baker");
       yield* moveApplication(archived, "archived");
       assert.equal(yield* stage(archived), "stopped");
-      assert.equal(yield* stage(999), "stopped", "one the person deleted");
+      const closed = yield* adding("Baker");
+      yield* keepPostingAnswer(closed, "closed");
+      assert.equal(yield* stage(closed), "stopped", "its posting closed before its first turn");
+    }),
+  ));
+
+void test("a turn the app closed on goes on by itself, or waits for the person's Continue", () =>
+  at(
+    "cut-off",
+    Effect.gen(function* () {
+      const cut = { reason: "stopped", cutOff: "agent" } as const;
+      assert.equal(yield* ending("failed", cut), "goingOn");
+      assert.equal(yield* ending("failed", { ...cut, cutOff: "person" }), "needsYou");
+    }),
+  ));
+
+void test("an application the person took out of the line needs them", () =>
+  at(
+    "out-of-line",
+    Effect.gen(function* () {
+      const id = yield* adding("Baker");
+      yield* joinLine(id, {});
+      yield* leaveLine(id);
+      yield* changeStatus(id, "needs_you", ["in_progress"]);
+      assert.equal(yield* stage(id), "needsYou");
     }),
   ));
 

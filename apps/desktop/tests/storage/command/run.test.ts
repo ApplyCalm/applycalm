@@ -5,11 +5,15 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { deleteApplication } from "@applycalm/core/delete";
 import { handOff } from "@applycalm/core/fill";
+import { leaveLine } from "@applycalm/core/leave-line";
 import { keepMessage } from "@applycalm/core/messages";
+import { keepPostingAnswer } from "@applycalm/core/postings";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, startRun } from "@applycalm/core/runs";
+import { changeStatus, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
+import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Outside, runCommand } from "../../../src/main/command/run.ts";
@@ -21,6 +25,8 @@ import { testFolder } from "../folder.ts";
 const folder = testFolder("command-run");
 const LINK = "https://jobs.orchard-lane.example/12";
 const soon = { timeout: 20_000 };
+/** Longer than any command of these tests has to wait, by the stand-in clock. */
+const TOO_LONG_MS = 120_000;
 
 /** A data folder of its own, and what a command did beside reading it. */
 class Desk implements Outside {
@@ -36,6 +42,7 @@ class Desk implements Outside {
   meanwhile: (() => Promise<unknown>)[] = [];
   given = "";
   #time = Date.now();
+  readonly #from = this.#time;
 
   constructor(name: string) {
     this.data = join(folder, name);
@@ -69,6 +76,7 @@ class Desk implements Outside {
   readonly now = () => this.#time;
   readonly pause = async (ms: number) => {
     this.#time += ms;
+    if (this.#time - this.#from > TOO_LONG_MS) throw new Error("The command waits without end.");
     await this.meanwhile.shift()?.();
   };
 }
@@ -123,7 +131,7 @@ void test("a program reads the version and the applications", soon, async () => 
   });
   const Shown = Schema.Struct({
     version: Schema.Literal(1),
-    application: Schema.Struct({ number: Schema.Literal(1), stage: Schema.Literal("goingOn") }),
+    application: Schema.Struct({ number: Schema.Literal(1), stage: Schema.Literal("idle") }),
   });
   const strict = { onExcessProperty: "ignore" } as const;
   assert.equal(await desk.run("list", "--json"), 0);
@@ -231,6 +239,95 @@ void test("start --wait ends with a code for how the application came out", soon
     "2  Baker, Orchard Lane",
     "The work on this application was stopped",
   ]);
+});
+
+/** A desk whose person starts `LINK`, after which `steps` happen a second apart. */
+function waitingDesk(
+  name: string,
+  steps: readonly Effect.Effect<unknown, unknown, SqlClient.SqlClient>[],
+) {
+  const desk = new Desk(name);
+  desk.meanwhile = [adding("Baker"), ...steps].map((step) => () => desk.store(step));
+  return desk;
+}
+/** Seconds in which nothing happens. */
+const quiet = (seconds: number) => Array.from({ length: seconds }, () => Effect.void);
+const ready = (run: number) => handOff(run, { reason: "ready_to_submit", message: "" });
+
+void test("start --wait ends when nothing more happens by itself", soon, async () => {
+  const home = join(folder, "ends-deleted");
+  const deleting = deleteApplication(join(home, "workspace"), 1, join(home, "aside"));
+  const ends = {
+    "out-of-line": [
+      2,
+      [
+        joinLine(1, {}),
+        ...quiet(20),
+        Effect.andThen(leaveLine(1), changeStatus(1, "needs_you", ["in_progress"])),
+      ],
+    ],
+    "nothing-more": [2, [startRun(1, "codex"), endRun(1, "ended")]],
+    closed: [3, [keepPostingAnswer(1, "closed")]],
+    deleted: [3, [startRun(1, "codex"), deleting]],
+  } as const;
+  const waited = Object.entries(ends).map(async ([name, [code, steps]]) => {
+    const desk = waitingDesk(`ends-${name}`, steps);
+    assert.equal(await desk.run("start", LINK, "--wait"), code, `${name}: ${desk.said}`);
+    assert.equal(desk.meanwhile.length, 0, name);
+    return desk.printed;
+  });
+  const more = "   The agent does no more until you go on with it in ApplyCalm\n";
+  const stopped = "The work on this application was stopped\n";
+  assert.deepEqual(await Promise.all(waited), [
+    `1  Baker, Orchard Lane\n   Needs you\n${more}`,
+    `1  Baker, Orchard Lane\n   In progress\n${more}`,
+    stopped,
+    stopped,
+  ]);
+});
+
+void test("start --wait goes on in the line, between two turns and past a quit", soon, async () => {
+  const cutOff = { kind: "ended", reason: "stopped", cutOff: "agent" } as const;
+  const goesOn = {
+    line: [joinLine(1, {}), ...quiet(30), startRun(1, "codex"), ready(1)],
+    between: [
+      startRun(1, "codex"),
+      endRun(1, "ended"),
+      ...quiet(5),
+      startRun(1, "codex"),
+      endRun(2, "ended"),
+      ...quiet(5),
+      startRun(1, "codex"),
+      ready(3),
+    ],
+    quit: [
+      startRun(1, "codex"),
+      endRun(1, "failed", cutOff),
+      ...quiet(30),
+      startRun(1, "codex"),
+      ready(2),
+    ],
+  };
+  await Promise.all(
+    Object.entries(goesOn).map(async ([name, steps]) => {
+      const desk = waitingDesk(`goes-on-${name}`, steps);
+      assert.equal(await desk.run("start", LINK, "--wait"), 0, `${name}: ${desk.said}`);
+      assert.equal(desk.meanwhile.length, 0, name);
+    }),
+  );
+});
+
+void test("show says that the agent works only while it does or waits its turn", soon, async () => {
+  const desk = new Desk("show-works");
+  const works = async () => {
+    assert.equal(await desk.run("show", "1"), 0);
+    return /The agent is working/.test(desk.printed);
+  };
+  await desk.store(adding("Baker"));
+  await desk.store(startRun(1, "codex"));
+  assert.equal(await works(), true);
+  await desk.store(endRun(1, "ended"));
+  assert.equal(await works(), false);
 });
 
 void test("send hands the open app a message and waits until it is kept", soon, async () => {

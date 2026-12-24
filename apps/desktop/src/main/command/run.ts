@@ -15,15 +15,15 @@ import { peekSettings } from "../settings-store.ts";
 import { listEntries, showEntry, VERSION } from "./entries.ts";
 import {
   CODES,
-  entryLines,
   helpLines,
   listLines,
   showLines,
   type Speech,
   speechOf,
+  stageLines,
 } from "./lines.ts";
 import { asJson, inLine } from "./plain.ts";
-import { stageOf, startedFrom } from "./stage.ts";
+import { startedFrom } from "./stage.ts";
 import { type Command, type Handover, readMessage, readWords, type WrongText } from "./words.ts";
 
 /** What a command reaches outside the workspace: its terminal, the app and the clock. */
@@ -53,6 +53,11 @@ interface Run extends Outside {
 }
 
 const POLL_MS = 1000;
+/**
+ * How long an application stays the same with no turn before the wait ends. The workspace does not
+ * say whether a turn that ended leads to another, and the app takes a few seconds to start one.
+ */
+const IDLE_MS = 10_000;
 /** How long the open app has to keep a message it was handed. */
 const KEEP_MS = 10_000;
 
@@ -96,16 +101,32 @@ async function started(run: Run, link: string, since: string): Promise<number> {
   return started(run, link, since);
 }
 
+/** What a wait saw last: an application as it was then, and for how long it stayed that way. */
+interface Seen {
+  readonly as: string;
+  readonly ms: number;
+}
+
 /** Waits until application `id` needs the person or its work ended, and gives the exit code. */
-async function ended(run: Run, id: number): Promise<number> {
-  const { stage } = await read(run, stageOf(id));
-  if (stage === "goingOn") {
-    await run.pause(POLL_MS);
-    return ended(run, id);
+async function ended(run: Run, id: number, before?: Seen): Promise<number> {
+  // One read gives the code and the words, so they tell of the same moment.
+  const reading = showEntry(id).pipe(
+    Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
+  );
+  const entry = await read(run, reading);
+  // The person deleted it meanwhile.
+  if (entry === undefined || entry.stage === "stopped") {
+    await print(run, [run.speech.t("commandLine.stopped")]);
+    return CODES.stopped;
   }
-  const { t } = run.speech;
-  if (stage === "stopped") await print(run, [t("commandLine.stopped")]);
-  else await print(run, entryLines(run.speech, await read(run, showEntry(id))));
+  const as = JSON.stringify(entry);
+  const ms = before?.as === as ? before.ms + POLL_MS : 0;
+  const stage = entry.stage === "idle" && ms >= IDLE_MS ? "needsYou" : entry.stage;
+  if (stage === "goingOn" || stage === "idle") {
+    await run.pause(POLL_MS);
+    return ended(run, id, { as, ms });
+  }
+  await print(run, stageLines(run.speech, { ...entry, stage }));
   return CODES[stage];
 }
 

@@ -44,25 +44,29 @@ const Row = Schema.Struct({
 });
 const askedJson = Schema.encodeSync(Schema.fromJsonString(Asked));
 
+/** The applications in the line, less each whose turn began or which rests, left work or closed. */
+const stillWaiting = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+  return sql`
+    SELECT a.id FROM applications a
+    JOIN waiting_line w ON w.application_id = a.id
+    LEFT JOIN thread_state s ON s.application_id = a.id
+    WHERE ${sql.in("a.status", AT_WORK)} AND a.posting_closed_at IS NULL
+      AND s.settled_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
+      AND NOT EXISTS (
+        SELECT 1 FROM agent_runs r WHERE r.application_id = a.id AND r.id > w.after_run
+      )
+  `;
+});
+
 /**
- * Takes out each entry whose turn began, or whose application rests, left work or closed. It writes
- * only when there is one, so the line can be read while another connection holds a write.
+ * Takes out each entry whose wait is over. It writes only when there is one, so the line can be
+ * read while another connection holds a write.
  */
 const dropDone = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const at = new Date(yield* Clock.currentTimeMillis).toISOString();
-  const done = sql`
-    application_id NOT IN (
-      SELECT a.id FROM applications a
-      JOIN waiting_line w ON w.application_id = a.id
-      LEFT JOIN thread_state s ON s.application_id = a.id
-      WHERE ${sql.in("a.status", AT_WORK)} AND a.posting_closed_at IS NULL
-        AND s.settled_at IS NULL AND (s.snoozed_until IS NULL OR s.snoozed_until <= ${at})
-        AND NOT EXISTS (
-          SELECT 1 FROM agent_runs r WHERE r.application_id = a.id AND r.id > w.after_run
-        )
-    )
-  `;
+  const done = sql`application_id NOT IN (${yield* stillWaiting})`;
   const entries = yield* sql`SELECT application_id FROM waiting_line WHERE ${done}`;
   if (entries.length > 0) yield* sql`DELETE FROM waiting_line WHERE ${done}`;
 });
@@ -146,8 +150,16 @@ export const moveInLine = (application: number, before: number | null) =>
     yield* sql.withTransaction(moving);
   });
 
+/** Whether `application` waits, which changes nothing, so a read-only workspace answers it too. */
 export const waitsInLine = (application: number) =>
-  Effect.map(waitingLine, (line) => line.some((one) => one.application === application));
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const waiting = yield* sql`
+      SELECT 1 FROM waiting_line
+      WHERE application_id = ${application} AND application_id IN (${yield* stillWaiting})
+    `;
+    return waiting.length > 0;
+  });
 
 /**
  * Starts the run of `application`, whose turn in the line came, or nothing once it waits no more:
