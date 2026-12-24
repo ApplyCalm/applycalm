@@ -13,8 +13,8 @@ export function messageFacts(index: number): {
   start: [number, number];
 } {
   const bubble = document.querySelectorAll("[data-from=person]")[index];
-  // The words stand in a part of their own, inside the part that cuts them.
-  const cutter = bubble?.querySelector("p")?.parentElement?.parentElement;
+  // The part that cuts the words is the bubble's first, before the one with the button.
+  const cutter = bubble?.querySelector(":scope > div");
   if (!(bubble instanceof HTMLElement) || !(cutter instanceof HTMLElement))
     throw new Error(`The feed has no message of the person at ${index}`);
   const button = bubble.querySelector("button");
