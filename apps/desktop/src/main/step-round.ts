@@ -3,7 +3,7 @@
 // comes of the step is then kept for the agent's next call of it.
 import type { ActResult } from "@applycalm/browser-engine/act";
 import type { ActAt } from "@applycalm/browser-engine/refusals";
-import type { Step } from "./asked-step.ts";
+import { keyOfStep, type Step } from "./asked-step.ts";
 
 const WAITS: ActResult = { refused: "waits_for_yes" };
 
@@ -14,6 +14,8 @@ export interface StepCall {
   readonly fail: (error: unknown) => void;
   /** Lets the call wait on the person from now on, for as long as its harness allows. */
   readonly waits: () => void;
+  /** Lets the call hear how its step ends, as it begins. Gives false when the call has left. */
+  readonly starts: () => boolean;
   /** Whether the call has its answer, or left without one. */
   readonly over: () => boolean;
 }
@@ -21,7 +23,7 @@ export interface StepCall {
 export function stepCall(holdMs: number): StepCall {
   const { promise, resolve, reject } = Promise.withResolvers<ActResult>();
   let timer: NodeJS.Timeout | undefined;
-  let isOver = false;
+  let [isOver, started] = [false, false];
   const end = (ending: () => void) => {
     clearTimeout(timer);
     isOver = true;
@@ -32,7 +34,12 @@ export function stepCall(holdMs: number): StepCall {
     give: (result) => end(() => resolve(result)),
     fail: (error) => end(() => reject(error)),
     waits: () => {
-      if (!isOver) timer ??= setTimeout(() => end(() => resolve(WAITS)), holdMs);
+      if (!isOver && !started) timer ??= setTimeout(() => end(() => resolve(WAITS)), holdMs);
+    },
+    starts: () => {
+      clearTimeout(timer);
+      started = true;
+      return !isOver;
     },
     over: () => isOver,
   };
@@ -43,8 +50,6 @@ export interface RoundStep {
   readonly step: Step;
   readonly at: ActAt;
   readonly calls: StepCall[];
-  /** The page opened a box as ApplyCalm looked at the step, which its answer tells of. */
-  readonly openedBox: boolean;
 }
 
 /** An act the guard gave to the person while steps before it wait, so its answer waits too. */
@@ -58,17 +63,18 @@ export type RoundPart = RoundStep | RoundHandoff;
 
 export interface Round {
   readonly parts: RoundPart[];
-  /** Set once its card shows, after which no step joins it. */
-  asked: boolean;
+  /** Set once its card shows, or once an act in it gives the tab away. No step joins it then. */
+  closed: boolean;
   /** Ends once each of its steps is over. */
   readonly over: Promise<void>;
   /** Takes the card back, as when the agent opens another page. */
   readonly withdrawn: AbortController;
 }
 
-export const sameStep = (one: Step, other: Step) => JSON.stringify(one) === JSON.stringify(other);
+export const sameStep = (one: Step, other: Step) => keyOfStep(one) === keyOfStep(other);
 
-const waiting = (calls: readonly StepCall[]) => calls.filter((call) => !call.over());
+/** The calls of `calls` that have no answer yet. */
+export const waiting = (calls: readonly StepCall[]) => calls.filter((call) => !call.over());
 
 /** The calls that still wait for a step of `round`. */
 export const callsOf = (round: Round): readonly StepCall[] =>

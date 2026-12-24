@@ -131,6 +131,18 @@ export function toolCalls(kept: Kept, scope: CallScope): CallHeard {
   };
 }
 
+// The results of acts the run keeps already, which the agent may still ask after.
+const keptBefore = new WeakSet<object>();
+
+/** Keeps an act in run `scope.run` as it ran, when the agent's call of it had left (step-asks.ts). */
+export function actUnheard(kept: Kept, scope: CallScope) {
+  const keep = keeper(kept, scope);
+  return async (action: Act, result: ActResult) => {
+    keptBefore.add(result);
+    await keep(didOf(action), cameOf(result));
+  };
+}
+
 /** `base`, the browser's tools of run `scope.run`, with each call kept in the run once it ends. */
 export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): BrowserRun {
   const keep = keeper(kept, scope);
@@ -144,7 +156,7 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
     });
     // The agent calls again to go on waiting for the person, so only the last call says what came.
     const waits = "refused" in result && result.refused === "waits_for_yes";
-    if (!waits) await keep(did, cameOf(result));
+    if (!waits && !keptBefore.has(result)) await keep(did, cameOf(result));
     return result;
   };
   return {

@@ -8,6 +8,17 @@ import { normalize } from "node:path";
 /** An act that changes the page, so one a person can be asked about. */
 export type Step = Exclude<Act, { readonly kind: "scroll" }>;
 
+/** `step`, with a file's path as the browser reads it, so ./cv.pdf is the same step as cv.pdf. */
+export const plainStep = (step: Step): Step =>
+  step.kind === "upload" ? { ...step, path: normalize(step.path) } : step;
+
+/**
+ * What tells `step` from another one. The words an agent gives for what the field asks can differ
+ * each time it sends the step, and a card shows none of them.
+ */
+export const keyOfStep = (step: Step): string =>
+  JSON.stringify("means" in step ? { ...step, means: undefined } : step);
+
 const DOES = {
   type: "type",
   select: "choose",
@@ -21,19 +32,20 @@ const doesOf = (step: Step): AskStep["does"] => {
   return DOES[step.kind];
 };
 
-function valueOf(step: Step): string | undefined {
+function valueOf(step: Step, { option }: ActAt): string | undefined {
   if (step.kind === "type") return step.text;
-  if (step.kind === "select") return step.option;
+  // The words the person will see chosen, as the agent may name an option by the page's own value.
+  if (step.kind === "select") return option?.label ?? step.option;
   // As the browser reads the file, so a card names the one that goes in.
   if (step.kind === "upload") return normalize(step.path);
   return step.kind === "press" ? step.key : undefined;
 }
 
 /** `step` on the element of `at`, by the names the page gives it. */
-export function askedStep(step: Step, { control }: ActAt): AskStep {
-  const { name, placeholder = "", groups = [], beside = "" } = control;
+export function askedStep(step: Step, at: ActAt): AskStep {
+  const { name, placeholder = "", groups = [], beside = "" } = at.control;
   const field = [name, placeholder].find((words) => words.trim() !== "");
-  const value = valueOf(step);
+  const value = valueOf(step, at);
   const around = [...groups, beside].filter((words) => words.trim() !== "" && words !== field);
   return {
     does: doesOf(step),
@@ -50,8 +62,16 @@ export function placeOfStep({ address, control }: ActAt): string {
 }
 
 /**
- * What the person's yes was to, so a yes for one element lets no other one through. The words the
- * page writes for it are read as the act runs, so they tell a field in a group renamed since.
+ * What the person's yes was to, so a yes for one element lets no other one through, and a yes for one
+ * option no other option. The words the page writes for the element tell a group renamed since.
  */
 export const agreedAt = (at: ActAt): string =>
-  JSON.stringify([placeOfStep(at), at.control.written]);
+  JSON.stringify([placeOfStep(at), at.control.written, at.option]);
+
+/** `step` where the person said no to it, whichever way the agent names the option it chooses. */
+export const refusedStep = (step: Step, at: ActAt): string =>
+  JSON.stringify([
+    keyOfStep(at.option === undefined || step.kind !== "select" ? step : { ...step, option: "" }),
+    at.option,
+    placeOfStep(at),
+  ]);
