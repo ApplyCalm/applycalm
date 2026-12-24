@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A made-up page with a field of its own, an application form in one frame and a chat in another,
+     as a page whose late frames load while the person reads a card. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane application in a frame</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label for="full">Full name</label>
+      <input id="full" name="full" />
+      <label for="town">Town</label>
+      <input id="town" name="town" />
+    </form>
+    <iframe id="questions" title="Questions" src="/greenhouse"></iframe>
+    <iframe id="chat" title="Chat" src="/openings"></iframe>
+  </body>
+</html>
