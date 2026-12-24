@@ -27,15 +27,8 @@ const CODE = "AbCdEfGhIjKlMnOpQr_-12";
 const PLACE = { hosts: ["192.168.1.20", "fd7a:115c:a1e0::5"], port: 47_321 };
 
 const FROM_PHONE: readonly FromPhone[] = [
-  { type: "watch", tab: 3, width: 390, height: 700 },
   { type: "unwatch" },
-  { type: "seen", picture: 1 },
-  { type: "tap", tab: 3, picture: 12, x: 0, y: 640 },
-  { type: "scroll", tab: 3, picture: 12, x: 5, y: 5, byX: 0, byY: -300 },
-  { type: "key", tab: 3, picture: 12, key: "Enter" },
-  { type: "text", tab: 3, picture: 12, text: "من أول مارس" },
-  { type: "choose", tab: 3, list: 1, option: 0 },
-  { type: "answerBox", tab: 3, box: 1, ok: false },
+  { type: "text", id: 4, tab: 3, picture: 12, text: "من أول مارس" },
   { type: "call", id: 1, name: "getJob", input: "42" },
   { type: "call", id: 2, name: "goBack" },
   { type: "unpair" },
@@ -51,23 +44,11 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "jobChanged", application: "42" },
   {
     type: "browserState",
-    address: "https://kestrel.example/apply",
-    title: "Apply",
-    canGoBack: true,
-    canGoForward: false,
-    loading: false,
-    tabs: [{ id: 3, title: "Apply", address: "https://kestrel.example/apply" }],
-    shown: 0,
+    tabs: [{ id: 3, application: "42", title: "Apply", address: "https://kestrel.example/apply" }],
+    shown: [{ tab: 3, canGoBack: true, canGoForward: false, loading: false }],
   },
-  { type: "field", tab: 3, takesText: true },
-  { type: "choices", tab: 3, list: null },
-  {
-    type: "choices",
-    tab: 3,
-    list: { id: 1, options: [{ label: "London", disabled: false }], chosen: null },
-  },
-  { type: "box", tab: 3, box: { id: 1, kind: "confirm", message: "Leave this page?" } },
-  { type: "box", tab: 3, box: null },
+  { type: "browserState", tabs: [], shown: [] },
+  { type: "control", tab: 3, yours: false, locked: null },
   { type: "answer", id: 1, done: true, value: { company: "Kestrel Maps" } },
   { type: "answer", id: 2, done: false },
 ];
@@ -125,7 +106,6 @@ void test("before the person allows a phone, only a code and a name are understo
 });
 
 void test("what is no message of the phone's is refused", () => {
-  const tap = { type: "tap", tab: 3, picture: 12, x: 1, y: 1 };
   for (const wrong of [
     null,
     [],
@@ -133,13 +113,6 @@ void test("what is no message of the phone's is refused", () => {
     { type: "deleteApplication", application: "42" },
     { type: "call", id: 1, name: "deleteApplication", input: "42" },
     { type: "call", id: 0, name: "getJob" },
-    { ...tap, picture: undefined },
-    { ...tap, x: -1 },
-    { ...tap, y: 0.5 },
-    { ...tap, x: 1e9 },
-    { type: "key", tab: 3, picture: 12, key: "F5" },
-    { type: "text", tab: 3, picture: 12, text: "" },
-    { type: "text", tab: 3, picture: 12, text: "a".repeat(4001) },
     { type: "pair", code: `${CODE}x`, name: "Rana" },
     { type: "needsYou", waiting: [] },
   ])
@@ -148,31 +121,6 @@ void test("what is no message of the phone's is refused", () => {
   assert.throws(() => readFromPhone(asPicture), refusedAs("notUnderstood"));
   const halfLetter: Packed = { kind: "json", bytes: Uint8Array.of(0x22, 0xd9, 0x22) };
   assert.throws(() => readFromPhone(halfLetter), refusedAs("notUnderstood"));
-});
-
-void test("a picture reads back with its number and size, and a broken one is refused", () => {
-  const picture: FromComputer = {
-    type: "picture",
-    number: 2 ** 32 - 1,
-    width: 390,
-    height: 700,
-    jpeg: Uint8Array.of(0xff, 0xd8, 0xff),
-  };
-  const sent = writeFromComputer(picture);
-  assert.deepEqual(readFromComputer(sent), picture);
-  // The bytes can lie anywhere in a longer buffer, as a part of a frame does.
-  const inside = Uint8Array.of(9, 9, 9, ...sent.bytes, 9).subarray(3, -1);
-  assert.deepEqual(readFromComputer({ kind: "picture", bytes: inside }), picture);
-  for (const bytes of [
-    sent.bytes.subarray(0, 12),
-    new Uint8Array(),
-    // Number 0, and a width of 0.
-    new Uint8Array(20),
-    sent.bytes.with(6, 0).with(7, 0),
-  ])
-    assert.throws(() => readFromComputer({ kind: "picture", bytes }), refusedAs("notUnderstood"));
-  assert.throws(() => writeFromComputer({ ...picture, number: 0 }), /own schema/);
-  assert.throws(() => writeFromComputer({ ...picture, jpeg: new Uint8Array() }), /own schema/);
 });
 
 const caught = (run: () => unknown): unknown => {
@@ -190,7 +138,7 @@ void test("a refusal and a failed write say nothing of what the message held", (
     caught(() => readFromPhone({ kind: "json", bytes: utf8(`{"type":"text","text":"${secret}`) })),
     caught(() => readFromPhone(packed({ type: "text", text: secret }))),
     caught(() => readFromComputer(packed({ type: "needsYou", waiting: [secret] }))),
-    caught(() => writeFromPhone({ type: "text", tab: 0, picture: 1, text: secret })),
+    caught(() => writeFromPhone({ type: "text", id: 1, tab: 0, picture: 1, text: secret })),
     caught(() =>
       writeFromComputer({ type: "box", tab: 0, box: { id: 1, kind: "alert", message: secret } }),
     ),
@@ -202,7 +150,13 @@ void test("a refusal and a failed write say nothing of what the message held", (
 });
 
 void test("words that are not UTF-8 are refused, and never read as other words", () => {
-  const { kind, bytes } = writeFromPhone({ type: "text", tab: 3, picture: 1, text: "RanaX" });
+  const { kind, bytes } = writeFromPhone({
+    type: "text",
+    id: 1,
+    tab: 3,
+    picture: 1,
+    text: "RanaX",
+  });
   const at = bytes.indexOf("X".charCodeAt(0));
   assert.throws(
     () => readFromPhone({ kind, bytes: bytes.with(at, 0xff) }),

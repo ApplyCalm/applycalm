@@ -62,7 +62,6 @@ async function triesMore({ call, job }: Person, page: Page, application: string)
     ["goBack"],
     ["goForward"],
     ["reload"],
-    ["showTab", 1],
     ["moveApplication", { application, status: "archived" }],
     ["answerQuestion", { application, number: 1, text: "", save: false }],
   ];

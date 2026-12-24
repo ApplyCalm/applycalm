@@ -2,18 +2,14 @@
 // checks what it hears with these schemas, and both sides trust nothing that fails them.
 import { Option, Schema } from "effect";
 import type { Packed } from "./channel.ts";
-import { join } from "./noise.ts";
+import { Application, Between, Id } from "./fields.ts";
+import { FromWatcher, type Picture, readPicture, ToWatcher, writePicture } from "./live-tab.ts";
 import { PhoneName } from "./phone-name.ts";
 import { LinkRefused } from "./refused.ts";
 
 /** The version of these messages this app speaks, and the oldest it still understands. */
 export const PROTOCOL = 1;
 export const OLDEST_PROTOCOL = 1;
-
-const Text = (max: number) => Schema.String.check(Schema.isMaxLength(max));
-const Between = (minimum: number, maximum: number) =>
-  Schema.Int.check(Schema.isBetween({ minimum, maximum }));
-const Id = Between(1, 2 ** 31 - 1);
 
 /** The first message of each side after the handshake. A later version may add to it. */
 const Hello = Schema.Struct({
@@ -68,9 +64,6 @@ const Allowed = Schema.Struct({
 export type Computer = Omit<typeof Allowed.Type, "type" | "state">;
 export type NotAllowed = typeof Waiting.Type | typeof Refused.Type;
 
-/** An application, as the desktop's own calls name it (`ApplicationIdSchema`). */
-const Application = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
-
 /** What an application waits on the person for, as `AttentionKind` in attention.ts names it. */
 export const NeedKind = Schema.Literals([
   "question",
@@ -111,20 +104,33 @@ export type NeedsYou = typeof NeedsYou.Type;
 /** The desktop's `job:changed`: something about this application is new, so ask for it again. */
 const JobChanged = Schema.Struct({ type: Schema.Literal("jobChanged"), application: Application });
 
-const Pixels = Between(0, 100_000);
-const Size = Between(1, 100_000);
-
-/** The desktop's `browser:state`, without the look of the tab, which only the desktop changes. */
+/**
+ * The tabs of applications, from the desktop's `browser:state`. A tab the person opened for no
+ * application stays on the computer: a phone hears neither its name nor its address.
+ */
 const BrowserState = Schema.Struct({
   type: Schema.Literal("browserState"),
-  address: Schema.String,
-  title: Schema.String,
-  canGoBack: Schema.Boolean,
-  canGoForward: Schema.Boolean,
-  loading: Schema.Boolean,
-  failed: Schema.optionalKey(Schema.String),
-  tabs: Schema.Array(Schema.Struct({ id: Id, title: Schema.String, address: Schema.String })),
-  shown: Between(0, 99),
+  tabs: Schema.Array(
+    Schema.Struct({
+      id: Id,
+      application: Application,
+      title: Schema.String,
+      address: Schema.String,
+    }),
+  ),
+  /** The one on show of each application's tabs, which Back, Forward and Reload move. */
+  shown: Schema.Array(
+    Schema.Struct({
+      tab: Id,
+      canGoBack: Schema.Boolean,
+      canGoForward: Schema.Boolean,
+      loading: Schema.Boolean,
+      /** Why its last page did not open, as Chromium names it. */
+      failed: Schema.optionalKey(Schema.String),
+      /** Set while its page crashed and has not loaded again. */
+      crashed: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
 });
 
 /**
@@ -151,7 +157,6 @@ export const CallName = Schema.Literals([
   "goBack",
   "goForward",
   "reload",
-  "showTab",
   "moveApplication",
 ]);
 export type CallName = typeof CallName.Type;
@@ -174,112 +179,12 @@ const Answer = Schema.Union([
   Schema.Struct({ type: Schema.Literal("answer"), id: Id, done: Schema.Literal(false) }),
 ]);
 
-/** A picture's number on this connection, from 1. It names the page the person was looking at. */
-const PictureNumber = Between(1, 2 ** 32 - 1);
-/** What the person did, on which tab, and the last picture they saw of it. */
-const onPicture = { tab: Id, picture: PictureNumber };
-/** A place on that picture, in the page's own pixels. */
-const place = { x: Pixels, y: Pixels };
-
-/** Send pictures of this tab, for a screen of this size in the page's own pixels. */
-const Watch = Schema.Struct({
-  type: Schema.Literal("watch"),
-  tab: Id,
-  width: Size,
-  height: Size,
-});
-const Unwatch = Schema.Struct({ type: Schema.Literal("unwatch") });
-/** The picture arrived, so the next one may leave. */
-const Seen = Schema.Struct({ type: Schema.Literal("seen"), picture: PictureNumber });
-const Tap = Schema.Struct({ type: Schema.Literal("tap"), ...onPicture, ...place });
-const Distance = Between(-100_000, 100_000);
-const Scroll = Schema.Struct({
-  type: Schema.Literal("scroll"),
-  ...onPicture,
-  ...place,
-  byX: Distance,
-  byY: Distance,
-});
-const Key = Schema.Struct({
-  type: Schema.Literal("key"),
-  ...onPicture,
-  key: Schema.Literals([
-    "Enter",
-    "Tab",
-    "Backspace",
-    "ArrowUp",
-    "ArrowDown",
-    "ArrowLeft",
-    "ArrowRight",
-  ]),
-});
-const Typed = Schema.Struct({
-  type: Schema.Literal("text"),
-  ...onPicture,
-  text: Text(4000).check(Schema.isMinLength(1)),
-});
-
-/** Whether the place last tapped takes text, so the phone's keyboard opens or closes. */
-const Field = Schema.Struct({
-  type: Schema.Literal("field"),
-  tab: Id,
-  takesText: Schema.Boolean,
-});
-
-/** The drop-down list the page opened, which no picture shows, or null once it is closed. */
-const Choices = Schema.Struct({
-  type: Schema.Literal("choices"),
-  tab: Id,
-  list: Schema.NullOr(
-    Schema.Struct({
-      id: Id,
-      options: Schema.Array(Schema.Struct({ label: Schema.String, disabled: Schema.Boolean })),
-      /** The option chosen now, by its place in `options`. */
-      chosen: Schema.NullOr(Between(0, 100_000)),
-    }),
-  ),
-});
-const Choose = Schema.Struct({
-  type: Schema.Literal("choose"),
-  tab: Id,
-  list: Id,
-  option: Between(0, 100_000),
-});
-
-/** The page's own message over it, or null once it is answered. An alert has no Cancel. */
-const Box = Schema.Struct({
-  type: Schema.Literal("box"),
-  tab: Id,
-  box: Schema.NullOr(
-    Schema.Struct({ id: Id, kind: Schema.Literals(["alert", "confirm"]), message: Schema.String }),
-  ),
-});
-const AnswerBox = Schema.Struct({
-  type: Schema.Literal("answerBox"),
-  tab: Id,
-  box: Id,
-  ok: Schema.Boolean,
-});
-
 /** Take this phone off the computer's list, as its person pressed Cancel just after Allow. A computer
  * from before this message ends the connection, which the phone is about to do as well. */
 const Unpair = Schema.Struct({ type: Schema.Literal("unpair") });
 
 /** Everything a phone may say once the person allowed it. */
-const FromPhone = Schema.Union([
-  PairAsk,
-  Watch,
-  Unwatch,
-  Seen,
-  Tap,
-  Scroll,
-  Key,
-  Typed,
-  Choose,
-  AnswerBox,
-  Call,
-  Unpair,
-]);
+const FromPhone = Schema.Union([PairAsk, Call, Unpair, ...FromWatcher]);
 export type FromPhone = typeof FromPhone.Type;
 
 const Words = Schema.Union([
@@ -289,20 +194,10 @@ const Words = Schema.Union([
   NeedsYou,
   JobChanged,
   BrowserState,
-  Field,
-  Choices,
-  Box,
   Answer,
+  ...ToWatcher,
 ]);
 
-/** A JPEG of the tab the phone watches, and the size of what it shows in the page's own pixels. */
-export interface Picture {
-  readonly type: "picture";
-  readonly number: number;
-  readonly width: number;
-  readonly height: number;
-  readonly jpeg: Uint8Array;
-}
 export type FromComputer = typeof Words.Type | Picture;
 
 const refused = () => new LinkRefused({ why: "notUnderstood" });
@@ -356,28 +251,12 @@ export function checkHello(packed: Packed, from: "phone" | "computer"): void {
     throw new LinkRefused({ why: from === "phone" ? "updateComputer" : "updatePhone" });
 }
 
-// A picture's number, width and height, each in 32 bits, and then the JPEG.
-const PICTURE_HEAD = 12;
-const PictureHead = Schema.Struct({ number: PictureNumber, width: Size, height: Size });
-const isPictureHead = Schema.is(PictureHead);
-
 export function readFromComputer(packed: Packed): FromComputer {
   if (packed.kind === "json") return words.read(packed);
-  const { bytes } = packed;
-  if (bytes.length <= PICTURE_HEAD) throw refused();
-  const view = new DataView(bytes.buffer, bytes.byteOffset, PICTURE_HEAD);
-  const head = { number: view.getUint32(0), width: view.getUint32(4), height: view.getUint32(8) };
-  if (!isPictureHead(head)) throw refused();
-  return { type: "picture", ...head, jpeg: bytes.subarray(PICTURE_HEAD) };
+  return Option.getOrThrowWith(readPicture(packed.bytes), refused);
 }
 
 export function writeFromComputer(message: FromComputer): Packed {
   if (message.type !== "picture") return words.write(message);
-  if (!isPictureHead(message) || message.jpeg.length === 0) throw miswritten();
-  const head = new Uint8Array(PICTURE_HEAD);
-  const view = new DataView(head.buffer);
-  view.setUint32(0, message.number);
-  view.setUint32(4, message.width);
-  view.setUint32(8, message.height);
-  return { kind: "picture", bytes: join(head, message.jpeg) };
+  return { kind: "picture", bytes: Option.getOrThrowWith(writePicture(message), miswritten) };
 }

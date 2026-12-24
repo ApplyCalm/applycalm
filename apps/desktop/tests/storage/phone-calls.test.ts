@@ -87,7 +87,6 @@ void test("a phone reaches the calls of the list and no other, though the page h
       "goBack",
       "goForward",
       "reload",
-      "showTab",
     ]);
     const names: ReadonlyMap<string, string> = new Map(
       Object.entries({ ...CHANNELS, cvPage: CV_PAGE }).map(([name, channel]) => [channel, name]),
