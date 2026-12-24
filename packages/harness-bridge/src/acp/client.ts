@@ -7,6 +7,7 @@ import { choices, levelsOf, listOf, type Options } from "./options.ts";
 import { searchResults } from "./search.ts";
 import { acpSteers, type Asks, type SteersBy } from "./steer.ts";
 import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
+import { type Limit, limitOfError } from "../usage-limits.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 
 export interface AcpCommand {
@@ -34,17 +35,20 @@ export interface AcpCommand {
 
 export type Selection = readonly [id: string, value: string];
 
-export class AcpFailure extends Data.TaggedError("AcpFailure")<{ step: string }> {}
+/** What failed, and the person's usage limit when that is what ended the turn. */
+export class AcpFailure extends Data.TaggedError("AcpFailure")<{ step: string; limit?: Limit }> {}
 
 // The protocol's own code for a session that needs the person to sign in first.
 const AUTH_REQUIRED = -32000;
 const call = <A>(step: string, run: (signal: AbortSignal) => Promise<A>) =>
   Effect.tryPromise({
     try: run,
-    catch: (error) =>
-      new AcpFailure({
-        step: error instanceof acp.RequestError && error.code === AUTH_REQUIRED ? "sign-in" : step,
-      }),
+    catch: (error) => {
+      if (!(error instanceof acp.RequestError)) return new AcpFailure({ step });
+      if (error.code === AUTH_REQUIRED) return new AcpFailure({ step: "sign-in" });
+      const limit = step === "prompt" ? limitOfError(error) : undefined;
+      return new AcpFailure({ step, ...(limit ? { limit } : {}) });
+    },
   });
 
 const session = acp.methods.agent.session;

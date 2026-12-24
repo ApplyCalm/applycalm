@@ -2,6 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
+import { claudeLimits } from "./claude-limits.ts";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
 import {
   cliEnv,
@@ -113,6 +114,11 @@ const event = Schema.decodeUnknownSync(
       message: Schema.optionalKey(Schema.Unknown),
       is_error: Schema.optionalKey(Schema.Boolean),
       tool_use_result: Schema.optionalKey(Schema.Unknown),
+      error: Schema.optionalKey(Schema.Unknown),
+      api_error_status: Schema.optionalKey(Schema.Unknown),
+      api_error_params: Schema.optionalKey(Schema.Unknown),
+      rate_limit_info: Schema.optionalKey(Schema.Unknown),
+      result: Schema.optionalKey(Schema.Unknown),
       terminal_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
       command_uuid: Schema.optionalKey(Schema.NullOr(Schema.String)),
       state: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -160,14 +166,21 @@ function sentWords(read: ReturnType<typeof event>): readonly Heard[] {
 const CUT = ["aborted_streaming", "aborted_tools"];
 
 /** What each line of Claude Code's output says, for a turn that searches or one that works. */
-export const claudeReader =
-  (search: boolean) =>
-  (line: string): readonly Heard[] => {
+export const claudeReader = (search: boolean) => {
+  const limits = claudeLimits();
+  return (line: string): readonly Heard[] => {
     const read = event(line);
-    return [...sentWords(read), ...turnLine(read, search)];
+    const windows = limits.hear(read);
+    const told: readonly Heard[] = windows.length > 0 ? [{ kind: "limits", windows }] : [];
+    return [...sentWords(read), ...told, ...turnLine(read, search, limits)];
   };
+};
 
-function turnLine(read: ReturnType<typeof event>, search: boolean): readonly Heard[] {
+function turnLine(
+  read: ReturnType<typeof event>,
+  search: boolean,
+  limits: ReturnType<typeof claudeLimits>,
+): readonly Heard[] {
   if (read.type === "system" && read.subtype === "init")
     return [locked(read, search) ? { kind: "started" } : { kind: "failed", step: "lockdown" }];
   if (read.type === "user") {
@@ -175,15 +188,18 @@ function turnLine(read: ReturnType<typeof event>, search: boolean): readonly Hea
     return addresses.length > 0 ? [{ kind: "found", addresses }] : [];
   }
   if (read.type === "result" && CUT.includes(read.terminal_reason ?? "")) return [{ kind: "cut" }];
-  if (read.type === "result")
-    return read.subtype === "success" && read.is_error === false
+  if (read.type === "result") {
+    const limit = limits.reached(read);
+    return limit === undefined && read.subtype === "success" && read.is_error === false
       ? [{ kind: "ended" }]
-      : [{ kind: "failed", step: "prompt" }];
+      : [{ kind: "failed", step: "prompt", limit }];
+  }
   if (read.type !== "assistant") return [];
   const words = reply(read.message)
     .content.flatMap(({ type, text }) => (type === "text" && text ? [text] : []))
     .join("");
-  return words.trim() === "" ? [] : [{ kind: "said", words }];
+  if (limits.refuses(read, words) || words.trim() === "") return [];
+  return [{ kind: "said", words }];
 }
 
 const status = Schema.decodeUnknownSync(

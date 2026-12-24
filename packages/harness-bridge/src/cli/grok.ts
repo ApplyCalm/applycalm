@@ -12,6 +12,7 @@ import {
   instructions,
 } from "./provider.ts";
 import type { HarnessTurn } from "../harness.ts";
+import { limitOfError } from "../usage-limits.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "grok", step });
 
@@ -100,6 +101,9 @@ const event = Schema.decodeUnknownSync(
       message: Schema.optionalKey(Schema.Unknown),
       is_error: Schema.optionalKey(Schema.Boolean),
       tool_call: Schema.optionalKey(Schema.Unknown),
+      result: Schema.optionalKey(Schema.Unknown),
+      error: Schema.optionalKey(Schema.Unknown),
+      api_error_status: Schema.optionalKey(Schema.Unknown),
     }),
   ),
 );
@@ -141,7 +145,7 @@ export function grokReader(line: string): readonly Heard[] {
   if (read.type === "result")
     return read.subtype === "success" && read.is_error === false
       ? [{ kind: "ended" }]
-      : [{ kind: "failed", step: "prompt" }];
+      : [{ kind: "failed", step: "prompt", limit: limitOfError(read) }];
   if (read.type !== "assistant") return [];
   const words = reply(read.message)
     .content.map(({ text }) => text)

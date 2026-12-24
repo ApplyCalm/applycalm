@@ -3,6 +3,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Effect } from "effect";
 import { steersOf } from "../steer.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
+import type { Limit, LimitWindow } from "../usage-limits.ts";
 import { CliFailure, type CliProvider, type CliTurn } from "./provider.ts";
 
 export interface CliCommand {
@@ -24,7 +25,8 @@ export type Heard =
   | { readonly kind: "dropped"; readonly ids: readonly string[] }
   | { readonly kind: "cut" }
   | { readonly kind: "ended" }
-  | { readonly kind: "failed"; readonly step: string };
+  | { readonly kind: "limits"; readonly windows: readonly LimitWindow[] }
+  | { readonly kind: "failed"; readonly step: string; readonly limit?: Limit | undefined };
 
 const STOP_MS = 2000;
 
@@ -156,14 +158,18 @@ export const runLines = (
     const hear = listener(turn);
     const steers = steersInto(child, command, turn);
     let started = false;
-    const fail = (step: string) => {
+    const fail = (step: string, limit?: Limit) => {
       // A tool past its lockdown gets no time to wind down.
       if (step === "lockdown") child.kill("SIGKILL");
-      return new CliFailure({ provider, step });
+      return new CliFailure({ provider, step, ...(limit ? { limit } : {}) });
     };
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
-      if (heard.kind === "failed") throw fail(heard.step);
+      if (heard.kind === "failed") throw fail(heard.step, heard.limit);
+      if (heard.kind === "limits") {
+        turn.limits?.(heard.windows);
+        return undefined;
+      }
       const words = steers.heed(heard);
       if (words === "over") throw fail(started ? "prompt" : "lockdown");
       if (words === "goes on") return undefined;

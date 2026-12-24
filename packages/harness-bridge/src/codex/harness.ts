@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
 import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
+import { hearingLimits } from "./limits.ts";
 import { startCodex } from "./process.ts";
 import { codexInstalled, probeCodex } from "./probe.ts";
 import {
@@ -57,7 +58,9 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
       const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
       const { effort, serviceTier, ...setup } = codex;
       const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
-      return yield* runTurn(started.client, turnParamsFor(started, turn), turn);
+      const { client } = started;
+      const work = runTurn(client, turnParamsFor(started, turn), turn);
+      return yield* hearingLimits(client, turn.limits, work);
     }),
   );
 
@@ -71,7 +74,8 @@ const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
       const started = yield* startSearchCodex({ ...setup, ...turn, model });
       const choice = offeredChoice(started.traits, { effort, serviceTier });
       const params = turnStartParams(started.threadId, turn.task, choice);
-      return yield* runTurn(started.client, params, turn);
+      const { client } = started;
+      return yield* hearingLimits(client, turn.limits, runTurn(client, params, turn));
     }),
   );
 

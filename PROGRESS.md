@@ -53,4 +53,4 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Undo on a deleted draft waits while the drafts are read, so a press is never lost. A chip over the message box loses the name of what you deleted, and says why it sends nothing once you took the site back.
 - 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
-- 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
+- 2026-12-24 The clients of Codex, Claude Code, Grok Build, OpenCode, Antigravity, Kiro and Pi read a reached usage limit and its reset time from the messages the tools already send.
