@@ -8,6 +8,7 @@ import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
 import {
   deleteNow,
   fade,
+  openNow,
   putNow,
   readNow,
   stashes,
@@ -158,7 +159,7 @@ void test("a deleted message never reaches the box", async () => {
 /** What the menu offers to put back, by its words. */
 const offered = (key: string) => stashes.get(key).deleted.map(({ text }) => text);
 
-void test("deleted messages come back together, the oldest first, so the list has its order again", async () => {
+void test("deleted messages come back together, the oldest first, so the newest of them stands first", async () => {
   const start = held("Three.", "Two.", "One.").map((message, at) => ({
     ...message,
     at: `2026-12-2${4 - at}`,
@@ -196,6 +197,66 @@ void test("a deleted message the app could not put back is still offered, until 
     [offered("stash-12"), now("stash-12").list, now("stash-12").problem],
     [[], ["One."], undefined],
   );
+});
+
+/** An application whose only message was deleted, and whose undo then failed. */
+async function undoFailedIn(key: string) {
+  const works = callsOver(held("One."));
+  await readNow(key, works.calls);
+  const [one] = stashes.get(key).held;
+  assert.ok(one !== undefined);
+  await deleteNow(key, one, works.calls);
+  await assert.rejects(undoNow(key, callsOver([], fail).calls), /disk is full/);
+  return works;
+}
+
+void test("a deleted message an undo failed on is still offered after the person was in another application", async () => {
+  const { calls } = await undoFailedIn("stash-15");
+  // Leaving ends what the menu offers, and coming back reads the list.
+  fade("stash-15");
+  await readNow("stash-15", calls);
+  fade("stash-15");
+  assert.deepEqual([offered("stash-15"), now("stash-15").problem], [["One."], undefined]);
+  await undoNow("stash-15", calls);
+  assert.deepEqual([offered("stash-15"), now("stash-15").list], [[], ["One."]]);
+  // What is deleted after that goes for good as ever.
+  const [one] = stashes.get("stash-15").held;
+  assert.ok(one !== undefined);
+  await deleteNow("stash-15", one, calls);
+  fade("stash-15");
+  assert.deepEqual(offered("stash-15"), []);
+});
+
+void test("a deleted message an undo failed on is still offered after another was put aside, and comes back before one deleted later", async () => {
+  const { calls, asked } = await undoFailedIn("stash-16");
+  write("stash-16", "Two.");
+  await putNow("stash-16", calls);
+  fade("stash-16");
+  assert.deepEqual([stashes.get("stash-16").said, offered("stash-16")], [undefined, ["One."]]);
+  // One deleted to make room is older than the one that waits for it.
+  const [two] = stashes.get("stash-16").held;
+  assert.ok(two !== undefined);
+  await deleteNow("stash-16", { ...two, at: "2026-12-01" }, calls);
+  await undoNow("stash-16", calls);
+  assert.deepEqual(asked.slice(-2), ["put One.", "put Two."]);
+});
+
+void test("the menu reads the list as it opens when it was never read or its last read failed, and then alone", async () => {
+  const { calls } = callsOver(held("One."));
+  const broken = { ...calls, stashedMessages: async () => fail() };
+  await openNow("stash-17", calls);
+  assert.deepEqual(now("stash-17").list, ["One."]);
+  // A list that is known is not read for each opening.
+  await openNow("stash-17", broken);
+  await assert.rejects(readNow("stash-17", broken), /disk is full/);
+  assert.equal(now("stash-17").problem, "read");
+  await openNow("stash-17", callsOver(held("One.", "Two.")).calls);
+  assert.deepEqual([now("stash-17").list, now("stash-17").problem], [["One.", "Two."], undefined]);
+  // The words of another failure stand as the menu opens with them.
+  write("stash-17", "Mine.");
+  await assert.rejects(putNow("stash-17", callsOver([], fail).calls), /disk is full/);
+  await openNow("stash-17", calls);
+  assert.equal(now("stash-17").problem, "put");
 });
 
 void test("a message that was not deleted is not offered back, and one taken back is not either", async () => {

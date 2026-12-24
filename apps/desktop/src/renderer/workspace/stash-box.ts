@@ -15,6 +15,8 @@ interface StashState {
   readonly said: "kept" | "back" | undefined;
   /** The messages deleted in the last seconds, which can still be put back. */
   readonly deleted: readonly StashedMessage[];
+  /** An undo failed on them, so they are offered until they are back, whatever comes after. */
+  readonly undoFailed: boolean;
   /** What did not work, until the next step. "fields" is a message with no room for them. */
   readonly problem: "read" | "put" | "drop" | "fields" | "undo" | undefined;
 }
@@ -25,6 +27,7 @@ const EMPTY: StashState = {
   busy: false,
   said: undefined,
   deleted: [],
+  undoFailed: false,
   problem: undefined,
 };
 
@@ -60,6 +63,15 @@ const busy = (application: string): boolean => stashes.get(application).busy;
 
 export async function readNow(application: string, calls: StashCalls): Promise<void> {
   if (!busy(application)) await step(application, "read", () => calls.stashedMessages(application));
+}
+
+/**
+ * Reads the list as the menu opens, when it was never read or the last read failed. Another step
+ * that failed opens the menu with its own words, which a read would take away.
+ */
+export async function openNow(application: string, calls: StashCalls): Promise<void> {
+  const { read, problem } = stashes.get(application);
+  if (!read || problem === "read") await readNow(application, calls);
 }
 
 /** Puts the box's message aside and empties the box once it is kept. */
@@ -110,11 +122,16 @@ export async function deleteNow(
   stashes.change(application, (now) => ({ ...now, deleted: [...now.deleted, message] }));
 }
 
-/** Puts the deleted messages back, the oldest first, so the list is in its order again. */
+/**
+ * Puts the deleted messages back as the newest ones, each with a new time. The oldest goes first,
+ * and what an undo failed on goes before what was deleted later to make room for it.
+ */
 export async function undoNow(application: string, calls: StashCalls): Promise<void> {
-  const { deleted } = stashes.get(application);
+  const { deleted, undoFailed } = stashes.get(application);
   if (busy(application) || deleted.length === 0) return;
-  let left = deleted.toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
+  let left = undoFailed
+    ? deleted
+    : deleted.toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
   try {
     for (const { text, fields } of left) {
       await step(application, "undo", () => calls.putMessageAside({ application, text, fields }));
@@ -122,7 +139,7 @@ export async function undoNow(application: string, calls: StashCalls): Promise<v
     }
     set(application, { said: "back" });
   } finally {
-    set(application, { deleted: left });
+    set(application, { deleted: left, undoFailed: left.length > 0 });
   }
 }
 
@@ -131,5 +148,5 @@ export const fade = (application: string): void =>
   stashes.change(application, (now) => ({
     ...now,
     said: undefined,
-    deleted: now.problem === "undo" ? now.deleted : [],
+    deleted: now.undoFailed ? now.deleted : [],
   }));
