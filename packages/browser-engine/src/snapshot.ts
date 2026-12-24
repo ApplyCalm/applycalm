@@ -2,7 +2,16 @@
 // (ARCHITECTURE §4.2). Playwright connects through the relay at the first read.
 import type { WebContents } from "electron";
 import type { Page } from "playwright-core";
-import { asideOf, nowOf, type ReadsAside, takingTurns, timedReads } from "./aside.ts";
+import {
+  asideOf,
+  forgetRead,
+  type KeptRead,
+  lastReadOf,
+  nowOf,
+  type ReadsAside,
+  takingTurns,
+  timedReads,
+} from "./aside.ts";
 import { asksPerson } from "./asks-person.ts";
 import { byAgent } from "./box-owner.ts";
 import { type BoxesRead, type BoxesTold, boxWaits, onceFree, readsBoxes } from "./boxes.ts";
@@ -10,6 +19,7 @@ import { childPagesOf } from "./child-tabs.ts";
 import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { withFileTypes } from "./file-types.ts";
+import { type Documents, documentsOf, framesGoing, letDocumentsGo } from "./frame-refs.ts";
 import { framesKnown } from "./frames-known.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
@@ -80,14 +90,14 @@ export interface PageReader {
   /**
    * Reads what the tab shows now, within `inRead`, by the refs of the agent's last read, for an act
    * the person is asked about, or nothing when the page takes too long. The agent sees nothing of
-   * it, and its last read stays as it was, unless a frame shows another document since.
+   * it, and its last read stays as it was, but for the frames that show another document since.
    */
   readonly shownNow: (tab: Page) => Promise<ReadonlyMap<string, Seen> | undefined>;
   /**
    * Reads the tab for the person, as `snapshot` does for the agent, and runs `use` on what it gave
    * before any other read or act. The agent's last read, the hosts it may open and what boxes told
    * stay as they were, so it learns nothing from this one, also when it fails, runs out of time or
-   * is stopped. Only once a frame shows another document since that read is it no longer good.
+   * is stopped. Only a frame that shows another document since takes its part of that read along.
    */
   readonly aside: ReadsAside;
   /** Whether a box that waits for the person holds the reads and the acts of the tab. */
@@ -258,16 +268,6 @@ const watchingOf = (page: WebContents, frames: FrameWatch, document: () => numbe
 /** The site an address is on, which a move within its page keeps, as a page's script may move. */
 const siteOf = (address: string) => URL.parse(address)?.origin ?? address;
 
-/** Tells whether a frame of `tab` went from now, which may leave its address list as it was. */
-function framesGoing(tab: Page) {
-  let went = false;
-  const go = () => {
-    went = true;
-  };
-  tab.on("framedetached", go);
-  return { went: () => went, stop: () => tab.off("framedetached", go) };
-}
-
 /**
  * One read of `tab`, or nothing when a frame moved, went or came while it ran. Playwright meets
  * each frame of a page it has just connected to during its first read, so that read changes the
@@ -312,19 +312,21 @@ async function readOnce(
   ]);
   if (asks === true || state.found.theirs.size > 0) boxes?.asksPerson();
   if (tree === undefined || asks === undefined) return undefined;
-  const [links, typed] = await Promise.all([
+  const [links, typed, documents] = await Promise.all([
     linksOf(tab, tree).catch(moved),
     withFileTypes(tab, tree).catch(moved),
+    documentsOf(tab, shown.seen.keys()).catch(moved),
   ]);
   // The tab may have left its page while it was read.
   const address = tab.url();
   const after = refusalAt(address);
   if (after !== undefined) return { result: { refused: after }, links: new Map() };
-  if (links === undefined || typed === undefined) return undefined;
+  if (links === undefined || typed === undefined || documents === undefined) return undefined;
   // The title is read before the frames are checked, so it is the title of the page read.
   const title = await tab.title().catch(moved);
   if (title === undefined || changed()) return undefined;
-  return { result: { read: { address, title, tree: typed } }, links, seen: shown.seen, boxes };
+  const read = { address, title, tree: typed };
+  return { result: { read }, links, seen: shown.seen, documents, boxes };
 }
 
 interface Read {
@@ -332,6 +334,8 @@ interface Read {
   readonly links: ReadonlyMap<string, string>;
   /** Each element of a read by its ref, with its name as the page gave it, for the guard. */
   readonly seen?: ReadonlyMap<string, Seen>;
+  /** The document of each frame it showed, before the frames were found to hold still. */
+  readonly documents?: Documents;
   readonly boxes?: BoxesRead | undefined;
 }
 
@@ -412,43 +416,38 @@ function collectHosts(named: Set<string>, links: ReadonlyMap<string, string>): v
   for (const address of links.values()) if (hostOf(address) !== "") named.add(hostOf(address));
 }
 
-interface ReaderState {
-  links: ReadonlyMap<string, string>;
-  seen: ReadonlyMap<string, Seen> | undefined;
+interface ReaderState extends KeptRead {
   documents: number;
-  /** How many documents the frames had committed at the agent's last read. */
-  commits: number;
   /** The refs of the fields found the person's in the document, theirs until another one comes. */
   readonly found: Found;
 }
 
 /** A reader's state before its first read. */
 function newState(): ReaderState {
-  return { links: new Map(), seen: undefined, documents: 0, commits: 0, found: noneFound() };
-}
-
-function resetSnapshot(state: ReaderState): void {
-  state.links = new Map();
-  state.seen = undefined;
+  const nothing = { links: new Map(), seen: undefined, shown: new Map() };
+  return { ...nothing, documents: 0, commits: 0, found: noneFound() };
 }
 
 /** Forgets what the last read showed, as the tab starts to load another document. */
 function leaveDocument(state: ReaderState): void {
   state.documents += 1;
-  resetSnapshot(state);
+  forgetRead(state);
 }
 
-function applyRead(
+async function applyRead(
   state: ReaderState,
   named: Set<string>,
   kept: boolean,
   found: Read,
-): SnapshotResult {
+): Promise<SnapshotResult> {
+  const { shown } = state;
   state.links = kept ? found.links : new Map();
   state.seen = kept ? found.seen : undefined;
+  state.shown = found.documents ?? new Map();
   collectHosts(named, state.links);
   const { result, boxes } = found;
   const told = "read" in result ? boxes?.take() : undefined;
+  await letDocumentsGo(shown);
   return told === undefined ? result : { ...result, boxes: told };
 }
 
@@ -512,12 +511,11 @@ export function pageReaderFor(
     if (late.over) return undefined;
     // The tab may have gone back to one while this waited, and the read is of what it shows since.
     if (isOthers(page, application)) return { refused: "no_page" };
-    if (aside) return found.result;
+    if (aside) return letDocumentsGo(found.documents).then(() => found.result);
     state.commits = frames.commits();
     return applyRead(state, named, state.documents === reading, found);
   };
-  const isOld = () => state.commits !== frames.commits();
-  const last = { isOld, forget: () => resetSnapshot(state) };
+  const last = lastReadOf(state, frames.commits);
   const reads = timedReads(playwright, last, async (aside, drop, stops) => {
     if (closed()) throw new Error("The page reader is closed");
     return unlessBox(held, await readWithin(limit, (late) => read(late, aside), drop, stops));

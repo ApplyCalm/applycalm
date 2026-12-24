@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { yesInHost, yesPageInHost } from "./tab-host-run.ts";
+import { yesFramesInHost, yesInHost, yesPageInHost } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
@@ -73,6 +73,28 @@ void test(
         [{ label: "Morning", value: "early", place: 1 }],
         [{ label: "Evening", value: "Morning", place: 2 }],
       ],
+    });
+  },
+);
+
+void test(
+  "a frame that loads another page takes only its own fields from what the agent read",
+  LIMIT,
+  async () => {
+    const seen = await yesFramesInHost(
+      freshFolder("act-yes-frames"),
+      forms.pageUrl("asked-frames"),
+    );
+    const both = { looks: [WAITS, WAITS], typed: [{ acted: true }, { acted: true }] };
+    const gone = { refused: "unknown_element" };
+    assert.deepEqual(seen, {
+      own: both,
+      framed: both,
+      filled: "Mira|Mira|Mira|Mira",
+      // The frame's new document has a field of the same name, which the agent has not read.
+      beside: WAITS,
+      reloaded: [gone, gone],
+      left: "Mira|Mira||",
     });
   },
 );

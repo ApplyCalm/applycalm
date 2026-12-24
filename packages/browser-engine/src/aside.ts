@@ -1,6 +1,8 @@
 // A read of the tab for the person, who points at a field of it, between the agent's own reads and
 // acts, and the turns all of them take (snapshot.ts).
 import type { Page } from "playwright-core";
+import type { Seen } from "./elements.ts";
+import { type Documents, refsIn, stillShown } from "./frame-refs.ts";
 import type { Snapshot, SnapshotResult } from "./snapshot.ts";
 
 /** What a read for the person gave, or why the page could not be read. */
@@ -64,14 +66,57 @@ interface Connection {
   readonly end: () => Promise<void>;
 }
 
-/** The agent's last read: whether a frame shows another document since, and how it is forgotten. */
+/** What a reader keeps of the agent's last read. */
+export interface KeptRead {
+  links: ReadonlyMap<string, string>;
+  seen: ReadonlyMap<string, Seen> | undefined;
+  /** The document each frame showed. */
+  shown: Documents;
+  /** How many documents the frames had committed. */
+  commits: number;
+}
+
+export function forgetRead(kept: KeptRead): void {
+  kept.links = new Map();
+  kept.seen = undefined;
+}
+
+/** The agent's last read: whether a frame may show another document since, and how it is forgotten. */
 interface LastRead {
   readonly isOld: () => boolean;
   readonly forget: () => void;
+  /** Forgets what it showed in the frames that show another document, unless `over` aborts first. */
+  readonly forgetOld: (over: AbortSignal) => Promise<void>;
+}
+
+/** The last read `kept` holds, where the frames have committed `commits` documents by now. */
+export const lastReadOf = (kept: KeptRead, commits: () => number): LastRead => ({
+  isOld: () => kept.commits !== commits(),
+  forget: () => forgetRead(kept),
+  forgetOld: async (over) => {
+    const same = await stillShown(kept.shown);
+    if (over.aborted || kept.seen === undefined) return;
+    kept.links = refsIn(kept.links, same);
+    kept.seen = refsIn(kept.seen, same);
+  },
+});
+
+/** How long the frames have to say whether each still shows its document. */
+const FRAMES_MS = 2000;
+
+/**
+ * Forgets the refs of each frame that shows another document, once the tab was read for someone
+ * else. That read gave them out again, to fields the agent has not seen.
+ */
+async function leaveOld({ isOld, forget, forgetOld }: LastRead): Promise<void> {
+  if (!isOld()) return;
+  const left = await within(FRAMES_MS, forgetOld, undefined);
+  if ("refused" in left) forget();
 }
 
 /** A read, for the agent or aside for the person, and what ends one that ran out of time. */
-export function timedReads(connection: Connection, { isOld, forget }: LastRead, read: Reads) {
+export function timedReads(connection: Connection, last: LastRead, read: Reads) {
+  const { forget } = last;
   const drop = async () => {
     forget();
     await connection.end();
@@ -86,8 +131,7 @@ export function timedReads(connection: Connection, { isOld, forget }: LastRead, 
       // A late read for the person leaves the agent its connection, with the refs it acts by.
       return await read(true, () => Promise.resolve(), stops);
     } finally {
-      // The read gave the refs of a frame's old document out again, to fields of its new one.
-      if (isOld()) forget();
+      await leaveOld(last);
     }
   };
   return { agents: (stops?: AbortSignal) => read(false, drop, stops), aside };
@@ -95,14 +139,13 @@ export function timedReads(connection: Connection, { isOld, forget }: LastRead, 
 
 /** What `read` gives of the tab within `limit` milliseconds, in a turn that already acts on it. */
 export const nowOf =
-  <A>({ isOld, forget }: LastRead, limit: number, read: (tab: Page) => Promise<A>) =>
+  <A>(last: LastRead, limit: number, read: (tab: Page) => Promise<A>) =>
   async (tab: Page): Promise<A | undefined> => {
     try {
       const now = await within(limit, () => read(tab), undefined);
       return "value" in now ? now.value : undefined;
     } finally {
-      // As after a read aside, a frame's old refs could name the fields of its new document.
-      if (isOld()) forget();
+      await leaveOld(last);
     }
   };
 

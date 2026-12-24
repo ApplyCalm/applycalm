@@ -133,6 +133,8 @@ if (userData === undefined || page === undefined || result === undefined) {
       if (run === "takes") return (await import("./tab-takes.ts")).takesOfTab({ page, result });
       if (run === "yes-page")
         return (await import("./tab-yes-page.ts")).yesOnPage({ page, result });
+      if (run === "yes-frames")
+        return (await import("./tab-yes-frames.ts")).yesInFrames({ page, result });
       if (run === "yes") return (await import("./tab-yes.ts")).yesOfTab({ page, result });
       if (run === "picks") return (await import("./tab-picks.ts")).picksOfTab({ page, result });
       if (run === "boxes") return (await import("./tab-boxes.ts")).boxesOfTab({ page, result });

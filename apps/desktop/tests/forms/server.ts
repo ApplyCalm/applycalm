@@ -98,6 +98,7 @@ const PAGES = {
   "field-guard": { action: "/applications" },
   takes: { action: "/applications" },
   "asked-steps": { action: "/applications" },
+  "asked-frames": { action: "/applications" },
   "button-lists": { action: "/applications" },
   "kept-focus": { action: "/applications" },
   picks: { action: "/applications" },
