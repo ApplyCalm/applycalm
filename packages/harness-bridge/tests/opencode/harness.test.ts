@@ -111,6 +111,32 @@ async function testDeletionFailure() {
   }
 }
 
+/** OpenCode's own error for the task, as it sends one for a limit of the person's key. */
+async function testLimit() {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { plantOpenCode } = await import("./installation.ts");
+  const root = await mkdtemp(join(tmpdir(), "oc-limit-"));
+  try {
+    const setup = { program: plantOpenCode(root), home: root, path: root };
+    const harness = openCodeHarness(setup, { source: "direct", model: "openai/sample" });
+    for (const file of ["connected", "limited"]) await writeFile(join(root, file), "");
+    const server = {
+      url: "http://127.0.0.1:1234/mcp",
+      authorization: "Bearer sample",
+      toolTimeoutSec: 60,
+    };
+    const turn = { cwd: root, task: "Read", prompt: "Sample", compactPrompt: "", server };
+    const result = await Effect.runPromise(Effect.result(harness.runTurn(turn)));
+    assert.ok(Result.isFailure(result));
+    assert.equal(result.failure.step, "prompt");
+    assert.deepEqual(result.failure.limit, { said: "Rate limit exceeded" });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
 async function waitForCall(root: string, name: string) {
   const { watch, readFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
@@ -209,6 +235,7 @@ void describe("OpenCode harness", { concurrency: true }, () => {
     "deletion failure stays typed and the completed replies stay separate",
     testDeletionFailure,
   );
+  void test("OpenCode's error for the task names the limit it reached", testLimit);
   void test("Stop reaches a stalled ACP handshake", testStopStalledHandshake);
   void test(
     "Stop rejects permission, cancels the active ACP request and deletes the session",

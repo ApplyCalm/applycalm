@@ -26,7 +26,9 @@ const begins = (role: string) => answer({ type: "message_start", message: { role
 
 function reply(text: string, stopReason: string) {
   const content = [{ type: "text", text }];
-  answer({ type: "message_end", message: { role: "assistant", content, stopReason } });
+  const errorMessage = scenario === "limit" ? "429 You exceeded your current quota." : "Failed";
+  const failed = stopReason === "error" ? { errorMessage } : {};
+  answer({ type: "message_end", message: { role: "assistant", content, stopReason, ...failed } });
 }
 
 if (scenario === "catalog" && process.argv[3] === "--version") {
@@ -111,7 +113,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     answer({ type: "agent_end" });
     reply(
       "Finished",
-      scenario === "failure" ? "error" : scenario === "aborted" ? "aborted" : "stop",
+      scenario === "failure" || scenario === "limit"
+        ? "error"
+        : scenario === "aborted"
+          ? "aborted"
+          : "stop",
     );
     if (scenario === "pipe" || scenario === "crash") {
       const child = spawn(process.execPath, [join(import.meta.dirname, "pipe.ts")], {

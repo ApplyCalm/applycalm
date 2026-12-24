@@ -29,6 +29,7 @@
     "./playbooks": "./src/playbooks.ts",
     "./steer": "./src/steer.ts",
     "./turn-programs": "./src/turn-programs.ts",
+    "./usage-limits": "./src/usage-limits.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/job-mentioned": "./src/tools/job-mentioned.ts",

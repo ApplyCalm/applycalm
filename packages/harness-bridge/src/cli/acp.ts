@@ -180,8 +180,9 @@ const commandFor = (
     catch: () => new CliFailure({ provider, step: "config" }),
   });
 
+const partsOf = ({ step, limit }: AcpFailure) => ({ step, ...(limit ? { limit } : {}) });
 const named = (provider: AcpProvider) => (failure: AcpFailure | CliFailure) =>
-  failure instanceof CliFailure ? failure : new CliFailure({ provider, step: failure.step });
+  failure instanceof CliFailure ? failure : new CliFailure({ ...partsOf(failure), provider });
 
 // Kiro opens a browser to sign in when a signed-out person starts anything but this command.
 const signedIn = (provider: AcpProvider, setup: CliSetup, cwd: string) =>

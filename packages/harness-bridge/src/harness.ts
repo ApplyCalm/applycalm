@@ -5,6 +5,7 @@ import type { Effect } from "effect";
 import type { AskPerson } from "./asks.ts";
 import type { ApplyCalmServer } from "./codex/lockdown.ts";
 import type { Steer } from "./steer.ts";
+import type { HearsLimits } from "./usage-limits.ts";
 
 /** A model an agent offers the person. */
 export interface ListedModel {
@@ -34,6 +35,8 @@ export interface HarnessTurn {
    * A harness that fails before that never calls it.
    */
   readonly started?: () => void;
+  /** Hears what the harness tells of the person's usage limits, from one that tells of them. */
+  readonly limits?: HearsLimits;
   /** Gets the way to send words into the turn, from a harness that takes them while it works. */
   readonly takesWords?: (steer: Steer) => void;
   /** Shows the person what the agent asks before it acts, in a run with their own setup alone. */

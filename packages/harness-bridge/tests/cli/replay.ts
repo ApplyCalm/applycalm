@@ -16,6 +16,15 @@ appendFileSync(join(folder, "calls"), JSON.stringify([tool, ...args]) + "\n");
 const say = (text: string) =>
   print({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
 
+const LIMIT = "You've hit your session limit · resets 3pm";
+/** Claude Code tells of the limit, then says so in the place of a reply. */
+function limited() {
+  const info = { rateLimitType: "five_hour", utilization: 1, resetsAt: 1_800_000_000 };
+  print({ type: "rate_limit_event", rate_limit_info: { status: "rejected", ...info } });
+  const content = [{ type: "text", text: LIMIT }];
+  print({ type: "assistant", message: { role: "assistant", content }, error: "rate_limit" });
+}
+
 async function claude() {
   if (args[0] === "auth") return print({ loggedIn: !signedOut });
   if (model.startsWith("steer")) return steeredClaude(folder, model);
@@ -61,7 +70,14 @@ async function claude() {
   }
   say("https://jobs.example/role");
   if (model === "waits") return new Promise<void>((done) => setTimeout(done, 60_000));
-  if (model !== "cut") print({ type: "result", subtype: "success", is_error: model === "error" });
+  if (model === "limit") limited();
+  if (model !== "cut")
+    print({
+      type: "result",
+      subtype: "success",
+      is_error: model === "error" || model === "limit",
+      ...(model === "limit" ? { api_error_status: 429, result: LIMIT } : {}),
+    });
 }
 
 const use = (name: string, input: object) => ({
@@ -115,7 +131,9 @@ async function grok() {
     print({ type: "tool_call", subtype: "started", call_id: "one", tool_call: call });
   if (calls[model]) return new Promise<void>((done) => setTimeout(done, 60_000));
   say("Filled");
-  print({ type: "result", subtype: "success", is_error: false });
+  const refused = { subtype: "error", is_error: true, result: "429 Too Many Requests" };
+  const ended = model === "limit" ? refused : { subtype: "success", is_error: false };
+  print({ type: "result", ...ended });
 }
 
 const option = (id: string, currentValue: string, values: readonly string[]) => ({
@@ -198,6 +216,11 @@ async function agent() {
     else if (method === "session/close") answer({});
     if (steered?.takes(id, method)) continue;
     if (method !== "session/prompt") continue;
+    if (existsSync(join(folder, "limited"))) {
+      const data = { details: "Usage limit reached. Resets at 2027-01-15T10:00:00+02:00" };
+      print({ jsonrpc: "2.0", id, error: { code: -32603, message: "Internal error", data } });
+      continue;
+    }
     const tell = (update: object) =>
       print({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
     if (existsSync(join(folder, "strays")))

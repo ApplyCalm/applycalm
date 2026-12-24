@@ -3,6 +3,7 @@ import { unlink } from "node:fs/promises";
 import { Data, Effect, Schema } from "effect";
 import type { HarnessTurn } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
+import { type Limit, limitOfError } from "../usage-limits.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 import type { PiModel } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
@@ -15,7 +16,11 @@ interface Command {
   readonly env: Readonly<Record<string, string>>;
 }
 
-export class PiFailure extends Data.TaggedError("PiFailure")<{ step: string }> {}
+export class PiFailure extends Data.TaggedError("PiFailure")<{
+  step: string;
+  /** The person's usage limit, when that is what ended the turn. */
+  limit?: Limit;
+}> {}
 
 const model = Schema.Struct({
   provider: Schema.String,
@@ -55,6 +60,7 @@ const message = Schema.decodeUnknownSync(
   Schema.Struct({
     role: Schema.Literal("assistant"),
     stopReason: Schema.String,
+    errorMessage: Schema.optionalKey(Schema.Unknown),
     content: Schema.Array(
       Schema.Struct({
         type: Schema.String,
@@ -200,6 +206,7 @@ function heedSteers(rpc: Rpc, steers: Steers, task: { begun: boolean }, event: F
 
 async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers: Steers) {
   let reason: string | undefined;
+  let limit: Limit | undefined;
   let acknowledged = false;
   const task = { begun: false };
   for await (const event of rpc.events) {
@@ -220,12 +227,13 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers:
       // Pi could start on words it has not read, so the end clears them as a stop does.
       if (steers.waiting().length === 0) rpc.settled();
       if (acknowledged && event.aborted === false && reason === "stop") return "completed";
-      throw new PiFailure({ step: "incomplete" });
+      throw new PiFailure({ step: "incomplete", ...(limit ? { limit } : {}) });
     }
     if (event.type !== "message_end") continue;
     if (role(event.message).role !== "assistant") continue;
     const reply = message(event.message);
     reason = reply.stopReason;
+    limit = reason === "error" ? limitOfError(reply.errorMessage) : undefined;
     if (signal.aborted || (reason !== "stop" && reason !== "toolUse")) continue;
     const words = reply.content
       .filter((item) => item.type === "text")

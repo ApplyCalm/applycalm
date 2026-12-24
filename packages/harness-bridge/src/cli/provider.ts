@@ -1,6 +1,7 @@
 // The providers whose own installed command line tool ApplyCalm starts for each turn, as T3 Code does.
 import { Data } from "effect";
 import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
+import type { Limit } from "../usage-limits.ts";
 
 export const cliProviders = ["claude", "antigravity", "grok", "kiro"] as const;
 export type CliProvider = (typeof cliProviders)[number];
@@ -27,6 +28,8 @@ export const takesEffort = (models: readonly CliModel[], { model, effort }: CliP
 export class CliFailure extends Data.TaggedError("CliFailure")<{
   readonly provider: CliProvider;
   readonly step: string;
+  /** The person's usage limit, when that is what ended the turn. */
+  readonly limit?: Limit;
 }> {}
 
 export type CliTurn = HarnessTurn | SearchTurn;

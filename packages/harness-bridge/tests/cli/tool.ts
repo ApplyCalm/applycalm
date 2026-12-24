@@ -16,6 +16,7 @@ import { Effect, Result } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider } from "../../src/cli/provider.ts";
 import type { Steer } from "../../src/steer.ts";
+import type { LimitWindow } from "../../src/usage-limits.ts";
 
 // macOS checks a new program file the first time it starts, for seconds when many are new at once.
 // Every stand-in is therefore a link to one script, which has started before the first test.
@@ -117,6 +118,7 @@ function toolIn(folder: string, provider: CliProvider) {
   const cwd = join(folder, "run");
   mkdirSync(cwd);
   const said: string[] = [];
+  const limits: (readonly LimitWindow[])[] = [];
   const found: string[] = [];
   let starts = 0;
   let save: (() => Promise<void>) | undefined;
@@ -131,7 +133,8 @@ function toolIn(folder: string, provider: CliProvider) {
       await save?.();
     },
   };
-  const turn = { ...base, server: SERVER };
+  const heard = (windows: readonly LimitWindow[]) => limits.push(windows);
+  const turn = { ...base, server: SERVER, limits: heard };
   const search = {
     ...base,
     found: async (addresses: readonly string[]) => {
@@ -147,6 +150,7 @@ function toolIn(folder: string, provider: CliProvider) {
     cwd,
     said,
     found,
+    limits,
     starts: () => starts,
     turn: (model: string) => harness(model).runTurn(turn),
     run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>

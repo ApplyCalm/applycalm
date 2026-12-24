@@ -119,8 +119,9 @@ function speak(messageId: string, text: string) {
 
 /** Requests OpenCode answers with an error, each with the file that cues it. */
 const REFUSED = [
-  ["session/delete", "reject-delete"],
-  ["session/set_config_option", "levels-fail"],
+  ["session/delete", "reject-delete", "No"],
+  ["session/set_config_option", "levels-fail", "No"],
+  ["session/prompt", "limited", "Rate limit exceeded"],
 ] as const;
 
 export async function replay(root: string, log: (method: string) => void) {
@@ -149,8 +150,10 @@ export async function replay(root: string, log: (method: string) => void) {
           }),
         )(params),
       );
-    if (REFUSED.some(([asked, cue]) => method === asked && existsSync(join(root, cue)))) {
-      console.log(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message: "No" } }));
+    const refused = REFUSED.find(([asked, cue]) => method === asked && existsSync(join(root, cue)));
+    if (refused) {
+      const error = { code: -32603, message: refused[2] };
+      console.log(JSON.stringify({ jsonrpc: "2.0", id, error }));
       continue;
     }
     if (method === "session/prompt") {

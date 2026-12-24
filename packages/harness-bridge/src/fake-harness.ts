@@ -8,6 +8,7 @@ import { byTime, type FakeAsk, makeAsks } from "./fake-asks.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 import { steersOf } from "./steer.ts";
+import type { LimitWindow } from "./usage-limits.ts";
 import { spawnTold, TurnPrograms } from "./turn-programs.ts";
 
 const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
@@ -36,7 +37,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
  * once the file a call or a request waits for exists. A turn makes the requests of `asks` before its
  * calls, or after them where one says `afterCalls`. A turn with a `program` runs it beside its calls,
- * as a harness runs its agent, and once stopped ends only when that program has. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
+ * as a harness runs its agent, and once stopped ends only when that program has. As it starts it
+ * tells of the usage limits of `limits`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
   readonly asks?: readonly FakeAsk[];
@@ -54,6 +56,7 @@ export interface FakeEnd {
   readonly starts?: (signal: AbortSignal) => Promise<void>;
   readonly reads?: (signal: AbortSignal) => Promise<void>;
   readonly program?: string;
+  readonly limits?: readonly LimitWindow[];
 }
 
 // An act whose element, or a move whose link, the script names by role and name, since a ref is
@@ -209,7 +212,7 @@ export function fakeHarness(
   const { says, finds = [], ended = "completed", fails, stops, released, halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
-    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords">,
+    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords" | "limits">,
     work: (signal: AbortSignal) => Promise<void>,
   ) => {
     if (fails !== undefined) return Effect.fail(fails);
@@ -221,6 +224,7 @@ export function fakeHarness(
         // A start that ends after its turn stopped, as a file written on, never starts the turn.
         signal.throwIfAborted();
         turn.started?.();
+        if (end.limits) turn.limits?.(end.limits);
         await told?.(turn.task);
         steers.open();
         await work(signal);

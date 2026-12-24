@@ -57,7 +57,9 @@ async function run(scenario: string, effort?: string, starts?: string[]) {
       ),
     ]);
     const calls = await readFile(join(cwd, "calls"), "utf8");
-    return { end: Result.isFailure(result) ? result.failure.step : result.success, calls, words };
+    const failure = Result.isFailure(result) ? result.failure : undefined;
+    const end = Result.isFailure(result) ? result.failure.step : result.success;
+    return { end, calls, words, ...(failure?.limit ? { limit: failure.limit } : {}) };
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
@@ -102,6 +104,13 @@ async function testWrongModelOrExtension() {
     ["missing", "extension"],
   ] as const)
     assert.deepEqual(await run(scenario), { end, calls: "get_state\n", words: [] });
+}
+
+async function testLimit() {
+  const said = "429 You exceeded your current quota.";
+  assert.deepEqual((await run("limit")).limit, { said });
+  const { end, limit } = await run("failure");
+  assert.deepEqual([end, limit], ["incomplete", undefined]);
 }
 
 async function testNormalSettlement() {
@@ -164,16 +173,16 @@ void describe("Pi RPC client", { concurrency: true }, () => {
       words: [],
     });
   });
-  void test("an error saving Pi's words reaches the workspace", async () => {
-    await assert.rejects(run("storage"), /Sample workspace write failed/);
-  });
+  void test("an error saving Pi's words reaches the workspace", () =>
+    assert.rejects(run("storage"), /Sample workspace write failed/));
   void test("Pi omits partial text from errors and aborted messages", async () => {
     for (const scenario of ["failure", "aborted"])
       assert.deepEqual((await run(scenario)).words, ["First\u2028line\u2029second"]);
   });
-  void test("Pi settling after a model error does not complete the turn", async () => {
-    assert.equal((await run("failure")).end, "incomplete");
-  });
+  void test(
+    "a turn whose model failed is incomplete, and names a limit only when it reached one",
+    testLimit,
+  );
   void test("Pi sets a supported thinking level before sending the task", testSupportedEffort);
   void test("Pi refuses an unsupported thinking level before sending the task", () =>
     testUnsupportedOrClampedEffort("normal", "xhigh", "get_state\n"));
