@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The test of pointing in one application while the agent works on another waits for that agent's task before it counts the tasks.
 - 2026-12-24 Fixed: the agent's first look at a page could miss a form that sits in a frame of another site's frame. It now waits until each frame of the page is known, for three seconds at most.
 - 2026-12-24 A test shows that nothing goes in from a phone that leaves while its tap, key or text waits for the page to draw. What the live tab leaves open is Next 574 to 576.
 - 2026-12-24 The live tab on the phone refuses more: nothing goes in from a phone that left, a tap in another site's frame ends with that phone's control, Enter and the arrows open no list on an old picture, a hidden option cannot be chosen, a tap through a turned or mirrored frame is refused, and a very long list comes cut to 1 MB and says so.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The made-up form page of the tests checks who sends each message it takes, as CodeQL asked.
 - 2026-12-24 The tests of held forms wait for the agent's words in the feed alone, as the announcer for screen readers reads some of them out too.
 - 2026-12-24 The line above the phone's list from before the connection was lost is short again, as it now stays in place while the list scrolls.
-- 2026-12-24 A window opened right after the answer in the box that says ApplyCalm goes on stays open, and the next close asks nothing.
