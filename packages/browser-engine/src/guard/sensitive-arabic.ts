@@ -4,6 +4,9 @@
 // Arabic, matched after `plainWords`: a password, a date of birth, an ID's number, an account.
 export const ARABIC = [
   "كلمه المرور",
+  "كلمات المرور",
+  "كلمات مرور",
+  "كلمات السر",
   "رمز التحقق",
   "رمز تحقق",
   "كود التحقق",
@@ -183,3 +186,17 @@ export const ownForm = (plain: string): string =>
       /(?<![\p{L}\p{N}])(?!ال)(\p{L}{2,}?)(?:(ت)(?:ي|ك|كم|كن)|ك|كم|كن)(?![\p{L}\p{N}])/gu,
       (_word: string, stem: string, own: string | undefined) => `ال${stem}${ending(stem, own)}`,
     );
+
+// "And", "so", "with" and "to", which Arabic writes as one with a word that also ends in "your".
+const OWN_AFTER =
+  /(?<![\p{L}\p{N}])(?=[وفبل])([وف]?)([بل]?)(?=\p{L}{2,}(?:ك|كم|كن)(?![\p{L}\p{N}]))/gu;
+
+/**
+ * The forms of `plain` with "your" read as "the" (`ownForm`), its words also without "and" or "to"
+ * before them, as "وبطاقتك البنكية" reads "البطاقه البنكيه". A word may start with those letters
+ * itself, as "بطاقه" does, so each is left out alone and with the other.
+ */
+export function ownForms(plain: string): string[] {
+  const without = ["$2", "$1", ""].map((kept) => plain.replaceAll(OWN_AFTER, kept));
+  return [...new Set([...new Set([plain, ...without])].map(ownForm))];
+}

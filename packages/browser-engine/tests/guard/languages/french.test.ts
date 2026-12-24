@@ -28,11 +28,17 @@ testLanguage(FRENCH, {
     "next: Suivant | Étape suivante | Page suivante | Continuer | Poursuivre | Prochaine étape | Passer à l'étape suivante | À la prochaine étape",
     "save and go on: Enregistrer et continuer | Sauvegarder et continuer",
     "add: Ajouter une expérience | Ajoutez une formation",
+    "to a step or a page: Continuer vers la section suivante | Continuer à la page 2 sur 3 | Passer au suivant | Continuer vers l'étape 2 de 3",
+    "add a part: Ajouter une autre langue | Ajouter une compétence | Ajouter un emploi | Ajouter une nouvelle expérience",
   ],
   sends: [
     "send or apply, in other words: J'envoie ma candidature | Envoyez votre candidature | Déposer la candidature | Déposer votre candidature | Je postule",
     "send the application: Envoyer | Envoyer ma candidature | Soumettre | Postuler | Postulez maintenant | Candidater | Déposer ma candidature | Transmettre",
     "finish: Terminer | Finaliser ma candidature | Valider",
+  ],
+  uploads: [
+    "send a file: Envoyer un fichier | Envoyez votre CV | Envoyer une lettre",
+    "hand in a file: Soumettre un CV | Soumettez votre CV | Transmettre votre CV",
   ],
   persons: [
     "sign in or register: Se connecter | Me connecter | Connexion | Continuer en vous connectant | S'inscrire | Continuer l'inscription | Ajouter un compte | Continuer avec LinkedIn | Continuer sans compte | Continuer en tant qu'invité",
@@ -40,5 +46,6 @@ testLanguage(FRENCH, {
     "pay: Continuer vers le paiement | Payer | Acheter | Commander | Ajouter au panier",
     "a file: Ajouter un fichier | Ajouter des documents | Ajouter une pièce jointe | Ajouter des pièces jointes | Ajouter une photo | Ajouter une image | Ajouter un CV | Joindre | Télécharger",
     "keep the posting: Ajouter aux favoris",
+    "go on with the application: Continuer vers l'envoi | Continuer ma candidature | Continuer vers le formulaire | Poursuivre mon dossier | Continuer vers la soumission",
   ],
 });

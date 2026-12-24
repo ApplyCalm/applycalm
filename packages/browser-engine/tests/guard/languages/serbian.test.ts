@@ -27,11 +27,17 @@ testLanguage(SERBIAN, {
     "next: Даље | Следећи корак | Следећа | Иди на следећу страницу | Следеће | Настави | Наставите | Напред | Dalje | Sledeći korak | Sledeća | Idi na sledeću stranicu | Sledeće | Nastavi | Nastavite | Napred",
     "save and go on: Сачувај и настави | Сачувајте и наставите | Sačuvaj i nastavi | Sačuvajte i nastavite",
     "add: Додај искуство | Додајте образовање | Dodaj iskustvo | Dodajte obrazovanje",
+    "to a step or a page: Настави на корак 2 од 3 | Следећа страна | Nastavi na korak 2 od 3 | Sledeća strana",
+    "add a part: Додај језик | Додај вештину | Додај још | Додај посао | Dodaj jezik | Dodaj veštinu | Dodaj još | Dodaj posao",
   ],
   sends: [
     "send or apply, in other words: Konkuriši | Konkurišite",
     "send the application: Пошаљи | Пошаљите пријаву | Пријави се | Пријавите се | Поднеси пријаву | Pošalji | Pošaljite prijavu | Prijavi se | Prijavite se | Podnesi prijavu",
     "finish: Заврши | Готово | Završi | Gotovo",
+  ],
+  uploads: [
+    "send a file: Пошаљи фајл | Пошаљите биографију | Пошаљи писмо | Pošalji fajl | Pošaljite CV | Pošalji pismo",
+    "hand in a file: Поднеси биографију | Podnesi biografiju",
   ],
   persons: [
     "sign in or register: Пријава | Регистрација | Додај налог | Настави преко LinkedIn | Настави без пријаве | Настави као гост | Prijava | Registracija | Dodaj nalog | Nastavi preko LinkedIna | Nastavi bez prijave | Nastavi kao gost",
@@ -39,5 +45,6 @@ testLanguage(SERBIAN, {
     "pay: Плати | Настави на плаћање | Купи | Наручи | Додај у корпу | Plati | Nastavi na plaćanje | Kupi | Naruči | Dodaj u korpu",
     "a file: Додај датотеку | Додај фајл | Додај документ | Додај прилог | Приложи | Додај фотографију | Додај слику | Додај биографију | Dodaj datoteku | Dodaj fajl | Dodaj dokument | Dodaj prilog | Priloži | Dodaj fotografiju | Dodaj sliku | Dodaj biografiju | Dodaj CV",
     "keep the posting: Додај у омиљене | Dodaj u omiljene",
+    "go on with the application: Настави пријаву | Настави на образац | Настави на слање | Настави молбу | Nastavi prijavu | Nastavi na obrazac | Nastavi na slanje | Nastavi molbu",
   ],
 });

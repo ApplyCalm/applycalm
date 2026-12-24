@@ -6,6 +6,7 @@
 // the owner chose on 2026-12-23.
 
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
+import { mayName } from "./private-words.ts";
 import { JOINED, MOST_JOINERS } from "./readings.ts";
 import { type FieldWords, isSensitive, isShortName } from "./sensitive.ts";
 
@@ -131,14 +132,25 @@ export const holdsOdd = (text: string): boolean =>
   oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text));
 
 /**
+ * Whether the name of a button that gives an answer holds an odd character or a word of two scripts,
+ * of whose letters one may stand in for a Latin one. It is pressed as any button is.
+ */
+export const oddOnAnAnswer = (name: string): boolean =>
+  holdsOdd(name) || [name, name.normalize("NFKC")].some((text) => mixesScripts(text, () => false));
+
+/**
  * Whether the name of a button the agent would press holds an odd character, or a joiner or a word
  * of two scripts, which only a field's words may hold.
  */
 export const oddOnAButton = (name: string): boolean =>
-  holdsOdd(name) ||
-  [name, name.normalize("NFKC")].some(
-    (text) => text.search(JOINED) !== -1 || mixesScripts(text, () => false),
-  );
+  oddOnAnAnswer(name) || [name, name.normalize("NFKC")].some((text) => text.search(JOINED) !== -1);
+
+/**
+ * Whether a question to the person holds an odd character, or a joiner or a word of two scripts in
+ * words that may ask for what only they give, though the guard finds none it knows in them.
+ */
+export const oddToAsk = (text: string): boolean =>
+  holdsOdd(text) || (oddOnAButton(text) && mayName(text));
 
 /** A field's words, with the words its page wrote for it when the guard read them there. */
 export interface OddWords extends FieldWords {

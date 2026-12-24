@@ -29,7 +29,7 @@ const BETWEEN =
 // Letters a person may take for a Latin one, a dash or nothing, of which a longer run holds one
 // that is not: strokes and other plain shapes, a Hangul letter by itself, and Han that few read.
 const PLAIN_SHAPES =
-  /^[ロエㇿトㇳノメㇺナㇴレㇾニコヨリソンハㇵフクワムヌしくりこいつんひて一丨丶丿乀乁乙乚乛亅二十丁丅丄七八人入九口囗回工卜匚匸亡凵冂冖几巾内卩厂厶尸户己已巳彐廾卄廿甘丫了刀又乂父乃门門卂丹升日曰阝乇千下长爪从肉册冊尺丂弓与匕山之ー\u1100-\u11FF\u3131-\u318E\uA960-\uA97F\uD7B0-\uD7FF\u3400-\u4DBF\u{20000}-\u{3FFFF}]+$/u;
+  /^[ロエㇿトㇳノメㇺナㇴレㇾニコヨリソンハㇵフクワムヌしくりこいつんひて一丨丶丿乀乁乙乚乛亅二十丁丅丄七八人入九口囗回工卜匚匸亡凵冂冖几巾内卩厂厶尸户己已巳彐廾卄廿甘丫干亍巨闩句呂吕王玉土士壬上于毛屯臣丌兀五互且旦占田白目んちとズアイ了刀又乂父乃门門卂丹升日曰阝乇千下长爪从肉册冊尺丂弓与匕山之ー\u1100-\u11FF\u3131-\u318E\uA960-\uA97F\uD7B0-\uD7FF\u3400-\u4DBF\u{20000}-\u{3FFFF}]+$/u;
 
 // How much of a word before such letters tells a date, so a long word is read once.
 const NEAR = 8;

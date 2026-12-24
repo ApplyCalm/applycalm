@@ -2,6 +2,7 @@
 // open, in English and Arabic, by which a read finds what stands for a file field its page hides
 // (labelled.ts). They allow nothing: the guard judges the hidden field itself, and refuses one drawn
 // as a button that also sends, in every language that has a table too (ARCHITECTURE §4.4).
+import { givesAFile } from "./gives-file.ts";
 import { waysOf } from "./readings.ts";
 import { leadsIn } from "./sends.ts";
 import { sendsAsWell } from "./step-words.ts";
@@ -59,20 +60,24 @@ const isDone = (words: readonly string[], at: number): boolean =>
 
 const saidIn = (words: string) => wordsOf(words.replaceAll(/[&+]/g, " and "));
 
-// What parts two things a control does, as in "Upload CV / Submit application".
+// What parts two things a control does, as in "Upload CV / Submit application". After a comma the
+// second may be what a file is, so only one that sends counts.
 const PARTS = /[;؛/|]/;
+const COMMA = /[,،、,]/;
 
 /**
- * Whether a control that says `words` sends the application, whatever else it does. Words of two
- * scripts keep no order the rules know, so a word that sends counts anywhere in them.
+ * Whether a control that says `words` sends the application, whatever else it does, and not only a
+ * file, as "Enviar CV" does. Words of two scripts keep no order the rules know, so a word that sends counts anywhere in them.
  */
 export const alsoSends = (words: string): boolean =>
   words
     .split(PARTS)
+    .filter((part) => !waysOf(part).some(givesAFile))
     .some((part) =>
       waysOf(part).some(
         (way, reading) =>
           sendsAsWell(way) ||
+          way.split(COMMA).slice(1).some(sendsAsWell) ||
           saidIn(way).some(
             (word, at, each) => isOne(word, SENDS) && (reading > 0 || isDone(each, at)),
           ),

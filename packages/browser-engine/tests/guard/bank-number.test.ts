@@ -97,6 +97,91 @@ void test("phones, salaries, dates, addresses and codes of a person's own work a
     assert.equal(holdsBankNumber(text), false, text);
 });
 
+const CARD = "4111 1111 1111 1111";
+const IBAN = "DE89 3704 0044 0532 0130 00";
+// A word of each script whose languages write no space before a number, or join words to it.
+const BESIDE =
+  "カード番号は です ー 番号 卡号 是 號碼 카드번호는 입니다 เลขบัตร ครับ رقم الحساب والاسم כרטיס счёт номер कार्ड".split(
+    " ",
+  );
+
+void test("a letter of another script beside a number hides none", () => {
+  for (const word of BESIDE)
+    for (const number of [CARD, IBAN, CARD.replaceAll(" ", ""), IBAN.replaceAll(" ", "")])
+      for (const text of [`${word}${number}`, `${number}${word}`, `${word}${number}${word}`])
+        assert.equal(holdsBankNumber(text), true, text);
+  assert.equal(holdsBankNumber("IBANDE89370400440532013000"), true);
+});
+
+const SEPARATORS = [
+  " ",
+  "  ",
+  "-",
+  ".",
+  "/",
+  "_",
+  " - ",
+  "\n",
+  "\t",
+  "\u00A0",
+  "\u3000",
+  "・",
+  "、",
+  "–",
+];
+
+void test("a separator at any place of an IBAN hides none", () => {
+  const whole = IBAN.replaceAll(" ", "");
+  for (const separator of SEPARATORS) {
+    for (let at = 1; at < whole.length; at += 1) {
+      const text = whole.slice(0, at) + separator + whole.slice(at);
+      assert.equal(holdsBankNumber(text), true, text);
+    }
+    assert.equal(holdsBankNumber(Array.from(whole).join(separator)), true, separator);
+    assert.equal(holdsBankNumber(IBAN.replaceAll(" ", separator)), true, separator);
+  }
+});
+
+void test("a separator between a card's groups, or between all its digits, hides none", () => {
+  for (const separator of SEPARATORS)
+    for (const text of [
+      CARD.replaceAll(" ", separator),
+      Array.from(CARD.replaceAll(" ", "")).join(separator),
+      Array.from(`${CARD.replaceAll(" ", "")}123`).join(separator),
+    ])
+      assert.equal(holdsBankNumber(text), true, text);
+});
+
+void test("a word that is a country's code before two digits starts no IBAN in a sentence", () => {
+  for (const text of [
+    "At 20 I led a team of 12 people in Berlin and Munich.",
+    "It is 26 years since I started, be 16 or more of them in teaching.",
+    "I work at 30 Orchard Lane, or in Dublin; no 15 is my flat.",
+  ])
+    assert.equal(holdsBankNumber(text), false, text);
+});
+
+/** An IBAN of `country` with `length` characters, all digits after its code, and a right checksum. */
+function ibanOf(country: string, length: number): string {
+  const body = "1".repeat(length - 4);
+  const digits = Array.from(`${body}${country}00`, (char) => Number.parseInt(char, 36)).join("");
+  const check = 98n - (BigInt(digits) % 97n);
+  return `${country}${String(check).padStart(2, "0")}${body}`;
+}
+
+void test("an IBAN of every country that has one is found at its own length alone", () => {
+  // ST and HN joined the registry last. The rest of these use the form without being in it.
+  for (const entry of "ST25 HN28 AO25 BF28 BJ28 CF27 CG27 CI28 CM27 CV25 DZ26 GA27 GQ27 GW25 IR26 KM27 MA28 MG27 ML28 MZ25 NE28 SN28 TD27 TG28".split(
+    " ",
+  )) {
+    const [country, length] = [entry.slice(0, 2), Number(entry.slice(2))];
+    assert.equal(holdsBankNumber(ibanOf(country, length)), true, entry);
+    assert.equal(holdsBankNumber(ibanOf(country, length + 1)), false, entry);
+  }
+  assert.equal(holdsBankNumber("ST23000200000289355710148"), true);
+  assert.equal(holdsBankNumber("HN54PISA00000000000000123124"), true);
+});
+
 /** A number of `length` digits that starts with `start`, is zeros after it and passes Luhn's check. */
 function cardOf(start: string, length: number): string {
   const body = start.padEnd(length - 1, "0");
@@ -123,6 +208,11 @@ void test("each network's first and last numbers are found, and those just outsi
     ["RuPay", 16, "60 81 82", "61 83"],
     ["Mir", 16, "2200 2204", "2205"],
     ["Troy", 16, "9792", "9791 9793"],
+    ["Maestro", 16, "5018 5020 5038 5893 6304 6759 6761 6762 6763", "5019 5021 6305 6758 6764"],
+    ["Maestro", 19, "5018 5020 5038 5893 6304 6759 6761 6762 6763", "5019 5021 6305 6758 6764"],
+    // Maestro's shorter numbers are as long as a phone's and an order's, so they count for none.
+    ["Maestro", 12, "", "5018 5020 5038 5893 6304 6759 6761 6762 6763"],
+    ["Maestro", 15, "", "5018 5020 5038 5893 6304 6759 6761 6762 6763"],
   ];
   for (const [network, length, inside, outside] of networks) {
     for (const start of starts(inside))

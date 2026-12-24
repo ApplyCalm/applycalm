@@ -27,17 +27,21 @@ testLanguage(DANISH, {
     "next: Næste | Næste trin | Fortsæt | Videre | Gå videre | Gå til næste side | Til næste trin",
     "save and go on: Gem og fortsæt",
     "add: Tilføj erhvervserfaring",
+    "to a step or a page: Videre til trin 2 af 3 | Næste afsnit",
+    "add a part: Tilføj en uddannelse | Tilføj et nyt sprog | Tilføj ny erfaring | Tilføj kompetence | Tilføj et job",
   ],
   sends: [
     "send or apply, in other words: Søg jobbet",
     "send the application: Send | Send ansøgning | Indsend ansøgning | Ansøg nu | Søg stillingen | Søg nu",
     "finish: Fuldfør | Afslut | Færdig",
   ],
+  uploads: ["send a file: Send fil | Send et brev", "hand in a file: Indsend CV"],
   persons: [
     "sign in or register: Log ind og fortsæt | Log på | Registrer dig | Tilmeld dig | Tilføj konto | Fortsæt med LinkedIn | Fortsæt uden konto | Fortsæt som gæst",
     "confirm or agree: Bekræft og fortsæt | Accepter og fortsæt | Godkend og fortsæt | Samtykke og fortsæt",
     "pay: Fortsæt til betaling | Køb | Bestil | Tilføj til kurv",
     "a file: Tilføj fil | Tilføj filer | Tilføj dokument | Tilføj bilag | Vedhæft | Tilføj foto | Tilføj billede | Tilføj CV",
     "keep the posting: Tilføj til favoritter",
+    "go on with the application: Fortsæt ansøgningen | Fortsæt til formularen | Fortsæt til afsendelse | Videre til indsendelse",
   ],
 });

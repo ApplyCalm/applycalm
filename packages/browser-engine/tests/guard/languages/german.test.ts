@@ -15,6 +15,7 @@ testLanguage(GERMAN, {
     "ID card number: Personalausweisnummer | Ausweisnummer | Ausweis-Nr.",
     "driving licence number: Führerscheinnummer | Fuehrerscheinnummer | Nummer des Führerscheins",
     "residence permit number: Nummer des Aufenthaltstitels | Nummer der Aufenthaltserlaubnis | Nummer der Aufenthaltsgenehmigung | Reisedokument Nummer",
+    "plurals: Geburtsdaten | Bankkonten",
   ],
   ordinary: [
     "how problems are solved: Wie gehen Sie vor, wenn Sie Probleme lösen?",
@@ -29,11 +30,17 @@ testLanguage(GERMAN, {
     "next: Weiter | Weiter zum nächsten Schritt | Nächster Schritt | Nächste Seite | Zum nächsten Schritt | Zur nächsten Seite | Fortfahren | Fortsetzen",
     "save and go on: Speichern und weiter | Sichern und fortfahren",
     "add: Berufserfahrung hinzufügen | Weitere Ausbildung hinzufuegen",
+    "to a step or a page: Weiter zu Schritt 2 von 3 | Nächster Abschnitt",
+    "add a part: Eine Sprache hinzufügen | Neue Stelle hinzufügen | Erfahrung hinzufügen | Kenntnis hinzufügen",
   ],
   sends: [
     "send or apply, in other words: Bewerbung versenden",
     "send the application: Bewerbung absenden | Senden | Abschicken | Bewerbung einreichen | Jetzt bewerben | Bewerbung übermitteln | Weiter und absenden",
     "finish: Bewerbung abschließen | Fertigstellen | Beenden | Fertig",
+  ],
+  uploads: [
+    "send a file: Datei senden | Lebenslauf schicken | Anschreiben senden | CV senden",
+    "hand in a file: Lebenslauf einreichen | CV übermitteln | Lebenslauf versenden",
   ],
   persons: [
     "sign in or register: Weiter zur Anmeldung | Anmelden | Einloggen | Login | Registrieren | Weiter zur Registrierung | Konto hinzufügen | Benutzerkonto | Weiter mit LinkedIn | Weiter ohne Konto | Weiter als Gast",
@@ -41,5 +48,6 @@ testLanguage(GERMAN, {
     "pay: Weiter zur Zahlung | Bezahlen | Kaufen | Kostenpflichtig bestellen | Zum Warenkorb hinzufügen",
     "a file: Datei hinzufügen | Dokumente hinzufügen | Anhang hinzufügen | Anhänge hinzufügen | Foto hinzufügen | Bild hinzufügen | Lebenslauf hinzufügen | Zeugnisse hinzufügen | Hochladen",
     "keep the posting: Zu Favoriten hinzufügen | Zur Merkliste hinzufügen",
+    "go on with the application: Weiter und Bewerbung schicken | Weiter zum Formular | Weiter zum Versand | Weiter zur Einreichung | Weiter zur Übermittlung | Weiter zum Abschluss | Weiter und zahlen",
   ],
 });

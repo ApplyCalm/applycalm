@@ -16,14 +16,21 @@ export const FRENCH: LanguageWords = {
     "passeport*, carte d'identité, carte nationale d'identité, pièce d'identité, document d'identité, permis de conduire, titre de séjour, carte de séjour, carte de résident, document de voyage",
   accounts: "compte, carte",
   numbers: "numéro, nr, num",
+  endings: ["s, x, e, es"],
   asking:
     "votre, vos, veuillez, saisir, saisissez, indiquer, entrez, le, la, les, l, de, du, d, des, ou",
-  next: "suivant, étape suivante, page suivante, continuer, poursuivre, prochaine étape",
+  next: "suivant, étape suivante, page suivante, continuer, poursuivre, prochaine étape, suivante",
   add: "ajouter, ajoutez",
-  before: "enregistrer, sauvegarder, et, passer, à, l, la",
+  saves: "enregistrer, sauvegarder",
+  before: "et, passer, à, l, la",
+  parts: "étape, page, section, au, sur, de, vers",
+  things: "expérience, formation, langue, compétence, emploi, une, un, autre, nouvelle",
   sends:
     "envoyer, soumettre, postuler, postulez, candidater, déposer ma candidature, transmettre, terminer, finaliser, valider, envoie, envoyez, déposer la candidature, déposer votre candidature, je postule",
   refuses:
-    "confirmer, se connecter, me connecter, connexion, connectant, s'inscrire, inscription, compte, accepter, accepte, autoriser, consentir, payer, paiement, acheter, commander, fichier*, document*, pièce jointe, pièces jointes, photo*, image*, cv, joindre, télécharger, avec, sans, en tant qu'invité, favoris, panier",
+    "confirmer, se connecter, me connecter, connexion, connectant, s'inscrire, inscription, compte, accepter, accepte, autoriser, consentir, payer, paiement, acheter, commander, joindre, télécharger, avec, sans, en tant qu'invité, favoris, panier",
+  files: "fichier*, document*, pièce jointe, pièces jointes, photo*, image*, cv, lettre*",
+  gives: "envoyer, envoyez, soumettre, soumettez, transmettre",
+  applications: "candidature*, formulaire*, envoi*, dossier*, soumission*",
   and: "et, puis",
 };

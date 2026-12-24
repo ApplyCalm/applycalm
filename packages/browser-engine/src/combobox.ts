@@ -48,7 +48,12 @@ import {
   waitAndReprobe,
   waitNodeSlice,
 } from "./combobox-probe.ts";
-import { handlesAreSensitive, isUnsafeOptionText, optionRefusal } from "./combobox-safety.ts";
+import {
+  handlesAreSensitive,
+  isUnsafeOptionText,
+  optionRefusal,
+  type OptionRefusal,
+} from "./combobox-safety.ts";
 import type { Element as Control } from "./guard/act.ts";
 
 export { type FocusNode, isFocused, isUnsafeOptionText };
@@ -65,12 +70,7 @@ export type ComboboxOutcome =
   // A pressed option that opened a second list is `answer_not_kept`, with what that one offers.
   | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   | {
-      readonly refused:
-        | "drawn_list"
-        | "sensitive_field"
-        | "field_changed"
-        | "answer_not_kept"
-        | "focus_taken";
+      readonly refused: OptionRefusal | "field_changed" | "answer_not_kept" | "focus_taken";
     };
 
 // The lists that stood on the page before the field opened, and any part a field may name.

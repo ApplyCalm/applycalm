@@ -25,12 +25,14 @@ import {
   type Element as Control,
   type GuardPlaybook,
   listButton,
+  optionRefused,
   pressedByBrowser,
 } from "./guard/act.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { stillDrawn } from "./labelled.ts";
 import { isOwnRef } from "./labelled-refs.ts";
 import { withElement } from "./links.ts";
+import { mark } from "./marks.ts";
 import { besideButton } from "./opens-list.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
@@ -127,7 +129,11 @@ const SCROLL_PX = 600;
 interface PageNode extends FocusNode {
   /** The page the node is in, whose focus the engine follows down through open shadow roots. */
   readonly ownerDocument: { readonly activeElement: FocusNode | null } | null;
-  readonly options?: ArrayLike<{ readonly value: string; readonly label: string }>;
+  readonly options?: ArrayLike<{
+    readonly value: string;
+    readonly label: string;
+    readonly text: string;
+  }>;
 }
 
 type ElementAct = Exclude<Act, { kind: "scroll" }>;
@@ -168,12 +174,18 @@ async function choose(
     return chooseCombobox(element, control, option, { ...working, timeout: ACT_MS });
   }
   const options = await element.evaluate((node: PageNode) =>
-    Array.from(node.options ?? [], ({ value, label }) => ({ value, label: label.trim() })),
+    Array.from(node.options ?? [], ({ value, label, text }) => ({
+      value,
+      label: label.trim(),
+      text,
+    })),
   );
   const match =
     options.find(({ value }) => value === option) ??
     options.find(({ label }) => label === option.trim());
   if (match === undefined) return { refused: "no_such_option" };
+  const refused = optionRefused([match.value, match.label, match.text]);
+  if (refused !== undefined) return { refused };
   await heldChange(element, workingOf(state), async () => {
     await element.selectOption({ value: match.value }, waitOf(state));
     agentUses(state.page);
@@ -186,7 +198,7 @@ const opensDrawnList = (control: Control): boolean =>
   control.tag.toLowerCase() !== "select" && (control.role === "combobox" || listButton(control));
 
 // The refusals of an act that picked nothing, though its page may have sent something meanwhile.
-const UNPICKED = new Set<string>(["sensitive_field", "no_such_option", "focus_taken"]);
+const UNPICKED = new Set("sensitive_field bank_number no_such_option focus_taken".split(" "));
 
 // Inputs whose answer an arrow key changes, as it goes to the next choice, number or day.
 const STEPPED = new Set("radio number date time datetime-local month week".split(" "));
@@ -290,7 +302,7 @@ interface OnElement {
   /** Whether a read of the document found the element the person's. */
   readonly persons: boolean;
   /** Marks the element the person's, so later reads hide its value and later acts leave it. */
-  readonly nowTheirs: () => void;
+  readonly nowTheirs: (element: ElementHandle, control: Control) => Promise<void>;
   readonly confirmedSites: readonly string[];
   readonly folder: string;
   readonly ended: AbortSignal;
@@ -332,14 +344,19 @@ async function readControl(element: ElementHandle, on: OnElement): Promise<Contr
   return beside === undefined ? control : { ...control, beside };
 }
 
-/** The frame that holds an element, and the address whose site it is on (frame-site.ts). */
+/** An element, the frame that holds it, and the address whose site it is on (frame-site.ts). */
 interface FrameAt {
+  readonly element: ElementHandle;
   readonly frame: Frame;
   readonly address: string;
 }
 
 /** What the act answers when the guard does not let the agent take it on `control` in `at`. */
-function notAllowed(on: OnElement, control: Control, at: FrameAt): ActResult | undefined {
+async function notAllowed(
+  on: OnElement,
+  control: Control,
+  at: FrameAt,
+): Promise<ActResult | undefined> {
   const matched = on.playbookFor?.(at.address);
   // Layer 3 holds what follows any press, so no request a playbook names lets another submit through.
   const playbook = matched === undefined ? undefined : { ...matched, submitRequests: [] };
@@ -353,7 +370,7 @@ function notAllowed(on: OnElement, control: Control, at: FrameAt): ActResult | u
   });
   if (decision.verdict === "refuse") {
     // What the agent said the field asks is in no later read, and tells whose it is as its words do.
-    if (decision.reason === "sensitive_field") on.nowTheirs();
+    if (decision.reason === "sensitive_field") await on.nowTheirs(at.element, control);
     return { refused: decision.reason };
   }
   return decision.verdict === "handoff"
@@ -369,8 +386,8 @@ async function actOnElement(
   const frame = await element.ownerFrame();
   if (frame === null) return { refused: "unknown_element" };
   const control = await readControl(element, on);
-  const at = { frame, address: await addressOf(frame) };
-  const refused = notAllowed(on, control, at);
+  const at = { element, frame, address: await addressOf(frame) };
+  const refused = await notAllowed(on, control, at);
   if (refused !== undefined) return refused;
   const presses = on.act.kind === "click" || (on.act.kind === "check" && answerButton(control));
   if (presses && !ready) {
@@ -389,12 +406,12 @@ async function actOnElement(
   if (lies) {
     const drawnAt = await drawnAtFile(element);
     if (drawnAt === "unread") return { refused: "not_a_file_field" };
-    const looks = notAllowed(on, { ...control, drawnAt }, at);
+    const looks = await notAllowed(on, { ...control, drawnAt }, at);
     if (looks !== undefined) return looks;
   }
   const drawn = checks && !hidden ? await drawnOver(element, waitOf(on)) : undefined;
   // What is drawn over a box may read as a button that sends, as over one the page hides.
-  const sends = drawn === undefined ? undefined : notAllowed(on, { ...control, drawn }, at);
+  const sends = drawn === undefined ? undefined : await notAllowed(on, { ...control, drawn }, at);
   if (sends !== undefined) return sends;
   // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
   const ticks = checks && (hidden || drawn !== undefined);
@@ -490,8 +507,9 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       seen: shown,
       all: seen,
       persons: found.guarded.get(act.ref) === keyOf(shown),
-      nowTheirs: () => {
+      nowTheirs: async (element: ElementHandle, control: Control) => {
         for (const refs of [found.theirs, found.guarded]) refs.set(act.ref, keyOf(shown));
+        await mark(found, { ref: act.ref, seen: shown, read: control }, element);
       },
       confirmedSites: scope.confirmedSites,
       folder,

@@ -15,6 +15,7 @@ testLanguage(FINNISH, {
     "ID card number: Henkilökortin numero | Henkilöllisyystodistuksen numero",
     "driving licence number: Ajokortin numero",
     "residence permit number: Oleskeluluvan numero | Numero < Oleskelulupa | Matkustusasiakirjan numero",
+    "passport or bank with a possessive: Passisi numero | Pankkisi nimi",
   ],
   ordinary: [
     "name: Etunimi | Sukunimi | Nimi",
@@ -27,17 +28,21 @@ testLanguage(FINNISH, {
     "next: Seuraava | Seuraava vaihe | Seuraavaan vaiheeseen | Siirry seuraavalle sivulle | Jatka | Eteenpäin",
     "save and go on: Tallenna ja jatka",
     "add: Lisää työkokemus",
+    "to a step or a page: Seuraava sivu | Seuraava osio | Siirry seuraavaan osioon",
+    "add a part: Lisää kokemus | Lisää koulutus | Lisää uusi kieli | Lisää taito | Lisää toinen työpaikka",
   ],
   sends: [
     "send or apply, in other words: Jätä hakemus",
     "send the application: Lähetä | Lähetä hakemus | Hae paikkaa | Hae työpaikkaa | Hae nyt",
     "finish: Viimeistele | Valmis | Lopeta",
   ],
+  uploads: ["send a file: Lähetä tiedosto | Lähetä CV | Lähetä kirje"],
   persons: [
     "sign in or register: Kirjaudu sisään | Jatka kirjautumalla, kirjaudu | Rekisteröidy | Lisää tili | Jatka LinkedInillä, LinkedIn | Jatka ilman tiliä | Jatka vieraana",
     "confirm or agree: Vahvista ja jatka | Hyväksy ja jatka | Jatka, suostun",
     "pay: Jatka maksuun | Maksa | Osta | Tilaa | Lisää ostoskoriin",
     "a file: Lisää tiedosto | Lisää asiakirja | Lisää liite | Lisää liitteet | Liitä | Lisää kuva | Lisää valokuva | Lisää CV | Lisää ansioluettelo",
     "keep the posting: Lisää suosikkeihin",
+    "go on with the application: Jatka hakemusta | Jatka lomakkeeseen | Jatka lähetykseen | Jatka lähettämiseen | Jatka Googlella",
   ],
 });

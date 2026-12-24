@@ -16,6 +16,7 @@ testLanguage(PORTUGUESE, {
     "passport number: Número do passaporte | Nro. do passaporte | Passaporte nº | Núm. do passaporte | Número < Passaporte",
     "driving licence number: Número da carteira de motorista | Número da carteira de habilitação | Número da CNH | Número da carta de condução",
     "ID card or residence number: Número da carteira de identidade | Número da carteira de trabalho | Número da autorização de residência | Número do título de residência | Número do documento de viagem",
+    "cards: Cartões de crédito | Cartões de débito",
   ],
   ordinary: [
     "name: Nome | Sobrenome | Apelido | Nome completo",
@@ -28,10 +29,16 @@ testLanguage(PORTUGUESE, {
     "next: Próximo | Próxima | Próxima etapa | Seguinte | Passo seguinte | Continuar | Continue | Avançar | Prosseguir | Ir para o próximo passo | Ir para a próxima etapa",
     "save and go on: Salvar e continuar | Guardar e continuar | Gravar e avançar",
     "add: Adicionar experiência | Adicione um idioma | Acrescentar formação",
+    "to a step or a page: Continuar para o passo 2 de 3 | Próxima página | Próxima seção | Próxima secção",
+    "add a part: Adicionar um emprego | Adicionar outra formação | Adicionar uma competência | Adicionar nova experiência",
   ],
   sends: [
     "send the application: Enviar | Enviar candidatura | Envie sua candidatura | Submeter | Candidatar | Candidatar-me | Candidate-se",
     "finish: Concluir | Finalizar | Terminar",
+  ],
+  uploads: [
+    "send a file: Enviar arquivo | Enviar currículo | Envie seu currículo | Envie sua carta",
+    "hand in a file: Submeter CV | Submeta o seu currículo",
   ],
   persons: [
     "sign in or register: Entrar | Iniciar sessão | Fazer login e continuar | Cadastrar | Cadastre-se | Registar | Adicionar conta | Continuar com LinkedIn | Continuar sem conta | Continuar como convidado",
@@ -39,5 +46,6 @@ testLanguage(PORTUGUESE, {
     "pay: Continuar para pagamento | Pagar | Comprar | Encomendar | Adicionar ao carrinho",
     "a file: Adicionar arquivo | Adicionar ficheiro | Adicionar documento | Adicionar anexo | Anexar | Adicionar foto | Adicionar imagem | Adicionar imagens | Adicionar CV | Adicionar currículo",
     "keep the posting: Adicionar aos favoritos",
+    "go on with the application: Continuar para envio | Continuar candidatura | Continuar para o formulário | Continuar inscrição | Continuar para submissão | Avançar para a conclusão",
   ],
 });

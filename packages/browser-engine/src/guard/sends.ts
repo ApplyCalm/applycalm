@@ -3,7 +3,8 @@
 // off, and a script's request shows as no form, so a button with such a name never counts as an
 // answer (ARCHITECTURE §4.4).
 
-import { waysOf } from "./readings.ts";
+import { hasOnlyEnglish } from "./english.ts";
+import { inTwoScripts, waysOf } from "./readings.ts";
 import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
@@ -39,13 +40,15 @@ const stops = (word: string | undefined) => word === undefined || isOne(word, AF
 /**
  * Whether a control of `role` named `name` sends an application or moves it on, as "Submit" and
  * "Next" do. A button's name says what it does, so such a word counts anywhere in it. A box, a
- * switch or a radio button may agree to sending in a sentence, so only its first words count.
+ * switch or a radio button may agree to sending in a sentence, so only its first words count, but
+ * for an English one among Japanese, Chinese, Korean or Hindi words, as in "지금 Submit".
  */
 export const namesSending = (name: string, role: string): boolean =>
-  waysOf(name).some((way) => sendsNamed(way, role));
+  waysOf(name).some((way) => sendsNamed(way, role, role === "button" || inTwoScripts(name)));
 
-function sendsNamed(name: string, role: string): boolean {
-  if (sendsOrMoves(name, role)) return true;
+function sendsNamed(name: string, role: string, anywhere: boolean): boolean {
+  // "Fine" is an answer, though Italian ends a form with it.
+  if (!hasOnlyEnglish(name) && sendsOrMoves(name, role)) return true;
   const words = wordsOf(name).filter((word) => !isOne(word, WHOSE));
   const after = (at: number) => words[at + 1];
   const from = words.findIndex((word) => !isOne(word, BEFORE));
@@ -62,6 +65,6 @@ function sendsNamed(name: string, role: string): boolean {
     .some((word) => isOne(word, ENDS));
   if (ends && stops(first)) return true;
   if (first === undefined) return false;
-  if (role !== "button") return moves(first, from) || sends(first, from);
+  if (!anywhere) return moves(first, from) || sends(first, from);
   return words.some((word, at) => moves(word, at) || sends(word, at));
 }

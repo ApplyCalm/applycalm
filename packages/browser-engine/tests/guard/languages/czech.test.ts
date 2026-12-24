@@ -15,6 +15,7 @@ testLanguage(CZECH, {
     "ID card number: Číslo občanského průkazu | Číslo < Občanský průkaz | Číslo OP | Č. OP | Číslo průkazu totožnosti | Číslo < Průkaz totožnosti | Číslo dokladu totožnosti | Číslo < Doklad totožnosti",
     "driving licence number: Číslo řidičského průkazu | Číslo < Řidičský průkaz | Zadání čísla řidičského průkazu",
     "residence permit number: Číslo povolení k pobytu | Číslo cestovního dokladu | Číslo < Cestovní doklad",
+    "forms with a case ending: Dnem narození | Dne narození | Dni narození | Hesel | Bankovnímu účtu",
   ],
   ordinary: [
     "name: Jméno | Příjmení | Rodné příjmení",
@@ -27,11 +28,17 @@ testLanguage(CZECH, {
     "next: Další | Další krok | Dále | Přejít k dalšímu kroku | Pokračovat | Pokračujte | Přejít na další stránku | Následující",
     "save and go on: Uložit a pokračovat",
     "add: Přidat praxi | Přidejte vzdělání",
+    "to a step or a page: Pokračovat na krok 2 | Další stránka | Další část",
+    "add a part: Přidat jazyk | Přidat dovednost | Přidat zkušenost | Přidat nový jazyk | Přidat zaměstnání",
   ],
   sends: [
     "send or apply, in other words: Odpovědět na inzerát | Přihlásit se na pozici",
     "send the application: Odeslat | Odešlete žádost | Poslat životopis | Podat žádost | Ucházet se",
     "finish: Dokončit | Hotovo",
+  ],
+  uploads: [
+    "send a file: Poslat soubor | Odeslat životopis | Odeslat dopis",
+    "hand in a file: Podat životopis",
   ],
   persons: [
     "sign in or register: Přihlásit se | Pokračovat na přihlášení | Registrovat | Registrace | Přidat účet | Pokračovat bez účtu | Pokračovat přes LinkedIn | Pokračovat jako host",
@@ -39,5 +46,6 @@ testLanguage(CZECH, {
     "pay: Zaplatit | Pokračovat k platbě | Koupit | Objednat | Přidat do košíku",
     "a file: Přidat soubor | Přidat dokument | Přidat přílohu | Přiložit | Přidat fotografii | Přidat foto | Přidat obrázek | Přidat životopis | Přidat CV",
     "keep the posting: Přidat k oblíbeným",
+    "go on with the application: Pokračovat v žádosti | Pokračovat na přihlášku | Pokračovat na formulář | Pokračovat k odeslání | Pokračovat k podání",
   ],
 });

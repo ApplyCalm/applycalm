@@ -27,17 +27,21 @@ testLanguage(VIETNAMESE, {
     "next: Tiếp theo | Bước tiếp theo | Trang tiếp theo | Đến bước tiếp theo | Tiếp tục | Tiếp",
     "save and go on: Lưu và tiếp tục",
     "add: Thêm kinh nghiệm",
+    "to a step or a page: Tiếp tục sang phần 2 | Phần tiếp theo của trang",
+    "add a part: Thêm học vấn | Thêm một ngôn ngữ | Thêm kỹ năng mới | Thêm kinh nghiệm làm việc | Thêm công việc",
   ],
   sends: [
     "send or apply, in other words: Gửi CV | Gửi biểu mẫu | Gửi đi",
     "send the application: Gửi | Gửi đơn ứng tuyển | Gửi hồ sơ | Nộp đơn | Ứng tuyển ngay",
     "finish: Hoàn tất | Hoàn thành | Kết thúc",
   ],
+  uploads: ["send a file: Gửi CV | Gửi tệp | Gửi thư", "hand in a file: Nộp CV"],
   persons: [
     "sign in or register: Đăng nhập | Đăng ký | Thêm tài khoản | Tiếp tục với LinkedIn | Tiếp tục bằng Google | Tiếp tục không cần đăng nhập | Tiếp tục với tư cách khách",
     "confirm or agree: Xác nhận và tiếp tục | Đồng ý và tiếp tục | Chấp nhận và tiếp tục",
     "pay: Thanh toán | Mua | Đặt hàng | Thêm vào giỏ hàng",
     "a file: Thêm tệp | Thêm tài liệu | Đính kèm | Thêm ảnh | Thêm CV | Thêm sơ yếu lý lịch",
     "keep the posting: Thêm vào mục yêu thích",
+    "go on with the application: Tiếp tục gửi | Tiếp tục điền đơn | Tiếp tục hồ sơ | Tiếp tục đến biểu mẫu | Tiếp tục việc gửi",
   ],
 });

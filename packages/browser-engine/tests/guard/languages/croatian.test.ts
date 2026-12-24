@@ -27,11 +27,17 @@ testLanguage(CROATIAN, {
     "next: Dalje | Sljedeći korak | Sljedeća | Idi na sljedeću stranicu | Sljedeće | Nastavi | Nastavite | Naprijed",
     "save and go on: Spremi i nastavi | Spremite i nastavite",
     "add: Dodaj iskustvo | Dodajte obrazovanje",
+    "to a step or a page: Nastavi na korak 2 od 3 | Sljedeća stranica | Sljedeći odjeljak",
+    "add a part: Dodaj jezik | Dodaj vještinu | Dodaj još | Dodaj novi posao",
   ],
   sends: [
     "send or apply, in other words: Predaj prijavu | Predaj životopis | Predaj molbu",
     "send the application: Pošalji | Pošaljite prijavu | Prijavi se | Prijavite se | Podnesi prijavu | Podnesite",
     "finish: Dovrši | Završi | Gotovo",
+  ],
+  uploads: [
+    "send a file: Pošalji datoteku | Pošaljite životopis | Pošalji pismo",
+    "hand in a file: Podnesi životopis | Podnesite životopis",
   ],
   persons: [
     "sign in or register: Prijava | Registracija | Registriraj se | Dodaj račun | Nastavi putem LinkedIna | Nastavi bez prijave | Nastavi kao gost",
@@ -39,5 +45,6 @@ testLanguage(CROATIAN, {
     "pay: Plati | Nastavi na plaćanje | Kupi | Naruči | Dodaj u košaricu",
     "a file: Dodaj datoteku | Dodaj dokument | Dodaj prilog | Priloži | Dodaj fotografiju | Dodaj foto | Dodaj sliku | Dodaj životopis | Dodaj CV",
     "keep the posting: Dodaj u favorite",
+    "go on with the application: Nastavi prijavu | Nastavi na obrazac | Nastavi na slanje | Dalje, predaja | Nastavi molbu",
   ],
 });

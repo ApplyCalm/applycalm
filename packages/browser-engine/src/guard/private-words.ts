@@ -3,15 +3,30 @@
 // rules of their own in sensitive.ts.
 import { type Folded, fold, numberSigns } from "./fold.ts";
 import { LANGUAGES } from "./languages/all.ts";
-import { phrasesOf } from "./languages/shape.ts";
+import { type LanguageWords, phrasesOf } from "./languages/shape.ts";
 import { numbersOf, withNumberForms } from "./number-forms.ts";
-import { finderOf, followedOf, inTables, isWhole, onlyOf } from "./phrases.ts";
+import { bent, finderOf, followedOf, inTables, isWhole, onlyOf, type Phrase } from "./phrases.ts";
 
 const PERSONAL = LANGUAGES.flatMap(withNumberForms);
-const ASKING = inTables(LANGUAGES, ({ asking }) => asking);
+// An English form asks for another country's number too, as "Your DNI" and "Enter PIN" do.
+const IN_ENGLISH = "please enter type provide your my the".split(" ");
+const ASKING = [
+  ...inTables(LANGUAGES, ({ asking }) => asking),
+  ...IN_ENGLISH.map((text) => ({ text, unspaced: false })),
+];
 const NUMBERS = LANGUAGES.flatMap(numbersOf);
-const DOCUMENTS = inTables(LANGUAGES, ({ documents }) => documents);
-const ACCOUNTS = inTables(LANGUAGES, ({ accounts }) => accounts);
+const documentsOf = (words: LanguageWords) =>
+  bent(
+    words,
+    inTables([words], ({ documents }) => documents),
+  );
+const accountsOf = (words: LanguageWords) =>
+  bent(
+    words,
+    inTables([words], ({ accounts }) => accounts),
+  );
+const DOCUMENTS = LANGUAGES.flatMap(documentsOf);
+const ACCOUNTS = LANGUAGES.flatMap(accountsOf);
 
 const holdsPersonal = finderOf(PERSONAL.filter((phrase) => !isWhole(phrase)));
 const isPersonal = onlyOf(PERSONAL.filter(isWhole), ASKING);
@@ -21,7 +36,7 @@ const isNumber = onlyOf(NUMBERS, ASKING);
 
 /** What finds the number of a document in one language, on either side of the document's name. */
 const NUMBERED = LANGUAGES.flatMap((words) => {
-  const documents = inTables([words], (of) => of.documents);
+  const documents = documentsOf(words);
   const numbers = numbersOf(words);
   return [followedOf(documents, numbers, 3), followedOf(numbers, documents, 3)];
 });
@@ -31,7 +46,7 @@ const NUMBERED = LANGUAGES.flatMap((words) => {
  * things too, as Spanish "cuenta con" says "have", so a number after one must touch it.
  */
 const OF_AN_ACCOUNT = LANGUAGES.flatMap((words) => {
-  const accounts = inTables([words], (of) => of.accounts);
+  const accounts = accountsOf(words);
   const numbers = numbersOf(words);
   return [followedOf(accounts, numbers, 0), followedOf(numbers, accounts, 2)];
 });
@@ -39,6 +54,8 @@ const holdsAccount = finderOf(ACCOUNTS);
 
 // A longer text is a sentence, which no short name is the whole of.
 const LONGEST = 80;
+// English's words for a number, as in "DNI Number".
+const ENGLISH_NUMBER = /^(?:numbers?|num|no|id)$/i;
 const CAPITALS = new Set(LANGUAGES.flatMap(({ capitals }) => phrasesOf(capitals)));
 
 /**
@@ -52,8 +69,8 @@ function isInCapitals(text: string): boolean {
     .replaceAll(/(?<=\p{Lu})\.(?=\p{Lu}|\s|$)/gu, "")
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((word) => word !== "");
-  const others = words.filter((word) => !CAPITALS.has(word));
-  if (others.length === words.length) return false;
+  if (!words.some((word) => CAPITALS.has(word))) return false;
+  const others = words.filter((word) => !CAPITALS.has(word) && !ENGLISH_NUMBER.test(word));
   return others.length === 0 || isNumber(fold(`nr ${others.join(" ")}`));
 }
 
@@ -65,6 +82,38 @@ export const holdsADocument = (text: string): boolean => {
 
 /** Whether `text` says a number and nothing more, as "Nummer" does. */
 export const saysANumber = (text: string): boolean => isNumber(fold(text));
+
+const LATIN = /\p{sc=Latin}/u;
+/** The phrases `of` gives for each table of a script beside Latin that puts spaces between words, read without them. */
+const runTogether = (of: (words: LanguageWords) => readonly Phrase[]): Phrase[][] =>
+  LANGUAGES.filter(({ unspaced }) => unspaced !== true).map((words) =>
+    of(words)
+      .filter((phrase) => !isWhole(phrase) && !LATIN.test(phrase.text))
+      .map((phrase) => ({ ...phrase, text: phrase.text.replaceAll("*", ""), unspaced: true })),
+  );
+const holdsRunTogether = finderOf(runTogether(withNumberForms).flat());
+const numbersRunTogether = runTogether((words) => [
+  ...documentsOf(words),
+  ...accountsOf(words),
+]).flatMap((named, at) => {
+  const numbers = runTogether(numbersOf)[at] ?? [];
+  if (named.length === 0 || numbers.length === 0) return [];
+  return [followedOf(named, numbers, 3), followedOf(numbers, named, 3)];
+});
+// A letter Arabic's script has for a language with no table, as Kurdish and Pashto are, and
+// Marathi's own letter of Hindi's script.
+const NO_TABLE =
+  /(?![\u0621-\u064A\u0671\u0679\u067E\u0686\u0688\u0691\u0698\u06A9\u06AF\u06BA\u06BE\u06C0-\u06C3\u06CC\u06D2\u06D3])(?=\p{sc=Arabic})\p{L}|\u0933/u;
+
+/**
+ * Whether `text`, whose words a joiner or a second script runs together, may name one of these where
+ * no word of it does by itself, or is in a language no table reads.
+ */
+export function mayName(text: string): boolean {
+  if (NO_TABLE.test(text.normalize("NFKC"))) return true;
+  const folded = fold(text);
+  return holdsRunTogether(folded) || numbersRunTogether.some((found) => found(folded));
+}
 
 const numbersADocument = (text: Folded): boolean =>
   (holdsDocument(text) && NUMBERED.some((found) => found(text))) ||

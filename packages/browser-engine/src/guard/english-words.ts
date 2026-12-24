@@ -1,5 +1,5 @@
 // The English words a form is likely to hold, by which the guard tells that it can read a field's
-// words (meaning.ts). A word left out costs the agent one more call. One that another language's
+// words (english.ts). A word left out costs the agent one more call. One that another language's
 // forms ask with too, as "data", "pin" and "pan", is left out on purpose.
 
 // The little words of a sentence.

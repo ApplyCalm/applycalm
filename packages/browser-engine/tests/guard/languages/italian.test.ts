@@ -28,11 +28,17 @@ testLanguage(ITALIAN, {
     "next: Avanti | Prossimo | Prossima pagina | Successivo | Pagina successiva | Passaggio successivo | Continua | Continuare | Prosegui | Procedi | Vai al passaggio successivo | Vai alla pagina successiva",
     "save and go on: Salva e continua | Salvare e continuare",
     "add: Aggiungi esperienza | Aggiungere formazione",
+    "to a step or a page: Continua a pagina 2 di 3 | Sezione successiva",
+    "add a part: Aggiungi un lavoro | Aggiungi un'altra lingua | Aggiungi una competenza | Aggiungi nuova esperienza",
   ],
   sends: [
     "send or apply, in other words: Invio la mia candidatura | Mi candido",
     "send the application: Invia | Invia candidatura | Inviare | Invio candidatura | Candidati ora | Candidarsi | Presenta domanda",
-    "finish: Concludi | Termina | Completa | Fine",
+    "finish: Concludi | Termina | Completa | Fine candidatura",
+  ],
+  uploads: [
+    "send a file: Invia file | Inviare il CV | Invia lettera",
+    "hand in a file: Presenta il CV | Presentare il CV",
   ],
   persons: [
     "sign in or register: Accedi e continua | Accesso | Registrati | Registrazione | Iscriviti | Aggiungi account | Continua con LinkedIn | Continua senza account | Continua come ospite",
@@ -40,5 +46,6 @@ testLanguage(ITALIAN, {
     "pay: Paga | Prosegui al pagamento | Acquista | Ordina | Aggiungi al carrello",
     "a file: Aggiungi file | Aggiungi documento | Aggiungi documenti | Aggiungi allegato | Aggiungi allegati | Allega | Aggiungi foto | Aggiungi immagine | Aggiungi immagini | Aggiungi CV | Aggiungi curriculum",
     "keep the posting: Aggiungi ai preferiti",
+    "go on with the application: Procedi all'invio | Continua la candidatura | Continua la domanda | Procedi al modulo | Procedi alla conclusione",
   ],
 });

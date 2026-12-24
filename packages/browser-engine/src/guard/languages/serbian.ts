@@ -18,13 +18,26 @@ export const SERBIAN: LanguageWords = {
     "пасош*, личне карте, лична карта, возачке дозволе, возачка дозвола, боравишне дозволе, боравишна дозвола, путне исправе, pasoš*, lične karte, lična karta, vozačke dozvole, vozačka dozvola, boravišne dozvole, boravišna dozvola, putne isprave",
   accounts: "рачун, рачуна, картица, картице, račun, računa, kartica, kartice",
   numbers: "број, бр, broj, br",
+  endings: [
+    "а, е, и, о, у, ом, ем, им, ог, ога, ег, ега, ој, оме, ему, их, има, ама, ова, ови, ове, a, e, i, o, u, om, em, im, og, oga, eg, ega, oj, omu, ome, emu, ih, ima, ama, ova, ovi, ove",
+  ],
+  drops: "aeiouаеиоу",
   asking: "ваш, ваша, ваше, унесите, упишите, молимо, vaš, vaša, vaše, unesite, upišite, molimo",
   next: "даље, следећи, следећа, следећу, следеће, настави, наставите, напред, dalje, sledeći, sledeća, sledeću, sledeće, nastavi, nastavite, napred",
   add: "додај, додајте, dodaj, dodajte",
-  before: "сачувај, сачувајте, и, иди, на, sačuvaj, sačuvajte, i, idi, na",
+  saves: "сачувај, сачувајте, sačuvaj, sačuvajte",
+  before: "и, иди, на, i, idi, na",
+  parts: "корак, страна, страницу, од, korak, strana, stranicu, od",
+  things:
+    "искуство, образовање, језик, вештину, посао, још, iskustvo, obrazovanje, jezik, veštinu, posao, još",
   sends:
     "пошаљи, пошаљите, пријави се, пријавите се, поднеси, заврши, готово, pošalji, pošaljite, prijavi se, prijavite se, podnesi, završi, gotovo, konkuriši, konkurišite",
   refuses:
-    "потврди, потврдите, пријава, регистрација, налог, прихватам, прихвати, сагласан, плати, плаћање, купи, наручи, датотек*, фајл*, документ*, прилог*, приложи, фотографиј*, слик*, биографиј*, преко, без, као гост, омиљен*, корпу, potvrdi, potvrdite, prijava, registracija, nalog, prihvatam, prihvati, saglasan, plati, plaćanje, kupi, naruči, datotek*, fajl*, dokument*, prilog*, priloži, fotografij*, slik*, biografij*, cv, preko, bez, kao gost, omiljen*, korpu",
+    "потврди, потврдите, пријава, регистрација, налог, прихватам, прихвати, сагласан, плати, плаћање, купи, наручи, приложи, преко, без, као гост, омиљен*, корпу, potvrdi, potvrdite, prijava, registracija, nalog, prihvatam, prihvati, saglasan, plati, plaćanje, kupi, naruči, priloži, preko, bez, kao gost, omiljen*, korpu",
+  files:
+    "датотек*, фајл*, документ*, прилог*, фотографиј*, слик*, биографиј*, писмо, datotek*, fajl*, dokument*, prilog*, fotografij*, slik*, biografij*, cv, pismo",
+  gives: "пошаљи, пошаљите, pošalji, pošaljite, поднеси, podnesi",
+  applications:
+    "пријаву, пријаве, образац*, слањ*, молб*, prijavu, prijave, obrazac*, slanj*, molb*",
   and: "и, i",
 };

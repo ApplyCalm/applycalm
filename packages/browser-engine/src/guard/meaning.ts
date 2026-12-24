@@ -3,8 +3,8 @@
 // English or Arabic takes nothing until the agent says in English what it asks. The guard then reads
 // the page's words and the agent's, and either can only add a refusal.
 import { isPart, onlyHow } from "../answer-words.ts";
-import { ENGLISH_WORDS } from "./english-words.ts";
-import { saysANumber } from "./private-words.ts";
+import { DATE_FORM, isEnglish, isRead, WORDS, wordsOf } from "./english.ts";
+import { isBrief, saysANumber } from "./private-words.ts";
 import { isShortName } from "./sensitive.ts";
 
 /** What tells what a field asks, as the read shows it. */
@@ -18,70 +18,6 @@ export interface AskedWords {
   readonly written?: readonly string[] | "unread";
 }
 
-// What an English word ends with that its entry in the list leaves out, and what it then ends with.
-const ENDINGS: readonly (readonly [RegExp, string])[] = [
-  [/ie[sd]$/, "y"],
-  [/[sd]$/, ""],
-  [/(?:e[sd]|ers?|ing|ly|ment)$/, ""],
-  [/(?:ing|er|or)$/, "e"],
-  [/(.)\1(?:ed|ing|er)$/, "$1"],
-];
-// A word of Arabic's own letters. Persian's, Urdu's and Kurdish's further letters are not among them.
-const ARABIC = /^[\u0621-\u063A\u0641-\u064A]+$/;
-const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
-const LONE_LETTER = /^[a-z]$/;
-// A day, a month and a year as an English date's form writes them, which other languages share.
-const DATE_FORM = /^(?:dd|mm|yy(?:yy)?)$/i;
-// The dots of initials, as in "N.I.D.", which make one word.
-const INITIALS = /(?<=(?<!\p{L})\p{L})\.(?=\p{L}(?!\p{L}))/gu;
-const WORDS = /[\p{L}\p{M}]+/gu;
-// An employer's name, as in "Why Orchard?", "at Orchard Lane" and "about Orchard". A title's "About
-// Your" starts none.
-const EMPLOYER =
-  /(?<!\p{L})([Ww]hy|[Aa]t|[Aa]bout|[Jj]oin|[Jj]oining)(?: (?!(?:An?|His|Her|Its|My|Our|The|Their|This|Your) )\p{Lu}\p{Ll}[\p{L}\p{M}]*){1,3}/gu;
-// Polish and Italian ask for a date with this word, and only English puts it among its own.
-const DATA = "data";
-
-// Two more words of the list, which the layout check would take for a style there.
-const SIDES = /^(?:left|right)$/;
-
-const isEnglishWord = (word: string): boolean =>
-  ENGLISH_WORDS.has(word) ||
-  SIDES.test(word) ||
-  (word.length > 3 &&
-    ENDINGS.some(([end, by]) => end.test(word) && ENGLISH_WORDS.has(word.replace(end, by))));
-
-const wordsOf = (text: string): readonly string[] =>
-  text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replaceAll(/r[ée]sum[ée]/g, "resume")
-    .replaceAll(ARABIC_MARKS, "")
-    .replaceAll(INITIALS, "")
-    .match(WORDS)
-    ?.filter((word) => !LONE_LETTER.test(word)) ?? [];
-
-/**
- * Whether `known` knows every word of `text`, but for an employer's name where English puts one. One
- * unknown word may be the one that says what is asked, as "kennitala" in "What is your kennitala?".
- */
-function reads(text: string, known: (word: string) => boolean): boolean {
-  const words = wordsOf(text.replaceAll(EMPLOYER, "$1"));
-  return (
-    words.length > 0 && words.every((word) => known(word) || (word === DATA && words.length > 2))
-  );
-}
-
-// Persian and Urdu write a joiner inside words, and Arabic does not.
-const JOINER = /[\u200C\u200D]/;
-
-/** Whether `text` is plainly English or Arabic. */
-export const isRead = (text: string): boolean =>
-  !JOINER.test(text) && reads(text, (word) => isEnglishWord(word) || ARABIC.test(word));
-
-/** Whether `text` is plainly English, as what the agent says of a field must be. */
-export const isEnglish = (text: string): boolean => reads(text, isEnglishWord);
-
 // Words that only say that something is asked, which tell nothing of what.
 const HOLLOW = new Set(
   "a an and answer answers box choose enter field fill for here in input one option optional or pick please provide question required response select text the this to type untitled value write your أجب إجابة إجابتك اختر اختياري أدخل ادخل اكتب الإجابة الرجاء سؤال مطلوب هنا يرجى".split(
@@ -89,11 +25,54 @@ const HOLLOW = new Set(
   ),
 );
 
+const setOf = (words: string): ReadonlySet<string> => new Set(words.trim().split(/\s+/));
+
+// Words of the agent's that say no more of a field than that it is one, beside those above.
+const VAGUE = setOf(`
+  about above again any applicant applicants application asked asking asks at be been being below by
+  can candidate candidates code codes content could data date day detail details do document
+  documents does element entry form forms from has have he her his id identifier if info information
+  into is it item its label line list month must my needed needs no not number numbers of official
+  on one other others our page part person personal persons please private put reference request
+  requested requests same says she so some something string such sure text than that their them then
+  there these they thing things this those to unknown unsure up use user users value values wanted
+  wants we what whatever which who whose will with word words year yes you
+`);
+
+/** Whether `means`, what the agent says a field asks, is plain English that says something of it. */
+const saysWhat = (means: string): boolean =>
+  isEnglish(means) && wordsOf(means).some((word) => !HOLLOW.has(word) && !VAGUE.has(word));
+
+// Words a form heads its parts with, which put no question to the choices under them.
+const HEADING = setOf(`
+  about acknowledgement acknowledgements additional agreement agreements applicant application
+  background basic compliance confirmation consent contact data declaration declarations detail
+  details diversity education eligibility employment equal essential experience extra final form
+  further general history identification info information job legal misc miscellaneous more notice
+  opportunity other others page part personal policy preliminary privacy profile question
+  questionnaire questions screening section self statement statements step supplemental
+  supplementary survey terms voluntary work
+`);
+const isHeading = (text: string): boolean =>
+  wordsOf(text).every((word) => HOLLOW.has(word) || HEADING.has(word));
+
+const QUESTION_MARK = /[?\uFF1F\u061F\u037E\u055E\u1367]|\p{sc=Greek};/u;
+
+/**
+ * Whether the name of a choice is no answer but a question or a statement of its own, as "Avez-vous
+ * un visa ?" is, which the group around it may add to and never answers for.
+ */
+function asksItself(name: string): boolean {
+  if (QUESTION_MARK.test(name)) return true;
+  const words = wordsOf(name);
+  return !isBrief(name) && words.filter(isRead).length * 2 < words.length;
+}
+
 /**
  * Whether `text` tells what a field asks, and not only a part of the answer or how to give it. A
  * short name the guard cannot read whole, as "Number (…)" with another word in it, may tell it.
  */
-const tells = (text: string | undefined): text is string =>
+export const tells = (text: string | undefined): text is string =>
   text !== undefined &&
   wordsOf(text).some((word) => !HOLLOW.has(word)) &&
   !(isShortName(text) && isRead(text)) &&
@@ -113,8 +92,10 @@ function askedWith(field: AskedWords): readonly string[] {
   const { name, role = "", placeholder, beside, written } = field;
   const groups = (field.groups ?? []).filter(tells);
   if (ANSWERS.has(role)) {
-    const around = groups.length > 0 ? groups : [[beside, name].find(tells)].filter(tells);
-    return around.map((text) => text.replaceAll(SHORT_FORM, ""));
+    const asked = groups.filter((group) => !isHeading(group));
+    const around = asked.length > 0 ? asked : [[beside, name].find(tells)].filter(tells);
+    const own = asksItself(name) ? [name] : [];
+    return [...around, ...own].map((text) => text.replaceAll(SHORT_FORM, ""));
   }
   const hints = [placeholder, ...groups].filter(tells);
   // The words beside a list that has a name may be the answer it shows.
@@ -125,7 +106,7 @@ function askedWith(field: AskedWords): readonly string[] {
 
 /**
  * Whether the agent has still to say what `field` asks: its words are not plainly English or Arabic,
- * and `means` is not plain English.
+ * and `means` is not plain English, or says nothing of what a field asks.
  */
 export const needsMeaning = (field: AskedWords, means: string | undefined): boolean =>
-  !askedWith(field).every(isRead) && (means === undefined || !isEnglish(means));
+  !askedWith(field).every(isRead) && (means === undefined || !saysWhat(means));

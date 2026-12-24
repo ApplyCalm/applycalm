@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
 import { alsoSends } from "./files.ts";
 import { needsMeaning } from "./meaning.ts";
-import { isPersonsField, oddOnAButton } from "./odd.ts";
+import { holdsOdd, isPersonsField, oddOnAButton, oddOnAnAnswer } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
 import { namesStep } from "./steps.ts";
@@ -44,6 +44,8 @@ export interface Element {
    * before an answer's button.
    */
   readonly beside?: string;
+  /** Whether the form around it is in English (form-language.ts). */
+  readonly inEnglish?: boolean;
   /**
    * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
    * its name. Everything else here is read of the hidden control itself.
@@ -307,11 +309,13 @@ function insideFolder(path: string, folder: string): boolean {
 
 /**
  * Whether what a person sees for a choice the page hides or draws over says that it sends, as a
- * button to them does. One the page shows as it is has a box beside such words.
+ * button to them does, or may say it in odd characters. One the page shows as it is has a box
+ * beside such words.
  */
 const looksSending = ({ role, name, hidden, drawn }: Element): boolean =>
   (hidden === true || drawn !== undefined) &&
-  [name, ...(drawn ?? [])].some((words) => namesSending(words, role));
+  ([name, ...(drawn ?? [])].some((words) => namesSending(words, role)) ||
+    (drawn ?? []).some(holdsOdd));
 
 const NOT_CONFIRMED: ActDecision = { verdict: "handoff", reason: "site_not_confirmed" };
 
@@ -352,6 +356,8 @@ function fieldRefusal(
  */
 export function onlyTheirs(element: Element): boolean {
   if (element.persons === true || isPersonsField(element)) return true;
+  if (element.role === "button" && answerButton(element) && oddOnAnAnswer(element.name))
+    return true;
   const { hidden, written } = element;
   if (hidden !== true || written === undefined || written === "unread") return false;
   return written.some((name) => isPersonsField({ ...element, name }));
@@ -366,11 +372,20 @@ const meansTheirs = (field: Element, means: string | undefined): boolean =>
   (onlyTheirs({ ...field, name: means }) ||
     onlyTheirs({ ...field, groups: [...(field.groups ?? []), means] }));
 
-/** The words `act` puts in a field, or nothing when it puts in none. */
-function wordsPut(act: Act): string {
+/** The words `act` puts in a field, or nothing when it puts in none. A tick gives its choice's name. */
+function wordsPut(act: Act, { name }: Element): string {
   if (act.kind === "type") return act.text;
+  if (act.kind === "check") return act.checked ? name : "";
   return act.kind === "select" ? act.option : "";
 }
+
+/**
+ * Why an option the agent named is the person's to choose, or nothing when it is not: one of the
+ * `words` it goes by, its label and its value among them, holds an IBAN or a card number. The page
+ * sends the value, and the agent may name the option by its label.
+ */
+export const optionRefused = (words: readonly string[]): "bank_number" | undefined =>
+  words.some(holdsBankNumber) ? "bank_number" : undefined;
 
 function decideOnElement(
   act: Exclude<Act, { kind: "scroll" }>,
@@ -392,7 +407,7 @@ function decideOnElement(
   const judged = act.kind !== "upload" || element.hidden === true;
   const means = act.kind === "upload" ? undefined : act.means;
   if (judged && (onlyTheirs(field) || meansTheirs(field, means))) return refuse("sensitive_field");
-  if (holdsBankNumber(wordsPut(act))) return refuse("bank_number");
+  if (holdsBankNumber(wordsPut(act, element))) return refuse("bank_number");
   if (act.kind === "upload" && !insideFolder(act.path, context.applicationFolder))
     return refuse("outside_application_folder");
   // A file a page saved there came from the site, not from the person (§4.5).
