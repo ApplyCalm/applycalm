@@ -101,6 +101,8 @@ const NeedsYou = Schema.Struct({
       inLine: Schema.optionalKey(Schema.Literal(true)),
       /** No call of a phone answers it, so the person does that on the computer. */
       onComputer: Schema.optionalKey(Schema.Literal(true)),
+      /** The site to confirm is a job board's or a frame's. A computer from before leaves it out. */
+      otherSite: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
 });

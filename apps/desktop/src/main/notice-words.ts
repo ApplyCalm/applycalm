@@ -1,5 +1,5 @@
 // What a desktop notification says: what the application waits on, then which one it is.
-import type { AttentionKind } from "@applycalm/core/attention";
+import type { Attention, AttentionKind } from "@applycalm/core/attention";
 import type { TFunction } from "i18next";
 import type { Settings } from "../shared/settings.ts";
 
@@ -8,12 +8,16 @@ interface Named {
   readonly company: string | null;
 }
 
-/** The title and the words of a notification about an application that waits on `kind`. */
-export function noticeWords(t: TFunction, kind: AttentionKind, { role, company }: Named) {
+/** The title and the words of a notification about an application that waits on `waits`. */
+export function noticeWords(
+  t: TFunction,
+  { kind, otherSite }: Pick<Attention, "kind" | "otherSite">,
+  { role, company }: Named,
+) {
   const titles: Record<AttentionKind, string> = {
     approval: t("notice.approval"),
     question: t("notice.question"),
-    site: t("notice.site"),
+    site: otherSite === true ? t("notice.otherSite") : t("notice.site"),
     fit: t("notice.fit"),
     cvChanges: t("notice.cvChanges"),
     helper: t("notice.helper"),

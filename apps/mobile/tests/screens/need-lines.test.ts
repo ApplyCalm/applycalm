@@ -11,6 +11,11 @@ void test("a row says what waits, that it is in the line and that only the compu
   assert.deepEqual(both, ["form", "inLine", "onComputer"]);
 });
 
+void test("a job board's site or a frame's is not called the employer's", () => {
+  assert.deepEqual(needLines({ ...ROW, kind: "site" }), ["site"]);
+  assert.deepEqual(needLines({ ...ROW, kind: "site", otherSite: true }), ["otherSite"]);
+});
+
 void test("what stopped the agent is over once the person asked for the next turn", () => {
   assert.deepEqual(needLines({ ...ROW, kind: "failed" }), ["failed"]);
   assert.deepEqual(needLines({ ...ROW, kind: "failed", inLine: true }), ["inLine"]);

@@ -89,11 +89,15 @@ function deskOf(workspace: Workspace) {
 }
 
 /** An application whose site card waits on the person. */
-async function asksSite({ workspace }: ReturnType<typeof deskOf>, slug: string) {
+async function asksSite(
+  { workspace }: ReturnType<typeof deskOf>,
+  slug: string,
+  kind: "employer_site" | "board_form" = "employer_site",
+) {
   const application = await workspace(job(slug));
   const run = await workspace(startRun(application, "codex"));
   const url = `https://${HOST}/${slug}`;
-  await workspace(proposeRoute(run, { kind: "employer_site", url, evidence: "Its careers page." }));
+  await workspace(proposeRoute(run, { kind, url, evidence: "The posting leads there." }));
   await workspace(askSite(run, HOST));
   return { application, run };
 }
@@ -117,6 +121,16 @@ void test("a card is told of once, its press opens the application, and its answ
     assert.deepEqual(at.state.closed, [second.application]);
     assert.equal(at.state.told.length, 2);
     assert.deepEqual(at.state.failures, []);
+  }));
+
+void test("a site to confirm that is a job board's is told of as no employer's", () =>
+  desk("board", async (at) => {
+    const { application } = await asksSite(at, "one", "board_form");
+    await at.kept.changed(application);
+    assert.deepEqual(
+      at.state.told.map(({ kind, otherSite }) => [kind, otherSite]),
+      [["site", true]],
+    );
   }));
 
 void test("a helper that waits for a yes is told of once, and the yes closes it", () =>

@@ -3,20 +3,24 @@
 // workspace. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
+import { recordJob } from "@applycalm/core/applications";
 import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
+import { askFrame } from "@applycalm/core/frame-ask";
 import { noteHeld } from "@applycalm/core/held-forms";
 import { startHelperRun } from "@applycalm/core/helpers";
 import { leaveLine } from "@applycalm/core/leave-line";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, startRun } from "@applycalm/core/runs";
+import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { moveApplication } from "@applycalm/core/tracking";
 import { joinLine } from "@applycalm/core/waiting-line";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
-import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
+import { setup } from "./job-run-setup.ts";
 import { type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
@@ -175,6 +179,47 @@ void test("the list says that a failed application waits its turn once it is ask
       seen.push(heard.waiting[0]?.inLine);
     }
     assert.deepEqual(seen, [undefined, true, undefined]);
+  }));
+
+const DOMAIN = new URL(ORCHARD).hostname;
+const routed = (kind: "employer_site" | "board_form") => (run: number) =>
+  Effect.andThen(
+    proposeRoute(run, { kind, url: ORCHARD, evidence: "The posting leads there." }),
+    askSite(run, DOMAIN),
+  );
+
+void test("the list says when the site to confirm is a job board's, and no employer's", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data } = desk;
+    for (const [asks, otherSite] of [
+      [routed("employer_site"), undefined],
+      [routed("board_form"), true],
+    ] as const) {
+      const { application } = await setup(workspace, data, () => fakeHarness([]));
+      await workspace(recordJob(data, application, JOB));
+      await workspace(asks(await workspace(startRun(application, "codex"))));
+      desk.access.jobChanged(application);
+      assert.deepEqual(await phone.next(), changed(application));
+      const heard = await phone.next();
+      assert.ok(heard.type === "needsYou");
+      const [first] = heard.waiting;
+      assert.deepEqual([first?.kind, first?.otherSite], ["site", otherSite]);
+    }
+  }));
+
+void test("the list says when the site to confirm is a frame's inside the form's page", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data } = desk;
+    const application = await approvedFill(workspace, data, [ORCHARD]);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(askFrame(run, "https://forms.orchard-hiring.example/embed/support"));
+    desk.access.jobChanged(application);
+    assert.deepEqual(await phone.next(), changed(application));
+    const heard = await phone.next();
+    assert.ok(heard.type === "needsYou");
+    assert.deepEqual([heard.waiting[0]?.kind, heard.waiting[0]?.otherSite], ["site", true]);
   }));
 
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>

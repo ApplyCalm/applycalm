@@ -27,9 +27,8 @@ export interface NoticeOptions {
 }
 
 /** What a banner says: about which application, what it waits on, and whether it makes a sound. */
-export interface Told {
+export interface Told extends Pick<Attention, "kind" | "otherSite"> {
   readonly application: number;
-  readonly kind: Attention["kind"];
   readonly sound: boolean;
   readonly role: string | null;
   readonly company: string | null;
@@ -74,7 +73,7 @@ export function notices(options: NoticeOptions): Notices {
   };
   const count = (application: number, key: string) =>
     told.set(application, (told.get(application) ?? new Set<string>()).add(key));
-  const tell = async (application: number, { kind, key }: Attention) => {
+  const tell = async (application: number, { kind, key, otherSite }: Attention) => {
     const mode = options.mode();
     const sound = mode === "sound" || mode === "both";
     close(application);
@@ -88,7 +87,8 @@ export function notices(options: NoticeOptions): Notices {
       options.open(application);
     };
     const named = (await workspace(listApplications)).find(({ id }) => id === application);
-    const about = { role: named?.roleTitle ?? null, company: named?.company ?? null };
+    const { roleTitle: role = null, company = null } = named ?? {};
+    const about = { role, company, ...(otherSite === true ? { otherSite } : {}) };
     const { close: shut } = options.banner({ application, kind, sound, ...about }, press);
     banners.set(application, { key, close: shut });
   };
