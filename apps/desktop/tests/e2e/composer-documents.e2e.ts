@@ -173,12 +173,17 @@ for (const later of ["archive", "another job"] as const)
             action === "archive"
               ? await api.moveApplication({ application, status: "archived" })
               : await api.startJob(secondLink, { provider: "codex", model: null });
+          // A start answers once the job is kept, and its turn begins after that.
+          const atWork = async (id: string) => {
+            while (!(await api.getJob(id)).working) await new Promise(requestAnimationFrame);
+            return true;
+          };
           const [saved] = await Promise.all([sent, choice]);
           const view = await api.getJob(application);
           const chosen = view.runs.some((run) => run.events.some((e) => e.kind === "cvChoice"));
           const working =
             typeof other === "object" && other.kind === "started"
-              ? (await api.getJob(other.application)).working
+              ? await atWork(other.application)
               : false;
           const waits = (await api.getLine()).entries.some(
             (one) => one.application === application,
