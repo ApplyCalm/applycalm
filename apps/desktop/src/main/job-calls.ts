@@ -56,6 +56,10 @@ const REFUSED: Record<Refusal, CallCame> = {
   outside_application_folder: "fileRefused",
   not_a_file: "fileRefused",
   in_downloads: "fileRefused",
+  waits_for_yes: "notAllowed",
+  not_allowed: "notAllowed",
+  no_yes_came: "notAllowed",
+  changed_since_yes: "readAgain",
 };
 
 /** What came of a read, a move or an act, by its own result. */
@@ -138,7 +142,9 @@ export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): Br
       await keep(did, "failed");
       throw error;
     });
-    await keep(did, cameOf(result));
+    // The agent calls again to go on waiting for the person, so only the last call says what came.
+    const waits = "refused" in result && result.refused === "waits_for_yes";
+    if (!waits) await keep(did, cameOf(result));
     return result;
   };
   return {

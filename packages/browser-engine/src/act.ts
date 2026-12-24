@@ -29,8 +29,6 @@ import {
   pressedByBrowser,
 } from "./guard/act.ts";
 import { controlOfRef } from "./labelled-control.ts";
-import { stillDrawn } from "./labelled.ts";
-import { isOwnRef } from "./labelled-refs.ts";
 import { withElement } from "./links.ts";
 import { mark } from "./marks.ts";
 import { besideButton } from "./opens-list.ts";
@@ -38,8 +36,10 @@ import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
 import { reachedFrom } from "./reach.ts";
+import type { ActAt, EngineRefusal, YesRefusal } from "./refusals.ts";
 import { type PageReader, refusalAt } from "./snapshot.ts";
 import { pressOver, pressStep } from "./step.ts";
+import { stillNamed } from "./still-named.ts";
 import { tick } from "./tick.ts";
 import { keyOf } from "./values.ts";
 
@@ -57,6 +57,11 @@ export interface ActScope {
   readonly taken?: AbortSignal | undefined;
   /** Matches a frame URL to its playbook for the action guard, when the app ships playbooks. */
   readonly playbookFor?: (url: string) => GuardPlaybook | undefined;
+  /**
+   * Asked once every check has passed, just before the act changes the page. What it gives in
+   * answer stops the act. It never lets through what the guard refuses, and a scroll doesn't ask.
+   */
+  readonly before?: ((at: ActAt) => YesRefusal | undefined) | undefined;
 }
 
 /** The failure of an act whose turn has ended, which rises past the act's own failures. */
@@ -68,27 +73,10 @@ function stillAtWork(ended: AbortSignal, mayDrive?: () => void): void {
   mayDrive?.();
 }
 
-/**
- * `not_read`: the tab's page has not been read since it came. `page_box`: a box that waits for the
- * person holds the page. `not_a_file`: an upload names no
- * regular file. `no_such_option`: the <select> has no option of that value or label.
- * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
- * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
- */
-type EngineRefusal =
-  | "no_page"
-  | "not_read"
-  | "page_box"
-  | "not_a_file"
-  | "no_such_option"
-  | "field_changed"
-  | "answer_not_kept"
-  | "focus_taken";
-
 type ActAnswer =
   | { readonly acted: true }
   /** `persons_tab`: the tab is the person's, so the act did not run (ARCHITECTURE §4.3). */
-  | { readonly refused: ActRefusal | EngineRefusal | "persons_tab" }
+  | { readonly refused: ActRefusal | EngineRefusal | YesRefusal | "persons_tab" }
   /** What the page's own list offers, as no read shows a closed one's, or a second list it opened. */
   | ({ readonly refused: "no_such_option" | "answer_not_kept" } & Offered)
   /**
@@ -121,8 +109,6 @@ export type ActResult = ActAnswer & { readonly openedBox?: true };
 const ACTED: ActResult = { acted: true };
 // How long an act waits for its element to show and be ready, before it fails.
 const ACT_MS = 5000;
-// How long Playwright may take to say whether an element is still the one the agent read.
-const NAMED_MS = 1000;
 // A scroll moves the page this far, most of a screen of the tab.
 const SCROLL_PX = 600;
 
@@ -309,30 +295,7 @@ interface OnElement {
   readonly mayDrive?: (() => void) | undefined;
   readonly stops: AbortSignal;
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
-}
-
-// The roles of the elements an act presses or opens by script, each checked just before.
-const PRESSED_ROLES = ["button", "checkbox", "combobox", "radio", "switch"] as const;
-
-/**
- * Whether the element of `ref` still has the role and name the agent read, so a page that changes
- * it in place gets no press meant for another. It asks Playwright, as a new snapshot of the element
- * would make every other ref of the read name nothing.
- */
-async function stillNamed({ tab, seen }: OnElement, ref: string): Promise<boolean> {
-  if (isOwnRef(ref)) return stillDrawn(tab, ref);
-  const role = PRESSED_ROLES.find((one) => one === seen.role);
-  if (role === undefined) return false;
-  // A read leaves out a name past 900 characters, so one it shows none of has none or a long one.
-  const name = seen.name === "" ? /^$|^.{901}/s : seen.name;
-  const same = tab.locator(`aria-ref=${ref}`).and(tab.getByRole(role, { name, exact: true }));
-  try {
-    await same.waitFor({ state: "attached", timeout: NAMED_MS });
-    return true;
-  } catch {
-    // The page renamed it, or its frame moved on, so the ref names nothing the agent read.
-    return false;
-  }
+  readonly before?: ActScope["before"];
 }
 
 /** What the guard reads of `element`, with the words beside a button that opens a list. */
@@ -415,9 +378,14 @@ async function actOnElement(
   if (sends !== undefined) return sends;
   // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
   const ticks = checks && (hidden || drawn !== undefined);
-  if ((presses || opens || hidden || ticks) && !(await stillNamed(on, on.act.ref)))
+  // The person says yes to an element by its name, so an act that asks them checks it whatever it does.
+  const asked = on.before !== undefined;
+  const named = asked || presses || opens || hidden || ticks;
+  if (named && !(await stillNamed(on.tab, on.act.ref, on.seen, asked)))
     return { refused: "unknown_element" };
   stillAtWork(on.ended, on.mayDrive);
+  const stopped = on.before?.({ address: at.address, control });
+  if (stopped !== undefined) return { refused: stopped };
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
   return perform(element, control, on.act, on);
@@ -517,6 +485,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       mayDrive: scope.mayDrive,
       stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
       playbookFor: scope.playbookFor,
+      before: scope.before,
     };
     const lookup = await agentMoves(() =>
       withElement(tab, act.ref, (element) =>
