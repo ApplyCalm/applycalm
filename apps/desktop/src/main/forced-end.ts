@@ -22,22 +22,26 @@ export function forcedEnd(programs: AgentPrograms = agentPrograms()): ForcedEnd 
   let forcing: Promise<void> | undefined;
   let sweeping: Promise<void> | undefined;
   let over = false;
+  // The work ended as it did, whatever comes of this, so `swept` tells of a failure.
+  const sweep = async () => {
+    sweeping = programs.endLeft();
+    await sweeping.catch(() => undefined);
+    over = true;
+  };
   const run = <A, E>(work: Effect.Effect<A, E>) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const inner = Effect.runFork(Effect.provideService(work, TurnPrograms, programs));
         const ended = yield* Effect.exit(restore(Fiber.await(inner)));
         if (Exit.isSuccess(ended)) {
-          over = true;
+          // A harness also kills an agent that breaks its lockdown, with no stop.
+          yield* Effect.promise(sweep);
           return yield* ended.value;
         }
         // The work ends as its harness lets go, so a failure as it stops still says why it ended.
         const stop = Effect.andThen(Fiber.interrupt(inner), Fiber.await(inner));
         const stopped = Effect.runPromise(stop).then(async (exit) => {
-          // The work ended as it did, whatever comes of this, so `swept` tells of a failure.
-          sweeping = programs.endLeft();
-          await sweeping.catch(() => undefined);
-          over = true;
+          await sweep();
           return exit;
         });
         const cut = forced.promise.then(() => Exit.interrupt());

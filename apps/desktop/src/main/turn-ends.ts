@@ -195,7 +195,10 @@ export function turnEnds(): TurnEnds {
   };
   const close = async (fiber: TurnFiber) => {
     const pending = stopping.get(fiber);
-    if (pending === undefined) return turns.get(fiber)?.tools?.stop();
+    if (pending === undefined) {
+      const turn = turns.get(fiber);
+      return cleanup([() => turn?.tools?.stop(), () => turn?.work?.swept()]);
+    }
     const failure = await pending.over;
     if (failure !== undefined) throw failure.error;
   };

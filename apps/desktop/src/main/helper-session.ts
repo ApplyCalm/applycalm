@@ -197,6 +197,8 @@ async function helperTurn(
   stopped.addEventListener("abort", interrupt, { once: true });
   try {
     const exit = await Effect.runPromise(Fiber.await(fiber));
+    stopping ??= ends.close(fiber).catch(options.cleanupFailed);
+    await stopping;
     return { timedOut, exit, said };
   } finally {
     clearTimeout(timer);
