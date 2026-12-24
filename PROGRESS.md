@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Pictures of the waiting line are in docs/design/reviews/waiting-line.
 - 2026-12-24 The waiting line says after which application the next one starts and the place of the others, names what Start now stops, and lists its applications once. After a restart nothing starts until Continue.
 - 2026-12-24 The browser pane shows the open application's own page alone. An application that waits in the line has an empty pane, and Take control acts on the open application only.
 - 2026-12-24 The phone app says in Needs you that an application waits its turn, once the person has asked the agent to go on with it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Fixed what three reviewers found in the guard's languages: a step's button counts only by its whole name, ordinary answers and short names no longer count as commands or ID numbers, a private field stays the person's when its page renames or redraws it, and no option that sends an account number is picked. Lists for Azerbaijani, Estonian, Latvian and Lithuanian. A bare "Pincode", "BI" or "CI" is the person's on every form, and so is an answer button named "Fine".
 - 2026-12-24 Let the agent fill labels that mix Latin letters with Japanese, Chinese, Korean or Hindi ones, or hold the joiner of Persian and Hindi, as the owner chose on 2026-12-23. Private ones among them stay the person's.
 - 2026-12-24 Fitted the guard's languages to the forms of ten countries now tested: more words for sending an application in 29 languages, and one list for the words that say how to answer.
-- 2026-12-24 Asked for a field's meaning whenever one word of it is unknown, and found card numbers that stand beside other digits or with dots between their groups, after a review of this branch.
