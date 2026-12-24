@@ -70,6 +70,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The test of a pointing that ends asks for today's rule: a frame that loads another page takes only its own fields from the agent's last read.
 - 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
+- 2026-12-25 An agent that looks at your other applications gets your own words whole or not at all, searches only what a read would give it, and is told nothing of one you delete meanwhile.
 - 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
 - 2026-12-24 Tools list, search and read the other applications of a person and propose a new one. No turn has them yet.
 - 2026-12-24 The feed names each other application an agent looked at. The run keeps their ids alone.
@@ -99,4 +100,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
 - 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.
 - 2026-12-24 The agent is told that lines of a message starting with ">" quote what it said before, so it does not take them for your words.
-- 2026-12-24 Down no longer empties the message box after you changed a message you brought back and then undid the change. A message of nothing but ">" is not blank in the feed, and in a message that waits your own words stand out from what they quote.

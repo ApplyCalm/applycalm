@@ -1,19 +1,15 @@
 // The person's other applications, as the agent of one of them may find and read them (ARCHITECTURE
 // §3.6), and the new one it proposes. What no agent is told is left out here: links, places, files,
 // messages and the name the person gave an application.
-import { realpath } from "node:fs/promises";
-import { join } from "node:path";
 import { Effect } from "effect";
 import {
   addApplication,
-  applicationFolder,
   appliedAtOf,
   listApplications,
   type StoredApplication,
 } from "./applications.ts";
 import { startFromWords } from "./messages.ts";
 import { givenAnswers } from "./questions.ts";
-import { normalize, readContainedFile, searchedWords } from "./threads.ts";
 
 /** One of the person's applications, as another one's agent is told of it. */
 export interface OtherApplication {
@@ -47,34 +43,13 @@ const othersOf = (own: number) =>
 export const otherApplications = (own: number) =>
   Effect.flatMap(othersOf(own), (others) => Effect.forEach(others, told));
 
-/** The text of `application` a search looks in: its job, and the questions the person answered. */
-const searchedText = (root: string, { id, company, roleTitle }: StoredApplication) =>
-  Effect.gen(function* () {
-    const dir = yield* applicationFolder(id);
-    const job =
-      dir === null
-        ? ""
-        : yield* Effect.promise(() => readContainedFile(root, join(root, dir, "job.md")));
-    const questions = (yield* givenAnswers(id)).map(({ question }) => question);
-    return normalize([company ?? "", roleTitle ?? "", job, ...questions].join("\n"));
-  });
-
-/**
- * The applications but `own` that hold every word of `words`. The person's answers, messages and
- * links are not searched, as an agent could guess them there word by word.
- */
-export const searchOthers = (workspaceFolder: string, own: number, words: string) =>
-  Effect.gen(function* () {
-    const looked = searchedWords(words);
-    if (looked.length === 0) return [];
-    const root = yield* Effect.promise(() => realpath(workspaceFolder));
-    const found: StoredApplication[] = [];
-    for (const application of yield* othersOf(own)) {
-      const text = yield* searchedText(root, application);
-      if (looked.every((word) => text.includes(word))) found.push(application);
-    }
-    return yield* Effect.forEach(found, told);
-  });
+/** Every application but `own` with the answers the person gave there, the one changed last first. */
+export const othersWithAnswers = (own: number) =>
+  Effect.flatMap(othersOf(own), (others) =>
+    Effect.forEach(others, (one) =>
+      Effect.all({ application: told(one), answers: givenAnswers(one.id) }),
+    ),
+  );
 
 /** Application `id` and the answers the person gave there, or nothing when it is `own` or gone. */
 export const otherApplication = (own: number, id: number) =>

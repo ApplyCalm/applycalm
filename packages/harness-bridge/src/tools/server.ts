@@ -172,13 +172,13 @@ type TurnScope = Pick<RunScope, "folder" | "run"> & Looks;
  */
 const withThreads = <Out, Needs>(
   core: Layer.Layer<Out, never, Needs>,
-  { folder, run, threads }: TurnScope,
+  { run, threads }: TurnScope,
 ) =>
   threads === undefined
     ? core
     : Layer.mergeAll(
         core,
-        McpServer.toolkit(ThreadToolkit).pipe(Layer.provide(threadHandlers(folder, run, threads))),
+        McpServer.toolkit(ThreadToolkit).pipe(Layer.provide(threadHandlers(run, threads))),
       );
 
 /**

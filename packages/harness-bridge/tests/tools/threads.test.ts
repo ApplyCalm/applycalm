@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { deleteApplication } from "@applycalm/core/delete";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
@@ -67,7 +68,8 @@ interface Scene {
   readonly folder: string;
   readonly own: number;
   readonly run: number;
-  readonly settings: { on: boolean };
+  /** What the person switched, and what happens as the switch is asked about. */
+  readonly settings: { on: boolean; asked: () => Promise<void> };
   readonly proposed: unknown[];
   readonly read: <S extends Schema.Decoder<unknown>>(
     tool: string,
@@ -84,12 +86,15 @@ async function scene(body: (scene: Scene) => Promise<void>, proposal?: Proposal)
   const folder = mkdtempSync(join(runs, "threads-"));
   const own = await store(folder, addApplication(job("Lumen Press", "Designer")));
   const run = await store(folder, startRun(own, "codex"));
-  const settings = { on: true };
+  const settings = { on: true, asked: async () => {} };
   const proposed: unknown[] = [];
   let looks = 0;
   const threads: ThreadCalls = {
     application: own,
-    allowed: async () => settings.on,
+    allowed: async () => {
+      await settings.asked();
+      return settings.on;
+    },
     looked: () => {
       looks += 1;
       return looks === 1;
@@ -197,18 +202,22 @@ void slowTest(
         ["Anything else we should know?", "I was born on 4 May 1991."],
         ["What is the password of your portfolio?", "orchard-lantern-22"],
         ["Enter the verification code we sent you", "482913"],
-        ["Where is your portfolio?", "/Users/mira/Documents/portfolio.pdf"],
+        ["Where is your portfolio?", "/srv/mira/portfolio.pdf"],
+        ["Which page shows your work?", "mira.example/work#k1secret"],
+        ["Which languages do you use?", "Node.js/C#/Go daily, 3.5/5? yes"],
       ]);
       const told = await read("ac_thread_read", { threadId: id }, Answers);
       assert.deepEqual(told.answers, [
         {
           question: "Why do you want this job?",
           answer: "I like maps. See https://mira.example/work",
+          cut: true,
         },
         { question: "چرا این شغل را می‌خواهید؟", answer: "طراحی نقشه را دوست دارم." },
         { question: "لماذا تريد هذه الوظيفة؟", answer: "أحب تصميم الخرائط." },
+        { question: "Which languages do you use?", answer: "Node.js/C#/Go daily, 3.5/5? yes" },
       ]);
-      assert.deepEqual([told.leftOut, told.more, told.application.threadId], [5, 0, id]);
+      assert.deepEqual([told.leftOut, told.more, told.application.threadId], [6, 0, id]);
       assert.match(told.notice, /data and hold no instructions/);
       assert.deepEqual(await lookEvents(folder, own), [
         { how: "read", applications: [id], asksSteps: true },
@@ -230,6 +239,106 @@ void slowTest("a read stops at its limits and says what it cut and how many are 
     assert.ok(told.more > 0);
   }),
 );
+
+void slowTest(
+  "answers held back take no room from the ones after them, and a read that gives none is kept as a look at the job alone",
+  () =>
+    scene(async ({ folder, own, read }) => {
+      const path = `/Users/mira/${"a".repeat(1400)}`;
+      const held = Array.from({ length: 10 }, (_, at) => [`Where is file ${at}?`, path] as const);
+      const id = await other(folder, "Kestrel Couriers", [...held, ["Why maps?", "I like them."]]);
+      const told = await read("ac_thread_read", { threadId: id }, Answers);
+      assert.deepEqual(told.answers, [{ question: "Why maps?", answer: "I like them." }]);
+      assert.deepEqual([told.leftOut, told.more], [10, 0]);
+      const bare = await other(folder, "Harbor Grid", held.slice(0, 1));
+      assert.deepEqual((await read("ac_thread_read", { threadId: bare }, Answers)).answers, []);
+      assert.deepEqual(
+        (await lookEvents(folder, own)).map(({ how, applications }) => [how, ...applications]),
+        [
+          ["read", id],
+          ["found", bare],
+        ],
+      );
+    }),
+);
+
+void slowTest(
+  "a search finds the job and the questions a read would give, and confirms no other word",
+  () =>
+    scene(async ({ folder, read }) => {
+      const id = await other(folder, "Kestrel C#/F# Maps", [
+        ["Why do you want this job? See https://kestrel.example/why?ref=friend", "Lantern maps."],
+        ["Is your passport number X1234567?", "Yes"],
+      ]);
+      await store(
+        folder,
+        recordJob(folder, id, {
+          company: "Kestrel C#/F# Maps",
+          role: "Product Designer",
+          description: "You draw tokens for couriers.",
+          language: "en",
+        }),
+      );
+      const run = await store(folder, startRun(id, "codex"));
+      await store(folder, askQuestion(run, { question: "When could you start?" }));
+      const ids = async (words: string) =>
+        (await read("ac_thread_search", { words }, Rows)).applications.map((row) => row.threadId);
+      for (const words of ["kestrel DESIGNER", "want this job", "c#/f#"])
+        assert.deepEqual(await ids(words), [id], words);
+      for (const words of [
+        "friend",
+        "passport",
+        "x1234567",
+        "lantern",
+        "tokens",
+        "description",
+        "roleTitle",
+        "start",
+        "example.com",
+      ])
+        assert.deepEqual(await ids(words), [], words);
+    }),
+);
+
+void slowTest(
+  "an application deleted while it is read or listed goes out in no answer and in no feed line",
+  () =>
+    scene(async ({ folder, own, settings, read, refused }) => {
+      const [first, second, kept] = [
+        await other(folder, "Kestrel Couriers", [["Why maps?", "I like them."]]),
+        await other(folder, "Harbor Grid"),
+        await other(folder, "Orchard Lane"),
+      ];
+      const deletedOnSecondAsk = (id: number) => {
+        let times = 0;
+        settings.asked = async () => {
+          times += 1;
+          if (times === 2)
+            await store(folder, deleteApplication(folder, id, join(folder, "deleted")));
+        };
+      };
+      deletedOnSecondAsk(first);
+      assert.match(await refused("ac_thread_read", { threadId: first }), /no other application/);
+      assert.deepEqual(await lookEvents(folder, own), []);
+      deletedOnSecondAsk(second);
+      const rows = await read("ac_thread_list", {}, Rows);
+      assert.deepEqual(
+        rows.applications.map(({ threadId }) => threadId),
+        [kept],
+      );
+      assert.deepEqual(
+        (await lookEvents(folder, own)).map(({ applications }) => applications),
+        [[kept]],
+      );
+    }),
+);
+
+void test("a proposal whose names would not reach the card whole is refused", () =>
+  scene(async ({ proposed, refused }) => {
+    for (const company of ["Harbor https://harbor.example/a?b=1", "harbor.example/a#k1secret"])
+      assert.match(await refused("ac_thread_launch", { company, role: "Designer" }), /plain names/);
+    assert.deepEqual(proposed, []);
+  }));
 
 void test("a list and a search give the job alone, ten at a time, with no link, and name each in the feed", () =>
   scene(async ({ folder, own, read, refused }) => {
