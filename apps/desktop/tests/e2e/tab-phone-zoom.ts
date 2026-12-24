@@ -26,19 +26,6 @@ const SCROLLED =
 
 const sizeOf = ({ width, height }: ReturnType<Watcher["picture"]>) => [width, height];
 
-/** Makes an input at the middle of `colour` on the last picture, and again while that is an old one. */
-async function onColour(
-  phone: Watcher,
-  colour: typeof RED | typeof GREEN,
-  makes: (at: ReturnType<typeof seenOn>, on: number) => Promise<string>,
-): Promise<string> {
-  const picture = phone.picture();
-  const became = await makes(seenOn(picture, colour), picture.number);
-  if (became !== "oldPicture") return became;
-  while (phone.picture().number === picture.number) await phone.next("picture");
-  return onColour(phone, colour, makes);
-}
-
 /** A tap and a scroll on a page at `zoom` that the phone holds. */
 const uses = (opening: Opening, zoom: number) =>
   inPhoneTab(opening, async (tab) => {
@@ -48,11 +35,13 @@ const uses = (opening: Opening, zoom: number) =>
     const phone = watcherOf(liveOn(tab).live, tab);
     await phone.next("picture");
     await phone.seat.takes(page.id);
-    const tap = await onColour(phone, RED, (at, on) => phone.makes({ type: "tap", ...at }, on));
+    const tap = await phone.fresh((on) =>
+      phone.makes({ type: "tap", ...seenOn(on, RED) }, on.number),
+    );
     const size = sizeOf(phone.picture());
     const scrolled = inPage(page, SCROLLED);
-    const scroll = await onColour(phone, GREEN, (at, on) =>
-      phone.makes({ type: "scroll", ...at, byX: 0, byY: 100 }, on),
+    const scroll = await phone.fresh((on) =>
+      phone.makes({ type: "scroll", ...seenOn(on, GREEN), byX: 0, byY: 100 }, on.number),
     );
     return { tap, hit: await inPage(page, "hit"), size, scroll, scrolled: await scrolled };
   });

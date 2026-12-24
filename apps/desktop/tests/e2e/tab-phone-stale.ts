@@ -5,7 +5,8 @@ import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { agentDrives } from "@applycalm/browser-engine/owner";
 import { asAgent, mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
-import { type RemoteInput, remotePress } from "@applycalm/browser-engine/remote-press";
+import { type RemoteInput } from "@applycalm/browser-engine/remote-press";
+import { Schema } from "effect";
 import type { WebContents, WebFrameMain } from "electron";
 import {
   FIRST,
@@ -15,6 +16,7 @@ import {
   type Opening,
   otherSitesFrame,
   phones,
+  phonesOn,
   pictured,
   placeInPage,
   scrollsTo,
@@ -89,7 +91,44 @@ const listScrolls = (opening: Opening, element: string) =>
     const at = await middleOf(page, "next");
     const made = await pictured(page);
     await scrollsBy(page, element);
-    return remotePress(page, made, { kind: "tap", ...at });
+    return phonesOn(page, made, { kind: "tap", ...at });
+  });
+
+const readTree = Schema.decodeUnknownSync(
+  Schema.Struct({ frameTree: Schema.Struct({ frame: Schema.Struct({ id: Schema.String }) }) }),
+);
+const readWorld = Schema.decodeUnknownSync(Schema.Struct({ executionContextId: Schema.Number }));
+const readCount = Schema.decodeUnknownSync(
+  Schema.Struct({ result: Schema.Struct({ value: Schema.Number }) }),
+);
+
+/** How many scrolled lists the engine keeps in its own world of the page. */
+async function listsKept({ debugger: debuggee }: WebContents): Promise<number> {
+  const { frameTree } = readTree(await debuggee.sendCommand("Page.getFrameTree"));
+  const world = { frameId: frameTree.frame.id, worldName: "applycalm-phone" };
+  const { executionContextId: contextId } = readWorld(
+    await debuggee.sendCommand("Page.createIsolatedWorld", world),
+  );
+  const expression = "listScrolls.last.size";
+  const count = { expression, contextId, returnByValue: true };
+  return readCount(await debuggee.sendCommand("Runtime.evaluate", count)).result.value;
+}
+
+/** A list that scrolled leaves the page and comes back at its start. */
+const listLeaves = (opening: Opening) =>
+  inPhoneTab(opening, async ({ page }) => {
+    await tellFocus(page);
+    await withLists(page);
+    const at = await middleOf(page, "next");
+    const made = await pictured(page);
+    await scrollsBy(page, "list");
+    const scrolled = await listsKept(page);
+    await inPage(page, "window.gone = list; gone.remove(); null");
+    await pictured(page);
+    const left = await listsKept(page);
+    await inPage(page, "document.body.prepend(gone); null");
+    const tap = await phonesOn(page, made, { kind: "tap", ...at });
+    return { kept: [scrolled, left], tap };
   });
 
 const frameScrolls = (opening: Opening) =>
@@ -99,7 +138,7 @@ const frameScrolls = (opening: Opening) =>
     const at = await placeInPage(page, await middleOf(frame, HEADING));
     const made = await pictured(page);
     await scrollsBy(frame, "document.scrollingElement");
-    return remotePress(page, made, { kind: "tap", ...at });
+    return phonesOn(page, made, { kind: "tap", ...at });
   });
 
 /** A press of `by`'s that puts another button in the place of the one the picture shows. */
@@ -114,7 +153,7 @@ const steps = (opening: Opening, by: (page: WebContents, press: () => Promise<vo
     const at = await middleOf(page, "next");
     const made = await pictured(page);
     await by(page, () => taps(page, at));
-    const answer = await remotePress(page, made, { kind: "tap", ...at });
+    const answer = await phonesOn(page, made, { kind: "tap", ...at });
     return { answer, sent: await inPage(page, "sent") };
   });
 
@@ -128,7 +167,7 @@ const handedBack = (opening: Opening, drives: boolean) =>
       page,
       "new Promise((begun) => document.startViewTransition(() => new Promise((done) => { window.draws = done; begun(true); })))",
     );
-    const tapped = remotePress(page, made, { kind: "tap", ...at });
+    const tapped = phonesOn(page, made, { kind: "tap", ...at });
     personHandsBack(page);
     const owner = drives ? agentDrives(page, () => undefined) : undefined;
     await inPage(page, "draws(); null");
@@ -151,6 +190,7 @@ export async function phoneStaleOfTab({ page: address, result }: Run): Promise<v
     list: await listScrolls(form, "list"),
     // A list elsewhere in the page moves nothing under the tap.
     otherList: await listScrolls(form, "other"),
+    listLeaves: await listLeaves(form),
     frame: await frameScrolls(open("/employer")),
     agent: await steps(form, (page, press) => asAgent(page, press)),
     window: await steps(form, (_page, press) => press()),

@@ -19,6 +19,7 @@ const all = (old: string, fresh: string) => ({
   scroll: old,
   fresh,
 });
+const UNTOUCHED = ["not-ready", 0];
 const TYPED = { tap: "sent", key: "sent", value: "Mira" };
 // Text and a scroll have no place on the picture, so they go on while the page is the same one.
 const PLACED = { tap: "old-picture", enter: "sent", text: "sent", scroll: "sent", fresh: "sent" };
@@ -74,6 +75,16 @@ void test(
         own: { ...TYPED, counted: true },
         nested: { ...TYPED, counted: false },
         smaller: { ...TYPED, counted: false },
+      },
+      // Nobody works out where a tap is in such a frame, so it gets none.
+      turned: {
+        none: ["sent", 1],
+        "scaleX(-1)": UNTOUCHED,
+        "scaleY(-1)": UNTOUCHED,
+        "rotate(20deg)": UNTOUCHED,
+        "rotate(180deg)": UNTOUCHED,
+        "skewX(20deg)": UNTOUCHED,
+        "perspective(400px) rotateY(30deg)": UNTOUCHED,
       },
     });
   },
@@ -152,6 +163,8 @@ void test("an input on what moved since its picture was made goes nowhere", LIMI
     tappedMovesOn: { answer: "tap-first", value: "" },
     list: "old-picture",
     otherList: "sent",
+    // What it shows again is its start, whatever the engine still knows of it.
+    listLeaves: { kept: [1, 0], tap: "old-picture" },
     frame: "old-picture",
     agent: OLD,
     window: OLD,

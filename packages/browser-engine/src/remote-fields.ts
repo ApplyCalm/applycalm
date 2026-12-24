@@ -7,7 +7,6 @@ import { Schema } from "effect";
 import type { WebContents } from "electron";
 import { agentDrivesTab, textEndsPresses, turnsOf } from "./presses.ts";
 import {
-  documentIn,
   drawn,
   fieldIn,
   focusedFrame,
@@ -19,6 +18,7 @@ import {
   NotReady,
   type Point,
   send,
+  tappedIn,
 } from "./remote-frames.ts";
 import type { RemoteAnswer } from "./remote-press.ts";
 import { tabOwners } from "./tab-owners.ts";
@@ -26,6 +26,8 @@ import { tabOwners } from "./tab-owners.ts";
 // A list longer than this is no question of a form, and a label longer than this no answer.
 const MOST_OPTIONS = 5000;
 const LONGEST_LABEL = 300;
+// The rest of a longer list stays off the phone. A message to it holds four times this.
+const MOST_BYTES = 1_000_000;
 // The page's own person at the computer gets their lists back after this, whatever comes between.
 const SHUT_MS = 5000;
 
@@ -33,7 +35,9 @@ const SHUT_MS = 5000;
 const OPENS = `(select) => !select.multiple && select.size <= 1 && !select.matches(":disabled") &&
   getComputedStyle(select).appearance !== "base-select"`;
 const LABEL = `(option) => option.label.trim().slice(0, ${LONGEST_LABEL})`;
-const SHOWN = `(node) => !node.hidden && getComputedStyle(node).display !== "none"`;
+/** Whether the page shows an option, and the group it stands in. */
+const SHOWN = `(option) => [option, option.closest("optgroup")].every((node) =>
+  node === null || (!node.hidden && getComputedStyle(node).display !== "none"))`;
 
 /** Keeps the list under the next press shut, and notes which it was. */
 const SHUTS = `(limit) => {
@@ -76,20 +80,25 @@ const READS = `(number) => {
   select.focus({ preventScroll: true });
   const label = ${LABEL};
   const shown = ${SHOWN};
-  const groupOf = ({ parentElement }) => parentElement?.tagName === "OPTGROUP" ? parentElement : undefined;
-  const options = [...select.options]
-    .filter((option) => shown(option) && (groupOf(option) === undefined || shown(groupOf(option))))
-    .slice(0, ${MOST_OPTIONS});
-  Object.assign(list, { number, options, labels: options.map(label) });
-  const chosen = options.indexOf(select.selectedOptions[0]);
-  return {
-    chosen: chosen < 0 ? null : chosen,
-    options: options.map((option) => ({
+  const all = [...select.options].filter(shown);
+  const options = [];
+  const told = [];
+  let bytes = 0;
+  for (const option of all.slice(0, ${MOST_OPTIONS})) {
+    const group = option.closest("optgroup");
+    const one = {
       label: label(option),
       disabled: option.matches(":disabled"),
-      ...(groupOf(option) === undefined ? {} : { group: label(groupOf(option)) }),
-    })),
-  };
+      ...(group === null ? {} : { group: label(group) }),
+    };
+    bytes += new TextEncoder().encode(JSON.stringify(one)).length + 1;
+    if (bytes > ${MOST_BYTES}) break;
+    options.push(option);
+    told.push(one);
+  }
+  Object.assign(list, { number, options, labels: options.map(label) });
+  const chosen = options.indexOf(select.selectedOptions[0]);
+  return { chosen: chosen < 0 ? null : chosen, options: told, cut: options.length < all.length };
 }`;
 
 /** Chooses as a person does, unless the list is no longer what the phone shows. */
@@ -98,9 +107,10 @@ const CHOOSES = `(number, at) => {
   const option = options[at];
   const opens = ${OPENS};
   const label = ${LABEL};
+  const shown = ${SHOWN};
   if (noted !== number || !select.isConnected || !opens(select)) return false;
   if (option?.closest("select") !== select || option.matches(":disabled")) return false;
-  if (label(option) !== labels[at]) return false;
+  if (!shown(option) || label(option) !== labels[at]) return false;
   if (option.selected) return true;
   option.selected = true;
   select.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -112,6 +122,8 @@ const readList = Schema.decodeUnknownSync(
   Schema.NullOr(
     Schema.Struct({
       chosen: Schema.NullOr(Schema.Int),
+      /** Whether the page has more options than these. */
+      cut: Schema.Boolean,
       options: Schema.Array(
         Schema.Struct({
           label: Schema.String,
@@ -193,8 +205,7 @@ export async function tapOpens(page: WebContents, at: Point, tap: () => Promise<
 export async function listInFocus(page: WebContents): Promise<OpenList | undefined> {
   try {
     const frame = await focusedFrame(page);
-    const others = frame.session !== undefined;
-    if (others && (await documentIn(page, frame)) !== followedOf(page).tapped) return undefined;
+    if (frame.session !== undefined && !(await tappedIn(page, frame))) return undefined;
     await inFrame(page, frame, { script: FOCUSED, gives: "value" });
     return await listIn(page, frame);
   } catch (cause) {
@@ -205,18 +216,21 @@ export async function listInFocus(page: WebContents): Promise<OpenList | undefin
 
 /**
  * Chooses the option at `place` of `list`, or says that the list is no longer there. The presses
- * before it end, as the choice itself may make the page send its form.
+ * before it end, as the choice itself may make the page send its form. `holds` says whether the
+ * phone still holds the tab, and is asked again right before the choice.
  */
 export async function chooseFrom(
   page: WebContents,
   list: OpenList,
   place: number,
+  holds: () => boolean,
 ): Promise<RemoteAnswer | "gone"> {
-  let refused = refusal(page, list);
+  const refuses = () => (holds() ? refusal(page, list) : ("no-control" as const));
+  let refused = refuses();
   if (refused !== undefined) return refused;
   // The tab can change hands while the page gets ready for the script.
   const before = () => {
-    refused = refusal(page, list);
+    refused = refuses();
     if (refused !== undefined) throw new NotReady("the tab changed hands");
     textEndsPresses(page);
   };

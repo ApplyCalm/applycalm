@@ -1,12 +1,13 @@
 // What tab-host.ts runs for phone-stream.e2e.ts too: a tap and text made on the pictures that the
 // stream gives, each marked for the one way in of a phone's input (remote-press.ts).
 import { writeFileSync } from "node:fs";
-import { markPicture, type RemoteInput, remotePress } from "@applycalm/browser-engine/remote-press";
+import { markPicture, type RemoteInput } from "@applycalm/browser-engine/remote-press";
 import {
   FIRST,
   inPhoneTab,
   middleOf,
   otherSitesFrame,
+  phonesOn,
   type PhoneTab,
   placeInPage,
   placeOn,
@@ -44,11 +45,11 @@ async function tapsAndTypes({ page }: PhoneTab, framed: boolean) {
   const seen = lastOf(watcher.pictures);
   const first = seen.mark;
   const tap: RemoteInput = { kind: "tap", ...(await placeOn(page, seen, at)) };
-  const tapped = await remotePress(page, first, tap);
+  const tapped = await phonesOn(page, first, tap);
   // The tap may have changed the page, so the picture it was made on is an old one.
-  const again = await remotePress(page, first, tap);
-  const later = await remotePress(page, await renewed(watcher), tap);
-  const typed = await remotePress(page, await renewed(watcher), { kind: "text", text: "Mira" });
+  const again = await phonesOn(page, first, tap);
+  const later = await phonesOn(page, await renewed(watcher), tap);
+  const typed = await phonesOn(page, await renewed(watcher), { kind: "text", text: "Mira" });
   const value: unknown = await within.executeJavaScript(`${FIRST}.value`);
   watcher.viewer.leave();
   return { tapped, again, later, typed, value };

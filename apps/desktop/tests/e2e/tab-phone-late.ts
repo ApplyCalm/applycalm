@@ -10,7 +10,7 @@ import {
   mayPost,
   personHandsBack,
 } from "@applycalm/browser-engine/presses";
-import { markPicture, type RemoteInput, remotePress } from "@applycalm/browser-engine/remote-press";
+import { markPicture, type RemoteInput } from "@applycalm/browser-engine/remote-press";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { WebContents } from "electron";
 import {
@@ -23,6 +23,7 @@ import {
   otherSitesFrame,
   phones,
   type PhoneTab,
+  phonesOn,
   pictured,
   placeInPage,
   scrollsTo,
@@ -66,7 +67,7 @@ async function whileDrawing(page: WebContents, input: RemoteInput) {
   );
   const made = await pictured(page);
   await inPage(page, 'requestAnimationFrame(() => history.pushState(null, "", "?later")); null');
-  const answer = await remotePress(page, made, input);
+  const answer = await phonesOn(page, made, input);
   return { answer, heard: await inPage(page, "heard") };
 }
 
@@ -132,8 +133,8 @@ const inList = (opening: Opening) =>
     const at = await middleOf(page, 'document.querySelector("#list")');
     await inPage(page, HEARS_SCROLL);
     const made = await pictured(page);
-    const scroll = await remotePress(page, made, { kind: "scroll", ...at, right: 0, down: 40 });
-    const tap = await remotePress(page, made, { kind: "tap", ...at });
+    const scroll = await phonesOn(page, made, { kind: "scroll", ...at, right: 0, down: 40 });
+    const tap = await phonesOn(page, made, { kind: "tap", ...at });
     const moved = await inPage(page, "scrolls.then((list) => [list, scrollY])");
     return { scroll, tap, moved };
   });
@@ -176,7 +177,7 @@ const undrawnScroll = (opening: Opening) =>
     await inPage(page, LISTENS);
     const made = await pictured(page);
     await inPage(page, UNDRAWN);
-    const answer = await remotePress(page, made, { kind: "scroll", x: 9, y: 9, right: 0, down: 9 });
+    const answer = await phonesOn(page, made, { kind: "scroll", x: 9, y: 9, right: 0, down: 9 });
     return { answer, heard: await inPage(page, "heard") };
   });
 
@@ -253,7 +254,7 @@ const nextStep = (opening: Opening) =>
     );
     const made = await pictured(page);
     const tap: RemoteInput = { kind: "tap", ...(await middleOf(page, "next")) };
-    const answers = [await remotePress(page, made, tap), await remotePress(page, made, tap)];
+    const answers = [await phonesOn(page, made, tap), await phonesOn(page, made, tap)];
     return { answers, sent: await inPage(page, "sent") };
   });
 
@@ -267,9 +268,9 @@ const keyScrolls = (opening: Opening) =>
     );
     const made = await pictured(page);
     const at = await middleOf(page, "next");
-    const key = await remotePress(page, made, { kind: "key", key: "Tab" });
+    const key = await phonesOn(page, made, { kind: "key", key: "Tab" });
     const moved = await inPage(page, '[document.querySelector("#list").scrollTop > 0, scrollY]');
-    const tap = await remotePress(page, made, { kind: "tap", ...at });
+    const tap = await phonesOn(page, made, { kind: "tap", ...at });
     return { key, moved, tap };
   });
 

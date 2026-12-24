@@ -8,7 +8,7 @@ import { Schema } from "effect";
 import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
 import type { PhoneSeat, SeatOptions } from "../../src/main/phone-seat.ts";
 import type { BrowserActivity } from "../../src/shared/job.ts";
-import { middleOf, type PhoneTab, placeOn } from "./tab-phone.ts";
+import { middleOf, type PhoneTab, placeOn, type Point } from "./tab-phone.ts";
 
 export const JOB = 7;
 export const PHONE = { width: 390, height: 400 };
@@ -81,9 +81,15 @@ export interface Watcher {
   readonly picture: () => Of<"picture">;
   /** The next message of this kind that was not taken yet, once it comes. */
   readonly next: <K extends Told["type"]>(type: K) => Promise<Of<K>>;
+  /** Whether a message of this kind came that was not taken yet. */
+  readonly has: (type: Told["type"]) => boolean;
   /** What became of `input` on the picture `on`, or on the last one. */
   readonly makes: (input: Bare<Input>, on?: number) => Promise<string>;
-  /** Taps the middle of what `script` gives, again on the next picture while one is old. */
+  /** What `make` gives on the last picture, or on the next one while it is an old one. */
+  readonly fresh: (make: (on: Of<"picture">) => Promise<string>) => Promise<string>;
+  /** Taps what is at the place of the page that `where` gives. */
+  readonly tapsOn: (where: () => Promise<Point>) => Promise<string>;
+  /** Taps the middle of what `script` gives. */
   readonly taps: (script: string) => Promise<string>;
 }
 
@@ -102,6 +108,7 @@ function heardBy() {
       news = Promise.withResolvers();
     },
     more: () => news.promise,
+    has: (type: Told["type"]) => told.some(isOf(type)),
     next: async <K extends Told["type"]>(type: K): Promise<Of<K>> => {
       for (;;) {
         const found = told.find(isOf(type));
@@ -117,7 +124,7 @@ function heardBy() {
 
 /** A phone that watches the tab, and says of each picture at once that it arrived. */
 export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => true): Watcher {
-  const { adds, more, next } = heardBy();
+  const { adds, more, has, next } = heardBy();
   let last: Of<"picture"> | undefined;
   let id = 0;
   const seat = live.sit({
@@ -150,14 +157,18 @@ export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => tru
     await more();
     await after(number);
   };
-  const taps = async (script: string): Promise<string> => {
+  const fresh: Watcher["fresh"] = async (make) => {
     const on = picture();
-    const at = await placeOn(page, on, await middleOf(page, script));
-    const became = await makes({ type: "tap", ...at }, on.number);
+    const became = await make(on);
     if (became !== "oldPicture") return became;
     await after(on.number);
-    return taps(script);
+    return fresh(make);
   };
+  const tapsOn: Watcher["tapsOn"] = (where) =>
+    fresh(async (on) =>
+      makes({ type: "tap", ...(await placeOn(page, on, await where())) }, on.number),
+    );
+  const taps: Watcher["taps"] = (script) => tapsOn(() => middleOf(page, script));
   seat.hear({ type: "watch", tab: page.id, ...PHONE });
-  return { seat, picture, next, makes, taps };
+  return { seat, picture, next, has, makes, fresh, tapsOn, taps };
 }
