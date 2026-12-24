@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import ar from "../locales/ar/app.json" with { type: "json" };
 import en from "../locales/en/app.json" with { type: "json" };
+import NAMES from "../src/language-names.json" with { type: "json" };
 import {
   isRightToLeft,
   languageOf,
   LANGUAGES,
   messageResources,
   faceLanguage,
+  writtenFromRight,
 } from "../src/languages.ts";
 
 void test("the phone's first language that the app has is the one shown, and English otherwise", () => {
@@ -21,6 +23,14 @@ void test("the phone's first language that the app has is the one shown, and Eng
 void test("every language has messages, and only Arabic is read from right to left", () => {
   assert.deepEqual(Object.keys(messageResources()), [...LANGUAGES]);
   assert.deepEqual(LANGUAGES.filter(isRightToLeft), ["ar"]);
+});
+
+void test("a page begins at the side its language is written from", () => {
+  for (const code of Object.keys(NAMES.en)) {
+    const right = new Intl.Locale(code).getTextInfo().direction === "rtl";
+    assert.equal(writtenFromRight(code), right, code);
+  }
+  assert(writtenFromRight("ar-EG"));
 });
 
 void test("a text is set in the typeface that has its letters", () => {

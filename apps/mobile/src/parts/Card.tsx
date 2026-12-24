@@ -1,7 +1,8 @@
-import { Children, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useColours } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, SPACE } from "../theme/tokens.ts";
+import { Rows } from "./Rows.tsx";
 import { Words } from "./Words.tsx";
 
 interface CardProps {
@@ -28,11 +29,7 @@ export function Card({ title, children }: CardProps) {
           backgroundColor: colours.raised,
         }}
       >
-        {Children.map(Children.toArray(children), (row, at) => (
-          <View style={at === 0 ? {} : { borderTopWidth: HAIRLINE, borderTopColor: colours.line }}>
-            {row}
-          </View>
-        ))}
+        <Rows>{children}</Rows>
       </View>
     </View>
   );

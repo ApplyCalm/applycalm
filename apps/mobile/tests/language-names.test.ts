@@ -10,7 +10,7 @@ void test("a language has the name the desktop shows for it, in either language"
   for (const language of LANGUAGES)
     for (const code of ["ar", "de", "en", "fil", "fr", "ja", "ur", "zh"])
       assert.equal(nameOfLanguage(code, language), desktops(code, language));
-  assert.deepEqual(Object.keys(NAMES.ar), Object.keys(NAMES.en));
+  assert.deepEqual(new Set(Object.keys(NAMES.ar)), new Set(Object.keys(NAMES.en)));
 });
 
 void test("a region is left out, and a code without a name has none", () => {

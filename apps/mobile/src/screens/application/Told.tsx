@@ -3,9 +3,12 @@ import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import type { LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
-import type { Told } from "../../jobs/open-job.ts";
+import type { Told as Outcome } from "../../jobs/open-job.ts";
 import { Banner } from "../../parts/Banner.tsx";
 import type { Colours } from "../../theme/tokens.ts";
+
+/** Skip has a notice of its own in place of the cards. */
+type Told = Exclude<Outcome, "skipped">;
 
 interface Look {
   readonly icon: LucideIcon;
@@ -21,7 +24,6 @@ const looks = (t: TFunction): Readonly<Record<Told, Look>> => ({
   lost: { icon: CircleAlert, tone: "attention", text: t("job.told.lost") },
   notArrived: { icon: CircleAlert, tone: "attention", text: t("job.told.notArrived") },
   answered: { icon: CircleCheck, tone: "success", text: t("job.told.answered") },
-  skipped: { icon: CircleCheck, tone: "success", text: t("job.told.skipped") },
 });
 
 interface ToldProps {

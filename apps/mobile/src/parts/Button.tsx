@@ -5,7 +5,8 @@ import { type Colours, CORNER, HAIRLINE, OFF, SPACE, TOUCH } from "../theme/toke
 import { Icon } from "./Icon.tsx";
 import { Words } from "./Words.tsx";
 
-type Kind = "main" | "plain" | "danger";
+/** A quiet one has no edge and stands at the start, under the text it is about. */
+type Kind = "main" | "plain" | "quiet" | "danger";
 
 interface ButtonProps {
   readonly label: string;
@@ -24,6 +25,7 @@ interface ButtonProps {
 const TEXT: Readonly<Record<Kind, keyof Colours>> = {
   main: "onAccent",
   plain: "ink",
+  quiet: "ink",
   danger: "danger",
 };
 
@@ -42,6 +44,7 @@ export function Button(props: ButtonProps) {
   const beside = useBeside();
   const colours = useColours();
   const main = kind === "main";
+  const quiet = kind === "quiet";
   return (
     <Pressable
       accessibilityRole="button"
@@ -55,11 +58,12 @@ export function Button(props: ButtonProps) {
         gap: SPACE.s,
         alignItems: "center",
         justifyContent: "center",
-        paddingHorizontal: SPACE.l,
+        paddingHorizontal: quiet ? SPACE.s : SPACE.l,
         paddingVertical: SPACE.s,
         borderRadius: CORNER.control,
         borderWidth: HAIRLINE,
-        borderColor: main ? colours.accent : colours.lineStrong,
+        borderColor: main ? colours.accent : quiet ? "transparent" : colours.lineStrong,
+        ...(quiet ? { alignSelf: "flex-start" as const, marginStart: -SPACE.s } : {}),
         backgroundColor: main ? colours.accent : pressed ? colours.lit : colours.raised,
         opacity: disabled ? OFF : main && pressed ? 0.8 : 1,
       })}

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react-native";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { Modal, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,8 @@ interface QuestionProps {
   readonly title: string;
   readonly help: string;
   readonly yes: string;
+  /** The mark on the yes, which starts something again unless it is said. */
+  readonly icon?: LucideIcon;
   readonly danger?: boolean;
   /** Why the yes did not work, in words. */
   readonly failed?: string | undefined;
@@ -20,7 +23,8 @@ interface QuestionProps {
 }
 
 /** A question over the screen, before something that cannot be taken back at once. */
-export function Question({ title, help, yes, danger = false, failed, onYes, onNo }: QuestionProps) {
+export function Question(props: QuestionProps) {
+  const { title, help, yes, icon = RotateCw, danger = false, failed, onYes, onNo } = props;
   const { t } = useTranslation();
   const colours = useColours();
   const shade = useShade();
@@ -32,7 +36,7 @@ export function Question({ title, help, yes, danger = false, failed, onYes, onNo
       {danger ? (
         <Button label={yes} kind="danger" onPress={onYes} />
       ) : (
-        <Button label={yes} kind="main" icon={RotateCw} onPress={onYes} />
+        <Button label={yes} kind="main" icon={icon} onPress={onYes} />
       )}
       <Button label={t("action.cancel")} onPress={onNo} />
     </View>
