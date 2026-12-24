@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { setImmediate } from "node:timers/promises";
-import { serveTools } from "@applycalm/harness-bridge/tools/server";
-import { Effect, Fiber, Layer } from "effect";
+import { serveTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
+import { Cause, Effect, Exit, Fiber, Layer } from "effect";
 import { forcedEnd } from "../../src/main/forced-end.ts";
 import { PATIENCE_MS, turnEnds } from "../../src/main/turn-ends.ts";
 
@@ -87,19 +87,24 @@ test("a stop of a turn with no tools, as a search turn has none, ends it for who
 });
 
 /** A turn at work whose harness lets go only once `letGo` resolves, and what happened to it. */
-function stubborn(kill?: () => Promise<void>) {
+function stubborn(
+  kill?: () => Promise<void>,
+  tools?: ToolServer,
+  endLeft = async (): Promise<void> => undefined,
+) {
   const ends = turnEnds();
   const letGo = Promise.withResolvers<void>();
   const heard: string[] = [];
   const work = forcedEnd({
     started: () => undefined,
     look: async () => undefined,
+    endLeft,
     kill: kill ?? (async () => void heard.push("killed")),
   });
   const harness = Effect.never.pipe(Effect.ensuring(Effect.promise(() => letGo.promise)));
   const fiber = Effect.runFork(work.run(harness));
   const ignored = () => void heard.push("ignored");
-  ends.keep(fiber, { over: new AbortController(), work, ignored });
+  ends.keep(fiber, { over: new AbortController(), work, ignored, tools });
   return { ends, fiber, heard, letGo };
 }
 
@@ -151,6 +156,25 @@ test("a turn that does not answer its stop is forced at once when the app quits 
   expect(heard).toEqual(["ignored", "killed"]);
 });
 
+test("a turn its own tools stopped, whose Stop no one pressed, forces itself", async () => {
+  const { ends, fiber, heard } = stubborn();
+  ends.requestStop(fiber);
+  jest.advanceTimersByTime(PATIENCE_MS);
+  await ends.close(fiber);
+  expect(heard).toEqual(["killed"]);
+});
+
+test("a stop whose sweep fails keeps the turn as stopped, and whoever stopped it hears why", async () => {
+  const failure = new Error("A program of the agent did not end");
+  const { ends, fiber, letGo } = stubborn(undefined, undefined, () => Promise.reject(failure));
+  const stopped = ends.stop(fiber).catch((error: unknown) => error);
+  letGo.resolve();
+  const outcome = await stopped;
+  const exit = fiber.pollUnsafe();
+  expect(outcome).toBe(failure);
+  expect(exit && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+});
+
 test("a turn that does not answer its stop ends for the person though a program stays, and whoever forced it hears why", async () => {
   const failure = new Error("A program of the agent did not end");
   const { ends, fiber } = stubborn(() => Promise.reject(failure));
@@ -160,11 +184,26 @@ test("a turn that does not answer its stop ends for the person though a program 
   expect(fiber.pollUnsafe()).toBeDefined();
 });
 
+test("a turn whose harness lets go only after its time ends though its tools never close", async () => {
+  const { ends, fiber, heard, letGo } = stubborn(undefined, {
+    ...(await serveTools(Layer.empty)),
+    stop: () => new Promise<void>(() => {}),
+  });
+  const stopped = ends.stop(fiber);
+  jest.advanceTimersByTime(PATIENCE_MS);
+  letGo.resolve();
+  await stopped;
+  // The harness let go by itself, so what it left running stays.
+  expect(heard).toEqual(["ignored"]);
+  expect(ends.ignoresStop(fiber)).toBe(false);
+});
+
 test("a turn that does not answer its stop ends though its tools never close", async () => {
   const { ends, fiber, letGo } = stubborn();
   const work = forcedEnd({
     started: () => undefined,
     look: async () => undefined,
+    endLeft: async () => undefined,
     kill: async () => undefined,
   });
   const tools = { ...(await serveTools(Layer.empty)), stop: () => new Promise<void>(() => {}) };

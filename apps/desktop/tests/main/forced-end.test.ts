@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { startCodex } from "@applycalm/harness-bridge/codex/process";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { forcedEnd } from "../../src/main/forced-end.ts";
+import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
 
 const nothing = async () => undefined;
 
@@ -8,6 +13,7 @@ const nothing = async () => undefined;
 const programs = (kill: () => Promise<void> = nothing) => ({
   started: () => undefined,
   look: nothing,
+  endLeft: nothing,
   kill,
 });
 
@@ -55,6 +61,32 @@ test("force kills the programs before the work is over, and once however often i
   const exit = await exitOf(fiber);
   expect(done).toEqual(["killed", "over"]);
   expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
+});
+
+const runs = (pid: number): boolean => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+
+test("a stop whose harness had to kill its program ends what that program left running", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "forced-end-"));
+  try {
+    const at = join(folder, "pids");
+    mkdirSync(at);
+    const command = { program: plantAgent(at, process.execPath), args: [], cwd: folder, env: {} };
+    const codex = Effect.scoped(Effect.andThen(startCodex(command), Effect.never));
+    const work = forcedEnd();
+    const fiber = Effect.runFork(work.run(codex));
+    const pids = await pidsOnce(at);
+    work.look();
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    expect(pids.filter(runs)).toEqual([]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test("a program the system does not end leaves no one waiting, and force says so", async () => {

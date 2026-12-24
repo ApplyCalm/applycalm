@@ -48,6 +48,8 @@ export interface HelperSessions {
     /** Reads who gets what `agent` is told now. It fails when a Codex does not say. */
     readonly recipient: (agent: RunAgent, stopped: AbortSignal) => Promise<Recipient>;
   };
+  /** Keeps in the error log why a helper's programs did not end. */
+  readonly cleanupFailed: (error: unknown) => void;
   /** Tells that a helper ended, or that the person's answer moved it. */
   readonly onChanged?: () => void;
   /** Whether the app quits now, which a helper its turn takes with it keeps as why it ended. */
@@ -184,7 +186,10 @@ async function helperTurn(
   // A helper has no Force stop of its own, so one that does not answer is ended by force.
   const ends = turnEnds();
   ends.keep(fiber, { over: new AbortController(), work });
-  const interrupt = () => void ends.stop(fiber, "alone");
+  let stopping: Promise<void> | undefined;
+  const interrupt = () => {
+    stopping ??= ends.stop(fiber, "alone").catch(options.cleanupFailed);
+  };
   const timer = setTimeout(() => {
     timedOut = true;
     interrupt();

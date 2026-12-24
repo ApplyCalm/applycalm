@@ -20,6 +20,8 @@ type Known = ReadonlyMap<number, string>;
 export interface AgentPrograms extends ToldPrograms {
   /** Notes what the agent runs now, so a program whose parent ends as the turn stops is known. */
   readonly look: () => Promise<void>;
+  /** Ends what an agent left running that its harness had to kill, as it had no way to do so. */
+  readonly endLeft: () => Promise<void>;
   /** Ends all of them at once, and fails when one still runs after that. */
   readonly kill: () => Promise<void>;
 }
@@ -108,27 +110,32 @@ export function agentPrograms(platform: NodeJS.Platform = process.platform): Age
     );
     for (const child of children.values()) if (!isOver(child)) endGroup(child, { platform, env });
   };
+  const kill = async () => {
+    if (platform === "win32") return killGroups();
+    const late = performance.now() + GONE_WITHIN_MS;
+    try {
+      await look();
+      while (known.size > 0) {
+        if (performance.now() > late) throw new Error("A program of the agent did not end");
+        for (const pid of known.keys()) killed(pid);
+        await setTimeout(LOOK_MS);
+        await look();
+      }
+    } catch (error) {
+      // Without the system's list the app still knows the groups it started.
+      killGroups();
+      throw error;
+    }
+  };
   return {
     started: (child) => {
       if (child.pid !== undefined) children.set(child.pid, child);
     },
     look,
-    kill: async () => {
-      if (platform === "win32") return killGroups();
-      const late = performance.now() + GONE_WITHIN_MS;
-      try {
-        await look();
-        while (known.size > 0) {
-          if (performance.now() > late) throw new Error("A program of the agent did not end");
-          for (const pid of known.keys()) killed(pid);
-          await setTimeout(LOOK_MS);
-          await look();
-        }
-      } catch (error) {
-        // Without the system's list the app still knows the groups it started.
-        killGroups();
-        throw error;
-      }
+    endLeft: async () => {
+      // One that ended by itself may have left a program on purpose, such as its own update.
+      if ([...children.values()].some((child) => child.signalCode === "SIGKILL")) await kill();
     },
+    kill,
   };
 }

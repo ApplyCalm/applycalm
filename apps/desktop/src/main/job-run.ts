@@ -37,6 +37,7 @@ import {
   endHelpers,
   lastSteps,
   leaveWork,
+  type PressedStop,
   releaseTurn,
   savingFill,
   settleClosed,
@@ -234,10 +235,11 @@ export interface JobRuns
   /** Runs a first or look-again turn, then the fit turn when it is due. */
   readonly turnThenFit: (scope: TurnScope) => Promise<void>;
   /**
-   * The person's Stop: the turn at work ends, and the run keeps that the person stopped it. With
-   * `force` a turn that has not answered its stop ends at once, with every program it started.
+   * The person's Stop: the turn at work ends, and the run keeps that the person stopped it. A turn
+   * that has not answered its stop ends at once when `forced`, with every program it started, and
+   * by itself when the stop came from a phone.
    */
-  readonly stop: (application: number, force?: true) => Promise<void>;
+  readonly stop: (application: number, how?: PressedStop) => Promise<void>;
   /**
    * The person's move of `application` out of work: once every turn queued before has begun, its
    * turn ends as their Stop ends it, and `move` is kept before a turn queued after asks to start.
@@ -500,7 +502,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     handBack: (id, ready) => watchHandBack(runs, id, ready, turns.handsBack),
     turnThenFit: (scope) =>
       turnThenFit(whileAllowed({ ...next, asks: { front: true } }, scope), scope),
-    stop: (id, force) => stopByPerson(runs, id, force),
+    stop: (id, how) => stopByPerson(runs, id, how),
     ...helperActs(runs),
     ...runs.approvals,
     ...noMoves(),
