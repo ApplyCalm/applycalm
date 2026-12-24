@@ -4,25 +4,13 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-calls
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { CallName, NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
-import type { ScriptedPhone } from "../scripted-phone.ts";
 import { startFormServer } from "../forms/server.ts";
-import {
-  fakeHarnessFile,
-  freshFolder,
-  LIMIT,
-  shown,
-  shownWhen,
-  startApp,
-  STEP_MS,
-  watchFront,
-} from "./app.ts";
+import { freshFolder, LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { COMMAND, QUESTIONS } from "./approval-asks.ts";
 import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
 import {
@@ -34,10 +22,10 @@ import {
   type,
   untilEnded,
 } from "./fill-steps.ts";
-import { FIT_TURN, importCvs, importTurn, STRENGTH } from "./fit-steps.ts";
+import { FIT_TURN, importTurn } from "./fit-steps.ts";
 import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
-import { HERE, pairOne } from "./phone-steps.ts";
+import type { Say } from "./messages.ts";
+import { choosesCv, confirmsSite, type Person, withPhone } from "./phone-person.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
@@ -49,102 +37,8 @@ after(async () => {
 const FORM = forms.pageUrl("greenhouse");
 /** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
 const SENDS = forms.pageUrl("choice-posts-here");
-const readJob = Schema.decodeUnknownSync(PhoneJob);
 const readText = Schema.decodeUnknownSync(Schema.String);
 const submitted = () => forms.requests.filter((request) => request.submit);
-
-/** The person on `phone`: what they hear waits on them, and what they call. */
-function personOn(phone: ScriptedPhone) {
-  let needs: NeedsYou["waiting"] = [];
-  let calls = 0;
-  const hear = async () => {
-    const heard = await phone.next();
-    if (heard.type === "needsYou") needs = heard.waiting;
-    return heard;
-  };
-  const call = async (name: CallName, input?: Schema.Json) => {
-    calls += 1;
-    const id = calls;
-    await phone.send({ type: "call", id, name, ...(input === undefined ? {} : { input }) });
-    for (;;) {
-      const heard = await hear();
-      assert.notEqual(heard.type, "closed");
-      if (heard.type === "answer" && heard.id === id) return heard;
-    }
-  };
-  /** Reads the application once it waits on the person for `kind`. */
-  const waitsFor = async (kind: NeedsYou["waiting"][number]["kind"]) => {
-    for (;;) {
-      const [first] = needs;
-      if (first?.kind === kind) return first.application;
-      assert.notEqual((await hear()).type, "closed");
-    }
-  };
-  const job = async (application: string) => {
-    const read = await call("getJob", application);
-    assert.ok(read.done);
-    return readJob(read.value);
-  };
-  /** Waits until nothing waits on the person. */
-  const untilNothing = async () => {
-    while (needs.length > 0) assert.notEqual((await hear()).type, "closed");
-  };
-  return { call, waitsFor, job, untilNothing, waiting: () => needs };
-}
-type Person = ReturnType<typeof personOn>;
-
-/** A new application page with the person's CVs in the profile and their phone connected. */
-async function withPhone(
-  name: string,
-  language: "en" | "ar",
-  turns: readonly object[],
-  ownSetup = false,
-) {
-  const folder = freshFolder(name);
-  writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
-  const app = await startApp(folder, { language, appearance: "light", ownSetup }, HERE);
-  const say = messagesOf(language);
-  const { phone } = await pairOne(app.page, say, folder, "Rana’s phone");
-  await app.page.goto("applycalm://app/index.html#workspace/new");
-  await importCvs(app.page);
-  return { app, say, person: personOn(phone), phone, folder };
-}
-
-/** Confirms the site the agent asks about, and gives the application's id. */
-async function confirmsSite({ call, waitsFor, job }: Person, form = FORM): Promise<string> {
-  const application = await waitsFor("site");
-  const { site, company, waits } = await job(application);
-  const { host, hostname } = new URL(form);
-  assert.ok(site !== null);
-  assert.ok(site.address.includes(host));
-  assert.deepEqual([company, waits, site.domain], ["Orchard Lane", "site", hostname]);
-  const { domain, asked } = site;
-  const answer = { application, domain, asked, confirmed: true };
-  assert.equal((await call("answerSite", answer)).done, true);
-  return application;
-}
-
-/** Chooses the CV the agent proposes, and approves its changes. */
-async function choosesCv({ call, waitsFor, job }: Person, application: string): Promise<void> {
-  await waitsFor("fit");
-  const { fit } = await job(application);
-  assert.deepEqual([fit?.strengths, fit?.cvs.length], [[STRENGTH], 2]);
-  const cv = fit?.proposed ?? "";
-  const choice = { application, cv, language: fit?.language ?? "" };
-  assert.equal((await call("chooseCv", choice)).done, true);
-  await waitsFor("cvChanges");
-  const { cvChanges, cvSaved } = await job(application);
-  assert.equal(cvSaved, false);
-  const lines = cvChanges?.sections.flatMap((section) => section.lines) ?? [];
-  const kept = [...new Set(lines.flatMap(({ change }) => (change ? [change.index] : [])))];
-  assert.ok(kept.length > 0);
-  // A CV that is not the one they read is not approved.
-  const stale = { application, kept, revision: "0".repeat(64) };
-  const refused = await call("approveCv", stale);
-  assert.deepEqual([refused.done, refused.done && refused.value], [true, false]);
-  const approved = await call("approveCv", { ...stale, revision: cvChanges?.revision ?? "" });
-  assert.deepEqual([approved.done, approved.done && approved.value], [true, true]);
-}
 
 /** Every call that would let a phone do what the person does in the tab, or more than its list. */
 async function triesMore({ call, job }: Person, page: Page, application: string): Promise<void> {
@@ -187,7 +81,7 @@ void test(
       const { page } = app;
       const { call, waitsFor, job, untilNothing } = person;
       await send(page, say, FORM);
-      const application = await confirmsSite(person);
+      const application = await confirmsSite(person, FORM);
       await choosesCv(person, application);
       await waitsFor("question");
       await untilEnded(page, "ended");
@@ -211,8 +105,8 @@ void test(
       await shown(ready, { timeout: STEP_MS });
       await shown(page.locator("article").filter({ hasText: WHY }).getByText(ANSWER));
       assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), ANSWER);
-      const { cvSaved, questions: left } = await job(application);
-      assert.deepEqual([cvSaved, left], [true, []]);
+      const { cvSaved, ownSent, questions: left } = await job(application);
+      assert.deepEqual([cvSaved, ownSent, left], [true, undefined, []]);
       const saved = await call("savedCvPdf", application);
       const pdf = Buffer.from(readText(saved.done && saved.value), "base64");
       assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
@@ -261,7 +155,7 @@ void test(
       assert.deepEqual([stopped.busy, stopped.ended?.reason], [false, "byPerson"]);
       const again = { application, searchModel: stopped.retry?.searchModel ?? null };
       assert.equal((await call("tryJobAgain", again)).done, true);
-      assert.equal(await confirmsSite(person), application);
+      assert.equal(await confirmsSite(person, FORM), application);
       await waitsFor("fit");
       assert.equal((await call("skipJob", application)).done, true);
       await untilNothing();
@@ -407,7 +301,7 @@ void test(
       const { page } = app;
       const { call, job, untilNothing } = person;
       await send(page, say, FORM);
-      await confirmsSite(person);
+      await confirmsSite(person, FORM);
       await asking(page, say("approval.command"));
       const { application, turnId } = await onlySees(person, page, "approval");
       assert.deepEqual(answers(), []);

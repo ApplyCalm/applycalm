@@ -69,7 +69,8 @@ void test("a phone reaches the calls of the list and no other, though the page h
         reached.add(channel);
         return channel === CHANNELS.getJob ? seen : undefined;
       });
-    const input = { application: String(failed), status: "applied" };
+    const approval = { revision: "", kept: [], own: false };
+    const input = { application: String(failed), status: "applied", ...approval };
     const tried = await Promise.allSettled(
       CallName.literals.map((name) => calls.make({ name, input }, THE_PAGE, workspace)),
     );

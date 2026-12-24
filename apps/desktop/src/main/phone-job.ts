@@ -1,6 +1,7 @@
 // The short view of an application that a phone gets: `getJob` of the page, cut down to what the
 // phone's cards need. Which card waits is asked of the workspace, as every other part of the app
 // asks it.
+import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
 import { attentionOf } from "@applycalm/core/attention";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
@@ -87,7 +88,16 @@ function changesCard({ tailored }: JobView, off: readonly number[]): PhoneJob["c
     const changed = lines.flatMap(({ change, ...line }) => (change ? [{ ...line, change }] : []));
     return changed.length === 0 ? [] : [{ heading, lines: changed }];
   });
-  return { revision, language, sections, off };
+  if (tailored.original === undefined) return { revision, language, sections, off };
+  const { name, goes, hasText } = tailored.original;
+  return { revision, language, sections, off, original: { name, goes, hasText } };
+}
+
+/** What the phone hears of the CV the person approved last, unless another waits since. */
+function approvedCv(events: readonly FeedEvent[]): Pick<PhoneJob, "cvSaved" | "ownSent"> {
+  const last = events.findLast(isOf("tailor", "tailorApproved"));
+  if (last?.kind !== "tailorApproved") return { cvSaved: false };
+  return { cvSaved: true, ...(isOwnCv(last.file) ? { ownSent: cvFileShown(last.file) } : {}) };
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
@@ -129,6 +139,6 @@ export async function phoneJob(
     fit: cards.fit ? fitCard(view, events) : null,
     cvChanges: cards.tailoring ? changesCard(view, cards.off) : null,
     ended: endedOf(runs.at(-1)?.events.at(-1)),
-    cvSaved: events.findLast(isOf("tailor", "tailorApproved"))?.kind === "tailorApproved",
+    ...approvedCv(events),
   };
 }

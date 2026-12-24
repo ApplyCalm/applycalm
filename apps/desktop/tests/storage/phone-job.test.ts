@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { askApproval, endTurn } from "@applycalm/core/approvals";
 import { listCvs } from "@applycalm/core/cvs";
+import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { handOff } from "@applycalm/core/fill";
 import { proposeCv } from "@applycalm/core/fit";
@@ -15,6 +16,7 @@ import {
   askSite,
   endRun,
   proposeRoute,
+  runsOf,
   startRun,
   waitingAsk,
 } from "@applycalm/core/runs";
@@ -24,6 +26,8 @@ import { askForChanges } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Schema } from "effect";
+import { saveApproval, toApprove, withOwnFile } from "../../src/main/cv-approval.ts";
+import { tailoredView } from "../../src/main/cv-approve.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { JobView } from "../../src/shared/job.ts";
@@ -178,6 +182,28 @@ void test("a phone sees the changes to approve, those the person turned off, and
   await workspace(approveTailoring(application, [], "resume.pdf"));
   const last = await seen();
   assert.deepEqual([last.cvChanges, last.cvSaved], [null, true]);
+});
+
+void test("a phone hears the person's own CV file by its name, before they approve it and after", async () => {
+  const { workspace, folder, application, messages, cv } = await waiting();
+  const files = { workspace, folder, messages, faces: () => Promise.resolve([]) };
+  const seen = async () => {
+    const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
+    const tailored = await tailoredView(files, application, events);
+    return phoneViewOf(workspace, await viewOf(workspace, application, { tailored }));
+  };
+  assert.equal((await seen()).cvChanges?.original, undefined);
+  const bytes = new TextEncoder().encode("%PDF-1.7 a made-up CV");
+  const given = { name: "Rana Example.pdf", kind: "pdf", bytes, hasText: false } as const;
+  await workspace(withOriginals(folder, keepOriginal(folder, cv, given)));
+  const { cvChanges, ownSent } = await seen();
+  assert.deepEqual(cvChanges?.original, { name: given.name, goes: true, hasText: false });
+  assert.equal(ownSent, undefined);
+  const reviewed = await workspace(toApprove(application, [], messages, cvChanges?.revision));
+  const own = await withOwnFile(files, reviewed);
+  await workspace(saveApproval(folder, messages, own, bytes));
+  const last = await seen();
+  assert.deepEqual([last.cvChanges, last.cvSaved, last.ownSent], [null, true, given.name]);
 });
 
 void test("Stop names the turn at work, and Try again waits until it is over", () =>

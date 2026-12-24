@@ -1,5 +1,6 @@
 // The IPC handlers of the CV changes card: Approve CV, Send comments and the switches moved after
 // it. Each parses what the page sends before it is used (rule 26).
+import type { CvApproved } from "@applycalm/core/phone-link/job";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import type { BrowserWindow } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -13,6 +14,7 @@ import type { JobServices, Ordered } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import { printCv } from "./print-cv.ts";
 
 /** Serves the CV changes card. `goOn` starts the turn a decision of the person's makes due. */
 export function serveTailored(
@@ -30,29 +32,37 @@ export function serveTailored(
   // After a failed save the page reads the card again, which drops a change that no longer fits.
   // What the person decided starts the turn it makes due. Decisions go one at a time, so a second
   // approval finds the first kept and writes no file over its CV.
-  const decided = (application: string, asker: Asker, decide: () => Promise<boolean>) => {
+  const decided = <No>(
+    application: string,
+    asker: Asker,
+    atWork: No,
+    decide: () => Promise<true | No>,
+  ) => {
     const id = Number(application);
     const sameJob = runs.stillCurrent(id);
     const step = async (current: Current) => {
       try {
-        const kept = await queueOf(deciding, asker).inTurn(
-          async () => !(await agents(id)) && decide(),
+        const kept = await queueOf(deciding, asker).inTurn(async () =>
+          (await agents(id)) ? atWork : decide(),
         );
-        if (!kept) return false;
+        if (kept !== true) return kept;
         if (!current()) await services.workspace(noteNotStarted(id, !sameJob()));
       } finally {
         services.changed(id);
       }
       if (current() && !runs.working(id)) goOn(id, current);
-      return true;
+      return true as const;
     };
     return ordered(application, step, asker);
   };
+  // The page asks only whether it is approved, and a phone shows why it is not.
   handle(window, CHANNELS.approveCv, CvApprovalSchema, (request, asker) =>
-    decided(request.application, asker, () => approveCv(services.files, request, asker)),
+    decided<CvApproved>(request.application, asker, "agentAtWork", () =>
+      approveCv(services.files, request, printCv, asker),
+    ),
   );
   handle(window, CHANNELS.askCvChanges, CvAskSchema, (ask, asker) =>
-    decided(ask.application, asker, () => askCvChanges(services.files, ask)),
+    decided(ask.application, asker, false, () => askCvChanges(services.files, ask)),
   );
   // It asks for no turn, so it is no request on the application, which would take Continue away. A
   // turn at work read the switches as it started, so one moved since is for the next try.

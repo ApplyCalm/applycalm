@@ -76,7 +76,43 @@ const CvChanges = Schema.Struct({
   ),
   /** The places of the changes that are off. */
   off: Schema.Array(Schema.Int),
+  /** The file the person gave for this CV, while the app has it. ApplyCalm's PDF goes without one. */
+  original: Schema.optionalKey(
+    Schema.Struct({
+      /** The name an employer sees. */
+      name: Schema.String,
+      /** Whether that file goes once no change is kept, unless the person picks the PDF. */
+      goes: Schema.Boolean,
+      /** Whether text can be read from it. An employer's system may read nothing from a scan. */
+      hasText: Schema.Boolean,
+    }),
+  ),
 });
+
+/** What `approveCv` takes from a phone. It names all it approves, so nothing is taken as meant. */
+export const ApproveCv = Schema.Struct({
+  application: Schema.String,
+  /** The `revision` the person read, which another file of theirs changes too. */
+  revision: Schema.String,
+  /** The places of the changes kept. */
+  kept: Schema.Array(Schema.Int),
+  /** True sends the person's own file, which has no change in it, and false ApplyCalm's PDF. */
+  own: Schema.Boolean,
+});
+
+/** The answer to it: true once the CV is approved, or why it is not. */
+export const CvApproved = Schema.Union([
+  Schema.Literal(true),
+  Schema.Literals([
+    /** The CV or the person's file is another than they read, so they read it again. */
+    "changed",
+    /** No change waits any more, as after an approval on the computer. */
+    "notWaiting",
+    /** The agent works on the person's comments. */
+    "agentAtWork",
+  ]),
+]);
+export type CvApproved = typeof CvApproved.Type;
 
 export const PhoneJob = Schema.Struct({
   application: Schema.String,
@@ -105,7 +141,9 @@ export const PhoneJob = Schema.Struct({
   ended: Schema.NullOr(
     Schema.Struct({ reason: Schema.String, said: Schema.optionalKey(Schema.String) }),
   ),
-  /** Whether the approved CV's PDF can be asked for. */
+  /** Whether the approved CV's PDF can be asked for, which is always ApplyCalm's. */
   cvSaved: Schema.Boolean,
+  /** The name of the person's own file, when they approved that in place of the PDF. */
+  ownSent: Schema.optionalKey(Schema.String),
 });
 export type PhoneJob = typeof PhoneJob.Type;
