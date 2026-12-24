@@ -22,9 +22,10 @@ import {
 import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { fieldOf } from "./find-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
-import { endings } from "./job-steps.ts";
+import { endings, send } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { menuOf } from "./more-steps.ts";
+import { until } from "./until.ts";
 import { within } from "./waits.ts";
 
 const neverInFront = watchFront();
@@ -130,11 +131,34 @@ for (const [language, appearance] of [
   );
 }
 
+/** Sends another job from elsewhere, which waits in the line, and gives its application. */
+async function sendOther(page: Page, link: string): Promise<string> {
+  const sent = await page.evaluate(
+    (to) => window.applycalm.startJob(to, { provider: "codex", model: null }),
+    link,
+  );
+  assert.ok(sent.kind === "started");
+  // The find stays, as the turn it searches beside goes on.
+  assert.equal((await endings(page)).at(-1), "working");
+  assert.equal(await barOf(page).count(), 1);
+  return sent.application;
+}
+
+/** Starts the waiting `application` now, and waits until its turn works. */
+async function startsNow(page: Page, application: string): Promise<void> {
+  const started = await page.evaluate((id) => window.applycalm.startWaiting(id), application);
+  assert.equal(started, true);
+  await until("the other job at work", async () => {
+    const view = await page.evaluate((id) => window.applycalm.getJob(id), application);
+    return view.working || undefined;
+  });
+}
+
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
   const form = forms.pageUrl("greenhouse");
   void test(
-    `find on page leaves the tab with the agent, and goes when another job takes it (${language})`,
+    `find on page leaves the tab with the agent, and goes when another job shows its own (${language})`,
     LIMIT,
     async () => {
       const fill = { calls: [read, type("First name *", "Rana")], waits: true };
@@ -162,11 +186,14 @@ for (const language of ["en", "ar"] as const) {
         await attachmentShot(page, join(shots, `${language}-agent.png`));
         assert.equal(await bar.getByRole("status").innerText(), say("browser.agentDriving"));
         assert.equal((await endings(page)).at(-1), "working");
-        // Another job starts from elsewhere and takes the tab before it opens a page there.
-        await page.evaluate(
-          (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),
-          `${form}?other`,
-        );
+        const next = await sendOther(page, `${form}?other`);
+        await startsNow(page, next);
+        // The form the agent filled keeps its tab, so the find stays until the pane shows another.
+        assert.equal(await barOf(page).count(), 1);
+        await page
+          .getByRole("navigation", { name: say("frame.workingOn") })
+          .locator(`a[href$="workspace/${next}"]`)
+          .click();
         await gone(page);
         assert.deepEqual(
           forms.requests.filter((request) => request.submit),
@@ -178,6 +205,36 @@ for (const language of ["en", "ar"] as const) {
     },
   );
 }
+
+void test(
+  "the bar goes when another job takes the tab of one with no form yet",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const calls = [{ name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } }];
+    const turns = [
+      { calls, waits: true },
+      { calls: [], waits: true },
+    ];
+    const app = await appWith("find-page-taken", "en", turns);
+    const { page } = app;
+    try {
+      await send(page, say, WORDS);
+      await shown(page.getByRole("button", { name: "Beekeeper - Orchard Lane", exact: true }), {
+        timeout: STEP_MS,
+      });
+      await addressOf(page, say).press(FIND_KEYS);
+      await pageField(page, say).fill("hive");
+      await counts(page, "1/3");
+      const other = await sendOther(page, `${WORDS}?other`);
+      await startsNow(page, other);
+      // Its turn takes the tab before it opens a page there.
+      await gone(page);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the bar goes when the page becomes another one with no load", LIMIT, async () => {
   const say = messagesOf("en");

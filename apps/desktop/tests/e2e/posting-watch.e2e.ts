@@ -277,8 +277,8 @@ void test(
       const shownCard = { domain: new URL(FORM).hostname, asked: await askedAt(page) };
       const no = { application: settled, ...shownCard, confirmed: false };
       await page.evaluate((answer) => window.applycalm.answerSite(answer), no);
-      // Turns begin one at a time, and each stops the one at work, so once another application's
-      // turn works, a look again the answer started would have ended as stopped.
+      // One application is worked on at a time. A look again the answer started would work until it
+      // is stopped, and another application's turn would wait for it and never begin.
       const other = await page.evaluate(
         (link) => window.applycalm.startJob(link, { provider: "codex", model: null }),
         postingOf("other"),

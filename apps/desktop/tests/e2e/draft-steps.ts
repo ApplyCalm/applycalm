@@ -19,9 +19,12 @@ export const boxReads = (page: Page, text: string) =>
     { timeout: STEP_MS },
   );
 
-/** Opens application `id` by its row in the sidebar, as the person does. */
+/**
+ * Opens application `id` by its row in the sidebar, as the person does. One that waits its turn has
+ * a second row in the waiting line, under this one.
+ */
 export const openRow = (page: Page, id: string) =>
-  page.locator(`[data-part=sidebar] a[href$="workspace/${id}"]`).click();
+  page.locator(`[data-part=sidebar] a[href$="workspace/${id}"]`).first().click();
 
 /** Opens New application from the sidebar, which holds no application. */
 export const openNew = (page: Page, say: Say) =>
