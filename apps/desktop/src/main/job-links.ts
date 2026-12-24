@@ -13,6 +13,7 @@ import {
   LINK_SCHEME,
   readJobLink,
 } from "../shared/job-link.ts";
+import { handovers } from "./command/handover.ts";
 import { handoverIn } from "./command/words.ts";
 import { handle } from "./ipc.ts";
 import { copied } from "./open-link.ts";
@@ -85,7 +86,8 @@ function keysInApp(): KeysInApp {
 /**
  * Hears links from now on. macOS sends one before the app is ready when the link started it, so
  * this runs as the main file loads. Windows and Linux start a program with the link among its
- * `words`, and Electron hands the words of a second start to the first.
+ * `words`, and Electron hands the words of a second start to the first. So does a message of the
+ * command line tool, which waits here until the app serves messages.
  */
 export function hearJobLinks(words: readonly string[]): JobLinks {
   // The link the page has not taken, which waits for a window or a reload.
@@ -103,9 +105,11 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
     heard(readJobLink(link));
   });
   app.on("second-instance", (_event, started, _folder, data) => {
+    const message = handoverIn(data);
     // The words of a message from the command line tool may name a link themselves.
-    const link = handoverIn(data) === undefined ? jobLinkIn(started) : undefined;
-    if (link !== undefined) heard(link);
+    const link = message === undefined ? jobLinkIn(started) : undefined;
+    if (message !== undefined) handovers.came(message);
+    else if (link !== undefined) heard(link);
   });
   return {
     serve: (window, { toFront, failed }) => {

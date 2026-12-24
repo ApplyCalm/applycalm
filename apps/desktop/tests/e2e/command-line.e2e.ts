@@ -4,11 +4,13 @@
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts command-line
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { readlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
-import { Schema } from "effect";
+import { addApplication } from "@applycalm/core/applications";
+import { storageLayer } from "@applycalm/core/storage";
+import { Effect, Schema } from "effect";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -73,7 +75,7 @@ void test("a link and a message from the tool go the way of the app's own box", 
   const app = await startApp(userData, { language: "en", appearance: "light" });
   try {
     const { page } = app;
-    const waiting = tool(userData, ["start", LINK, "--wait"]);
+    const waiting = tool(userData, ["start", "-", "--wait"], `${LINK}\n`);
     await boxReads(page, LINK);
     await nothingStarted(page, userData);
     assert.deepEqual(await listed(userData), []);
@@ -110,10 +112,11 @@ void test("a link and a message from the tool go the way of the app's own box", 
   }
 });
 
-void test("a link opens the app when it is closed", LIMIT, async () => {
-  const userData = freshFolder("command-line-closed");
-  const { code, said } = await tool(userData, ["start", LINK]);
-  assert.equal(code, 0, said);
+/**
+ * Runs `work` while the app the tool opened on `userData` is there, and ends that app after it by
+ * its own process id, also when `work` fails.
+ */
+async function withOpened(userData: string, work: () => Promise<void>): Promise<void> {
   // The link of Chromium's lock names the program that holds this test's own data folder.
   const lock = join(userData, "SingletonLock");
   const pid = await until("app", () => {
@@ -123,17 +126,36 @@ void test("a link opens the app when it is closed", LIMIT, async () => {
       return undefined;
     }
   });
-  const { stdout } = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
-  const command = `${appExecutable()} ${linkTo(LINK)}`;
-  assert.equal(stdout.trim(), command);
-  await until("workspace", async () =>
-    (await tool(userData, ["list"])).code === 0 ? true : undefined,
-  );
-  process.kill(Number(pid), "SIGTERM");
-  await until("end of the app", () => {
-    const left = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
-    return left.stdout.trim() === command ? undefined : true;
-  });
-});
+  const runs = () => {
+    const { stdout } = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
+    return stdout.trim() === `${appExecutable()} ${linkTo(LINK)}`;
+  };
+  try {
+    assert.ok(runs(), "the app was opened with the link");
+    await work();
+  } finally {
+    if (runs()) process.kill(Number(pid), "SIGTERM");
+    await until("end of the app", () => (runs() ? undefined : true));
+  }
+}
+
+void test(
+  "a link opens the closed app, which keeps a message from its first moment",
+  LIMIT,
+  async () => {
+    const userData = freshFolder("command-line-closed");
+    const workspace = join(userData, "workspace");
+    mkdirSync(workspace, { recursive: true });
+    const { company, role: roleTitle } = JOB;
+    const saved = { company, roleTitle, location: null, sourceUrl: LINK, status: "ready" } as const;
+    await Effect.runPromise(addApplication(saved).pipe(Effect.provide(storageLayer(workspace))));
+    const { code, said } = await tool(userData, ["start", LINK]);
+    assert.equal(code, 0, said);
+    await withOpened(userData, async () => {
+      const early = await tool(userData, ["send", "1", "Lead with the map work."]);
+      assert.equal(early.code, 0, early.said);
+    });
+  },
+);
 
 void test("the app never came to the front", LIMIT, neverInFront);
