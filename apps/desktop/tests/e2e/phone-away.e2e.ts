@@ -23,7 +23,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { boxSays, heldIn, pressInBox } from "./box-file.ts";
-import { CLOSE, DOCK, FULL, HAPPENED, LEFT } from "./close-words.ts";
+import { CLOSE, DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
 import { tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { accessChoice, HERE, pairOne } from "./phone-steps.ts";
@@ -216,5 +216,26 @@ void test("a window opened again as it leaves the full screen stays", LIMIT, asy
     await app.close();
   }
 });
+
+void test(
+  "with Phone access off, Settings says that Tailscale is on once the person comes back",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("phone-away-tailscale");
+    const app = await startApp(folder, { language: "en", appearance: "light" }, AWAY);
+    try {
+      const { page } = app;
+      await openSettings(page, "phones");
+      await shown(page.getByText(say("settings.phones.tailscaleOff")));
+      await says(page, TAILSCALE);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await shown(page.getByText(say("settings.phones.tailscaleOn")));
+      await shown(page.getByText(say("settings.phones.awayOn")));
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("the app never came to the front while the tests ran", neverInFront);

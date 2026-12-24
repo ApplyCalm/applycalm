@@ -159,9 +159,10 @@ export interface TestRun {
   readonly localSites: readonly string[];
   /**
    * Where phones reach this computer, in place of its addresses on the owner's network. A test
-   * build with none is on no network, so a test never makes the firewall ask.
+   * build with none is on no network, so a test never makes the firewall ask. Asked at each look, as
+   * a test can change them while the app runs.
    */
-  readonly phoneAddresses: readonly string[] | undefined;
+  readonly phoneAddresses: (() => readonly string[]) | undefined;
 }
 
 const wordsOf = (value: string | undefined): string[] =>
@@ -198,7 +199,7 @@ export function testRun(
     fail: failOf(env["APPLYCALM_FAIL"]),
     providerRoot: folderOf(env["APPLYCALM_PROVIDER_ROOT"]),
     localSites: wordsOf(env["APPLYCALM_LOCAL_SITES"]),
-    phoneAddresses: wordsOf(env["APPLYCALM_PHONE_ADDRESSES"]),
+    phoneAddresses: () => wordsOf(env["APPLYCALM_PHONE_ADDRESSES"]),
   };
 }
 

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 A phone keeps the computer's Tailscale addresses while Tailscale is off there for a while. The computer names its addresses in one order, and Settings reads Tailscale again as the person comes back.
 - 2026-12-24 The answer in the box that says ApplyCalm goes on always counts, and a window opened as it leaves the full screen stays. The dev build shows the icon too.
 - 2026-12-24 With Phone access on, closing the window leaves ApplyCalm running behind an icon that opens it or quits, and the computer stays awake.
 - 2026-12-24 The phone app also calls the computer at its Tailscale address, and says what to check when it cannot reach it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The waiting line says after which application the next one starts and the place of the others, names what Start now stops, and lists its applications once. After a restart nothing starts until Continue.
 - 2026-12-24 The browser pane shows the open application's own page alone. An application that waits in the line has an empty pane, and Take control acts on the open application only.
 - 2026-12-24 The phone app says in Needs you that an application waits its turn, once the person has asked the agent to go on with it.
-- 2026-12-24 The end-to-end tests of find on page, drafts and a closed posting expect the waiting line too.

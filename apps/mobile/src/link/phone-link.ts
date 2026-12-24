@@ -2,16 +2,18 @@
 // front, and what the screens show of that.
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
-import type {
-  CallName,
-  Computer,
-  FromComputer,
-  NeedsYou,
+import {
+  type CallName,
+  type Computer,
+  type FromComputer,
+  MOST_HOSTS,
+  type NeedsYou,
 } from "@applycalm/core/phone-link/messages";
 import type { Schema } from "effect";
 import { type CallOver, type CallTools, ComputerCall } from "./call.ts";
 import { type CallEnd, Calls } from "./calls.ts";
 import { type Kept, KeptComputer, type SafeBox } from "./kept.ts";
+import { isTailscaleAddress } from "./private-addresses.ts";
 
 /** How long the phone waits before each new call to a computer it lost. The last one repeats. */
 const AGAIN_MS = [1000, 2000, 4000, 8000, 15_000] as const;
@@ -60,6 +62,15 @@ const computerOf = ({ hosts, port, name }: Computer): Computer => ({
   port,
   ...(name === undefined ? {} : { name }),
 });
+
+/**
+ * What the phone keeps once the computer `said` where it is. Tailscale can be off there for a
+ * while, as when it updates itself, and the phone must still find the computer over it later.
+ */
+function hostsAfter(before: Computer["hosts"], said: Computer["hosts"]): Computer["hosts"] {
+  if (said.some(isTailscaleAddress)) return said;
+  return [...said, ...before.filter(isTailscaleAddress)].slice(0, MOST_HOSTS);
+}
 
 export class PhoneLink {
   readonly #tools: CallTools;
@@ -347,7 +358,8 @@ export class PhoneLink {
   async #moved(computer: Computer): Promise<void> {
     const before = this.#kept;
     if (before === undefined) return;
-    const moved = { ...before, ...computer };
+    const hosts = hostsAfter(before.hosts, computer.hosts);
+    const moved = { ...before, ...computer, hosts };
     const samePlace = before.port === moved.port && before.hosts.join() === moved.hosts.join();
     if (samePlace && before.name === moved.name) return;
     this.#kept = moved;

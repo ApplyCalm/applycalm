@@ -101,6 +101,18 @@ void test("a phone is met at an IPv6 address, whose origin holds it in brackets"
   return listening(met, meet, undefined, "::1");
 });
 
+void test("the addresses are given in the order asked for, also one that came later", () => {
+  const both = [HERE, "::1"];
+  const later = async ({ port, listener }: { port: number; listener: PhoneListener }) => {
+    assert.deepEqual((await listener.listen(both, port)).hosts, both);
+    assert.deepEqual(listener.place, { hosts: both, port });
+    assert.deepEqual((await listener.listen(["::1"], port)).hosts, ["::1"]);
+    listener.close();
+    assert.deepEqual(listener.place.hosts, []);
+  };
+  return listening(later, noted().meet, undefined, "::1");
+});
+
 void test("a caller has five seconds, unless it is known by then", async () => {
   const { meet, next, caller } = noted();
   mock.timers.enable({ apis: ["setTimeout"] });
