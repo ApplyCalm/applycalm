@@ -26,10 +26,10 @@ void test("every language has messages, and only Arabic is read from right to le
 });
 
 void test("a page begins at the side its language is written from", () => {
-  for (const code of Object.keys(NAMES.en)) {
-    const right = new Intl.Locale(code).getTextInfo().direction === "rtl";
-    assert.equal(writtenFromRight(code), right, code);
-  }
+  // Written out, as Bun's own data differs between systems. The e2e test phone-cv-pages asks Electron.
+  const right = new Set("ar ckb dv fa he iw ji ps sd ug ur yi".split(" "));
+  for (const code of Object.keys(NAMES.en))
+    assert.equal(writtenFromRight(code), right.has(code), code);
   assert(writtenFromRight("ar-EG"));
 });
 

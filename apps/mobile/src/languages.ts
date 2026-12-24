@@ -22,7 +22,7 @@ export const messageResources = () =>
 export const isRightToLeft = (language: Language): boolean => RIGHT_TO_LEFT.includes(language);
 
 /** The languages written from right to left. The phone's engine cannot say which they are. */
-const WRITTEN_FROM_RIGHT = new Set("ar dv he iw ks ckb ps fa sd ur ug yi".split(" "));
+const WRITTEN_FROM_RIGHT = new Set("ar dv he iw ks ckb ps fa sd ur ug yi ji".split(" "));
 
 /** Whether a page in the language of `tag`, such as fa-IR, begins its lines at the right. */
 export const writtenFromRight = (tag: string): boolean =>

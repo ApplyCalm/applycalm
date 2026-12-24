@@ -16,7 +16,7 @@ const CODE = /^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|\d{3}))?$/;
 export const isCode = (code: string): boolean => CODE.test(code);
 
 /** Codes that stand for a language with a newer code, which the desktop's list leaves out too. */
-const OLD: ReadonlySet<string> = new Set("in iw ji jw mo".split(" "));
+const OLD: ReadonlySet<string> = new Set("in iw ji jw mo sh tl".split(" "));
 
 /**
  * Every language by name: those of `first` in their order, then the app's own, then the others.
