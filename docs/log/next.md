@@ -515,6 +515,10 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 579. Bring back the messages a person sent to a helper with Up too. The feed keeps them in the helpers' rows, so `use-recall.ts` never sees them.
 580. Save a draft with its files. Drafts keep words and fields today, so a box with files says to remove them first.
 581. Move a queued message to the drafts, as T3 Code does.
+582. Decide whether the new application page shows the picker of Ask before each step too. An application starts with the choice of Settings, and the person can pick another one only once it is open (builder of `ask-each-step`).
+583. Let a linked phone answer the card of Ask before each step. It hears that the application waits, but the yes is given on the computer (builder of `ask-each-step`).
+584. Split `preload.ts`, `main.ts` and `shared/job.ts` before the next call or setting goes in. Each stands at the limit of 400 lines, so `run-settings.ts` and `askFields` hold what did not fit (builder of `ask-each-step`).
+585. Keep the label of the option a list chose as the filled value. `keptOf` in `job-fill.ts` keeps the words the agent sent, which can be the page's own value, such as 1 for "0" (builder of `ask-each-step`).
 
 ## Job searches
 
