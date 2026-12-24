@@ -71,6 +71,20 @@ void test("a person who leaves as the computer is being kept is not paired", LIM
   }),
 );
 
+void test("a phone that cannot forget a computer it left shows it, to forget it again", LIMIT, () =>
+  here(async (at) => {
+    const { guest, saved } = await saving(at);
+    at.box.refuses = 1;
+    at.link.stopPairing();
+    saved();
+    await until(() => guest.gone);
+    await connection(at.link, "calling");
+    await at.link.forget();
+    assert.deepEqual(at.link.view(), { state: "alone", removed: false });
+    assert.equal(at.box.text, null);
+  }),
+);
+
 void test("a phone started again connects with the key it had", LIMIT, () =>
   here(async (at) => {
     const guest = await paired(at);

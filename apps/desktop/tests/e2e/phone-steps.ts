@@ -5,7 +5,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "playwright-core";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
-import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
+import { hearsPast, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { qrSquares } from "../../src/renderer/settings/phones/qr-squares.ts";
 import { openSettings, shown } from "./app.ts";
 import type { Say } from "./messages.ts";
@@ -83,19 +83,9 @@ export async function asks(
   return phone;
 }
 
-/** What the phone hears next, past what the computer says again every ten seconds: the list, and the
- * digits while the person is asked. */
-export async function hearsNext(phone: ScriptedPhone) {
-  for (;;) {
-    const heard = await phone.next();
-    const again = heard.type === "pair" && heard.state === "waiting";
-    if (heard.type !== "needsYou" && !again) return heard;
-  }
-}
-
 /** The phone hears that it is allowed, and then that nothing waits on the person. */
 export async function allowed(phone: ScriptedPhone): Promise<void> {
-  const heard = await hearsNext(phone);
+  const heard = await hearsPast("digits", phone);
   assert.ok(heard.type === "pair" && heard.state === "allowed");
   assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [] });
 }
