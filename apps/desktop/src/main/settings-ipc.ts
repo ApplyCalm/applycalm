@@ -1,7 +1,6 @@
 import { app, type BrowserWindow, clipboard, dialog, shell } from "electron";
 import { type Redacted, Schema } from "effect";
 import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
-import { backupDatabase } from "@applycalm/core/storage";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   PROVIDER_IDS,
@@ -49,7 +48,7 @@ import type { SettingsKeeper } from "./settings-store.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
 import type { Workspace } from "./workspace.ts";
-import { exportWorkspace } from "./workspace-export.ts";
+import { exportMarked } from "./workspace-export.ts";
 import { serveBackup } from "./backup-ipc.ts";
 
 export interface SettingsInfoServices {
@@ -60,6 +59,8 @@ export interface SettingsInfoServices {
   readonly data: string;
   readonly runsDir: string;
   readonly deletionFailed: () => void;
+  /** Reports what an export left in a draft. */
+  readonly failed: (error: unknown) => void;
   readonly codexEnv: Readonly<Record<string, string>>;
   readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly piCatalog: PiCatalog;
@@ -314,10 +315,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
       });
       const destination = picked.filePaths[0];
       if (picked.canceled || destination === undefined) return { kind: "cancelled" };
-      const written = await exportWorkspace(services.folder, destination, {
-        backupDb: (targetFile) => services.workspace(backupDatabase(targetFile)),
-      });
-      return { kind: "exported", folder: written };
+      return { kind: "exported", folder: await exportMarked(services, destination) };
     }),
   );
   serveBackup(window, services.data, exporting);

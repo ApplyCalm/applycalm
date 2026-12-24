@@ -6,7 +6,9 @@ import { putBackKept, wipeDeleted } from "@applycalm/core/delete";
 import { endWorkingRuns, type GoesOn, goesOn } from "@applycalm/core/resume";
 import { recoverApprovals } from "./cv-recover.ts";
 import { downloadingIn, keepWhole } from "./downloads.ts";
+import { fileWriters } from "./file-writers.ts";
 import type { HeldJournal } from "./held-journal.ts";
+import { markDrafts } from "./job-stash.ts";
 import { watchSettling } from "./settle-watch.ts";
 import type { Telling } from "./telling.ts";
 import { keepRestored } from "./workspace-restore.ts";
@@ -54,8 +56,9 @@ export async function settleLastQuit({
   await keepWhole({ workspace, folder }, failed);
   // A download left half saved is not kept, nor what a delete set aside.
   if (back) await rm(downloadingIn(folder), { recursive: true, force: true });
-  // The app may have closed on a delete before its words left the database.
+  // The app may have closed on a delete before its words left the database and the drafts.
   await workspace(wipeDeleted).catch(failed);
+  await markDrafts({ workspace, folder, writers: fileWriters }).catch(failed);
   // It may have closed too between a CV's removal and its own file's.
   await workspace(sweepOriginals(folder)).catch(failed);
   const going = await workspace(goesOn);

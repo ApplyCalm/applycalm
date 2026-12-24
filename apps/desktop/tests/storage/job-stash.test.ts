@@ -1,6 +1,6 @@
 // The messages put aside in an application, as the main process keeps them. Made-up data only.
 import assert from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
@@ -9,9 +9,12 @@ import type { Mention } from "@applycalm/core/mentions";
 import { addEntry } from "@applycalm/core/profile";
 import { removeEntry } from "@applycalm/core/remove";
 import { createFileWriters } from "../../src/main/file-writers.ts";
+import { heldJournal } from "../../src/main/held-journal.ts";
 import { jobStash, markDrafts, type StashServices } from "../../src/main/job-stash.ts";
+import { settleLastQuit } from "../../src/main/last-quit.ts";
 import { workOf } from "../../src/main/under-way.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { exportMarked } from "../../src/main/workspace-export.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { parseStash, STASH_CHANNELS } from "../../src/shared/message-stash.ts";
 import { testFolder } from "./folder.ts";
 
@@ -28,7 +31,7 @@ async function opened(name: string) {
   const folder = testFolder(name);
   const workspace = openWorkspace(folder);
   const id = await workspace(applicationTo("Kestrel Maps"));
-  const services = { workspace, folder, writers: createFileWriters() };
+  const services = { workspace, folder, writers: createFileWriters(), failed: assert.ifError };
   return { ...services, services, id, stash: jobStash(services) };
 }
 
@@ -113,6 +116,101 @@ void test("what the person deletes leaves no name in the messages put aside, one
     [markOf(entry), markOf(other)],
     [markOf(entry), markOf(other)],
   ]);
+});
+
+const fileIn = (folder: string, id: number) =>
+  join(folder, "attachments", String(id), "stash.json");
+
+void test("a draft is marked as it is read, so one a crash left with a deleted name loses it", async () => {
+  const { id, stash, services, workspace, folder } = await opened("job-stash-crash");
+  const application = String(id);
+  const [entry, other] = await mentioned(services);
+  for (const text of ["One.", "Two."])
+    await stash.put({ application, ...words(text), mentions: [entry, other] });
+  // The app closed right after the delete, before it reached the drafts.
+  await workspace(removeEntry(entry.id));
+  const read = await stash.read(application);
+  assert.deepEqual(
+    read.map(({ mentions }) => mentions),
+    [
+      [markOf(entry), other],
+      [markOf(entry), other],
+    ],
+  );
+  assert.ok(!readFileSync(fileIn(folder, id), "utf8").includes(entry.title));
+  // What is left after one is taken out is marked too.
+  await workspace(deleteApplication(folder, other.id, join(folder, "deleted")));
+  const [two] = read;
+  assert.ok(two !== undefined);
+  const left = await stash.drop({ application, id: two.id });
+  assert.deepEqual(
+    left.map(({ mentions }) => mentions),
+    [[markOf(entry), markOf(other)]],
+  );
+});
+
+void test("the drafts are shown marked also when their file cannot be mended, which is told of", async () => {
+  const { id, services, workspace, folder, stash } = await opened("job-stash-unmended");
+  const [entry] = await mentioned(services);
+  await stash.put({ application: String(id), ...words("One."), mentions: [entry] });
+  await workspace(removeEntry(entry.id));
+  // No file can be written where a folder stands.
+  mkdirSync(`${fileIn(folder, id)}.part`);
+  const told: unknown[] = [];
+  const reading = jobStash({ ...services, failed: (error) => told.push(error) });
+  const [held] = await reading.read(String(id));
+  assert.deepEqual([held?.mentions, told.length], [[markOf(entry)], 1]);
+});
+
+void test("the app's start takes a deleted name out of the drafts of every application", async () => {
+  const { id, stash, services, workspace, folder } = await opened("job-stash-start");
+  const [entry] = await mentioned(services);
+  await stash.put({ application: String(id), ...words("One."), mentions: [entry] });
+  await workspace(removeEntry(entry.id));
+  await settleLastQuit({ workspace, folder, journal: heldJournal(folder), failed: assert.ifError });
+  assert.ok(!readFileSync(fileIn(folder, id), "utf8").includes(entry.title));
+});
+
+void test("an export holds no deleted name in its drafts, whatever the file it copied held", async () => {
+  const { id, stash, services, workspace } = await opened("job-stash-export");
+  const [entry] = await mentioned(services);
+  await stash.put({ application: String(id), ...words("One."), mentions: [entry] });
+  await workspace(removeEntry(entry.id));
+  const copy = await exportMarked(services, testFolder("job-stash-exports"));
+  const text = readFileSync(fileIn(copy, id), "utf8");
+  assert.ok(text.includes("One.") && !text.includes(entry.title));
+});
+
+void test("a draft whose mentions cannot be checked is not kept, so a second try keeps it once", async () => {
+  const { id, stash, services, workspace } = await opened("job-stash-once");
+  const application = String(id);
+  const [entry] = await mentioned(services);
+  const draft = { application, ...words("One."), mentions: [entry] };
+  let reads = 0;
+  // The first read finds the application, and the second is that of the marks.
+  const failing: Workspace = (effect) =>
+    (reads += 1) === 2 ? Promise.reject(new Error("The database is held")) : workspace(effect);
+  await assert.rejects(jobStash({ ...services, workspace: failing }).put(draft), /is held/);
+  assert.deepEqual(await stash.read(application), []);
+  assert.equal((await stash.put(draft)).length, 1);
+});
+
+void test("the drafts of every application are marked from one read of what is still there", async () => {
+  const { services, workspace } = await opened("job-stash-reads");
+  let reads = 0;
+  const counted: Workspace = (effect) => {
+    reads += 1;
+    return workspace(effect);
+  };
+  const readsNow = async () => {
+    reads = 0;
+    await markDrafts({ ...services, workspace: counted });
+    return reads;
+  };
+  const withOne = await readsNow();
+  for (const company of ["Tern Labs", "Orchard Lane", "Fernbrook"])
+    await workspace(applicationTo(company));
+  assert.equal(await readsNow(), withOne);
 });
 
 void test("a stash that cannot be read is told of and keeps no other from its marks", async () => {

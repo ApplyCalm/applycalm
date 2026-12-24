@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
 - 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
 - 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Force stop takes the place of Stop when an agent has not answered for 9.5 seconds. The feed says it was used, and a new agent can start at once.
 - 2026-12-24 A stop that had to kill an AI tool also ends the programs that tool left running. A Stop from a phone, a crashed tab and a page off the public web force themselves once the agent has not answered.
 - 2026-12-24 A turn that has not answered its stop in 9.5 seconds can be ended by force, with its AI tool's program and every program that one started. Quitting, deleting and handing over force it by themselves. The page's button comes with the next change.
-- 2026-12-24 Each AI tool's program starts in a group of its own and is told to the turn that runs it, so a stop by force can find it and all it started.
