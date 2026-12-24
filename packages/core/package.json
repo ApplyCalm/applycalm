@@ -41,6 +41,7 @@
     "./saved-answers": "./src/saved-answers.ts",
     "./languages": "./src/languages.ts",
     "./leave-line": "./src/leave-line.ts",
+    "./limit-waits": "./src/limit-waits.ts",
     "./messages": "./src/messages.ts",
     "./message-steer": "./src/message-steer.ts",
     "./message-clear": "./src/message-clear.ts",

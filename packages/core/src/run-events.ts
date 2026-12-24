@@ -74,7 +74,8 @@ export type RunEventInput = typeof RunEventInput.Type;
  * Why a run ended before its work was done: Codex would not run, as in an account's home that
  * changed since it was added (ARCHITECTURE §3.4), or set to a model a locked turn cannot run on, as
  * it is not in Codex's own list (Question 105), stopped, or ended the turn with an error whose
- * words the run keeps as `said` (gap review of 2026-12-13, finding 22), the person's Stop, the
+ * words the run keeps as `said` (gap review of 2026-12-13, finding 22), the person's account reached
+ * its usage limit, the person's Stop, the
  * person's Take control of the tab while the agent filled (ARCHITECTURE §4.3), the job's
  * posting closed before the person applied (§6.3), or the tools ended the turn at a page off the
  * public web (§4.4, Question 77) or as its page crashed (§9). A search turn ends so when it named no page
@@ -107,6 +108,7 @@ export const RunEndReason = Schema.Literals([
   "excludedCv",
   "stopped",
   "codexError",
+  "usageLimit",
   "byPerson",
   "tookControl",
   "otherApplication",
@@ -122,6 +124,8 @@ const Ended = Schema.Struct({
   kind: Schema.Literal("ended"),
   reason: RunEndReason,
   said: Schema.optionalKey(Schema.String),
+  /** When the usage limit the turn ended at resets, if its agent said so. */
+  resetsAt: Schema.optionalKey(Schema.String),
   /** The person's Send it on a held form stopped this job link's turn. An older build reads a Stop. */
   sentForm: Schema.optionalKey(Schema.Literal(true)),
   /** The person ended this turn by force, as its agent did not answer Stop. An older build reads a Stop. */
