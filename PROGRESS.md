@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A phone's card sends the person to the computer for a ready form too, while the agent runs with their own setup.
 - 2026-12-25 On an iPhone, the keyboard stays closed once a list or a message of the page closes.
 - 2026-12-25 The end-to-end test of the phone app also types, chooses from a list, answers a page's messages and sends the form.
 - 2026-12-25 Type, choose from a list and answer a page's message on the phone. The keyboard opens when you tap a field, a list and a message come up as sheets, and only Send it is still at the computer.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The roadmap says that SAP forms are copied only where one opens without an account, as the known ones stand behind one.
 - 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.
 - 2026-12-25 Tests hold what a yes to a job board covers: the site of the board's form alone. A form on another site or another host of the board is filled only once the person confirms it too.
-- 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
