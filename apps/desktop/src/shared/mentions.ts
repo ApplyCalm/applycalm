@@ -39,7 +39,7 @@ const ShownFactsSchema = Schema.Union([
   Schema.Struct({
     source: Schema.Literals(["profile", "application"]),
     gone: Schema.Literal(true),
-    why: Schema.Literals(["deleted", "renamed", "private"]),
+    why: Schema.Literals(["deleted", "renamed", "private", "site"]),
   }),
 ]);
 export type ShownFacts = typeof ShownFactsSchema.Type;

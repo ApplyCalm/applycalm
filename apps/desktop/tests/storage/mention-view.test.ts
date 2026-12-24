@@ -2,12 +2,14 @@
 // (docs/T3_FEATURES.md §3). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
 import { removeEntry } from "@applycalm/core/remove";
 import { mentionView } from "../../src/main/mention-view.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { parseMentions, parseShownFacts } from "../../src/shared/mentions.ts";
+import { confirm, JOB, ORCHARD } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
 const ROLE: Entry = {
@@ -24,7 +26,8 @@ const ROLE: Entry = {
 const SECRET: Entry = { ...ROLE, title: "Clerk", bullets: ["Passport number: X1234567"] };
 
 async function opened(name: string) {
-  const workspace = openWorkspace(testFolder(name));
+  const folder = testFolder(name);
+  const workspace = openWorkspace(folder);
   const applicationTo = (company: string | null, roleTitle: string | null) =>
     workspace(
       addApplication({
@@ -35,7 +38,10 @@ async function opened(name: string) {
         status: "in_progress",
       }),
     );
-  const here = String(await applicationTo("Kestrel Maps", "Maps Engineer"));
+  const writing = await applicationTo("Kestrel Maps", "Maps Engineer");
+  const here = String(writing);
+  await workspace(recordJob(folder, writing, JOB));
+  await confirm(workspace, writing, ORCHARD);
   const other = await applicationTo("Tern Labs", "Mobile Engineer");
   await applicationTo(null, null);
   const entry = await workspace(addEntry(ROLE));
@@ -85,4 +91,19 @@ void test("the box is told why the agent gets nothing of a mention", async () =>
   assert.deepEqual(await why(entry), ["profile", "private"]);
   await workspace(removeEntry(entry.id));
   assert.deepEqual(await why(entry), ["profile", "deleted"]);
+});
+
+void test("the box shows nothing going once the person took the site back, and says so", async () => {
+  const { here, workspace, view } = await opened("mention-view-site");
+  const [other, entry] = await view.offered(here);
+  assert.ok(other && entry);
+  const facts = async (mention: typeof other) =>
+    parseShownFacts(await view.facts({ application: here, mention }));
+  for (const { id } of await workspace(listConfirmedSites))
+    await workspace(revokeConfirmedSite(id));
+  assert.deepEqual(await facts(other), { source: "application", gone: true, why: "site" });
+  assert.deepEqual(await facts(entry), { source: "profile", gone: true, why: "site" });
+  // What was deleted is said first, as confirming the site again brings none of it back.
+  await workspace(removeEntry(entry.id));
+  assert.deepEqual(await facts(entry), { source: "profile", gone: true, why: "deleted" });
 });
