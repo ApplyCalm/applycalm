@@ -352,6 +352,12 @@ function useRunActionsFor(
   }, [id, role, address, searchModel, retryOff, agentWanted, handBack, takesWords, attach, open]);
 }
 
+/** How far the turn at work has come with the stop it was told of. */
+const stopOf = (turn: Pick<JobActivity, "stopping" | "ignoresStop"> | null | undefined) => ({
+  stopping: turn?.stopping === true,
+  ignoresStop: turn?.ignoresStop === true,
+});
+
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const job = useJob(id, state.settings);
@@ -395,7 +401,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   picker={preview.picker}
                   onPreview={preview.open}
                   dropsOf={view === undefined ? undefined : id}
-                  ignoresStop={turn?.ignoresStop === true}
+                  {...stopOf(turn)}
                   onStop={() => window.applycalm.stopJob(id, turn?.turnId, turn?.ignoresStop)}
                   tools={
                     view === undefined || off ? null : (

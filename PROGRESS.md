@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
 - 2026-12-24 The phone app shows an application's page live. Open the page, press Take control or tap, then tap, scroll and zoom in the picture. Leaving the screen ends it. Typing, lists and a page's messages stay on the computer for now. What it leaves open is Next 600.
 - 2026-12-24 The phone app keeps the state of a watched tab: its newest picture, who holds it, what became of a tap, and taps, drags and pinches at any zoom. No screen shows it yet.
+- 2026-12-24 A second Enter right after a stop by keyboard sends no half-written message. Stop stays off when you leave an application that is stopping and come back, and the keyboard goes on in the message box when a phone stops the run.
 - 2026-12-24 Force stop still finds the agent's programs when a look at them failed, or when one hands over to the next as it ends.
 - 2026-12-24 A check of its own keeps Force stop from ever ending the app, its parents, its own group or a program older than the turn. It then ends only the program the app started itself, and says that it failed.
 - 2026-12-24 From the press on Stop until the agent has ended, the feed, the button and a screen reader say Stopping. Stop and Force stop work by keyboard alone, and a second click right after a stop does nothing.
@@ -56,4 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Make every table of a new workspace in one go, so two connections of the app that open it at once no longer wait five seconds and fail.
 - 2026-12-24 Keep the mode the person picks for an application, Ask before each step or Fill and ask when unsure, in a column an older workspace gains empty.
 - 2026-12-24 Give the agent words to read when a step waits for the person's yes, gets a no or finds the page changed.
-- 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.

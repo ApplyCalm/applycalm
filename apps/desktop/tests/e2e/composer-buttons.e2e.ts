@@ -283,7 +283,7 @@ void test(
 );
 
 void test(
-  "the focus on a Stop that goes as its run ends goes on in the message box",
+  "the focus on a Stop that goes off as its run is stopped from elsewhere goes on in the message box",
   LIMIT,
   async () => {
     const userData = freshFolder("composer-buttons-focus");
@@ -301,7 +301,8 @@ void test(
       // Stopped from elsewhere, as a phone does, so no press of this Stop moved the focus.
       const stopped = page.evaluate((id) => window.applycalm.stopJob(id), shownId(page));
       await shown(heading(page, say));
-      assert.equal(await stop.evaluate((button) => button === document.activeElement), true);
+      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "composer");
       writeFileSync(lands, "");
       await stopped;
       await shown(stopNote(page, say), { timeout: STEP_MS });
