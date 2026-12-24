@@ -36,6 +36,8 @@ mkdirSync(PICTURES, { recursive: true });
 const LONG_MODEL = "openai/sample-of-a-long-model-name-with-extended-context";
 const NARROW = { width: 960, height: 640 };
 const WIDE = { width: 1280, height: 800 };
+/** The least of the row the agent picker keeps, so that a model is known by the start of its name. */
+const AGENT_ROOM = 112;
 
 const savedSettings = (userData: string): unknown =>
   JSON.parse(readFileSync(join(userData, "settings.json"), "utf8"));
@@ -59,9 +61,10 @@ async function pickLongModel(page: Page) {
   }, pick);
 }
 
-/** Fails unless both pickers of the message box stand whole in their row, one beside the other. */
+/** Fails unless the drafts and both pickers stand whole in their row, one beside the other. */
 async function assertRowHolds(page: Page) {
-  const [mode, agent, form] = await Promise.all([
+  const [drafts, mode, agent, form] = await Promise.all([
+    page.locator("[data-part=stash]").boundingBox(),
     stepPicker(page).boundingBox(),
     page.locator("[data-part=agent-picker]").boundingBox(),
     page
@@ -69,10 +72,16 @@ async function assertRowHolds(page: Page) {
       .filter({ has: stepPicker(page) })
       .boundingBox(),
   ]);
-  assert.ok(mode && agent && form);
-  const [first, last] = mode.x < agent.x ? [mode, agent] : [agent, mode];
-  assert.ok(first.x + first.width <= last.x, "one picker lies over the other");
+  assert.ok(drafts && mode && agent && form);
+  const row = drafts.x < agent.x ? [drafts, mode, agent] : [agent, mode, drafts];
+  const [first, , last] = row;
+  assert.ok(first && last);
+  for (const [place, part] of row.entries()) {
+    const next = row[place + 1];
+    if (next) assert.ok(part.x + part.width <= next.x, "one control lies over the next");
+  }
   assert.ok(first.x >= form.x && last.x + last.width <= form.x + form.width, "past the box");
+  assert.ok(agent.width >= AGENT_ROOM, `the agent's name has ${agent.width} px`);
 }
 
 for (const [language, appearance] of [
@@ -120,8 +129,10 @@ for (const [language, appearance] of [
           [WIDE, "picker"],
         ] as const) {
           await setPageSize(page, size);
-          // The mode keeps its short name beside a model whose name fills the row.
-          await shown(stepPicker(page).getByText(say("stepMode.askShort"), { exact: true }));
+          // The mode keeps its short name beside a model whose name fills the row, and in the
+          // narrowest pane its icon stands alone.
+          const short = stepPicker(page).getByText(say("stepMode.askShort"), { exact: true });
+          await shown(short, { state: size === NARROW ? "hidden" : "visible" });
           await assertRowHolds(page);
           await shot(name.replace("picker", "row"));
           await stepPicker(page).click();

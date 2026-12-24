@@ -174,16 +174,18 @@ for (const language of ["en", "ar"] as const) {
         await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
         const paperclip = await clip.boundingBox();
         const drafts = await page.locator("[data-part=stash]").boundingBox();
-        const agent = await picker.boundingBox();
-        assert.ok(paperclip && drafts && agent);
+        const mode = await page.locator("[data-part=step-mode]").boundingBox();
+        assert.ok(paperclip && drafts && mode);
         const foot = await boxFacts(page);
         assert.equal(foot.toEnd, 9);
-        // The drafts stand after the paperclip in both languages, and the Arabic picker after them.
-        const gaps =
-          language === "ar"
-            ? [paperclip.x - drafts.x - drafts.width, drafts.x - agent.x - agent.width]
-            : [drafts.x - paperclip.x - paperclip.width, foot.pickerGap];
+        // The drafts stand after the paperclip in both languages, and the mode picker after them.
+        const row = language === "ar" ? [mode, drafts, paperclip] : [paperclip, drafts, mode];
+        const gaps = row.flatMap((part, at) => {
+          const next = row[at + 1];
+          return next ? [next.x - part.x - part.width] : [];
+        });
         assert.deepEqual(gaps.map(Math.round), [8, 8]);
+        if (language === "en") assert.equal(foot.pickerGap, 8);
         await page.screenshot({ path: join(shots, `${language}-with-paperclip.png`) });
         // One message of the person's is in the feed, and it is the link.
         const sent = page.locator('[data-from="person"]');

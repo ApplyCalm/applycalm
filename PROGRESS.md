@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The foot of the message box gives Drafts, the mode and the agent a room each. The agent picker had measured a shared one, and at some widths the whole page went blank.
 - 2026-12-24 A test shows that a phone that takes the tab while a step waits for a yes takes its card back as a no.
 - 2026-12-24 Turn a card's buttons off again for a second when the window comes back into sight.
 - 2026-12-24 Name an option with no words by its value on the card of a step, where it read as clearing the field.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Put a half-written message aside in its application and take it back, also after a restart. It stays on this computer.
 - 2026-12-24 Bring back what you sent in an application with Up in the empty message box, and come forward with Down.
 - 2026-12-24 Quote a reply of the agent, or the part you select, in the message box, with room for a comment.
-- 2026-12-24 The tests' stand-ins for a provider's tool are links to one script that macOS has checked already. A new script for each test could wait seconds for that check, which stopped commits at random.

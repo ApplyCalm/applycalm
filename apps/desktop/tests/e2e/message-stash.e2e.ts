@@ -22,6 +22,7 @@ import {
 } from "./app.ts";
 import { boxReads, openNew, openRow } from "./draft-steps.ts";
 import { attachmentShot } from "./fit-steps.ts";
+import { agentEdge, drag, middle, out } from "./frame-steps.ts";
 import { firstTurnCalls, send, shownId, siteCard, toldData } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -322,7 +323,7 @@ void test(
 
 for (const language of ["en", "ar"] as const)
   void test(
-    `in ${language}, the narrowest pane keeps the button's icon and number, and the wider one its word`,
+    `in ${language}, the button keeps its icon and number, and gets its word where the pane is wide enough`,
     LIMIT,
     async () => {
       const userData = freshFolder(`message-stash-narrow-${language}`);
@@ -343,6 +344,10 @@ for (const language of ["en", "ar"] as const)
         assert.equal(await wide(), false);
         await attachmentShot(page, join(shots, `${language}-narrow.png`));
         await setPageSize(page, { width: 1280, height: 800 });
+        await shownWhen(page, () => innerWidth === 1280);
+        // The pane as it starts has no room for the word beside the two pickers.
+        assert.equal(await wide(), false);
+        await drag(page, await middle(agentEdge(page)), out(language, 160));
         await shownWhen(
           page,
           () => {
@@ -352,6 +357,7 @@ for (const language of ["en", "ar"] as const)
           {},
           { timeout: STEP_MS },
         );
+        await attachmentShot(page, join(shots, `${language}-wide.png`));
       } finally {
         await app.close();
       }

@@ -264,17 +264,20 @@ function LiveTools({ id, view, state }: LiveToolsProps) {
   return (
     <>
       <StashControl application={id} />
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 flex-1 items-center gap-1">
         <StepModePicker
           place="box"
           mode={view.stepMode ?? choicesOf(state.settings).stepMode}
           onPick={(mode) => void window.applycalm.pickStepMode({ application: id, mode })}
         />
-        <SettingsAgentPicker
-          agent={view.agent}
-          settings={state.settings}
-          onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
-        />
+        {/* The picker measures the room it stands in, so nothing else shares that room. */}
+        <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">
+          <SettingsAgentPicker
+            agent={view.agent}
+            settings={state.settings}
+            onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
+          />
+        </div>
       </div>
     </>
   );

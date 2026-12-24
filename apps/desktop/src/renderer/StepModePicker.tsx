@@ -19,13 +19,15 @@ const PLACES = {
   box: {
     trigger:
       "inline-flex h-8 shrink-0 items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit",
-    // A short name shows down to the narrowest pane a person is likely to keep. Under that the icon
-    // stands alone, and the hover text names the mode.
-    name: "hidden @min-[14rem]/tools:inline",
+    // In the narrowest pane the icon stands alone, so the agent's name keeps room to be read. The
+    // hover text names the mode.
+    name: "hidden @min-[16rem]/tools:inline",
     arrow: ChevronUp,
     arrowClass: "hidden @min-[24rem]/tools:block",
-    // Clear of the browser's page, which lies over what the app draws, in the narrowest pane.
+    // From the box's start edge it stays in the pane, clear of the browser's page, which lies
+    // over what the app draws.
     popup: "w-72",
+    over: "form",
     side: "top",
     align: "start",
   },
@@ -36,6 +38,7 @@ const PLACES = {
     arrow: ChevronDown,
     arrowClass: "text-ink-muted",
     popup: "w-80",
+    over: undefined,
     side: "bottom",
     align: "end",
   },
@@ -78,6 +81,7 @@ export function StepModePicker({ mode, onPick, place }: StepModePickerProps) {
       words={pickerWords(t)}
       side={look.side}
       align={look.align}
+      over={look.over}
       popupClass={look.popup}
       foot={place === "box" ? t("stepMode.applies") : undefined}
     />
