@@ -526,6 +526,8 @@ The numbers from 586 to 589 are left for other branches.
 590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
 591. Offer the 58 further languages, such as Tibetan, Swiss German and Kashmiri, on the desktop and the phone from one table of names. Both offer 150 today, as Electron has no name for the others.
 592. Answer an act on a field of a frame that is gone with "unknown element", as for any field that is gone. The agent gets a general error today (builder of `ask-each-step`).
+593. Tell two close presses apart in a frame without a reader. `pressesIn` in `press-said.ts` takes a press heard within 50 ms of a reading as its own. On a busy app a late press in such a frame can then take the button of the next press (5,663 of 799,086 made-up presses, 2026-12-24).
+594. Leave text that only `opacity: 0` hides out of the name of a button. `words` in `said-page.ts` reads `innerText`, which holds such text, so a button that shows Save beside an unseen "Submit application" reads as one that sends.
 
 ## Job searches
 
