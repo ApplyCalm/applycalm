@@ -7,7 +7,14 @@ import type { ActResult, ActScope } from "@applycalm/browser-engine/act";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import type { ActAt, YesRefusal } from "@applycalm/browser-engine/refusals";
 import type { ApprovalAnswer } from "@applycalm/core/run-events";
-import { agreedAt, keyOfStep, plainStep, refusedStep, type Step } from "./asked-step.ts";
+import {
+  agreedAt,
+  keyOfStep,
+  placeOfStep,
+  plainStep,
+  refusedStep,
+  type Step,
+} from "./asked-step.ts";
 import {
   answerPart,
   callsOf,
@@ -77,10 +84,11 @@ const nameOf = ({ step, at }: Pick<RoundStep, "step" | "at">) => refusedStep(ste
  */
 function noesOf(words: StepAsking["words"]) {
   const kept = new Map<string, number>();
+  const places = new Set<string>();
   let heard = 0;
   const current = async () => {
     const now = await words();
-    if (now !== heard) kept.clear();
+    if (now !== heard) for (const each of [kept, places]) each.clear();
     heard = now;
   };
   return {
@@ -88,7 +96,10 @@ function noesOf(words: StepAsking["words"]) {
     add: async (part: RoundStep, shared: boolean) => {
       await current();
       kept.set(nameOf(part), (kept.get(nameOf(part)) ?? 0) + (shared ? 1 : 2));
+      places.add(placeOfStep(part.at));
     },
+    /** Whether the person refused a step on the element of `at`, by whatever name of its option. */
+    onSame: (at: ActAt) => places.has(placeOfStep(at)),
     holds: async (part: Pick<RoundStep, "step" | "at">, asks: boolean) => {
       if (kept.size === 0) return false;
       await current();
@@ -168,22 +179,21 @@ function endsOf(work: StepWork, asking: StepAsking, { noes, looks, kept }: Share
     tell(round, part, (call) => call.give(result));
   const refuse = (round: Round, part: RoundPart, refused: YesRefusal) =>
     give(round, part, looks.told({ refused }));
-  /** Takes a step the person allowed, within the tab's turn, so a read after it finds it told. */
-  const taking = async (round: Round, part: RoundStep) => {
-    for (const call of part.calls) call.starts();
-    // A result of its own, so the run can tell that it was kept already.
-    const result = { ...looks.told(await takeAgreed(work, part)) };
-    if (waiting(part.calls).length === 0) await asking.unheard(part.step, result);
-    give(round, part, result);
-  };
+  /** Runs `part` within the tab's turn, so a read after it finds what came of it told. */
+  const taking = (round: Round, part: RoundPart, came: () => Promise<ActResult>) =>
+    work.inTurn(async () => {
+      for (const call of part.calls) call.starts();
+      // A result of its own, so the run can tell that it was kept already.
+      const result = { ...looks.told(await came()) };
+      if (waiting(part.calls).length === 0) await asking.unheard(part.step, result);
+      give(round, part, result);
+    });
   const end = async (round: Round, part: RoundPart, how: ApprovalAnswer, shared: boolean) => {
     if (!isStep(part))
       return how === "unanswered"
         ? refuse(round, part, REFUSED.unanswered)
-        : work.inTurn(async () =>
-            give(round, part, looks.told(await work.after(part.step, part.given))),
-          );
-    if (how === "allowed") return work.inTurn(() => taking(round, part));
+        : taking(round, part, () => work.after(part.step, part.given));
+    if (how === "allowed") return taking(round, part, () => takeAgreed(work, part));
     if (how === "refused") await noes.add(part, shared);
     refuse(round, part, REFUSED[how]);
   };
@@ -218,7 +228,8 @@ function cardsOf(work: StepWork, asking: StepAsking) {
       steps.length === 0
         ? "refused"
         : await asking.ask(steps, gone, () => anyStands(work, looks, steps));
-    for (const part of round.parts.slice()) {
+    // The person's yes is to what their card showed, and to nothing else that may be in the round.
+    for (const part of round.parts.filter((each) => !isStep(each) || steps.includes(each))) {
       try {
         await end(round, part, how, steps.length > 1);
       } catch (error) {
@@ -242,12 +253,15 @@ function cardsOf(work: StepWork, asking: StepAsking) {
   return {
     ...shared,
     state,
-    join: (part: RoundPart) => {
-      state.round ??= open();
-      state.round.parts.push(part);
+    /** Puts `part` in the round that gathers, or gives false when that one closed meanwhile. */
+    join: (part: RoundPart): boolean => {
+      const round = (state.round ??= open());
+      if (round.closed) return false;
+      round.parts.push(part);
       // The tab can go to the person at that act, so no step after it is asked about with these.
-      if (!isStep(part)) state.round.closed = true;
+      if (!isStep(part)) round.closed = true;
       for (const call of part.calls) call.waits();
+      return true;
     },
   };
 }
@@ -262,20 +276,26 @@ async function takeOrAsk(work: StepWork, asking: StepAsking, cards: Cards, of: T
   if (call.over()) return true;
   if (state.round?.closed === true) return false;
   const asks = state.round !== undefined || (await asking.asks());
+  const take = async () => work.after(step, await work.act(step));
   if (!asks && noes.none()) {
-    if (call.starts()) call.give(await work.after(step, await work.act(step)));
+    if (call.starts()) call.give(await take());
     return true;
   }
   const { result, at } = await looks.at(step);
   if (at === undefined) {
     // The tab goes to the person at a refused button, so the steps before it come first.
     if (state.round !== undefined && "handoff" in result)
-      join({ step, given: result, calls: [call] });
-    else if (call.starts()) call.give(looks.told(await work.after(step, result)));
+      return join({ step, given: result, calls: [call] });
+    if (call.starts()) call.give(looks.told(await work.after(step, result)));
   } else if (await noes.holds({ step, at }, asks))
     call.give(looks.told({ refused: REFUSED.refused }));
-  else if (asks) join({ step, at, calls: [call] });
-  else if (call.starts()) call.give(looks.told(await takeAgreed(work, { step, at })));
+  else if (asks) return join({ step, at, calls: [call] });
+  else if (call.starts()) {
+    // No card showed this one, so it need not hold to its words, but for where the person said no.
+    const held = noes.onSame(at);
+    const came = held ? takeAgreed(work, { step, at }) : take();
+    call.give(looks.told(await came));
+  }
   return true;
 }
 

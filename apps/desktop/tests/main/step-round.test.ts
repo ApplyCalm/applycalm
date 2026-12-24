@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { stepCall } from "../../src/main/step-round.ts";
-import { all, EMAIL, LIMIT, NEXT, NO, PHONE, turn, WAITS } from "./step-turn.ts";
+import { all, EMAIL, LIMIT, NEXT, NO, PHONE, SUBMIT, turn, WAITS } from "./step-turn.ts";
 
 /** Waits as long as a call that began to wait on the person just now, so past the one before. */
 const longerThan = (holdMs: number) => async () => {
@@ -128,5 +128,21 @@ void test(
     await (await nextCard()).answer("allowed");
     await typed;
     assert.deepEqual(unheard, ["Next acted"]);
+  },
+);
+
+void test(
+  "a button given to the person after its call left is told to the run once",
+  LIMIT,
+  async () => {
+    const { steps, after, unheard, nextCard } = turn({ holdMs: 60 });
+    const acts = [steps.act(EMAIL), steps.act(SUBMIT)];
+    const card = await nextCard();
+    assert.deepEqual(await all(acts), [WAITS, WAITS]);
+    await card.answer("allowed");
+    // A move waits until every step of the card is over.
+    await steps.move(async () => undefined);
+    assert.deepEqual(after, ["Email acted", "e9 handoff"]);
+    assert.deepEqual(unheard, ["Email acted", "e9 handoff"]);
   },
 );

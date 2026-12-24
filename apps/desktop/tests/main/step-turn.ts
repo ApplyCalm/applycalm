@@ -16,6 +16,8 @@ export const WAITS = { refused: "waits_for_yes" };
 export const EMAIL = { kind: "type", ref: "e1", text: "mira@example.com" } as const;
 export const PHONE = { kind: "type", ref: "e2", text: "020 7946 0000" } as const;
 export const NEXT: Act = { kind: "click", ref: "e3" };
+/** The page's own value for "Berlin", in a list it draws, which a yes takes by its words alone. */
+export const CITY = { kind: "select", ref: "e4", option: "ber" } as const;
 export const SUBMIT: Act = { kind: "click", ref: "e9" };
 export const PRIVATE: Act = { kind: "type", ref: "e8", text: "1990-01-01" };
 export const DOWN: Act = { kind: "scroll", direction: "down" };
@@ -48,17 +50,18 @@ function personOf(nameOf: (action: Act) => string) {
   return { cards, ask, nextCard: () => shown.promise };
 }
 
-/** A tab whose elements are named by their refs, and a person who answers each card by hand. */
-export function turn(over: Partial<StepAsking> = {}) {
-  const names = new Map([
-    ["e1", "Email"],
-    ["e2", "Phone"],
-    ["e3", "Next"],
-  ]);
+/**
+ * A tab whose elements are named by their refs, and a person who answers each card by hand. In a turn
+ * that fills nothing, the tab's steps don't wait for each other, and no act gives the tab away.
+ */
+export function turn({ fills = true, ...over }: Partial<StepAsking> & { fills?: boolean } = {}) {
+  const shown = { e1: "Email", e2: "Phone", e3: "Next", e4: "City", e5: "Office" };
+  const names = new Map(Object.entries(shown));
   const did: string[] = [];
   const after: string[] = [];
   const seen = { asks: true, words: 0, theirs: false };
-  // What runs while an act changes the page, and the elements whose next look opens a box.
+  // What runs before the page tells what an act is on, and while the act changes it, and the elements whose next look opens a box.
+  const looking = new Map<string, () => Promise<unknown>>();
   const during = new Map<string, () => Promise<unknown>>();
   const opens = new Set<string>();
   const unheard: string[] = [];
@@ -76,12 +79,15 @@ export function turn(over: Partial<StepAsking> = {}) {
     if (action === SUBMIT) return { handoff: "button_needs_human" };
     if (action === PRIVATE) return { refused: "sensitive_field" };
     const name = nameOf(action);
+    await looking.get(name)?.();
     if (gone.has(name)) return { refused: "unknown_element" };
     if (action.kind !== "scroll") {
       const control = { role: "textbox", name, tag: "input", inForm: true };
       const stopped = before?.({ address: "https://jobs.example.com/apply", control });
       if (stopped !== undefined) return { refused: stopped };
     }
+    if (before !== undefined && action.kind === "select" && action.option === CITY.option)
+      return { refused: "no_such_option" };
     did.push(name);
     await during.get(name)?.();
     return { acted: true };
@@ -91,10 +97,10 @@ export function turn(over: Partial<StepAsking> = {}) {
     after: async (action, result) => {
       after.push(`${nameOf(action)} ${Object.keys(result).join()}`);
       // A refused button gives the person the tab.
-      if ("handoff" in result) seen.theirs = true;
+      if (fills && "handoff" in result) seen.theirs = true;
       return result;
     },
-    inTurn: oneAtATime().inTurn,
+    inTurn: fills ? oneAtATime().inTurn : (step) => step(),
   };
   const steps = askedSteps(work, {
     asks: async () => seen.asks,
@@ -108,7 +114,7 @@ export function turn(over: Partial<StepAsking> = {}) {
     awayMs: LONG,
     ...over,
   });
-  return { steps, names, did, after, cards, seen, nextCard, during, opens, unheard, gone };
+  return { steps, names, did, after, cards, seen, nextCard, looking, during, opens, unheard, gone };
 }
 
 export const all = (acts: readonly Promise<ActResult>[]) => Promise.all(acts);
