@@ -1,0 +1,114 @@
+// The page's calls for the browser's profiles (ARCHITECTURE §4.1). Only the person makes them: the
+// agent's tools have none.
+import { dirname } from "node:path";
+import type { BrowserWindow } from "electron";
+import type { i18n } from "i18next";
+import { MadeProfileSchema, ProfileIdSchema, ProfileSchema } from "../shared/browser-profiles.ts";
+import {
+  PROFILE_CHANNELS,
+  ProfileAddSchema,
+  ProfileGiveSchema,
+  ProfileOfSchema,
+} from "../shared/profile-calls.ts";
+import { type BrowserProfiles, browserProfiles } from "./browser-profiles.ts";
+import { handle } from "./ipc.ts";
+import type { JobRuns } from "./job-run.ts";
+import { eraseProfile, sitesIn } from "./profile-data.ts";
+import type { ProfilePages } from "./profile-pages.ts";
+import type { SettingsKeeper } from "./settings-store.ts";
+import type { Workspace } from "./workspace.ts";
+
+type Runs = Pick<JobRuns, "betweenTurns" | "movesTabs">;
+
+interface Served {
+  readonly profiles: BrowserProfiles;
+  readonly pages: ProfilePages;
+  readonly runs: Runs;
+}
+
+const numberOf = (application: string | null) =>
+  application === null ? undefined : Number(application);
+
+/** Answers the page's calls for `profiles`. */
+function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served): void {
+  handle(window, PROFILE_CHANNELS.add, ProfileAddSchema, ({ name }) => profiles.add(name));
+  handle(window, PROFILE_CHANNELS.rename, ProfileSchema, profiles.rename);
+  handle(window, PROFILE_CHANNELS.choose, ProfileIdSchema, (id) =>
+    runs.betweenTurns(() => profiles.choose(id)),
+  );
+  handle(window, PROFILE_CHANNELS.use, MadeProfileSchema, async (id) => ({
+    sites: await sitesIn(id),
+    atWork: await profiles.atWork(id),
+  }));
+  handle(window, PROFILE_CHANNELS.remove, MadeProfileSchema, (id) =>
+    runs.betweenTurns(() =>
+      profiles.remove(id, async () => {
+        pages.close(id);
+        await eraseProfile(id);
+      }),
+    ),
+  );
+  handle(window, PROFILE_CHANNELS.of, ProfileOfSchema, (application) =>
+    profiles.of(numberOf(application)),
+  );
+  handle(window, PROFILE_CHANNELS.give, ProfileGiveSchema, async ({ application, profile }) => {
+    const id = numberOf(application);
+    let reopen: (() => Promise<void>) | undefined;
+    const given = await runs.movesTabs(id, async (givesUp) => {
+      reopen = await pages.move(id, async () => {
+        await profiles.give(id, profile);
+        givesUp();
+      });
+    });
+    await reopen?.();
+    return given;
+  });
+}
+
+/** The profiles as the browser takes them. */
+export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "begins"> {
+  /** Answers the page's calls for the profiles from now on, whose tabs are `pages`. */
+  readonly serve: (pages: ProfilePages) => void;
+}
+
+export interface ProfilesStart {
+  readonly window: BrowserWindow;
+  readonly workspace: Workspace;
+  /** The workspace's folder, which is in ApplyCalm's data folder. */
+  readonly folder: string;
+  readonly settings: SettingsKeeper;
+  readonly text: i18n;
+  /** Reports what could not be deleted. */
+  readonly failed: (error: unknown) => void;
+}
+
+/** The runs, which are served after the browser and before the page can call. */
+const served = (runs: Runs | undefined): Runs => {
+  if (runs === undefined) throw new Error("The runs are not served yet.");
+  return runs;
+};
+
+/**
+ * The browser's profiles, once those removed before are off the disk, so before any tab opens.
+ */
+export async function startProfiles(
+  { window, workspace, folder, settings, text, failed }: ProfilesStart,
+  runs: () => Runs | undefined,
+): Promise<ServedProfiles> {
+  const foundName = text.t("settings.profiles.found");
+  const data = dirname(folder);
+  const profiles = await browserProfiles({ data, workspace, settings, foundName, failed });
+  return {
+    of: profiles.of,
+    begins: profiles.begins,
+    serve: (pages) =>
+      serveProfiles(window, {
+        profiles,
+        pages,
+        runs: {
+          betweenTurns: (step) => served(runs()).betweenTurns(step),
+          movesTabs: (application, move) => served(runs()).movesTabs(application, move),
+        },
+      }),
+  };
+}

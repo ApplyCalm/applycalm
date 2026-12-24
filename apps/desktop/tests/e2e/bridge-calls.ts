@@ -1,5 +1,12 @@
 // The bridge's calls. The compiler refuses a list that leaves one out, as #159, #160 and #450 did.
 export const CALLS: Record<keyof Window["applycalm"], true> = {
+  addBrowserProfile: true,
+  chooseBrowserProfile: true,
+  getProfileOf: true,
+  getProfileUse: true,
+  giveProfile: true,
+  removeBrowserProfile: true,
+  renameBrowserProfile: true,
   addCodexAccount: true,
   addCvFiles: true,
   addCvOwnFile: true,

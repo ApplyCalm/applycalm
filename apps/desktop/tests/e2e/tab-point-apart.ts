@@ -3,6 +3,7 @@
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { dropForms } from "@applycalm/browser-engine/held";
+import { FIRST_PROFILE } from "@applycalm/browser-engine/profile-id";
 import { asAgent } from "@applycalm/browser-engine/presses";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
@@ -157,24 +158,26 @@ async function turnBegins({ tabs, readers, pointing, told }: Host, before: PageR
 
 function hostOn(window: BrowserWindow): Host {
   const [told, held]: [PagePointEvent[], (number | undefined)[]] = [[], []];
+  const open = (profile: string) => {
+    const tab: BrowserTab = openTab(window, {
+      profile,
+      takesMouse: (page, mouse) => pointing.takesMouse(page, mouse),
+      takesKey: (input) => pointing.takesKey(input),
+      onState: () => undefined,
+      downloads: () => undefined,
+      personDrives: () => true,
+      agentHas: () => false,
+      noMoreBoxes: () => "",
+      forms: {
+        takes: () => true,
+        held: () => void held.push(tabOwners.ownerOf(tab.page.id)),
+        ended: () => undefined,
+      },
+    });
+    return tab;
+  };
   const tabs: KeptTabs<BrowserTab> = keptTabs(
-    () => {
-      const tab: BrowserTab = openTab(window, {
-        takesMouse: (page, mouse) => pointing.takesMouse(page, mouse),
-        takesKey: (input) => pointing.takesKey(input),
-        onState: () => undefined,
-        downloads: () => undefined,
-        personDrives: () => true,
-        agentHas: () => false,
-        noMoreBoxes: () => "",
-        forms: {
-          takes: () => true,
-          held: () => void held.push(tabOwners.ownerOf(tab.page.id)),
-          ended: () => undefined,
-        },
-      });
-      return tab;
-    },
+    { open, close: (tab) => tab.discard(), profileOf: () => FIRST_PROFILE },
     (application) => application === FILLED,
     () => [],
     () => undefined,

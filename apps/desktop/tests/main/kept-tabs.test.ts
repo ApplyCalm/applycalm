@@ -17,9 +17,19 @@ function browser(first: number) {
   const popups = new Map<number, number[]>();
   /** The application whose page each tab shows. */
   const shows = new Map<number, number>();
+  /** The browser profile of each application that is not in the first one. */
+  const profiles = new Map<number | undefined, string>();
+  const closed: number[] = [];
   let made = 0;
   const tabs = keptTabs(
-    () => ({ page: pageOf(first + (made += 1) - 1) }),
+    {
+      open: (profile) => ({ profile, page: pageOf(first + (made += 1) - 1) }),
+      close: ({ page }) => {
+        closed.push(page.id);
+        tabOwners.forget(page.id);
+      },
+      profileOf: (application) => profiles.get(application) ?? "1",
+    },
     (application) => waiting.has(application),
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
     ({ id }) => shows.get(id),
@@ -34,7 +44,7 @@ function browser(first: number) {
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  return { tabs, waiting, popups, shows, turn, end };
+  return { tabs, waiting, popups, shows, profiles, closed, turn, end };
 }
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
@@ -193,6 +203,81 @@ void test("Hand back gives only the page the pane shows with its application ope
     assert.equal(tabOwners.turnOf(9801), undefined, "the person alone used it so far");
     assert.equal(turn(3), 9801, "and the turn works in the tab it was given");
     assert.equal(given(4, nobodys), undefined);
+  } finally {
+    end();
+  }
+});
+
+void test("a tab stays in its browser profile, so an application in another one never gets it", () => {
+  const { tabs, waiting, shows, profiles, turn, end } = browser(9900);
+  try {
+    profiles.set(2, "work");
+    profiles.set(4, "work");
+    assert.deepEqual([turn(1), turn(2), turn(3), turn(4)], [9900, 9901, 9900, 9901]);
+    assert.deepEqual(
+      tabs.all().map(({ profile }) => profile),
+      ["1", "work"],
+    );
+    waiting.add(4);
+    assert.equal(tabs.persons(2).page.id, 9902);
+    assert.equal(tabs.persons(undefined).page.id, 9903);
+    // The person gives the application another profile, which takes its tabs from it.
+    shows.set(9901, 4);
+    assert.equal(tabs.onShow(4)?.page.id, 9901);
+    profiles.set(4, "1");
+    assert.equal(tabs.onShow(4), undefined);
+    assert.equal(tabs.onShow(undefined, tabs.all()[1]), tabs.all()[3], "nor does a new one's stay");
+  } finally {
+    end();
+  }
+});
+
+void test("at the most the app keeps, a tab no page needs makes way for one in another profile", () => {
+  const { tabs, waiting, popups, profiles, closed, turn, end } = browser(10_000);
+  try {
+    const all = Array.from({ length: MOST_KEPT + 1 }, (_, at) => at + 1);
+    for (const application of all) {
+      waiting.add(application);
+      turn(application);
+    }
+    profiles.set(99, "work");
+    assert.equal(tabs.room(99), false);
+    waiting.delete(2);
+    // A page opened from there waits for the person still.
+    popups.set(10_001, [10_050]);
+    tabOwners.bindPersons(10_050, 3);
+    assert.equal(tabs.room(99), false);
+    popups.delete(10_001);
+    assert.equal(tabs.room(99), true);
+    assert.equal(turn(99), 10_006);
+    assert.deepEqual([closed, tabs.all().length], [[10_001], MOST_KEPT + 1]);
+    // The agent's own tab makes way for its next turn's, but never for a page the person opens.
+    profiles.set(100, "third");
+    assert.equal(tabs.persons(100).page.id, 10_007);
+    assert.equal(closed.length, 1);
+    waiting.add(100);
+    profiles.set(101, "third");
+    assert.equal(turn(101), 10_008);
+    assert.deepEqual(closed, [10_001, 10_006]);
+  } finally {
+    end();
+    tabOwners.forget(10_050);
+  }
+});
+
+void test("the tabs of a profile the person removed close, the agent's too", () => {
+  const { tabs, profiles, closed, turn, end } = browser(10_100);
+  try {
+    turn(1);
+    profiles.set(2, "work");
+    turn(2);
+    tabs.leave("work");
+    assert.deepEqual([closed, tabs.made(), tabs.agentTabs()], [[10_101], undefined, []]);
+    assert.equal(tabs.agents().page.id, 10_102);
+    assert.deepEqual(
+      tabs.all().map(({ profile }) => profile),
+      ["1", "1"],
+    );
   } finally {
     end();
   }

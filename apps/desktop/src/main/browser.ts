@@ -8,7 +8,12 @@ import type { SendWatch } from "@applycalm/browser-engine/send-watch";
 import { pageUser } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { setLook } from "@applycalm/browser-engine/look";
-import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
+import {
+  type BrowserTab,
+  openTab,
+  type TabOptions,
+  type TabState,
+} from "@applycalm/browser-engine/tab";
 import type { BrowserWindow, Input, WebContents } from "electron";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -26,7 +31,9 @@ import {
 import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
+import type { ServedProfiles } from "./browser-profiles-ipc.ts";
 import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
+import { profilePages } from "./profile-pages.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
@@ -165,6 +172,8 @@ export interface BrowserOptions {
   readonly noMoreBoxes: () => string;
   /** The look Settings gives every tab now, which the first tab starts in. */
   readonly look: () => Look;
+  /** The browser profile the pages of each application open in. */
+  readonly profiles: ServedProfiles;
   /** Hears each change of any tabs, and each begin and end of pointing at a field. */
   readonly turned: () => void;
 }
@@ -182,6 +191,8 @@ export interface ServedBrowser {
   readonly openJob: () => number | undefined;
   /** Gives every open tab the look Settings changed to. Before a page opened there is none. */
   readonly lookAll: (look: Look) => void;
+  /** Hears of a new application before its first turn, so its pages open in the profile given it. */
+  readonly begins: (application: number) => Promise<void>;
 }
 
 /** Calls `placeAt` with where the page puts the tab, and with nothing once it shows none. */
@@ -257,31 +268,74 @@ type States = Map<BrowserTab, TabState>;
 type ShowOptions = Omit<BrowserOptions, "personReads"> &
   Omit<ServedPointing, "shows" | "points"> & { readonly states: States };
 
+type Tells = (tab: BrowserTab, on: NonNullable<Parameters<Shows>[0]>) => void;
+
+/** Keeps in `states` what tabs tell until they close, which `passes` on, a close with nothing. */
+function tabTells(
+  states: States,
+  turned: () => void,
+  passes: (tab: BrowserTab, on?: Parameters<Shows>[0]) => void,
+) {
+  const told: Tells = (tab, on) => {
+    states.set(tab, on.state);
+    passes(tab, on);
+    turned();
+  };
+  const close = (tab: BrowserTab) => {
+    states.delete(tab);
+    passes(tab);
+    tab.discard();
+    turned();
+  };
+  return { told, close };
+}
+
+interface Making {
+  readonly profile: string;
+  /** The tabs the agent works in, if any yet. */
+  readonly agents: () => BrowserTab | undefined;
+  readonly told: Tells;
+}
+
+/** Makes tabs in a browser profile. */
+function madeTab(
+  window: BrowserWindow,
+  options: Omit<TabOptions, "profile" | "agentHas" | "onState">,
+  { profile, agents, told }: Making,
+): BrowserTab {
+  const tab: BrowserTab = openTab(window, {
+    ...options,
+    profile,
+    agentHas,
+    // The agent works in its own tabs alone, so a tab a page opens in others is the person's.
+    personDrives: () => tab !== agents() || options.personDrives(),
+    onState: (state, page) => told(tab, { state, page }),
+  });
+  return tab;
+}
+
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
-  { look, holdsPage, onSwitch, opens, turned, states, ...options }: ShowOptions,
+  { look, holdsPage, onSwitch, opens, turned, states, profiles, ...options }: ShowOptions,
   send: Shows,
 ): OnShow {
   const pane = panePlace(window);
   let open: number | undefined;
   let shown: BrowserTab | undefined;
-  const make = () => {
-    const tab: BrowserTab = openTab(window, {
-      ...options,
-      agentHas,
-      // The agent works in its own tabs alone, so a tab a page opens in others is the person's.
-      personDrives: () => tab !== tabs.made() || options.personDrives(),
-      onState: (state, page) => {
-        states.set(tab, state);
-        if (tab === shown) send({ state, page });
-        turned();
-      },
-    });
-    // The tab passed to an application shows once the page there is that application's.
-    return startsTab(tab, { look: look(), place: pane.last(), moved: () => follow() });
-  };
-  const tabs = keptTabs(make, holdsPage, (page) => childPagesOf(page), pageUser);
+  const make = (profile: string): BrowserTab =>
+    startsTab(
+      madeTab(window, options, { profile, agents: () => tabs.made(), told }),
+      // The tab passed to an application shows once the page there is that application's.
+      { look: look(), place: pane.last(), moved: () => follow() },
+    );
+  const { told, close } = tabTells(states, turned, (tab, on) => {
+    if (tab !== shown) return;
+    if (on === undefined) shown = undefined;
+    send(on);
+  });
+  const sets = { open: make, close, profileOf: profiles.of };
+  const tabs = keptTabs(sets, holdsPage, (page) => childPagesOf(page), pageUser);
   /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
   const follow = (stay = shown) => {
     if (window.isDestroyed()) return;
@@ -400,6 +454,7 @@ export function serveBrowser(
     return picture === undefined || moves !== before ? null : picture;
   });
   serveKeysTo(window, onShow);
+  options.profiles.serve(profilePages({ ...onShow, byPerson }));
   const { turned } = options;
   const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
@@ -414,5 +469,6 @@ export function serveBrowser(
     lookAll: (chosen) => {
       for (const one of tabs.all()) void one.lookAll(chosen);
     },
+    begins: options.profiles.begins,
   };
 }

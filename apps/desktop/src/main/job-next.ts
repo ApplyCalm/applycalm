@@ -70,6 +70,8 @@ export interface NextTurns {
   /** The line the turns of one application wait in while another's are at work. None without it. */
   readonly line?: LineUp | undefined;
   readonly asks?: Asks;
+  /** Hears of a new application before its first turn. */
+  readonly begins?: ((application: number) => Promise<void>) | undefined;
 }
 
 /** Runs `turns` once `application`'s turn in the line comes. A quit waits until they are over. */

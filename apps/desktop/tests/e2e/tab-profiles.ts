@@ -7,10 +7,20 @@ import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
 import { FIRST_PROFILE } from "@applycalm/browser-engine/profile-id";
 import { type BrowserTab, openTab, sessionOf } from "@applycalm/browser-engine/tab";
 import { app, BrowserWindow, type Session, session, webContents } from "electron";
+import { eraseProfile, sitesIn } from "../../src/main/profile-data.ts";
 import { HIDDEN, NO_LINE, openChild, type Run } from "./tab-scheme.ts";
 
 /** A made-up second profile. */
 const WORK = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+/** What a tab asks of an app that has no turn and no held form. */
+const QUIET = {
+  personDrives: () => true,
+  agentHas: () => false,
+  noMoreBoxes: () => "",
+  forms: NO_LINE,
+  downloads: () => undefined,
+};
 
 /** What changes a session, as opposed to what only reads it. */
 const SETS = /^(?:set|on|once|add|enable|disable|register|allow|load|protocol)/;
@@ -80,6 +90,17 @@ async function leftBy(tab: BrowserTab) {
   return [before.length, its().length];
 }
 
+/** What the site's page finds kept in a new tab of the second profile. */
+async function keptIn(window: BrowserWindow, page: string): Promise<unknown> {
+  const tab = openTab(window, { ...QUIET, profile: WORK, onState: () => undefined });
+  const loaded = once(tab.page, "did-finish-load");
+  await tab.open(new URL("/account", page));
+  await loaded;
+  const kept: unknown = await tab.page.executeJavaScript('localStorage.getItem("kept")');
+  tab.discard();
+  return kept;
+}
+
 export async function profilesOfTab({ page, result }: Run): Promise<void> {
   const window = new BrowserWindow(HIDDEN);
   const seen: Record<string, unknown> = {};
@@ -92,16 +113,13 @@ export async function profilesOfTab({ page, result }: Run): Promise<void> {
     const { calls } = notedSession(profile);
     let file: string | undefined;
     const tab = openTab(window, {
+      ...QUIET,
       profile,
       onState: () => reports.push(name),
       downloads: (coming) => {
         file = coming.name;
         return undefined;
       },
-      personDrives: () => true,
-      agentHas: () => false,
-      noMoreBoxes: () => "",
-      forms: NO_LINE,
     });
     const setUp = calls.toSorted();
     const looks = await looksOf(tab, page);
@@ -119,12 +137,21 @@ export async function profilesOfTab({ page, result }: Run): Promise<void> {
     expirationDate: Date.now() / 1000 + 3600,
   });
   const cookies = await Promise.all(tabs.map((tab) => tab.page.session.cookies.get({ url })));
+  await work.page.session.cookies.set({ url, name: "session", value: "made-up" });
+  await work.page.executeJavaScript('localStorage.setItem("kept", "made-up")');
+  const sites = await Promise.all([sitesIn(WORK), sitesIn(FIRST_PROFILE)]);
   reports.length = 0;
   const left = await leftBy(work);
+  await eraseProfile(WORK);
+  const kept = await keptIn(window, page);
+  const erased = await Promise.all([sitesIn(WORK), sitesIn(FIRST_PROFILE)]);
   writeFileSync(
     result,
     JSON.stringify({
       ...seen,
+      sites,
+      erased,
+      kept,
       cookies: cookies.map((each) => each.length),
       discarded: { left, reports: reports.length, views: window.contentView.children.length },
       folders: [FIRST_PROFILE, WORK].map((id) =>

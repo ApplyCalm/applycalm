@@ -5,6 +5,7 @@ import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
 import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
+import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
@@ -49,6 +50,11 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.skipJob,
   LINE_CHANNELS.move,
   LINE_CHANNELS.leave,
+  PROFILE_CHANNELS.add,
+  PROFILE_CHANNELS.rename,
+  PROFILE_CHANNELS.choose,
+  PROFILE_CHANNELS.remove,
+  PROFILE_CHANNELS.give,
   CHANNELS.handBack,
   CHANNELS.moveApplication,
   CHANNELS.undoArchive,
