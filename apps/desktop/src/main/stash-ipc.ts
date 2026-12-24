@@ -8,9 +8,10 @@ import { jobStash } from "./job-stash.ts";
 
 export function serveStash(
   window: BrowserWindow,
-  { workspace, files }: Pick<JobServices, "workspace" | "files">,
+  { workspace, files, actionFailed }: Pick<JobServices, "workspace" | "files" | "actionFailed">,
 ): void {
-  const stash = jobStash({ workspace, folder: files.folder, writers: fileWriters });
+  const { folder } = files;
+  const stash = jobStash({ workspace, folder, writers: fileWriters, failed: actionFailed });
   handle(window, STASH_CHANNELS.read, ApplicationIdSchema, stash.read);
   handle(window, STASH_CHANNELS.put, PutAsideSchema, stash.put);
   handle(window, STASH_CHANNELS.drop, DropStashedSchema, stash.drop);

@@ -33,8 +33,8 @@ async function write(workspace: string, application: number, stash: Stash): Prom
   return stash;
 }
 
-/** What is put aside in `application`, the newest first. It fails on a file it cannot read. */
-export async function readStash(workspace: string, application: number): Promise<Stash> {
+/** What the file holds, which may still name what was deleted since it was written. */
+async function kept(workspace: string, application: number): Promise<Stash> {
   let text: string;
   try {
     text = await readFile(fileOf(workspace, application), "utf8");
@@ -45,17 +45,28 @@ export async function readStash(workspace: string, application: number): Promise
   return parse(text);
 }
 
-/** Marks what the person deleted in what is put aside in `application`, and answers with the stash. */
+const marked = <Draft extends StashedDraft>(draft: Draft, mark: Mark): Draft =>
+  draft.mentions ? { ...draft, mentions: draft.mentions.map(mark) } : draft;
+
+/**
+ * What is put aside in `application`, the newest first, with what the person deleted marked. It
+ * fails on a file it cannot read.
+ */
+export const readStash = async (
+  workspace: string,
+  application: number,
+  mark: Mark,
+): Promise<Stash> => (await kept(workspace, application)).map((message) => marked(message, mark));
+
+/** Marks what the person deleted in the file too, and answers with the stash. */
 export async function markStash(
   workspace: string,
   application: number,
   mark: Mark,
 ): Promise<Stash> {
-  const stash = await readStash(workspace, application);
-  const marked = stash.map(({ mentions, ...message }) =>
-    mentions ? { ...message, mentions: mentions.map(mark) } : message,
-  );
-  return isDeepStrictEqual(marked, stash) ? stash : write(workspace, application, marked);
+  const before = await kept(workspace, application);
+  const stash = before.map((message) => marked(message, mark));
+  return isDeepStrictEqual(stash, before) ? stash : write(workspace, application, stash);
 }
 
 /** Puts `draft` aside and answers with the stash, which holds it once this is over. */
@@ -63,10 +74,12 @@ export async function putAside(
   workspace: string,
   application: number,
   draft: StashedDraft,
+  mark: Mark,
 ): Promise<Stash> {
-  const stash = await readStash(workspace, application);
+  const stash = await readStash(workspace, application, mark);
   if (stash.length >= STASH_MOST) throw new Error("The stash is full");
-  const added = { id: randomUUID(), at: new Date().toISOString(), ...draft };
+  // What it mentions may have been deleted while it stood in the box.
+  const added = { id: randomUUID(), at: new Date().toISOString(), ...marked(draft, mark) };
   return write(workspace, application, [added, ...stash]);
 }
 
@@ -75,8 +88,9 @@ export async function dropStashed(
   workspace: string,
   application: number,
   id: string,
+  mark: Mark,
 ): Promise<Stash> {
-  const stash = await readStash(workspace, application);
+  const stash = await readStash(workspace, application, mark);
   return write(
     workspace,
     application,

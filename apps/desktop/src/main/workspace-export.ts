@@ -1,7 +1,10 @@
 // Safe workspace backup export into a user-chosen folder (PRD §5; T3_FEATURES §11).
 import { chmod, cp, mkdtemp, realpath } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { DATABASE_FILE } from "@applycalm/core/storage";
+import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
+import { createFileWriters } from "./file-writers.ts";
+import { markDrafts } from "./job-stash.ts";
+import type { Workspace } from "./workspace.ts";
 
 /** True when `candidate` is equal to `base` or sits inside it. */
 export function isSameOrInside(base: string, candidate: string): boolean {
@@ -74,4 +77,26 @@ export async function exportWorkspace(
     },
   });
   return target;
+}
+
+/** Copies the workspace as `exportWorkspace` does, and takes deleted names out of the copy's drafts. */
+export async function exportMarked(
+  {
+    workspace,
+    folder,
+    failed,
+  }: {
+    readonly workspace: Workspace;
+    readonly folder: string;
+    /** Reports a draft that may still name what was deleted. */
+    readonly failed: (error: unknown) => void;
+  },
+  destination: string,
+): Promise<string> {
+  const copy = await exportWorkspace(folder, destination, {
+    backupDb: (targetFile) => workspace(backupDatabase(targetFile)),
+  });
+  // The copy may hold a file as it was before a delete reached it.
+  await markDrafts({ workspace, folder: copy, writers: createFileWriters() }).catch(failed);
+  return copy;
 }

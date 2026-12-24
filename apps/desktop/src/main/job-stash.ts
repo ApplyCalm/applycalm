@@ -13,11 +13,15 @@ export interface StashServices {
   readonly folder: string;
   readonly writers: FileWriters;
 }
+interface ReadServices extends StashServices {
+  /** Reports a file that still names what was deleted, as it could not be written. */
+  readonly failed: (error: unknown) => void;
+}
 
 // Two changes at once would each write the list without the other's, and a delete changes them too.
 const { inTurn } = oneAtATime();
 
-export function jobStash({ workspace, folder, writers }: StashServices) {
+export function jobStash({ workspace, folder, writers, failed }: ReadServices) {
   const change = async <T>(id: number, write: () => Promise<T>): Promise<T> => {
     await workspace(applicationFolder(id));
     const stash = await writers.write(id, () => inTurn(write));
@@ -25,29 +29,37 @@ export function jobStash({ workspace, folder, writers }: StashServices) {
     return stash;
   };
   return {
-    read: (application: string) => readStash(folder, Number(application)),
+    read: async (application: string) => {
+      const id = Number(application);
+      const stash = await inTurn(async () => readStash(folder, id, await workspace(marker)));
+      // The app may have closed on a delete before it reached this file.
+      const mend = async () => markStash(folder, id, await workspace(marker));
+      await writers.write(id, () => inTurn(mend)).catch(failed);
+      return stash;
+    },
     put: ({ application, ...draft }: PutAside) => {
       const id = Number(application);
-      return change(id, async () => {
-        await putAside(folder, id, draft);
-        // What it mentions may have been deleted while it stood in the box.
-        return markStash(folder, id, await workspace(marker));
-      });
+      return change(id, async () => putAside(folder, id, draft, await workspace(marker)));
     },
     drop: ({ application, id: message }: DropStashed) => {
       const id = Number(application);
-      return change(id, () => dropStashed(folder, id, message));
+      return change(id, async () => dropStashed(folder, id, message, await workspace(marker)));
     },
   };
 }
 
 /** Takes the name of what the person deleted out of the messages put aside in every application. */
 export async function markDrafts({ workspace, folder, writers }: StashServices): Promise<void> {
-  const marking = (await workspace(listApplications)).map(({ id }) =>
-    writers.write(id, () => inTurn(async () => markStash(folder, id, await workspace(marker)))),
-  );
-  // One file that cannot be read keeps no other from its marks.
-  const failures = (await Promise.allSettled(marking)).flatMap((marked) =>
+  const applications = await workspace(listApplications);
+  const marking = await inTurn(async () => {
+    // Read in turn, so no draft is kept in between that mentions something newer than these marks.
+    const mark = await workspace(marker);
+    // One file that cannot be read keeps no other from its marks.
+    return Promise.allSettled(
+      applications.map(({ id }) => writers.write(id, () => markStash(folder, id, mark))),
+    );
+  });
+  const failures = marking.flatMap((marked) =>
     marked.status === "rejected"
       ? [new Error("A stash kept a name", { cause: marked.reason })]
       : [],
