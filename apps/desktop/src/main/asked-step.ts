@@ -35,7 +35,10 @@ const doesOf = (step: Step): AskStep["does"] => {
 function valueOf(step: Step, { option }: ActAt): string | undefined {
   if (step.kind === "type") return step.text;
   // The words the person will see chosen, as the agent may name an option by the page's own value.
-  if (step.kind === "select") return option?.label ?? step.option;
+  // An option with no words still answers the field when it has a value, so that names it.
+  if (step.kind === "select" && option !== undefined)
+    return option.label.trim() === "" ? option.value : option.label;
+  if (step.kind === "select") return step.option;
   // As the browser reads the file, so a card names the one that goes in.
   if (step.kind === "upload") return normalize(step.path);
   return step.kind === "press" ? step.key : undefined;

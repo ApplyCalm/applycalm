@@ -68,6 +68,20 @@ void test("only a name the page gives stands in quotation marks", () => {
   );
 });
 
+void test("a choice of an option with no words names its value, and clears only with none", () => {
+  // As askedStep gives it: the option's words, else its value.
+  assert.deepEqual(
+    (["en", "ar"] as const).map((language) => [
+      said(language, step("choose", "yes")),
+      said(language, step("choose", "")),
+    ]),
+    [
+      ["Choose [value] for “[field]”", "Clear “[field]”"],
+      ["اختيار [value] في «[field]»", "مسح ما في «[field]»"],
+    ],
+  );
+});
+
 void test("a file goes by its name, on either kind of system", () => {
   assert.deepEqual(["/files/cv.pdf", "C:\\files\\cv.pdf", "cv.pdf"].map(fileName), [
     "cv.pdf",

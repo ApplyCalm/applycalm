@@ -56,10 +56,6 @@ void test("a choice is shown, agreed to and refused by the option the page will 
   const morning = { label: "Morning", value: "early", place: 1 };
   const shift = { ...at({ role: "combobox", name: "Shift", tag: "select" }), option: morning };
   assert.equal(askedStep(named("early"), shift).value, "Morning");
-  assert.equal(
-    askedStep(named("early"), { ...shift, option: { ...morning, label: "" } }).value,
-    "",
-  );
   for (const other of [{ label: "Evening" }, { value: "late" }, { place: 2 }])
     assert.notEqual(agreedAt({ ...shift, option: { ...morning, ...other } }), agreedAt(shift));
   assert.equal(refusedStep(named("early"), shift), refusedStep(named("Morning"), shift));
@@ -68,6 +64,16 @@ void test("a choice is shown, agreed to and refused by the option the page will 
   assert.equal(refusedStep(named("early"), lower), refusedStep(named("early"), shift));
   const evening = { ...shift, option: { label: "Evening", value: "late", place: 2 } };
   assert.notEqual(refusedStep(named("late"), evening), refusedStep(named("early"), shift));
+});
+
+void test("an option with no words is shown by its value, and clears only with none", () => {
+  const list = at({ role: "combobox", name: "Relocate", tag: "select" });
+  const shown = (label: string, value: string) =>
+    askedStep(named(value), { ...list, option: { label, value, place: 1 } }).value;
+  assert.deepEqual(
+    [shown("Yes", "yes"), shown("", "yes"), shown(" ", "yes"), shown("", "")],
+    ["Yes", "yes", "yes", ""],
+  );
 });
 
 void test("a yes belongs to one element of one page", () => {
