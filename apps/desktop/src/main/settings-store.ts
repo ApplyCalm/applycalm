@@ -8,6 +8,7 @@ import {
   type Settings,
   type SettingsChange,
 } from "../shared/settings.ts";
+import { keptProfiles } from "../shared/browser-profiles.ts";
 import { madeChoices } from "../shared/choices.ts";
 import { withMenuModels } from "../shared/menu-models.ts";
 import { isMissing } from "./file-errors.ts";
@@ -130,6 +131,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(setup === undefined || setup === "done" ? {} : { setup }),
     ...(activity === undefined ? {} : { activity }),
     ...(browserLook === undefined ? {} : { browserLook }),
+    ...keptProfiles(current),
     ...(notices === undefined ? {} : { notices }),
     ...(keepAwake === undefined ? {} : { keepAwake }),
     ...(settleAfterDays === undefined ? {} : { settleAfterDays }),

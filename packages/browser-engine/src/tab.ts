@@ -18,7 +18,7 @@ import {
 import { pageLeft, pressCarried, pressTried, waitsStill } from "./agent-press.ts";
 import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.ts";
 import { watchBoxes } from "./boxes.ts";
-import { FIRST_PROFILE, partitionOf } from "./browser-profiles.ts";
+import { partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
@@ -41,6 +41,7 @@ import {
 import { followOpenings, personMoves, personOpens } from "./opening.ts";
 import { ABORTED, followPages, inheritPage } from "./page-owners.ts";
 import { refusePost } from "./posts.ts";
+import { FIRST_PROFILE } from "./profile-id.ts";
 import { mayPost, watchPresses } from "./presses.ts";
 import { giveKeys, keepKeys, keepMouse, type KeyOptions, type KeyTab } from "./tab-keys.ts";
 import { watchKeys } from "./keys.ts";
@@ -463,9 +464,9 @@ function goesBy(page: WebContents, by: -1 | 1): void {
 }
 
 /**
- * Makes the first tab, hidden, in the window, in the browser profile `options` names. It reports each change of the tabs' state to
- * `onState`, the titles their pages set once a turn, and saves each file their pages download
- * where `downloads` places it.
+ * Makes the first tab, hidden, in the window, in the browser profile `options` names. It reports
+ * each change of the tabs' state to `onState`, the titles their pages set once a turn, and saves
+ * each file their pages download where `downloads` places it.
  */
 export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
   const { profile = FIRST_PROFILE } = options;

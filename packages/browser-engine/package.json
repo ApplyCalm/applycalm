@@ -30,6 +30,7 @@
     "./pointed": "./src/pointed.ts",
     "./press-said": "./src/press-said.ts",
     "./presses": "./src/presses.ts",
+    "./profile-id": "./src/profile-id.ts",
     "./reach": "./src/reach.ts",
     "./refusals": "./src/refusals.ts",
     "./relay": "./src/relay.ts",

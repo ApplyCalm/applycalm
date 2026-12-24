@@ -3,7 +3,8 @@
 import { once } from "node:events";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FIRST_PROFILE, partitionOf } from "@applycalm/browser-engine/browser-profiles";
+import { partitionOf } from "@applycalm/browser-engine/browser-profiles";
+import { FIRST_PROFILE } from "@applycalm/browser-engine/profile-id";
 import { type BrowserTab, openTab, sessionOf } from "@applycalm/browser-engine/tab";
 import { app, BrowserWindow, type Session, session, webContents } from "electron";
 import { HIDDEN, NO_LINE, openChild, type Run } from "./tab-scheme.ts";

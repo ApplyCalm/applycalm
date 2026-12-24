@@ -3,6 +3,7 @@ import { type CliProvider, cliModelOf, cliProviders } from "@applycalm/harness-b
 import { piLevels } from "@applycalm/harness-bridge/pi/model-options";
 import { Schema } from "effect";
 import { LookSchema } from "./browser.ts";
+import { browserProfileFields } from "./browser-profiles.ts";
 import { choiceFields } from "./choices.ts";
 import { MenuModelsSchema } from "./menu-models.ts";
 import { type Language, LANGUAGES, languageOfTag, SOURCE_LANGUAGE } from "./languages.ts";
@@ -228,6 +229,7 @@ export const SettingsSchema = Schema.Struct({
   /** How much each run of the agent shows. Omitted, it shows its steps alone. */
   activity: Schema.optionalKey(ActivityViewSchema),
   browserLook: Schema.optionalKey(LookSchema),
+  ...browserProfileFields,
   /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
   phones: Schema.optionalKey(PhonesSettingSchema),
   /** The person read once that the app goes on with its window closed (window-close.ts). */

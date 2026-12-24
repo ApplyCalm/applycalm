@@ -1,0 +1,125 @@
+// Which browser profile each application is in, and what becomes of its folder (ARCHITECTURE §4.1).
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { profileFolder } from "@applycalm/browser-engine/browser-profiles";
+import { addApplication, type ApplicationStatus } from "@applycalm/core/applications";
+import { browserProfiles } from "../../src/main/browser-profiles.ts";
+import { settingsKeeper } from "../../src/main/settings-store.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { profilesOf } from "../../src/shared/browser-profiles.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+import { testFolder } from "./folder.ts";
+
+const all = testFolder("browser-profiles");
+const WORK = "0f8fad5b-d9cb-469f-a165-70867728950e";
+const LOST = "0f8fad5b-d9cb-469f-a165-70867728950f";
+
+/** The profiles of an app started with `settings` on a data folder that has the folders of `on`. */
+async function started(settings: Partial<Settings>, on: readonly string[] = []) {
+  const data = mkdtempSync(join(all, "data-"));
+  for (const id of on) {
+    mkdirSync(profileFolder(data, id), { recursive: true });
+    writeFileSync(join(profileFolder(data, id), "Cookies"), "made up");
+  }
+  const workspace = openWorkspace(join(data, "workspace"));
+  const keeper = settingsKeeper(join(data, "settings.json"), {
+    language: "en",
+    appearance: "system",
+    ...settings,
+  });
+  const failures: unknown[] = [];
+  const profiles = await browserProfiles({
+    data,
+    workspace,
+    settings: keeper,
+    foundName: "Found",
+    failed: (error) => failures.push(error),
+  });
+  // Made-up data only (AGENTS.md, rule 8).
+  const adds = (roleTitle: string, status: ApplicationStatus = "in_progress") =>
+    workspace(
+      addApplication({
+        company: "Orchard Lane",
+        roleTitle,
+        location: null,
+        sourceUrl: `https://orchard-lane.example/${encodeURIComponent(roleTitle)}`,
+        status,
+      }),
+    );
+  return { data, keeper, profiles, adds, failures };
+}
+
+const work = { browserProfiles: [{ id: WORK, name: "Work" }] };
+
+void test("an application keeps the profile it was given, and a new one takes the default", async () => {
+  const { profiles, adds } = await started(work);
+  const [first, second] = [await adds("Designer"), await adds("Writer")];
+  await profiles.give(first, WORK);
+  assert.deepEqual(
+    [profiles.of(first), profiles.of(second), profiles.of(undefined)],
+    [WORK, "1", "1"],
+  );
+  await profiles.choose(WORK);
+  assert.equal(
+    profiles.of(second),
+    "1",
+    "no page of an application there moves to another profile",
+  );
+  assert.equal(profiles.of(undefined), WORK);
+  assert.equal(profiles.of(await adds("Editor")), WORK);
+  await assert.rejects(profiles.give(first, LOST));
+});
+
+void test("a profile an application at work uses stays, whether it was given or is the default", async () => {
+  const { data, keeper, profiles, adds, failures } = await started(work, [WORK]);
+  const given = await adds("Designer");
+  await profiles.give(given, WORK);
+  const erased: string[] = [];
+  const erase = async () => void erased.push("sites");
+  assert.equal(await profiles.remove(WORK, erase), "busy");
+  await profiles.give(given, "1");
+  const sent = await adds("Writer", "applied");
+  await profiles.give(sent, WORK);
+  await profiles.choose(WORK);
+  const plain = await adds("Editor");
+  assert.deepEqual(await profiles.atWork(WORK), [
+    { application: String(plain), name: "Editor, Orchard Lane" },
+  ]);
+  assert.equal(await profiles.remove(WORK, erase), "busy");
+  assert.deepEqual([erased, existsSync(profileFolder(data, WORK))], [[], true]);
+
+  await profiles.give(plain, "1");
+  const saved = await profiles.remove(WORK, erase);
+  assert.ok(saved !== "busy");
+  assert.deepEqual(saved, keeper.current());
+  assert.deepEqual(
+    profilesOf(saved).map(({ id }) => id),
+    ["1"],
+  );
+  assert.deepEqual([profiles.of(sent), profiles.of(undefined)], ["1", "1"]);
+  assert.deepEqual([erased, existsSync(profileFolder(data, WORK))], [["sites"], false]);
+  assert.deepEqual(failures, []);
+});
+
+void test("a removal whose files stay is reported, and its folder still goes", async () => {
+  const { data, profiles, failures } = await started(work, [WORK]);
+  const refused = new Error("The disk refused.");
+  const saved = await profiles.remove(WORK, () => Promise.reject(refused));
+  assert.ok(saved !== "busy");
+  assert.deepEqual(saved.goneBrowserProfiles, [WORK], "so the next start looks again");
+  assert.deepEqual([failures, existsSync(profileFolder(data, WORK))], [[refused], false]);
+});
+
+void test("a start deletes what a removal left, and names a profile the settings lost", async () => {
+  const { data, keeper } = await started({ goneBrowserProfiles: [WORK] }, ["1", WORK, LOST]);
+  assert.equal(existsSync(profileFolder(data, WORK)), false);
+  assert.equal(existsSync(join(profileFolder(data, "1"), "Cookies")), true);
+  assert.equal(existsSync(join(profileFolder(data, LOST), "Cookies")), true);
+  assert.deepEqual(keeper.current().goneBrowserProfiles, []);
+  assert.deepEqual(profilesOf(keeper.current()), [
+    { id: "1", name: undefined },
+    { id: LOST, name: "Found" },
+  ]);
+});

@@ -21,6 +21,7 @@ import {
 } from "../src/applications.ts";
 import { addActiveTime } from "../src/active-time.ts";
 import { chooseAgent } from "../src/agent-choices.ts";
+import { giveProfile } from "../src/application-profiles.ts";
 import { answerWithFiles, keepPictures } from "../src/attachments.ts";
 import {
   deletedIn,
@@ -68,6 +69,7 @@ async function full(folder: string): Promise<number> {
   await atTime(folder, NOW, answerWithFiles(folder, id, words, garden));
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
   await atTime(folder, NOW, joinLine(id, {}));
+  await atTime(folder, NOW, giveProfile(id, "1"));
   return id;
 }
 

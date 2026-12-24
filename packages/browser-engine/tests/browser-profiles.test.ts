@@ -3,13 +3,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import {
-  FIRST_PROFILE,
-  isProfileId,
-  partitionOf,
-  profileFolder,
-  profileOfFolder,
-} from "../src/browser-profiles.ts";
+import { partitionOf, profileFolder, profileOfFolder } from "../src/browser-profiles.ts";
+import { FIRST_PROFILE, isProfileId } from "../src/profile-id.ts";
 
 const WORK = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
