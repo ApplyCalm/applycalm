@@ -60,9 +60,12 @@ function placeIn(feed: HTMLElement, onFollow: (following: boolean) => void) {
   let placed: number | undefined;
   let height = 0;
   // A person who reads back keeps their place when an entry above them changes, and so does a
-  // feed that find holds, by Chromium's anchoring.
+  // feed that find holds, by Chromium's anchoring. It is set on the list, as a change on the feed
+  // itself leaves Chromium the entry it held before, and the next step then moved the feed.
   const anchor = () => {
-    feed.style.overflowAnchor = now.held || !now.following ? "auto" : "";
+    const list = feed.firstElementChild;
+    if (!(list instanceof HTMLElement)) return;
+    list.style.overflowAnchor = now.held || !now.following ? "auto" : "";
   };
   // A feed that stops following forgets where toEnd put it, as it may grow before it follows
   // again and stop on that old pixel, far from its new end.

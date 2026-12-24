@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { freshFolder, LIMIT, openScreen, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import { drawn } from "./find-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { atEnd, readBack } from "./thread-steps.ts";
+import { atEnd, growNewest, readBack } from "./thread-steps.ts";
 
 const neverInFront = watchFront();
 const shots = join(import.meta.dirname, "../../dist/e2e/run-heading");
@@ -143,6 +143,9 @@ for (const language of ["en", "ar"] as const) {
         assert.deepEqual(await heading.evaluate(position), before);
         await shown(page.getByRole("button", { name: messagesOf(language)("feed.toEnd") }));
       }
+      const open = await heading.evaluate(position);
+      await page.evaluate(growNewest);
+      assert.deepEqual(await heading.evaluate(position), open);
       await page.screenshot({ path: join(shots, `${language}-live.png`) });
     } finally {
       await app.close();
