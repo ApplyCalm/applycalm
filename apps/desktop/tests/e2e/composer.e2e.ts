@@ -173,12 +173,17 @@ for (const language of ["en", "ar"] as const) {
         await shown(picker);
         await shown(page.getByRole("button", { name: say("composer.send"), exact: true }));
         const paperclip = await clip.boundingBox();
+        const drafts = await page.locator("[data-part=stash]").boundingBox();
         const agent = await picker.boundingBox();
-        assert.ok(paperclip && agent);
+        assert.ok(paperclip && drafts && agent);
         const foot = await boxFacts(page);
         assert.equal(foot.toEnd, 9);
-        const gap = language === "ar" ? paperclip.x - agent.x - agent.width : foot.pickerGap;
-        assert.equal(Math.round(gap), 8);
+        // The drafts stand after the paperclip in both languages, and the Arabic picker after them.
+        const gaps =
+          language === "ar"
+            ? [paperclip.x - drafts.x - drafts.width, drafts.x - agent.x - agent.width]
+            : [drafts.x - paperclip.x - paperclip.width, foot.pickerGap];
+        assert.deepEqual(gaps.map(Math.round), [8, 8]);
         await page.screenshot({ path: join(shots, `${language}-with-paperclip.png`) });
         // One message of the person's is in the feed, and it is the link.
         const sent = page.locator('[data-from="person"]');

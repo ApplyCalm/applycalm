@@ -35,6 +35,7 @@ import { type AttachmentBlock, pastRoom } from "./picture-draft.ts";
 import { type Send, useComposerSend } from "./use-composer-send.ts";
 import { useDraftFiles } from "./use-draft-files.ts";
 import type { PictureDraft } from "./use-picture-draft.ts";
+import { useSavedLine } from "./use-saved-line.ts";
 import { type BoxMenus, useBoxMenus } from "./use-box-menus.ts";
 import type { Asking } from "./use-model-menu.ts";
 import type { RecallOf } from "./use-recall.ts";
@@ -259,17 +260,28 @@ function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: 
 }
 
 /** What the empty field asks for, and the line under the box that says who gets the words. */
-function useBoxWords({ placeholder }: ComposerProps, { asks, box, takes }: BoxState) {
+function useBoxWords({ placeholder }: ComposerProps, { draftKey, asks, box, takes }: BoxState) {
   const { t } = useTranslation();
+  const saved = useSavedLine(draftKey, box);
   const needs = useNeeds(box.pictures, box.fields);
   const provider = takes ? t("composer.toProviderWithPictures") : t("composer.toProvider");
   return {
     placeholder: asks ? t("composer.placeholderAsk") : (needs ?? placeholder),
-    note: asks ? t("composer.toHelper") : provider,
+    note: saved ?? (asks ? t("composer.toHelper") : provider),
   };
 }
 
+/** The controls beside the paperclip, which go by the room this gives them. */
+function Tools({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="@container/tools flex min-w-0 flex-1 justify-end rtl:justify-start">
+      {children}
+    </div>
+  );
+}
+
 interface BoxState {
+  readonly draftKey: string;
   readonly asks: boolean;
   readonly box: BoxDraft;
   readonly takes: boolean;
@@ -284,7 +296,7 @@ export function Composer(props: ComposerProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const { draft, pictures, rows, attached, takes, over } = files;
   const asks = model !== undefined;
-  const words = useBoxWords(props, { asks, box, takes });
+  const words = useBoxWords(props, { draftKey: key, asks, box, takes });
   const submit = useComposerSend({ key, send: props.onSend, draft, change });
   const steers = props.takesWords === true && !attached && fields.length === 0;
   const way = useWay({ steers, working, text, asks, goOn: props.goOn }, files.onKeyDown);
@@ -326,7 +338,7 @@ export function Composer(props: ComposerProps) {
           />
           <div className="flex items-center gap-2 px-2 pb-2">
             {takes ? <AttachButton {...files.chooser} /> : null}
-            <div className="flex min-w-0 flex-1 justify-end rtl:justify-start">{tools}</div>
+            <Tools>{tools}</Tools>
             <ComposerButtons {...shows} {...{ working, busy, run, max, onStop, editing, asks }} />
           </div>
         </form>

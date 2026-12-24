@@ -53,6 +53,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app holds the CV the person picks, their switches and comments on its changes, the file that goes and the pages of its PDF, which it drops as their screen closes.
 - 2026-12-24 A phone can ask for one page of the PDF that Approve CV would send. The computer draws it in a hidden window and sends a picture with the page's words, for as long as that approval waits.
 - 2026-12-24 The phone's list and the desktop's notification say Confirm the site when the site is a job board's or a frame's (Next 561).
+- 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.
 - 2026-12-24 The agent is told that lines of a message starting with ">" quote what it said before, so it does not take them for your words.
 - 2026-12-24 Down no longer empties the message box after you changed a message you brought back and then undid the change. A message of nothing but ">" is not blank in the feed, and in a message that waits your own words stand out from what they quote.
 - 2026-12-24 A message put aside comes back whole or not at all, with fields of one name kept apart, and its list opens on the message box while a question waits. Coming back late, it takes no keys from another application.
@@ -82,4 +83,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app names whose CV file an approval sends, and reads why the computer did not take one.
 - 2026-12-24 A phone's view of an application says once that the agent took the same step twice in a row, such as opening the job.
 - 2026-12-24 Tests answer each question and site card from a scripted phone, in English and Arabic, and one answer that comes too late.
-- 2026-12-24 The phone sends each press once, and says so when it does not know whether the computer took it. It then reads the application to find out.
