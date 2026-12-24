@@ -11,7 +11,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
 import { count } from "../../src/renderer/format.ts";
-import { PENDING_MS } from "../../src/renderer/workspace/stop-phase.ts";
+import { PATIENCE_MS } from "../../src/main/turn-ends.ts";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
 import { SENT_MAX } from "../../src/shared/sent-job.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -25,7 +25,14 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxButtons, watchButton, watchedStates, watchedTimes } from "./composer-buttons-steps.ts";
+import {
+  boxButtons,
+  watchButton,
+  watchedStates,
+  watchedTimes,
+  watchedWords,
+  watchWords,
+} from "./composer-buttons-steps.ts";
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, send, stopNote } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -180,10 +187,10 @@ void test(
   },
 );
 
-// The one test that waits the 10 seconds out, as nothing else moves the page's timer. Its file
-// ends long before the longest one, so the whole run takes no longer for it.
+// The one test here that waits an agent's time to answer out, as nothing else moves the app's
+// timer. force-stop.e2e.ts holds what the press does to the agent.
 void test(
-  "a pressed Stop whose run has not ended takes a press again after 10 seconds, and that press turns it off again",
+  "a pressed Stop whose agent has not answered after 9.5 seconds gives its place to Force stop, which is off until the run ends",
   LIMIT,
   async () => {
     const userData = freshFolder("composer-buttons-wait");
@@ -194,7 +201,7 @@ void test(
     const app = await startApp(userData, { language: "en", appearance: "dark" });
     const say = messagesOf("en");
     const stops = say("composer.stop");
-    const stopping = { name: stops, off: true, says: say("composer.stopping") };
+    const [forceStop, forcing] = [say("composer.forceStop"), say("composer.forceStopping")];
     try {
       const { page } = app;
       await send(page, say, LINK);
@@ -204,23 +211,20 @@ void test(
       await stop.click({ timeout: STEP_MS });
       await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
       await page.screenshot({ path: join(shots, "en-dark-stopping.png") });
-      await shown(page.getByTitle(stops, { exact: true }), { timeout: STEP_MS });
-      // The page's own times of the two changes: off, and on again. The timer starts a moment
-      // before the page draws the first, and a loaded machine may run it late.
+      const force = page.getByRole("button", { name: forceStop, exact: true });
+      await shown(force, { timeout: STEP_MS });
+      // Stop never came back in between, and its place changed hands in the app's own time.
       const states = await page.evaluate(watchedStates);
-      const times = await page.evaluate(watchedTimes);
-      const went = states.indexOf(`off | idle | still | ${say("composer.stopping")}`);
-      assert.equal(states[went + 1], `on | idle | still | ${stops}`, states.join("\n"));
-      const waited = (times[went + 1] ?? 0) - (times[went] ?? 0);
-      assert.ok(waited >= PENDING_MS - 50, `Stop came back after ${waited} ms`);
-      assert.ok(waited < PENDING_MS + 5000, `Stop came back after ${waited} ms`);
-      assert.deepEqual(await buttons(page, say), [on(stops)]);
+      const went = (await page.evaluate(watchedTimes)).at(-1) ?? 0;
+      assert.equal(states.at(-1), `off | idle | still | ${say("composer.stopping")}`);
+      const waited = (await page.evaluate(() => performance.now())) - went;
+      assert.ok(waited >= PATIENCE_MS - 50, `Force stop came after ${waited} ms`);
+      assert.deepEqual(await buttons(page, say), []);
       assert.equal(await stopNote(page, say).count(), 0);
-      await stop.click({ timeout: STEP_MS });
-      await shown(page.getByTitle(say("composer.stopping"), { exact: true }));
-      assert.deepEqual(await buttons(page, say), [stopping]);
-      writeFileSync(lands, "");
-      await shown(stopNote(page, say), { timeout: STEP_MS });
+      await page.evaluate(watchWords, forcing);
+      await force.click({ timeout: STEP_MS });
+      await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
+      assert.equal(await page.evaluate(watchedWords), "off");
     } finally {
       // A test that failed before its cue leaves no stop held.
       writeFileSync(lands, "");

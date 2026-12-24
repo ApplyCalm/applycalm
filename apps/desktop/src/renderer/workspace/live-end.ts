@@ -47,6 +47,7 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
     return [{ kind: "ended", at, reason: "piPictures" }];
   if (reason === "byPerson" && "sentForm" in event)
     return [{ kind: "ended", at, reason: "sentForm" }];
+  if (reason === "byPerson" && "forced" in event) return [{ kind: "ended", at, reason: "forced" }];
   if (reason === "excludedCv" && !run.workOn)
     return [{ kind: "ended", at, reason: "excludedCvLeftWork" }];
   // OpenCode stops its search again for as long as its TinyFish connection stays.

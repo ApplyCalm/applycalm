@@ -100,6 +100,8 @@ export interface ButtonsWith {
   readonly steers?: boolean;
   /** The message names a model, so it asks a helper on it. */
   readonly asks?: boolean;
+  /** The agent has not answered Stop, so Force stop has its place. */
+  readonly ignoresStop?: boolean;
 }
 
 export interface Buttons {
@@ -111,14 +113,15 @@ export interface Buttons {
 /**
  * The buttons at the end of the box's foot, by T3 Code's rule (ComposerPrimaryActions.tsx). Stop
  * stands alone while the agent works and nothing is written. What is written takes its place with
- * the button that sends it, and a pressed Stop stays after that until its run ends. What asks a
- * helper goes past the agent at work, so Stop stays beside it.
+ * the button that sends it, and a pressed Stop stays after that until its run ends, as Force stop
+ * does. What asks a helper goes past the agent at work, so Stop stays beside it.
  */
 export function buttonsOf(box: ButtonsWith): Buttons {
   const { working, written, phase, editing, steers, asks } = box;
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  const after = phase === undefined && !(working && asks) ? undefined : stop;
+  const stays = phase !== undefined || (working && (asks === true || box.ignoresStop === true));
+  const after = stays ? stop : undefined;
   if (asks) return { submit: "ask", stop: after };
   const goes = working ? (steers ? "steer" : "queue") : "send";
   return { submit: editing ? "update" : goes, stop: after };
@@ -127,9 +130,14 @@ export function buttonsOf(box: ButtonsWith): Buttons {
 /**
  * Whether a press on Stop is the later press of a double press that began on the button Stop took
  * the place of. The page counts the presses of one such run of them (`detail`), and a key gives 0.
+ * Force stop comes where Stop was pressed, so of quick presses it takes the first alone.
  */
-export function slipped(detail: number, began: "submit" | "stop" | undefined): boolean {
-  return detail > 1 && began === "submit";
+export function slipped(
+  detail: number,
+  began: "submit" | "stop" | undefined,
+  forces = false,
+): boolean {
+  return detail > 1 && (forces || began === "submit");
 }
 
 /**

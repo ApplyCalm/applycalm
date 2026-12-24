@@ -58,6 +58,19 @@ export function watchButton(name: string): void {
   new MutationObserver(read).observe(form, { subtree: true, childList: true, attributes: true });
 }
 
+/** Keeps whether the box's button that reads `words` is off, once it shows, however short. */
+export function watchWords(words: string): void {
+  const form = document.getElementById("composer")?.closest("form");
+  if (!(form instanceof HTMLFormElement)) throw new Error("The page has no message box");
+  new MutationObserver(() => {
+    const button = [...form.querySelectorAll("button")].find((one) => one.textContent === words);
+    if (button) document.body.dataset["buttonWords"] = button.disabled ? "off" : "on";
+  }).observe(form, { subtree: true, childList: true, attributes: true, characterData: true });
+}
+
+/** What `watchWords` has kept. */
+export const watchedWords = (): string | undefined => document.body.dataset["buttonWords"];
+
 /** When the page drew each state `watchButton` has kept, in its own milliseconds. */
 export function watchedTimes(): number[] {
   return (document.body.dataset["buttonTimes"] ?? "").split("\n").map(Number);

@@ -48,6 +48,11 @@ void test("a job link's turn the person's Send it stopped says they sent the for
   assert.deepEqual(endsOf(view([run([used(false), sent])], { fillDue: false })), ["sentForm"]);
 });
 
+void test("a turn the person stopped by force says that the agent did not answer Stop", () => {
+  const forced: FeedEvent = { kind: "ended", reason: "byPerson", forced: true, at: at(30) };
+  assert.deepEqual(endsOf(view([run([used(false), forced])])), ["forced"]);
+});
+
 // A fill goes on after Send it, so a later Stop in its run is the person's own.
 void test("a Stop after a Send it that stopped nothing stays the person's Stop", () => {
   const sentThenStopped = view([run([used(false), held, letGo, stopped])], { fillDue: false });

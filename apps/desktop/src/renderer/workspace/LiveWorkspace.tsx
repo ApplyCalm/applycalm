@@ -387,16 +387,16 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   settings={state.settings}
                   working={turn?.working === true}
                   takesWords={turn?.takesWords === true}
-                  off={off}
+                  {...{ off, attach }}
                   canSend={sendable}
                   max={MESSAGE_MAX}
                   run={turn?.turnId?.toString()}
                   onSend={sendTo(id)}
-                  attach={attach}
                   picker={preview.picker}
                   onPreview={preview.open}
                   dropsOf={view === undefined ? undefined : id}
-                  onStop={() => window.applycalm.stopJob(id, turn?.turnId)}
+                  ignoresStop={turn?.ignoresStop === true}
+                  onStop={() => window.applycalm.stopJob(id, turn?.turnId, turn?.ignoresStop)}
                   tools={
                     view === undefined || off ? null : (
                       <LiveTools id={id} view={view} state={state} />
