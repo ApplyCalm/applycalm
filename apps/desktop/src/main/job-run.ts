@@ -28,7 +28,7 @@ import { Effect, Fiber } from "effect";
 import type { SiteAnswer } from "../shared/job.ts";
 import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
-import { helperActs, type HelperOptions } from "./helper-runs.ts";
+import type { HelperOptions } from "./helper-runs.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import {
   closedOn,
@@ -83,6 +83,7 @@ import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
 import type { UnderWay } from "./under-way.ts";
+import { personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -503,8 +504,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     turnThenFit: (scope) =>
       turnThenFit(whileAllowed({ ...next, asks: { front: true } }, scope), scope),
     stop: (id, how) => stopByPerson(runs, id, how),
-    ...helperActs(runs),
-    ...runs.approvals,
+    ...personActs(runs),
     ...noMoves(),
     leaveWork: (application, move, latest) =>
       turns.freeing(starting.inTurn(() => leaveWork(runs, application, move, latest))),
