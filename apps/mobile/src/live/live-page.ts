@@ -1,60 +1,18 @@
 // One application's page on the phone, as it is on the computer now: its newest picture, who holds
 // the tab, and what became of what the person did. Nothing of it stays once it leaves the screen.
-import type { Became, Picture } from "@applycalm/core/phone-link/live-tab";
-import type { CallName, FromComputer } from "@applycalm/core/phone-link/messages";
+import type { Became } from "@applycalm/core/phone-link/live-tab";
+import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
 import { Fingers, type Shows } from "./fingers.ts";
 import { Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
+import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
 import type { LiveTab, LiveTabs, TabBar } from "./tabs.ts";
+import type { RemoteKey, Strike } from "./typed.ts";
+import { Typing } from "./typing.ts";
 
 type Control = Extract<FromComputer, { readonly type: "control" }>;
-
-/** What the person reads of what they did last. Without it, the picture alone shows it. */
-export type Told =
-  /** The first tap took the tab from the agent, and pressed nothing. */
-  | "took"
-  /** The page changed under the tap, so it did not go in. */
-  | "missed"
-  | "unheard"
-  | "takeFirst"
-  /** Someone else holds the tab now. */
-  | "taken"
-  /** The computer did not do what the button asks. */
-  | "refused"
-  | "unsure"
-  /** The connection ended before the last tap had an answer. */
-  | "lost"
-  /** The page waits for typing, a choice or an answer, which this phone cannot give. */
-  | "onComputer";
-
-/** A picture on the phone, by a number no other one has since the app started. */
-export interface Frame {
-  readonly key: number;
-  readonly picture: Picture;
-}
-
-type Asked = Extract<CallName, "takeControl" | "handBack" | "goBack" | "goForward" | "reload">;
-
-export interface PageShown {
-  /** Undefined until the computer named the tabs, on this connection or one before. */
-  readonly tabs: readonly LiveTab[] | undefined;
-  readonly tab: LiveTab | undefined;
-  /** Whether the person had a page here, and none is left. A form that arrived ends it too. */
-  readonly gone: boolean;
-  /** Where the tab can go, while it is the one on show on the computer. */
-  readonly bar: TabBar | undefined;
-  /** The picture before the person, and the next one until the phone has drawn it. */
-  readonly drawn: Frame | undefined;
-  readonly coming: Frame | undefined;
-  /** Whether the picture is from before the connection was lost, so it takes no tap. */
-  readonly old: boolean;
-  readonly yours: boolean;
-  readonly locked: Control["locked"];
-  readonly told: Told | undefined;
-  readonly asking: Asked | undefined;
-}
 
 export interface PageTools {
   readonly link: PhoneLink;
@@ -63,28 +21,12 @@ export interface PageTools {
   readonly now: () => number;
 }
 
-const NOTHING: PageShown = {
-  tabs: undefined,
-  tab: undefined,
-  gone: false,
-  bar: undefined,
-  drawn: undefined,
-  coming: undefined,
-  old: false,
-  yours: false,
-  locked: null,
-  told: undefined,
-  asking: undefined,
-};
-/** What is known of one tab alone. */
-const { drawn, coming, old, yours, locked, told, asking } = NOTHING;
-const NEW_TAB = { drawn, coming, old, yours, locked, told, asking };
-
 const TOLD: { readonly [became in Became]?: Told } = {
   took: "took",
   unheard: "unheard",
   noControl: "takeFirst",
   agentsTab: "takeFirst",
+  tapFirst: "tapFirst",
 };
 
 export class LivePage {
@@ -93,10 +35,13 @@ export class LivePage {
   readonly #application: string;
   readonly #tools: PageTools;
   readonly #inputs: Inputs;
+  readonly #typing: Typing;
   readonly #listeners = new Set<() => void>();
   #shown = NOTHING;
   #stop: (() => void) | undefined;
   #size: Size | undefined;
+  /** Where the person tapped last, which the keyboard must not cover. */
+  #at: Point | undefined;
   /** The tab the computer sends pictures of, on this connection. */
   #watching: number | undefined;
   /** The application's tab that was on show on the computer last. */
@@ -111,8 +56,18 @@ export class LivePage {
     this.#tools = tools;
     this.#inputs = new Inputs({
       tell: tools.link.tell,
-      tapped: (became) => this.#tapped(became),
+      tapped: (became) => this.#became(became),
       stopped: () => this.fingers.halt(),
+    });
+    this.#typing = new Typing({
+      strikes: (strike, answered) => this.#strikes(strike, answered),
+      changed: () => {
+        const typing = this.#typing.value;
+        if (typing === undefined) this.fingers.keeps(undefined);
+        this.#shows({ typing });
+      },
+      failed: (became) =>
+        this.#shows({ told: became === "unheard" ? "cut" : (TOLD[became] ?? "cut") }),
     });
     this.fingers = new Fingers(tools, {
       tap: (picture, place) => this.#taps(picture, place),
@@ -153,13 +108,15 @@ export class LivePage {
     this.#shows(NOTHING);
   }
 
-  /** The room of the picture on the screen, in the page's own pixels. */
-  sized(room: Size): void {
+  /** The room of the picture on the screen, in the page's own pixels. The keyboard takes part of it
+   * and the page keeps its size, as one that changed would move under the person's finger. */
+  sized(room: Size, typing = false): void {
     const size = { width: Math.floor(room.width), height: Math.floor(room.height) };
     if (size.width < 1 || size.height < 1) return;
+    this.fingers.sized(size);
+    if (typing) return;
     if (size.width === this.#size?.width && size.height === this.#size.height) return;
     this.#size = size;
-    this.fingers.sized(size);
     this.#watches(true);
   }
 
@@ -181,6 +138,35 @@ export class LivePage {
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
   }
 
+  /** The phone's own field holds `value` now. */
+  readonly types = (value: string) => this.#typing.types(value);
+  readonly presses = (key: RemoteKey) => this.#typing.strikes(key);
+  readonly stopsTyping = () => this.#typing.closes();
+
+  /** The person chooses the option at `option` of the list, or closes it with none. */
+  picks(option: number | undefined): void {
+    const { list, tab } = this.#shown;
+    if (list === undefined || tab === undefined) return;
+    this.#shows({ list: undefined });
+    if (option === undefined) return;
+    this.#newer = false;
+    this.#inputs.asks({ type: "choose", tab: tab.id, list: list.id, option }, (became) =>
+      this.#became(became === "gone" ? "listGone" : became),
+    );
+  }
+
+  /** The person's answer to the page's message. */
+  answers(ok: boolean): void {
+    const { box, tab, answering } = this.#shown;
+    if (box === undefined || tab === undefined || answering) return;
+    this.#shows({ answering: true });
+    this.#inputs.asks({ type: "answerBox", tab: tab.id, box: box.id, ok }, (became) => {
+      this.#shows({ answering: false });
+      // One that is gone was answered at the computer, or left with its page.
+      if (became !== "gone") this.#became(became);
+    });
+  }
+
   readonly takeControl = () => this.#asks("takeControl");
   readonly handBack = () => this.#asks("handBack");
   readonly goBack = () => this.#asks("goBack");
@@ -191,6 +177,7 @@ export class LivePage {
     const { tab, asking: other } = this.#shown;
     if (tab === undefined || other !== undefined || this.#watching !== tab.id) return;
     this.fingers.halt();
+    this.#typing.closes();
     this.#shows({ asking: name, told: undefined });
     const round = this.#round;
     const input =
@@ -210,7 +197,9 @@ export class LivePage {
   #ends(): boolean {
     this.#round += 1;
     this.#watching = undefined;
+    this.#at = undefined;
     this.fingers.cancel();
+    this.#typing.ends();
     return this.#inputs.forget();
   }
 
@@ -283,7 +272,11 @@ export class LivePage {
   #controls({ yours: now, locked: lock }: Control): void {
     const { yours: before, told: line, asking: asked } = this.#shown;
     const taken = before && !now && lock === null && asked !== "handBack";
-    if (!now) this.fingers.halt();
+    if (!now) {
+      this.fingers.halt();
+      this.#typing.ends();
+      this.#shows({ list: undefined });
+    }
     this.#newer ||= taken;
     const gained = now && !before && line !== "took" ? undefined : line;
     this.#shows({ yours: now, locked: lock, told: taken ? "taken" : gained });
@@ -296,24 +289,35 @@ export class LivePage {
   }
 
   #wants(message: Extract<FromComputer, { readonly tab: number }>): void {
-    const waits =
-      (message.type === "field" && message.takesText) ||
-      (message.type === "choices" && message.list !== null) ||
-      (message.type === "box" && message.box !== null);
-    if (!waits) return;
-    this.#newer = true;
-    this.#shows({ told: "onComputer" });
+    if (message.type === "choices") this.#shows({ list: message.list ?? undefined });
+    if (message.type === "box") this.#shows({ box: message.box ?? undefined, answering: false });
+    if (message.type !== "field") return;
+    if (!message.takesText || !this.#shown.yours) return this.#typing.ends();
+    this.#typing.opens();
+    this.fingers.keeps(this.#at);
+  }
+
+  /** Sends what the person typed on the picture they see now. */
+  #strikes(strike: Strike, answered: (became: Became) => void): void {
+    const { tab, drawn } = this.#shown;
+    if (tab === undefined || drawn === undefined) return answered("oldPicture");
+    // Any other key can lead to a field that lies elsewhere.
+    if (strike.type === "key" && strike.key !== "Backspace") this.#at = undefined;
+    this.#inputs.asks({ ...strike, tab: tab.id, picture: drawn.picture.number }, answered);
   }
 
   #taps(picture: Shows, place: Point): void {
     if (this.#shown.old || picture.tab !== this.#watching) return;
     this.#newer = false;
+    this.#typing.moves();
+    this.#at = place;
     this.#inputs.tap(picture, place);
   }
 
   /** The line stays until now, as its room is the page's too, and a tap needs the page as it was. */
-  #tapped(became: Became): void {
-    if (became !== "sent") this.#shows({ told: TOLD[became] ?? "missed" });
+  #became(became: Became | "listGone"): void {
+    if (became === "listGone") this.#shows({ told: became });
+    else if (became !== "sent") this.#shows({ told: TOLD[became] ?? "missed" });
     else if (!this.#newer) this.#shows({ told: undefined });
   }
 

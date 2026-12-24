@@ -8,6 +8,7 @@ const NOW = {
   locked: null,
   told: undefined,
   ended: undefined,
+  box: undefined,
   held: false,
   yours: false,
   working: false,
@@ -26,6 +27,12 @@ void test("a form that ApplyCalm held is said before who drives, and after what 
   assert.equal(lineOf(held), "held");
   assert.equal(lineOf({ ...held, told: "missed" }), "missed");
   assert.equal(lineOf({ ...held, ended: "crashed" }), "crashed");
+});
+
+void test("a page's own message is said to whoever has yet to take the page", () => {
+  const box = { id: 1, kind: "alert", message: "Saved" } as const;
+  assert.equal(lineOf({ ...NOW, box, working: true }), "message");
+  assert.equal(lineOf({ ...NOW, box, yours: true }), "yours");
 });
 
 void test("a page that did not open or stopped working is named, whoever drives", () => {

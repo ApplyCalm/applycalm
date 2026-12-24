@@ -6,18 +6,26 @@ import { useTranslation } from "react-i18next";
 import { PixelRatio, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Line } from "../../live/line.ts";
-import type { LivePage, PageShown } from "../../live/live-page.ts";
+import type { LivePage } from "../../live/live-page.ts";
+import type { PageShown } from "../../live/page-shown.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Icon } from "../../parts/Icon.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { useColours, useLanguage } from "../../theme/look.tsx";
 import { HAIRLINE, LINE_HEIGHT, MOST, SIZE, SPACE } from "../../theme/tokens.ts";
+import { KeyBar } from "./KeyBar.tsx";
 import { lineLooks } from "./line-words.ts";
 
+interface ToldProps {
+  readonly line: Line | undefined;
+  /** The most room it ever needed, and what takes in how much it has now. */
+  readonly most: number;
+  readonly onHeight: (height: number) => void;
+}
+
 /** Room for two lines, and for the most it ever needed, as the page changes size with it. */
-function Told({ line }: { readonly line: Line | undefined }) {
-  const [most, setMost] = useState(0);
+function Told({ line, most, onHeight }: ToldProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const row =
@@ -27,9 +35,7 @@ function Told({ line }: { readonly line: Line | undefined }) {
   const look = line === undefined ? undefined : lineLooks(t)[line];
   return (
     <View
-      onLayout={({ nativeEvent: { layout } }) =>
-        setMost((before) => Math.max(before, layout.height))
-      }
+      onLayout={({ nativeEvent: { layout } }) => onHeight(layout.height)}
       style={{ minHeight: Math.max(room, most), justifyContent: "center" }}
     >
       {look === undefined ? null : (
@@ -50,60 +56,79 @@ interface ControlBarProps {
   readonly line: Line | undefined;
   /** Whether the computer hears the phone, and no button's answer is still to come. */
   readonly ready: boolean;
+  /** Whether the keyboard stands under it. */
+  readonly raised: boolean;
 }
 
-/** Who drives, and the buttons that change it or move the page. */
-export function ControlBar({ page, shown, line, ready }: ControlBarProps) {
-  const { t } = useTranslation();
+/** Who drives, and the buttons that change it or move the page. While the person types, the page has
+ * that room, and the keys their keyboard lacks stand here. */
+export function ControlBar({ page, shown, line, ready, raised }: ControlBarProps) {
   const colours = useColours();
   const { bottom } = useSafeAreaInsets();
-  const { yours, locked, bar, drawn } = shown;
-  const drives = ready && yours;
+  const { typing } = shown;
+  // It is kept here, as the line itself goes while the person types.
+  const [most, setMost] = useState(0);
+  const onHeight = (height: number) => setMost((before) => Math.max(before, height));
   return (
     <View
       style={{
         gap: SPACE.s,
         paddingTop: SPACE.s,
-        paddingBottom: bottom + SPACE.s,
+        paddingBottom: (raised ? 0 : bottom) + SPACE.s,
         paddingHorizontal: SPACE.l,
         borderTopWidth: HAIRLINE,
         borderTopColor: colours.line,
         backgroundColor: colours.surface,
       }}
     >
-      <Told line={line} />
-      <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.s }}>
-        <IconButton
-          icon={ArrowLeft}
-          pointing
-          label={t("browser.back")}
-          disabled={!drives || bar?.canGoBack !== true}
-          onPress={() => void page.goBack()}
-        />
-        <IconButton
-          icon={ArrowRight}
-          pointing
-          label={t("browser.forward")}
-          disabled={!drives || bar?.canGoForward !== true}
-          onPress={() => void page.goForward()}
-        />
-        <View style={{ flexGrow: 1, flexShrink: 1 }}>
-          {yours ? (
-            <Button
-              label={t("browser.handBack")}
-              disabled={!ready}
-              onPress={() => void page.handBack()}
-            />
-          ) : (
-            <Button
-              kind="main"
-              icon={Hand}
-              label={t("browser.takeControl")}
-              disabled={!ready || locked !== null || drawn === undefined}
-              onPress={() => void page.takeControl()}
-            />
-          )}
-        </View>
+      {typing === undefined ? (
+        <>
+          <Told {...{ line, most, onHeight }} />
+          <Buttons {...{ page, shown, ready }} />
+        </>
+      ) : (
+        <KeyBar page={page} />
+      )}
+    </View>
+  );
+}
+
+function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" | "ready">) {
+  const { t } = useTranslation();
+  const { yours, locked, bar, drawn } = shown;
+  const drives = ready && yours;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.s }}>
+      <IconButton
+        icon={ArrowLeft}
+        pointing
+        label={t("browser.back")}
+        disabled={!drives || bar?.canGoBack !== true}
+        onPress={() => void page.goBack()}
+      />
+      <IconButton
+        icon={ArrowRight}
+        pointing
+        label={t("browser.forward")}
+        disabled={!drives || bar?.canGoForward !== true}
+        onPress={() => void page.goForward()}
+      />
+      <View style={{ flexGrow: 1, flexShrink: 1 }}>
+        {yours ? (
+          <Button
+            label={t("browser.handBack")}
+            disabled={!ready}
+            onPress={() => void page.handBack()}
+          />
+        ) : (
+          <Button
+            kind="main"
+            icon={Hand}
+            label={t("browser.takeControl")}
+            disabled={!ready || locked !== null || drawn === undefined}
+            onPress={() => void page.takeControl()}
+          />
+        )}
       </View>
     </View>
   );

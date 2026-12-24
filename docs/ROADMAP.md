@@ -142,7 +142,7 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 - [x] Decide the transport: straight to the computer in the same network, and through Tailscale from elsewhere (the owner, 2026-12-23, [ARCHITECTURE §8](./ARCHITECTURE.md)).
 - [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Both sides are built. Still missing: a scan with the camera of a real phone, since a simulator has none.
 - [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it, and answers the agent's questions, a site to confirm, the choice of a CV, its changes and a run that stopped. A form that is ready or needs a hand opens on the phone. Still missing: Send it for a form ApplyCalm holds, which comes with the rest of the live tab view.
-- [ ] Live tab view with touch, keyboard and **Take control**. The computer sends an allowed phone the tab's pictures and takes its taps, text and choices. The phone app shows the tab, takes control of it, taps, scrolls and zooms. Still missing there: the keyboard, lists, a page's messages and Send it.
+- [ ] Live tab view with touch, keyboard and **Take control**. The computer sends an allowed phone the tab's pictures and takes its taps, text and choices. The phone app shows the tab, takes control of it, taps, scrolls, zooms, types, chooses from lists and answers a page's messages. Still missing there: Send it.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Pairing, the list and the live tab are built or in work, as above. Still missing: notifications on the phone and opening the applications from another computer.
 
 ### Exit test

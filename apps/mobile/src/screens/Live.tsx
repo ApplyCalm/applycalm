@@ -1,17 +1,21 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import AppWindow from "lucide-react-native/icons/app-window";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../app.tsx";
 import { endedOf, lineOf } from "../live/line.ts";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
+import { useKeyboard } from "../parts/use-keyboard.ts";
 import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
 import { holds } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
+import { LiveSheet } from "./live/LiveSheet.tsx";
+import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
@@ -37,6 +41,10 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const { application } = route.params;
   const { page, shown } = useLivePage(application);
   const { job } = useJob(application);
+  const keyboard = useKeyboard();
+  const [choosing, setChoosing] = useState(false);
+  // A list has a search of its own, and its sheet makes the room for that.
+  const under = shown.list === undefined ? keyboard : { up: false, room: 0 };
   const connection = view.state === "paired" ? view.connection : "away";
   const open = connection === "open";
   const closed = useHeld(!open, QUIET_MS);
@@ -65,12 +73,18 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
     working: typeof job?.turn === "number",
   });
   return (
-    <View style={{ flex: 1, backgroundColor: colours.surface }}>
+    <View style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}>
       {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
       <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />
-      <AddressBar {...{ page, shown }} drives={ready && shown.yours} />
-      <PagePicture {...{ page, shown }} />
-      <ControlBar {...{ page, shown, ready, line }} />
+      <AddressBar
+        {...{ page, shown }}
+        drives={ready && shown.yours}
+        onTabs={() => setChoosing(true)}
+      />
+      <PagePicture {...{ page, shown }} typing={keyboard.up || shown.typing !== undefined} />
+      <ControlBar {...{ page, shown, ready, line }} raised={under.up} />
+      <PageField page={page} typing={shown.typing} />
+      <LiveSheet {...{ page, shown, choosing }} onChosen={() => setChoosing(false)} />
     </View>
   );
 }

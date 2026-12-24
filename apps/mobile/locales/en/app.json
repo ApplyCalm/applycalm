@@ -8,7 +8,8 @@
     "again": "Try again",
     "phoneSettings": "Open phone settings",
     "connectAgain": "Connect again",
-    "close": "Close this message"
+    "close": "Close this message",
+    "ok": "OK"
   },
   "welcome": {
     "title": "Connect to your computer",
@@ -230,7 +231,7 @@
     "starting": "The agent is about to start",
     "ready": "The form is ready. Read it on your computer, then send it there.",
     "readyHere": "The form is ready. Open the page to read it and send it.",
-    "formHere": "The page needs you. Open it here, or go on at your computer if you have to type.",
+    "formHere": "The page needs you. Open it here, or go on at your computer.",
     "onComputer": "This phone cannot answer this. Go on in ApplyCalm on your computer.",
     "quiet": "Nothing here needs you",
     "quietHelp": "When the agent needs you, it shows here.",
@@ -342,7 +343,24 @@
       "refused": "Your computer did not do this. Try again, or do it there.",
       "unsure": "Your computer did not answer. Check the page before you try again.",
       "lost": "Your last tap may not have gone in. Check the page before you tap again.",
-      "onComputer": "For now, type, choose from a list or answer a site’s message on your computer."
+      "cut": "The page may not have all you typed. Check it, then tap the field to go on.",
+      "tapFirst": "Tap the field first, then type.",
+      "listGone": "The list closed before your choice went in. Tap it again."
+    },
+    "typing": "Typing in the page",
+    "message": "Message from {{site}}",
+    "takeToAnswer": "The page shows a message and waits for an answer. Take control to read it.",
+    "list": {
+      "title": "Choose from the list",
+      "cut": "This list is longer. The rest is on your computer."
+    },
+    "keys": {
+      "tab": "Next field",
+      "arrowLeft": "Left arrow",
+      "arrowUp": "Up arrow",
+      "arrowDown": "Down arrow",
+      "arrowRight": "Right arrow",
+      "close": "Close the keyboard"
     }
   },
   "settings": {

@@ -1,29 +1,29 @@
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Layers from "lucide-react-native/icons/layers";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { splitAddress } from "../../live/address.ts";
-import type { LivePage, PageShown } from "../../live/live-page.ts";
+import type { LivePage } from "../../live/live-page.ts";
+import type { PageShown } from "../../live/page-shown.ts";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { Spinner } from "../../parts/Spinner.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useColours } from "../../theme/look.tsx";
 import { HAIRLINE, MOST, SPACE, TOUCH } from "../../theme/tokens.ts";
-import { TabsSheet } from "./TabsSheet.tsx";
 
 interface AddressBarProps {
   readonly page: LivePage;
   readonly shown: PageShown;
   /** Whether the person can move the page now. */
   readonly drives: boolean;
+  /** Opens the choice of its tabs. */
+  readonly onTabs: () => void;
 }
 
 /** Where the page is, with its site in full, the tabs when there are several, and Reload. */
-export function AddressBar({ page, shown, drives }: AddressBarProps) {
+export function AddressBar({ page, shown, drives, onTabs }: AddressBarProps) {
   const { t } = useTranslation();
   const colours = useColours();
-  const [choosing, setChoosing] = useState(false);
   const { tabs = [], tab, bar } = shown;
   const { site, rest } = splitAddress(tab?.address ?? "");
   return (
@@ -60,17 +60,9 @@ export function AddressBar({ page, shown, drives }: AddressBarProps) {
         )}
       </View>
       {tabs.length > 1 ? (
-        <IconButton icon={Layers} label={t("browser.tabs")} onPress={() => setChoosing(true)} />
+        <IconButton icon={Layers} label={t("browser.tabs")} onPress={onTabs} />
       ) : null}
       <Reload page={page} bar={bar} drives={drives} />
-      {choosing ? (
-        <TabsSheet
-          tabs={tabs}
-          shown={tab?.id}
-          onChoose={(id) => page.choose(id)}
-          onClose={() => setChoosing(false)}
-        />
-      ) : null}
     </View>
   );
 }
