@@ -76,7 +76,7 @@
     "noneHelp": "When the agent needs you or an application is ready to submit, it shows here.",
     "away": "Your computer cannot be reached",
     "awayHelp": "Check that it is awake and that ApplyCalm is running there with Phone access on. At home, both need the same network, and your phone’s settings must let ApplyCalm use the local network. Away from home, both need Tailscale, a separate app. ApplyCalm’s Settings on the computer say how to set it up, under Phones. This phone keeps trying.",
-    "awayShort": "Your computer cannot be reached, so this list may be out of date. Check that it is awake. If you are away from home, check that the Tailscale app is running on this phone.",
+    "awayShort": "Not connected, so this list may be old. Check that your computer is awake. If you are out, turn on Tailscale.",
     "calling": "Connecting again…",
     "inLine": "Waits its turn",
     "onComputer": "Only on your computer",
