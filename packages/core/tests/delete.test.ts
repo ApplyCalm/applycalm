@@ -31,15 +31,16 @@ import {
   wipeDeleted,
 } from "../src/delete.ts";
 import { startHelperRun } from "../src/helpers.ts";
+import { waitForReset } from "../src/limit-waits.ts";
 import { clearWords } from "../src/message-clear.ts";
 import { takeMessages } from "../src/messages.ts";
 import { askQuestion } from "../src/questions.ts";
-import { addRunEvent, proposeRoute, startRun } from "../src/runs.ts";
+import { addRunEvent, endRun, proposeRoute, startRun } from "../src/runs.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { setPinned } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { joinLine } from "../src/waiting-line.ts";
-import { approved, atTime, failure, inStore, NOW } from "./filling.ts";
+import { approved, atTime, failure, inStore, iso, MINUTE, NOW } from "./filling.ts";
 import { ON_SITE } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 
@@ -67,6 +68,13 @@ async function full(folder: string): Promise<number> {
   const words = { number, text: "The one in the picture.", save: false };
   const garden = [{ name: "garden.png", bytes: PNG }];
   await atTime(folder, NOW, answerWithFiles(folder, id, words, garden));
+  const resetsAt = iso(NOW + 60 * MINUTE);
+  await atTime(
+    folder,
+    NOW,
+    endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt }),
+  );
+  assert.equal(await atTime(folder, NOW, waitForReset(id)), true, "a helper's run ends no wait");
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
   await atTime(folder, NOW, joinLine(id, {}));
   await atTime(folder, NOW, giveProfile(id, "1"));

@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
+import { endWait, limitWaits } from "./limit-waits.ts";
 import { needsHandBack } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
@@ -120,8 +121,8 @@ export const endWorkingRuns = Effect.gen(function* () {
 
 /**
  * Leaves every run the app closed on to the person's Continue, in a backup about to be restored. Its
- * jobs may be months old, so none may start by itself. The events are read as `goesOn` reads them,
- * so a file another program wrote is held to it too.
+ * jobs may be months old, so none may start by itself, nor at the reset of a usage limit. The events
+ * are read as `goesOn` reads them, so a file another program wrote is held to it too.
  */
 export const waitForContinue = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -130,6 +131,7 @@ export const waitForContinue = Effect.gen(function* () {
     yield* rewrite(id, (saved) =>
       saved.map((event) => ("cutOff" in event ? { ...event, cutOff: "person" } : event)),
     );
+  for (const { application } of yield* limitWaits) yield* endWait(application);
 });
 
 /**

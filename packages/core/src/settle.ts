@@ -49,7 +49,8 @@ export const wake = (application: number) =>
 /**
  * The active applications with no activity since `since`: no change, run or message of theirs, no
  * snooze that ended and no return by the person. One pinned, asleep or at work is never among
- * them, nor one whose posting closed, which settled it already.
+ * them, nor one that waits for a usage limit to reset, nor one whose posting closed, which settled
+ * it already.
  */
 const quietSince = (since: string) =>
   Effect.gen(function* () {
@@ -64,6 +65,7 @@ const quietSince = (since: string) =>
           SELECT 1 FROM agent_runs r WHERE r.application_id = a.id
             AND (r.state = 'working' OR COALESCE(r.ended_at, r.started_at) > ${since})
         )
+        AND a.id NOT IN (SELECT application_id FROM limit_waits)
         AND NOT EXISTS (
           SELECT 1 FROM messages m WHERE m.application_id = a.id AND m.sent_at > ${since}
         )
