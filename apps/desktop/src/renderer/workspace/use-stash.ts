@@ -13,6 +13,7 @@ import {
   blockOf,
   deleteNow,
   fade,
+  openNow,
   putNow,
   readNow,
   stashes,
@@ -54,12 +55,12 @@ function useStashKey(application: string, { put, take, show }: Steps): void {
 
 /** Lets what the last step said and offered go after some seconds, or with this control. */
 function useFading(application: string): void {
-  const [{ said, deleted, problem }] = useKept(stashes, application);
+  const [{ said, deleted, undoFailed }] = useKept(stashes, application);
   useEffect(() => {
-    if (problem === "undo" || (said === undefined && deleted.length === 0)) return undefined;
+    if (said === undefined && (undoFailed || deleted.length === 0)) return undefined;
     const ends = setTimeout(() => fade(application), LASTS_MS);
     return () => clearTimeout(ends);
-  }, [application, said, deleted, problem]);
+  }, [application, said, deleted, undoFailed]);
   useEffect(() => () => fade(application), [application]);
 }
 
@@ -110,9 +111,8 @@ export function useStash(application: string) {
     void readNow(application, calls);
   }, [application, calls]);
 
-  // A step that failed opens the menu with its own words, which a read here would take away.
   const ask = (fromBox: boolean) => {
-    if (!stashes.get(application).read) void readNow(application, calls);
+    void openNow(application, calls);
     show(fromBox);
   };
   const put = async () => {

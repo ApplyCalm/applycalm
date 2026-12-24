@@ -140,8 +140,12 @@ function StashList({ stash }: { readonly stash: StashMenuState }) {
 }
 
 /** What did not work in the last step. */
-function useProblem({ problem }: StashMenuState): string | undefined {
+function useProblem({ problem, held, block }: StashMenuState): string | undefined {
   const { t } = useTranslation();
+  const locale = useLocale();
+  // With words in the box, the menu says already that the list is full.
+  if (problem === "undo" && held.length >= STASH_MOST && block !== "full")
+    return t("composer.stash.full", { total: count(STASH_MOST, locale) });
   if (problem === "read") return t("composer.stash.readFailed");
   if (problem === "put") return t("composer.stash.putFailed");
   if (problem === "drop") return t("composer.stash.dropFailed");
