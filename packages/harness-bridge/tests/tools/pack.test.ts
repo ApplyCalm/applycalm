@@ -342,7 +342,8 @@ void test("packTurn reads the saved answers again after its read, and tells only
     () => {
       reads += 1;
       // The notice was removed meanwhile, and an answer the reader never read was saved.
-      return Promise.resolve([passport, start, savedIn("Visa status", "Citizen")]);
+      const savedAnswers = [passport, start, savedIn("Visa status", "Citizen")];
+      return Promise.resolve({ savedAnswers });
     },
   );
   assert.equal(reads, 1);

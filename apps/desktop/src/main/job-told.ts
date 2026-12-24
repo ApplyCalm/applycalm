@@ -3,7 +3,8 @@
 // PROGRESS, Questions 78 and 88).
 import { noteMissingFiles, toldAfterSite } from "@applycalm/core/attachments";
 import { takeMessages } from "@applycalm/core/messages";
-import { toldMentions } from "./job-mentions.ts";
+import { Effect } from "effect";
+import { atOnce, checkedMentions } from "./job-mentions.ts";
 import type { NextTurns } from "./job-next.ts";
 
 /**
@@ -22,12 +23,16 @@ export const messagesTo = async (
   return { ...told, appLanguage };
 };
 
+type AfterSite = Pick<NextTurns, "workspace" | "folder" | "appLanguage" | "changed">;
+
 /**
- * The same, with the files attached to the messages and what they mention, for a turn after the
- * site is confirmed. The feed names the files the turn works without (Next 254).
+ * The same, with the files attached to the messages, for a turn after the site is confirmed. The
+ * feed names the files the turn works without (Next 254). `now` reads what the messages mention.
+ * The turn runs it once its every other wait is over, so nothing removed meanwhile reaches the
+ * agent, and nothing at all once the person took the site back.
  */
-export const toldAfterSiteTo = async (
-  next: Pick<NextTurns, "workspace" | "folder" | "appLanguage" | "changed">,
+export const readyAfterSite = async (
+  next: AfterSite,
   application: number,
   signal?: AbortSignal,
 ) => {
@@ -35,6 +40,21 @@ export const toldAfterSiteTo = async (
   const { mentioned, ...told } = await next.workspace(toldAfterSite(next.folder, application));
   if (told.missingFiles) await next.workspace(noteMissingFiles(application, told.missingFiles));
   next.changed(application);
-  const facts = mentioned && (await toldMentions(next.workspace, application, mentioned, signal));
-  return { ...told, ...(facts ? { mentioned: facts } : {}), appLanguage };
+  const reading =
+    mentioned && (await checkedMentions(next.workspace, application, mentioned, signal));
+  const now = Effect.gen(function* () {
+    const facts = reading && (yield* atOnce(reading));
+    return facts ? { mentioned: facts } : {};
+  });
+  return { told: { ...told, appLanguage }, now };
+};
+
+/** What `readyAfterSite` reads, for a turn that waits for nothing after it. */
+export const toldAfterSiteTo = async (
+  next: AfterSite,
+  application: number,
+  signal?: AbortSignal,
+) => {
+  const { told, now } = await readyAfterSite(next, application, signal);
+  return { ...told, ...(await next.workspace(now)) };
 };

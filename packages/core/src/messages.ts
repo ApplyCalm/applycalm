@@ -137,6 +137,8 @@ function pointedIn(sent: readonly Written[]): { readonly pointed?: readonly Poin
 
 /** A message with what the person mentioned in it. */
 export interface MentioningMessage {
+  /** Its place among the messages the turn is told, from 1, as two can have the same words. */
+  readonly message: number;
   readonly words: string;
   readonly mentions: readonly Mention[];
 }
@@ -145,8 +147,8 @@ export interface MentioningMessage {
 function mentionedIn(sent: readonly Written[]): {
   readonly mentioned?: readonly MentioningMessage[];
 } {
-  const mentioned = sent.flatMap(({ text, mentions }) =>
-    mentions ? [{ words: text, mentions }] : [],
+  const mentioned = sent.flatMap(({ text, mentions }, at) =>
+    mentions ? [{ message: at + 1, words: text, mentions }] : [],
   );
   return mentioned.length === 0 ? {} : { mentioned };
 }

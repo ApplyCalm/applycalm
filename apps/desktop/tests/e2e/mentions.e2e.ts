@@ -193,6 +193,7 @@ async function keepsInDraft(page: Page, words: Words, { entry, find }: Mentioned
 const Told = Schema.decodeUnknownSync(
   Schema.fromJsonString(
     Schema.Struct({
+      messages: Schema.Array(Schema.String),
       mentioned: Schema.Struct({
         messages: Schema.Unknown,
         facts: Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
@@ -203,8 +204,10 @@ const Told = Schema.decodeUnknownSync(
 
 /** The last turn was told what the chips showed, and none was told the other's message. */
 function toldWhatWasShown(all: readonly string[], words: Words, line: string) {
-  const { mentioned } = Told(all.at(-1) ?? "");
-  assert.deepEqual(mentioned.messages, [{ words: words.before + words.after, mentions: [1, 2] }]);
+  const { messages, mentioned } = Told(all.at(-1) ?? "");
+  const text = words.before + words.after;
+  const message = messages.indexOf(text) + 1;
+  assert.deepEqual(mentioned.messages, [{ message, words: text, mentions: [1, 2] }]);
   const [other, entry] = mentioned.facts;
   const { company, role, question, answer } = words;
   assert.deepEqual(

@@ -11,7 +11,8 @@ import { startEmailTools, startPackTools } from "@applycalm/harness-bridge/tools
 import { Effect } from "effect";
 import type { NextTurns } from "./job-next.ts";
 import { jobCopies } from "./one-at-a-time.ts";
-import { toldAfterSiteTo } from "./job-told.ts";
+import { atOnce } from "./job-mentions.ts";
+import { readyAfterSite, toldAfterSiteTo } from "./job-told.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -68,16 +69,20 @@ export async function packTurnScope(
   const data = await next.workspace(approvedData(next.folder, application, keptPack));
   const tools = ({ run }: TurnTools) =>
     startPackTools({ folder: next.folder, run }, () => next.changed(application));
-  const savedNow = async () =>
-    (await next.workspace(listSavedAnswers)).map(({ question, answer, language }) => ({
-      question,
-      answer,
-      language,
-    }));
-  // An answer the person removed or changed while the reader read is not told.
+  const saved = Effect.map(listSavedAnswers, (all) =>
+    all.map(({ question, answer, language }) => ({ question, answer, language })),
+  );
+  // An answer the person removed or changed while the reader read is not told, and so for what
+  // they mentioned.
   const turn = async (signal: AbortSignal) => {
-    const told = await toldAfterSiteTo(next, application, signal);
-    return packTurn({ ...data, ...told, savedAnswers: await savedNow() }, signal, savedNow);
+    const { told, now } = await readyAfterSite(next, application, signal);
+    const last = Effect.gen(function* () {
+      return { savedAnswers: yield* saved, ...(yield* now) };
+    });
+    const savedAnswers = await next.workspace(saved);
+    return packTurn({ ...data, ...told, savedAnswers }, signal, async () =>
+      next.workspace(atOnce(last)),
+    );
   };
   return { application, link, turn, tools };
 }
