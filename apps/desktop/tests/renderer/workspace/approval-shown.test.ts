@@ -14,6 +14,7 @@ const step = {
   about: ["Contact"],
   value: "sam@example.com",
 } as const;
+const proposed = { kind: "application", company: "Harbor Grid", role: "Designer" } as const;
 const file = { change: "add", path: "/run/a", diff: "+a" } as const;
 
 void test("a request a card shows whole leaves nothing out", () => {
@@ -23,6 +24,7 @@ void test("a request a card shows whole leaves nothing out", () => {
     { kind: "permissions", cwd: "/run", access: [...access, { to: "write", place: "temp" }] },
     { ...server, sends: "{}", toolGets: "{}" },
     { kind: "steps", steps: [step, { ...step, value: "a".repeat(10_000) }] },
+    { ...proposed, link: `https://a.example/${"a".repeat(1_900)}` },
   ];
   for (const ask of short) assert.equal(leavesOut(ask, roomAt(0)), false, ask.kind);
 });
@@ -45,6 +47,9 @@ void test("a cut in any part of a request leaves something out, until there is r
     { kind: "permissions", cwd: "/run", access: Array.from({ length: 201 }, () => access[0]) },
     { kind: "permissions", cwd: "/run", access, reason: LONG },
     { ...server, server: PATH },
+    { ...proposed, company: PATH },
+    { ...proposed, role: PATH },
+    { ...proposed, link: LONG },
     { ...server, message: LONG },
     { ...server, sends: LONG },
     { ...server, toolGets: LONG },

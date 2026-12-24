@@ -157,6 +157,8 @@ async function revising(held: Waiting) {
     page: unused,
     steps: unused,
     fields: unused,
+    threads: undefined,
+    looked: () => false,
   });
   await taskOf(scope);
   return { server, keep };

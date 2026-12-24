@@ -1,0 +1,187 @@
+// A new application the agent proposes (ARCHITECTURE §3.6): one card at a time, a no that holds, and
+// nothing made before the person's yes.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listApplications } from "@applycalm/core/applications";
+import { dueTurn } from "@applycalm/core/fit";
+import { keepMessage } from "@applycalm/core/messages";
+import type { ProposedJob } from "@applycalm/core/other-applications";
+import type { ApprovalAnswer } from "@applycalm/core/run-events";
+import { runsOf, startRun } from "@applycalm/core/runs";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { approvals } from "../../src/main/job-approvals.ts";
+import {
+  linksIn,
+  MOST_PROPOSED,
+  type Proposing,
+  proposals,
+  turnProposals,
+} from "../../src/main/proposed-jobs.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { inWorkspace, setup } from "./job-run-setup.ts";
+
+const LIMIT = { timeout: 20_000 };
+// Made-up data only (AGENTS.md, rule 8).
+const GRID: ProposedJob = { company: "Harbor Grid", role: "Designer" };
+const LINK = "https://harbor-grid.example/jobs/7?from=list";
+const still = () => new AbortController().signal;
+
+/** The proposals of a turn whose person answers as `answers` says, in order. */
+function turn(answers: readonly ApprovalAnswer[], part: Partial<Proposing> = {}) {
+  const shown: ProposedJob[] = [];
+  const added: ProposedJob[] = [];
+  const said = { words: 0, looked: false };
+  const propose = proposals({
+    ask: async (job) => {
+      shown.push(job);
+      const answer = answers[shown.length - 1];
+      assert.ok(answer);
+      return answer;
+    },
+    add: async (job) => added.push(job),
+    links: async () => linksIn([`Add this one too: ${LINK}.`]),
+    words: async () => said.words,
+    looked: () => said.looked,
+    holdMs: 10_000,
+    ...part,
+  });
+  return { propose: (job: ProposedJob) => propose(job, still()), shown, added, said };
+}
+
+void test("a yes adds the job once, however often the agent proposes it", LIMIT, async () => {
+  const { propose, shown, added } = turn(["allowed"]);
+  assert.deepEqual(await propose({ ...GRID, link: LINK }), { status: "added", threadId: 1 });
+  assert.deepEqual(await propose({ ...GRID, link: LINK }), { status: "added", threadId: 1 });
+  assert.deepEqual([shown.length, added], [1, [{ ...GRID, link: LINK }]]);
+});
+
+void test("a no holds until the person writes again, and nothing is added", LIMIT, async () => {
+  const { propose, shown, added, said } = turn(["refused", "unanswered", "allowed"]);
+  const [first, again] = [await propose(GRID), await propose(GRID)];
+  assert.ok(first.status === "no" && again.status === "no");
+  assert.match(first.message, /said no/);
+  assert.equal(again.message, first.message);
+  assert.equal(shown.length, 1);
+  said.words = 1;
+  const left = await propose(GRID);
+  assert.ok(left.status === "no");
+  assert.match(left.message, /ended with no answer/);
+  assert.deepEqual(added, []);
+});
+
+void test(
+  "another job waits for the first one's answer, and a turn proposes five at most",
+  LIMIT,
+  async () => {
+    const answered = Promise.withResolvers<ApprovalAnswer>();
+    const { propose, shown } = turn([], { ask: () => answered.promise, holdMs: 1 });
+    assert.deepEqual(await propose(GRID), { status: "waitsForYes" });
+    const second = await propose({ ...GRID, role: "Engineer" });
+    assert.ok(second.status === "no");
+    assert.match(second.message, /still waits/);
+    assert.equal(shown.length, 0);
+    answered.resolve("refused");
+
+    const many = turn(Array.from({ length: MOST_PROPOSED }, () => "refused" as const));
+    for (let at = 0; at < MOST_PROPOSED; at += 1)
+      await many.propose({ ...GRID, role: `Role ${at}` });
+    const over = await many.propose({ ...GRID, role: "One more" });
+    assert.ok(over.status === "no");
+    assert.match(over.message, /which is the most/);
+    assert.equal(many.shown.length, MOST_PROPOSED);
+  },
+);
+
+void test(
+  "a link is checked as a pasted one, and after a look only the person's own is taken",
+  LIMIT,
+  async () => {
+    const { propose, shown, said } = turn(["refused", "refused", "refused"]);
+    const refused = async (job: ProposedJob) => {
+      const came = await propose(job);
+      return came.status === "no" ? came.message : came.status;
+    };
+    for (const link of ["file:///etc/hosts", "javascript:alert(1)", "http://", "a job"])
+      assert.match(await refused({ ...GRID, link }), /not a web address/, link);
+    assert.match(await refused({ company: "", role: "Designer" }), /in words a reader can see/);
+    assert.equal(shown.length, 0);
+    said.looked = true;
+    const carrying = "https://harbor-grid.example/jobs/7?from=list&note=notice-period";
+    assert.match(await refused({ ...GRID, link: carrying }), /only a link the person wrote/);
+    assert.equal(shown.length, 0);
+    assert.match(await refused({ ...GRID, link: LINK }), /said no/);
+    assert.match(await refused(GRID), /said no/);
+    assert.equal(shown.length, 2);
+  },
+);
+
+void test("the links of a message are found beside its punctuation, in any script", () => {
+  const found = linksIn([`انظر هنا: ${LINK}، ثم (https://a.example/x).`, "«https://b.example/y»"]);
+  for (const link of [LINK, "https://a.example/x", "https://b.example/y"])
+    assert.ok(found.has(link), link);
+  assert.deepEqual([...linksIn(["no link here"])], []);
+});
+
+/** A turn on a real workspace, whose card the test answers. */
+async function realTurn(workspace: Workspace, folder: string) {
+  const { application, options } = await setup(workspace, folder, () => fakeHarness([]));
+  const run = await workspace(startRun(application, "codex"));
+  const card = Promise.withResolvers<void>();
+  const changed: number[] = [];
+  const running = {
+    ...options,
+    changed: (id: number) => {
+      changed.push(id);
+      if (live.waitingApprovals(application).length > 0) card.resolve();
+    },
+  };
+  const live = approvals(running);
+  const ended = new AbortController();
+  const propose = turnProposals(
+    { options: running, approvals: live },
+    { application, run, ended: ended.signal },
+    () => true,
+    { holdMs: 10_000, awayMs: 10_000 },
+  );
+  return { application, run, live, card: card.promise, changed, propose, ended };
+}
+
+void test(
+  "a yes on the card makes an application that waits for its person, with no run",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const { application, run, live, card, changed, propose } = await realTurn(workspace, folder);
+      await workspace(keepMessage(application, `Line this one up: ${LINK}`));
+      const came = propose({ ...GRID, link: LINK }, still());
+      await card;
+      const [waiting] = live.waitingApprovals(application);
+      assert.deepEqual(waiting?.ask, { kind: "application", ...GRID, link: LINK });
+      assert.equal((await workspace(listApplications)).length, 1);
+      live.answerApproval(application, { run, number: waiting.number, allowed: true });
+      const added = await came;
+      assert.ok(added.status === "added");
+      const made = (await workspace(listApplications)).find(({ id }) => id === added.threadId);
+      assert.deepEqual(
+        [made?.company, made?.roleTitle, made?.sourceUrl, made?.status],
+        [GRID.company, GRID.role, LINK, "needs_you"],
+      );
+      assert.deepEqual(await workspace(runsOf(added.threadId)), []);
+      assert.equal(await workspace(dueTurn(added.threadId)), "job");
+      assert.ok(changed.includes(added.threadId));
+      const kept = JSON.stringify(await workspace(runsOf(application)));
+      assert.ok(!kept.includes("harbor-grid"), "the run keeps no word of the card");
+    }),
+);
+
+void test("the turn's end takes the card back and adds nothing", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, live, card, propose, ended } = await realTurn(workspace, folder);
+    const came = propose(GRID, still());
+    await card;
+    ended.abort();
+    assert.equal((await came).status, "no");
+    assert.deepEqual(live.waitingApprovals(application), []);
+    assert.equal((await workspace(listApplications)).length, 1);
+  }),
+);

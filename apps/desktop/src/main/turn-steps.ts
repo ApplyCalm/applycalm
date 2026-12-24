@@ -19,18 +19,23 @@ const HOLD_MS = 100_000;
 /** For the two that take no such setting, whose own limit can be 60 seconds. */
 const SHORT_HOLD_MS = 45_000;
 /** The agent calls again while a card waits, which uses its plan, so it is told to stop in time. */
-const AWAY_MS = 20 * 60_000;
+export const AWAY_MS = 20 * 60_000;
 
-const holdOf = (agent: RunAgent) =>
+/** How long one call of `agent` may wait for the person. */
+export const holdOf = (agent: RunAgent) =>
   ["antigravity", "kiro"].includes(harnessOf(agent)) ? SHORT_HOLD_MS : HOLD_MS;
 
 type Sharing = Pick<Runs, "options" | "approvals">;
 
-/** Makes the steps of the turn `scope`. `taken` is aborted once the person has its tab. */
+/**
+ * Makes the steps of the turn `scope`. `taken` is aborted once the person has its tab. Once its agent
+ * `looked` at another application, each step asks whatever the mode is (turn-looks.ts).
+ */
 export function turnSteps(
   { options, approvals }: Sharing,
   scope: Pick<TurnRun, "application" | "run" | "ended" | "agent">,
   taken: () => AbortSignal | undefined,
+  looked: () => boolean,
 ): (work: StepWork) => AskedSteps {
   const { workspace } = options;
   const { application, run, ended } = scope;
@@ -48,7 +53,7 @@ export function turnSteps(
     return (await asking({ kind: "steps", steps: shown }, over, stands)).ended;
   };
   const asks = async () =>
-    ((await workspace(stepModeOf(application))) ?? options.stepMode?.()) === "ask";
+    looked() || ((await workspace(stepModeOf(application))) ?? options.stepMode?.()) === "ask";
   const words = () => workspace(steeredInto(run));
   const unheard = actUnheard(options, scope);
   const waits = { gatherMs: GATHER_MS, holdMs: holdOf(scope.agent), awayMs: AWAY_MS };

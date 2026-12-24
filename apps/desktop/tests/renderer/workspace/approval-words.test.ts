@@ -53,3 +53,21 @@ void test("after a no to a step, the line says that nothing changed and what to 
     "لم تسمح بذلك",
   ]);
 });
+
+void test("a proposed application's card and the line it leaves say what the person decides", () => {
+  const ask = { kind: "application", company: "Harbor Grid", role: "Designer" } as const;
+  const over = { kind: "approval", at: new Date(0), number: 1, asks: "application" } as const;
+  const said = (language: "en" | "ar") => {
+    const t = wordsOf.getFixedT(language);
+    const outcomes = (["allowed", "refused"] as const).map(
+      (answer) => approvalLine(t, { ...over, answer }).outcome,
+    );
+    return [approvalTitle(t, ask, language), ...outcomes];
+  };
+  assert.deepEqual(said("en"), [
+    "The agent suggests a new application",
+    "You added it",
+    "You did not add it",
+  ]);
+  assert.deepEqual(said("ar"), ["يقترح الوكيل طلبًا جديدًا", "أضفته", "لم تضفه"]);
+});

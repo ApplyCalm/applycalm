@@ -25,6 +25,7 @@ The folder holds:
 - the steps the agent took on each application, by name, without what it typed
 - when Codex runs with your own setup, that it asked for your permission, what kind of request it was, the name of your own tool that asked and how it ended. ApplyCalm writes the command, the file names, the text it wants to change and your answers to no file. A question that Codex marks as secret, such as one for a password, is refused and never shown
 - when you choose **Ask before each step**, that choice, that the agent asked about steps in the page and how each request ended. The record of the request holds neither the field, the value nor the file. The application's history still keeps the name of each file the agent attached and the field it went in, as in the other mode
+- when you let the agent look at your other applications, that choice, which applications it looked at in which one, and that it suggested a new application and how you answered. The record holds no answer it read
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins, in a folder for each browser profile
@@ -50,6 +51,16 @@ The agent runs on the AI provider you choose, such as OpenAI or Anthropic. What 
 - When it works on an application, the pages it reads in that application's tab, your profile, your CVs, your saved answers, and what you write or attach.
 - When your message mentions another of your applications, its company, its role, its status, and the answers you saved for any form to questions it asked. No other part of that application goes with the mention. When it mentions an entry of your profile, that entry in full. ApplyCalm reads both each time the agent starts work, until you start fresh with /clear, so a change you made meanwhile counts, and a removed entry is not sent. It leaves out an answer or an entry that looks like an ID, a date of birth, bank details or a password. One such line keeps a whole entry back. While the site is not confirmed, or once you take it back, nothing you mentioned is sent.
 - When a helper works for the agent, or one you asked with "@" and a model, its task, the application's details and answers, your latest messages, and what it reads of your profile. It may run on another provider than your agent. ApplyCalm names that provider and waits for your yes before the first helper on it in an application. For Codex the yes is for the place its settings send to, so ApplyCalm names it and asks again when it changes. Sending a message with a model picked is that yes.
+
+ApplyCalm can also let the agent look at your other applications. This is off until you turn on “Let the agent look at your other applications” in **Settings**, under General. The agent can then ask for this while it works on one application, and what it reads goes to the provider it runs on:
+
+- the company, the role, the status, whether the posting is closed, and the days you saved, sent and last changed each of the others, up to 10 applications at a time
+- the questions of one of them with the answers you gave on question cards, up to 30 at a time
+- which of the others hold a word it searches for in their company, role, job description or questions
+
+It does not get your messages, files, drafts, sign-ins, notes, your own name for an application, the job description itself or what is in a form. A link in an answer loses the part after “?”. ApplyCalm leaves out an answer when its question or its words name an ID, a date of birth, bank details, a password or a code. It finds those by their words, so it can miss one. The feed names each application the agent looked at. Once it looked, ApplyCalm asks you before each step the agent takes in a page, until its current work ends. A helper, a CV import, a job search and a run with your own setup never get this.
+
+With the same setting on, the agent can suggest a new application. Nothing is added until you say yes on its card. When you add one with a link, ApplyCalm checks whether that job is still open when you open the application and once a day, as for any other.
 
 The page text the agent gets leaves out what is in a field for a government ID, a date of birth, bank details or a password. Only you fill those fields. ApplyCalm recognizes such a field by its type and its words, so look at the form yourself too.
 

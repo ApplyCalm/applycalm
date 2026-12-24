@@ -61,6 +61,9 @@ const placesOf = (access: readonly AskAccess[]) =>
 function heldBy(ask: Judged): Held {
   if (ask.kind === "server")
     return { long: [ask.message, ask.toolGets, ask.sends], paths: [ask.server], rows: 0 };
+  // The address stands in a box of its own, whole, as the person answers for where it leads.
+  if (ask.kind === "application")
+    return { long: [ask.link], paths: [ask.company, ask.role], rows: 0 };
   if (ask.kind === "steps") {
     const { steps } = ask;
     const long = steps.map((step) => (standsAlone(step) ? step.value : undefined));

@@ -11,9 +11,10 @@ import { handedTo, pageEmptied } from "@applycalm/browser-engine/page-owners";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { fakeHarness, type FakeReply } from "@applycalm/harness-bridge/fake-harness";
-import { type BrowserRun, moveRefusal, readRefusal } from "@applycalm/harness-bridge/tools/browser";
+import { moveRefusal, readRefusal } from "@applycalm/harness-bridge/tools/browser";
 import { Schema } from "effect";
 import type { WebContents } from "electron";
+import type { TabRun } from "../../src/main/job-browser.ts";
 import type { Current } from "../../src/main/job-run.ts";
 import { fillingTurn } from "../../src/main/job-fill.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
@@ -153,7 +154,7 @@ async function readTakenMidway(page: WebContents, folder: string, local: readonl
     await page.loadURL(reply.address);
     let reads = 0;
     // Send it lands once the turn let its second read in, before that read ends.
-    const sentDuringRead = (runs: Runs, application: number, base: BrowserRun): BrowserRun => ({
+    const sentDuringRead = (runs: Runs, application: number, base: TabRun): TabRun => ({
       ...base,
       snapshot: () => {
         reads += 1;
@@ -195,7 +196,7 @@ async function movedAfterSend(page: WebContents, folder: string, local: readonly
 }
 
 /** The tab of a fill turn, on which Send it lands once a move's page loaded. */
-const sentDuringMove = (runs: Runs, application: number, base: BrowserRun): BrowserRun => ({
+const sentDuringMove = (runs: Runs, application: number, base: TabRun): TabRun => ({
   ...base,
   navigate: async (target) => {
     const moved = await base.navigate(target);
@@ -206,7 +207,7 @@ const sentDuringMove = (runs: Runs, application: number, base: BrowserRun): Brow
 });
 
 /** The tools of a fill turn, whose tab `wrap` makes from the turn's own. */
-function wrapped(wrap: (runs: Runs, application: number, base: BrowserRun) => BrowserRun) {
+function wrapped(wrap: (runs: Runs, application: number, base: TabRun) => TabRun) {
   return (runs: Runs, application: number, tools: Tools): Tools =>
     (reach) =>
       tools({ ...reach, browser: async () => wrap(runs, application, await reach.browser()) });

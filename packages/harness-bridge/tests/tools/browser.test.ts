@@ -42,6 +42,11 @@ void test("a step the person was asked about tells the agent what to do next", (
   assert.match(act ?? "", /A person can choose to be asked before each step\./);
 });
 
+void test("after a look at another application, the agent hears what it may still do", () => {
+  for (const words of [actRefusal("looked_at_others", true), moveRefusal("looked_at_others")])
+    assert.match(words, /still open the job link or the confirmed form, and fill fields/);
+});
+
 // A link off the confirmed sites leaves the tab where it was, so the fill goes on there, and hands
 // over only when the form itself goes on at that page (Question 73). Opening the form again loads
 // it afresh, so the words keep the agent on the page it was on, and every step of the hand over

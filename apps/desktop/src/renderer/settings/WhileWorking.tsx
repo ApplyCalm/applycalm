@@ -8,6 +8,37 @@ import { SaveFailed } from "./GeneralSettings.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
+/** A row whose control is On or Off. */
+function OnOffRow(props: {
+  readonly title: string;
+  readonly description: string;
+  readonly on: string;
+  readonly off: string;
+  readonly value: boolean;
+  readonly onChange: (on: boolean) => void;
+}) {
+  const { title, description, on, off, value, onChange } = props;
+  return (
+    <SettingsRow
+      heading="h3"
+      title={title}
+      description={description}
+      control={
+        <ChoiceGroup<"on" | "off">
+          hideLabel
+          label={title}
+          value={value ? "on" : "off"}
+          choices={[
+            { value: "on", label: on },
+            { value: "off", label: off },
+          ]}
+          onChange={(choice) => onChange(choice === "on")}
+        />
+      }
+    />
+  );
+}
+
 /** What the app does while the agent works: how it tells of what waits, and the computer's sleep. */
 export function WhileWorking({ state }: { readonly state: SettingsState }) {
   const { t } = useTranslation();
@@ -25,6 +56,14 @@ export function WhileWorking({ state }: { readonly state: SettingsState }) {
             onPick={(stepMode) => choose({ stepMode })}
           />
         }
+      />
+      <OnOffRow
+        title={t("settings.others.label")}
+        description={t("settings.others.description")}
+        on={t("settings.others.on")}
+        off={t("settings.others.off")}
+        value={choicesOf(settings).looksAtOthers}
+        onChange={(looksAtOthers) => choose({ looksAtOthers })}
       />
       <SettingsRow
         heading="h3"
@@ -45,22 +84,13 @@ export function WhileWorking({ state }: { readonly state: SettingsState }) {
           />
         }
       />
-      <SettingsRow
-        heading="h3"
+      <OnOffRow
         title={t("settings.keepAwake.label")}
         description={t("settings.keepAwake.description")}
-        control={
-          <ChoiceGroup<"on" | "off">
-            hideLabel
-            label={t("settings.keepAwake.label")}
-            value={keepsAwake(settings) ? "on" : "off"}
-            choices={[
-              { value: "on", label: t("settings.keepAwake.on") },
-              { value: "off", label: t("settings.keepAwake.off") },
-            ]}
-            onChange={(choice) => choose({ keepAwake: choice === "on" })}
-          />
-        }
+        on={t("settings.keepAwake.on")}
+        off={t("settings.keepAwake.off")}
+        value={keepsAwake(settings)}
+        onChange={(keepAwake) => choose({ keepAwake })}
       />
     </SettingsSection>
   );

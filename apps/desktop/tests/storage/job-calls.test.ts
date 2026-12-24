@@ -82,6 +82,7 @@ const ACTS = [
     ["choose", "sendsNotHeld"],
   ],
   [{ kind: "click", ref: "e8" }, { refused: "not_allowed" }, ["pressButton", "notAllowed"]],
+  [{ kind: "click", ref: "e8" }, { refused: "looked_at_others" }, ["pressButton", "afterLook"]],
   [
     { kind: "type", ref: "e9", text: TYPED },
     { refused: "changed_since_yes" },
