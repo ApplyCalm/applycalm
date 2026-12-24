@@ -5,9 +5,9 @@ testLanguage(JAPANESE, {
   personal: [
     "date of birth: 生年月日 | 生年月日を入力してください | 生年 月日 | 誕生日 | いつお生まれですか | 生まれた日 | 日付 < 生年月日",
     "year or month of birth: 生年 | 誕生年 | 誕生月 | 生まれた年",
-    "password: パスワード | ﾊﾟｽﾜｰﾄﾞ | パスワード（確認用） | 暗証番号 | 秘密の質問 | 合言葉",
+    "password: パスワード | ﾊﾟｽﾜｰﾄﾞ | パスワード（確認用） | 暗証番号 | PINコード | 秘密の質問 | 合言葉",
     "code sent to the person: 確認コード | 認証コード | 認証番号 | 確認番号 | ワンタイムパスコード | セキュリティコード",
-    "My Number: マイナンバー | 個人番号",
+    "My Number: マイナンバー | My Number番号 | My Numberカード | 個人番号",
     "pension, insurance or tax number: 基礎年金番号 | 被保険者番号 | 納税者番号",
     "bank account: 銀行口座 | 口座番号 | 口座名義 | 口座情報 | 銀行名 | 金融機関名 | 振込先",
     "bank card: クレジットカード | デビットカード | キャッシュカード | カード番号 | カード名義人",
@@ -30,7 +30,7 @@ testLanguage(JAPANESE, {
   ],
   sends: [
     "send or apply, in other words: この内容で応募します | エントリーします | 応募を確定する | エントリーを確定する | 応募フォームへ進む | 応募画面へ | 応募へ進む | かんたん応募",
-    "send the application: 送信 | 送信する | 提出する | 送信する | 応募する | 応募 | 今すぐ応募 | 応募を完了する | 提出 | 申し込む | 申込 | エントリーする",
+    "send the application: 送信 | 送信する | 提出する | 応募する | 応募 | 今すぐ応募 | 応募を完了する | 提出 | 申し込む | 申込 | エントリーする",
     "finish: 完了",
   ],
   persons: [

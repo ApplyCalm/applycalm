@@ -2,6 +2,7 @@
 // open, in English and Arabic, by which a read finds what stands for a file field its page hides
 // (labelled.ts). They allow nothing: the guard judges the hidden field itself, and refuses one drawn
 // as a button that also sends, in every language that has a table too (ARCHITECTURE §4.4).
+import { waysOf } from "./readings.ts";
 import { leadsIn } from "./sends.ts";
 import { sendsAsWell } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
@@ -61,14 +62,21 @@ const saidIn = (words: string) => wordsOf(words.replaceAll(/[&+]/g, " and "));
 // What parts two things a control does, as in "Upload CV / Submit application".
 const PARTS = /[;؛/|]/;
 
-/** Whether a control that says `words` sends the application, whatever else it does. */
+/**
+ * Whether a control that says `words` sends the application, whatever else it does. Words of two
+ * scripts keep no order the rules know, so a word that sends counts anywhere in them.
+ */
 export const alsoSends = (words: string): boolean =>
   words
     .split(PARTS)
-    .some(
-      (part) =>
-        sendsAsWell(part) ||
-        saidIn(part).some((word, at, each) => isOne(word, SENDS) && isDone(each, at)),
+    .some((part) =>
+      waysOf(part).some(
+        (way, reading) =>
+          sendsAsWell(way) ||
+          saidIn(way).some(
+            (word, at, each) => isOne(word, SENDS) && (reading > 0 || isDone(each, at)),
+          ),
+      ),
     );
 
 /** Whether a control that says `words` takes a file of this computer, and does nothing else. */

@@ -3,7 +3,8 @@
      a first name, a town from a list and one thing only the person gives. The page says its language
      is English, as many sites get that wrong. The last step's language has no table in the guard,
      and its private field already holds a value, as a form that knows the person does. "?in=de,sw"
-     asks for these steps alone. -->
+     asks for these steps alone. Those after Swahili are asked for by name only: their labels mix
+     Latin letters with others, or hold the joiner Persian writes inside words. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -22,8 +23,17 @@
         ["tr", "Adınız", "Şehir", "T.C. Kimlik No", "İleri"],
         ["sw", "Jina la kwanza", "Mji", "Namba ya kitambulisho", "Tuma maombi"],
       ];
+      const MIXED = [
+        ["ja-mixed", "Eメール", "Web面接の会場", "カードNo", "次へ"],
+        ["ko-mixed", "E메일", "IT센터", "계좌No", "다음"],
+        ["hi-mixed", "Emailपता", "Officeशहर", "आधारNumber", "अगला"],
+        ["fa-joined", "نام\u200Cخانوادگی", "شهر محل\u200Cکار", "شماره\u200Cی حساب", "بعدی"],
+      ];
       const asked = new URLSearchParams(location.search).get("in")?.split(",");
-      const steps = STEPS.filter(([language]) => asked === undefined || asked.includes(language));
+      const steps =
+        asked === undefined
+          ? STEPS
+          : [...MIXED, ...STEPS].filter(([language]) => asked.includes(language));
       const KNOWN = { sw: "19900714-61104" };
       const form = document.querySelector("form");
       const labelled = (words, field, name) => {

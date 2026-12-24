@@ -3,6 +3,7 @@
 // off, and a script's request shows as no form, so a button with such a name never counts as an
 // answer (ARCHITECTURE §4.4).
 
+import { waysOf } from "./readings.ts";
 import { sendsOrMoves } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
@@ -40,7 +41,10 @@ const stops = (word: string | undefined) => word === undefined || isOne(word, AF
  * "Next" do. A button's name says what it does, so such a word counts anywhere in it. A box, a
  * switch or a radio button may agree to sending in a sentence, so only its first words count.
  */
-export function namesSending(name: string, role: string): boolean {
+export const namesSending = (name: string, role: string): boolean =>
+  waysOf(name).some((way) => sendsNamed(way, role));
+
+function sendsNamed(name: string, role: string): boolean {
   if (sendsOrMoves(name, role)) return true;
   const words = wordsOf(name).filter((word) => !isOne(word, WHOSE));
   const after = (at: number) => words[at + 1];

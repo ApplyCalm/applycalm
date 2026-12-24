@@ -3,8 +3,10 @@
 // in English and Arabic here and in every language that has a table in private-words.ts, and a
 // field's type and autocomplete, which hold in every language.
 
+import { lessEmptyBrackets } from "./brackets.ts";
 import { asksByKind } from "./field-kind.ts";
 import { asksInTables, holdsADocument, isBrief, saysANumber } from "./private-words.ts";
+import { waysOf, waysOfField } from "./readings.ts";
 import { ARABIC, ARABIC_PATTERNS, ownForm } from "./sensitive-arabic.ts";
 import { CAPITALS, CARD_NAME, ENGLISH, SHORT_OR_BESIDE } from "./sensitive-english.ts";
 import { lessClitics, partsOf, POSSESSIVE } from "./sensitive-glued.ts";
@@ -154,36 +156,6 @@ const markedWords = (text: string): string =>
     .replaceAll(/[ً-ٰٟـ]/g, "")
     .replaceAll(/\s+/g, " ")
     .trim();
-
-/** `text` with each bracket that holds no word, as "Residence ()" and "(( ))" do, read as a space. */
-function lessEmptyBrackets(text: string): string {
-  const out: string[] = [];
-  // Where each bracket still open starts in `out`, and whether it holds a word yet.
-  const open: { at: number; empty: boolean }[] = [];
-  for (const char of text) {
-    const last = open.at(-1);
-    if (char === ")" && last?.empty === true) {
-      open.pop();
-      out.length = last.at;
-      out.push(" ");
-    } else {
-      if (char === ")") open.pop();
-      if (!/[\s(]/u.test(char)) holdsWord(open);
-      if (char === "(") open.push({ at: out.length, empty: true });
-      out.push(char);
-    }
-  }
-  return out.join("");
-}
-
-/** Marks the brackets still open as holding a word, from the innermost out to one that does. */
-function holdsWord(open: readonly { empty: boolean }[]): void {
-  for (let at = open.length - 1; at >= 0; at -= 1) {
-    const bracket = open[at];
-    if (bracket === undefined || !bracket.empty) return;
-    bracket.empty = false;
-  }
-}
 
 const wordsOf = (text: string): Words => {
   const written = lessEmptyBrackets(readable(text));
@@ -543,26 +515,32 @@ const shortNamesOf = (name: string): Words[] =>
  * words, as "Number" does under "Card".
  */
 export const isShortName = (name: string): boolean =>
-  saysANumber(name) ||
-  shortNamesOf(name).some(({ plain }) => SHORT_NAME.test(plain) || NUMBER_NAME.test(plain));
+  waysOf(name).some(
+    (way) => numbers(way) || shortNamesOf(way).some(({ plain }) => SHORT_NAME.test(plain)),
+  );
+
+const numbers = (name: string): boolean =>
+  saysANumber(name) || shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
+const documents = (group: string): boolean =>
+  holdsADocument(group) || groupForms(wordsOf(group)).some(namesDocument);
 
 /**
  * Whether the guard reads `name` as a number's name, as "No." or "رقم", which names such a field
  * under a group that names a document, whatever language each is in (`shortNameAsks`).
  */
-export const isNumberName = (name: string): boolean =>
-  saysANumber(name) || shortNamesOf(name).some(({ plain }) => NUMBER_NAME.test(plain));
+export const isNumberName = (name: string): boolean => waysOf(name).some(numbers);
 
 /** Whether the guard reads `group`, as a group's name, as naming a document that has a number, as "Passport". */
-export const namesADocument = (group: string): boolean =>
-  holdsADocument(group) || groupForms(wordsOf(group)).some(namesDocument);
+export const namesADocument = (group: string): boolean => waysOf(group).some(documents);
 
 /**
  * Whether `field` asks for a government ID, a date of birth, bank details or a password: by its
- * type or autocomplete, or by its words, read both ways where they hold a mark after an invisible
- * character or a pile of marks.
+ * type or autocomplete, or by its words, read each way they may read (readings.ts), and both ways
+ * where they hold a mark after an invisible character or a pile of marks.
  */
-export function isSensitive(field: FieldWords): boolean {
+export const isSensitive = (field: FieldWords): boolean => waysOfField(field).some(asksForOne);
+
+function asksForOne(field: FieldWords): boolean {
   if (asksByKind(field) || asksByWords(field) || asksInALanguage(field)) return true;
   const { name, placeholder, groups = [] } = field;
   if (![name, placeholder ?? "", ...groups].some((text) => ODD_MARKS.test(text))) return false;
@@ -586,8 +564,8 @@ function asksInALanguage({ name, placeholder = "", groups = [], ...field }: Fiel
     own.some((text) => asksInTables(text, !option)) ||
     groups.some((text) => asksInTables(text, true)) ||
     // A choice named "No." is an answer.
-    (!option && own.some(saysANumber) && [...groups, ...own].some(namesADocument)) ||
-    (!option && [...groups, ...own].some(holdsADocument) && own.some(isNumberName))
+    (!option && own.some(saysANumber) && [...groups, ...own].some(documents)) ||
+    (!option && [...groups, ...own].some(holdsADocument) && own.some(numbers))
   );
 }
 

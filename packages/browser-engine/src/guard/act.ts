@@ -4,7 +4,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { holdsBankNumber } from "./bank-number.ts";
 import { alsoSends } from "./files.ts";
 import { needsMeaning } from "./meaning.ts";
-import { isPersonsField } from "./odd.ts";
+import { isPersonsField, oddOnAButton } from "./odd.ts";
 import { namesSending } from "./sends.ts";
 import { onConfirmedSite } from "./site.ts";
 import { namesStep } from "./steps.ts";
@@ -292,7 +292,8 @@ function decideClick(element: Element, context: ActContext): ActDecision {
     (tag === "button" && type === "reset")
   )
     return NEEDS_HUMAN;
-  if (element.persons === true || isPersonsField(element)) return refuse("sensitive_field");
+  if (element.persons === true || isPersonsField(element) || oddOnAButton(element.name))
+    return refuse("sensitive_field");
   if (element.actsElsewhere === true) return refuse("acts_elsewhere");
   return onConfirmedSite(context.page, context.confirmedSites) ? ALLOW : NOT_CONFIRMED;
 }

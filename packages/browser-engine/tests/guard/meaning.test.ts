@@ -130,6 +130,12 @@ void test("a field with no words around it is read by those the page wrote for i
   assert.equal(asksFor({ name: "", written: "unread" }), false);
 });
 
+void test("a joiner inside a word tells Persian's and Urdu's letters from Arabic's", () => {
+  assert.equal(asksFor({ name: "رشته تحصیلی" }), true);
+  assert.equal(asksFor({ name: "سال\u200Cها" }), true);
+  assert.equal(asksFor({ name: "المدينة" }), false);
+});
+
 void test("a field that shows no words at all needs none", () => {
   assert.equal(asksFor({ name: "" }), false);
   assert.equal(asksFor({ name: "Date" }), false);
@@ -152,6 +158,9 @@ void test("English is read by its words' endings, and every word has to be known
   assert.equal(isEnglish("Kubernetes"), false);
   assert.equal(isEnglish("Used Kubernetes daily"), false);
   assert.equal(isRead(""), false);
+  // Polish and Italian write "data" for a date, so two words with it are no plain English yet.
+  assert.equal(isRead("Start data"), false);
+  assert.equal(isRead("Work with data"), true);
 });
 
 /** The CPU milliseconds it takes to read a field that says `name` wherever a field has words. */

@@ -297,9 +297,8 @@ void test("a word whose letters come from two scripts is the person's, as a Cyri
     "Bank na\u0928e",
     "\u0399\u0412\u0391\u039D",
     "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0420\u0631\u0648\u0631",
-    // The owner's costs, as Questions 95 and 96 give them.
+    // The owner's cost, as Question 95 gives it.
     "Size in 5\u03BCm",
-    "T\u30B7\u30E3\u30C4 size",
   ];
   assert.deepEqual(agents(names.map((name) => named(name))), []);
   assert.deepEqual(
@@ -322,6 +321,8 @@ void test("a word of one script, Arabic letters beside Latin ones, Japanese and 
     "\u6771\u4EAC\u30BF\u30EF\u30FC",
     "\u98DF\u3079\u308B",
     "\uD55C\uAD6D\u8A9E",
+    // A cost of Question 96 until the owner's answer of 2026-12-23.
+    "T\u30B7\u30E3\u30C4 size",
     "Re\u0301sume\u0301",
     "\u{1D402}\u{1D422}ty",
   ];

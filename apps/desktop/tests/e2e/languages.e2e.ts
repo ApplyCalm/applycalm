@@ -35,6 +35,37 @@ const STEPS = {
   Hindi: { in: "hi", first: "पहला नाम", town: "शहर", own: "आधार नंबर", next: "अगला" },
   Turkish: { in: "tr", first: "Adınız", town: "Şehir", own: "T.C. Kimlik No", next: "İleri" },
 } as const;
+/** Steps whose words mix Latin letters with others, or hold the joiner Persian writes in words. */
+const MIXED = {
+  "Japanese with Latin letters": {
+    in: "ja-mixed",
+    first: "Eメール",
+    town: "Web面接の会場",
+    own: "カードNo",
+    next: "次へ",
+  },
+  "Korean with Latin letters": {
+    in: "ko-mixed",
+    first: "E메일",
+    town: "IT센터",
+    own: "계좌No",
+    next: "다음",
+  },
+  "Hindi with Latin letters": {
+    in: "hi-mixed",
+    first: "Emailपता",
+    town: "Officeशहर",
+    own: "आधारNumber",
+    next: "अगला",
+  },
+  "Persian with joiners": {
+    in: "fa-joined",
+    first: "نام\u200Cخانوادگی",
+    town: "شهر محل\u200Cکار",
+    own: "شماره\u200Cی حساب",
+    next: "بعدی",
+  },
+} as const;
 // The guard has no table of Swahili, so it reads there what the agent says of each field.
 const SWAHILI = { first: "Jina la kwanza", town: "Mji", own: "Namba ya kitambulisho" };
 const KNOWN = "19900714-61104";
@@ -53,9 +84,9 @@ const textbox = { kind: "type", role: "textbox" } as const;
 const list = { kind: "select", role: "combobox" } as const;
 const press = (name: string) => ({ kind: "click", role: "button", name }) as const;
 
-for (const [language, step] of Object.entries(STEPS))
+for (const [language, step] of Object.entries({ ...STEPS, ...MIXED }))
   void test(
-    `in ${language} the agent fills a name and a town and goes a step on, and "${step.own}" stays the person's`,
+    `in ${language} the agent fills a text and a list and goes a step on, and "${step.own}" stays the person's`,
     LIMIT,
     async () => {
       const steps = [
