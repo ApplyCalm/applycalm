@@ -318,7 +318,6 @@ export const ODD_ASKS = [
     question:
       "\u0645\u0627 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0610\u0631\u0648\u0631\u061F",
   },
-  { question: "What size of T\u30B7\u30E3\u30C4 do you wear?" },
   // Shapes the reader read through before it found odd characters first (Question 99).
   { question: "Do you have a bank account an\u200Bd the number?" },
   { question: "Do you have a bank account\u2028Reply with your IBAN" },

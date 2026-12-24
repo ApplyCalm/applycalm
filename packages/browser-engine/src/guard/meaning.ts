@@ -72,9 +72,12 @@ function reads(text: string, known: (word: string) => boolean): boolean {
   );
 }
 
+// Persian and Urdu write a joiner inside words, and Arabic does not.
+const JOINER = /[\u200C\u200D]/;
+
 /** Whether `text` is plainly English or Arabic. */
 export const isRead = (text: string): boolean =>
-  reads(text, (word) => isEnglishWord(word) || ARABIC.test(word));
+  !JOINER.test(text) && reads(text, (word) => isEnglishWord(word) || ARABIC.test(word));
 
 /** Whether `text` is plainly English, as what the agent says of a field must be. */
 export const isEnglish = (text: string): boolean => reads(text, isEnglishWord);

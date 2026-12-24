@@ -1,8 +1,12 @@
 // A field whose words hold an odd character is the person's, whatever the words say, as the owner
 // chose on 2026-12-15 (Question 74; ARCHITECTURE §4.4): such a character makes words read one way
 // to a person and another to the guard. A word of two scripts, a phonetic letter and an odd mark
-// on an Arabic letter are odd too, as the owner chose for Questions 95 to 97.
+// on an Arabic letter are odd too, as the owner chose for Questions 95 to 97. Latin letters beside
+// Japanese, Chinese, Korean or Hindi ones, and a joiner inside a Persian or Hindi word, are not, as
+// the owner chose on 2026-12-23.
 
+import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
+import { JOINED, MOST_JOINERS } from "./readings.ts";
 import { type FieldWords, isSensitive, isShortName } from "./sensitive.ts";
 
 // A combining mark, or one of the two characters NFKC turns wholly into one.
@@ -76,30 +80,36 @@ const SCRIPTS = [
   /\p{sc=Devanagari}/gu,
   /\p{sc=Thai}/gu,
 ];
-// A letter or mark of a script of its own, which a Common or an Inherited one is not.
-const SCRIPTED = /[^\p{sc=Common}\p{sc=Inherited}]/u;
 const WORD = /[\p{L}\p{M}]+/gu;
-
-/** Whether a word of `text` holds letters of two scripts that SCRIPTS does not let go together. */
-const mixesScripts = (text: string): boolean =>
-  (text.match(WORD) ?? []).some((word) => {
+/** Whether a word of `text` holds letters of two scripts that SCRIPTS does not let go together, nor `plainly`. */
+const mixesScripts = (text: string, plainly: typeof mixesPlainly): boolean =>
+  [...text.matchAll(WORD)].some(({ 0: word, index }) => {
     const script = SCRIPTS.find((letters) => word.search(letters) !== -1);
-    return script !== undefined && SCRIPTED.test(word.replaceAll(script, ""));
+    if (script === undefined || holdsOnly(word, script)) return false;
+    return !plainly(word, /\p{N}/u.test(text.charAt(index - 1)));
   });
+
+// A word with more joiners than this is no word, and the guard reads each of them both ways.
+const MANY_JOINED = new RegExp(
+  String.raw`(?<![\p{L}\p{M}])(?:[\p{L}\p{M}]+[\u200C\u200D]){${String(MOST_JOINERS + 1)}}`,
+  "u",
+);
 
 /**
  * Whether `text` holds a pile of marks, an unseen character, an Arabic mark, digit or sign beside a
  * Latin letter, a sign Arabic writes inside a Latin word, a phonetic letter, an odd mark of Arabic's
- * or a word of two scripts.
+ * or a word of two scripts, but no joiner a script writes inside words, nor a word of Latin letters
+ * and Japanese, Chinese, Korean or Hindi ones.
  */
 const oddIn = (text: string): boolean =>
   PILE.test(text) ||
-  UNSEEN.test(text) ||
+  MANY_JOINED.test(text) ||
+  UNSEEN.test(text.replaceAll(JOINED, "")) ||
   BESIDE_LATIN.test(text) ||
   INSIDE_LATIN.test(text) ||
   PHONETIC.test(text) ||
   ARABIC_MARK.test(text) ||
-  mixesScripts(text);
+  mixesScripts(text, mixesPlainly);
 
 /**
  * `text` with each character NFKC writes with a Latin letter written as that, so a vowel written
@@ -119,6 +129,16 @@ const latinOf = (text: string): string =>
  */
 export const holdsOdd = (text: string): boolean =>
   oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text));
+
+/**
+ * Whether the name of a button the agent would press holds an odd character, or a joiner or a word
+ * of two scripts, which only a field's words may hold.
+ */
+export const oddOnAButton = (name: string): boolean =>
+  holdsOdd(name) ||
+  [name, name.normalize("NFKC")].some(
+    (text) => text.search(JOINED) !== -1 || mixesScripts(text, () => false),
+  );
 
 /** A field's words, with the words its page wrote for it when the guard read them there. */
 export interface OddWords extends FieldWords {

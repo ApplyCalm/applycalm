@@ -342,6 +342,39 @@ void test("a question or draft that holds an odd character is refused, and the a
     assert.deepEqual(askVerdict(ask), { refusal: "odd", yesNo: false }, JSON.stringify(ask));
 });
 
+// The owner's answer of 2026-12-23, which holds for questions as for fields.
+void test("a question or draft that mixes Latin letters with Japanese, Chinese, Korean or Hindi ones, or holds Persian's joiner, is asked, and its private words are found", () => {
+  const joiner = "\u200C";
+  const plain = [
+    // A cost of Question 96 until that answer.
+    { question: "What size of Tシャツ do you wear?" },
+    { question: "Eメールで連絡してもよいですか？" },
+    { question: "入社できる日をYYYY年MM月DD日の形で教えてください。" },
+    { question: "自己PR", draft: "Orchard LaneでSupportチームのLeaderとして働きました。" },
+    { question: "LinkedIn프로필이 있습니까?" },
+    { question: "आपका Emailपता क्या है?" },
+    { question: `چرا می${joiner}خواهید با ما کار کنید؟` },
+    { question: "چرا؟", draft: `مهارت${joiner}های من در پشتیبانی نرم${joiner}افزار است.` },
+  ];
+  for (const ask of plain) assert.equal(personOnly(ask), undefined, ask.question);
+  const named = [
+    "登录Password是什么？",
+    "カードNoを教えてください。",
+    "口座Numberを教えてください。",
+    "여권No를 알려 주세요.",
+    "आपका आधारNumber क्या है?",
+    `आपकी जन्म${joiner}तिथि क्या है?`,
+    `رمز${joiner}عبور شما چیست؟`,
+    `شماره${joiner}ی حساب شما چیست؟`,
+    `کد${joiner}ملی شما چیست؟`,
+  ];
+  for (const question of named) assert.equal(personOnly({ question }), "question", question);
+  const draft = "口座No: ";
+  assert.equal(personOnly({ question: "ご回答ください。", draft }), "draft");
+  for (const question of [`Pass${joiner}word`, `メ${joiner}ール`, "Passwロrd", "Eмейл"])
+    assert.equal(personOnly({ question }), "odd", question);
+});
+
 void test("a question or draft whose words name such a field once read without a bracket, in one form of each letter, parted at a sign, or with a number's name in one language and a document's in the other, is refused", () => {
   for (const question of [...MIXED_NUMBERS, ...PARTED_QUESTIONS])
     assert.deepEqual(askVerdict({ question }), { refusal: "question", yesNo: false }, question);
