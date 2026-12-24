@@ -155,6 +155,7 @@ async function revising(held: Waiting) {
     drive: unused,
     helpers: unused,
     page: unused,
+    steps: unused,
     fields: unused,
   });
   await taskOf(scope);

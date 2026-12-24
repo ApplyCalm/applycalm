@@ -12,6 +12,7 @@ export function approvalTitle(t: TFunction, ask: HarnessAsk): string {
   if (ask.kind === "permissions") return t("approval.permissions");
   if (ask.kind === "server") return t("approval.server");
   if (ask.kind === "questions") return t("approval.questions");
+  if (ask.kind === "steps") return t("approval.steps");
   if (ask.command === undefined) return t("approval.site");
   return ask.into === undefined ? t("approval.command") : t("approval.typing");
 }
@@ -21,6 +22,7 @@ function askedWords(t: TFunction, { asks, server }: ApprovalItem): string {
   if (asks === "files") return t("approval.askedFiles");
   if (asks === "permissions") return t("approval.askedPermissions");
   if (asks === "questions") return t("approval.askedQuestions");
+  if (asks === "steps") return t("approval.askedSteps");
   return server === undefined
     ? t("approval.server")
     : t("approval.askedServer", { server: isolated(plainName(server)) });
@@ -31,7 +33,8 @@ function outcomeWords(t: TFunction, { asks, answer }: ApprovalItem): string | un
   if (asks === "questions")
     return answer === "allowed" ? t("approval.answered") : t("approval.notAnswered");
   if (answer === "allowed") return t("approval.allowed");
-  if (answer === "overtaken") return t("approval.overtaken");
+  if (answer === "overtaken")
+    return asks === "steps" ? t("approval.pageChanged") : t("approval.overtaken");
   return answer === "refused" ? t("approval.refused") : t("approval.unanswered");
 }
 

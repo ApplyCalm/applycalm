@@ -8,6 +8,12 @@ const PATH = `/${"p".repeat(800)}`;
 const access = [{ to: "read", path: "/notes" }, { to: "network" }] as const;
 const command = { kind: "command", command: "ls", cwd: "/run", access } as const;
 const server = { kind: "server", server: "notes", message: "May it?" } as const;
+const step = {
+  does: "type",
+  field: "Email",
+  about: ["Contact"],
+  value: "sam@example.com",
+} as const;
 const file = { change: "add", path: "/run/a", diff: "+a" } as const;
 
 void test("a request a card shows whole leaves nothing out", () => {
@@ -16,6 +22,7 @@ void test("a request a card shows whole leaves nothing out", () => {
     { kind: "files", changes: Array.from({ length: 200 }, () => file), reason: "To tidy" },
     { kind: "permissions", cwd: "/run", access: [...access, { to: "write", place: "temp" }] },
     { ...server, sends: "{}", toolGets: "{}" },
+    { kind: "steps", steps: [step, { ...step, value: "a".repeat(10_000) }] },
   ];
   for (const ask of short) assert.equal(leavesOut(ask, roomAt(0)), false, ask.kind);
 });
@@ -41,6 +48,11 @@ void test("a cut in any part of a request leaves something out, until there is r
     { ...server, message: LONG },
     { ...server, sends: LONG },
     { ...server, toolGets: LONG },
+    { kind: "steps", steps: [step, { ...step, value: LONG }] },
+    { kind: "steps", steps: [{ ...step, field: PATH }] },
+    { kind: "steps", steps: [{ ...step, about: ["Contact", PATH] }] },
+    { kind: "steps", steps: [{ ...step, does: "choose", value: PATH }] },
+    { kind: "steps", steps: Array.from({ length: 201 }, () => step) },
   ];
   for (const [index, ask] of long.entries()) {
     assert.equal(leavesOut(ask, roomAt(0)), true, `request ${index}`);

@@ -20,12 +20,16 @@ export function approvalCard(asked: Asked, run: number, { approvals = [] }: JobV
   };
 }
 
-/** The answer folds the card of the request it names, in the run read last, into one line. */
+/**
+ * The answer folds the card of the request it names, in the run read last, into one line. A step in
+ * the page the person allowed leaves none, as the run's own rows say what was done.
+ */
 export function answeredApproval(items: readonly FeedItem[], { number, answer }: Answered) {
   const at = items.findLastIndex((item) => item.kind === "approval" && item.number === number);
-  return items.map((item, index): FeedItem => {
-    if (index !== at || item.kind !== "approval") return item;
+  return items.flatMap((item, index): FeedItem[] => {
+    if (index !== at || item.kind !== "approval") return [item];
+    if (item.asks === "steps" && answer === "allowed") return [];
     const { waiting: _, ...line } = item;
-    return { ...line, answer };
+    return [{ ...line, answer }];
   });
 }

@@ -17,10 +17,10 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
+import type { StepMode } from "@applycalm/core/step-mode";
 import { addRunEvent, answerSite } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
-import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
 import type { WebContents } from "electron";
@@ -44,6 +44,7 @@ import {
 } from "./job-cleanup.ts";
 import { cleanup, jobUnderWay } from "./turn-ends.ts";
 import type { PersonActs } from "./job-approvals.ts";
+import type { TabRun } from "./job-browser.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
 import { type Lined, linedTurns } from "./job-line-start.ts";
@@ -76,6 +77,7 @@ import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
+import type { AskedSteps, StepWork } from "./step-asks.ts";
 import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
@@ -110,6 +112,8 @@ export interface JobRunOptions extends HelperOptions {
   readonly playbooks: readonly Playbook[];
   /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
   readonly ownSetup?: () => boolean;
+  /** Whether a step waits for a yes where the person picked nothing for the application (§4.4). */
+  readonly stepMode?: () => StepMode;
   /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
   readonly appLanguage: () => Language;
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
@@ -124,7 +128,9 @@ export interface JobRunOptions extends HelperOptions {
 export interface TurnTools extends FieldReads {
   readonly run: number;
   /** The tab's tools for the turn, which act and record nothing once the turn has ended. */
-  readonly browser: () => Promise<BrowserRun>;
+  readonly browser: () => Promise<TabRun>;
+  /** Asks the person before each act of `work` that changes the page, where they chose that. */
+  readonly steps: (work: StepWork) => AskedSteps;
   /**
    * Gives the tab to the agent for the turn (ARCHITECTURE §4.3). The person's click or key in
    * it, or their Take control, then gives it back to them and ends the turn.

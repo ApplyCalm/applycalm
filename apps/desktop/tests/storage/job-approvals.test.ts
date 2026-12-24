@@ -6,7 +6,7 @@ import { statusOf } from "@applycalm/core/applications";
 import { endTurn } from "@applycalm/core/approvals";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import type { HarnessAsk } from "@applycalm/harness-bridge/asks";
+import type { AskPerson, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import { approvals } from "../../src/main/job-approvals.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
@@ -65,7 +65,11 @@ async function asking(workspace: Workspace, folder: string) {
     failures,
     live,
     /** Asks for `wanted` and resolves once the page can show it, with the agent's own wait. */
-    ask: async (wanted: HarnessAsk, gone: AbortSignal = never, stands = () => true) => {
+    ask: async (
+      wanted: HarnessAsk,
+      gone: AbortSignal = never,
+      stands: Parameters<AskPerson>[2] = () => true,
+    ) => {
       shown = Promise.withResolvers();
       const heard = live.asking(turn)(wanted, gone, stands);
       await Promise.race([shown.promise, heard]);
@@ -124,6 +128,18 @@ void test("a yes that no longer stands reaches the agent as a no, and the run sa
     live.answerApproval(application, { run, number: 2, allowed: false });
     await second.heard;
     assert.deepEqual(await kept(), ["overtaken", "refused"]);
+  }));
+
+void test("a look at the page that fails after the yes leaves no request open", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run, live, ask, failures, kept, status } = await asking(workspace, folder);
+    const broken = new Error("The tab is gone.");
+    const { heard } = await ask(COMMAND, never, () => Promise.reject(broken));
+    live.answerApproval(application, { run, number: 1, allowed: true });
+    assert.deepEqual(await heard, { allowed: false });
+    assert.deepEqual(failures, [broken]);
+    assert.deepEqual(await kept(), ["unanswered"]);
+    assert.equal(await status(), "in_progress");
   }));
 
 void test("the first press counts, and a press after it changes nothing", () =>

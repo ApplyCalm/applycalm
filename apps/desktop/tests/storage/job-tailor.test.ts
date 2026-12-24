@@ -219,6 +219,7 @@ async function startTools(scope: TurnScope, run: number) {
     drive: unused,
     helpers: unused,
     page: unused,
+    steps: unused,
     fields: unused,
   });
 }
