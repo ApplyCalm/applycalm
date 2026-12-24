@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Locator } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, setPageSize, shown, shownWhen, watchFront } from "./app.ts";
+import { tabsAt } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { drawn } from "./find-steps.ts";
 import { firstTurnCalls, JOB, send, shownId, siteCard } from "./job-steps.ts";
@@ -302,11 +303,14 @@ void test(
       await send(page, say, "Orchard Lane, garden planner");
       await siteCard(page, say, form);
       const previous = { application: shownId(page), link };
+      const before = tabsAt(page, link);
       await page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
       await shownWhen(page, () => location.hash.endsWith("workspace/new"));
       const opened = await page.evaluate((ask) => window.applycalm.openSearchLink(ask), previous);
       assert.equal(opened, false);
-      assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.tabs.length, 1);
+      // The new application has no page yet, and the previous one got no other.
+      assert.equal(await page.evaluate(() => window.applycalm.getTabState()), undefined);
+      assert.equal(tabsAt(page, link), before);
     } finally {
       await app.close();
     }
@@ -395,6 +399,7 @@ void test(
       await send(page, say, "Orchard Lane, garden planner");
       await siteCard(page, say, form);
       const request = { application: shownId(page), link };
+      const before = tabsAt(page, link);
       assert.ok(await page.evaluate((ask) => window.applycalm.openSearchLink(ask), request));
       await page.evaluate(() => {
         location.hash = "#settings/general";
@@ -404,7 +409,8 @@ void test(
       assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.tabs.length, 2);
       await page.reload();
       await shown(settings.locator("[data-section=general]"));
-      assert.equal((await page.evaluate(() => window.applycalm.getTabState()))?.tabs.length, 1);
+      assert.equal(await page.evaluate(() => window.applycalm.getTabState()), undefined);
+      assert.equal(tabsAt(page, link), before);
     } finally {
       await app.close();
     }

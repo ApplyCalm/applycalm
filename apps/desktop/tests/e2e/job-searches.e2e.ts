@@ -249,7 +249,8 @@ async function startsInside(page: Page, say: Say, names: Names, language: string
   await shown(crumb(page, "agent", names.renamed));
   await box.fill("http://127.0.0.1:1/orchard-keeper");
   await box.press("Enter");
-  await shown(job(page, names.renamed, new RegExp(say("start.newApplication"), "u")));
+  // The agent has not read the job yet, so its row goes by the link.
+  await shown(job(page, names.renamed, /orchard-keeper/u));
   await shown(folder(page, names.renamed).locator('[aria-current="page"]'));
   // The header of an open application names its search too, and the name opens the search.
   await job(page, names.renamed, /Garden Planner/u).click();
