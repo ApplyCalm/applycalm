@@ -123,16 +123,20 @@ export function idleFor(runs: Runs, scope: AnyScope, anyWorking: () => boolean) 
   );
 }
 
+/** What a press on Stop is besides one on the page: its Force stop, or a phone's Stop. */
+export type PressedStop = "forced" | "onPhone";
+
 /** The person's Stop, which ends the turn at work and every helper of the application, theirs too. */
-export async function stopByPerson(runs: Runs, application: number, force?: true) {
+export async function stopByPerson(runs: Runs, application: number, how?: PressedStop) {
   const fiber = runs.working.get(application);
   // A Force stop pressed as the turn let go is only the Stop it had.
-  const by = force && fiber && runs.ends.ignoresStop(fiber) ? "forced" : "byPerson";
+  const early = how === "forced" && !(fiber && runs.ends.ignoresStop(fiber));
+  const by = early ? "byPerson" : (how ?? "byPerson");
   // Both hear of it at once, so neither waits for the other's end.
   await Promise.all([stopTheTurn(runs, application, by), runs.beside.stop(application)]);
 }
 
-async function stopTheTurn(runs: Runs, application: number, by: "byPerson" | "forced") {
+async function stopTheTurn(runs: Runs, application: number, by: "byPerson" | PressedStop) {
   const driven = runs.driven.get(application);
   const had = runs.control.get(application);
   const stopped = had?.owner !== "person" || had.stopped === true;
@@ -203,14 +207,15 @@ type Stopping = Pick<Runs, "working" | "stoppedBy" | "ends">;
 export async function stopTurn(
   runs: Stopping,
   application: number,
-  by: "postingClosed" | "byPerson" | "forced" | "move",
+  by: "postingClosed" | "byPerson" | PressedStop | "move",
 ): Promise<void> {
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
-  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), by === "move" ? "byPerson" : by));
+  const kept = by === "move" || by === "onPhone" ? "byPerson" : by;
+  runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), kept));
   if (by === "move") return runs.ends.stopForHandover(fiber);
   if (by === "forced") return runs.ends.force(fiber);
-  await runs.ends.stop(fiber, by === "postingClosed" ? "alone" : undefined);
+  await runs.ends.stop(fiber, by === "byPerson" ? undefined : "alone");
 }
 
 /** The tab is `application`'s no more, nor goes back to it after another turn's failed start. */

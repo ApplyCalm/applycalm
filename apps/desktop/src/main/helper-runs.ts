@@ -41,6 +41,7 @@ function sessionsOf(
         harnessOf(agent) === "codex" ? providerStore(agent.providerFile).read() : undefined,
       recipient: options.targets.recipient,
     },
+    cleanupFailed: options.cleanupFailed,
     onChanged: () => options.changed(application),
     quitting: () => quitting.now,
   };

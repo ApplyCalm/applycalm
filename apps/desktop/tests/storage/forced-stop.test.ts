@@ -11,6 +11,7 @@ import { helpersOf } from "@applycalm/core/helpers";
 import { addRunEvent, endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { askHelper } from "../../src/main/job-agent.ts";
+import { phoneAsker } from "../../src/main/asker.ts";
 import { requestOrder } from "../../src/main/job-request-order.ts";
 import { jobRuns } from "../../src/main/job-run.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
@@ -82,6 +83,11 @@ async function atWork(workspace: Workspace, folder: string, program?: string) {
     /** The harness lets go at last. */
     late: late.resolve,
     stop: () => stop({ application: asked, turnId }),
+    stopOnPhone: () =>
+      stop(
+        { application: asked, turnId },
+        phoneAsker(() => true, 1),
+      ),
     force: () => stop({ application: asked, turnId, force: true }),
     again: (id = application) => jobs.turnThenFit(scope(id)),
     ended: async (id = application) =>
@@ -131,6 +137,14 @@ void test("a Force stop before the agent had its time, or for an earlier turn, i
     await Promise.all([forced, at.turn]);
     assert.deepEqual(await at.ended(), [["ended", STOPPED]]);
     await at.force();
+    assert.deepEqual(await at.ended(), [["ended", STOPPED]]);
+  }));
+
+void test("a Stop pressed on a phone, which has no Force stop, forces itself", () =>
+  stubborn(async (at) => {
+    const stopped = at.stopOnPhone();
+    patienceEnds();
+    await Promise.all([stopped, at.turn]);
     assert.deepEqual(await at.ended(), [["ended", STOPPED]]);
   }));
 

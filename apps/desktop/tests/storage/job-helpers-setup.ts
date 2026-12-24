@@ -65,6 +65,9 @@ export const runnerIn = (
       ),
     harness: () => fakeHarness([], { waits: true }),
     providers: NO_PROVIDERS,
+    cleanupFailed: (error) => {
+      throw error;
+    },
     application: app,
     parentRun,
     ended: new AbortController().signal,

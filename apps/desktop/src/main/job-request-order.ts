@@ -19,7 +19,7 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
   const stops = new Map<number, number>();
   async function stop(
     { application, ...what }: typeof StopJobSchema.Type,
-    { still }: Asker = THE_PAGE,
+    { still, phone }: Asker = THE_PAGE,
   ) {
     const id = Number(application);
     // A quit waits for it, as for the page's own Remove from the line.
@@ -28,7 +28,8 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     // A late click must also leave the next turn's queued messages alone.
     if (turnId !== undefined && runs.activity(id).turnId !== turnId) return;
     stops.set(id, (stops.get(id) ?? 0) + 1);
-    await runs.stop(id, force);
+    // A phone has no Force stop, so its Stop forces itself once the turn has not answered it.
+    await runs.stop(id, phone === undefined ? force && "forced" : "onPhone");
   }
   async function ordered<T>(
     application: string,

@@ -89,7 +89,10 @@ export interface TurnTools {
 export interface TurnEnds {
   /** Keeps the tools of the turn `fiber` runs, which a stop ends. */
   readonly keep: (fiber: TurnFiber, turn: TurnTools) => void;
-  /** A tool cannot wait for its own server to close. The turn awaits the result in close. */
+  /**
+   * A tool cannot wait for its own server to close. The turn awaits the result in close. No one
+   * pressed Stop, so it forces itself as a stop `alone` does.
+   */
   readonly requestStop: (fiber: TurnFiber) => void;
   /**
    * Stops the turn `fiber` runs, and answers once the fiber has ended. A stop `alone`, which
@@ -152,9 +155,10 @@ function forceStop(stop: Stopping, turn: TurnTools | undefined): void {
 function stopped(fiber: TurnFiber, turn: TurnTools | undefined): Stopping {
   const patience = setTimeout(() => {
     stop.ignored = true;
+    if (stop.alone) return forceStop(stop, turn);
+    if (fiber.pollUnsafe() === undefined) turn?.ignored?.();
     // Once the harness is gone only its tools hold up the end, and the page has no Stop.
-    if (stop.alone || fiber.pollUnsafe() !== undefined) forceStop(stop, turn);
-    else turn?.ignored?.();
+    void Effect.runPromise(Fiber.await(fiber)).then(() => forceStop(stop, turn));
   }, PATIENCE_MS);
   const ended = async () => {
     try {
@@ -165,6 +169,7 @@ function stopped(fiber: TurnFiber, turn: TurnTools | undefined): Stopping {
     }
     const forced = await stop.forcing;
     if (forced !== undefined) throw forced.error;
+    await turn?.work?.swept();
   };
   const over = ended().catch((error: unknown) => {
     if (typeof error === "object" && error !== null) stopFailures.add(error);
@@ -199,7 +204,7 @@ export function turnEnds(): TurnEnds {
       turns.set(fiber, turn);
     },
     requestStop: (fiber) => {
-      stopOf(fiber);
+      stopAlone(fiber);
     },
     close,
     stopForHandover: async (fiber) => {
