@@ -559,7 +559,8 @@ function asksForOne(field: FieldWords): boolean {
  */
 function asksInALanguage({ name, placeholder = "", groups = [], ...field }: FieldWords): boolean {
   const names = field.tag?.toLowerCase() === "textarea" && !isBrief(placeholder);
-  const own = names ? [name] : [name, placeholder];
+  // An empty one asks for nothing, and most fields have no placeholder.
+  const own = (names ? [name] : [name, placeholder]).filter((text) => text !== "");
   const option = OPTION_ROLES.has(field.role ?? "");
   const all = [...own, ...groups];
   // No English word holds an odd mark, and a pile of them takes long to read.

@@ -48,12 +48,16 @@ const NUMBER_WORDS = [
   /(?<![\p{L}\p{N}.]\s*)n\.(?=\s*\p{L}{3})/iu,
   /#(?=\s*\p{L})|(?<=\p{L}\s+)#(?=[\s:*]*$)/u,
 ];
+// What each of these holds, by which a text without any is passed over at once.
+const MAY_SIGN = /[#º°№]|n\.|(?<![a-z])no?(?![a-z])/i;
 /** `text` with each such sign as "nr". */
 export const numberSigns = (text: string): string =>
-  NUMBER_WORDS.reduce(
-    (read, word) => read.replace(word, " nr "),
-    text.replaceAll(NUMBER_SIGN, " nr "),
-  );
+  MAY_SIGN.test(text)
+    ? NUMBER_WORDS.reduce(
+        (read, word) => read.replace(word, " nr "),
+        text.replaceAll(NUMBER_SIGN, " nr "),
+      )
+    : text;
 
 const DIGIT = /(?![0-9])\p{Nd}/gu;
 
@@ -68,14 +72,18 @@ function digitOf(char: string): string {
 /** `text` with the digits of every script as 0 to 9. */
 export const plainDigits = (text: string): string => text.replaceAll(DIGIT, digitOf);
 
+// Letters, digits and signs that have one form, so only their case changes.
+const ONE_FORM = /^[ -~\n]*$/;
 /** `text` in small letters with one form of each letter, its marks between words kept. */
 const lettersOf = (text: string): string =>
-  plainDigits(numberSigns(text.replaceAll(INVISIBLE, "").replaceAll(PILE, "$1")))
-    .normalize("NFKD")
-    .toLowerCase()
-    .replaceAll(ACCENTS, "")
-    .replaceAll(LETTER, (letter) => LETTERS.get(letter) ?? letter)
-    .normalize("NFC");
+  ONE_FORM.test(text)
+    ? numberSigns(text).toLowerCase()
+    : plainDigits(numberSigns(text.replaceAll(INVISIBLE, "").replaceAll(PILE, "$1")))
+        .normalize("NFKD")
+        .toLowerCase()
+        .replaceAll(ACCENTS, "")
+        .replaceAll(LETTER, (letter) => LETTERS.get(letter) ?? letter)
+        .normalize("NFC");
 
 const BETWEEN = /[^\p{L}\p{M}\p{N}]+/gu;
 // A mark inside a word, as in "C.P.F.", "Geburts-Datum" and Hebrew's "ת״ז".
@@ -94,14 +102,56 @@ export interface Folded {
   readonly spaced: string;
   /** Its words with nothing between them, as a language without spaces reads. */
   readonly squashed: string;
+  /** Each of its words once, and all of them in one. */
+  readonly words: readonly Letters[];
+  readonly run: Letters;
+  /** Whether it holds a letter that is not Latin. */
+  readonly other: boolean;
 }
 
+/** Whether `text` holds a letter that is not Latin. */
+export const holdsOther = (text: string): boolean => /(?!\p{sc=Latin})\p{L}/u.test(text);
+
+const PAIR = /[^]{2}/g;
+
+/** A word, and each letter in it and each two in a row, by which phrases are looked up in it. */
+export interface Letters {
+  readonly text: string;
+  readonly pairs: () => ReadonlySet<string>;
+}
+
+function lettersIn(text: string): Letters {
+  let pairs: ReadonlySet<string> | undefined;
+  return {
+    text,
+    pairs: () => {
+      pairs ??= new Set([
+        ...text.split(""),
+        ...(text.match(PAIR) ?? []),
+        ...(text.slice(1).match(PAIR) ?? []),
+      ]);
+      return pairs;
+    },
+  };
+}
+
+/** The words of `spaced` as phrases are looked up in them (phrase-lookup.ts). */
+export function foldedOf(spaced: string): Folded {
+  const [first = ""] = spaced.split("\n", 1);
+  const squashed = first.replaceAll(" ", "");
+  const words = [...new Set(spaced.split(/[ \n]+/))].filter((word) => word !== "").map(lettersIn);
+  return { spaced, squashed, words, run: lettersIn(squashed), other: holdsOther(squashed) };
+}
+
+// The guard asks several things of one text in a row, so the last is kept.
+let last: { readonly text: string; readonly folded: Folded } | undefined;
+
 export function fold(text: string): Folded {
+  if (last?.text === text) return last.folded;
   const letters = lettersOf(text);
   const words = letters.replaceAll(BETWEEN, " ").trim();
   const whole = letters.replaceAll(INSIDE, "").replaceAll(BETWEEN, " ").trim();
-  return {
-    spaced: whole === words ? ` ${words} ` : ` ${words} \n ${whole} `,
-    squashed: words.replaceAll(" ", ""),
-  };
+  const folded = foldedOf(whole === words ? ` ${words} ` : ` ${words} \n ${whole} `);
+  last = { text, folded };
+  return folded;
 }

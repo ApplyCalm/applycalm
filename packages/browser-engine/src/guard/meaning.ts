@@ -75,7 +75,8 @@ function asksItself(name: string): boolean {
 export const tells = (text: string | undefined): text is string =>
   text !== undefined &&
   wordsOf(text).some((word) => !HOLLOW.has(word)) &&
-  !(isShortName(text) && isRead(text)) &&
+  // Most words are read far sooner than a short name is looked for in them.
+  !(isRead(text) && isShortName(text)) &&
   !saysANumber(text) &&
   !onlyHow(text) &&
   !(text.match(WORDS) ?? []).every((word) => isPart(word) || DATE_FORM.test(word));
@@ -87,21 +88,32 @@ const ANSWERS = new Set(
   "button checkbox menuitemcheckbox menuitemradio option radio switch".split(" "),
 );
 
+/** `tells`, which reads each text once, as a field's name often stands in several of its words. */
+function tellsOnce(): typeof tells {
+  const known = new Map<string | undefined, boolean>();
+  return (text): text is string => {
+    const told = known.get(text) ?? tells(text);
+    known.set(text, told);
+    return told;
+  };
+}
+
 /** The words that say what `field` asks, or none when it shows nothing that says it. */
 function askedWith(field: AskedWords): readonly string[] {
   const { name, role = "", placeholder, beside, written } = field;
-  const groups = (field.groups ?? []).filter(tells);
+  const says = tellsOnce();
+  const groups = (field.groups ?? []).filter(says);
   if (ANSWERS.has(role)) {
     const asked = groups.filter((group) => !isHeading(group));
-    const around = asked.length > 0 ? asked : [[beside, name].find(tells)].filter(tells);
+    const around = asked.length > 0 ? asked : [[beside, name].find(says)].filter(says);
     const own = asksItself(name) ? [name] : [];
     return [...around, ...own].map((text) => text.replaceAll(SHORT_FORM, ""));
   }
-  const hints = [placeholder, ...groups].filter(tells);
+  const hints = [placeholder, ...groups].filter(says);
   // The words beside a list that has a name may be the answer it shows.
-  if (tells(name)) return [name, ...(role === "combobox" ? [] : [beside]), ...hints].filter(tells);
-  const around = [beside, ...hints].filter(tells);
-  return around.length > 0 || written === "unread" ? around : (written ?? []).filter(tells);
+  if (says(name)) return [name, ...(role === "combobox" ? [] : [beside]), ...hints].filter(says);
+  const around = [beside, ...hints].filter(says);
+  return around.length > 0 || written === "unread" ? around : (written ?? []).filter(says);
 }
 
 /**

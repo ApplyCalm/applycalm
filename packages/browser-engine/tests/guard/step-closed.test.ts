@@ -11,7 +11,7 @@ import { fewestMs, speedTest, within } from "./speed.ts";
 /** The words of a table that make a step alone, but "continue", which English has too. */
 const stepsOf = ({ next }: LanguageWords): string[] =>
   phrasesOf(next)
-    .map((phrase) => phrase.replace("*", ""))
+    .map((phrase) => phrase.replaceAll("*", ""))
     .filter((phrase) => phrase !== "continue");
 
 /** `words` with one space, or none in a language that writes none. */
