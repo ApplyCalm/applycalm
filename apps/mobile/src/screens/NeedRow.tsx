@@ -1,7 +1,7 @@
-import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import type { TFunction } from "i18next";
 import type { LucideIcon } from "lucide-react-native";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Clock from "lucide-react-native/icons/clock";
 import BriefcaseBusiness from "lucide-react-native/icons/briefcase-business";
 import CircleX from "lucide-react-native/icons/circle-x";
 import ClipboardCheck from "lucide-react-native/icons/clipboard-check";
@@ -14,8 +14,7 @@ import { Icon } from "../parts/Icon.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside, useColours } from "../theme/look.tsx";
 import { type Colours, CORNER, MOST, SPACE, tint } from "../theme/tokens.ts";
-
-type Need = NeedsYou["waiting"][number];
+import { type Need, type NeedLine, needLines } from "./need-lines.ts";
 
 const COLOUR: Readonly<Record<CompanyColour, keyof Colours>> = {
   blue: "accountBlue",
@@ -28,7 +27,7 @@ const COLOUR: Readonly<Record<CompanyColour, keyof Colours>> = {
 };
 
 /** What each thing that waits asks for, in the words of the desktop's own notices. */
-const asks = (t: TFunction): Readonly<Record<Need["kind"], string>> => ({
+const asks = (t: TFunction): Readonly<Record<NeedLine, string>> => ({
   question: t("needs.question"),
   site: t("needs.site"),
   fit: t("needs.fit"),
@@ -39,12 +38,16 @@ const asks = (t: TFunction): Readonly<Record<Need["kind"], string>> => ({
   ready: t("needs.ready"),
   agent: t("needs.agent"),
   failed: t("needs.failed"),
+  inLine: t("needs.inLine"),
+  onComputer: t("needs.onComputer"),
 });
 
 /** The desktop's icons and colours for the same states (renderer/workspace/words.ts). */
-function markOf(kind: Need["kind"]): { readonly icon: LucideIcon; readonly tone: keyof Colours } {
+function markOf(kind: NeedLine): { readonly icon: LucideIcon; readonly tone: keyof Colours } {
   if (kind === "ready") return { icon: ClipboardCheck, tone: "ready" };
   if (kind === "failed") return { icon: CircleX, tone: "danger" };
+  if (kind === "inLine") return { icon: Clock, tone: "inkMuted" };
+  if (kind === "onComputer") return { icon: Monitor, tone: "inkMuted" };
   return { icon: CircleAlert, tone: "attention" };
 }
 
@@ -107,10 +110,9 @@ export function NeedRow({ need }: { readonly need: Need }) {
           <Words weight="medium">{need.company ?? t("needs.newApplication")}</Words>
           {need.role === null ? null : <Words tone="inkMuted">{need.role}</Words>}
         </View>
-        <Line {...markOf(need.kind)} text={asks(t)[need.kind]} />
-        {need.onComputer === true ? (
-          <Line icon={Monitor} tone="inkMuted" text={t("needs.onComputer")} />
-        ) : null}
+        {needLines(need).map((line) => (
+          <Line key={line} {...markOf(line)} text={asks(t)[line]} />
+        ))}
       </View>
     </View>
   );

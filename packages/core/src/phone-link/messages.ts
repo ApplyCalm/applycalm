@@ -86,6 +86,8 @@ const NeedsYou = Schema.Struct({
       kind: NeedKind,
       /** The same for as long as the same thing waits. */
       key: Schema.String,
+      /** The person asked for its next turn, which waits in the line for the agent at work. */
+      inLine: Schema.optionalKey(Schema.Literal(true)),
       /** No call of a phone answers it, so the person does that on the computer. */
       onComputer: Schema.optionalKey(Schema.Literal(true)),
     }),

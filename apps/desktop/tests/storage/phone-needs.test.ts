@@ -7,10 +7,12 @@ import { askApproval } from "@applycalm/core/approvals";
 import { handOff } from "@applycalm/core/fill";
 import { noteHeld } from "@applycalm/core/held-forms";
 import { startHelperRun } from "@applycalm/core/helpers";
+import { leaveLine } from "@applycalm/core/leave-line";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { endRun, startRun } from "@applycalm/core/runs";
 import { moveApplication } from "@applycalm/core/tracking";
+import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect } from "effect";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
@@ -154,6 +156,26 @@ for (const [what, kind, onComputer, leaves] of WAITS)
       const answered = heard.waiting.map((one) => [one.kind, one.onComputer]);
       assert.deepEqual(answered, [[kind, onComputer]]);
     }));
+
+void test("the list says that a failed application waits its turn once it is asked for again", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    const { workspace, data } = desk;
+    const application = await approvedFill(workspace, data, [ORCHARD]);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    const seen: (true | undefined)[] = [];
+    for (const step of [Effect.void, joinLine(application, {}), leaveLine(application)]) {
+      await workspace(step);
+      desk.access.jobChanged(application);
+      assert.deepEqual(await phone.next(), changed(application));
+      const heard = await phone.next();
+      assert.ok(heard.type === "needsYou");
+      assert.deepEqual([heard.waiting.length, heard.waiting[0]?.kind], [1, "failed"]);
+      seen.push(heard.waiting[0]?.inLine);
+    }
+    assert.deepEqual(seen, [undefined, true, undefined]);
+  }));
 
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
   withPhones(async (desk) => {

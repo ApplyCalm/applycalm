@@ -3,6 +3,7 @@
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import { type Attention, type AttentionKind, attentionOf } from "@applycalm/core/attention";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
+import { waitingLine } from "@applycalm/core/waiting-line";
 import type { Workspace } from "./workspace.ts";
 
 // What no call of a phone answers, by its kind: what the agent wants to do with the person's own
@@ -50,12 +51,15 @@ export class PhoneNeeds {
   /** Every application that waits on the person, the one changed last first. */
   async look(): Promise<NeedsYou> {
     const waiting: NeedsYou["waiting"][number][] = [];
+    const line = await this.#workspace(waitingLine);
+    const inLine = new Set(line.map(({ application }) => application));
     for (const { id, company, roleTitle, status } of await this.#workspace(listApplications)) {
       if (!AT_WORK.includes(status)) continue;
       const waits = await this.#waitsOf(id);
       if (waits === undefined) continue;
       const named = { application: String(id), company, role: roleTitle };
-      waiting.push({ ...named, kind: waits.kind, key: waits.key, ...onComputer(waits) });
+      const lined = inLine.has(id) ? ({ inLine: true } as const) : {};
+      waiting.push({ ...named, kind: waits.kind, key: waits.key, ...lined, ...onComputer(waits) });
     }
     return { type: "needsYou", waiting };
   }
