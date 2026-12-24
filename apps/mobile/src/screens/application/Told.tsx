@@ -21,6 +21,7 @@ const looks = (t: TFunction): Readonly<Record<Told, Look>> => ({
   lost: { icon: CircleAlert, tone: "attention", text: t("job.told.lost") },
   notArrived: { icon: CircleAlert, tone: "attention", text: t("job.told.notArrived") },
   answered: { icon: CircleCheck, tone: "success", text: t("job.told.answered") },
+  skipped: { icon: CircleCheck, tone: "success", text: t("job.told.skipped") },
 });
 
 interface ToldProps {

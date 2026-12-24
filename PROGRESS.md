@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The phone app holds the CV the person picks, their switches and comments on its changes, the file that goes and the pages of its PDF, which it drops as their screen closes.
 - 2026-12-24 A phone can ask for one page of the PDF that Approve CV would send. The computer draws it in a hidden window and sends a picture with the page's words, for as long as that approval waits.
 - 2026-12-24 The phone's list and the desktop's notification say Confirm the site when the site is a job board's or a frame's (Next 561).
 - 2026-12-24 The made-up form page of the tests checks who sends each message it takes, as CodeQL asked.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A phone's view of an application ends with the last things that happened on it, and a phone hears the computer's name.
 - 2026-12-24 The phone app keeps a pairing allowed while it was stopped, hears of the computer's new addresses, marks an old list until the new one comes, hides itself in the app switcher, refuses oversized messages on Android, and leaves the computer's list when the person presses Cancel just after Allow.
 - 2026-12-24 The test that times the guard's word lists takes the quickest of 100 rounds, so a busy computer no longer fails it.
-- 2026-12-24 A tab only the person used stays theirs alone after a turn fails to start there, and after its application was archived and brought back.

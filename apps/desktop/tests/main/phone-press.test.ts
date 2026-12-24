@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { CvAskSchema } from "../../src/shared/cv-ask.ts";
+import { CvAskSchema, CvSwitchesSchema } from "../../src/shared/cv-ask.ts";
+import { CvPageSchema } from "../../src/shared/cv-page.ts";
 import {
   ApplicationIdSchema,
   CvApprovalSchema,
@@ -12,6 +13,8 @@ import {
   StopJobSchema,
   RetrySchema,
 } from "../../src/shared/job.ts";
+import { CV_PAGES_MAX } from "@applycalm/core/phone-link/job";
+import { COMMENT_MAX } from "../../../mobile/src/jobs/cv-review.ts";
 import { ANSWER_MAX, type Press } from "../../../mobile/src/jobs/press.ts";
 
 const application = "7";
@@ -45,6 +48,7 @@ const PRESSES: readonly (readonly [Press, Schema.Top])[] = [
     { name: "askCvChanges", input: { ...ask, comments: [{ index: 0, text: "Shorter." }] } },
     CvAskSchema,
   ],
+  [{ name: "keepCvSwitches", input: { application, dropped: [1] } }, CvSwitchesSchema],
   [{ name: "tryJobAgain", input: { application, searchModel: null } }, RetrySchema],
   [{ name: "stopJob", input: { application, turnId: 4 } }, StopJobSchema],
 ];
@@ -58,6 +62,27 @@ const answer = (length: number) => ({
   number: 3,
   save: false,
   text: "a".repeat(length),
+});
+
+const page = (at: number) => ({ application, revision: REVISION, kept: [0], own: false, page: at });
+
+void test("the computer takes the look at each page the phone can show, and no more", () => {
+  const taken = Schema.is(CvPageSchema);
+  assert.deepEqual(
+    [0, 1, CV_PAGES_MAX, CV_PAGES_MAX + 1, 1.5].map((at) => taken(page(at))),
+    [false, true, true, false, false],
+  );
+});
+
+const comments = (length: number) => ({
+  ...ask,
+  comments: [{ index: 0, text: "a".repeat(length) }],
+});
+
+void test("the phone takes no longer comment than the computer does", () => {
+  const taken = Schema.is(CvAskSchema);
+  assert.equal(taken(comments(COMMENT_MAX)), true);
+  assert.equal(taken(comments(COMMENT_MAX + 1)), false);
 });
 
 void test("the phone takes no longer answer than the computer does", () => {

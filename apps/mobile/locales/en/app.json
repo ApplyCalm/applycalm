@@ -190,7 +190,8 @@
       "notArrived": "Your computer has not taken this. Send it again.",
       "answered": "Your computer no longer waits for what you sent. Below is where the application stands now.",
       "cvChanged": "This CV changed. Review the changes again before you approve it.",
-      "cvAtWork": "The agent is working on your comments. Its new changes will replace these."
+      "cvAtWork": "The agent is working on your comments. Its new changes will replace these.",
+      "skipped": "You skipped this job. The application moved to Archived on your computer."
     },
     "past": {
       "choseCv": "You chose a CV",
