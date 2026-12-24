@@ -1,16 +1,16 @@
 // The phone app's own live tab against the whole app: the person takes the page from the agent,
-// taps, zooms and scrolls it, sends the form, and loses the connection (ARCHITECTURE §8). Typing
-// comes from the computer here, as the app does not do that yet. The AI is the scripted stand-in.
-// Made-up data only (rule 8).
+// taps, types, zooms and scrolls it, chooses from its list, answers its message, sends the form, and
+// loses the connection (ARCHITECTURE §8). The AI is the scripted stand-in. Made-up data only (rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-app
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
-import { openApp } from "./phone-app.ts";
+import { type App, openApp } from "./phone-app.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -26,7 +26,7 @@ const untilWide = (tab: Page, width: number) =>
   shownWhen(tab, ({ wide }) => innerWidth === wide, { wide: width }, { timeout: STEP_MS });
 
 /** The person scrolls the page with a finger while it is longer than its room, and back. */
-async function scrolls(mine: Awaited<ReturnType<typeof openApp>>, at: Page) {
+async function scrolls(mine: App, at: Page) {
   mine.sized(LOW);
   await mine.shown("the low page", ({ drawn }) => drawn?.picture.height === LOW.height);
   mine.drags(40);
@@ -35,6 +35,43 @@ async function scrolls(mine: Awaited<ReturnType<typeof openApp>>, at: Page) {
   await shownWhen(at, () => scrollY === 0, undefined, { timeout: STEP_MS });
   mine.sized(FULL);
   await mine.shown("the full page", ({ drawn }) => drawn?.picture.height === FULL.height);
+}
+
+const holds = (at: Locator, text: string) =>
+  until(`the field to hold ${text}`, async () => (await at.inputValue()) === text || undefined);
+
+/** The person writes on after the agent's name, with a keyboard that corrects a word, and fills in
+ * the list. */
+async function fills(mine: App, at: Page) {
+  const name = at.locator("#full_name");
+  const keyboard = await mine.opensKeyboard(name);
+  // The page keeps its size under the keyboard, so nothing on it moves.
+  assert.equal(await at.evaluate(() => innerHeight), FULL.height);
+  keyboard.types(" Nuor");
+  keyboard.corrects(4, "نور 🌸");
+  await holds(name, "Rana Example نور 🌸");
+  mine.closesKeyboard();
+  const again = await mine.opensKeyboard(name);
+  again.takesBack();
+  again.takesBack();
+  await holds(name, "Rana Example نور");
+  again.presses("Tab");
+  // The list has the focus now, and takes no text.
+  await mine.shown("no keyboard", ({ typing }) => typing === undefined);
+  mine.closesKeyboard();
+  await mine.taps(at.locator("#city"), async () => mine.page.shown().list !== undefined);
+  const options = mine.page.shown().list?.options.map(({ label }) => label);
+  assert.deepEqual(options, ["Choose a city", "القاهرة", "大阪市"]);
+  mine.page.picks(2);
+  await holds(at.locator("#city"), "大阪市");
+}
+
+/** Presses Continue, and OK on the message the page asks with. */
+async function continues(mine: App, next: Locator) {
+  await mine.taps(next, async () => mine.page.shown().box !== undefined);
+  assert.equal(mine.page.shown().box?.message, "Is your name written as in your passport?");
+  mine.page.answers(true);
+  await mine.shown("the message gone", ({ box }) => box === undefined);
 }
 
 void test(
@@ -66,22 +103,23 @@ void test(
       assert.equal(mine.page.shown().yours, false);
       await mine.tapsOnce(at.locator("#next"));
       await mine.shown("control", ({ yours, told }) => yours && told === "took");
-      assert.equal(mine.box(), null);
+      assert.equal(mine.page.shown().box, undefined);
       await untilWide(at, FULL.width);
       await mine.shown("the narrow page", ({ drawn }) => drawn?.picture.width === FULL.width);
 
       await scrolls(mine, at);
-      await at.locator("#city").selectOption("大阪市");
+      await fills(mine, at);
 
       await mine.zoomsTo(at.locator("#next"));
       assert.equal(mine.page.fingers.lie().zoom, 2);
-      await mine.taps(at.locator("#next"), async () => mine.box() !== null);
-      // The page's own message waits for the computer until the app can answer it.
-      await mine.shown("where to go on", ({ told }) => told === "onComputer");
-      mine.saysOk();
-      await shown(at.locator("#code"), { timeout: STEP_MS });
-      await at.locator("#code").fill("482916");
+      await continues(mine, at.locator("#next"));
+      const code = at.locator("#code");
+      await shown(code, { timeout: STEP_MS });
+      (await mine.opensKeyboard(code)).types("482916");
+      await holds(code, "482916");
+      mine.closesKeyboard();
       await mine.taps(at.locator("#verify"), () => at.locator("#submit").isVisible());
+      assert.equal(await at.locator("#shown").innerText(), "Rana Example نور, 大阪市");
       assert.equal(submitted(), before);
       await mine.taps(at.locator("#submit"), async () => submitted() > before);
       await shown(at.getByText("Application received").first(), { timeout: STEP_MS });
@@ -126,12 +164,18 @@ void test(
       await mine.tapsOnce(frame.locator("#next"));
       mine.link.front();
       await mine.shown("a new picture", (one) => one.drawn !== undefined && !one.old);
-      assert.equal(mine.box(), null);
+      assert.equal(mine.page.shown().box, undefined);
       await mine.page.takeControl();
       await mine.shown("the narrow page", (one) => one.drawn?.picture.width === FULL.width);
-      await mine.taps(frame.locator("#next"), async () => mine.box() !== null);
-      mine.saysOk();
-      await shown(frame.locator("#code"), { timeout: STEP_MS });
+      await continues(mine, frame.locator("#next"));
+      const code = frame.locator("#code");
+      await shown(code, { timeout: STEP_MS });
+      // A frame of another site takes the phone's text too, once the person tapped in it.
+      const keyboard = await mine.opensKeyboard(code);
+      keyboard.types("48291٦");
+      keyboard.corrects(1, "6");
+      await holds(code, "482916");
+      mine.closesKeyboard();
       await mine.page.handBack();
       assert.deepEqual([mine.page.shown().yours, mine.page.shown().told], [false, undefined]);
     } finally {

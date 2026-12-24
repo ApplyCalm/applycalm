@@ -5,13 +5,14 @@ import type { Locator } from "playwright-core";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
 import type { Became } from "@applycalm/core/phone-link/live-tab";
-import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "../../../mobile/src/link/clock.ts";
 import { KeptComputer } from "../../../mobile/src/link/kept.ts";
 import { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
 import type { Finger } from "../../../mobile/src/live/fingers.ts";
 import { scaleOf, type Point } from "../../../mobile/src/live/lie.ts";
-import { LivePage, type PageShown } from "../../../mobile/src/live/live-page.ts";
+import { LivePage } from "../../../mobile/src/live/live-page.ts";
+import type { PageShown } from "../../../mobile/src/live/page-shown.ts";
+import { START } from "../../../mobile/src/live/typed.ts";
 import { LiveTabs } from "../../../mobile/src/live/tabs.ts";
 import { TestBox } from "../../../mobile/tests/link/test-box.ts";
 import { testCrypto } from "../../../mobile/tests/link/test-crypto.ts";
@@ -94,6 +95,20 @@ function handOn(page: LivePage, became: readonly Became[]) {
   };
 }
 
+/** The phone's keyboard, which changes the text of the app's own field as a real one does. */
+const keyboardOf = (page: LivePage) => ({
+  /** One letter after another, faster than the page takes them. */
+  types: (text: string) => {
+    for (const letter of text) page.types((page.shown().typing ?? START) + letter);
+  },
+  /** Puts `word` in place of the last `letters`, as a keyboard that corrects does. */
+  corrects: (letters: number, word: string) =>
+    page.types((page.shown().typing ?? START).slice(0, -letters) + word),
+  presses: page.presses,
+  /** Backspace in a field with nothing typed in it since the tap. */
+  takesBack: () => page.types(""),
+});
+
 /** Opens the app on the phone whose key is `own`, with `application` before the person. */
 export async function openApp(own: KeyPair, invite: Invite, application: string) {
   const safe = new TestBox();
@@ -101,10 +116,8 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
   await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
   const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
   const page = new LivePage(application, { link, tabs: new LiveTabs(link, clock), clock, now });
-  let asked: Extract<FromComputer, { readonly type: "box" }>["box"] = null;
   const became: Became[] = [];
   link.onMessage((message) => {
-    if (message.type === "box") asked = message.box;
     if (message.type === "input") became.push(message.became);
   });
   page.listen(() => {
@@ -123,11 +136,15 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
     link,
     page,
     shown,
-    box: () => asked,
-    /** Presses OK on the page's own message, which the app does not show yet. */
-    saysOk: () => {
-      const [box, tab] = [asked?.id ?? 0, page.shown().tab?.id ?? 0];
-      link.tell({ type: "answerBox", id: 900_000, tab, box, ok: true });
+    /** Taps the field `target` and gives the phone's keyboard, which takes room from the page. */
+    opensKeyboard: async (target: Locator) => {
+      await hand.taps(target, async () => page.shown().typing !== undefined);
+      page.sized({ width: 390, height: 300 }, true);
+      return keyboardOf(page);
+    },
+    closesKeyboard: () => {
+      page.stopsTyping();
+      hand.sized({ width: 390, height: 640 });
     },
     close: () => {
       page.watched(false);
@@ -135,3 +152,6 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
     },
   };
 }
+
+/** The phone app with an application before the person. */
+export type App = Awaited<ReturnType<typeof openApp>>;
