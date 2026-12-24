@@ -24,15 +24,34 @@ export const giveProfile = (application: number, profile: string) =>
     `;
   });
 
-/** Gives every application with none the profile `profile`, as another becomes the default. */
-export const keepDefault = (profile: string) =>
+/** Runs `adding`, which makes an application, and gives it the profile `profile`, or neither. */
+export const addedIn = <E, R>(profile: string, adding: Effect.Effect<number, E, R>) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`
-      INSERT INTO application_profiles (application_id, profile)
-      SELECT id, ${profile} FROM applications WHERE true
-      ON CONFLICT(application_id) DO NOTHING
-    `;
+    return yield* sql.withTransaction(
+      Effect.tap(adding, (application) => giveProfile(application, profile)),
+    );
+  });
+
+/**
+ * Gives every application in the default profile a row that names it, `profile`, as another becomes
+ * the default. One whose own is none of `known`, those there are, was in the default too.
+ */
+export const keepDefault = (profile: string, known: readonly string[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const keeping = Effect.gen(function* () {
+      yield* sql`
+        UPDATE application_profiles SET profile = ${profile}
+        WHERE NOT ${sql.in("profile", known)}
+      `;
+      yield* sql`
+        INSERT INTO application_profiles (application_id, profile)
+        SELECT id, ${profile} FROM applications WHERE true
+        ON CONFLICT(application_id) DO NOTHING
+      `;
+    });
+    yield* sql.withTransaction(keeping);
   });
 
 /** Leaves the applications of `profile`, which the person removed, in the default profile. */

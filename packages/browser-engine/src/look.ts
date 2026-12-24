@@ -243,10 +243,13 @@ async function shotThrough(page: WebContents, debuggee: Debugger): Promise<strin
  * page's place under a menu (DESIGN.md). It comes through whoever holds the debugger, and
  * through the look for the length of the call when nothing does. A page whose renderer crashed
  * draws nothing, and a tab that is closing or closed has no page, so none of them has a picture,
- * and one on its way as the renderer goes gives none.
+ * nor does one that waits for its next page. One on its way as the renderer goes gives none.
  */
 export async function pictureOf(page: WebContents): Promise<string | undefined> {
   if (page.isDestroyed() || page.isCrashed()) return undefined;
+  // Chromium answers no command about the page while the site has yet to answer a load, which can
+  // take minutes, as with a form on its way.
+  if (page.isWaitingForResponse()) return undefined;
   // A needed debugger that nothing holds is in the turn after Chromium ended the tab's session. The
   // tab may be closing, so nothing attaches for a picture, and it is taken back a turn on.
   if (needed(page) && !holdings.has(page)) return undefined;

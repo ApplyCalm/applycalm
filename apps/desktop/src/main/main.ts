@@ -306,23 +306,22 @@ function serveJobRuns(
     underWay: pageWork,
   });
   const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
-  const { agentOf, settings, tab, pages, currentTab, held, playbooks } = setup;
+  const { agentOf, settings, tab, pages, currentTab, openJob, held, playbooks } = setup;
   const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
-  const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };
+  const browser = { tab, currentTab, openJob, held, playbooks };
+  const served = { runs, watch, workspace, agentOf, settings, files, changed, ...browser };
   serveJobs(window, {
     ...served,
-    playbooks,
     directModels: setup.providers.directModels,
     piLevels: setup.providers.piCatalog.levels,
     cliListed: setup.providers.cliCatalog.listed,
     cliLevels: setup.providers.cliCatalog.levels,
-    held,
     counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,
   });
-  serveDelete(window, { ...served, folder, held, pages, failed: caught.actionFailed });
+  serveDelete(window, { ...served, folder, pages, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
-  const takes = takeOnShow(setup.openJob, runs.takeControl);
+  const takes = takeOnShow(openJob, runs.takeControl);
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     takes(fill).catch(caught.takeFailed),
   );

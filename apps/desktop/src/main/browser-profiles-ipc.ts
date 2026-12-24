@@ -18,7 +18,7 @@ import type { ProfilePages } from "./profile-pages.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import type { Workspace } from "./workspace.ts";
 
-type Runs = Pick<JobRuns, "betweenTurns" | "movesTabs">;
+type Runs = Pick<JobRuns, "betweenTurns" | "keepsTabs" | "movesTabs">;
 
 interface Served {
   readonly profiles: BrowserProfiles;
@@ -34,7 +34,7 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
   handle(window, PROFILE_CHANNELS.add, ProfileAddSchema, ({ name }) => profiles.add(name));
   handle(window, PROFILE_CHANNELS.rename, ProfileSchema, profiles.rename);
   handle(window, PROFILE_CHANNELS.choose, ProfileIdSchema, (id) =>
-    runs.betweenTurns(() => profiles.choose(id)),
+    runs.betweenTurns(() => profiles.choose(id, pages.isOpen())),
   );
   handle(window, PROFILE_CHANNELS.use, MadeProfileSchema, async (id) => ({
     sites: await sitesIn(id),
@@ -51,14 +51,21 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
   handle(window, PROFILE_CHANNELS.of, ProfileOfSchema, (application) =>
     profiles.of(numberOf(application)),
   );
+  handle(window, PROFILE_CHANNELS.kept, ProfileOfSchema, (application) => {
+    const id = numberOf(application);
+    return runs.keepsTabs(id, () => pages.sending(id));
+  });
   handle(window, PROFILE_CHANNELS.give, ProfileGiveSchema, async ({ application, profile }) => {
     const id = numberOf(application);
     let reopen: (() => Promise<void>) | undefined;
-    const given = await runs.movesTabs(id, async (givesUp) => {
-      reopen = await pages.move(id, async () => {
-        await profiles.give(id, profile);
-        givesUp();
-      });
+    const given = await runs.movesTabs(id, {
+      sending: () => pages.sending(id),
+      move: async (givesUp) => {
+        reopen = await pages.move(id, async () => {
+          await profiles.give(id, profile);
+          givesUp();
+        });
+      },
     });
     await reopen?.();
     return given;
@@ -66,7 +73,7 @@ function serveProfiles(window: BrowserWindow, { profiles, pages, runs }: Served)
 }
 
 /** The profiles as the browser takes them. */
-export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "begins"> {
+export interface ServedProfiles extends Pick<BrowserProfiles, "of" | "adds"> {
   /** Answers the page's calls for the profiles from now on, whose tabs are `pages`. */
   readonly serve: (pages: ProfilePages) => void;
 }
@@ -100,14 +107,15 @@ export async function startProfiles(
   const profiles = await browserProfiles({ data, workspace, settings, foundName, failed });
   return {
     of: profiles.of,
-    begins: profiles.begins,
+    adds: profiles.adds,
     serve: (pages) =>
       serveProfiles(window, {
         profiles,
         pages,
         runs: {
           betweenTurns: (step) => served(runs()).betweenTurns(step),
-          movesTabs: (application, move) => served(runs()).movesTabs(application, move),
+          keepsTabs: (application, sending) => served(runs()).keepsTabs(application, sending),
+          movesTabs: (application, leaving) => served(runs()).movesTabs(application, leaving),
         },
       }),
   };

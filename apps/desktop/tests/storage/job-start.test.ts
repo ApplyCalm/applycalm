@@ -61,6 +61,47 @@ void test("a link on LinkedIn or Indeed starts an application and its first turn
   }
 });
 
+void test("a new application is added in its browser profile before its first turn", () =>
+  inWorkspace(async (workspace, folder) => {
+    const order: string[] = [];
+    const searched = Promise.withResolvers<void>();
+    const next: NextTurns = {
+      workspace,
+      folder,
+      changed: () => undefined,
+      playbooks: [],
+      appLanguage: () => "en",
+      adds: async (adding, from) => {
+        const application = await workspace(adding);
+        order.push(`added from ${String(from)}`);
+        return application;
+      },
+      runTurn: async (scope) => {
+        order.push("link" in scope ? "a job turn" : "a search");
+        if (!("link" in scope)) searched.resolve();
+        return false;
+      },
+      runIfIdle: async () => false,
+    };
+    await startJob(next, LINKS[0] ?? "", { from: 7 });
+    await startSent(next, LINKS[1] ?? "");
+    await startSent(next, "Orchard Lane, support engineer");
+    await searched.promise;
+    assert.deepEqual(order, [
+      "added from 7",
+      "a job turn",
+      "added from undefined",
+      "a job turn",
+      "added from undefined",
+      "a search",
+    ]);
+    // One that could not be added starts no turn.
+    const refused = new Error("The disk refused.");
+    const failing: NextTurns = { ...next, adds: () => Promise.reject(refused) };
+    await assert.rejects(startJob(failing, LINKS[0] ?? ""), refused);
+    assert.equal(order.length, 6);
+  }));
+
 void test("text that is no link starts nothing", () => {
   assert.deepEqual(linkToRun("Orchard Lane, support engineer"), { kind: "notLink" });
   assert.deepEqual(linkToRun("file:///Users/rana/cv.pdf"), { kind: "notLink" });

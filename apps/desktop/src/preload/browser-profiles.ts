@@ -3,6 +3,7 @@ import { ipcRenderer } from "electron";
 import {
   parseProfileGiven,
   parseProfileId,
+  parseProfileKept,
   parseProfileRemoved,
   parseProfileUse,
   PROFILE_CHANNELS,
@@ -22,6 +23,8 @@ export const profilesBridge: ProfilesBridge = {
     parseProfileRemoved(await ipcRenderer.invoke(PROFILE_CHANNELS.remove, id)),
   getProfileOf: async (application) =>
     parseProfileId(await ipcRenderer.invoke(PROFILE_CHANNELS.of, application)),
+  getProfileKept: async (application) =>
+    parseProfileKept(await ipcRenderer.invoke(PROFILE_CHANNELS.kept, application)),
   giveProfile: async (given) =>
     parseProfileGiven(await ipcRenderer.invoke(PROFILE_CHANNELS.give, given)),
 };

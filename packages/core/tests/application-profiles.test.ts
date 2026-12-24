@@ -1,10 +1,12 @@
 // The browser profile the person gave each application (ARCHITECTURE §4.1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Result } from "effect";
+import { Effect, Exit, Result } from "effect";
+import { SqlClient } from "effect/sql";
 import {
   applicationProfiles,
   applicationsAtWork,
+  addedIn,
   forgetProfile,
   giveProfile,
   keepDefault,
@@ -13,6 +15,7 @@ import {
   addApplication,
   type ApplicationStatus,
   ApplicationNotFound,
+  listApplications,
   type NewApplication,
 } from "../src/applications.ts";
 import { storageLayer } from "../src/storage.ts";
@@ -29,6 +32,7 @@ const job = (at: number, status: ApplicationStatus = "in_progress"): NewApplicat
 });
 
 const WORK = "3b0c1d7e-0000-4000-8000-000000000001";
+const LOST = "3b0c1d7e-0000-4000-8000-000000000002";
 
 void test("an application keeps the profile it was given, and has none before", () =>
   inFolder(async (folder) => {
@@ -55,7 +59,7 @@ void test("a new default leaves every application there is in the profile it was
         const own = yield* addApplication(job(1));
         const plain = yield* addApplication(job(2));
         yield* giveProfile(own, WORK);
-        yield* keepDefault("1");
+        yield* keepDefault("1", ["1", WORK]);
         const later = yield* addApplication(job(3));
         return { own, plain, later, profiles: yield* applicationProfiles };
       }),
@@ -63,6 +67,46 @@ void test("a new default leaves every application there is in the profile it was
     assert.equal(seen.profiles.get(seen.own), WORK);
     assert.equal(seen.profiles.get(seen.plain), "1");
     assert.equal(seen.profiles.has(seen.later), false, "one added later is in the new default");
+  }));
+
+void test("one in a profile the settings lost stays in the default it had, as the default changes", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const lost = yield* addApplication(job(1));
+        const own = yield* addApplication(job(2));
+        yield* giveProfile(lost, LOST);
+        yield* giveProfile(own, WORK);
+        yield* keepDefault("1", ["1", WORK]);
+        return { lost, own, profiles: yield* applicationProfiles };
+      }),
+    );
+    assert.deepEqual(
+      [seen.profiles.get(seen.lost), seen.profiles.get(seen.own)],
+      ["1", WORK],
+      "its pages open where they did before the change",
+    );
+  }));
+
+void test("an application is added in its profile, or not at all", () =>
+  inFolder(async (folder) => {
+    const seen = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const id = yield* addedIn(WORK, addApplication(job(1)));
+        const sql = yield* SqlClient.SqlClient;
+        yield* sql`DROP TABLE application_profiles`;
+        const failed = yield* Effect.exit(addedIn(WORK, addApplication(job(2))));
+        return { id, failed: Exit.isFailure(failed), kept: yield* listApplications };
+      }),
+    );
+    assert.equal(seen.failed, true);
+    assert.deepEqual(
+      seen.kept.map(({ id }) => id),
+      [seen.id],
+      "a second try adds no second one",
+    );
   }));
 
 void test("a removed profile leaves its applications in the default one", () =>

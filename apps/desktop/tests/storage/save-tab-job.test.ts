@@ -10,6 +10,8 @@ interface Started {
   readonly link: string;
   readonly title: string | null;
   readonly search: number | null;
+  /** The application whose page it was saved from. */
+  readonly from?: number;
 }
 
 const tab = (address: string, title: string, failed?: string, loading = false): TabState => ({
@@ -25,14 +27,21 @@ const tab = (address: string, title: string, failed?: string, loading = false): 
 });
 
 /** Presses Save this job on `current`, and notes what it started and whom it told. */
-async function save(current: TabState | null, busy = false, search: number | null = null) {
+async function save(
+  current: TabState | null,
+  busy = false,
+  search: number | null = null,
+  open?: number,
+) {
   const started: Started[] = [];
   const changed: number[] = [];
   const services = {
     currentTab: () => current,
+    openJob: () => open,
     busy: () => busy,
     start: async (link: string, as: StartsAs) => {
-      started.push({ link, title: as.roleTitle ?? null, search: as.search ?? null });
+      const { roleTitle: title = null, search: into = null, from } = as;
+      started.push({ link, title, search: into, ...(from === undefined ? {} : { from }) });
       return { kind: "started" as const, application: 12 };
     },
     changed: (id: number) => changed.push(id),
@@ -104,6 +113,13 @@ void test("a blank tab title becomes null and a long title is capped at 200 char
 void test("Save this job refuses to interrupt a working turn", async () => {
   const saved = await save(tab("https://orchard-lane.example/careers/1", "Designer"), true);
   assert.deepEqual(saved, { result: { kind: "none" }, started: [], changed: [] });
+});
+
+void test("a job saved from an application's page starts beside it, in its browser profile", async () => {
+  const saved = await save(tab("https://orchard-lane.example/jobs/2", "Editor"), false, null, 7);
+  assert.deepEqual(saved.started, [
+    { link: "https://orchard-lane.example/jobs/2", title: "Editor", search: null, from: 7 },
+  ]);
 });
 
 void test("a job saved inside a job search starts in it", async () => {

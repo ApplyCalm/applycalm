@@ -20,17 +20,19 @@ export interface PaneProfile {
   readonly current: BrowserProfile | undefined;
   /** The one the person picked while a page is open, until they say yes or no. */
   readonly asked: BrowserProfile | undefined;
+  /** Whether the change they were asked about closes other tabs too. */
+  readonly closesOthers: boolean;
   readonly trouble: Trouble | undefined;
   readonly pick: (id: string) => void;
   readonly answer: (yes: boolean) => void;
   readonly dismiss: () => void;
 }
 
-/** The profile `application` is in, or, with none, the next new one's. `page` says one is open. */
+/** The profile `application` is in, or, with none, the next new one's. `tabs` have a page open. */
 export function usePaneProfile(
   application: string | undefined,
   settings: Settings,
-  page: boolean,
+  tabs: number,
 ): PaneProfile {
   const [id, setId] = useState<string>();
   const [asked, setAsked] = useState<string>();
@@ -46,34 +48,40 @@ export function usePaneProfile(
   }, [settings, read]);
   const all = profilesOf(settings);
   const choices = all.length > 1 ? all : [];
-  const give = async (profile: string) => {
+  const tried = (step: () => Promise<Trouble | undefined>) => {
     setTrouble(undefined);
-    try {
-      const given = await window.applycalm.giveProfile({
-        application: application ?? null,
-        profile,
-      });
-      if (given !== "given") setTrouble(given);
-      await read();
-    } catch (error) {
+    step().then(setTrouble, (error: unknown) => {
       console.error(error);
       setTrouble("failed");
-    }
+    });
+  };
+  const give = async (profile: string) => {
+    const change = { application: application ?? null, profile };
+    const given = await window.applycalm.giveProfile(change);
+    await read();
+    return given === "given" ? undefined : given;
   };
   const find = (wanted: string | undefined) => choices.find((one) => one.id === wanted);
   return {
     choices,
     current: find(id),
     asked: find(asked),
+    closesOthers: tabs > 1,
     trouble,
     pick: (picked) => {
       if (picked === id) return;
-      if (page) setAsked(picked);
-      else void give(picked);
+      tried(async () => {
+        // What refuses the change says so before the person is asked about it.
+        const kept = await window.applycalm.getProfileKept(application ?? null);
+        if (kept !== null) return kept;
+        if (tabs === 0) return give(picked);
+        setAsked(picked);
+        return undefined;
+      });
     },
     answer: (yes) => {
       setAsked(undefined);
-      if (yes && asked !== undefined) void give(asked);
+      if (yes && asked !== undefined) tried(() => give(asked));
     },
     dismiss: () => setTrouble(undefined),
   };
@@ -94,8 +102,16 @@ export function useProfileGroup({ choices, current, pick }: PaneProfile): Picker
   ];
 }
 
-/** The profile's name, before the address its sign-ins are for. */
-export function ProfileMark({ current }: Pick<PaneProfile, "current">) {
+interface ProfileMarkProps extends Pick<PaneProfile, "current"> {
+  /** The agent works, so Take control stands in the toolbar too and the name needs a wider pane. */
+  readonly crowded: boolean;
+}
+
+/**
+ * The profile's name, before the address its sign-ins are for. It gives way before anything else of
+ * the toolbar: it is cut first, and then wraps out of sight and leaves the icon.
+ */
+export function ProfileMark({ current, crowded }: ProfileMarkProps) {
   const { t } = useTranslation();
   const nameOf = useProfileName();
   if (current === undefined) return null;
@@ -104,11 +120,16 @@ export function ProfileMark({ current }: Pick<PaneProfile, "current">) {
     <p
       data-part="browser-profile"
       title={said}
-      className="ms-1 flex max-w-28 min-w-0 shrink-0 items-center gap-1 text-small text-ink-muted"
+      className="ms-1 flex h-7 max-w-28 min-w-4 shrink-999 flex-wrap content-start gap-1 overflow-hidden text-small text-ink-muted"
     >
-      <Icon icon={CircleUserRound} />
+      <span className="grid h-7 place-items-center">
+        <Icon icon={CircleUserRound} />
+      </span>
       <span className="sr-only">{said}</span>
-      <bdi aria-hidden className="truncate @max-[34rem]/toolbar:hidden">
+      <bdi
+        aria-hidden
+        className={`max-w-max min-w-0 grow basis-10 truncate leading-7! ${crowded ? "@max-[42rem]/toolbar:hidden" : "@max-[34rem]/toolbar:hidden"}`}
+      >
         {nameOf(current)}
       </bdi>
     </p>
@@ -116,7 +137,7 @@ export function ProfileMark({ current }: Pick<PaneProfile, "current">) {
 }
 
 /** What stands under the toolbar of a change of profile: its question, or why it was not made. */
-export function ProfileRow({ asked, trouble, answer, dismiss }: PaneProfile) {
+export function ProfileRow({ asked, closesOthers, trouble, answer, dismiss }: PaneProfile) {
   const { t } = useTranslation();
   const nameOf = useProfileName();
   if (asked !== undefined) {
@@ -134,6 +155,7 @@ export function ProfileRow({ asked, trouble, answer, dismiss }: PaneProfile) {
         onConfirm={() => answer(true)}
       >
         <p>{t("browser.profileReloads")}</p>
+        {closesOthers ? <p>{t("browser.profileOthers")}</p> : null}
       </ConfirmDialog>
     );
   }
@@ -141,6 +163,7 @@ export function ProfileRow({ asked, trouble, answer, dismiss }: PaneProfile) {
   const why = {
     working: t("browser.profileWorking"),
     held: t("browser.profileHeld"),
+    sending: t("browser.profileSending"),
     failed: t("browser.profileFailed"),
   };
   return (

@@ -27,6 +27,7 @@ import { tailoringTurn } from "./job-tailor.ts";
 import { messagesTo, toldAfterSiteTo } from "./job-told.ts";
 import type { Language } from "../shared/settings.ts";
 import { type UnderWay, untilOver } from "./under-way.ts";
+import type { AddsApplication } from "./browser-profiles.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What a request says of its place in the line, and what it goes on with once its turn comes. */
@@ -70,8 +71,8 @@ export interface NextTurns {
   /** The line the turns of one application wait in while another's are at work. None without it. */
   readonly line?: LineUp | undefined;
   readonly asks?: Asks;
-  /** Hears of a new application before its first turn. */
-  readonly begins?: ((application: number) => Promise<void>) | undefined;
+  /** Adds a new application in its browser profile. Without it, one is added in the default. */
+  readonly adds?: AddsApplication | undefined;
 }
 
 /** Runs `turns` once `application`'s turn in the line comes. A quit waits until they are over. */

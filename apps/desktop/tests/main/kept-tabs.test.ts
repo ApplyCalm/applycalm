@@ -29,6 +29,7 @@ function browser(first: number) {
         tabOwners.forget(page.id);
       },
       profileOf: (application) => profiles.get(application) ?? "1",
+      alone: ({ page }) => !popups.has(page.id),
     },
     (application) => waiting.has(application),
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
@@ -262,6 +263,30 @@ void test("at the most the app keeps, a tab no page needs makes way for one in a
   } finally {
     end();
     tabOwners.forget(10_050);
+  }
+});
+
+void test("tabs with a page opened from the first one make way for none, even past the most", () => {
+  const { tabs, popups, profiles, closed, turn, end } = browser(10_200);
+  try {
+    for (const application of [1, 2, 3, 4, 5, 6]) {
+      profiles.set(application, `profile ${application}`);
+      turn(application);
+    }
+    // Nothing the guard held waits in any of them, but the person may have typed in these.
+    for (const id of [10_200, 10_201, 10_202, 10_203, 10_204, 10_205]) popups.set(id, [id + 50]);
+    profiles.set(7, "work");
+    assert.equal(tabs.persons(7).page.id, 10_206, "for a page the person opens");
+    profiles.set(8, "third");
+    popups.set(10_206, [10_256]);
+    assert.equal(turn(8), 10_207, "nor for the agent's next turn");
+    assert.deepEqual([closed, tabs.all().length], [[], MOST_KEPT + 3]);
+    popups.delete(10_201);
+    profiles.set(9, "fourth");
+    assert.equal(tabs.persons(9).page.id, 10_208);
+    assert.deepEqual(closed, [10_201], "once that page closed, its tab does");
+  } finally {
+    end();
   }
 });
 

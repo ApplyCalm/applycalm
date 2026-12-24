@@ -11,6 +11,7 @@ import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
 import { sameAgent, shownAgentOf, type StartJob } from "../shared/shown-agent.ts";
 import { sentJob } from "../shared/sent-job.ts";
+import type { AddsApplication } from "./browser-profiles.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent } from "./run-agent.ts";
 
@@ -40,7 +41,12 @@ export function firstTurnWith(next: NextTurns, chosen: AgentChoice): NextTurns {
 export interface StartsAs {
   readonly roleTitle?: string | null;
   readonly search?: number | null;
+  /** The application whose page it was saved from, whose browser profile it starts in. */
+  readonly from?: number | undefined;
 }
+
+const addsOf = ({ adds, workspace }: NextTurns): AddsApplication =>
+  adds ?? ((adding) => workspace(adding));
 
 /** The link the person sent, as the tab would open it, or why it starts no run. */
 export function linkToRun(sent: string): { readonly link: string } | StartResult {
@@ -56,12 +62,12 @@ export function linkToRun(sent: string): { readonly link: string } | StartResult
 export async function startJob(
   next: NextTurns,
   sent: string,
-  { roleTitle = null, search = null }: StartsAs = {},
+  { roleTitle = null, search = null, from }: StartsAs = {},
 ): Promise<StartResult> {
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
   const { link } = checked;
-  const application = await next.workspace(
+  const application = await addsOf(next)(
     addedTo(
       search,
       addApplication({
@@ -72,8 +78,8 @@ export async function startJob(
         status: "in_progress",
       }),
     ),
+    from,
   );
-  await next.begins?.(application);
   // A message the person sends before the turn is at work is in it.
   void turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
   return { kind: "started", application };
@@ -91,8 +97,7 @@ export async function startSent(
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link, { search });
-  const application = await next.workspace(addedTo(search, startFromWords(job.words)));
-  await next.begins?.(application);
+  const application = await addsOf(next)(addedTo(search, startFromWords(job.words)));
   void searchThenJob(next, application);
   return { kind: "started", application };
 }

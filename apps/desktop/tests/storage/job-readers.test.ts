@@ -35,6 +35,7 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
       open: (profile) => ({ profile, page: { id: (made += 1), isDestroyed: () => false } }),
       close: () => assert.fail("There is room for every tab"),
       profileOf: () => "1",
+      alone: () => true,
     },
     (application) => application === FILLED,
     () => [],
