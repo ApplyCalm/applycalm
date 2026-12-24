@@ -30,6 +30,7 @@ import { checkMacApp, macApps } from "./mac-app.ts";
 import { writeNotices } from "./notices.ts";
 import { ABOUT, encryptsCookies, packConfig } from "./pack-config.ts";
 import { writePlaybooks } from "./playbooks.ts";
+import { bundlePreload } from "./preload-bundle.ts";
 import { signingOf, withKeyFile } from "./signing.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -64,6 +65,7 @@ function checksums(): Record<string, string> {
 
 const src = (file: string) => join(desktop, "src", file);
 const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
+const PRESS_READER = join(desktop, "../../packages/browser-engine/src/press-reader.ts");
 
 async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   const results = await Promise.all([
@@ -111,15 +113,9 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
       target: "node",
       format: "esm",
     }),
-    // A sandboxed preload cannot import, so it is one CommonJS file.
-    Bun.build({
-      entrypoints: [src("preload/preload.ts")],
-      outdir,
-      naming: "preload.cjs",
-      target: "node",
-      format: "cjs",
-      external: ["electron"],
-    }),
+    bundlePreload(src("preload/preload.ts"), outdir, "preload.cjs"),
+    // The one script of the app that a site's page runs, in a world of its own.
+    bundlePreload(PRESS_READER, outdir, "press-reader.cjs"),
   ]);
   for (const result of results) {
     if (!result.success) throw new AggregateError(result.logs, "Bun.build failed");

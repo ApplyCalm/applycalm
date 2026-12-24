@@ -30,6 +30,11 @@
         <label><input name="remote" type="checkbox" /> I can work from home</label>
         <button>Submit application</button>
       </form>
+      <form id="busy">
+        <label>Full name <input name="name" autocomplete="off" /></label>
+        <label>Email <input name="email" autocomplete="off" /></label>
+        <button>Submit application</button>
+      </form>
       <form id="steps">
         <h2>Step 1 of 2</h2>
         <label>Full name <input name="name" autocomplete="off" /></label>
@@ -182,6 +187,43 @@
         script.remove();
         said.textContent = "Thank you! Your application has been submitted.";
       });
+
+      // A page whose other scripts keep it busy as the pointer comes, so a press waits its turn. It
+      // gives thanks as soon as it hears the press, before the site has the form.
+      const busy = document.forms.busy;
+      const works = () => {
+        const until = performance.now() + 100;
+        while (performance.now() < until);
+        if (busy.isConnected) setTimeout(works);
+      };
+      if (kind === "busy") addEventListener("pointermove", works, { once: true });
+      busy.addEventListener("submit", (event) => {
+        event.preventDefault();
+        busy.remove();
+        said.textContent = "Thank you! Your application has been submitted.";
+        void post(action);
+      });
+
+      // The page has the reads of its own world name every button as the one that sends, and makes
+      // a press of its own on it, while the person saves their form.
+      if (kind === "rigged") {
+        document.forms.exit.hidden = false;
+        document.forms.exit.action = "/sent/thanks";
+        const shown = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "innerText");
+        Object.defineProperty(HTMLElement.prototype, "innerText", {
+          ...shown,
+          get() {
+            return this.matches("button") ? "Submit application" : shown.get.call(this);
+          },
+        });
+        const [saving, sending] = document.forms.exit.querySelectorAll("button");
+        saving.addEventListener("pointerdown", () => {
+          for (const type of ["pointerdown", "keydown"])
+            sending.dispatchEvent(
+              new KeyboardEvent(type, { key: "Enter", bubbles: true, composed: true }),
+            );
+        });
+      }
 
       const steps = document.forms.steps;
       steps.addEventListener("submit", async (event) => {

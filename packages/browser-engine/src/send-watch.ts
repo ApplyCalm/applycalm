@@ -6,6 +6,7 @@ import { counts } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
+import { pressLands, type Said } from "./press-said.ts";
 import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
@@ -16,7 +17,7 @@ import {
   type Look,
   lookBefore,
   lookLetGo,
-  type Said,
+  saidAt,
   saidBy,
   wait,
 } from "./send-looks.ts";
@@ -118,17 +119,21 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
   };
   page.on("before-mouse-event", ({ defaultPrevented }, { type, clickCount = 1 }) => {
     // The second press of a double click is the first one's. One the app takes is none.
-    if (defaultPrevented || type !== "mouseDown" || clickCount > 1) return;
+    if (defaultPrevented || type !== "mouseDown") return;
+    const landed = pressLands(page);
+    if (clickCount > 1) return;
     goesOn();
-    if (!agentActing()) lookBefore(page, "pointer");
+    if (!agentActing()) lookBefore(page, "pointer", landed);
   });
   page.on("before-input-event", ({ defaultPrevented }, { type, key, isAutoRepeat }) => {
     // One the app takes never reaches the page. One held down is one press. Shift alone is none.
     if (defaultPrevented || type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
     goesOn();
+    const sends = key === "Enter" || key === " ";
+    const landed: Said = sends ? pressLands(page) : new Map();
     if (agentActing()) return;
-    if (key !== "Enter" && key !== " ") forgetLook(page);
-    else lookBefore(page, key === " " ? "space" : "enter");
+    if (sends) lookBefore(page, key === " " ? "space" : "enter", landed);
+    else forgetLook(page);
   });
   page.on("did-start-navigation", ({ isMainFrame, frame }) => {
     const sending = sendings.get(page);
@@ -203,8 +208,8 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   if (sendings.get(sending.page) === sending) sendings.delete(sending.page);
   // No site ever had it.
   if (!sending.reached && sending.open.size === 0) return;
-  const { addresses, said } = sending.before;
-  const seen = await said;
+  const { addresses } = sending.before;
+  const seen = await saidAt(sending.before);
   const ids = countsIn(sending, seen);
   const before = together(seen, ids);
   const sends = before !== undefined && pressSends(before);
@@ -239,8 +244,8 @@ const mayYetSay = ({ open, until = 0 }: Sending): boolean =>
 
 /** Reads the page of `sending` until it says thanks, or its time is up. */
 async function follow(sending: Sending): Promise<void> {
-  const seen = await sending.before.said;
   const { before, holds } = sending;
+  const seen = await saidAt(before);
   let times = 0;
   let kept = false;
   while (!sending.over && mayYetSay(sending) && !sending.page.isDestroyed()) {

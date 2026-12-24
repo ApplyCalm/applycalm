@@ -92,6 +92,7 @@ import { refuseNewer, workspaceFolder } from "./workspace-restore.ts";
 const keys = takePiKeys(process.env);
 const here = dirname(fileURLToPath(import.meta.url));
 const RENDERER = join(here, "renderer");
+const pressReader = join(here, "press-reader.cjs");
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -386,7 +387,7 @@ async function start(): Promise<void> {
   const told = { ...last, changed, settings: settings.current };
   const { held, watches } = formWatches(told, () => runs);
   const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
-  const browser = serveBrowser(window, workspace, { downloads, ...watches, ...asks });
+  const browser = serveBrowser(window, workspace, { pressReader, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
