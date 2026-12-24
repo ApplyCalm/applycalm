@@ -2,7 +2,20 @@
 // what the agent hears after a yes, a no, no answer and a page that changed meanwhile.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { all, DOWN, EMAIL, LIMIT, NEXT, NO, PHONE, PRIVATE, SUBMIT, turn } from "./step-turn.ts";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import {
+  all,
+  CITY,
+  DOWN,
+  EMAIL,
+  LIMIT,
+  NEXT,
+  NO,
+  PHONE,
+  PRIVATE,
+  SUBMIT,
+  turn,
+} from "./step-turn.ts";
 
 void test(
   "while the person wants no card, acts run at once and none is asked about",
@@ -297,3 +310,47 @@ void test("the agent hears of a box the page opened as its card was checked", LI
   assert.deepEqual(await steps.act(PHONE), { ...NO, openedBox: true });
   assert.deepEqual(await steps.act(PHONE), NO);
 });
+
+void test(
+  "a step whose look ends once its card shows waits for a card of its own",
+  LIMIT,
+  async () => {
+    const { steps, did, looking, nextCard } = turn({ fills: false });
+    const slow = Promise.withResolvers<void>();
+    looking.set("Phone", () => slow.promise);
+    const first = steps.act(EMAIL);
+    // Whatever a look settles has gone on by the next turn of the event loop.
+    await nextTurn();
+    const acts = [first, steps.act(SUBMIT), steps.act(PHONE)];
+    const card = await nextCard();
+    assert.deepEqual(card.steps, ["Email"]);
+    slow.resolve();
+    await nextTurn();
+    const then = nextCard();
+    await card.answer("allowed");
+    await all(acts.slice(0, 2));
+    await nextTurn();
+    assert.deepEqual(did, ["Email"]);
+    const own = await then;
+    assert.deepEqual(own.steps, ["Phone"]);
+    await own.answer("refused");
+    assert.deepEqual(await all(acts), [{ acted: true }, { handoff: "button_needs_human" }, NO]);
+    assert.deepEqual(did, ["Email"]);
+  },
+);
+
+void test(
+  "after a no, a list is chosen in by the page's own value again, but for the one refused",
+  LIMIT,
+  async () => {
+    const { steps, seen, did, nextCard } = turn();
+    const first = steps.act({ ...CITY, option: "Berlin" });
+    await (await nextCard()).answer("refused");
+    assert.deepEqual(await first, NO);
+    seen.asks = false;
+    assert.deepEqual(await steps.act({ ...CITY, ref: "e5" }), { acted: true });
+    // The value could stand for the very option the person refused.
+    assert.deepEqual(await steps.act(CITY), { refused: "no_such_option" });
+    assert.deepEqual(did, ["Office"]);
+  },
+);

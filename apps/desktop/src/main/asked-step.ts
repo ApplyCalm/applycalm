@@ -68,10 +68,13 @@ export function placeOfStep({ address, control }: ActAt): string {
 export const agreedAt = (at: ActAt): string =>
   JSON.stringify([placeOfStep(at), at.control.written, at.option]);
 
-/** `step` where the person said no to it, whichever way the agent names the option it chooses. */
+/**
+ * `step` where the person said no to it, whichever way the agent names the option it chooses and
+ * wherever the page has moved that option in its list since.
+ */
 export const refusedStep = (step: Step, at: ActAt): string =>
   JSON.stringify([
     keyOfStep(at.option === undefined || step.kind !== "select" ? step : { ...step, option: "" }),
-    at.option,
+    at.option === undefined ? undefined : [at.option.label, at.option.value],
     placeOfStep(at),
   ]);

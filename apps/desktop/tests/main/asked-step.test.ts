@@ -63,6 +63,9 @@ void test("a choice is shown, agreed to and refused by the option the page will 
   for (const other of [{ label: "Evening" }, { value: "late" }, { place: 2 }])
     assert.notEqual(agreedAt({ ...shift, option: { ...morning, ...other } }), agreedAt(shift));
   assert.equal(refusedStep(named("early"), shift), refusedStep(named("Morning"), shift));
+  // The page can put another option above the refused one, which is the same choice still.
+  const lower = { ...shift, option: { ...morning, place: 2 } };
+  assert.equal(refusedStep(named("early"), lower), refusedStep(named("early"), shift));
   const evening = { ...shift, option: { label: "Evening", value: "late", place: 2 } };
   assert.notEqual(refusedStep(named("late"), evening), refusedStep(named("early"), shift));
 });
