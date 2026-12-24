@@ -5,9 +5,9 @@
 import { setTimeout as pause } from "node:timers/promises";
 import type { ActResult, ActScope } from "@applycalm/browser-engine/act";
 import type { Act } from "@applycalm/browser-engine/guard/act";
-import type { ActAt } from "@applycalm/browser-engine/refusals";
+import type { ActAt, YesRefusal } from "@applycalm/browser-engine/refusals";
 import type { ApprovalAnswer } from "@applycalm/core/run-events";
-import { agreedAt, placeOfStep, type Step } from "./asked-step.ts";
+import { agreedAt, keyOfStep, plainStep, refusedStep, type Step } from "./asked-step.ts";
 import {
   answerPart,
   callsOf,
@@ -18,6 +18,7 @@ import {
   type RoundStep,
   type StepCall,
   stepCall,
+  waiting,
 } from "./step-round.ts";
 
 /** What a turn does with its tab, one step after the other. */
@@ -41,6 +42,8 @@ export interface StepAsking {
   ) => Promise<ApprovalAnswer>;
   /** How many messages the person sent into the turn. A new one can change their mind. */
   readonly words: () => Promise<number>;
+  /** Hears of a step that ran after its call left, as the agent may never ask what came of it. */
+  readonly unheard: (step: Step, result: ActResult) => Promise<void>;
   /** How long a card waits for one more step. */
   readonly gatherMs: number;
   /** How long a call waits for the person, which its harness has to allow. */
@@ -66,10 +69,12 @@ const REFUSED = {
   overtaken: "changed_since_yes",
 } as const;
 
-const nameOf = ({ step, at }: Pick<RoundStep, "step" | "at">) =>
-  `${JSON.stringify(step)} ${placeOfStep(at)}`;
+const nameOf = ({ step, at }: Pick<RoundStep, "step" | "at">) => refusedStep(step, at);
 
-/** The no's of a turn. A step refused by itself, or twice among others, gets no card again. */
+/**
+ * The no's of a turn. A step refused by itself, or twice among others, gets no card again, and one
+ * refused once among others gets one only by itself. While no one is asked, a single no holds.
+ */
 function noesOf(words: StepAsking["words"]) {
   const kept = new Map<string, number>();
   let heard = 0;
@@ -84,78 +89,138 @@ function noesOf(words: StepAsking["words"]) {
       await current();
       kept.set(nameOf(part), (kept.get(nameOf(part)) ?? 0) + (shared ? 1 : 2));
     },
-    holds: async (part: Pick<RoundStep, "step" | "at">) => {
+    holds: async (part: Pick<RoundStep, "step" | "at">, asks: boolean) => {
       if (kept.size === 0) return false;
       await current();
-      return (kept.get(nameOf(part)) ?? 0) >= 2;
+      return (kept.get(nameOf(part)) ?? 0) >= (asks ? 2 : 1);
+    },
+    /** The steps of `steps`, sent together, which the person refused among others before. */
+    again: async (steps: readonly RoundStep[]) => {
+      if (kept.size === 0 || steps.length < 2) return [];
+      await current();
+      return steps.filter((part) => kept.has(nameOf(part)));
     },
   };
 }
 
-/** Looks at a step as the guard sees it, and leaves the page as it is. */
-async function lookAt({ act }: StepWork, step: Step) {
-  const seen: ActAt[] = [];
-  const result = await act(step, (at) => {
-    seen.push(at);
-    return "waits_for_yes";
-  });
-  const waits = "refused" in result && result.refused === "waits_for_yes";
-  return { result, at: waits ? seen.at(-1) : undefined };
+/** Looks at steps as the guard sees them, and carries the word of a box the page opened then. */
+function looksOf({ act }: StepWork) {
+  let opened = false;
+  return {
+    /** Looks at `step`, and leaves the page as it is. */
+    at: async (step: Step) => {
+      const seen: ActAt[] = [];
+      const { openedBox = false, ...result } = await act(step, (at) => {
+        seen.push(at);
+        return "waits_for_yes";
+      });
+      opened ||= openedBox;
+      const waits = "refused" in result && result.refused === "waits_for_yes";
+      return { result, at: waits ? seen.at(-1) : undefined };
+    },
+    /** `result`, and that the page opened a box. The agent hears nothing more of the person's tab. */
+    told: (result: ActResult): ActResult => {
+      if (!opened || ("refused" in result && result.refused === "persons_tab")) return result;
+      opened = false;
+      return { ...result, openedBox: true };
+    },
+  };
 }
 
+type Looks = ReturnType<typeof looksOf>;
+
 /** Takes the step of `part` where the guard allows it still, on the element the card named. */
-async function takeAgreed(work: StepWork, { step, at, openedBox }: Omit<RoundStep, "calls">) {
+async function takeAgreed(work: StepWork, { step, at }: Omit<RoundStep, "calls">) {
   const agreed = agreedAt(at);
   const result = await work.act(step, (now) =>
-    agreedAt(now) === agreed ? undefined : "changed_since_yes",
+    agreedAt(now) === agreed ? undefined : REFUSED.overtaken,
   );
-  const told = await work.after(step, result);
-  return openedBox ? { ...told, openedBox: true as const } : told;
+  // An element the page no longer shows as the agent read it is not the one on the card either.
+  const gone = "refused" in result && result.refused === "unknown_element";
+  return work.after(step, gone ? { ...result, refused: REFUSED.overtaken } : result);
 }
 
 /** Whether the page still shows one of `steps` where its card named it. */
-async function anyStands(work: StepWork, steps: readonly RoundStep[]) {
+async function anyStands(work: StepWork, looks: Looks, steps: readonly RoundStep[]) {
   for (const { step, at } of steps) {
-    const now = await work.inTurn(() => lookAt(work, step));
+    const now = await work.inTurn(() => looks.at(step));
     if (now.at !== undefined && agreedAt(now.at) === agreedAt(at)) return true;
   }
   return false;
 }
 
-/** Runs the cards of a turn, one at a time. */
-function cardsOf(work: StepWork, asking: StepAsking) {
-  const noes = noesOf(asking.words);
-  // What came of steps whose calls had left, for the agent's next call of each.
-  const kept = new Map<string, (call: StepCall) => void>();
-  const state: { round?: Round; looking: number } = { looking: 0 };
+/** What a turn's cards share: its no's, its looks and what came of steps whose calls had left. */
+interface Shared {
+  readonly noes: ReturnType<typeof noesOf>;
+  readonly looks: Looks;
+  /** For the agent's next call of each step, by the step. */
+  readonly kept: Map<string, (call: StepCall) => void>;
+}
 
+/** Ends the steps of a card as the person answered it, each once. */
+function endsOf(work: StepWork, asking: StepAsking, { noes, looks, kept }: Shared) {
   const tell = ({ parts }: Round, part: RoundPart, answer: (call: StepCall) => void) => {
     // Gone from its card first, so the agent's next call of the step is a new one.
     parts.splice(parts.indexOf(part), 1);
-    if (!answerPart(part, answer)) kept.set(JSON.stringify(part.step), answer);
+    if (!answerPart(part, answer)) kept.set(keyOfStep(part.step), answer);
   };
-  const outcome = async (part: RoundPart, how: ApprovalAnswer, shared: boolean) => {
+  const give = (round: Round, part: RoundPart, result: ActResult) =>
+    tell(round, part, (call) => call.give(result));
+  const refuse = (round: Round, part: RoundPart, refused: YesRefusal) =>
+    give(round, part, looks.told({ refused }));
+  /** Takes a step the person allowed, within the tab's turn, so a read after it finds it told. */
+  const taking = async (round: Round, part: RoundStep) => {
+    for (const call of part.calls) call.starts();
+    // A result of its own, so the run can tell that it was kept already.
+    const result = { ...looks.told(await takeAgreed(work, part)) };
+    if (waiting(part.calls).length === 0) await asking.unheard(part.step, result);
+    give(round, part, result);
+  };
+  const end = async (round: Round, part: RoundPart, how: ApprovalAnswer, shared: boolean) => {
     if (!isStep(part))
       return how === "unanswered"
-        ? ({ refused: REFUSED.unanswered } as const)
-        : work.inTurn(() => work.after(part.step, part.given));
-    if (how === "allowed") return work.inTurn(() => takeAgreed(work, part));
+        ? refuse(round, part, REFUSED.unanswered)
+        : work.inTurn(async () =>
+            give(round, part, looks.told(await work.after(part.step, part.given))),
+          );
+    if (how === "allowed") return work.inTurn(() => taking(round, part));
     if (how === "refused") await noes.add(part, shared);
-    return { refused: REFUSED[how] };
+    refuse(round, part, REFUSED[how]);
   };
-  const settle = async (round: Round) => {
-    for (let seen = 0; state.looking > 0 || round.parts.length !== seen;) {
+  return { tell, refuse, end };
+}
+
+/** Runs the cards of a turn, one at a time. */
+function cardsOf(work: StepWork, asking: StepAsking) {
+  const shared: Shared = {
+    noes: noesOf(asking.words),
+    looks: looksOf(work),
+    kept: new Map(),
+  };
+  const { noes, looks } = shared;
+  const { tell, refuse, end } = endsOf(work, asking, shared);
+  const state: { round?: Round; looking: number } = { looking: 0 };
+
+  const gathered = async (round: Round) => {
+    for (let seen = 0; !round.closed && (state.looking > 0 || round.parts.length !== seen);) {
       seen = round.parts.length;
       await pause(asking.gatherMs);
     }
-    round.asked = true;
-    const steps = round.parts.filter(isStep);
+    round.closed = true;
+    for (const part of await noes.again(round.parts.filter(isStep)))
+      refuse(round, part, REFUSED.refused);
+    return round.parts.filter(isStep);
+  };
+  const settle = async (round: Round) => {
+    const steps = await gathered(round);
     const gone = AbortSignal.any([round.withdrawn.signal, AbortSignal.timeout(asking.awayMs)]);
-    const how = await asking.ask(steps, gone, () => anyStands(work, steps));
+    const how =
+      steps.length === 0
+        ? "refused"
+        : await asking.ask(steps, gone, () => anyStands(work, looks, steps));
     for (const part of round.parts.slice()) {
       try {
-        const result = await outcome(part, how, steps.length > 1);
-        tell(round, part, (call) => call.give(result));
+        await end(round, part, how, steps.length > 1);
       } catch (error) {
         tell(round, part, (call) => call.fail(error));
       }
@@ -163,7 +228,7 @@ function cardsOf(work: StepWork, asking: StepAsking) {
   };
   const open = (): Round => {
     const { promise: over, resolve } = Promise.withResolvers<void>();
-    const round: Round = { parts: [], asked: false, over, withdrawn: new AbortController() };
+    const round: Round = { parts: [], closed: false, over, withdrawn: new AbortController() };
     void settle(round)
       .catch((error: unknown) => {
         for (const call of callsOf(round)) call.fail(error);
@@ -175,12 +240,13 @@ function cardsOf(work: StepWork, asking: StepAsking) {
     return round;
   };
   return {
-    noes,
-    kept,
+    ...shared,
     state,
     join: (part: RoundPart) => {
       state.round ??= open();
       state.round.parts.push(part);
+      // The tab can go to the person at that act, so no step after it is asked about with these.
+      if (!isStep(part)) state.round.closed = true;
       for (const call of part.calls) call.waits();
     },
   };
@@ -191,23 +257,25 @@ type Cards = ReturnType<typeof cardsOf>;
 /** Takes `step` for `call` in the tab's turn, or puts it on the card. Gives whether it did either. */
 async function takeOrAsk(work: StepWork, asking: StepAsking, cards: Cards, of: Taking) {
   const { step, call } = of;
-  const { state, noes, join } = cards;
-  if (state.round?.asked === true) return false;
+  const { state, noes, looks, join } = cards;
+  // A call that left as it waited for the tab has its step sent again, so nothing runs for it.
+  if (call.over()) return true;
+  if (state.round?.closed === true) return false;
   const asks = state.round !== undefined || (await asking.asks());
   if (!asks && noes.none()) {
-    call.give(await work.after(step, await work.act(step)));
+    if (call.starts()) call.give(await work.after(step, await work.act(step)));
     return true;
   }
-  const { result, at } = await lookAt(work, step);
-  const openedBox = result.openedBox === true;
+  const { result, at } = await looks.at(step);
   if (at === undefined) {
     // The tab goes to the person at a refused button, so the steps before it come first.
     if (state.round !== undefined && "handoff" in result)
       join({ step, given: result, calls: [call] });
-    else call.give(await work.after(step, result));
-  } else if (await noes.holds({ step, at })) call.give({ refused: "not_allowed" });
-  else if (asks) join({ step, at, calls: [call], openedBox });
-  else call.give(await takeAgreed(work, { step, at, openedBox }));
+    else if (call.starts()) call.give(looks.told(await work.after(step, result)));
+  } else if (await noes.holds({ step, at }, asks))
+    call.give(looks.told({ refused: REFUSED.refused }));
+  else if (asks) join({ step, at, calls: [call] });
+  else if (call.starts()) call.give(looks.told(await takeAgreed(work, { step, at })));
   return true;
 }
 
@@ -227,10 +295,10 @@ export function askedSteps(work: StepWork, asking: StepAsking): AskedSteps {
         const part = leftPart(state.round, step);
         part?.calls.push(call);
         if (part !== undefined) return call.waits();
-        const came = kept.get(JSON.stringify(step));
-        kept.delete(JSON.stringify(step));
+        const came = kept.get(keyOfStep(step));
+        kept.delete(keyOfStep(step));
         if (came !== undefined) return came(call);
-        if (state.round?.asked === true) {
+        if (state.round?.closed === true) {
           call.waits();
           await state.round.over;
         } else if (await work.inTurn(() => takeOrAsk(work, asking, cards, { step, call }))) return;
@@ -270,7 +338,7 @@ export function askedSteps(work: StepWork, asking: StepAsking): AskedSteps {
       if (action.kind === "scroll")
         return work.inTurn(async () => work.after(action, await work.act(action)));
       const call = stepCall(asking.holdMs);
-      void take({ step: action, call });
+      void take({ step: plainStep(action), call });
       return call.answer;
     },
     read: (step) => between(step, false),

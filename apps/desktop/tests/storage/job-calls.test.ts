@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
-import { browserCalls, toolCalls } from "../../src/main/job-calls.ts";
+import { actUnheard, browserCalls, toolCalls } from "../../src/main/job-calls.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
 
@@ -130,6 +130,17 @@ void test("a call that still waits for the person's yes is not kept, and the las
       act,
     );
   assert.deepEqual(await calls(), [["type", "notAllowed"]]);
+});
+
+void test("an act that ran after its call left is kept as it ran, and not again when the agent asks after it", async () => {
+  const { application, run, kept, calls } = await setup();
+  const act = { kind: "click", ref: "e1" } as const;
+  const result = { acted: true } as const;
+  await actUnheard(kept, { application, run })(act, result);
+  assert.deepEqual(await calls(), [["pressButton", "done"]]);
+  const heard = browserCalls(kept, { application, run }, browser({ act: async () => result }));
+  assert.equal(await heard.act(act), result);
+  assert.deepEqual(await calls(), [["pressButton", "done"]]);
 });
 
 void test("a browser call that breaks is kept as failed, and the agent still hears its error", async () => {

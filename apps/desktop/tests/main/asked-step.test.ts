@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ActAt } from "@applycalm/browser-engine/refusals";
-import { agreedAt, askedStep, placeOfStep } from "../../src/main/asked-step.ts";
+import { agreedAt, askedStep, placeOfStep, refusedStep } from "../../src/main/asked-step.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const at = (control: Partial<ActAt["control"]>): ActAt => ({
@@ -48,6 +48,23 @@ void test("the words around a field stand beside it once, and an unnamed field h
     does: "pressButton",
     about: ["Your city"],
   });
+});
+
+const named = (option: string) => ({ kind: "select", ref: "e1", option }) as const;
+
+void test("a choice is shown, agreed to and refused by the option the page will choose", () => {
+  const morning = { label: "Morning", value: "early", place: 1 };
+  const shift = { ...at({ role: "combobox", name: "Shift", tag: "select" }), option: morning };
+  assert.equal(askedStep(named("early"), shift).value, "Morning");
+  assert.equal(
+    askedStep(named("early"), { ...shift, option: { ...morning, label: "" } }).value,
+    "",
+  );
+  for (const other of [{ label: "Evening" }, { value: "late" }, { place: 2 }])
+    assert.notEqual(agreedAt({ ...shift, option: { ...morning, ...other } }), agreedAt(shift));
+  assert.equal(refusedStep(named("early"), shift), refusedStep(named("Morning"), shift));
+  const evening = { ...shift, option: { label: "Evening", value: "late", place: 2 } };
+  assert.notEqual(refusedStep(named("late"), evening), refusedStep(named("early"), shift));
 });
 
 void test("a yes belongs to one element of one page", () => {

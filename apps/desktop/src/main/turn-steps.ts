@@ -7,6 +7,7 @@ import { confirmedSite } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { askedStep } from "./asked-step.ts";
 import type { TabRun, TurnRun } from "./job-browser.ts";
+import { actUnheard } from "./job-calls.ts";
 import type { Runs } from "./job-tools.ts";
 import { harnessOf, type RunAgent } from "./run-agent.ts";
 import { type AskedSteps, askedSteps, type StepAsking, type StepWork } from "./step-asks.ts";
@@ -49,8 +50,9 @@ export function turnSteps(
   const asks = async () =>
     ((await workspace(stepModeOf(application))) ?? options.stepMode?.()) === "ask";
   const words = () => workspace(steeredInto(run));
+  const unheard = actUnheard(options, scope);
   const waits = { gatherMs: GATHER_MS, holdMs: holdOf(scope.agent), awayMs: AWAY_MS };
-  return (work) => askedSteps(work, { asks, ask, words, ...waits });
+  return (work) => askedSteps(work, { asks, ask, words, unheard, ...waits });
 }
 
 /** `tab`, the tools of a turn that fills nothing, with each step asked about first. */
