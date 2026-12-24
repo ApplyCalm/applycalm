@@ -1,7 +1,7 @@
 // The short view of an application that a phone gets: `getJob` of the page, cut down to what the
 // phone's cards need. Which card waits is asked of the workspace, as every other part of the app
 // asks it.
-import { cvFileShown, isOwnCv } from "@applycalm/core/approved-files";
+import { cvFileShown, filesHeld, heldCvFile, isOwnCv } from "@applycalm/core/approved-files";
 import { attentionOf } from "@applycalm/core/attention";
 import { waitingFit } from "@applycalm/core/fit";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
@@ -93,11 +93,16 @@ function changesCard({ tailored }: JobView, off: readonly number[]): PhoneJob["c
   return { revision, language, sections, off, original: { name, goes, hasText } };
 }
 
-/** What the phone hears of the CV the person approved last, unless another waits since. */
+/**
+ * What the phone hears of the CV the person approved last, unless another waits since. A form that
+ * took one of ApplyCalm's files in place of the person's own holds that one.
+ */
 function approvedCv(events: readonly FeedEvent[]): Pick<PhoneJob, "cvSaved" | "ownSent"> {
-  const last = events.findLast(isOf("tailor", "tailorApproved"));
+  const at = events.findLastIndex(isOf("tailor", "tailorApproved"));
+  const last = events[at];
   if (last?.kind !== "tailorApproved") return { cvSaved: false };
-  return { cvSaved: true, ...(isOwnCv(last.file) ? { ownSent: cvFileShown(last.file) } : {}) };
+  const file = heldCvFile(filesHeld(events.slice(at)), last.file) ?? last.file;
+  return { cvSaved: true, ...(isOwnCv(file) ? { ownSent: cvFileShown(file) } : {}) };
 }
 
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {

@@ -17,6 +17,14 @@ interface Choosing {
  */
 export function templateChoices({ save, show, saved, replaced }: Choosing) {
   const newest = new Map<string, symbol>();
+  /** Shows the CV as it is saved, unless a newer choice for it takes its place first. */
+  const showSaved = async (cv: string, choice: symbol): Promise<boolean> => {
+    if (newest.get(cv) !== choice) return false;
+    const asSaved = await saved(cv);
+    if (newest.get(cv) !== choice) return false;
+    asSaved();
+    return true;
+  };
   return async (cv: string, template: CvTemplate): Promise<void> => {
     const choice = Symbol(template);
     newest.set(cv, choice);
@@ -24,11 +32,10 @@ export function templateChoices({ save, show, saved, replaced }: Choosing) {
     try {
       await save(cv, template);
     } catch (error) {
-      if (newest.get(cv) !== choice) return replaced(error);
-      const back = await saved(cv);
-      if (newest.get(cv) !== choice) return replaced(error);
-      back();
-      throw error;
+      if (await showSaved(cv, choice)) throw error;
+      return replaced(error);
     }
+    // Another template may change which file goes to employers, and the page says which.
+    await showSaved(cv, choice);
   };
 }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addChosen } from "../../src/main/cv-chosen.ts";
+import { addChosen, readChosen } from "../../src/main/cv-chosen.ts";
 import { openCvImport } from "../../src/main/cv-files.ts";
 import { CV_FILE_BYTES_MAX } from "../../src/shared/import.ts";
 
@@ -47,6 +47,14 @@ void test("a chosen file that will not open is shown as such, and the others are
       { name: "c.docx", state: "read" },
     ],
   );
+});
+
+void test("the bytes of a chosen file hold no more memory than the file", async () => {
+  const bytes = fixture("cv.pdf");
+  const chosen = await readChosen(place(folder(), "a.pdf", bytes));
+  assert.ok("bytes" in chosen);
+  assert.deepEqual(chosen.bytes, bytes);
+  assert.equal(chosen.bytes.buffer.byteLength, bytes.byteLength);
 });
 
 void test("a chosen file one byte past the limit is turned away by what was read", async () => {

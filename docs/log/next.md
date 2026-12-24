@@ -481,6 +481,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 545. Cover the phone app as it leaves the front, so the picture the system keeps for its app switcher shows no company or role (council of `phone-app`).
 546. Remove the phone on the computer too when the person presses Cancel on the phone just after Allow. The computer keeps it in its list until the person removes it there (`phone-link.ts`, council of `phone-app`).
 547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
+548. Hold the removal and the change of a CV's own file back while an export copies the workspace, as a restore already waits for it. A CV removed in those seconds leaves the copy with its row and without its file, and a restore then counts one file as missing (council of `original-cv`).
+549. Look up only the file inputs' own buttons when the browser reads which file types a form takes. A page with hundreds of buttons that change while it is read can use up the ten seconds of a reading (`file-types.ts` in `packages/browser-engine/src`, council of `original-cv`).
 
 ## Job searches
 

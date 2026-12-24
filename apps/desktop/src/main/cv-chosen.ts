@@ -11,14 +11,14 @@ export type Chosen =
   | { readonly bytes: Uint8Array }
   | { readonly size: number; readonly head: Uint8Array };
 
-/** Up to one byte past the limit of the open file, from its start. */
+/** Up to one byte past the limit of the open file, from its start, in a buffer of that size. */
 async function readUpTo(file: Awaited<ReturnType<typeof open>>, most: number) {
   const buffer = new Uint8Array(most);
   let filled = 0;
   for (;;) {
     const { bytesRead } = await file.read(buffer, filled, most - filled, filled);
     filled += bytesRead;
-    if (bytesRead === 0 || filled === most) return buffer.subarray(0, filled);
+    if (bytesRead === 0 || filled === most) return buffer.slice(0, filled);
   }
 }
 
