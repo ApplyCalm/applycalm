@@ -41,6 +41,8 @@
     "./message-clear": "./src/message-clear.ts",
     "./message-fields": "./src/message-fields.ts",
     "./message-reads": "./src/message-reads.ts",
+    "./message-stash": "./src/message-stash.ts",
+    "./stashed-message": "./src/stashed-message.ts",
     "./attachments": "./src/attachments.ts",
     "./answer-files": "./src/answer-files.ts",
     "./picture-kind": "./src/picture-kind.ts",

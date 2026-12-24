@@ -76,6 +76,7 @@ import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { lineBridge } from "./line.ts";
+import { stashCalls } from "./stash-calls.ts";
 
 async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
   return (await ipcRenderer.invoke(channel, input)) === true;
@@ -401,4 +402,4 @@ window.addEventListener("focus", () => {
   void done(CHANNELS.getPiModels, "retire");
   void done(CHANNELS.getOpenCodeModels, "retire");
 });
-contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge });
+contextBridge.exposeInMainWorld("applycalm", { ...bridge, ...lineBridge, ...stashCalls });

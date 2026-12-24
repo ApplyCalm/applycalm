@@ -1,0 +1,66 @@
+// The messages put aside in an application, as the main process keeps them. Made-up data only.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { createFileWriters } from "../../src/main/file-writers.ts";
+import { jobStash } from "../../src/main/job-stash.ts";
+import { workOf } from "../../src/main/under-way.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { parseStash, STASH_CHANNELS } from "../../src/shared/message-stash.ts";
+import { testFolder } from "./folder.ts";
+
+async function opened(name: string) {
+  const folder = testFolder(name);
+  const workspace = openWorkspace(folder);
+  const id = await workspace(
+    addApplication({
+      company: "Kestrel Maps",
+      roleTitle: "Engineer",
+      location: null,
+      sourceUrl: "https://jobs.example.com/maps",
+      status: "in_progress",
+    }),
+  );
+  const writers = createFileWriters();
+  return { folder, id, writers, stash: jobStash({ workspace, folder, writers }) };
+}
+
+const words = (text: string) => ({ text, fields: [] });
+
+void test("messages put aside at the same moment are all kept, and one is taken out", async () => {
+  const { id, stash } = await opened("job-stash");
+  const application = String(id);
+  await Promise.all(
+    ["One.", "Two.", "Three."].map((text) => stash.put({ application, ...words(text) })),
+  );
+  const held = parseStash(await stash.read(application));
+  assert.deepEqual(
+    held.map(({ text }) => text),
+    ["Three.", "Two.", "One."],
+  );
+  const [, two] = held;
+  assert.ok(two !== undefined);
+  const left = await stash.drop({ application, id: two.id });
+  assert.deepEqual(
+    left.map(({ text }) => text),
+    ["Three.", "One."],
+  );
+});
+
+void test("no message is put aside for an application that is not there or is being deleted", async () => {
+  const { id, folder, writers, stash } = await opened("job-stash-gone");
+  await assert.rejects(stash.put({ application: String(id + 1), ...words("One.") }));
+  await writers.erase(id, async () => {
+    await assert.rejects(stash.put({ application: String(id), ...words("One.") }));
+  });
+  assert.equal(existsSync(join(folder, "attachments", String(id))), false);
+  assert.equal(existsSync(join(folder, "attachments", String(id + 1))), false);
+});
+
+void test("a quit waits for a message on its way into the stash or out of it, and not for a read", () => {
+  assert.notEqual(workOf(STASH_CHANNELS.put), undefined);
+  assert.notEqual(workOf(STASH_CHANNELS.drop), undefined);
+  assert.equal(workOf(STASH_CHANNELS.read), undefined);
+});
