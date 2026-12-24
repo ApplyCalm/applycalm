@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "../../..");
-const WAY_IN = /["/]remote-(press|frames|scrolls)(\.ts)?"|countsOnceHeard|remotePress/;
+const WAY_IN = /["/]remote-(press|frames|scrolls|fields)(\.ts)?"|countsOnceHeard|remotePress/;
 
 void test("only the browser engine's own files name the phone's way in to a tab", () => {
   const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT });
@@ -15,6 +15,7 @@ void test("only the browser engine's own files name the phone's way in to a tab"
   const naming = sources.filter((file) => WAY_IN.test(readFileSync(join(ROOT, file), "utf8")));
   assert.deepEqual(naming.toSorted(), [
     "packages/browser-engine/src/presses.ts",
+    "packages/browser-engine/src/remote-fields.ts",
     "packages/browser-engine/src/remote-press.ts",
     "packages/browser-engine/src/remote-scrolls.ts",
     "packages/browser-engine/src/tab.ts",

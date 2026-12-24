@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Give the options of a page's drop-down list to a phone as text and take its choice, which counts as no press, so a form that goes on a choice is held. The live tab on a phone will use it.
 - 2026-12-24 Give each thing a phone does in the live tab a number of its own, which the computer answers with what became of it, and let a picture name the tab and the page it shows.
 - 2026-12-24 Test a tap and text made on the pictures a phone gets, on the page's own form and in one from another site.
 - 2026-12-24 Stream pictures of a tab for a phone at the phone's own pace, also from a window out of sight, while the agent works and while a form waits for Send it. Nothing uses it yet.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Let the security test pass Electron's setting for scripts in frames, for the tabs of sites alone.
 - 2026-12-24 Read the frame the person presses in as the page itself is read, so a form in a frame that goes at the press is followed too, and count a press in a frame for that frame alone.
 - 2026-12-24 Read a button by the words that show in it alone, so a hidden Submit in a Save button no longer counts as sent, and read a frame whose button holds a picture with a slot of its own.
-- 2026-12-24 Know the button of a double click that the app hears late, and ask about a press in doubt when only the app's own look of the page names a button that sends.

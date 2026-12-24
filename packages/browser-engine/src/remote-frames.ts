@@ -211,6 +211,8 @@ interface Call {
   readonly args?: readonly unknown[];
   readonly gives: "value" | "handle";
   readonly limit?: number;
+  /** Runs right before the script goes, with nothing between, and throws to keep it back. */
+  readonly before?: () => void;
 }
 
 /** Calls `script` in `frame`, in a world of ApplyCalm's own that the page's scripts cannot reach. */
@@ -227,6 +229,7 @@ export async function inFrame(page: WebContents, { id, session }: Frame, call: C
     awaitPromise: call.gives === "value",
   };
   const { limit = ANSWER_MS } = call;
+  call.before?.();
   return resultOf(await send(page, { method: "Runtime.callFunctionOn", params, session, limit }));
 }
 
