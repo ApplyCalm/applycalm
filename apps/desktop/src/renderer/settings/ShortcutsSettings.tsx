@@ -163,6 +163,11 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         <Keys action={t("settings.shortcuts.sendAndNext")} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
         <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />
+        <Keys
+          action={t("settings.shortcuts.recall")}
+          keys={held("↑", false, false)}
+          note={t("settings.shortcuts.recallNote")}
+        />
       </SettingsSection>
     </>
   );

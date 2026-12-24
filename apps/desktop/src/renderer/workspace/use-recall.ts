@@ -1,0 +1,47 @@
+import { type KeyboardEvent, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
+import type { BoxDraft } from "./box-draft.ts";
+import { caretOnLine } from "./caret-line.ts";
+import { focusFieldEnd } from "./field-end.ts";
+import { type Recalled, recallKey, sentWords, step } from "./recall.ts";
+
+export interface RecallOf {
+  /** Names the draft, as the box stays while the person goes from one application to another. */
+  readonly draftKey: string;
+  /** What the person sent in the application, the first first. Without it, the box recalls nothing. */
+  readonly sent?: Parameters<typeof sentWords>[0] | undefined;
+}
+
+interface RecallWith extends RecallOf {
+  readonly box: BoxDraft;
+  readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
+}
+
+/** Whether the box holds more than words, which a recalled message would seem to go with. */
+const holdsMore = ({ held = false, asks, pictures, fields, interrupted, preparing }: BoxDraft) =>
+  held ||
+  asks !== undefined ||
+  preparing !== undefined ||
+  [pictures, fields, interrupted].some(({ length }) => length > 0);
+
+/** Up and Down in the field, which go through what the person sent. Answers whether it took the key. */
+export function useRecall({ draftKey, sent = [], box, change }: RecallWith) {
+  const last = useRef<{ readonly draftKey: string; readonly recalled: Recalled | undefined }>(null);
+  const words = useMemo(() => sentWords(sent), [sent]);
+  return (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    const { key, shiftKey, altKey, metaKey, ctrlKey, keyCode, currentTarget } = event;
+    const { isComposing } = event.nativeEvent;
+    const press = { key, shiftKey, altKey, metaKey, ctrlKey, isComposing, keyCode };
+    const way = holdsMore(box) ? undefined : recallKey(press);
+    if (way === undefined) return false;
+    const recalled = last.current?.draftKey === draftKey ? last.current.recalled : undefined;
+    const next = step(words, { text: box.text, recalled }, way);
+    if (next === undefined || !caretOnLine(currentTarget, way === "back" ? "first" : "last"))
+      return false;
+    event.preventDefault();
+    last.current = { draftKey, recalled: next.recalled };
+    flushSync(() => change((now) => ({ ...now, text: next.text })));
+    focusFieldEnd();
+    return true;
+  };
+}

@@ -572,6 +572,8 @@
       "queueByLines": "{{one}} for one line, and {{other}} for two or more.",
       "line": "Start a new line",
       "paste": "Paste long text without making it a file",
+      "recall": "Bring back a message you sent",
+      "recallNote": "In an empty message box.",
       "enter": "Enter",
       "byLines": "{{one}} sends one line. Once there are two, {{other}} does."
     },

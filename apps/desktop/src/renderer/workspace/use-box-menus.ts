@@ -3,13 +3,14 @@ import type { KeyboardEvent, RefObject } from "react";
 import { type BoxDraft, takesModel } from "./box-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
+import { type RecallOf, useRecall } from "./use-recall.ts";
 import { type Clearing, useSlashMenu } from "./use-slash-menu.ts";
 
-interface Box {
+interface Box extends RecallOf {
   readonly box: BoxDraft;
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
-  readonly clearing: Clearing | undefined;
-  readonly asking: Asking | undefined;
+  readonly clearing?: Clearing | undefined;
+  readonly asking?: Asking | undefined;
   readonly field: RefObject<HTMLTextAreaElement | null>;
 }
 
@@ -31,6 +32,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
   const place = useMenuField(text);
   const commands = useSlashMenu({ text, change, clearing }, place);
   const models = useModelMenu({ text, change, field, asking }, place);
+  const recalls = useRecall({ box, change, ...offered });
   const removeModel = () => {
     change((now) => ({ ...now, asks: undefined }));
     field.current?.focus();
@@ -41,9 +43,10 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
     models,
     removeModel,
     onChange: place.onChange,
-    /** Whether a menu, or the model before the words, took the key. */
+    /** Whether a menu, a message sent before or the model before the words took the key. */
     takesKey: (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (commands.takesKey(event) || models.takesKey(event)) return true;
+      if (recalls(event)) return true;
       if (asks === undefined || held || !erases(event)) return false;
       event.preventDefault();
       removeModel();
