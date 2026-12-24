@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 const SHOWN_MS = 2000;
-const HIDDEN =
+/** A button that shows by the pointer or the keyboard on its message. */
+export const HIDDEN =
   "pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100";
 const ICONS = { idle: Copy, copied: Check, failed: TriangleAlert } as const;
 

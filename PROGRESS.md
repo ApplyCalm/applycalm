@@ -53,4 +53,33 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app holds the CV the person picks, their switches and comments on its changes, the file that goes and the pages of its PDF, which it drops as their screen closes.
 - 2026-12-24 A phone can ask for one page of the PDF that Approve CV would send. The computer draws it in a hidden window and sends a picture with the page's words, for as long as that approval waits.
 - 2026-12-24 The phone's list and the desktop's notification say Confirm the site when the site is a job board's or a frame's (Next 561).
+- 2026-12-24 Quote a reply of the agent, or the part you select, in the message box, with room for a comment.
 - 2026-12-24 The made-up form page of the tests checks who sends each message it takes, as CodeQL asked.
+- 2026-12-24 The tests of held forms wait for the agent's words in the feed alone, as the announcer for screen readers reads some of them out too.
+- 2026-12-24 The line above the phone's list from before the connection was lost is short again, as it now stays in place while the list scrolls.
+- 2026-12-24 A window opened right after the answer in the box that says ApplyCalm goes on stays open, and the next close asks nothing.
+- 2026-12-24 Settings and the phone app say in plain words what Phone access and Tailscale do and need.
+- 2026-12-24 A phone keeps the computer's Tailscale addresses while Tailscale is off there for a while. The computer names its addresses in one order, and Settings reads Tailscale again as the person comes back.
+- 2026-12-24 The answer in the box that says ApplyCalm goes on always counts, and a window opened as it leaves the full screen stays. The dev build shows the icon too.
+- 2026-12-24 With Phone access on, closing the window leaves ApplyCalm running behind an icon that opens it or quits, and the computer stays awake.
+- 2026-12-24 The phone app also calls the computer at its Tailscale address, and says what to check when it cannot reach it.
+- 2026-12-24 With Phone access on, the computer also listens on its own Tailscale addresses, and Settings says whether Tailscale is on.
+- 2026-12-24 Notice an application the person sent on a page that takes its form away as they press, and read the button they pressed out of reach of the page's scripts.
+- 2026-12-24 Tell two quick presses on a busy page apart by when each came, and read a button whose label stands outside its shadow root.
+- 2026-12-24 Let the security test pass Electron's setting for scripts in frames, for the tabs of sites alone.
+- 2026-12-24 Read the frame the person presses in as the page itself is read, so a form in a frame that goes at the press is followed too, and count a press in a frame for that frame alone.
+- 2026-12-24 Read a button by the words that show in it alone, so a hidden Submit in a Save button no longer counts as sent, and read a frame whose button holds a picture with a slot of its own.
+- 2026-12-24 Know the button of a double click that the app hears late, and ask about a press in doubt when only the app's own look of the page names a button that sends.
+- 2026-12-24 Have the tests of a draft saved in a frame fail when the draft reads as sent.
+- 2026-12-24 Forget which frame began each load once the tab's page leaves for another.
+- 2026-12-24 On Android the phone app also ends a connection that sends a compressed frame or a header with unusual line ends, which could get past the limit on a message's size.
+- 2026-12-24 The phone app opens an application from a row of Needs you. It shows what waits and what happened before, and answers a question, the employer's site and a turn that stopped. One whose next turn waits in the line says so, and can be taken out of it there.
+- 2026-12-24 The phone app names whose CV file an approval sends, and reads why the computer did not take one.
+- 2026-12-24 A phone's view of an application says once that the agent took the same step twice in a row, such as opening the job.
+- 2026-12-24 Tests answer each question and site card from a scripted phone, in English and Arabic, and one answer that comes too late.
+- 2026-12-24 The phone sends each press once, and says so when it does not know whether the computer took it. It then reads the application to find out.
+- 2026-12-24 A phone's view of an application ends with the last things that happened on it, and a phone hears the computer's name.
+- 2026-12-24 The phone app keeps a pairing allowed while it was stopped, hears of the computer's new addresses, marks an old list until the new one comes, hides itself in the app switcher, refuses oversized messages on Android, and leaves the computer's list when the person presses Cancel just after Allow.
+- 2026-12-24 The test that times the guard's word lists takes the quickest of 100 rounds, so a busy computer no longer fails it.
+- 2026-12-24 A tab only the person used stays theirs alone after a turn fails to start there, and after its application was archived and brought back.
+- 2026-12-24 Hand back gives the agent only the page the browser pane shows with that application open. A page the person opened in another application stays unread, also when the turn takes its tab.

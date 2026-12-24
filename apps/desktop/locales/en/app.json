@@ -976,6 +976,7 @@
   },
   "feed": {
     "copyMessage": "Copy message",
+    "quoteMessage": "Quote in your message",
     "messageCopied": "Copied",
     "messageNotCopied": "Could not copy. Try again.",
     "notDone": "Not done.",

@@ -980,6 +980,7 @@
   },
   "feed": {
     "copyMessage": "نسخ الرسالة",
+    "quoteMessage": "اقتباس في رسالتك",
     "messageCopied": "نُسخت الرسالة",
     "messageNotCopied": "تعذّر النسخ. حاول مرة أخرى.",
     "notDone": "لم يتم.",
