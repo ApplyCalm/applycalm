@@ -53,33 +53,36 @@ export function ErrorNotice({ seen, showFile, dismiss }: ErrorNoticeProps) {
     <div
       role="alert"
       data-part="error-notice"
-      className="flex shrink-0 items-start gap-3 border-b border-line bg-raised px-4 py-3"
+      className="flex shrink-0 flex-wrap items-start gap-3 border-b border-line bg-raised px-4 py-3"
     >
-      <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="text-body font-medium">{title}</p>
-        {detail === undefined ? null : <p className="text-body">{detail}</p>}
-        {general ? <p className="text-small">{t("errors.next")}</p> : null}
-        {seen.written ? (
-          <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">
-            {when} {t("errors.logged")}
-            <bdi dir="ltr" className={FILE}>
-              {seen.file}
-            </bdi>
-          </p>
-        ) : (
-          <>
-            <p className="text-small text-ink-muted">{when}</p>
-            <p className="flex flex-wrap gap-x-1 text-small text-danger">
-              {t("errors.unwritten")}
+      {/* Below this width the buttons go under the words, which would stand a word wide beside them. */}
+      <div className="flex min-w-0 flex-1 basis-80 items-start gap-3">
+        <Icon icon={CircleAlert} className="mt-0.5 text-danger" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="text-body font-medium">{title}</p>
+          {detail === undefined ? null : <p className="text-body">{detail}</p>}
+          {general ? <p className="text-small">{t("errors.next")}</p> : null}
+          {seen.written ? (
+            <p className="flex flex-wrap gap-x-1 text-small text-ink-muted">
+              {when} {t("errors.logged")}
               <bdi dir="ltr" className={FILE}>
                 {seen.file}
               </bdi>
             </p>
-          </>
-        )}
+          ) : (
+            <>
+              <p className="text-small text-ink-muted">{when}</p>
+              <p className="flex flex-wrap gap-x-1 text-small text-danger">
+                {t("errors.unwritten")}
+                <bdi dir="ltr" className={FILE}>
+                  {seen.file}
+                </bdi>
+              </p>
+            </>
+          )}
+        </div>
       </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-2">
+      <div className="ms-auto flex flex-wrap justify-end gap-2">
         {general ? <SettingsLink size="usual" page="/data" words={t("errors.openData")} /> : null}
         {seen.written ? <Button onClick={showFile}>{t("errors.showFile")}</Button> : null}
         <Button onClick={dismiss}>{t("errors.dismiss")}</Button>
