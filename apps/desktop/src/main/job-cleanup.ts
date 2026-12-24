@@ -207,11 +207,11 @@ type Stopping = Pick<Runs, "working" | "stoppedBy" | "ends">;
 export async function stopTurn(
   runs: Stopping,
   application: number,
-  by: "postingClosed" | "byPerson" | PressedStop | "move",
+  by: "postingClosed" | "byPerson" | PressedStop | "move" | "siteTakenBack",
 ): Promise<void> {
   const fiber = runs.working.get(application);
   if (fiber === undefined) return;
-  const kept = by === "move" || by === "onPhone" ? "byPerson" : by;
+  const kept = by === "move" || by === "onPhone" || by === "siteTakenBack" ? "byPerson" : by;
   runs.stoppedBy.set(fiber, stoppedFor(runs.stoppedBy.get(fiber), kept));
   if (by === "move") return runs.ends.stopForHandover(fiber);
   if (by === "forced") return runs.ends.force(fiber);

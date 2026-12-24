@@ -1,0 +1,143 @@
+// The person takes a site back while the agent of the application is still being started: the turn
+// ends before the agent gets its task, which holds the profile. Made-up data only.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication, recordJob } from "@applycalm/core/applications";
+import { listConfirmedSites, revokeConfirmedSite, runsOf } from "@applycalm/core/runs";
+import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { jobRuns } from "../../src/main/job-run.ts";
+import type { Workspace } from "../../src/main/workspace.ts";
+import { confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
+import { emptyServer, inWorkspace, setup, words } from "./job-run-setup.ts";
+
+const TASK = "Work at Lumen Atlas, Support Engineer";
+
+/** An application whose job is kept and whose employer's site the person confirmed. */
+async function confirmed(workspace: Workspace, folder: string) {
+  const application = await workspace(
+    addApplication({
+      company: null,
+      roleTitle: null,
+      location: null,
+      sourceUrl: LINK,
+      status: "in_progress",
+    }),
+  );
+  await workspace(recordJob(folder, application, JOB));
+  await confirm(workspace, application, ORCHARD);
+  return application;
+}
+
+/** The person's press on Remove beside the site of `application` in Settings. */
+async function takeBack(workspace: Workspace, application: number) {
+  const rows = await workspace(listConfirmedSites);
+  const site = rows.find((row) => row.applicationId === application);
+  assert.ok(site);
+  await workspace(revokeConfirmedSite(site.id));
+}
+
+/** Runs `body` with the turns of an application on a confirmed site, whose agent works as `end` says. */
+const onSite = (
+  end: FakeEnd,
+  body: (at: {
+    workspace: Workspace;
+    folder: string;
+    jobs: ReturnType<typeof jobRuns>;
+    application: number;
+    told: string[];
+    turn: (tools?: typeof emptyServer) => Promise<void>;
+    ended: () => Promise<unknown>;
+  }) => Promise<void>,
+) =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await confirmed(workspace, folder);
+    const told: string[] = [];
+    const { options } = await setup(workspace, folder, () =>
+      fakeHarness([], end, async (task) => void told.push(task)),
+    );
+    const jobs = jobRuns({ ...options, changed: () => undefined });
+    const turn = (tools = emptyServer) => {
+      const given = { ...words(LINK), task: TASK };
+      return jobs.turnThenFit({ application, link: LINK, turn: given, tools });
+    };
+    const ended = async () => {
+      // The first run confirmed the site.
+      const last = (await workspace(runsOf(application)))[1];
+      const how = last?.events.find((event) => event.kind === "ended");
+      return how?.kind === "ended" ? how.reason : last?.state;
+    };
+    try {
+      await body({ workspace, folder, jobs, application, told, turn, ended });
+    } finally {
+      await jobs.quit();
+    }
+  });
+
+void test("a site taken back while the agent starts ends the turn before the agent has its task", async () => {
+  const starting = Promise.withResolvers<void>();
+  const up = Promise.withResolvers<void>();
+  const starts = () => {
+    starting.resolve();
+    return up.promise;
+  };
+  await onSite({ starts }, async ({ workspace, jobs, application, told, turn, ended }) => {
+    const over = turn();
+    await starting.promise;
+    await takeBack(workspace, application);
+    await jobs.siteTakenBack();
+    up.resolve();
+    await over;
+    assert.deepEqual(told, []);
+    assert.equal(await ended(), "byPerson");
+  });
+});
+
+void test("a site taken back while the turn's tools start starts no agent", () =>
+  onSite({}, async ({ workspace, jobs, application, told, turn, ended }) => {
+    await turn(async () => {
+      await takeBack(workspace, application);
+      await jobs.siteTakenBack();
+      return emptyServer();
+    });
+    assert.deepEqual(told, []);
+    assert.equal(await ended(), "byPerson");
+  }));
+
+void test("a turn goes on when another application's site is taken back as its agent starts", async () => {
+  const starting = Promise.withResolvers<void>();
+  const up = Promise.withResolvers<void>();
+  const starts = () => {
+    starting.resolve();
+    return up.promise;
+  };
+  await onSite({ starts }, async ({ workspace, folder, jobs, told, turn, ended }) => {
+    const other = await confirmed(workspace, folder);
+    const over = turn();
+    await starting.promise;
+    await takeBack(workspace, other);
+    await jobs.siteTakenBack();
+    up.resolve();
+    await over;
+    assert.deepEqual(told, [TASK]);
+    assert.equal(await ended(), "ended");
+  });
+});
+
+void test("a turn whose agent has its task goes on when the site is taken back", async () => {
+  const atWork = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<void>();
+  const released = () => {
+    atWork.resolve();
+    return done.promise;
+  };
+  await onSite({ released }, async ({ workspace, jobs, application, told, turn, ended }) => {
+    const over = turn();
+    await atWork.promise;
+    await takeBack(workspace, application);
+    await jobs.siteTakenBack();
+    done.resolve();
+    await over;
+    assert.deepEqual(told, [TASK]);
+    assert.equal(await ended(), "ended");
+  });
+});

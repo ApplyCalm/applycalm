@@ -35,6 +35,7 @@ import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts"
 import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
 import { askedTab, turnSteps } from "./turn-steps.ts";
+import { hears, leavesUntold, startsUntold, type Untold } from "./untold-turns.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -82,6 +83,8 @@ export interface Runs {
   readonly sent: Map<number, number>;
   /** The turn at work of each application that takes the person's words (job-steer.ts). */
   readonly steers: Map<number, TurnSteers>;
+  /** The turns a site taken back still ends, as their agents have no task yet. */
+  readonly untold: Map<number, Untold>;
   readonly readers: ReaderManager;
   readonly quitting: Quitting;
   /** The requests for a due turn that are not over yet, whoever asked for it. */
@@ -111,6 +114,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     control: new Map(),
     sent: new Map(),
     steers: new Map(),
+    untold: new Map(),
     readers,
     quitting,
     going: goingTurns((application) => refresh(options, application)),
@@ -169,6 +173,8 @@ export interface Made {
   onTab?: true;
   /** The tab's page the turn works on to its end, as the agent's next turn may work on another. */
   page?: WebContents;
+  /** While its agent has no task yet, for a turn with its own tools. */
+  untold?: Untold;
   /** Set once the turn's harness hands its agent the task. */
   heard?: true;
   /** Set as `heard`, unless the tab is the person's by then. */
@@ -391,6 +397,7 @@ async function toolsOf(
  * over either way, so a form in a tab another application's page opened may go.
  */
 function leaveTab(runs: Runs, application: number, made: Made): void {
+  leavesUntold(runs, application, made);
   runs.readers.startEnded(application, false);
   if (!made.onTab || made.took === true || made.owner?.heldOnTab === true) return;
   if (runs.options.heldForms(application, made.page?.id).size === 0)
@@ -438,6 +445,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     options.changed(application);
     return fiber;
   };
+  if ("turn" in scope && scope.tools) await startsUntold(runs, application, made);
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   // A Send it since a job link's turn was asked gave the person the tab, so no harness starts.
@@ -452,13 +460,14 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     made.owner?.stopped !== undefined || !codex ? undefined : await confirmedFor(agent, scope.once);
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   if (sentToLink(scope)) return interrupted("sentForm");
+  if (made.untold?.takenBack) return interrupted("byPerson");
   // A turn with the tab's tools takes the tab once its harness hands the agent the task, so it drops
   // every form still held, as each keeps the tab loading and holds its reads (§4.4). One the check
   // stops, one whose harness fails before that, or one with no tool on the tab, keeps them, and so
   // does one whose tab is the person's by then, as its agent never has the tab. Either way its
   // start is over, so a form in a tab another application's page opened may go.
   const takeTab = () => {
-    made.heard = true;
+    hears(runs, application, made);
     // A Send it as a job link's harness started stops the turn, and its form stays for the press.
     const keeps = made.owner?.owner.isPersons() === true || stoppedBySend(runs, scope, made.fiber);
     if (!keeps) made.took = true;

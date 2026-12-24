@@ -1,0 +1,62 @@
+// The turns whose agent has no task yet. The task of a turn after the site question holds the
+// person's profile, so it doesn't go once they take the site back while the agent's program starts.
+import { takesPictures } from "@applycalm/core/attachments";
+import { helperActs } from "./helper-runs.ts";
+import type { PersonActs } from "./job-approvals.ts";
+import { stopTurn } from "./job-cleanup.ts";
+import type { Made, Runs } from "./job-tools.ts";
+import { cleanup } from "./turn-ends.ts";
+
+/** A turn whose agent has no task yet, and whether the person took its site back meanwhile. */
+export interface Untold {
+  takenBack: boolean;
+}
+
+/** Keeps that the turn of `application` has no task yet, when its site is confirmed as it starts. */
+export async function startsUntold(
+  runs: Pick<Runs, "untold" | "options">,
+  application: number,
+  made: Made,
+): Promise<void> {
+  if (!(await runs.options.workspace(takesPictures(application)))) return;
+  made.untold = { takenBack: false };
+  runs.untold.set(application, made.untold);
+}
+
+/** The turn's agent never gets its task, or has it. */
+export function leavesUntold(
+  runs: Pick<Runs, "untold">,
+  application: number,
+  { untold }: Made,
+): void {
+  if (untold !== undefined && runs.untold.get(application) === untold)
+    runs.untold.delete(application);
+}
+
+/** The turn's harness hands its agent the task. */
+export function hears(runs: Pick<Runs, "untold">, application: number, made: Made): void {
+  made.heard = true;
+  leavesUntold(runs, application, made);
+}
+
+/**
+ * The person took a site back: what an agent asks for there gets no answer any more, and a turn
+ * whose agent has no task yet ends.
+ */
+async function siteTakenBack(runs: Runs): Promise<void> {
+  const untold = [...runs.untold].map(([application, turn]) => async () => {
+    if (await runs.options.workspace(takesPictures(application))) return;
+    if (runs.untold.get(application) !== turn) return;
+    // One still making its tools has nothing to stop yet, and starts no agent once it reads this.
+    turn.takenBack = true;
+    await stopTurn(runs, application, "siteTakenBack");
+  });
+  await cleanup([runs.approvals.siteTakenBack, ...untold]);
+}
+
+/** What the person answers, asks a helper and takes back while turns work. */
+export const personActs = (runs: Runs): PersonActs => ({
+  ...helperActs(runs),
+  ...runs.approvals,
+  siteTakenBack: () => siteTakenBack(runs),
+});

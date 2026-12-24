@@ -130,7 +130,7 @@ A copy you made with **Export workspace** stays where you saved it. What reached
 
 ApplyCalm never deletes the workspaces it kept from a restore. When you no longer need one, quit ApplyCalm and delete that folder.
 
-You can remove a saved answer, a profile entry, a confirmed site or a phone in the app. When you remove a profile entry, its title and company also leave each message and draft that mentioned it.
+You can remove a saved answer, a profile entry, a confirmed site or a phone in the app. If you remove a confirmed site while the agent is still starting, the agent stops before it gets your profile. When you remove a profile entry, its title and company also leave each message and draft that mentioned it.
 
 To delete an employer you follow, open **Applications**, then **Employers you follow**, and press **Stop following**. This removes the employer and the jobs found on its list. Applications you started stay.
 
