@@ -211,7 +211,9 @@ function Entries({ feed, finding }: EntriesProps) {
   return (
     // The find bar lies over the feed's top, so the first entry starts under it. The room is a
     // part of its own: a change of the list's padding would move what the person reads.
-    <ol className={`flex flex-col gap-4 px-4 py-4 ${finding ? "before:h-8" : ""}`}>
+    <ol
+      className={`flex flex-col gap-4 px-4 py-4 [overflow-anchor:none] ${finding ? "before:h-8" : ""}`}
+    >
       {keys.map((key, index) => {
         const item = feed[index];
         return item === undefined ? null : (
@@ -367,7 +369,7 @@ export function Feed({ application }: { readonly application: Application }) {
         data-part="feed"
         aria-label={t("workspace.activity")}
         // The padding keeps a control the keyboard reaches clear of Scroll to end.
-        className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto [overflow-anchor:none] ${room} ${clear} ${finding ? "scroll-pt-16" : ""}`}
+        className={`min-h-0 flex-1 scroll-pb-10 overflow-y-auto ${room} ${clear} ${finding ? "scroll-pt-16" : ""}`}
       >
         <FeedPosition value={followed}>
           <KeepPlace value={keepPlace}>

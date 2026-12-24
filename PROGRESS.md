@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The heading of a run opened a second time stays in place when the agent's next step arrives.
 - 2026-12-24 The test of a second job started while a message with a document goes waits for that job's turn before it asks whether it works.
 - 2026-12-24 The first test of the job words stands below the constants it reads, so it runs again.
 - 2026-12-24 In a narrow menu of models, the note for screen readers on the picked model stays inside its row.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Keep what the agent read of the page and its other frames when one frame loads another page, so an allowed step still runs.
 - 2026-12-24 Say in the specs what is read just before a yes is used, what a yes to an option covers and when a no comes back, with new pictures of the cards and the picker.
 - 2026-12-24 Say "Waiting for you" on the browser's bar while a card waits, name several steps and a refused one on their cards, and turn both buttons on once the window has shown the card for a second.
-- 2026-12-24 Run a step the person allowed once, write one that ran after its call left to the run's record, and hold a no in every way the step comes back.
