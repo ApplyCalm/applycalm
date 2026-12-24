@@ -96,8 +96,15 @@ A phone needs the code you show in Settings and your **Allow**. ApplyCalm then s
 - while that CV waits for your approval, a picture of each page you open of the PDF that would go to the employer, whether ApplyCalm made it or it is the file you added. You can't open a Word file on the phone
 - the approved CV as the PDF that ApplyCalm makes of it
 - the last few steps on it, such as which site you confirmed, which CV you chose and which question you answered, without your answers
+- the title and address of the browser tab of each application, and the site a form waits to be sent to
 
-The phone can answer the agent, confirm or refuse a site, choose a CV, approve or comment on its changes, skip a job, stop the agent or start it again, and mark an application as applied. If you ask on the phone to save an answer, it joins your saved answers and replaces the one you had saved for the same question. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot submit or delete an application, or change your profile or settings. When the agent asks for permission or has a question in a run with your own setup, the phone shows only that it asks, and you answer on the computer.
+When you open an application's browser tab on the phone, ApplyCalm sends it pictures of the page as they change, with whatever the page shows, such as your name, your answers and an account you are signed in to there. The phone also gets the choices of a list you tap and the words of a message the page opens. The pictures stop when you leave the tab on the phone or the connection ends, and ApplyCalm saves none of them.
+
+After **Take control** on the phone, you tap, scroll and type in that tab, and you can press Submit there. What you type goes to the page as if you had typed it at the computer. One phone at a time can do this. While **Run this AI with my own setup** is on, a phone can look at the tab and touch nothing in it.
+
+All of this is encrypted between the phone and your computer, and goes through no server of ApplyCalm's.
+
+The phone can answer the agent, confirm or refuse a site, choose a CV, approve or comment on its changes, skip a job, stop the agent or start it again, and mark an application as applied. If you ask on the phone to save an answer, it joins your saved answers and replaces the one you had saved for the same question. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot delete an application, or change your profile or settings. When the agent asks for permission or has a question in a run with your own setup, the phone shows only that it asks, and you answer on the computer.
 
 You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
