@@ -76,15 +76,8 @@ import { parseMatchedIds, parseThreadStates } from "../shared/threads.ts";
 import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { lineBridge } from "./line.ts";
+import { answeredTrue, done } from "./send.ts";
 import { stashCalls } from "./stash-calls.ts";
-
-async function answeredTrue(channel: string, input?: unknown): Promise<boolean> {
-  return (await ipcRenderer.invoke(channel, input)) === true;
-}
-
-async function done(channel: string, input?: unknown): Promise<void> {
-  await ipcRenderer.invoke(channel, input);
-}
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...cvChoiceCalls,
@@ -233,6 +226,7 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     done(CHANNELS.tryJobAgain, { application, searchModel }),
   confirmJobProvider: (application) => done(CHANNELS.confirmJobProvider, application),
   pickJobAgent: (pick) => answeredTrue(CHANNELS.pickJobAgent, pick),
+  pickStepMode: (pick) => done(CHANNELS.pickStepMode, pick),
   answerSite: (answer) => done(CHANNELS.answerSite, answer),
   chooseCv: (choice) => done(CHANNELS.chooseCv, choice),
   skipJob: (application) => done(CHANNELS.skipJob, application),

@@ -9,7 +9,7 @@ import { ListedApplicationSchema } from "./applications.ts";
 import { CvIdSchema, OwnFileSchema } from "./cvs.ts";
 import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
-import { ApprovalEventSchema, WaitingApprovalSchema } from "./approvals.ts";
+import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { ClearSchema, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -446,8 +446,7 @@ export const JobViewSchema = Schema.Struct({
   runs: Schema.Array(JobRunSchema),
   /** The helpers its runs asked, the first first. */
   helpers: Schema.Array(HelperSchema),
-  /** What the agent asks the person now before it acts, in a run with their own setup. */
-  approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
+  ...askFields,
   ...JobActivitySchema.fields,
   /** Whether a due turn was asked for and is not over, though it may not be at work yet. */
   goingOn: Schema.Boolean,

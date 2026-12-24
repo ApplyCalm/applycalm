@@ -1,6 +1,7 @@
 // How the app reads, moves and asks on this computer, as the person chose it in Settings: T3
 // Code's font size, contrast, motion, time format, send key and confirmations. A choice nobody
 // made is absent from settings.json, and the app is then as it was before the choices.
+import { StepMode } from "@applycalm/core/step-mode";
 import { Schema } from "effect";
 
 export const THEMES = ["paper", "slate", "pine", "plum"] as const;
@@ -22,6 +23,8 @@ export const choiceFields = {
   announcements: Schema.optionalKey(Schema.Literals(ANNOUNCEMENTS)),
   askBeforeArchive: Schema.optionalKey(Schema.Boolean),
   askBeforeForget: Schema.optionalKey(Schema.Boolean),
+  /** The mode of an application the person picked none for. */
+  stepMode: Schema.optionalKey(StepMode),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -39,6 +42,7 @@ export const DEFAULT_CHOICES: Choices = {
   announcements: "status",
   askBeforeArchive: true,
   askBeforeForget: true,
+  stepMode: "fill",
 };
 
 /** The choices among `settings`, and nothing else of them. */

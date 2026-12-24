@@ -2,6 +2,7 @@
 // (rule 26), and the page names an application only by its id.
 import { archiveUndone, moved, requestOrder } from "./job-request-order.ts";
 import { pickAgent } from "./job-agent.ts";
+import { pickStepMode } from "./job-step-mode.ts";
 import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { ApplicationNotFound } from "@applycalm/core/applications";
 import { handBack } from "@applycalm/core/fill";
@@ -14,7 +15,7 @@ import type { TabState } from "@applycalm/browser-engine/tab";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import { type BrowserWindow, clipboard, shell, type WebContents } from "electron";
 import { Schema } from "effect";
-import { ApprovalAnswerSchema } from "../shared/approval-answer.ts";
+import { ApprovalAnswerSchema, StepModePickSchema } from "../shared/approval-answer.ts";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   type AgentMessage,
@@ -403,6 +404,9 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
   );
   handle(window, CHANNELS.pickJobAgent, AgentPickSchema, (pick) =>
     pickAgent(services, pick).catch(services.actionFailed),
+  );
+  handle(window, CHANNELS.pickStepMode, StepModePickSchema, (pick) =>
+    pickStepMode(services, pick).catch(services.actionFailed),
   );
   handle(window, CHANNELS.answerSite, SiteAnswerSchema, (given, asker) =>
     ordered(given.application, (current) => answer(services, given, current, asker), asker).catch(

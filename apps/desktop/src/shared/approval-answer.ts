@@ -2,7 +2,7 @@
 // main process checks it with this schema (rule 26).
 import { ASK_ANSWER_MAX } from "@applycalm/harness-bridge/asks";
 import { Schema } from "effect";
-import { ApprovalRequest } from "./approvals.ts";
+import { ApprovalRequest, StepMode } from "./approvals.ts";
 import { ApplicationIdSchema } from "./job.ts";
 
 // In the questions' own order. An id is the agent's, and one such as `__proto__` names no safe key.
@@ -17,7 +17,16 @@ export const ApprovalAnswerSchema = Schema.Struct({
 });
 export type ApprovalGiven = Omit<typeof ApprovalAnswerSchema.Type, "application">;
 
+/** The mode the person picked for one application, whose agent goes by it from its next step. */
+export const StepModePickSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  mode: StepMode,
+});
+export type StepModePick = typeof StepModePickSchema.Type;
+
 export interface ApprovalCalls {
   /** The person's yes or no to one request of the run at work. A late one does nothing. */
   readonly answerApproval: (application: string, given: ApprovalGiven) => Promise<void>;
+  /** Keeps the mode the person picked for an application, from its agent's next step on. */
+  readonly pickStepMode: (pick: StepModePick) => Promise<void>;
 }

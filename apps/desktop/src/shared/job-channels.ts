@@ -4,6 +4,7 @@
 export const JOB_STOP_CHANNELS = {
   stopJob: "job:stop",
   answerApproval: "job:answer-approval",
+  pickStepMode: "job:step-mode",
   stopHelper: "job:stop-helper",
   askHelper: "job:ask-helper",
   answerHelper: "job:answer-helper",
