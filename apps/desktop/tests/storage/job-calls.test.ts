@@ -81,6 +81,12 @@ const ACTS = [
     { handoff: "button_needs_human", pagePosted: true, kept: false },
     ["choose", "sendsNotHeld"],
   ],
+  [{ kind: "click", ref: "e8" }, { refused: "not_allowed" }, ["pressButton", "notAllowed"]],
+  [
+    { kind: "type", ref: "e9", text: TYPED },
+    { refused: "changed_since_yes" },
+    ["type", "readAgain"],
+  ],
   [{ kind: "scroll", direction: "down" }, { failed: TYPED }, ["scroll", "failed"]],
 ] as const;
 
@@ -114,6 +120,16 @@ void test("a read and a move are kept with why they did not happen", async () =>
     ["readPage", "readAgain"],
     ["openPage", "notPublic"],
   ]);
+});
+
+void test("a call that still waits for the person's yes is not kept, and the last call of the step is", async () => {
+  const { application, run, kept, calls } = await setup();
+  const act = { kind: "type", ref: "e1", text: TYPED } as const;
+  for (const refused of ["waits_for_yes", "waits_for_yes", "no_yes_came"] as const)
+    await browserCalls(kept, { application, run }, browser({ act: async () => ({ refused }) })).act(
+      act,
+    );
+  assert.deepEqual(await calls(), [["type", "notAllowed"]]);
 });
 
 void test("a browser call that breaks is kept as failed, and the agent still hears its error", async () => {

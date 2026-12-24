@@ -1,0 +1,32 @@
+// Why an act (act.ts) stopped, for reasons past the guard's own (ARCHITECTURE §4.4).
+import type { Element } from "./guard/act.ts";
+
+/** What an act is about to change: the element as the guard read it, and its frame's address. */
+export interface ActAt {
+  readonly address: string;
+  readonly control: Element;
+}
+
+/**
+ * Why an act that needs the person's yes stopped. `waits_for_yes`: they have not answered yet.
+ * `not_allowed`: they said no. `no_yes_came`: the question went unanswered. `changed_since_yes`:
+ * the page no longer shows what they said yes to.
+ */
+export type YesRefusal = "waits_for_yes" | "not_allowed" | "no_yes_came" | "changed_since_yes";
+
+/**
+ * `not_read`: the tab's page has not been read since it came. `page_box`: a box that waits for the
+ * person holds the page. `not_a_file`: an upload names no
+ * regular file. `no_such_option`: the <select> has no option of that value or label.
+ * `answer_not_kept`: a button or an option was pressed, and the page does not show it as the answer.
+ * `focus_taken`: the page moved the focus on from the element, as a notice does until it is answered.
+ */
+export type EngineRefusal =
+  | "no_page"
+  | "not_read"
+  | "page_box"
+  | "not_a_file"
+  | "no_such_option"
+  | "field_changed"
+  | "answer_not_kept"
+  | "focus_taken";
