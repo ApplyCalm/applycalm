@@ -520,6 +520,10 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 584. Split `preload.ts`, `main.ts` and `shared/job.ts` before the next call or setting goes in. Each stands at the limit of 400 lines, so `run-settings.ts` and `askFields` hold what did not fit (builder of `ask-each-step`).
 585. Keep the label of the option a list chose as the filled value. `keptOf` in `job-fill.ts` keeps the words the agent sent, which can be the page's own value, such as 1 for "0" (builder of `ask-each-step`).
 
+The numbers from 586 to 589 are left for other branches.
+
+590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
+
 ## Job searches
 
 470. Let the person drag a job search's folder to order it and drag an application's row onto a folder, as T3 Code's sidebar does. The menus do both now.

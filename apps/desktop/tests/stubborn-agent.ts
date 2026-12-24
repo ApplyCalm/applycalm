@@ -24,6 +24,13 @@ export const runs = (pid: number): boolean => {
   }
 };
 
+/** The pid the program `name` wrote to `folder`, once it did. */
+export async function pidOnce(folder: string, name: string): Promise<number> {
+  const file = join(folder, name);
+  while (!existsSync(file)) await setImmediate();
+  return Number(readFileSync(file, "utf8"));
+}
+
 /** The pid of each program that runs in `folder`, once all of them do and the orphan's parent ended. */
 export async function pidsOnce(folder: string): Promise<readonly number[]> {
   const pidOf = (name: string) => Number(readFileSync(join(folder, name), "utf8"));
@@ -49,6 +56,13 @@ export function plantAgent(folder: string, runtime: string): string {
  */
 export const startBreeding = (folder: string) =>
   spawn(process.execPath, [SELF, folder, "keeper"], { detached: true, stdio: "ignore" });
+
+/**
+ * Starts an agent with two programs in a session of their own, `leader` and `hander`. Both end as
+ * soon as `folder` has a file `go`, and `hander` starts another, `heir`, as its last act.
+ */
+export const startHanding = (folder: string) =>
+  spawn(process.execPath, [SELF, folder, "holder"], { detached: true, stdio: "ignore" });
 
 /** Starts a program each moment, and its parent ends at once. It stops at `MOST` if none stops it. */
 function breed(folder: string): void {
@@ -80,9 +94,14 @@ function run(folder: string, name: string): void {
   }
   if (name === "keeper") start("breeder", true);
   if (name === "breeder") breed(folder);
+  if (name === "holder") start("leader", true);
+  if (name === "leader") start("hander");
   told();
   setInterval(() => {
     if (!existsSync(folder)) process.exit();
+    if (!["leader", "hander"].includes(name) || !existsSync(join(folder, "go"))) return;
+    if (name === "hander") start("heir").unref();
+    process.exit();
   }, LOOK_MS);
 }
 
