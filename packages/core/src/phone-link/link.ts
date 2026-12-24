@@ -8,7 +8,7 @@ import {
   type FromPhone,
   type NotAllowed,
   OUR_HELLO,
-  type Place,
+  type Computer,
   readFromComputer,
   readFromPhone,
   readPairAsk,
@@ -245,8 +245,8 @@ export class ComputerEnd extends LinkEnd<FromPhone> {
   }
 
   /** The person allowed the phone that holds the key `opened` named, now or before. */
-  allow(place: Place): Promise<void> {
-    const told = this.post(writeFromComputer({ type: "pair", state: "allowed", ...place }));
+  allow(computer: Computer): Promise<void> {
+    const told = this.post(writeFromComputer({ type: "pair", state: "allowed", ...computer }));
     this.#allowed = true;
     return told;
   }

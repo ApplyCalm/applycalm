@@ -3,7 +3,12 @@
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { CODE_LASTS_MS, PairingCodes, sixDigits } from "@applycalm/core/phone-link/codes";
 import { ComputerEnd } from "@applycalm/core/phone-link/link";
-import type { FromPhone, PairAsk, PairingCode, Place } from "@applycalm/core/phone-link/messages";
+import type {
+  Computer,
+  FromPhone,
+  PairAsk,
+  PairingCode,
+} from "@applycalm/core/phone-link/messages";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { findPhone, pairPhone, removePhone, sawPhone } from "@applycalm/core/paired-devices";
 import { Effect, type Schema } from "effect";
@@ -49,8 +54,8 @@ export type Pairing =
 
 export interface GuestsOptions {
   readonly workspace: Workspace;
-  /** Where a phone finds this computer now. */
-  readonly place: () => Place;
+  /** Where a phone finds this computer now, and what the computer is called. */
+  readonly place: () => Computer;
   /** Carries out a call of an allowed phone, or fails (phone-calls.ts). */
   readonly makeCall: (call: PhoneCall, asker: Asker) => Promise<Schema.Json | undefined>;
   readonly changed: () => void;

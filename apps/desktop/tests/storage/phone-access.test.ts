@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { computerName } from "../../src/main/computer-name.ts";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
@@ -309,6 +311,7 @@ void test("a connected phone hears of another address of the computer, once", ()
       state: "allowed",
       hosts: [HERE, "::1"],
       port: invite.port,
+      ...computerName(hostname()),
     });
     // The next look finds the same addresses, so the phone hears its list and nothing else.
     mock.timers.tick(LOOK_MS);
