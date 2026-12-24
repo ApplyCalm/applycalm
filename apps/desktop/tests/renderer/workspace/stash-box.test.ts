@@ -6,11 +6,13 @@ import type { Stash } from "@applycalm/core/stashed-message";
 import type { StashCalls } from "../../../src/shared/message-stash.ts";
 import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
 import {
-  dropNow,
+  deleteNow,
+  fade,
   putNow,
   readNow,
   stashes,
   takeNow,
+  undoNow,
 } from "../../../src/renderer/workspace/stash-box.ts";
 
 const ID = "0b0c6a52-5b1e-4d0e-9a51-2f0a3f1f7c11";
@@ -144,11 +146,79 @@ void test("a list that was never read is known as such, whatever failed after", 
   assert.equal(stashes.get("stash-10").read, true);
 });
 
-void test("a message taken out of the list never reaches the box", async () => {
+void test("a deleted message never reaches the box", async () => {
   const { calls } = callsOver(held("One.", "Two."));
   await readNow("stash-6", calls);
   const [one] = stashes.get("stash-6").held;
   assert.ok(one !== undefined);
-  await dropNow("stash-6", one.id, calls);
+  await deleteNow("stash-6", one, calls);
   assert.deepEqual(now("stash-6"), { text: "", list: ["Two."], problem: undefined });
+});
+
+/** What the menu offers to put back, by its words. */
+const offered = (key: string) => stashes.get(key).deleted.map(({ text }) => text);
+
+void test("deleted messages come back together, the oldest first, so the list has its order again", async () => {
+  const start = held("Three.", "Two.", "One.").map((message, at) => ({
+    ...message,
+    at: `2026-12-2${4 - at}`,
+  }));
+  const { calls, asked } = callsOver(start);
+  await readNow("stash-11", calls);
+  const [three, two] = start;
+  assert.ok(three !== undefined && two !== undefined);
+  await deleteNow("stash-11", two, calls);
+  await deleteNow("stash-11", three, calls);
+  assert.deepEqual([now("stash-11").list, offered("stash-11")], [["One."], ["Two.", "Three."]]);
+  await Promise.all([undoNow("stash-11", calls), undoNow("stash-11", calls)]);
+  assert.deepEqual(asked, ["drop", "drop", "put Two.", "put Three."]);
+  assert.deepEqual(now("stash-11"), {
+    text: "",
+    list: ["Three.", "Two.", "One."],
+    problem: undefined,
+  });
+  assert.deepEqual([offered("stash-11"), stashes.get("stash-11").said], [[], "back"]);
+});
+
+void test("a deleted message the app could not put back is still offered, until a try works", async () => {
+  const { calls } = callsOver(held("One."));
+  await readNow("stash-12", calls);
+  const [one] = stashes.get("stash-12").held;
+  assert.ok(one !== undefined);
+  await deleteNow("stash-12", one, calls);
+  await assert.rejects(undoNow("stash-12", callsOver([], fail).calls), /disk is full/);
+  assert.deepEqual([offered("stash-12"), now("stash-12").problem], [["One."], "undo"]);
+  // The words of a failure stay, and so does what they are about.
+  fade("stash-12");
+  assert.deepEqual(offered("stash-12"), ["One."]);
+  await undoNow("stash-12", calls);
+  assert.deepEqual(
+    [offered("stash-12"), now("stash-12").list, now("stash-12").problem],
+    [[], ["One."], undefined],
+  );
+});
+
+void test("a message that was not deleted is not offered back, and one taken back is not either", async () => {
+  const { calls } = callsOver(held("One."), fail);
+  await readNow("stash-13", calls);
+  const [one] = stashes.get("stash-13").held;
+  assert.ok(one !== undefined);
+  await assert.rejects(deleteNow("stash-13", one, calls), /disk is full/);
+  assert.deepEqual([offered("stash-13"), now("stash-13").problem], [[], "drop"]);
+  const works = callsOver(held("One.")).calls;
+  await Promise.all([takeNow("stash-13", one, works), deleteNow("stash-13", one, works)]);
+  assert.deepEqual([offered("stash-13"), now("stash-13").text], [[], "One."]);
+});
+
+void test("what a step says goes after some seconds, and the list stays", async () => {
+  write("stash-14", "Lead with the maps.");
+  const { calls } = callsOver(held("Old.", "One."));
+  await putNow("stash-14", calls);
+  assert.equal(stashes.get("stash-14").said, "kept");
+  const [, , one] = stashes.get("stash-14").held;
+  assert.ok(one !== undefined);
+  await deleteNow("stash-14", one, calls);
+  fade("stash-14");
+  assert.deepEqual([stashes.get("stash-14").said, offered("stash-14")], [undefined, []]);
+  assert.deepEqual(now("stash-14").list, ["Lead with the maps.", "Old."]);
 });

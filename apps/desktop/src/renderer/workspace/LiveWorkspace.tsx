@@ -247,7 +247,7 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-/** The messages put aside in application `id`, and the agent that runs its next turn. */
+/** The drafts of application `id`, and the agent that runs its next turn. */
 function LiveTools({
   id,
   view,
@@ -258,18 +258,14 @@ function LiveTools({
   readonly state: SettingsState;
 }) {
   useShownAgent(view.agent);
-  // The Arabic picker keeps its place by the paperclip, so the bookmark comes after it there.
-  const after = useLanguage() === "ar";
-  const stash = <StashControl application={id} />;
   return (
     <>
-      {after ? null : stash}
+      <StashControl application={id} />
       <SettingsAgentPicker
         agent={view.agent}
         settings={state.settings}
         onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
       />
-      {after ? stash : null}
     </>
   );
 }

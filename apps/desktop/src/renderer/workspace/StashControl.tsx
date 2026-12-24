@@ -1,21 +1,30 @@
-// The messages put aside in an application: a bookmark in the message box's foot with their
-// number, and the list it opens over the box, as T3 Code's ComposerStashBadge and its menu.
+// The messages put aside in an application, which the person reads of as drafts: a button in the
+// message box's foot with their number, and the list it opens over the box, as T3 Code's
+// ComposerStashBadge and its menu.
 import { Popover } from "@base-ui/react/popover";
 import { STASH_MOST, type StashedMessage } from "@applycalm/core/stashed-message";
-import { Bookmark, Trash2 } from "lucide-react";
-import { type RefObject, useCallback, useContext, useRef } from "react";
+import { StickyNote, Trash2 } from "lucide-react";
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
-import { count, dayAndClock, isolated, listed } from "../format.ts";
+import { clockOrDay, count, isolated, listed } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
-import { chordLabel, onMac, STASH, withShortcut } from "../shortcuts.ts";
+import { chordLabel, onMac, pressedChord, STASH, UNDO, withShortcut } from "../shortcuts.ts";
 import { DraftOwnerContext } from "./kept.ts";
 import { snippetOf } from "./stash.ts";
 import { useFieldWords } from "./use-field-words.ts";
 import { type StashMenuState, useStash } from "./use-stash.ts";
 
+// The Arabic picker stays by the start of the foot, so there the button leaves it no room between.
 const TRIGGER =
-  "me-auto rtl:ms-2 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit";
+  "ltr:me-auto rtl:me-2 inline-flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit";
 
 interface TriggerProps {
   readonly stash: StashMenuState;
@@ -33,20 +42,27 @@ function StashTrigger({ stash, trigger }: TriggerProps) {
       title={withShortcut(t, t("composer.stash.title"), STASH)}
       className={`${TRIGGER} ${FOCUS}`}
     >
-      <Icon icon={Bookmark} />
-      <span className="sr-only">{t("composer.stash.title")}</span>
+      <Icon icon={StickyNote} />
+      {/* A narrow box has room for the icon and the number alone, beside the agent's name. */}
+      <span data-part="stash-word" className="@max-[16rem]/tools:sr-only">
+        {t("composer.stash.short")}
+      </span>
       {stash.held.length === 0 ? null : <span data-part="stash-count">{total}</span>}
     </Popover.Trigger>
   );
 }
 
+// The list cuts what is drawn outside its edges.
+const INSIDE = "focus-visible:-outline-offset-2!";
+
 interface RowProps {
   readonly message: StashedMessage;
+  readonly now: Date;
   readonly stash: StashMenuState;
 }
 
 /** One message: a press on its words takes it back, and the bin takes it out of the list. */
-function StashRow({ message, stash }: RowProps) {
+function StashRow({ message, now, stash }: RowProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const language = useLanguage();
@@ -55,7 +71,7 @@ function StashRow({ message, stash }: RowProps) {
   const words = snippetOf(message, listed(named, language));
   const fields = named.length;
   return (
-    <li className="flex items-center gap-1">
+    <li className="flex items-center gap-1 focus-within:rounded-control focus-within:bg-lit">
       <button
         type="button"
         data-part="take-back"
@@ -63,13 +79,13 @@ function StashRow({ message, stash }: RowProps) {
         aria-label={t("composer.stash.takeBack", { words: isolated(words) })}
         title={t("composer.stash.takeBack", { words: isolated(words) })}
         onClick={() => void stash.take(message)}
-        className={`flex min-w-0 flex-1 flex-col items-stretch rounded-control px-2 py-1.5 text-start text-body enabled:hover:bg-lit disabled:text-ink-muted ${FOCUS}`}
+        className={`flex min-w-0 flex-1 flex-col items-stretch rounded-control px-2 py-1.5 text-start text-body enabled:hover:bg-lit disabled:text-ink-muted ${FOCUS} ${INSIDE}`}
       >
         <bdi dir="auto" className="truncate text-start">
           {words}
         </bdi>
         <span className="flex gap-3 text-small text-ink-muted">
-          <span>{dayAndClock(new Date(message.at), locale)}</span>
+          <span>{clockOrDay(new Date(message.at), now, locale)}</span>
           {fields === 0 ? null : (
             <span>{t("composer.stash.fields", { total: count(fields, locale) })}</span>
           )}
@@ -78,6 +94,7 @@ function StashRow({ message, stash }: RowProps) {
       <IconButton
         icon={Trash2}
         data-part="drop-stashed"
+        className={INSIDE}
         name={t("composer.stash.drop", { words: isolated(words) })}
         onClick={(event) => {
           // The next row moves under the pointer, so a double press takes out one. The menu itself
@@ -89,24 +106,34 @@ function StashRow({ message, stash }: RowProps) {
   );
 }
 
+function useShortcut(chord: typeof STASH): string {
+  const { t } = useTranslation();
+  return chordLabel(chord, onMac(), { ctrl: t("frame.keyCtrl"), shift: t("frame.keyShift") });
+}
+
 /** Why the box's message stays where it is, or a message stays in the list. */
-function useWhy({ block, takeBlock, written, held, read }: StashMenuState): string | undefined {
+function useWhy(stash: StashMenuState): string | undefined {
+  const { block, takeBlock, written, held, read, deleted } = stash;
   const { t } = useTranslation();
   const locale = useLocale();
+  const shortcut = useShortcut(STASH);
   if (written && block === "files") return t("composer.stash.files");
   if (block === "model" || takeBlock === "model") return t("composer.stash.model");
   if (block === "sending" || takeBlock === "sending") return t("composer.sending");
   if (block === "full") return t("composer.stash.full", { total: count(STASH_MOST, locale) });
-  return read && held.length === 0 && !written ? t("composer.stash.empty") : undefined;
+  return read && held.length === 0 && deleted.length === 0 && !written
+    ? t("composer.stash.empty", { shortcut })
+    : undefined;
 }
 
 function StashList({ stash }: { readonly stash: StashMenuState }) {
   const { t } = useTranslation();
+  const [now] = useState(() => new Date());
   if (stash.held.length === 0) return null;
   return (
     <ul aria-label={t("composer.stash.title")} className="flex min-h-0 flex-col overflow-y-auto">
       {stash.held.map((message) => (
-        <StashRow key={message.id} message={message} stash={stash} />
+        <StashRow key={message.id} message={message} now={now} stash={stash} />
       ))}
     </ul>
   );
@@ -118,22 +145,52 @@ function useProblem({ problem }: StashMenuState): string | undefined {
   if (problem === "read") return t("composer.stash.readFailed");
   if (problem === "put") return t("composer.stash.putFailed");
   if (problem === "drop") return t("composer.stash.dropFailed");
+  if (problem === "undo") return t("composer.stash.undoFailed");
   return problem === "fields" ? t("composer.stash.fieldsLeft") : undefined;
+}
+
+/** Offers to put back what was just deleted, and says when it is back. */
+function DeletedLine({ stash }: { readonly stash: StashMenuState }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const total = stash.deleted.length;
+  const words = () => {
+    if (total > 1) return t("composer.stash.droppedMany", { total: count(total, locale) });
+    if (total === 1) return t("composer.stash.dropped");
+    return stash.said === "back" ? t("composer.stash.back") : null;
+  };
+  // The region is there before its words, so a screen reader says them when they come.
+  return (
+    <div className={total > 0 ? "flex items-center gap-2 px-2 text-small last:pb-2" : "sr-only"}>
+      <span role="status">{words()}</span>
+      {total > 0 ? (
+        <Button
+          size="small"
+          data-part="undo-drop"
+          title={withShortcut(t, t("composer.stash.undo"), UNDO)}
+          onClick={() => void stash.undo()}
+        >
+          {t("composer.stash.undo")}
+        </Button>
+      ) : null}
+    </div>
+  );
 }
 
 function StashMenu({ stash }: { readonly stash: StashMenuState }) {
   const { t } = useTranslation();
   const why = useWhy(stash);
   const problem = useProblem(stash);
-  const shortcut = chordLabel(STASH, onMac(), {
-    ctrl: t("frame.keyCtrl"),
-    shift: t("frame.keyShift"),
-  });
+  const shortcut = useShortcut(STASH);
+  // The line after the button is in the page before its words are, so `last:` never matches.
+  const last = why === undefined && stash.held.length + stash.deleted.length === 0;
   return (
     <>
       <div className="flex flex-col gap-1 px-2 pt-1">
         <Popover.Title className="text-body font-medium">{t("composer.stash.title")}</Popover.Title>
-        <p className="text-small text-ink-muted">{t("composer.stash.about")}</p>
+        {stash.held.length === 0 ? null : (
+          <p className="text-small text-ink-muted">{t("composer.stash.about")}</p>
+        )}
       </div>
       {problem === undefined ? null : (
         <p role="alert" className="px-2 text-small text-danger">
@@ -142,9 +199,9 @@ function StashMenu({ stash }: { readonly stash: StashMenuState }) {
       )}
       {stash.written ? (
         <Button
-          icon={Bookmark}
+          icon={StickyNote}
           size="small"
-          className="mx-2 self-start"
+          className={`mx-2 self-start ${last ? "mb-2" : ""}`}
           disabled={stash.block !== undefined}
           onClick={() => void stash.put()}
         >
@@ -157,9 +214,31 @@ function StashMenu({ stash }: { readonly stash: StashMenuState }) {
           {why}
         </p>
       )}
+      <DeletedLine stash={stash} />
       <StashList stash={stash} />
     </>
   );
+}
+
+/** Up and Down go between the rows and around, as in T3 Code's list, and mod+Z puts back. */
+function menuKey(event: KeyboardEvent<HTMLElement>, stash: StashMenuState): void {
+  const { key, nativeEvent } = event;
+  if (nativeEvent.isComposing) return;
+  if (pressedChord(nativeEvent, onMac(), UNDO) && stash.deleted.length > 0) {
+    event.preventDefault();
+    if (!nativeEvent.repeat) void stash.undo();
+    return;
+  }
+  if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (key !== "ArrowDown" && key !== "ArrowUp") return;
+  const rows = [...event.currentTarget.querySelectorAll("li")];
+  if (rows.length === 0) return;
+  event.preventDefault();
+  const at = rows.findIndex((row) => row.contains(document.activeElement));
+  const from = at < 0 && key === "ArrowUp" ? 0 : at;
+  const next = rows[(from + (key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length];
+  // A row whose words cannot go back into the box now still has its bin.
+  next?.querySelector<HTMLElement>("button:enabled")?.focus();
 }
 
 function StashPopup({ stash, trigger }: TriggerProps) {
@@ -179,6 +258,7 @@ function StashPopup({ stash, trigger }: TriggerProps) {
         <Popover.Popup
           ref={attach}
           data-part="stash-menu"
+          onKeyDown={(event) => menuKey(event, stash)}
           finalFocus={() => {
             release();
             return !stash.toBox();
@@ -202,7 +282,9 @@ function OwnStash({ application }: { readonly application: string }) {
       <StashTrigger stash={stash} trigger={trigger} />
       {/* The region is there before its words, so a screen reader says them when they come. */}
       <span role="status" className="sr-only">
-        {stash.kept ? t("composer.stash.said", { total: count(stash.held.length, locale) }) : null}
+        {stash.said === "kept"
+          ? t("composer.stash.said", { total: count(stash.held.length, locale) })
+          : null}
       </span>
       <StashPopup stash={stash} trigger={trigger} />
     </Popover.Root>

@@ -9,7 +9,19 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { focusFieldEnd } from "./field-end.ts";
 import { useKept } from "./kept.ts";
 import { takeBlock } from "./stash.ts";
-import { blockOf, dropNow, putNow, readNow, stashes, takeNow } from "./stash-box.ts";
+import {
+  blockOf,
+  deleteNow,
+  fade,
+  putNow,
+  readNow,
+  stashes,
+  takeNow,
+  undoNow,
+} from "./stash-box.ts";
+
+// As long as the sidebar offers to undo a change (frame/undo.ts).
+const LASTS_MS = 5000;
 
 interface Steps {
   readonly put: () => Promise<void>;
@@ -38,6 +50,17 @@ function useStashKey(application: string, { put, take, show }: Steps): void {
     addEventListener("keydown", heard);
     return () => removeEventListener("keydown", heard);
   }, []);
+}
+
+/** Lets what the last step said and offered go after some seconds, or with this control. */
+function useFading(application: string): void {
+  const [{ said, deleted, problem }] = useKept(stashes, application);
+  useEffect(() => {
+    if (problem === "undo" || (said === undefined && deleted.length === 0)) return undefined;
+    const ends = setTimeout(() => fade(application), LASTS_MS);
+    return () => clearTimeout(ends);
+  }, [application, said, deleted, problem]);
+  useEffect(() => () => fade(application), [application]);
 }
 
 /** Whether this control is still drawn, as another application may be open once an answer comes. */
@@ -112,6 +135,7 @@ export function useStash(application: string) {
       throw error;
     }
   };
+  useFading(application);
   useStashKey(application, { put, take, show: () => ask(true) });
 
   return {
@@ -125,7 +149,8 @@ export function useStash(application: string) {
     toBox,
     put,
     take,
-    drop: (message: StashedMessage) => dropNow(application, message.id, calls),
+    drop: (message: StashedMessage) => deleteNow(application, message, calls),
+    undo: () => undoNow(application, calls),
   };
 }
 export type StashMenuState = ReturnType<typeof useStash>;

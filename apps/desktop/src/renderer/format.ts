@@ -119,6 +119,10 @@ export function dayAndClock(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, style).format(date);
 }
 
+/** The time of day for a moment of today, and the day with it for any other. */
+export const clockOrDay = (date: Date, now: Date, locale: Locale): string =>
+  date.toDateString() === now.toDateString() ? clock(date, locale) : dayAndClock(date, locale);
+
 export function duration(seconds: number, locale: Locale): string {
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;

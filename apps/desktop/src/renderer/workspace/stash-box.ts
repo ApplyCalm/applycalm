@@ -11,17 +11,20 @@ interface StashState {
   /** The list has come from the main process, so an empty one is known to be empty. */
   readonly read: boolean;
   readonly busy: boolean;
-  /** The last step was a message put aside, which a screen reader is told of. */
-  readonly kept: boolean;
+  /** The last step put a message aside or put deleted ones back, which is said for some seconds. */
+  readonly said: "kept" | "back" | undefined;
+  /** The messages deleted in the last seconds, which can still be put back. */
+  readonly deleted: readonly StashedMessage[];
   /** What did not work, until the next step. "fields" is a message with no room for them. */
-  readonly problem: "read" | "put" | "drop" | "fields" | undefined;
+  readonly problem: "read" | "put" | "drop" | "fields" | "undo" | undefined;
 }
 
 const EMPTY: StashState = {
   held: [],
   read: false,
   busy: false,
-  kept: false,
+  said: undefined,
+  deleted: [],
   problem: undefined,
 };
 
@@ -35,19 +38,20 @@ export const blockOf = (application: string): PutBlock | "full" | undefined =>
   putBlock(boxes.get(application), reads.get(application) > 0) ??
   (stashes.get(application).held.length >= STASH_MOST ? "full" : undefined);
 
+const set = (application: string, by: Partial<StashState>): void =>
+  stashes.change(application, (now) => ({ ...now, ...by }));
+
 /** Runs one step and keeps the list it answers with, or what failed. The failure goes on. */
 async function step(
   application: string,
   problem: StashState["problem"],
   run: () => Promise<Stash>,
 ): Promise<void> {
-  const change = (by: Partial<StashState>) =>
-    stashes.change(application, (now) => ({ ...now, ...by }));
-  change({ busy: true, kept: false, problem: undefined });
+  set(application, { busy: true, said: undefined, problem: undefined });
   try {
-    change({ held: await run(), read: true, busy: false });
+    set(application, { held: await run(), read: true, busy: false });
   } catch (error) {
-    change({ busy: false, problem });
+    set(application, { busy: false, problem });
     throw error;
   }
 }
@@ -64,7 +68,7 @@ export async function putNow(application: string, calls: StashCalls): Promise<bo
   const { text, fields } = boxes.get(application);
   await step(application, "put", () => calls.putMessageAside({ application, text, fields }));
   boxes.change(application, (now) => emptied(now, { text, fields }));
-  stashes.change(application, (now) => ({ ...now, kept: true }));
+  set(application, { said: "kept" });
   return true;
 }
 
@@ -78,7 +82,7 @@ export async function takeNow(
   const before = boxes.get(application);
   const { box, whole } = takenBack(before, message);
   if (!whole) {
-    stashes.change(application, (now) => ({ ...now, kept: false, problem: "fields" }));
+    set(application, { said: undefined, problem: "fields" });
     return false;
   }
   boxes.change(application, () => box);
@@ -92,7 +96,40 @@ export async function takeNow(
   return true;
 }
 
-export async function dropNow(application: string, id: string, calls: StashCalls): Promise<void> {
+const dropNow = (application: string, id: string, calls: StashCalls): Promise<void> =>
+  step(application, "drop", () => calls.dropStashed({ application, id }));
+
+/** Deletes `message` and offers to put it back. */
+export async function deleteNow(
+  application: string,
+  message: StashedMessage,
+  calls: StashCalls,
+): Promise<void> {
   if (busy(application)) return;
-  await step(application, "drop", () => calls.dropStashed({ application, id }));
+  await dropNow(application, message.id, calls);
+  stashes.change(application, (now) => ({ ...now, deleted: [...now.deleted, message] }));
 }
+
+/** Puts the deleted messages back, the oldest first, so the list is in its order again. */
+export async function undoNow(application: string, calls: StashCalls): Promise<void> {
+  const { deleted } = stashes.get(application);
+  if (busy(application) || deleted.length === 0) return;
+  let left = deleted.toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
+  try {
+    for (const { text, fields } of left) {
+      await step(application, "undo", () => calls.putMessageAside({ application, text, fields }));
+      left = left.slice(1);
+    }
+    set(application, { said: "back" });
+  } finally {
+    set(application, { deleted: left });
+  }
+}
+
+/** Ends what the last step said and offered. A message an undo failed on is offered still. */
+export const fade = (application: string): void =>
+  stashes.change(application, (now) => ({
+    ...now,
+    said: undefined,
+    deleted: now.problem === "undo" ? now.deleted : [],
+  }));

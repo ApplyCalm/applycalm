@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clock,
+  clockOrDay,
   count,
   dayAndClock,
   dayMonth,
@@ -148,6 +149,14 @@ void test("a check dated after now, as when the clock is set back, reads as just
   assert.equal(elapsedShort(earlier(-5), now, "en"), null);
   assert.equal(untilElapsedChanges(earlier(-5), now), 60_000);
   assert.equal(untilElapsedChanges(earlier(-5.5), now), 60_000);
+});
+
+void test("a time of today shows no day, and one of another day shows its own", () => {
+  const at = new Date(2026, 11, 1, 9, 5);
+  const before = new Date(2026, 10, 30, 23, 50);
+  assert.equal(clockOrDay(at, now, "en"), clock(at, "en"));
+  assert.equal(clockOrDay(before, now, "en"), dayAndClock(before, "en"));
+  assert.equal(clockOrDay(before, now, "ar"), dayAndClock(before, "ar"));
 });
 
 void test("the count is in the language's own digits and unit", () => {

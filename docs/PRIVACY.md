@@ -17,7 +17,7 @@ On Linux, if you set `XDG_CONFIG_HOME`, the folder is `$XDG_CONFIG_HOME/ApplyCal
 The folder holds:
 
 - your profile, CVs, saved answers, applications and messages, with the files you attached
-- the messages you put aside in an application. Your AI provider gets one only after you take it back and send it, and deleting the application deletes them
+- the drafts you save in an application. Your AI provider gets one only after you put it back in the message box and send it, and deleting the application deletes them
 - the PDF or Word file each CV came from, unchanged
 - a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one
 - the day of each follow-up reminder. Its notification names no company or role
