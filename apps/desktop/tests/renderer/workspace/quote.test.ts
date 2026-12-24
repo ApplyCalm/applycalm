@@ -31,6 +31,13 @@ void test("a message with no quote stays as it was written", () => {
   assert.deepEqual(partsOf(written), [{ quote: false, text: written }]);
 });
 
+void test("a line of a message that starts with > and no space is the person's own", () => {
+  assert.deepEqual(partsOf("> Which salary?\n>60,000 EUR a year"), [
+    { quote: true, text: "Which salary?" },
+    { quote: false, text: ">60,000 EUR a year" },
+  ]);
+});
+
 void test("a message of empty quotes alone stays as it was written, so it is never blank", () => {
   assert.deepEqual(partsOf(">"), [{ quote: false, text: ">" }]);
   assert.deepEqual(partsOf("> \n>\n"), [{ quote: false, text: "> \n>\n" }]);

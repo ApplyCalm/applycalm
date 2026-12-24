@@ -28,6 +28,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The made-up form page of the tests also checks who says that a press was counted, the last message it took from anyone.
 - 2026-12-24 The test of pointing in one application while the agent works on another waits for that agent's task before it counts the tasks.
 - 2026-12-24 Fixed: the agent's first look at a page could miss a form that sits in a frame of another site's frame. It now waits until each frame of the page is known, for three seconds at most.
+- 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
 - 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
 - 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.
@@ -57,4 +58,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone counts comments whose answer was lost as sent only with their switches, clears them when they come late, drops a way back that a switch moved on the computer made old, and keeps showing the agent's work while a helper asks.
 - 2026-12-24 On the phone, a permission only the computer gives shows over Stop, the CV's pages go when Settings opens over them or a switch moves on the computer, a job without a CV is read again, and a CV that keeps its language as a word no longer hides that language.
 - 2026-12-24 The phone sees when its comments on the CV came although the answer was lost, keeps the way back from the person's own file, and moves the switches only of the changes it read.
-- 2026-12-24 A test shows that a phone still sees the pages of the CV and approves it once the window on the computer is closed. What the phone's CV cards leave open is Next 568 to 573.
