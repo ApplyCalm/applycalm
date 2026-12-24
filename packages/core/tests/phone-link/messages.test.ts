@@ -38,6 +38,7 @@ const FROM_PHONE: readonly FromPhone[] = [
   { type: "answerBox", tab: 3, box: 1, ok: false },
   { type: "call", id: 1, name: "getJob", input: "42" },
   { type: "call", id: 2, name: "goBack" },
+  { type: "unpair" },
 ];
 
 const WAITING = { application: "42", company: "Kestrel Maps", role: null, key: "site:7" };

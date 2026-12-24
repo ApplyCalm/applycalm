@@ -139,7 +139,10 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
 export function NeedsYou() {
   const view = useLink();
   const paired = view.state === "paired" ? view : undefined;
-  const closed = useHeld(paired !== undefined && paired.connection !== "open", QUIET_MS);
+  const closed = useHeld(
+    paired !== undefined && (paired.connection !== "open" || paired.old),
+    QUIET_MS,
+  );
   if (paired === undefined) return <Page>{null}</Page>;
   const { connection, waiting } = paired;
   if (connection === "updatePhone" || connection === "updateComputer")

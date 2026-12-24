@@ -269,3 +269,35 @@ void test("a phone let in late whose time cannot be saved is closed, and the pag
       mock.timers.reset();
     }
   }));
+
+void test("a phone whose person cancels just after Allow is off the list again", () =>
+  withPhones(async (desk) => {
+    const { phone } = await paired(desk, "Rana’s phone");
+    await phone.send({ type: "unpair" });
+    assert.deepEqual(await phone.next(), { type: "closed" });
+    await desk.until(({ phones }) => (phones.length === 0 ? true : undefined));
+  }));
+
+void test("a phone that cancels while Allow is being saved is off the list again", () =>
+  withPhones(async (desk) => {
+    const { phone, ask } = await asks(desk);
+    const release = desk.holdWorkspace();
+    const answered = desk.access.answer(ask, true);
+    await phone.send({ type: "unpair" });
+    assert.deepEqual(await phone.next(), { type: "closed" });
+    release();
+    await answered;
+    await desk.until(({ phones, pairing }) =>
+      phones.length === 0 && pairing?.state !== "asking" ? true : undefined,
+    );
+  }));
+
+void test("a phone that cancels before Allow leaves, as when it hangs up", () =>
+  withPhones(async (desk) => {
+    const { phone, ask } = await asks(desk);
+    await phone.send({ type: "unpair" });
+    assert.deepEqual(await phone.next(), { type: "closed" });
+    await desk.until(({ pairing }) => (pairing?.state === "gone" ? true : undefined));
+    await desk.access.answer(ask, true);
+    assert.deepEqual((await desk.access.view()).phones, []);
+  }));

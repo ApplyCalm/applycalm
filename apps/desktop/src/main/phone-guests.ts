@@ -66,6 +66,9 @@ function cut(guest: Guest): void {
   guest.end.end();
 }
 
+/** Asked again after a wait, in which the phone can have left. */
+const isGone = ({ gone }: Guest): boolean => gone;
+
 /** Sends `message`, unless the phone is gone. */
 async function tell({ end, gone }: Guest, message: Said): Promise<void> {
   if (!gone) await end.send(message);
@@ -122,7 +125,10 @@ export class PhoneGuests {
     };
     const end: ComputerEnd = new ComputerEnd(nodeCrypto, own, wire, {
       opened: (theirKey) => step(() => this.#opened(guest, theirKey)),
-      message: (message) => step(() => this.#heard(guest, message)),
+      message: (message) => {
+        if (message.type === "unpair") this.#unpair(guest);
+        else step(() => this.#heard(guest, message));
+      },
       ended: () => {
         guest.gone = true;
       },
@@ -184,6 +190,8 @@ export class PhoneGuests {
         if (allow) {
           const phone = { name: asking.name, publicKey: guest.key };
           const id = await this.#options.workspace(pairPhone(phone));
+          // It left as it was being saved, such as with Cancel, and `#went` says so.
+          if (isGone(guest)) return await this.#options.workspace(removePhone(id));
           this.#forgetPairing();
           await this.#admit(guest, id);
         } else await this.#turnAway();
@@ -195,14 +203,16 @@ export class PhoneGuests {
 
   /** Removes a phone and cuts it off, in the middle of anything it does. */
   remove(phone: number): Promise<void> {
-    return this.#steps.inTurn(async () => {
-      await this.#options.workspace(removePhone(phone));
-      this.#removed.add(phone);
-      const guest = this.#here.get(phone);
-      this.#here.delete(phone);
-      if (guest !== undefined) await this.#refuse(guest);
-      this.#options.changed();
-    });
+    return this.#steps.inTurn(() => this.#drop(phone));
+  }
+
+  async #drop(phone: number): Promise<void> {
+    await this.#options.workspace(removePhone(phone));
+    this.#removed.add(phone);
+    const guest = this.#here.get(phone);
+    this.#here.delete(phone);
+    if (guest !== undefined) await this.#refuse(guest);
+    this.#options.changed();
   }
 
   /**
@@ -226,6 +236,13 @@ export class PhoneGuests {
       for (const [, guest] of here) cut(guest);
       await this.#turnAway();
       for (const [id] of here) await this.#options.workspace(sawPhone(id));
+    });
+  }
+
+  /** Tells every phone where this computer is now, after its addresses changed. */
+  moved(): Promise<void> {
+    return this.#steps.inTurn(async () => {
+      for (const guest of this.#welcomed()) await this.#welcome(guest);
     });
   }
 
@@ -318,6 +335,16 @@ export class PhoneGuests {
       await guest.end.allow(place);
       guest.welcome = true;
     }
+  }
+
+  /** The phone hangs up right after it asks for this, so its connection is not waited for. */
+  #unpair(guest: Guest): void {
+    cut(guest);
+    const dropped = this.#steps.inTurn(async () => {
+      const { phone } = guest;
+      if (phone !== undefined && !this.#removed.has(phone)) await this.#drop(phone);
+    });
+    void dropped.catch(this.#options.failed);
   }
 
   async #heard(guest: Guest, message: FromPhone): Promise<void> {

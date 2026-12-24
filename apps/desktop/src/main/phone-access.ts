@@ -213,7 +213,7 @@ export class PhoneAccess {
   async #look(): Promise<void> {
     if (this.#looking === undefined) return;
     const { state } = this.#listening;
-    const before = this.#shown();
+    const [before, place] = [this.#shown(), JSON.stringify(this.#listener.place)];
     try {
       this.#key ??= await computerKey(this.#options.data);
       this.#listening = await this.#listen(this.#options.addresses());
@@ -225,6 +225,8 @@ export class PhoneAccess {
     }
     // No phone can call with the code, and it must not come back with another network.
     if (this.#listening.state !== "on") await this.#guests.stopPairing();
+    // A connected phone calls the new address next time, and need not pair again.
+    if (JSON.stringify(this.#listener.place) !== place) await this.#guests.moved();
     if (this.#shown() !== before) this.#options.changed();
   }
 

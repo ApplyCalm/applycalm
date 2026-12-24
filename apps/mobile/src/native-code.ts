@@ -1,15 +1,79 @@
-// The one line of Android code the app adds to the project Expo writes.
+// The Android code the app adds to the project Expo writes, as React Native has no setting for it.
 
 const START = "super.onCreate()\n";
+const ACTIVITY_START = "super.onCreate(null)\n";
+/** Android 13 can leave the app out of the pictures of its switcher. An older one can only refuse
+ * every picture of the app, the person's own screenshots too. */
+const NO_PICTURE =
+  "    if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false) else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)\n";
 const LINE =
-  "    com.facebook.react.modules.websocket.WebSocketModule.setCustomClientBuilder { it.followRedirects(false) }\n";
+  "    com.facebook.react.modules.websocket.WebSocketModule.setCustomClientBuilder { it.followRedirects(false).socketFactory(ShortFrames) }\n";
 
 /**
- * Android's sockets go where a redirect sends them, past the check of the address. With this line
- * such an answer ends the connection.
+ * Reads what a WebSocket server sends and ends the connection at a frame over 65,535 bytes, or at a
+ * message in several frames, before Android keeps any of it. The computer sends neither (noise.ts).
+ * It reads the header's end first, and then each frame's own head and length.
  */
-export function withoutRedirects(application: string): string {
-  if (application.includes(LINE)) return application;
-  if (!application.includes(START)) throw new Error(`MainApplication has no ${START.trim()}`);
-  return application.replace(START, () => START + LINE);
+const SHORT_FRAMES = `
+private object ShortFrames : javax.net.SocketFactory() {
+  override fun createSocket(): java.net.Socket =
+      object : java.net.Socket() {
+        private val checked by lazy { ShortFrameStream(super.getInputStream()) }
+
+        override fun getInputStream(): java.io.InputStream = checked
+      }
+
+  override fun createSocket(host: String, port: Int): java.net.Socket = unused()
+
+  override fun createSocket(host: String, port: Int, from: java.net.InetAddress, at: Int): java.net.Socket = unused()
+
+  override fun createSocket(host: java.net.InetAddress, port: Int): java.net.Socket = unused()
+
+  override fun createSocket(host: java.net.InetAddress, port: Int, from: java.net.InetAddress, at: Int): java.net.Socket = unused()
+
+  private fun unused(): Nothing = throw UnsupportedOperationException()
 }
+
+private class ShortFrameStream(from: java.io.InputStream) : java.io.FilterInputStream(from) {
+  private var headerEnd = 0
+  private var at = 0
+  private var rest = 0
+
+  override fun read(): Int = super.read().also { if (it >= 0) check(it) }
+
+  override fun read(into: ByteArray, start: Int, most: Int): Int =
+      super.read(into, start, most).also { for (i in start until start + it) check(into[i].toInt() and 0xff) }
+
+  private fun check(byte: Int) {
+    if (headerEnd < 4) {
+      headerEnd = if (byte == (if (headerEnd % 2 == 0) 13 else 10)) headerEnd + 1 else if (byte == 13) 1 else 0
+    } else if (at == 4) {
+      rest -= 1
+      if (rest == 0) at = 0
+    } else checkHead(byte)
+  }
+
+  private fun checkHead(byte: Int) {
+    if (at == 0 && byte < 128 || at == 1 && byte > 126) throw java.io.IOException("Not a short frame")
+    rest = if (at == 3) rest * 256 + byte else if (at == 0) 0 else byte
+    at = if (at == 1 && byte < 126) 4 else at + 1
+    if (at == 4 && rest == 0) at = 0
+  }
+}
+`;
+
+function withLine(code: string, start: string, line: string): string {
+  if (!code.includes(start)) throw new Error(`Expo's code has no ${start.trim()}`);
+  return code.replace(start, () => start + line);
+}
+
+/** Keeps the company and the role out of the picture Android shows of the app in its switcher. */
+export const withoutPicture = (activity: string): string =>
+  activity.includes(NO_PICTURE) ? activity : withLine(activity, ACTIVITY_START, NO_PICTURE);
+
+/**
+ * Android's sockets go where a redirect sends them, past the check of the address, and take a
+ * message of any size. With this code such an answer ends the connection.
+ */
+export const withCheckedSockets = (application: string): string =>
+  application.includes(LINE) ? application : withLine(application, START, LINE) + SHORT_FRAMES;

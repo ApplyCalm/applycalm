@@ -2,11 +2,12 @@ import type { ExpoConfig } from "expo/config";
 import {
   withAndroidManifest,
   withGradleProperties,
+  withMainActivity,
   withMainApplication,
 } from "expo/config-plugins";
 import { LANGUAGES } from "./src/languages.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
-import { withoutRedirects } from "./src/native-code.ts";
+import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
 import { FACE, WEIGHT } from "./src/theme/tokens.ts";
 
@@ -72,12 +73,17 @@ function withScannerAlone(config: ExpoConfig): ExpoConfig {
   });
 }
 
-/** Keeps an Android phone at the address it called, which it checked before. */
-const withChecked = (config: ExpoConfig): ExpoConfig =>
-  withMainApplication(config, (mod) => {
-    mod.modResults.contents = withoutRedirects(mod.modResults.contents);
+/** The app's own Android code: what its sockets take, and no picture of it in the switcher. */
+function withOwnCode(config: ExpoConfig): ExpoConfig {
+  const checked = withMainApplication(config, (mod) => {
+    mod.modResults.contents = withCheckedSockets(mod.modResults.contents);
     return mod;
   });
+  return withMainActivity(checked, (mod) => {
+    mod.modResults.contents = withoutPicture(mod.modResults.contents);
+    return mod;
+  });
+}
 
 const config: ExpoConfig = {
   name: "ApplyCalm",
@@ -122,4 +128,4 @@ const config: ExpoConfig = {
   ],
 };
 
-export default withChecked(withScannerAlone(config));
+export default withOwnCode(withScannerAlone(config));

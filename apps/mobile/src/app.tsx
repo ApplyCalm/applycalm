@@ -28,6 +28,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { isRightToLeft, type Language } from "./languages.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
+import { Cover } from "./parts/Cover.tsx";
 import { Icon } from "./parts/Icon.tsx";
 import { link, settings } from "./phone.ts";
 import { Connect } from "./screens/Connect.tsx";
@@ -147,6 +148,7 @@ function useConnection(): void {
 function Shown({ language }: { readonly language: Language }) {
   const words = useMemo(() => wordsIn(language), [language]);
   const dark = useColorScheme() === "dark";
+  const paired = useLink().state === "paired";
   useConnection();
   return (
     <I18nextProvider i18n={words}>
@@ -164,6 +166,7 @@ function Shown({ language }: { readonly language: Language }) {
           <Navigator />
         </KeyboardAvoidingView>
       </NavigationContainer>
+      {paired ? <Cover /> : null}
     </I18nextProvider>
   );
 }
