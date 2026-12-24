@@ -70,11 +70,7 @@ function RowEnd({ item, picked, starred, shortcut }: RowEndProps) {
   const noted = item.note !== undefined && !picked;
   return (
     <>
-      {item.note === undefined ? null : (
-        <span className={`shrink-0 leading-none ${NOTE_ROOM}`}>
-          <Note choice={item} picked={picked} />
-        </span>
-      )}
+      <Note choice={item} picked={picked} room={NOTE_ROOM} />
       {shortcut ? (
         <kbd
           aria-hidden="true"
