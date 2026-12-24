@@ -24,7 +24,6 @@ import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
 import { place, type PlaceDownload, placing } from "./downloads.ts";
 import { type Look, lookOf, pictureOf, setLook } from "./look.ts";
 import { failedLoadOf } from "./failed-load.ts";
-import { markSized } from "./find.ts";
 import { openAddress, pageName, preparing } from "./first-page.ts";
 import { LOAD_LIMIT_MS } from "./navigate.ts";
 import { frameWatchOf } from "./frames.ts";
@@ -50,6 +49,8 @@ import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
 import { isolatedView, openedBy, PROFILE_PARTITION, type SiteTabOptions } from "./site-tab.ts";
 import { tabOwners } from "./tab-owners.ts";
+import type { PhoneSize } from "./tab-size.ts";
+import { arrange, pageOf, sizeFor, type TabViews } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -95,6 +96,8 @@ export interface BrowserTab extends KeyTab {
   readonly place: (bounds: Bounds | undefined) => void;
   /** Shows the tab at `index` of the state's `tabs`. */
   readonly show: (index: number) => void;
+  /** Gives the tab of the page `id` the size of the phone that holds it, or its own size back. */
+  readonly sizeFor: (id: number, phone: PhoneSize | undefined) => void;
   /** Closes the tab of the page `id`, one a page opened. The first tab stays. */
   readonly close: (id: number) => void;
   /** Sets the look of the tab on show, and ends once its page is told (look.ts). */
@@ -192,7 +195,7 @@ const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:
 const MOST_TABS = 10;
 
 /** The application's tabs: the agent's first, then those its pages opened. */
-interface Tabs {
+interface Tabs extends TabViews {
   readonly window: BrowserWindow;
   readonly options: TabOptions;
   readonly views: WebContentsView[];
@@ -222,11 +225,6 @@ function stateOf(tabs: Tabs, page: WebContents): TabState {
   };
 }
 
-/**
- * The view's page. A closing tab's view loses it as Chromium ends the tab's session, a turn or
- * more before the page says it is gone (probed on Electron 45.4.1), whatever Electron's types say.
- */
-const pageOf = (view: WebContentsView): WebContents | undefined => view.webContents;
 const pagesOf = (tabs: Tabs) => tabs.views.flatMap((view) => pageOf(view) ?? []);
 
 function report(tabs: Tabs): void {
@@ -239,18 +237,6 @@ function report(tabs: Tabs): void {
   }
   const page = shownPage(tabs);
   if (page !== undefined) tabs.options.onState(stateOf(tabs, page), page);
-}
-
-/** Shows the tab on show at the bounds, and hides every other. */
-function arrange(tabs: Tabs): void {
-  const { bounds } = tabs;
-  tabs.views.forEach((view, index) => {
-    const visible = bounds !== undefined && index === tabs.shown;
-    const page = pageOf(view);
-    if (bounds !== undefined && visible) view.setBounds(bounds);
-    if (page !== undefined && visible) markSized(page);
-    view.setVisible(visible);
-  });
 }
 
 /** Reports each change of `page` with the tabs' state, and its titles once a turn. */
@@ -358,6 +344,23 @@ function lookCalls(tabs: Tabs): Pick<BrowserTab, "look" | "lookAll" | "picture">
   };
 }
 
+/** The tabs' calls for where the one on show lies, which one that is, and the size of a phone's. */
+function viewCalls(tabs: Tabs): Pick<BrowserTab, "place" | "show" | "sizeFor"> {
+  return {
+    place: (bounds) => {
+      tabs.bounds = bounds;
+      arrange(tabs);
+    },
+    show: (index) => {
+      if (index < 0 || index >= tabs.views.length) return;
+      tabs.shown = index;
+      arrange(tabs);
+      report(tabs);
+    },
+    sizeFor: (id, phone) => sizeFor(tabs, id, phone),
+  };
+}
+
 /**
  * A page of the web opens as a tab of its own, never as a window of the app. A form posted to a
  * new window can carry an application, so with no press of the person's its tab opens with the
@@ -457,6 +460,7 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
     failed: new WeakMap(),
     shown: 0,
     bounds: undefined,
+    sized: undefined,
     // One for every tab, so titles that several pages set in one turn send one state. The window
     // may have closed by the next turn, and then its tabs have nothing to tell.
     titled: onceATurn(() => {
@@ -489,21 +493,12 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
       onShown((shown) =>
         openIn(tabs, shown, tabs.failed.get(shown)?.retry ?? crashedAddress(shown)),
       ),
-    place: (bounds) => {
-      tabs.bounds = bounds;
-      arrange(tabs);
-    },
     focus: () => tabs.bounds !== undefined && onShown((shown) => giveKeys(window, shown)) === true,
-    show: (index) => {
-      if (index < 0 || index >= tabs.views.length) return;
-      tabs.shown = index;
-      arrange(tabs);
-      report(tabs);
-    },
     close: (id) => {
       const children = tabs.views.slice(1).flatMap((view) => pageOf(view) ?? []);
       children.find((child) => child.id === id)?.close();
     },
+    ...viewCalls(tabs),
     ...lookCalls(tabs),
   };
 }
