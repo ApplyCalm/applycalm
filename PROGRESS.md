@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The tests of held forms wait for the agent's words in the feed alone, as the announcer for screen readers reads some of them out too.
 - 2026-12-24 The line above the phone's list from before the connection was lost is short again, as it now stays in place while the list scrolls.
 - 2026-12-24 A window opened right after the answer in the box that says ApplyCalm goes on stays open, and the next close asks nothing.
 - 2026-12-24 Settings and the phone app say in plain words what Phone access and Tailscale do and need.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Hand back gives the agent only the page the browser pane shows with that application open. A page the person opened in another application stays unread, also when the turn takes its tab.
 - 2026-12-24 A page the person opens in an application before a turn has a tab there stays theirs until Hand back.
 - 2026-12-24 (waiting-line): three more end-to-end files expect the browser pane to show only the open application's page and a job the agent has not read to go by its link.
-- 2026-12-24 Pictures of the waiting line are in docs/design/reviews/waiting-line.
