@@ -104,6 +104,26 @@ void test("a message is never written through a link that stands for the applica
     assert.deepEqual(readdirSync(elsewhere), []);
   }));
 
+void test("nothing is deleted through a link that stands for the application's folder", () =>
+  inFolder(async (folder) => {
+    const elsewhere = join(folder, "elsewhere");
+    mkdirSync(elsewhere);
+    writeFileSync(join(elsewhere, "stash.json.part"), "Another's words");
+    mkdirSync(join(folder, "attachments"));
+    symlinkSync(elsewhere, folderOf(folder), "junction");
+    await assert.rejects(dropStashed(folder, APPLICATION, "gone"), /is a link/);
+    assert.deepEqual(readdirSync(elsewhere), ["stash.json.part"]);
+  }));
+
+void test("taking out a message where nothing was ever put aside makes no folder", () =>
+  inFolder(async (folder) => {
+    assert.deepEqual(await dropStashed(folder, APPLICATION, "gone"), []);
+    assert.equal(existsSync(join(folder, "attachments")), false);
+    mkdirSync(join(folder, "attachments"));
+    assert.deepEqual(await dropStashed(folder, APPLICATION, "gone"), []);
+    assert.equal(existsSync(folderOf(folder)), false);
+  }));
+
 void test("a deleted application takes its messages put aside with it", () =>
   inFolder(async (folder) => {
     const id = await approved(folder);
