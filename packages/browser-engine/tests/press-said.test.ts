@@ -63,6 +63,26 @@ void test("a double click a busy app heard late names the one button both clicks
   assert.deepEqual(both.map(named), ["Submit application", "Submit application"]);
 });
 
+for (const [name, second, ends] of [
+  ["names its one button", SUBMIT, ["Submit application", "Submit application"]],
+  ["on two buttons is in doubt", SAVE, ["doubt", "doubt"]],
+] as const)
+  void test(`a double click heard more than a moment late ${name}`, () => {
+    const presses = pressesIn();
+    const both = [presses.lands(1_060), presses.lands(1_180)];
+    presses.told({ ...MAIN, at: 1_000, said: SUBMIT });
+    presses.told({ ...MAIN, at: 1_120, said: second });
+    assert.deepEqual(both.map(named), ends);
+  });
+
+void test("three presses heard late are in doubt when only two are told of", () => {
+  const presses = pressesIn();
+  const all = [1_100, 1_700, 2_100].map((at) => presses.lands(at));
+  // The first may be of the first two and the second of the last two, so both fit the middle one.
+  for (const at of [1_000, 1_600]) presses.told({ ...MAIN, at, said: SUBMIT });
+  assert.deepEqual(all.map(named), ["doubt", "doubt", "doubt"]);
+});
+
 void test("a press in a frame with no reader never takes the button of the one before", () => {
   const presses = pressesIn();
   const both = [presses.lands(1_400), presses.lands(1_402)];

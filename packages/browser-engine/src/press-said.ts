@@ -37,12 +37,18 @@ interface Told extends Teller {
   readonly said: PageSaid;
 }
 
+/** Presses that may share what was told of them: how many, how much, and whether all of it agrees. */
+interface Group {
+  readonly presses: number;
+  readonly told: number;
+  readonly same: boolean;
+}
+
 /** A press the app heard, and all that may have been told of it. */
 export interface Press {
   readonly at: number;
   readonly told: Told[];
-  /** How many presses heard about then what was told may be of. */
-  among: number;
+  group: Group;
 }
 
 // The app hears a press this long after it came at most. One it hears soon after is no other.
@@ -53,13 +59,16 @@ const CLOCKS_MS = 20;
 // The presses kept for a tab whose frames have yet to tell of them, and what is kept of each.
 const MOST_KEPT = 5;
 
+const agree = (one: Told, other: Told): boolean =>
+  one.frame === other.frame && one.said.pressed === other.said.pressed;
+
 /** The last presses in one tab, whichever of its frames each landed in. */
 export function pressesIn() {
   let kept: readonly Press[] = [];
   return {
     /** A press the app heard at `at`. */
     lands(at: number): Press {
-      const press: Press = { at, told: [], among: 1 };
+      const press: Press = { at, told: [], group: { presses: 1, told: 0, same: true } };
       kept = [...kept, press].slice(-MOST_KEPT);
       return press;
     },
@@ -71,10 +80,17 @@ export function pressesIn() {
       const [first] = may;
       const sure = first?.told.length === 0 && first.at <= one.at + HEARD_SOON_MS;
       const of = sure ? [first] : may;
-      for (const press of of) {
-        press.told.splice(MOST_KEPT - 1, 1, one);
-        press.among = Math.max(press.among, of.length);
-      }
+      if (of.length === 0) return;
+      // What may be of more than one press leaves none of them surer than all of them together.
+      const groups = [...new Set(of.map(({ group }) => group))];
+      const count = (what: "presses" | "told") =>
+        groups.reduce((sum, group) => sum + group[what], 0);
+      const same =
+        groups.every((group) => group.same) &&
+        of.every(({ told }) => told.every((other) => agree(one, other)));
+      const group = { presses: count("presses"), told: count("told") + 1, same };
+      for (const press of kept) if (groups.includes(press.group)) press.group = group;
+      for (const press of of) press.told.splice(MOST_KEPT - 1, 1, one);
     },
     /** The page left for another document, which tells of no press in this one. */
     left(): void {
@@ -91,16 +107,14 @@ export const hostOf = (address = ""): string => URL.parse(address)?.host ?? "";
  * than its address in `addresses`, taken as the app heard the press, is in doubt too.
  */
 export function landedOn(
-  { told, among }: Press,
+  { told, group }: Press,
   addresses: ReadonlyMap<number, string>,
 ): Told | "untold" | "doubt" {
   const last = told.at(-1);
   if (last === undefined) return "untold";
-  const same = told.every(
-    ({ frame, said }) => frame === last.frame && said.pressed === last.said.pressed,
-  );
   const there = hostOf(addresses.get(last.frame)) === hostOf(last.address);
-  return same && there && told.length >= among ? last : "doubt";
+  // Each press is told of once at most, so with fewer told than presses, one of them told nothing.
+  return group.same && there && group.told >= group.presses ? last : "doubt";
 }
 
 const heard = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
