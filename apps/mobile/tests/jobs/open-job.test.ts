@@ -1,6 +1,7 @@
 // An application open on the phone: what it shows, and what became of each press on it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Press } from "../../src/jobs/press.ts";
 import { CALL_MS } from "../../src/link/calls.ts";
 import { connection, LIMIT, needs, nextCall } from "../link/phone-here.ts";
 import { ANSWER, ANSWERED, callsOf, callTo, give, JOB, opened, refuse } from "./open-here.ts";
@@ -82,14 +83,34 @@ void test("an answer the computer refused and still waits for can be sent again"
   }),
 );
 
-void test("an approval of a CV that changed says that it changed", LIMIT, () =>
-  opened(async ({ guest, job, shown }) => {
-    void job.press({ name: "approveCv", input: { application: "7", revision: "a", kept: [] } });
-    await give(guest, await callTo(guest, "approveCv"), false);
-    await give(guest, await callTo(guest, "getJob", 2), JOB);
-    assert.equal((await shown((one) => one.sending === undefined)).told, "cvChanged");
-  }),
-);
+const APPROVAL = {
+  name: "approveCv",
+  input: { application: "7", revision: "a", kept: [], own: true },
+} as const satisfies Press;
+const COMMENTS = {
+  name: "askCvChanges",
+  input: { application: "7", revision: "a", comments: [], dropped: [0] },
+} as const satisfies Press;
+const CHANGES = { revision: "a", language: "en", sections: [], off: [] };
+
+for (const [press, answer, now, told] of [
+  [APPROVAL, true, ANSWERED, undefined],
+  [APPROVAL, "changed", JOB, "cvChanged"],
+  [APPROVAL, "notWaiting", ANSWERED, "changed"],
+  [APPROVAL, "agentAtWork", { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
+  [COMMENTS, true, ANSWERED, undefined],
+  // The computer answers comments with false for both reasons.
+  [COMMENTS, false, JOB, "cvChanged"],
+  [COMMENTS, false, { ...JOB, cvChanges: CHANGES }, "cvAtWork"],
+] as const)
+  void test(`${press.name} answered ${String(answer)} is told as ${told}`, LIMIT, () =>
+    opened(async ({ guest, job, shown }) => {
+      void job.press(press);
+      await give(guest, await callTo(guest, press.name), answer);
+      await give(guest, await callTo(guest, "getJob", 2), now);
+      assert.equal((await shown((one) => one.sending === undefined)).told, told);
+    }),
+  );
 
 for (const [became, now, told] of [
   ["did not arrive", JOB, "notArrived"],

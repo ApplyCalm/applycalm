@@ -36,7 +36,7 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
   ],
   [{ name: "skipJob", input: application }, { ...JOB, fit: FIT }, JOB],
   [
-    { name: "approveCv", input: { application, revision: REVISION, kept: [0, 2] } },
+    { name: "approveCv", input: { application, revision: REVISION, kept: [0, 2], own: false } },
     { ...JOB, cvChanges: CHANGES },
     { ...JOB, cvChanges: { ...CHANGES, revision: "b".repeat(64) } },
   ],

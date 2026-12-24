@@ -38,7 +38,7 @@ const PRESSES: readonly (readonly [Press, Schema.Top])[] = [
   [{ name: "chooseCv", input: { application, cv: "1", language: "ar" } }, CvChoiceSchema],
   [{ name: "skipJob", input: application }, ApplicationIdSchema],
   [
-    { name: "approveCv", input: { application, revision: REVISION, kept: [0, 2] } },
+    { name: "approveCv", input: { application, revision: REVISION, kept: [0, 2], own: false } },
     CvApprovalSchema,
   ],
   [
