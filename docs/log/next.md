@@ -376,7 +376,7 @@ The stack holds 235 to 246.
 381. Done.
 382. Give longer words room at the places `apps/desktop/tests/e2e/pseudo-known.ts` lists, first the sidebar's rows, and take each mended line out. Each is a change to a screen, so a fresh reviewer compares its pictures.
 383. Read a journey's languages from the loop around it alone. `checks/journeys.ts` can take a list of the same name in another test, every string of a list of pairs, or a loop without braces that ends early or late. `checks/messages.ts` takes `count` between commas in any call for `{ count }` (council on the CI gates).
-384. `boxes.e2e.ts` fails now and then, on main too. A lead, not proven: an answered box stays in `waiting` until `setImmediate` (`over` in boxes.ts), so a move that asks `boxWaits` in that gap is refused with `page_box` (council on the field guard).
+384. Done.
 385. Keep the brighter colours of an Ultra HDR photo. The app drops its gain map with the camera's notes, so the photo is saved as the plain JPEG in it (council on kept data).
 386. Two rare ends of a lost power or a full disk. On a disk without links, a power cut as a copied download gets its name leaves an empty file of that name, and the next start keeps the download as "name (1)". When the disk is too full to note which workspace a restore sets aside, each start tries the restore again and the box says only that the app could not start (council on kept data).
 387. My profile's contact form refuses a save with no field named when an import left a link over 200 characters, an email over 200 or more than 50 links, or when a typed fact is too long. The set-up no longer sends those (council on the first run).

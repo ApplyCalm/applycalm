@@ -1,6 +1,7 @@
 // What the runs of tab-host.ts on a page's boxes share: a tab with its reader and the boxes drawn on
 // it, whose hands it is in, and the steps on it. No box is drawn (page-boxes.ts).
 import { writeFileSync } from "node:fs";
+import { afterBoxes } from "@applycalm/browser-engine/boxes";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
@@ -42,8 +43,13 @@ export const titleOf = async (reader: PageReader) => {
   const read = await reader.snapshot();
   return "read" in read ? read.read.title : read.refused;
 };
-export const answerIn = (page: WebContents) =>
-  inPage(page, 'document.querySelector("output").textContent');
+/** What `page` heard of its box. An answered box holds the page a turn more, so it waits for that. */
+export async function answerIn(page: WebContents) {
+  const heard = await inPage(page, 'document.querySelector("output").textContent');
+  await new Promise<void>((free) => afterBoxes(page, free));
+  return heard;
+}
+
 export const opens = (tab: Tab, query = "") =>
   navigateTab(tab.page, tab.reader, `${tab.run.page}${query}`, { kind: "job-link" });
 

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The tests of a page's boxes wait until an answered box has let go of its page and until a frame has loaded, and two tests of the ask-first cards give a slow computer more time.
 - 2026-12-25 An agent whose site you take back just before it starts gets no profile either.
 - 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
 - 2026-12-25 Taking a site back in Settings stops an agent that is still starting for it, so your profile and CV don't go to your AI provider. An agent that already has its task goes on, and may no longer act on that site.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A check of its own keeps Force stop from ever ending the app, its parents, its own group or a program older than the turn. It then ends only the program the app started itself, and says that it failed.
 - 2026-12-24 From the press on Stop until the agent has ended, the feed, the button and a screen reader say Stopping. Stop and Force stop work by keyboard alone, and a second click right after a stop does nothing.
 - 2026-12-24 A Stop from a phone after Force stop no longer hides that force was used. The feed still says it.
-- 2026-12-24 Force stop first makes the agent's programs stand still, so none starts another as it ends. It never ends a program that got the number of one that ended, and on Windows it waits until the agent has ended.
