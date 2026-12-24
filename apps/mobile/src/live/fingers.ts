@@ -11,6 +11,7 @@ import {
   placeAt,
   type Point,
   scaleOf,
+  showing,
   type Size,
   WHOLE,
   within,
@@ -81,6 +82,8 @@ export class Fingers {
   /** Where the finger that drags was in its last moments. */
   #trail: { readonly at: Point; readonly time: number }[] = [];
   #stop: (() => void) | undefined;
+  /** The place of the page that stays in view as the keyboard takes its room. */
+  #kept: Point | undefined;
 
   constructor(tools: Tools, does: Does) {
     this.#tools = tools;
@@ -98,7 +101,14 @@ export class Fingers {
   /** The room of the picture on the screen. */
   sized(room: Size): void {
     this.#room = room;
-    this.#lies(this.#lie);
+    const [picture, kept] = [this.#picture, this.#kept];
+    this.#lies(kept && picture ? showing(this.#lie, kept, room, picture) : this.#lie);
+  }
+
+  /** Keeps `place` of the page in view as the room changes, until the person moves the picture. */
+  keeps(place: Point | undefined): void {
+    this.#kept = place;
+    if (this.#room !== undefined) this.sized(this.#room);
   }
 
   /** The picture before the person. One of another page lies whole again. */
@@ -106,7 +116,10 @@ export class Fingers {
     const before = this.#picture;
     this.#picture = picture;
     const samePage = before?.tab === picture?.tab && before?.document === picture?.document;
-    if (!samePage) this.halt();
+    if (!samePage) {
+      this.halt();
+      this.#kept = undefined;
+    }
     this.#lies(samePage && before?.width === picture?.width ? this.#lie : WHOLE);
   }
 
@@ -160,6 +173,7 @@ export class Fingers {
     const slipped = Math.hypot(to.x - doing.at.x, to.y - doing.at.y);
     if (doing.as === "lands" && slipped < SLIPS) return;
     this.#doing = { ...doing, as: "drags" };
+    this.#kept = undefined;
     const last = this.#trail.at(-1)?.at ?? doing.at;
     this.#trail = [...this.#trail.filter((past) => time - past.time <= PACE_MS), { at: to, time }];
     this.#moves(doing, less(to, last));
@@ -167,6 +181,7 @@ export class Fingers {
 
   #pinches(one: Finger, other: Finger): void {
     this.halt();
+    this.#kept = undefined;
     const ids = `${one.id} ${other.id}`;
     const now = between(one, other);
     const doing = this.#doing;
