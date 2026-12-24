@@ -48,7 +48,7 @@ import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
-import { hearHandovers } from "./command/handover.ts";
+import { handovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -212,7 +212,7 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
     ordered(message.application, (current) => messaged(services, message, current));
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, said);
   // A message from the command line tool goes the same way, and a failure of it shows here.
-  hearHandovers(({ application, text }) => {
+  handovers.serve(({ application, text }) => {
     untilOver(workOf(CHANNELS.sendJobMessage), said({ application, text })).catch(
       services.actionFailed,
     );
