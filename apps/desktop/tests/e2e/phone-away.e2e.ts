@@ -17,22 +17,30 @@ import {
   openSettings,
   runSecondCopy,
   shown,
+  shownWhen,
   startApp,
   STEP_MS,
   watchFront,
 } from "./app.ts";
+import { asking, closeForms, on as offers, press } from "./approval-steps.ts";
 import { boxSays, heldIn } from "./box-file.ts";
 import { AWAY, closeWindow, firstClose, iconOf, iconShown, NAMES, says } from "./close-steps.ts";
 import { DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
 import { tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
+import { JOB, shownId } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import { told, untilTold } from "./notice-steps.ts";
 import { accessChoice, pairOne } from "./phone-steps.ts";
+import { pickMode } from "./step-mode.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
-after(() => forms.close());
+after(async () => {
+  await forms.close();
+  await closeForms();
+});
 const FORM = forms.pageUrl("greenhouse");
 
 const iconGone = (folder: string) =>
@@ -113,6 +121,52 @@ void test(
         forms.requests.filter((request) => request.submit),
         [],
       );
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a step that waits for a yes with the window closed says so, and a press opens it on the card",
+  LIMIT,
+  async () => {
+    const say = messagesOf("en");
+    const folder = freshFolder("phone-away-step");
+    const turns = turnsIn("en", FORM, [ASK_TURN, ANSWERED_TURN]);
+    writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
+    const app = await startApp(folder, { language: "en", appearance: "light" }, AWAY);
+    try {
+      const { page } = app;
+      const { phone } = await pairOne(page, say, folder, "Rana’s phone");
+      await page.goto("applycalm://app/index.html#workspace/new");
+      await toFill(page, say, FORM, "question");
+      await untilEnded(page, "ended");
+      await pickMode(page, say, "ask");
+      const id = shownId(page);
+      await openSettings(page, "phones");
+      await firstClose(page, say, folder, 0);
+      await iconShown(folder);
+      const before = told(folder).length;
+      await answersQuestion(phone, await waitsFor(phone, "question"));
+      await untilTold(folder, before + 1);
+      const about = say("notice.about", { role: JOB.role, company: JOB.company });
+      const notice = { title: say("notice.approval"), body: about, sound: false };
+      assert.deepEqual(told(folder).slice(before), [notice]);
+      assert.ok(iconOf(folder));
+
+      writeFileSync(join(folder, "notice-press"), id);
+      await iconGone(folder);
+      await shownWhen(page, ({ hash }) => location.hash === hash, { hash: `#workspace/${id}` });
+      const card = await asking(page, say("approval.steps"));
+      await shown(card.getByText(ANSWER));
+      assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), "");
+      await offers(card, say("approval.allowSteps"));
+      await press(card, say("approval.allowSteps"));
+      await shown(page.locator("article").filter({ hasText: say("ready.filled") }), {
+        timeout: STEP_MS,
+      });
+      assert.equal(await tabPage(app, FORM).locator("#question_why").inputValue(), ANSWER);
     } finally {
       await app.close();
     }

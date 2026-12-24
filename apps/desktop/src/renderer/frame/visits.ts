@@ -2,6 +2,7 @@
 // keeps threadLastVisitedAtById, so a row can say that something waits there since.
 import { useEffect, useSyncExternalStore } from "react";
 import { Option, Schema } from "effect";
+import { usePageShown } from "../page-shown.ts";
 import type { Listed } from "../preview/model.ts";
 
 const VISITS = "applycalm.visits";
@@ -59,18 +60,13 @@ function keep(visits: Visits): void {
 
 export const markUnread = (id: string): void => keep(withUnread(visitsNow(), id));
 
-const watchShown = (heard: () => void) => {
-  document.addEventListener("visibilitychange", heard);
-  return () => document.removeEventListener("visibilitychange", heard);
-};
-
 /**
  * The visits, which the open application's row joins at each change the person has it in view for.
  * One they mark as unread while it is open stays so until it changes or they open it again.
  */
 export function useVisits(rows: readonly Listed[], openId: string | undefined): Visits {
   const text = useSyncExternalStore(watch, kept);
-  const shown = useSyncExternalStore(watchShown, () => document.visibilityState === "visible");
+  const shown = usePageShown();
   const open = rows.find(({ id }) => id === openId);
   const changed = open && lastOf(open);
   useEffect(() => {

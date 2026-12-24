@@ -12,13 +12,13 @@ const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown }
 type OneCall = typeof OneCall.Type;
 
 /**
- * One call the fake makes: a tool's name and what the agent would pass it, and the call it sends
- * `alongside` at the same time, when given, as an agent that calls two tools at once. A call with
+ * One call the fake makes: a tool's name and what the agent would pass it, and the call or calls
+ * it sends `alongside` at the same time, as an agent that calls several tools at once. A call with
  * `when` waits until the file it names exists, so the person can do something before it.
  */
 export const FakeCallSchema = Schema.Struct({
   ...OneCall.fields,
-  alongside: Schema.optionalKey(OneCall),
+  alongside: Schema.optionalKey(Schema.Union([OneCall, Schema.Array(OneCall)])),
   when: Schema.optionalKey(Schema.String),
 });
 export type FakeCall = typeof FakeCallSchema.Type;
@@ -231,7 +231,7 @@ export function fakeHarness(
         };
         for (const call of calls) {
           if (call.when !== undefined) await end.cued?.(call.when, signal);
-          await Promise.all([send(call), ...(call.alongside ? [send(call.alongside)] : [])]);
+          await Promise.all([call, call.alongside ?? []].flat().map(send));
         }
         await makeAsks(asks.last, person, signal, { heard, cued: end.cued });
       }),

@@ -422,7 +422,7 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
   const onAnswer = useCallback(() => setTrouble(false), []);
   const tabs = useTabState(onTrouble);
   const state = tabWithPage(tabs);
-  const { agent, reads, busy, control, outage } = useBrowserControl(
+  const { agent, reads, asks, busy, control, outage } = useBrowserControl(
     application,
     handBack ? application : undefined,
     state !== undefined,
@@ -446,7 +446,7 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
         <HistoryButtons state={state} onTrouble={onTrouble} />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         {outage ? <ActivityNotice /> : null}
-        {agent === null ? null : <DrivingMark agent={agent} reads={reads} />}
+        {agent === null ? null : <DrivingMark agent={agent} reads={reads} waits={asks} />}
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}

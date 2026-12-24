@@ -14,6 +14,7 @@ import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
 import { BrowserWindow, type WebContents } from "electron";
+import { browserActivityOf } from "../../src/main/browser-activity.ts";
 import { described } from "../../src/main/error-log.ts";
 import { heldFor, personDrives } from "../../src/main/held-tabs.ts";
 import { settleClosed } from "../../src/main/job-cleanup.ts";
@@ -25,13 +26,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { takeAtStart } from "./tab-startup.ts";
 import { wentBackDuringRead } from "./tab-went-back.ts";
 import { stopWhileEnding } from "./tab-answer.ts";
-import {
-  activityOf,
-  browserActivityOf,
-  type Driven,
-  stopDriving,
-  tookControl,
-} from "../../src/main/job-tools.ts";
+import { activityOf, type Driven, stopDriving, tookControl } from "../../src/main/job-tools.ts";
 import { offTheWeb } from "../../src/main/tools-end.ts";
 import type { StoppedBy } from "../../src/main/job-turn-end.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";

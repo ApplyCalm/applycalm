@@ -59,8 +59,27 @@ export async function asking(page: Page, title: string): Promise<Locator> {
   return card;
 }
 
+/** Waits until the card's button `name` is on, and leaves the feed where it stands. */
+export const on = (card: Locator, name: string) =>
+  shown(card.getByRole("button", { name, exact: true, disabled: false }));
+
 export const press = (card: Locator, name: string) =>
   card.getByRole("button", { name, exact: true }).click();
+
+/** Stops the page's clock, which then moves only as the test drives it. */
+export async function stopClock(page: Page) {
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+}
+
+/** Fails unless `button` is off for all of a card's first second. It comes on with the next one. */
+export async function assertOffAtFirst(page: Page, button: Locator) {
+  assert.equal(await button.isDisabled(), true, "an answer was there before anyone could read");
+  await page.clock.runFor(999);
+  assert.equal(await button.isDisabled(), true, "an answer came too soon");
+  await page.clock.runFor(1000);
+}
 
 /** How each request of the application the page shows was kept and ended. */
 export const keptAnswers = async (page: Page) =>

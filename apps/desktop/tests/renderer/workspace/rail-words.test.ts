@@ -25,7 +25,7 @@ async function english() {
 /** The first line of the mark of each entry of `feed`. */
 async function titlesOf(feed: readonly FeedItem[]): Promise<string[]> {
   const t = await english();
-  return marksOf(feed).map((mark) => titleOf(mark, t));
+  return marksOf(feed).map((mark) => titleOf(mark, t, "en"));
 }
 
 void test("a site's mark asks while the card asks, and says the answer once it has one", async () => {

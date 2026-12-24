@@ -3,13 +3,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Act } from "@applycalm/browser-engine/guard/act";
+import { personsFromStart } from "@applycalm/browser-engine/owner";
 import { askSite, runsOf, startRun } from "@applycalm/core/runs";
 import type { StepMode } from "@applycalm/core/step-mode";
 import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
+import { browserActivityOf } from "../../src/main/browser-activity.ts";
 import { approvals } from "../../src/main/job-approvals.ts";
+import type { Driven } from "../../src/main/job-tools.ts";
 import { pickStepMode } from "../../src/main/job-step-mode.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { StepWork } from "../../src/main/step-asks.ts";
@@ -122,6 +125,44 @@ void test("the page is told of the application's own mode, and of none before a 
     assert.equal((await workspace(storedJob(application))).stepMode, undefined);
     await pick("fill");
     assert.equal((await workspace(storedJob(application))).stepMode, "fill");
+  }),
+);
+
+void test("the browser's bar tells of a card that waits, in a fill and before one", LIMIT, () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, asked, live } = await turn(workspace, folder, "ask");
+    const fiber = Effect.runFork(Effect.as(Effect.never, ""));
+    const fill: Driven = {
+      run: 1,
+      turnId: 7,
+      owner: { ...personsFromStart(), isPersons: () => false },
+    };
+    const barOf = (driven: ReadonlyMap<number, Driven>) =>
+      browserActivityOf(
+        {
+          working: new Map([[application, fiber]]),
+          driven: new Map(driven),
+          stoppedBy: new WeakMap(),
+        },
+        (id) => live.waitingApprovals(id).length > 0,
+      );
+    const bars = () => [barOf(new Map()), barOf(new Map([[application, fill]]))];
+    const driving = { application: String(application), turnId: 7 };
+    const before = bars();
+    const { heard, answer } = await asked();
+    const during = bars();
+    answer(true);
+    await heard;
+    const after = bars();
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    assert.deepEqual(during, ["waiting", { ...driving, waits: true }]);
+    assert.deepEqual(
+      [before, after],
+      [
+        ["reading", driving],
+        ["reading", driving],
+      ],
+    );
   }),
 );
 

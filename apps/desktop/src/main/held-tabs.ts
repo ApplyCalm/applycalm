@@ -3,7 +3,8 @@
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { BrowserActivity } from "../shared/job.ts";
 import { barMoved, holdsPage } from "./fill-control.ts";
-import { browserActivityOf, givePersonTab, refresh, type Runs, sentByPerson } from "./job-tools.ts";
+import { browserActivityOf } from "./browser-activity.ts";
+import { givePersonTab, refresh, type Runs, sentByPerson } from "./job-tools.ts";
 import { type KeptPages, waitsApart } from "./kept-tabs.ts";
 
 /**
@@ -77,11 +78,21 @@ type OnTabs = Parameters<typeof browserActivityOf>[0] & {
   readonly options: Pick<Runs["options"], "kept" | "changed">;
 };
 
-/** Who drives the agent's tabs. While a turn that took none works, their page is as it was left. */
-function agentsActivity(runs: OnTabs): BrowserActivity {
-  const owner = agentsPageOf(runs.options.kept);
+/**
+ * Who drives the agent's tabs. While a turn that took none works, their page is as it was left.
+ * `asks` tells whether a card of an application waits for the person.
+ */
+function agentsActivity(
+  runs: OnTabs,
+  asks: (application: number) => boolean = () => false,
+): BrowserActivity {
+  const { kept } = runs.options;
+  const owner = agentsPageOf(kept);
+  // A card can wait beside a page of nobody's, which says nothing of the application it is of.
+  const waits = (application: number) =>
+    (kept === undefined || owner === application) && asks(application);
   const left = owner !== undefined && !runs.working.has(owner) && runs.driven.size === 0;
-  return left && runs.working.size > 0 ? "person" : browserActivityOf(runs);
+  return left && runs.working.size > 0 ? "person" : browserActivityOf(runs, waits);
 }
 
 export function personDrives(runs: OnTabs): boolean {
@@ -94,7 +105,8 @@ export const pagesKept = (runs: Runs): PagesKept => ({
   browserActivity: () => {
     runs.options.checkActivity?.();
     // The tabs of any other application are the person's, whoever works beside them.
-    if (runs.options.kept?.showsAgents() !== false) return agentsActivity(runs);
+    if (runs.options.kept?.showsAgents() !== false)
+      return agentsActivity(runs, (id) => runs.approvals.waitingApprovals(id).length > 0);
     return browserActivityOf(runs) === "idle" ? "idle" : "person";
   },
   tabActivity: (tabId) => (waitsApart(runs.options.kept, tabId) ? "person" : agentsActivity(runs)),

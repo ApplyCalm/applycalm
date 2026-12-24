@@ -16,7 +16,7 @@ export function WhileWorking({ state }: { readonly state: SettingsState }) {
     <SettingsSection title={t("settings.working.section")} after={<SaveFailed state={state} />}>
       <SettingsRow
         heading="h3"
-        title={t("stepMode.default")}
+        title={t("stepMode.title")}
         description={t("stepMode.defaultNote")}
         control={
           <StepModePicker

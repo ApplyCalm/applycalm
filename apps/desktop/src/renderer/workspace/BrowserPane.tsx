@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookmarkPlus,
   BookOpen,
+  CirclePause,
   EllipsisVertical,
   Globe,
   Hand,
@@ -93,7 +94,16 @@ interface DrivingProps {
   readonly agent: boolean;
   /** The agent drives only to read, before it fills any form. */
   readonly reads?: boolean;
+  /** The agent does nothing until the person answers its card. */
+  readonly waits?: boolean;
 }
+
+const DRIVING = {
+  fills: { icon: PenLine, look: "border-accent bg-accent-soft text-accent-ink" },
+  reads: { icon: BookOpen, look: "border-accent bg-accent-soft text-accent-ink" },
+  waits: { icon: CirclePause, look: "border-attention bg-raised text-ink" },
+  person: { icon: Hand, look: "border-line-strong bg-raised text-ink" },
+} as const;
 
 /**
  * The browser's bar. It counts its width in its own text, so a bar too narrow for its words at the
@@ -104,20 +114,24 @@ export const TOOLBAR =
   "@container/toolbar flex h-10 shrink-0 items-center gap-1 border-b border-line px-2 text-small";
 
 /** The signature: who drives the browser, the agent or the person (DESIGN.md). */
-export function DrivingMark({ agent, reads = false }: DrivingProps) {
+export function DrivingMark({ agent, reads = false, waits = false }: DrivingProps) {
   const { t } = useTranslation();
-  const agentWords = reads ? t("browser.agentReading") : t("browser.agentDriving");
-  const words = agent ? agentWords : t("browser.personDriving");
-  const look = agent
-    ? "border-accent bg-accent-soft text-accent-ink"
-    : "border-line-strong bg-raised text-ink";
+  const agentDoes = waits ? "waits" : reads ? "reads" : "fills";
+  const does = agent ? agentDoes : "person";
+  const words = {
+    fills: t("browser.agentDriving"),
+    reads: t("browser.agentReading"),
+    waits: t("browser.agentWaiting"),
+    person: t("browser.personDriving"),
+  }[does];
+  const { icon, look } = DRIVING[does];
   return (
     <span
       role="status"
       title={words}
       className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-small font-medium @min-[44em]/toolbar:min-w-[5em] @max-[44em]/toolbar:shrink-0 @max-[44em]/toolbar:px-1.5 ${look}`}
     >
-      <Icon icon={agent ? (reads ? BookOpen : PenLine) : Hand} />
+      <Icon icon={icon} className={waits ? "text-attention" : ""} />
       <span className="@min-[44em]/toolbar:truncate @max-[44em]/toolbar:sr-only">{words}</span>
     </span>
   );

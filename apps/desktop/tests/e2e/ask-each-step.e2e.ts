@@ -18,27 +18,35 @@ import {
 } from "./app.ts";
 import {
   asking,
+  assertOffAtFirst,
+  belowIn,
   cardOf,
   closeForms,
   keptAnswers,
   type Look,
+  on,
   press,
   shotsOf,
+  stopClock,
 } from "./approval-steps.ts";
 import {
+  approveCv,
   browserBar,
   choose,
   click,
   read,
   tabPage,
+  toCv,
   together,
   toFill,
   turnsIn,
   type,
   untilEnded,
+  upload,
 } from "./fill-steps.ts";
 import { heard, runsShown, stopNote } from "./job-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { seesPage } from "./page-seen.ts";
 import { pickMode, stepPicker } from "./step-mode.ts";
 
 const neverInFront = watchFront();
@@ -52,6 +60,7 @@ const FORM = forms.pageUrl("greenhouse");
 // Made-up data only (AGENTS.md, rule 8).
 const EMAIL = "rana@example.com";
 const WHY = `I have kept a garden plan since 2019.\n${"Your software answers a question I had. ".repeat(4)}`;
+const VERY_LONG = "I plan gardens and I write about them for my neighbours. ".repeat(200).trim();
 const WORKS = "Are you legally authorised to work in the country where you would work? *";
 const WHY_NAME = "Why do you want to work at Orchard Lane? *";
 
@@ -89,6 +98,18 @@ async function untilHeard(app: RunningApp & { readonly userData: string }, count
   return look();
 }
 
+/** The card of `count` steps the agent sent together. */
+const askingAll = (page: Page, say: Say, count: number) =>
+  asking(page, say("approval.stepsMany", { number: String(count) }));
+
+/** Fails unless the page says that the work waits for the person, who can still take control. */
+async function assertWaits(page: Page, say: Say) {
+  const bar = browserBar(page);
+  await shown(bar.getByText(say("browser.agentWaiting"), { exact: true }));
+  await shown(bar.getByRole("button", { name: say("browser.takeControl") }));
+  assert.equal(await page.locator('[data-part="feed"] .animate-spin').count(), 0);
+}
+
 const noCard = (page: Page) => shown(cardOf(page), { state: "hidden", timeout: STEP_MS });
 
 for (const look of [
@@ -111,13 +132,15 @@ for (const look of [
       try {
         await toFill(page, say, FORM, "approval");
         const shot = shotsOf(page, look);
-        const both = await asking(page, say("approval.steps"));
+        const both = await askingAll(page, say, 2);
         await shown(both.getByText(EMAIL, { exact: true }));
         assert.equal(await both.getByRole("listitem").count(), 2);
+        await assertWaits(page, say);
+        await on(both, say("approval.allowAllSteps"));
         await shown(page.locator("[data-next]").getByText(say("waiting.approval")).first());
         await shot("steps-together");
         assert.deepEqual([await valueOf(app, "first_name"), await valueOf(app, "email")], ["", ""]);
-        await press(both, say("approval.allowSteps"));
+        await press(both, say("approval.allowAllSteps"));
 
         const long = cardOf(page).filter({ hasText: "2019" });
         await shown(long, { timeout: STEP_MS });
@@ -125,13 +148,16 @@ for (const look of [
           [await valueOf(app, "first_name"), await valueOf(app, "email")],
           ["Rana", EMAIL],
         );
+        await on(long, say("approval.allowSteps"));
         await shot("steps-long");
         await press(long, say("approval.refuse"));
+        await shown(page.getByText(say("approval.refusedSteps"), { exact: true }));
 
         // The same step sent again after a no is refused with no card, so the next one is the choice.
         const choice = cardOf(page).filter({ hasText: WORKS.slice(0, 40) });
         await shown(choice, { timeout: STEP_MS });
         assert.equal(await valueOf(app, "question_why"), "");
+        await on(choice, say("approval.allowSteps"));
         await shot("steps-choice");
         await press(choice, say("approval.allowSteps"));
 
@@ -159,6 +185,118 @@ for (const look of [
   );
 
 const ENGLISH: Look = { language: "en", appearance: "light" };
+
+for (const look of [ENGLISH, { language: "ar", appearance: "dark" }] as const)
+  void test(
+    `in ${look.language}, a card holds a long list and a very long answer, and shows all before a yes`,
+    LIMIT,
+    async () => {
+      const app = await appIn(`ask-steps-long-${look.language}`, look, [
+        together(
+          type("First name *", "Rana"),
+          upload("Resume/CV *", "original/support.pdf"),
+          type("Last name *", "Example"),
+          type("Email *", EMAIL),
+          type("Phone", "020 7946 0000"),
+          type("LinkedIn profile", "https://www.linkedin.com/in/rana-example"),
+          choose(WORKS, "Yes"),
+          type(WHY_NAME, WHY),
+        ),
+        type(WHY_NAME, VERY_LONG),
+      ]);
+      const { page, say } = app;
+      try {
+        await toCv(page, say, FORM);
+        // Their own file lies in a folder of the application's, so its card has a path to show.
+        await page
+          .getByRole("radiogroup", { name: say("cv.file"), exact: true })
+          .getByRole("radio", { name: new RegExp(`^${say("sentFile.own")}`, "u") })
+          .click();
+        await approveCv(page, say, "approval");
+        const shot = shotsOf(page, look);
+        const list = await askingAll(page, say, 8);
+        await on(list, say("approval.allowAllSteps"));
+        await shown(list.getByText("original/support.pdf", { exact: true }));
+        await shown(list.getByText(say("approval.moreBelow"), { exact: true }));
+        await shot("steps-list");
+        const box = list.getByRole("region", { name: say("approval.stepsLabel") });
+        await box.evaluate((area) => area.scrollTo({ top: area.scrollHeight }));
+        assert.ok((await belowIn(box)) <= 1);
+        await press(list, say("approval.allowAllSteps"));
+
+        const long = cardOf(page).filter({ hasText: say("approval.partly") });
+        await shown(long, { timeout: STEP_MS });
+        const yes = long.getByRole("button", { name: say("approval.allowSteps"), exact: true });
+        await on(long, say("approval.refuse"));
+        assert.equal(await yes.isDisabled(), true, "a yes came before all of it was shown");
+        await shot("steps-more");
+        const more = long.getByRole("button", { name: say("approval.showMore"), exact: true });
+        await more.scrollIntoViewIfNeeded();
+        await shot("steps-show-more", "pressed");
+        await more.click();
+        await press(cardOf(page), say("approval.allowSteps"));
+        await untilHeard(app, 9);
+        assert.equal(await valueOf(app, "question_why"), VERY_LONG);
+        assert.equal(await valueOf(app, "question_authorized"), "1");
+        assert.deepEqual(await keptAnswers(page), ["allowed", "allowed"]);
+      } finally {
+        await app.close();
+      }
+    },
+  );
+
+void test("a second press on a no does not refuse the next card unread", LIMIT, async () => {
+  const steps = [type("First name *", "Rana"), type("Last name *", "Example")];
+  const app = await appIn("ask-steps-pressed-twice", ENGLISH, steps);
+  const { page, say } = app;
+  try {
+    await toFill(page, say, FORM, "approval");
+    const first = cardOf(page).filter({ hasText: "Rana" });
+    await on(first, say("approval.refuse"));
+    await stopClock(page);
+    await press(first, say("approval.refuse"));
+    const next = cardOf(page).filter({ hasText: "Example" });
+    await shown(next, { timeout: STEP_MS });
+    await assertOffAtFirst(page, next.getByRole("button", { name: say("approval.refuse") }));
+    await press(next, say("approval.refuse"));
+    await untilHeard(app, 2);
+    assert.deepEqual(await keptAnswers(page), ["refused", "refused"]);
+  } finally {
+    await app.close();
+  }
+});
+
+void test(
+  "a card that came while the window was away can be read before a press",
+  LIMIT,
+  async () => {
+    const steps = [type("First name *", "Rana"), type("Last name *", "Example")];
+    const app = await appIn("ask-steps-window-away", ENGLISH, steps);
+    const { page, say } = app;
+    try {
+      await toFill(page, say, FORM, "approval");
+      const first = cardOf(page).filter({ hasText: "Rana" });
+      await on(first, say("approval.allowSteps"));
+      await stopClock(page);
+      await seesPage(page, "hidden");
+      await press(first, say("approval.allowSteps"));
+      const next = cardOf(page).filter({ hasText: "Example" });
+      await shown(next, { timeout: STEP_MS });
+      await page.clock.runFor(10_000);
+      await seesPage(page, "visible");
+      await assertOffAtFirst(page, next.getByRole("button", { name: say("approval.refuse") }));
+      await on(next, say("approval.allowSteps"));
+      // One the person has read stays on when they look away and back.
+      await seesPage(page, "hidden");
+      await seesPage(page, "visible");
+      await press(next, say("approval.allowSteps"));
+      await untilHeard(app, 2);
+      assert.deepEqual(await keptAnswers(page), ["allowed", "allowed"]);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 void test("a page that changes under the card keeps a yes from acting on it", LIMIT, async () => {
   const app = await appIn("ask-steps-changed", ENGLISH, [type("Email *", EMAIL)]);

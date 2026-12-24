@@ -41,7 +41,7 @@ function Step({ step, inList }: { readonly step: AskStep; readonly inList: boole
           <LineText text={words} words />
         </p>
       ))}
-      {does === "attach" ? (
+      {does === "attach" && value !== fileName(value) ? (
         <p className="text-small text-ink-muted">
           <LineText text={value} />
         </p>
