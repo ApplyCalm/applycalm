@@ -68,6 +68,8 @@ interface ComposerProps {
   readonly dropsOf?: string | undefined;
   /** The person's Stop, while the agent works. It fails when the stop could not be asked for. */
   readonly onStop?: () => Promise<void>;
+  /** The agent has not answered that Stop, so the next one ends its program. */
+  readonly ignoresStop?: boolean;
   /** The box holds a queued message to change, in place of a new one (QueuedComposer.tsx). */
   readonly editing?: boolean;
   /** The turn at work takes words, so a message with no files goes into it (job-steer.ts). */
@@ -147,6 +149,7 @@ function sendingOf(props: ComposerProps, { box, draft }: Held) {
     why: offReasonOf({ off, ...waits, pictured, pointed, max }, text),
     // A draft cannot be queued until the job loads. Keep Stop within reach.
     written: off === undefined && writtenIn({ sends, pictured, pointed }, text),
+    ignoresStop: props.ignoresStop === true,
   };
 }
 

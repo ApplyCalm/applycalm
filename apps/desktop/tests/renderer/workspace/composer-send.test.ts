@@ -114,6 +114,14 @@ void test("a Stop that timed out can be pressed again, beside what is written to
   assert.deepEqual(buttonsOf({ ...late, written: true }), { submit: "queue", stop: "on" });
 });
 
+void test("Force stop stands where Stop was, beside what is written too, until the run ends", () => {
+  const stuck = { working: true, ignoresStop: true, phase: undefined } as const;
+  assert.deepEqual(buttonsOf({ ...stuck, written: false }), { submit: undefined, stop: "on" });
+  assert.deepEqual(buttonsOf({ ...stuck, written: true }), { submit: "queue", stop: "on" });
+  const pressed = { ...stuck, phase: "pending" } as const;
+  assert.deepEqual(buttonsOf({ ...pressed, written: true }), { submit: "queue", stop: "off" });
+});
+
 void test("a box that sends holds something once it has words or a picture", () => {
   assert.equal(writtenIn({ sends: true, pictured: false }, " Lead with it "), true);
   assert.equal(writtenIn({ sends: true, pictured: true }, ""), true);
@@ -299,4 +307,11 @@ void test("a press of its own on Stop counts, by the pointer or by a key, and so
   assert.equal(slipped(1, undefined), false);
   assert.equal(slipped(2, "stop"), false);
   assert.equal(slipped(2, undefined), false);
+});
+
+void test("of quick presses, Force stop takes the first alone, as Stop was in its place", () => {
+  assert.equal(slipped(2, "stop", true), true);
+  assert.equal(slipped(2, undefined, true), true);
+  assert.equal(slipped(1, "stop", true), false);
+  assert.equal(slipped(0, undefined, true), false);
 });

@@ -30,7 +30,7 @@ export function foldsOf(items: readonly FeedItem[]): ReadonlyMap<number, Fold> {
       const live = item.live === true || item.seconds === null;
       folds.set(index, { live, stopped: false, latest: true });
       run = index;
-    } else if (item.kind === "ended" && item.reason === "byPerson") {
+    } else if (item.kind === "ended" && (item.reason === "byPerson" || item.reason === "forced")) {
       if (run !== undefined && before !== undefined) folds.set(run, { ...before, stopped: true });
     }
   }

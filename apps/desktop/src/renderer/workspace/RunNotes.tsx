@@ -42,7 +42,13 @@ const NEEDS_LINK: readonly RunEnd[] = ["cliLink", "piLink"];
 const QUIET: readonly RunEnd[] = [...CONTINUES, "wentOn"];
 
 // The person's own Stop, Take control, Send it or work on another application is no fault.
-const BY_PERSON: readonly RunEnd[] = ["byPerson", "tookControl", "sentForm", "otherApplication"];
+const BY_PERSON: readonly RunEnd[] = [
+  "byPerson",
+  "forced",
+  "tookControl",
+  "sentForm",
+  "otherApplication",
+];
 
 /**
  * The run ended before its work was done: why, what to do, and Try again, as the owner chose on
@@ -140,6 +146,7 @@ function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
     notStarted: t("run.ended.notStarted"),
     codexError: t("run.ended.codexError"),
     byPerson: t("run.ended.byPerson"),
+    forced: t("run.ended.forced"),
     noCv: t("run.ended.noCv"),
     excludedCv: t("run.ended.excludedCv"),
     excludedCvCard: t("run.ended.excludedCv"),
@@ -200,6 +207,7 @@ function useWhyWords(
     codexError: t("run.endedWhy.codexError"),
     laterBuild: t("run.endedWhy.laterBuild"),
     byPerson: t("run.endedWhy.byPerson"),
+    forced: t("run.endedWhy.forced"),
     otherApplication: t("run.endedWhy.otherApplication"),
     notPublic: t("run.ended.notPublicSaved"),
     tabCrashed: t("run.endedWhy.tabCrashed"),

@@ -11,6 +11,7 @@ import { focusFieldEnd } from "./field-end.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { type Editing, editBox, editGone, edits, saveEdit } from "./queued-edit.ts";
 import { settingsModels } from "./settings-models.ts";
+import { StopNotice } from "./StopNotice.tsx";
 
 /** Gives the box the keys as an edit begins, after its last word. */
 function useFocusOnEdit(application: string, edit: Editing | undefined): void {
@@ -71,6 +72,7 @@ export function QueuedComposer(props: QueuedComposerProps) {
   const editing = edit && { editing: true, ...words };
   return (
     <DraftOwnerContext value={edit === undefined ? application : editBox(application)}>
+      <StopNotice shown={box.ignoresStop === true} />
       <Composer {...box} goOn={goOn} sent={messages} {...editing} {...menus} />
     </DraftOwnerContext>
   );

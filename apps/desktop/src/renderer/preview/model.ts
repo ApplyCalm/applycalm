@@ -359,12 +359,14 @@ export type FeedItem =
  * worked on crashed. "noPage": the search for a job named in
  * words ended with no page a result listed. "noResults": its searches listed no page at all.
  * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
- * held form stopped a job link's turn. "excludedCvLeftWork": a CV kept an excluded entry, and the
+ * held form stopped a job link's turn. "forced": the agent did not answer Stop, so ApplyCalm ended
+ * its program. "excludedCvLeftWork": a CV kept an excluded entry, and the
  * application has left work, so nothing waits on its fix.
  */
 export type RunEnd =
   | "piPictures"
   | "sentForm"
+  | "forced"
   | "excludedCvLeftWork"
   | "tinyfishKey"
   | "openCodeSearch"

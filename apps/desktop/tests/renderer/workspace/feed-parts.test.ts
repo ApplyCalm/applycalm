@@ -17,7 +17,9 @@ import {
 const at = new Date("2026-03-02T09:00:00Z");
 const run: FeedItem = { kind: "run", at, seconds: 4, steps: [] };
 const live: FeedItem = { ...run, live: true };
-const ended = (reason: "byPerson" | "sentForm" | "tookControl" | "stopped"): FeedItem => ({
+const ended = (
+  reason: "byPerson" | "forced" | "sentForm" | "tookControl" | "stopped",
+): FeedItem => ({
   kind: "ended",
   at,
   reason,
@@ -34,6 +36,10 @@ void test("a run the person stopped is known by the Stop that follows it, and th
       [4, { live: true, stopped: false, latest: true }],
     ],
   );
+});
+
+void test("a run the person stopped by force is theirs as well", () => {
+  assert.equal(foldsOf([run, ended("forced")]).get(0)?.stopped, true);
 });
 
 void test("a run Codex stopped by itself, or one that ended as the person took the tab or sent a held form, is not the person's Stop", () => {

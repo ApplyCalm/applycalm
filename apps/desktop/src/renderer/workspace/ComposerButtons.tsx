@@ -1,7 +1,7 @@
 import { ArrowUp, Check, CornerUpRight, ListPlus, LoaderCircle, Square } from "lucide-react";
 import { type MouseEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@applycalm/ui";
+import { Button, IconButton } from "@applycalm/ui";
 import { heldLabel, onMac } from "../shortcuts.ts";
 import { asksOther, buttonsOf, type OffReason, slipped } from "./composer-send.ts";
 import { useOffReason } from "./use-off-reason.ts";
@@ -20,6 +20,8 @@ export interface ComposerButtonsProps {
   /** The most characters a message holds, which the reason for a long one names. */
   readonly max: number | undefined;
   readonly onStop: (() => Promise<void>) | undefined;
+  /** The agent has not answered Stop, so a press now ends its program. */
+  readonly ignoresStop: boolean;
   /** What is written changes a queued message. */
   readonly editing: boolean;
   /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
@@ -61,6 +63,42 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
   }
 }
 
+interface StopButtonProps {
+  readonly off: boolean;
+  /** The agent has not answered Stop, so this is Force stop. */
+  readonly forces: boolean;
+  readonly onPress: (event: MouseEvent) => void;
+}
+
+/** Stop, or Force stop in its place, which shows its name, as it does more than Stop. */
+function StopButton({ off, forces, onPress }: StopButtonProps) {
+  const { t } = useTranslation();
+  if (forces)
+    return (
+      <Button
+        size="small"
+        kind="danger"
+        icon={Square}
+        disabled={off}
+        className="disabled:bg-sunken disabled:text-ink-muted"
+        onClick={onPress}
+      >
+        {off ? t("composer.forceStopping") : t("composer.forceStop")}
+      </Button>
+    );
+  return (
+    <IconButton
+      icon={Square}
+      name={t("composer.stop")}
+      title={off ? t("composer.stopping") : t("composer.stop")}
+      kind="danger"
+      shape="round"
+      disabled={off}
+      onClick={onPress}
+    />
+  );
+}
+
 /**
  * The buttons at the end of the box's foot, as T3 Code's ComposerPrimaryActions shows them: Stop
  * while the agent works and the box is empty, and the button that sends or queues what is written.
@@ -68,18 +106,21 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
  */
 export function ComposerButtons(props: ComposerButtonsProps) {
   const { working, run, written, sendOff, busy, onStop, editing, steers, asks } = props;
+  const { ignoresStop } = props;
   const { t } = useTranslation();
-  const { phase, press, fail } = useStopPhase(run, working);
+  // Force stop is a press of its own, which the wait of the Stop before it does not hold.
+  const { phase, press, fail } = useStopPhase(ignoresStop ? `${run}/force` : run, working);
   const reason = useOffReason(props.why, props.max);
   // Stop stands where the queue button was, so the second press of a double press lands on it.
   const began = useRef<"submit" | "stop" | undefined>(undefined);
   const stopNow = (event: MouseEvent) => {
-    if (onStop === undefined || slipped(event.detail, began.current)) return;
+    if (onStop === undefined || slipped(event.detail, began.current, ignoresStop)) return;
     began.current = "stop";
     press();
     void asked(onStop(), fail);
   };
-  const { submit, stop } = buttonsOf({ working, written, phase, editing, steers, asks });
+  const holds = { working, written, phase, editing, steers, asks, ignoresStop };
+  const { submit, stop } = buttonsOf(holds);
   const bothWays = useBothWays(props.modSends);
   const names = {
     send: t("composer.send"),
@@ -91,7 +132,6 @@ export function ComposerButtons(props: ComposerButtonsProps) {
   const name = names[submit ?? "send"];
   const icon = ICONS[submit ?? "send"];
   const says = submit === "steer" ? bothWays : name;
-  const stopSays = stop === "off" ? t("composer.stopping") : t("composer.stop");
   return (
     <>
       {submit === undefined ? null : (
@@ -112,15 +152,7 @@ export function ComposerButtons(props: ComposerButtonsProps) {
         />
       )}
       {stop === undefined ? null : (
-        <IconButton
-          icon={Square}
-          name={t("composer.stop")}
-          title={stopSays}
-          kind="danger"
-          shape="round"
-          disabled={stop === "off"}
-          onClick={stopNow}
-        />
+        <StopButton off={stop === "off"} forces={ignoresStop} onPress={stopNow} />
       )}
     </>
   );
