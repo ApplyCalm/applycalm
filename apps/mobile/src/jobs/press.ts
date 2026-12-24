@@ -45,6 +45,10 @@ export type Press =
       };
     }
   | {
+      readonly name: "keepCvSwitches";
+      readonly input: On & { readonly dropped: readonly number[] };
+    }
+  | {
       readonly name: "tryJobAgain";
       readonly input: On & { readonly searchModel: string | null };
     }
@@ -53,6 +57,11 @@ export type Press =
       /** The turn at work, or the next one while it waits in the line. */
       readonly input: On & ({ readonly turnId: number } | { readonly inLine: true });
     };
+
+/** Whether the computer keeps other changes as off than `dropped`. */
+const keepsOthers = ({ cvChanges }: PhoneJob, dropped: readonly number[]): boolean =>
+  cvChanges !== null &&
+  (cvChanges.off.length !== dropped.length || cvChanges.off.some((at) => !dropped.includes(at)));
 
 /** Whether what `press` answered waits in `job`, so that the press can be made again. */
 export function stillWaits(press: Press, job: PhoneJob): boolean {
@@ -63,5 +72,6 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "tryJobAgain") return job.retry !== null;
   if (name === "stopJob")
     return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
+  if (name === "keepCvSwitches") return keepsOthers(job, input.dropped);
   return job.cvChanges?.revision === input.revision;
 }

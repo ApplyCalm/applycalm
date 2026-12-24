@@ -1,6 +1,8 @@
 // An application open on the phone: what it shows, and what became of each press on it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import { commenting, keeping, NEW_REVIEW } from "../../src/jobs/cv-review.ts";
 import type { Press } from "../../src/jobs/press.ts";
 import { CALL_MS } from "../../src/link/calls.ts";
 import { connection, LIMIT, needs, nextCall } from "../link/phone-here.ts";
@@ -14,6 +16,8 @@ void test("the application is read again each time the computer says it changed"
       missing: false,
       sending: undefined,
       told: undefined,
+      picked: {},
+      review: NEW_REVIEW,
     });
     await guest.end.send({ type: "jobChanged", application: "8" });
     await guest.end.send({ type: "jobChanged", application: "7" });
@@ -212,6 +216,113 @@ void test("what was said about a press goes once the person closes it", LIMIT, (
     assert.equal(job.shown().told, undefined);
   }),
 );
+
+void test("a job the person skipped is said to be skipped", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    void job.press({ name: "skipJob", input: "7" });
+    await give(guest, await callTo(guest, "skipJob"));
+    await give(guest, await callTo(guest, "getJob", 2), { ...JOB, waits: null, questions: [] });
+    assert.equal((await shown((one) => one.sending === undefined)).told, "skipped");
+  }),
+);
+
+const line = (index: number) => ({ text: "Ran the shop.", change: { index, sources: [] } });
+const OFFERED = {
+  ...CHANGES,
+  proposal: 1,
+  sections: [{ heading: "Experience", lines: [line(0), line(1)] }],
+};
+const REVIEWING = { ...JOB, waits: "cvChanges", questions: [], cvChanges: OFFERED } as const;
+const reviewed = (body: Parameters<typeof opened>[0], job: PhoneJob = REVIEWING) =>
+  opened(async (open) => {
+    await open.guest.end.send({ type: "jobChanged", application: "7" });
+    await give(open.guest, await callTo(open.guest, "getJob", 2), job);
+    await open.shown((one) => one.job?.cvChanges !== null);
+    await body(open);
+  });
+const WRITTEN = commenting(keeping(NEW_REVIEW, 1, false), 0, "Shorter.");
+
+void test(
+  "what the person set on the CV's changes stays until the agent proposes others",
+  LIMIT,
+  () =>
+    reviewed(async ({ guest, job, shown }) => {
+      job.move(keeping(job.shown().review, 1, false));
+      job.set(commenting(job.shown().review, 0, "Shorter."));
+      const next = async (cvChanges: PhoneJob["cvChanges"], count: number) => {
+        await guest.end.send({ type: "jobChanged", application: "7" });
+        await give(guest, await callTo(guest, "getJob", count), { ...REVIEWING, cvChanges });
+        return shown((one) => one.job?.cvChanges?.revision === cvChanges?.revision);
+      };
+      const corrected = await next({ ...OFFERED, revision: "b" }, 3);
+      assert.deepEqual(corrected.review, WRITTEN);
+      const another = await next({ ...OFFERED, revision: "c", proposal: 2 }, 4);
+      assert.deepEqual(another.review, NEW_REVIEW);
+      // The computer hears of a switch only while it holds comments.
+      assert.deepEqual(callsOf(guest, "keepCvSwitches"), []);
+    }),
+);
+
+for (const [took, kept] of [
+  [true, NEW_REVIEW],
+  [false, WRITTEN],
+] as const)
+  void test(
+    `comments the computer answered ${took} stay ${took ? "no longer" : "here"}`,
+    LIMIT,
+    () =>
+      reviewed(async ({ guest, job, shown }) => {
+        job.set(WRITTEN);
+        void job.press(COMMENTS);
+        await give(guest, await callTo(guest, "askCvChanges"), took);
+        await give(guest, await callTo(guest, "getJob", 3), REVIEWING);
+        assert.deepEqual((await shown((one) => one.sending === undefined)).review, kept);
+      }),
+  );
+
+for (const [arrived, off, told] of [
+  [true, [1], undefined],
+  [false, [], "notTaken"],
+] as const)
+  void test(
+    `a switch moved while comments wait ${arrived ? "goes to" : "is refused by"} the computer`,
+    LIMIT,
+    () =>
+      reviewed(
+        async ({ guest, job, shown }) => {
+          job.move(keeping(job.shown().review, 1, false));
+          const call = await callTo(guest, "keepCvSwitches");
+          assert.deepEqual(call.input, { application: "7", dropped: [1] });
+          await (arrived ? give(guest, call) : refuse(guest, call));
+          const cvChanges = { ...OFFERED, asked: true as const, off };
+          await give(guest, await callTo(guest, "getJob", 3), { ...REVIEWING, cvChanges });
+          const after = await shown((one) => one.sending === undefined);
+          // The card then shows the switches as the computer holds them.
+          assert.deepEqual([after.told, after.review], [told, NEW_REVIEW]);
+        },
+        { ...REVIEWING, cvChanges: { ...OFFERED, asked: true } },
+      ),
+  );
+
+void test("the CV and the language picked stay for the same proposal alone", LIMIT, () => {
+  const fit = { proposed: "1", reasons: [], strengths: [], gaps: [], language: "en", cvs: [] };
+  const fitting = (change: object) => ({ ...JOB, cvChanges: null, fit: { ...fit, ...change } });
+  return opened(async ({ guest, job, shown }) => {
+    const next = async (change: object, count: number) => {
+      await guest.end.send({ type: "jobChanged", application: "7" });
+      await give(guest, await callTo(guest, "getJob", count), fitting(change));
+    };
+    await next({}, 2);
+    await shown((one) => one.job?.fit?.language === "en");
+    job.pick({ cv: "2" });
+    job.pick({ language: "ar" });
+    await next({ gaps: ["None"] }, 3);
+    const same = await shown((one) => one.job?.fit?.gaps.length === 1);
+    assert.deepEqual(same.picked, { cv: "2", language: "ar" });
+    await next({ proposed: "3" }, 4);
+    assert.deepEqual((await shown((one) => one.job?.fit?.proposed === "3")).picked, {});
+  });
+});
 
 void test("an application the computer does not give is said to be missing", LIMIT, () =>
   opened(async ({ guest, shown }) => {

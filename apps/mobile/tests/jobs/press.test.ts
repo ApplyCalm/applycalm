@@ -45,6 +45,11 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
     { ...JOB, cvChanges: CHANGES },
     JOB,
   ],
+  [
+    { name: "keepCvSwitches", input: { application, dropped: [1, 0] } },
+    { ...JOB, cvChanges: { ...CHANGES, off: [1] } },
+    { ...JOB, cvChanges: { ...CHANGES, off: [0, 1] } },
+  ],
   [{ name: "tryJobAgain", input: { application, searchModel: null } }, { ...JOB, retry }, JOB],
   [{ name: "stopJob", input: { application, turnId: 4 } }, ANSWERED, { ...ANSWERED, turn: 5 }],
   [
