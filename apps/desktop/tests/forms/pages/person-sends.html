@@ -47,6 +47,11 @@
         <button>Save and exit</button>
         <button>Submit application</button>
       </form>
+      <form id="slotted" action="/sent/thanks" method="post">
+        <label>Full name <input name="name" autocomplete="off" /></label>
+        <label>Email <input name="email" autocomplete="off" /></label>
+        <x-button><span>Submit application</span></x-button>
+      </form>
       <form id="review" action="/sent/thanks" method="post">
         <p>Read your answers before you send them.</p>
         <label>Full name <input name="name" autocomplete="off" /></label>
@@ -222,6 +227,40 @@
             sending.dispatchEvent(
               new KeyboardEvent(type, { key: "Enter", bubbles: true, composed: true }),
             );
+        });
+      }
+
+      // The page's own kind of button draws the real one in a shadow root and its label outside it.
+      customElements.define(
+        "x-button",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML = "<button><slot></slot></button>";
+            this.addEventListener("click", () => this.closest("form").requestSubmit());
+          }
+        },
+      );
+
+      // A page that takes long to read, as each of its many boxes in one another holds every word
+      // of those inside. The first button pressed sends nothing, and the next one does.
+      if (kind === "slow") {
+        const { exit } = document.forms;
+        exit.hidden = false;
+        exit.action = "/sent/thanks";
+        const boxes = document.createElement("div");
+        let inmost = boxes;
+        for (let deep = 0; deep < 300; deep += 1) {
+          const box = document.createElement("div");
+          box.setAttribute("role", "button");
+          inmost.append(box);
+          inmost = box;
+        }
+        for (let each = 0; each < 500_000; each += 1) inmost.append(new Comment());
+        exit.after(boxes);
+        exit.addEventListener("submit", (event) => {
+          if (!boxes.isConnected) return;
+          event.preventDefault();
+          boxes.remove();
         });
       }
 

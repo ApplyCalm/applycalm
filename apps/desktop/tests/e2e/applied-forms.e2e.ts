@@ -139,6 +139,58 @@ void test("a form only saved, on a page of older applications, moves nothing", L
   }),
 );
 
+void test("a button that draws its label from outside its shadow root names itself", LIMIT, () =>
+  onForm("slotted", "slotted", async ({ page, tab }) => {
+    await tab.locator("x-button span").click();
+    assert.deepEqual(await ending(page), APPLIED);
+  }),
+);
+
+/** The person clicks each button of `names`, this many ms after the one before, on a busy page. */
+const CLICKS_APART_MS = 250;
+async function clicksInARow(tab: Page, names: readonly string[]): Promise<void> {
+  const session = await tab.context().newCDPSession(tab);
+  const at = await Promise.all(
+    names.map(async (name) => {
+      // By its role, Playwright would read the name of every box of the page first.
+      const box = await tab.locator("#exit button", { hasText: name }).boundingBox();
+      assert.ok(box !== null, `${name} is on the page`);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }),
+  );
+  // Playwright's own click waits until the page heard the one before.
+  const pressAt = (place: { x: number; y: number }) =>
+    Promise.all(
+      (["mousePressed", "mouseReleased"] as const).map((half) =>
+        session.send("Input.dispatchMouseEvent", {
+          type: half,
+          ...place,
+          button: "left",
+          clickCount: 1,
+        }),
+      ),
+    );
+  const clicks = at.map(
+    (place, nth) =>
+      new Promise((done) => setTimeout(() => done(pressAt(place)), nth * CLICKS_APART_MS)),
+  );
+  await Promise.all(clicks);
+}
+
+for (const [first, second, end] of [
+  ["Submit application", "Save and exit", ASKED],
+  ["Save and exit", "Submit application", APPLIED],
+] as const)
+  void test(
+    `"${second}" just after "${first}", on a page slow to read, is ${end.status}`,
+    LIMIT,
+    () =>
+      onForm(`slow-${end.status}`, "slow", async ({ page, tab }) => {
+        await clicksInARow(tab, [first, second]);
+        assert.deepEqual(await ending(page), end);
+      }),
+  );
+
 void test(
   "a page that says the person pressed its Submit, as they save, moves nothing",
   LIMIT,

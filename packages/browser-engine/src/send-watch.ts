@@ -6,7 +6,7 @@ import { counts } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
-import { pressLands, type Said } from "./press-said.ts";
+import { keepPresses, pressLands, type Said } from "./press-said.ts";
 import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
@@ -17,6 +17,7 @@ import {
   type Look,
   lookBefore,
   lookLetGo,
+  mayHaveSent,
   saidAt,
   saidBy,
   wait,
@@ -112,6 +113,7 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
  */
 export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
   watches.set(page, { ...watch, holds });
+  keepPresses(page);
   // What the page shows after a newer press may be what that press opened, with no request to tell.
   const goesOn = () => {
     const sending = sendings.get(page);
@@ -120,19 +122,19 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
   page.on("before-mouse-event", ({ defaultPrevented }, { type, clickCount = 1 }) => {
     // The second press of a double click is the first one's. One the app takes is none.
     if (defaultPrevented || type !== "mouseDown") return;
-    const landed = pressLands(page);
+    const press = pressLands(page);
     if (clickCount > 1) return;
     goesOn();
-    if (!agentActing()) lookBefore(page, "pointer", landed);
+    if (!agentActing()) lookBefore(page, "pointer", press);
   });
   page.on("before-input-event", ({ defaultPrevented }, { type, key, isAutoRepeat }) => {
     // One the app takes never reaches the page. One held down is one press. Shift alone is none.
     if (defaultPrevented || type !== "keyDown" || isAutoRepeat || MODIFIERS.has(key)) return;
     goesOn();
     const sends = key === "Enter" || key === " ";
-    const landed: Said = sends ? pressLands(page) : new Map();
+    const press = sends ? pressLands(page) : undefined;
     if (agentActing()) return;
-    if (sends) lookBefore(page, key === " " ? "space" : "enter", landed);
+    if (sends) lookBefore(page, key === " " ? "space" : "enter", press);
     else forgetLook(page);
   });
   page.on("did-start-navigation", ({ isMainFrame, frame }) => {
@@ -215,7 +217,8 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   const sends = before !== undefined && pressSends(before);
   // A step the person already went on from needs no word of its own.
   const step = ending === "goesOn" && sends && !pressSubmits(before);
-  if (ending !== "applied" && (step || !(sending.loads || sending.letGo || sends))) return;
+  const asks = sending.loads || sending.letGo || sends || mayHaveSent(sending.before);
+  if (ending !== "applied" && (step || !asks)) return;
   const from = ids.flatMap((id) => addresses.get(id) ?? []);
   // A frame the page wrote itself has no host, and is the page's.
   const site = [...from.slice(1), ...from].map(hostOf).find((host) => host !== "") ?? "";

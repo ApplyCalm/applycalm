@@ -54,11 +54,14 @@ function pressedBy(event: Event): Exclude<PressedBy, "held"> | undefined {
 function tells(event: Event): void {
   const by = pressedBy(event);
   if (by === undefined) return;
-  const ago = performance.now() - event.timeStamp;
+  // Both clocks are read before the page is, so neither that nor a sleep since it loaded counts.
+  const at = Date.now() - (performance.now() - event.timeStamp);
   // The page has yet to mark what is under the pointer, so the press says what it lands on.
-  const [on] = event.composedPath();
+  const element: unknown = Reflect.get(globalThis, "Element");
+  const isElement = (each: unknown) => typeof element === "function" && each instanceof element;
+  const on = event.composedPath().filter(isElement);
   const said = saidOnPage(finderOnPage(readsHere()), by, SELECTORS, on);
-  ipcRenderer.send(PRESS_SAID, { ago, said });
+  ipcRenderer.send(PRESS_SAID, { at, said });
 }
 
 const { call } = readsHere();
