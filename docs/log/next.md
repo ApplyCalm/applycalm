@@ -510,11 +510,11 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 574. Wait for the page's fourth animation frame before a phone's input too. `drawn` in `packages/browser-engine/src/remote-frames.ts` waits for two, which can be one drawing too early, as the pictures showed (`drawings.ts`).
 575. Ask a page whether it was parsed before the agent's reader tells it that it has the focus. Playwright tells it as it connects, and a page told so just as it was parsed may crash when the tab moves on, as it did for the pictures (`pictures.ts`).
 576. Stop an act of the agent on a field that waits once its turn has ended. Playwright asks the page again and again whether the field is ready, and one such script that is already on its way still acts after the turn's end (`act.ts`). `takes.e2e.ts` failed twice on a busy Mac, each time on a choice in a list that came after the turn's end. This is the likely cause, read from the code and not proven.
-568. Go from a quote in a sent message to the reply it comes from, as T3 Code's citation chip does. The quote is plain text today and does not know its reply.
-569. Quote a helper's answer in the message box. Its row in the feed has no quote or copy button (`QuoteMessage.tsx` stands under the agent's own words).
-570. Bring back the messages a person sent to a helper with Up too. The feed keeps them in the helpers' rows, so `use-recall.ts` never sees them.
-571. Save a draft with its files. Drafts keep words and fields today, so a box with files says to remove them first.
-572. Move a queued message to the drafts, as T3 Code does.
+577. Go from a quote in a sent message to the reply it comes from, as T3 Code's citation chip does. The quote is plain text today and does not know its reply.
+578. Quote a helper's answer in the message box. Its row in the feed has no quote or copy button (`QuoteMessage.tsx` stands under the agent's own words).
+579. Bring back the messages a person sent to a helper with Up too. The feed keeps them in the helpers' rows, so `use-recall.ts` never sees them.
+580. Save a draft with its files. Drafts keep words and fields today, so a box with files says to remove them first.
+581. Move a queued message to the drafts, as T3 Code does.
 
 ## Job searches
 

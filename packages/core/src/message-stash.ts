@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { prepareFolder } from "./attachment-file.ts";
+import { folderThere, prepareFolder } from "./attachment-file.ts";
 import { folderOf } from "./attachments.ts";
 import { isMissing, writePrivateFile } from "./private-file.ts";
 import { Stash, STASH_MOST, type StashedDraft } from "./stashed-message.ts";
@@ -19,6 +19,7 @@ async function write(workspace: string, application: number, stash: Stash): Prom
   const file = fileOf(workspace, application);
   const part = `${file}.part`;
   if (stash.length === 0) {
+    if (!folderThere(workspace, folderOf(workspace, application))) return stash;
     // A write a crash cut short may hold words the person took out.
     await rm(part, { force: true });
     await rm(file, { force: true });

@@ -23,6 +23,17 @@ export function prepareFolder(workspace: string, dir: string) {
   }
 }
 
+/** Whether `dir` is there, checked as `prepareFolder` checks it. This makes no folder. */
+export function folderThere(workspace: string, dir: string): boolean {
+  try {
+    foldersOf(workspace, dir).forEach(checkFolder);
+    return true;
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
+}
+
 /** Files moved out of the way, which `restore` puts back and `remove` deletes. */
 export interface SetAside {
   readonly restore: () => void;
@@ -50,12 +61,7 @@ export function setAside(workspace: string, dir: string, files: readonly string[
   const moved: string[] = [];
   const restore = () => moved.splice(0).forEach((file) => renameSync(aside(file), file));
   const remove = () => removeFilesSync(moved.splice(0).map(aside));
-  try {
-    foldersOf(workspace, dir).forEach(checkFolder);
-  } catch (error) {
-    if (isMissing(error)) return { restore, remove };
-    throw error;
-  }
+  if (!folderThere(workspace, dir)) return { restore, remove };
   try {
     for (const file of files.filter(isThere)) {
       renameSync(file, aside(file));
