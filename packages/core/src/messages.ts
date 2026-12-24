@@ -6,6 +6,7 @@ import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, statusOf } from "./applications.ts";
 import { waitsForHandBack } from "./fill.ts";
 import { dueTurn, messageStarts } from "./fit.ts";
+import { marker } from "./mention-marks.ts";
 import type { Mention } from "./mentions.ts";
 import {
   FieldsColumn,
@@ -56,8 +57,14 @@ export const keepMessage = (application: number, said: string | Written) =>
     const sql = yield* SqlClient.SqlClient;
     yield* statusOf(application);
     const at = yield* sentNow(application);
-    const { text, ...parts }: Written = typeof said === "string" ? { text: said } : said;
-    const sent = { application_id: application, text, sent_at: at, fields: toColumn(parts) };
+    const {
+      text,
+      fields,
+      mentions = [],
+    }: Written = typeof said === "string" ? { text: said } : said;
+    // What it mentions may have been deleted while it stood in the box.
+    const names = { fields, mentions: mentions.map(yield* marker) };
+    const sent = { application_id: application, text, sent_at: at, fields: toColumn(names) };
     const [kept] = yield* sql<{ id: number }>`
       INSERT INTO messages ${sql.insert(sent)}
       RETURNING id

@@ -118,7 +118,7 @@ export const loadProfile = Effect.gen(function* () {
   return Option.getOrUndefined(yield* find(undefined));
 });
 
-/** Keeps one entry, and answers with its id. */
+/** Keeps one entry, and answers with its id, which none had before (remove.ts). */
 export const addEntry = (entry: Entry) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -126,17 +126,13 @@ export const addEntry = (entry: Entry) =>
       Request: NewEntryRow,
       Result: Schema.Struct({ id: Schema.Int }),
       execute: (row) => sql`
-        INSERT INTO experience_items ${sql.insert({
-          type: row.type,
-          org: row.org,
-          title: row.title,
-          start_date: row.startDate,
-          end_date: row.endDate,
-          verified_bullets_json: row.bullets,
-          skills_json: row.skills,
-          use_in_cvs: row.useInCvs,
-          role_id: row.roleId,
-        })}
+        INSERT INTO experience_items
+          (id, type, org, title, start_date, end_date, verified_bullets_json, skills_json,
+            use_in_cvs, role_id)
+        SELECT 1 + MAX(last_id, (SELECT COALESCE(MAX(id), 0) FROM experience_items)),
+          ${row.type}, ${row.org}, ${row.title}, ${row.startDate}, ${row.endDate},
+          ${row.bullets}, ${row.skills}, ${row.useInCvs}, ${row.roleId}
+        FROM deleted_applications
         RETURNING id
       `,
     });

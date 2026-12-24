@@ -6,12 +6,13 @@ import { BriefcaseBusiness, UserRound, X } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
-import { isolated, listed } from "../format.ts";
+import { listed } from "../format.ts";
 import { useLanguage } from "../i18n.ts";
 import { boxes } from "./box-draft.ts";
 import { draftField } from "./draft-field.ts";
 import { useKept } from "./kept.ts";
 import { mentionKey, withoutMentionOf } from "./mention-draft.ts";
+import { nameIn, titleOf } from "./mention-words.ts";
 import { MentionFacts } from "./MentionFacts.tsx";
 
 const ICONS = { application: BriefcaseBusiness, entry: UserRound } as const;
@@ -28,7 +29,10 @@ export const MentionIcon = ({ mention: { kind } }: NameProps) => (
 );
 
 /** Its role or title and its company, each name in its own direction. */
-export function MentionName({ mention: { title, org } }: NameProps) {
+export function MentionName({ mention }: NameProps) {
+  const { t } = useTranslation();
+  const { org } = mention;
+  const title = titleOf(t, mention);
   return (
     <>
       <bdi dir="auto" title={title} className="min-w-0 truncate">
@@ -46,9 +50,6 @@ export function MentionName({ mention: { title, org } }: NameProps) {
     </>
   );
 }
-
-const nameIn = ({ title, org }: Mention): string =>
-  org === "" ? isolated(title) : `${isolated(title)} · ${isolated(org)}`;
 
 /** What a message in the feed mentions. */
 export function MentionChips({ mentions }: { readonly mentions: readonly Mention[] }) {
@@ -111,7 +112,7 @@ function FactsPopup({ application, mention, list }: Omit<ChipProps, "onRemove">)
 
 function DraftChip({ application, mention, list, onRemove }: ChipProps) {
   const { t } = useTranslation();
-  const name = nameIn(mention);
+  const name = nameIn(t, mention);
   return (
     <li className={`${CHIP} pe-1`}>
       <Popover.Root>
@@ -145,7 +146,10 @@ export function DraftMentions({ draftKey }: { readonly draftKey: string }) {
   const language = useLanguage();
   const [{ mentions }, change] = useKept(boxes, draftKey);
   const list = useRef<HTMLUListElement>(null);
-  const names = listed(mentions.map(nameIn), language);
+  const names = listed(
+    mentions.map((mention) => nameIn(t, mention)),
+    language,
+  );
   const last = useRef(mentions.length);
   // One picked is added at the end, which can be out of sight under the rows that show.
   useEffect(() => {

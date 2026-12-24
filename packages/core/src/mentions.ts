@@ -15,6 +15,8 @@ export const Mention = Schema.Struct({
   title: Name,
   /** The company, or the entry's organisation. */
   org: Name,
+  /** The person deleted it, so its names are empty (mention-marks.ts). */
+  deleted: Schema.optionalKey(Schema.Literal(true)),
 });
 export type Mention = typeof Mention.Type;
 

@@ -7,9 +7,13 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationFolder } from "./applications.ts";
 import { folderOf } from "./attachments.ts";
+import { markMessages } from "./mention-marks.ts";
 import { dropRemovedCvs } from "./remove-cv.ts";
 
-/** Deletes the rows that name application `id`, each before the row it names. */
+/**
+ * Deletes the rows that name application `id`, each before the row it names, and takes its name out
+ * of the messages that mention it. Answers with the applications of those.
+ */
 const deleteRows = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -33,6 +37,7 @@ const deleteRows = (id: number) =>
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
     yield* dropRemovedCvs;
+    return yield* markMessages;
   });
 
 /** The folders of application `id`: its own, once its job is recorded, and its attachments. */
@@ -76,6 +81,7 @@ function setAside(folders: readonly string[], aside: string): () => void {
  * step that deletes its rows, and come back when that step fails. The caller then removes `aside`,
  * at the latest at the next start, so a disk that keeps a file never brings the rows back. An app
  * that closed within the step left the rows, so that start first puts the files back (`putBackKept`).
+ * Answers with the applications whose messages mentioned it.
  */
 export const deleteApplication = (workspace: string, id: number, aside: string) =>
   Effect.gen(function* () {
@@ -83,10 +89,11 @@ export const deleteApplication = (workspace: string, id: number, aside: string) 
     let undo: (() => void) | undefined;
     const deleting = Effect.gen(function* () {
       const folders = yield* foldersOf(workspace, id);
-      yield* deleteRows(id);
+      const mentioning = yield* deleteRows(id);
       undo = yield* Effect.sync(() => setAside(folders, aside));
+      return mentioning;
     });
-    yield* sql.withTransaction(deleting).pipe(
+    return yield* sql.withTransaction(deleting).pipe(
       Effect.onError(() => Effect.sync(() => undo?.())),
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );

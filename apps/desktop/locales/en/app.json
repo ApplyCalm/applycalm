@@ -1535,6 +1535,8 @@
       "readAgain": "The agent gets this as it stands when it starts on your message.",
       "reading": "Reading…",
       "failed": "ApplyCalm couldn’t read this. Close it and open it again.",
+      "deletedApplication": "Deleted application",
+      "deletedEntry": "Removed profile entry",
       "gone": "The agent gets nothing of this. It was removed or renamed, or it now holds something private. Remove it from your message."
     },
     "placeholderAsk": "Write what the helper should do",
