@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The phone app says in Needs you that an application waits its turn, once the person has asked the agent to go on with it.
 - 2026-12-24 The end-to-end tests of find on page, drafts and a closed posting expect the waiting line too.
 - 2026-12-24 The agent hears that ApplyCalm could not look for a pointed field when the form is with the person as the turn begins.
 - 2026-12-24 A person can point at a field of the form they have open while the agent works on another application. Each one reads its own tab.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Asked for a field's meaning whenever one word of it is unknown, and found card numbers that stand beside other digits or with dots between their groups, after a review of this branch.
 - 2026-12-24 The guard's word lists find a private number whose label writes the word for a number short, as "Nº de cuenta" and "Konto-Nr." do, and a tick whose short name sends in every script.
 - 2026-12-24 The agent says in English what a field asks when its words are not plainly English or Arabic, and the guard reads that beside the page's own words. No IBAN and no card number goes into any field.
-- 2026-12-24 Install the fixed `css-what` and `domutils` with `css-select` 7.0.0.

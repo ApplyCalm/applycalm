@@ -75,6 +75,7 @@
     "awayHelp": "Check that it is awake, that ApplyCalm is open with Phone access on, and that both are on the same network. Your phone’s settings must also let ApplyCalm use the local network. This phone keeps trying.",
     "awayShort": "Not connected. This list may be out of date.",
     "calling": "Connecting again…",
+    "inLine": "Waits its turn",
     "onComputer": "Only on your computer",
     "newApplication": "New application",
     "question": "The agent has a question for you",

@@ -62,6 +62,19 @@ void test(
     }),
 );
 
+void test("the phone hears that an application waits in the line for its turn", LIMIT, () =>
+  here(async (at) => {
+    const guest = await paired(at);
+    const waiting = { ...ROW, kind: "failed", inLine: true } as const;
+    await guest.end.send(needs(waiting));
+    const heard = await until(() => {
+      const view = at.link.view();
+      return view.state === "paired" ? view.waiting : undefined;
+    });
+    assert.deepEqual(heard, [waiting]);
+  }),
+);
+
 void test("each way pairing can fail is told apart", LIMIT, () =>
   here(async ({ link, computer }) => {
     link.pair(computer.invite(), NAME);
