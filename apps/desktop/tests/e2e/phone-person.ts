@@ -2,25 +2,32 @@
 // §8). Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+import type { Page } from "playwright-core";
 import { ApproveCv, CvApproved, PhoneJob } from "@applycalm/core/phone-link/job";
-import type { CallName, NeedsYou } from "@applycalm/core/phone-link/messages";
+import type { CallName, FromComputer, NeedsYou } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 import type { ScriptedPhone } from "../scripted-phone.ts";
 import { fakeHarnessFile, freshFolder, startApp } from "./app.ts";
 import { importCvs, STRENGTH } from "./fit-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { send } from "./job-steps.ts";
+import { messagesOf, type Say } from "./messages.ts";
 import { HERE, pairOne } from "./phone-steps.ts";
 
 const readJob = Schema.decodeUnknownSync(PhoneJob);
 const readApproved = Schema.decodeUnknownSync(CvApproved);
 
-/** The person on `phone`: what they hear waits on them, and what they call. */
-function personOn(phone: ScriptedPhone) {
+/**
+ * The person on `phone`: what they hear waits on them, and what they call. `also` hears every
+ * message as it comes.
+ */
+export function personOn(phone: ScriptedPhone, also: (heard: FromComputer) => void = () => {}) {
   let needs: NeedsYou["waiting"] = [];
   let calls = 0;
   const hear = async () => {
     const heard = await phone.next();
+    assert.ok(heard.type !== "closed" && heard.type !== "ended" && heard.type !== "opened");
     if (heard.type === "needsYou") needs = heard.waiting;
+    also(heard);
     return heard;
   };
   const call = async (name: CallName, input?: Schema.Json) => {
@@ -29,7 +36,6 @@ function personOn(phone: ScriptedPhone) {
     await phone.send({ type: "call", id, name, ...(input === undefined ? {} : { input }) });
     for (;;) {
       const heard = await hear();
-      assert.notEqual(heard.type, "closed");
       if (heard.type === "answer" && heard.id === id) return heard;
     }
   };
@@ -38,7 +44,7 @@ function personOn(phone: ScriptedPhone) {
     for (;;) {
       const first = needs.find(({ application }) => named === undefined || application === named);
       if (first?.kind === kind) return first.application;
-      assert.notEqual((await hear()).type, "closed");
+      await hear();
     }
   };
   const job = async (application: string) => {
@@ -48,9 +54,9 @@ function personOn(phone: ScriptedPhone) {
   };
   /** Waits until nothing waits on the person. */
   const untilNothing = async () => {
-    while (needs.length > 0) assert.notEqual((await hear()).type, "closed");
+    while (needs.length > 0) await hear();
   };
-  return { call, waitsFor, job, untilNothing, waiting: () => needs };
+  return { call, hear, waitsFor, job, untilNothing, waiting: () => needs };
 }
 export type Person = ReturnType<typeof personOn>;
 
@@ -71,10 +77,10 @@ export async function withPhone(
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
   const app = await startApp(folder, { language, appearance: "light", ownSetup }, start);
   const say = messagesOf(language);
-  const { phone } = await pairOne(app.page, say, folder, "Rana’s phone");
+  const { phone, invite } = await pairOne(app.page, say, folder, "Rana’s phone");
   await app.page.goto("applycalm://app/index.html#workspace/new");
   await importCvs(app.page);
-  return { app, say, person: personOn(phone), phone, folder };
+  return { app, say, person: personOn(phone), phone, invite, folder };
 }
 
 /** Confirms the site the agent asks about, and gives the application's id. */
@@ -129,4 +135,12 @@ export async function choosesCv(person: Person, application: string): Promise<vo
   const approval = { application, kept, revision, own: false };
   assert.equal(await approves(person, { ...approval, revision: "0".repeat(64) }), "changed");
   assert.equal(await approves(person, approval), true);
+}
+
+/** Takes an application on `form` up to its fill, all from the phone. */
+export async function fillsFrom(person: Person, page: Page, say: Say, form: string) {
+  await send(page, say, form);
+  const application = await confirmsSite(person, form);
+  await choosesCv(person, application);
+  return application;
 }

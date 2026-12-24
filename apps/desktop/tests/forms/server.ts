@@ -135,6 +135,8 @@ const PAGES = {
   "choice-posts-never": { action: "/never" },
   "crash-posts": { action: "/applications" },
   "phone-lists": {},
+  "phone-apply": { action: "/applications" },
+  "phone-framed": {},
 } satisfies Record<string, { readonly action?: string; readonly xml?: true }>;
 export type PageName = keyof typeof PAGES;
 

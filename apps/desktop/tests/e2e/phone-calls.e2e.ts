@@ -24,8 +24,7 @@ import {
 } from "./fill-steps.ts";
 import { FIT_TURN, importTurn } from "./fit-steps.ts";
 import { firstTurnCalls, heard as told, send, stopNote } from "./job-steps.ts";
-import type { Say } from "./messages.ts";
-import { choosesCv, confirmsSite, type Person, withPhone } from "./phone-person.ts";
+import { choosesCv, confirmsSite, fillsFrom, type Person, withPhone } from "./phone-person.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, DRAFT, WHY } from "./question-steps.ts";
 
 const neverInFront = watchFront();
@@ -173,14 +172,6 @@ void test(
     }
   },
 );
-
-/** Takes an application on `form` up to its fill, all from the phone. */
-async function fillsFrom(person: Person, page: Page, say: Say, form: string): Promise<string> {
-  await send(page, say, form);
-  const application = await confirmsSite(person, form);
-  await choosesCv(person, application);
-  return application;
-}
 
 /** A phone's Try again is not there and is refused, though the agent still has the form to fill. */
 async function triesInVain({ call, job }: Person, page: Page, application: string) {
