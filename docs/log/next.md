@@ -470,6 +470,11 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 534. Show a question of Codex whose one choice is longer than 4,000 characters. The whole request gets no card today, and Codex hears no (council on `own-setup-approvals`).
 535. Refuse a form of an MCP server that lists its choices in both `enum` and `oneOf`. `elicitation.ts` reads one list, so a yes can send a value the other forbids. The server checks what it hears (council on `own-setup-approvals`).
 536. Look up no path of a file change that leads to another computer through a mapped drive or a link on Windows. ApplyCalm signs in to that computer before the card opens, on a drive the person mapped (council on `own-setup-approvals`).
+537. Close a request whose site check fails to read the workspace. `answered` in `job-approvals.ts` drops the request and throws, so it stays open in the workspace without a card, and later requests get no notification until the turn ends (council on `own-setup-approvals`).
+538. Measure the box of a long command again after **Show more**. `ApprovalText.tsx` keeps its line about more text above when new text also lies below (council on `own-setup-approvals`).
+539. Give no card to a file change that moves a link, or whose folder is a link that leads nowhere yet, so the card always names the real place. `at-work.ts` names the link in both cases (review of `own-setup-approvals`).
+540. Limit the size of a message the phone app takes on Android before release. React Native sets no limit there, so a very large message can close the app (builder of `phone-app`).
+541. Polish the phone app's small flaws: the connection notice scrolls away with the list, the title bar has a hard edge when scrolled, Settings names the computer by its address alone, the first screen does not say where to get the desktop app, and on Android a row can keep its focus shade with a keyboard (designers on `phone-app`).
 
 ## Job searches
 

@@ -29,6 +29,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
 - 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
 - 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
+- 2026-12-24 Add pictures of the phone app, and what its reviewers and designers left for later.
 - 2026-12-24 The phone app opens on iOS and Android: scan or paste the computer's code, compare the six digits, see each application that waits, and change the language, the look or forget the computer. Rows open nothing yet.
 - 2026-12-24 The computer repeats to each phone what waits every ten seconds, so a phone can tell a computer that went to sleep from one with nothing new to say.
 - 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
@@ -58,4 +59,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Say in the specs and in PRIVACY.md how a permission card works, what gets none and what the history keeps.
 - 2026-12-24 Show what the agent asks before it acts as a card with Allow once and Don't allow, in a run with the person's own setup. The feed keeps to its end when an answered card folds as the next one comes.
 - 2026-12-24 Show what a yes sends a person's own tool server, also when the server's request names what its tool gets.
-- 2026-12-24 Name the agent's request for permission among the needs a phone can hear of.
