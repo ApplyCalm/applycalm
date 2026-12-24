@@ -231,27 +231,28 @@ async function answeredAt(phone: ScriptedPhone) {
   }
 }
 
-void test("a form is answered on the computer alone while the person's own setup is on", () =>
-  withPhones(async (desk) => {
-    const { workspace, data, live, access } = desk;
-    const application = await approvedFill(workspace, data, [ORCHARD]);
-    const run = await workspace(startRun(application, "codex"));
-    await workspace(handsOver("login_required")(application, run));
-    const invite = await newInvite(desk);
-    const phone = scriptedPhone(invite);
-    assert.deepEqual(await phone.next(), { type: "opened" });
-    await phone.ask("Rana’s phone");
-    const { ask } = await asking(desk);
-    live.ownSetup = true;
-    await access.answer(ask, true);
-    assert.deepEqual(await answeredAt(phone), [true]);
-    live.ownSetup = false;
-    access.tabsChanged();
-    assert.deepEqual(await answeredAt(phone), [undefined]);
-    live.ownSetup = true;
-    access.tabsChanged();
-    assert.deepEqual(await answeredAt(phone), [true]);
-  }));
+for (const reason of ["login_required", "ready_to_submit"] as const)
+  void test(`a form at ${reason} is the computer's alone while the person's own setup is on`, () =>
+    withPhones(async (desk) => {
+      const { workspace, data, live, access } = desk;
+      const application = await approvedFill(workspace, data, [ORCHARD]);
+      const run = await workspace(startRun(application, "codex"));
+      await workspace(handsOver(reason)(application, run));
+      const invite = await newInvite(desk);
+      const phone = scriptedPhone(invite);
+      assert.deepEqual(await phone.next(), { type: "opened" });
+      await phone.ask("Rana’s phone");
+      const { ask } = await asking(desk);
+      live.ownSetup = true;
+      await access.answer(ask, true);
+      assert.deepEqual(await answeredAt(phone), [true]);
+      live.ownSetup = false;
+      access.tabsChanged();
+      assert.deepEqual(await answeredAt(phone), [undefined]);
+      live.ownSetup = true;
+      access.tabsChanged();
+      assert.deepEqual(await answeredAt(phone), [true]);
+    }));
 
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
   withPhones(async (desk) => {

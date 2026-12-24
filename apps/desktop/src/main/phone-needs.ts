@@ -23,13 +23,13 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
 
 /**
  * Whether only the computer answers what waits. A question of the agent's own setup is one too, and
- * so is a form in the tab while `tabLocked` says that no phone may touch it.
+ * so is a form in the tab, also one that is ready, while `tabLocked` says that no phone may touch it.
  */
 export function onComputer(
   { kind, request }: Attention,
   tabLocked: boolean,
 ): { readonly onComputer?: true } {
-  const locked = kind === "form" && tabLocked;
+  const locked = tabLocked && (kind === "form" || kind === "ready");
   return request === true || locked || ON_COMPUTER[kind] ? { onComputer: true } : {};
 }
 
