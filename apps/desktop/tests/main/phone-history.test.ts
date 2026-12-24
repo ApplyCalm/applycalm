@@ -53,6 +53,15 @@ void test("fields filled in a row are one step, and the last eight steps are sen
   assert.equal(pastOf(...many).length, 8);
 });
 
+void test("a step the agent took again at once is one step", () => {
+  const opened = { kind: "step", step: "openedJob", at } as const;
+  const past = pastOf(opened, opened, { kind: "step", step: "readJob", at }, opened);
+  assert.deepEqual(
+    past.map(({ what }) => what),
+    ["openedJob", "readJob", "openedJob"],
+  );
+});
+
 void test("nothing the person answered, filled in or approved is in it", () => {
   const past = pastOf(
     { ...FILLED, field: "Phone number" },
