@@ -39,6 +39,7 @@ const readSeen = Schema.decodeUnknownSync(
     whileTold: List,
     whilePictured: List,
     inGap: List,
+    shared: Schema.Unknown,
     handed: Schema.Struct({
       taken: List,
       twice: Schema.Boolean,
@@ -255,6 +256,30 @@ void test(
     // One asked for before the look took back a debugger taken from outside: none comes and
     // nothing attaches for it, and a turn later the look holds the debugger again.
     assert.deepEqual((await seen()).inGap, ["none", false, true]);
+  },
+);
+
+void test(
+  "a sharer of the debugger keeps it whoever else comes and goes, and hears of each change",
+  LIMIT,
+  async () => {
+    assert.deepEqual((await seen()).shared, {
+      // Its own, the agent's reader that took it as it was, its own again once the reader closed,
+      // and again after it was taken from outside. Then a second sharing of a light tab.
+      heard: ["own, new", "relay, same", "own, new", "own, new", "own, new"],
+      twice: true,
+      reached: true,
+      afterReader: [true],
+      light: false,
+      // Back on System in a dark app, with the debugger still held after a picture.
+      afterLook: [true, true],
+      inGap: ["none", false],
+      taken: [true],
+      // Held while the last picture was on its way, and free once it came.
+      atEnd: [true, true, false],
+      lookKeeps: [true],
+      left: [false],
+    });
   },
 );
 
