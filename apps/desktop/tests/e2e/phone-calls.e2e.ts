@@ -295,7 +295,9 @@ void test(
       { ...FIT_TURN, asks: [COMMAND] },
       { ...FIT_TURN, asks: [QUESTIONS] },
     ];
-    const { app, say, person, folder } = await withPhone("phone-approvals", "en", turns, true);
+    const { app, say, person, folder } = await withPhone("phone-approvals", "en", turns, {
+      ownSetup: true,
+    });
     const answers = () => [COMMAND, QUESTIONS].flatMap(({ method }) => told(folder, method));
     try {
       const { page } = app;

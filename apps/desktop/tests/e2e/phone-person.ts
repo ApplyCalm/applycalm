@@ -54,16 +54,22 @@ function personOn(phone: ScriptedPhone) {
 }
 export type Person = ReturnType<typeof personOn>;
 
+interface Started {
+  /** Whether the agent runs with the person's own setup. */
+  readonly ownSetup?: boolean;
+  readonly start?: typeof HERE & { readonly main?: string };
+}
+
 /** A new application page with the person's CVs in the profile and their phone connected. */
 export async function withPhone(
   name: string,
   language: "en" | "ar",
   turns: readonly object[],
-  ownSetup = false,
+  { ownSetup = false, start = HERE }: Started = {},
 ) {
   const folder = freshFolder(name);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
-  const app = await startApp(folder, { language, appearance: "light", ownSetup }, HERE);
+  const app = await startApp(folder, { language, appearance: "light", ownSetup }, start);
   const say = messagesOf(language);
   const { phone } = await pairOne(app.page, say, folder, "Rana’s phone");
   await app.page.goto("applycalm://app/index.html#workspace/new");

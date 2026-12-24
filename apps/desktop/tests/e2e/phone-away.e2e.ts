@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { startFormServer } from "../forms/server.ts";
@@ -22,11 +21,12 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { boxSays, heldIn, pressInBox } from "./box-file.ts";
-import { CLOSE, DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
+import { boxSays, heldIn } from "./box-file.ts";
+import { AWAY, closeWindow, firstClose, iconOf, iconShown, NAMES, says } from "./close-steps.ts";
+import { DOCK, FULL, HAPPENED, LEFT, TAILSCALE } from "./close-words.ts";
 import { tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { messagesOf, type Say } from "./messages.ts";
-import { accessChoice, HERE, pairOne } from "./phone-steps.ts";
+import { messagesOf } from "./messages.ts";
+import { accessChoice, pairOne } from "./phone-steps.ts";
 import { ANSWER, ANSWERED_TURN, ASK_TURN, WHY } from "./question-steps.ts";
 import { until } from "./until.ts";
 
@@ -34,26 +34,11 @@ const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
 const FORM = forms.pageUrl("greenhouse");
-const NAMES = { product: "ApplyCalm" };
 
-const AWAY = { ...HERE, main: join(import.meta.dirname, "close-main.ts") };
-
-const says = (page: Page, words: string) => page.evaluate((said) => console.info(said), words);
-const closeWindow = (page: Page) => says(page, CLOSE);
-
-/** What the icon of the app on `folder` offers, or undefined while it shows none. */
-const iconOf = (folder: string) => heldIn(folder, "app-icon");
-const iconShown = (folder: string) => until("icon", () => iconOf(folder));
 const iconGone = (folder: string) =>
   until("end of the icon", () => iconOf(folder) === undefined || undefined);
 const pressIcon = (folder: string, item: "open" | "quit") =>
   writeFileSync(join(folder, "icon-press"), item);
-
-/** Closes the window for the first time, which the app explains, and presses the box's button. */
-async function firstClose(page: Page, say: Say, folder: string, button: 0 | 1): Promise<void> {
-  await closeWindow(page);
-  await pressInBox(folder, say("closing.title", NAMES), button);
-}
 
 /** Hears the phone out until something waits on the person for `kind`, and gives it. */
 async function waitsFor(phone: ScriptedPhone, kind: NeedsYou["waiting"][number]["kind"]) {
