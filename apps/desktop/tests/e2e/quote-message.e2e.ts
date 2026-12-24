@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import {
   fakeHarnessFile,
@@ -63,6 +63,20 @@ const row = (page: Page, text: string) =>
     .filter({ has: reply(page, text), hasNot: page.locator('[data-from="person"]') });
 const button = (page: Page, say: Say, text: string) =>
   row(page, text).getByRole("button", { name: say("feed.quoteMessage") });
+/** How far the middles of the two buttons under a reply stand apart, which a press needs 24 px of. */
+async function apart(page: Page, say: Say, text: string): Promise<number> {
+  const copy = row(page, text).getByRole("button", { name: say("feed.copyMessage") });
+  const [one, other] = [await copy.boundingBox(), await button(page, say, text).boundingBox()];
+  if (one === null || other === null) throw new Error("The reply shows no buttons");
+  return Math.abs(one.x + one.width / 2 - other.x - other.width / 2);
+}
+const colourOf = (words: Locator) => words.evaluate((element) => getComputedStyle(element).color);
+/** A message that waits reads in the colour of the agent's words, over quotes in a muted one. */
+async function standsOut(mine: Locator, text: string, agent: Locator): Promise<void> {
+  const own = await colourOf(mine.getByText(text, { exact: true }));
+  assert.equal(own, await colourOf(agent));
+  assert.notEqual(own, await colourOf(mine.locator("blockquote").first()));
+}
 const inBox = (page: Page) =>
   box(page).evaluate((field) =>
     field instanceof HTMLTextAreaElement
@@ -105,6 +119,7 @@ for (const language of ["en", "ar"] as const)
           await shown(reply(page, words.reply), { timeout: STEP_MS });
           await reply(page, words.reply).hover();
           await page.screenshot({ path: join(shots, `${at}-button.png`) });
+          assert.ok((await apart(page, say, words.reply)) >= 24);
           await button(page, say, words.reply).click();
           await boxReads(page, `> ${words.reply}\n\n`);
           assert.deepEqual(await inBox(page), { focused: true, atEnd: true });
@@ -125,6 +140,7 @@ for (const language of ["en", "ar"] as const)
             words.part,
           ]);
           await page.screenshot({ path: join(shots, `${at}-sent.png`) });
+          await standsOut(mine, words.second, row(page, words.reply).locator("p").first());
           // By keys alone, into the queued message while the person changes it.
           await mine.getByRole("button", { name: say("feed.editQueued") }).click();
           await boxReads(page, `${both}${words.second}`);

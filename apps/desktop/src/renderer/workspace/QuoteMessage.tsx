@@ -46,7 +46,7 @@ function QuoteButton({ words, application }: QuoteMessageProps) {
     focusFieldEnd();
   };
   return (
-    <span className={`absolute start-5 top-full -mt-1 flex ${HIDDEN}`}>
+    <span className={`absolute start-6 top-full -mt-1 flex ${HIDDEN}`}>
       <IconButton
         size="small"
         data-quote-message=""

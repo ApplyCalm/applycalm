@@ -31,6 +31,11 @@ void test("a message with no quote stays as it was written", () => {
   assert.deepEqual(partsOf(written), [{ quote: false, text: written }]);
 });
 
+void test("a message of empty quotes alone stays as it was written, so it is never blank", () => {
+  assert.deepEqual(partsOf(">"), [{ quote: false, text: ">" }]);
+  assert.deepEqual(partsOf("> \n>\n"), [{ quote: false, text: "> \n>\n" }]);
+});
+
 void test("a message is known by the person's own words, or by its quote when it has none", () => {
   assert.equal(ownWords("> One.\n\nYes.\n\n> Two.\n\nNo."), "Yes.\n\nNo.");
   assert.equal(ownWords("> One."), "One.");
