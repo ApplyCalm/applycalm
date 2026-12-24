@@ -1,12 +1,13 @@
 // Drafts after a step that failed (docs/T3_FEATURES.md §3), through the real app with the scripted
-// stand-in for the agent. A deleted draft an undo failed on stays on offer until it is back, and
-// a list the app could not read is read again as the menu opens.
+// stand-in for the agent. A deleted draft an undo failed on stays on offer until it is back, a list
+// the app could not read is read again as the menu opens, and two fields of one name are told apart.
 // It keeps pictures in apps/desktop/dist/e2e/message-stash-again.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts message-stash-again
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import type { PointedField } from "@applycalm/core/message-fields";
 import { type Stash, STASH_MOST } from "@applycalm/core/stashed-message";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
@@ -49,12 +50,23 @@ const counted = (page: Page, total: number) =>
   });
 const alert = (page: Page, text: string) =>
   shown(menu(page).getByRole("alert").getByText(text, { exact: true }), { timeout: STEP_MS });
-const draft = (text: string, at: number): Stash[number] => ({
+const draft = (text: string, at: number, fields: readonly PointedField[] = []): Stash[number] => ({
   id: `0b0c6a52-5b1e-4d0e-9a51-2f0a3f1f${String(at).padStart(4, "0")}`,
   at: new Date(Date.UTC(2026, 11, 1) - at * 60_000).toISOString(),
   text,
-  fields: [],
+  fields,
 });
+
+const city = (over: string): PointedField => ({
+  question: "City",
+  kind: "textbox",
+  over,
+  nth: 1,
+  of: 1,
+  page: FORM,
+});
+/** `text` without the marks that keep its direction. */
+const plain = (text: string) => text.replace(/[\u2066-\u2069]/gu, "");
 
 interface Opened {
   readonly page: Page;
@@ -184,6 +196,36 @@ void test("a list the app could not read is read again each time the menu opens"
     await shown(rows(page).getByText(SECOND, { exact: true }), { timeout: STEP_MS });
     assert.equal(await menu(page).getByRole("alert").count(), 0);
   }),
+);
+
+void test(
+  "two fields of one name show what is over each, on the draft and on their chips",
+  LIMIT,
+  () =>
+    inApplication("fields", async ({ page, say, file, comeBack }) => {
+      const fields = [city("Current address"), city("Previous address")];
+      writeFileSync(file, JSON.stringify([draft("", 0, fields)]));
+      await comeBack();
+      await openMenu(page);
+      assert.equal(
+        plain(await rows(page).innerText()),
+        "City · Current address and City · Previous address",
+      );
+      await page.screenshot({ path: join(shots, "fields-draft.png") });
+      await menu(page).locator("[data-part=take-back]").click();
+      const chips = page.locator("[data-part=pointed-fields]").getByRole("listitem");
+      await shown(chips.filter({ hasText: "Previous address" }), { timeout: STEP_MS });
+      const names = await chips
+        .getByRole("button")
+        .evaluateAll((all) => all.map((button) => button.getAttribute("aria-label") ?? ""));
+      assert.deepEqual(
+        names.map(plain),
+        ["Current address", "Previous address"].map((over) =>
+          say("point.remove", { name: `City · ${over}` }),
+        ),
+      );
+      await page.screenshot({ path: join(shots, "fields-chips.png") });
+    }),
 );
 
 void test("the app never came to the front while the tests ran", neverInFront);

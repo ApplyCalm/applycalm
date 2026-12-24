@@ -67,7 +67,7 @@ function StashRow({ message, now, stash }: RowProps) {
   const locale = useLocale();
   const language = useLanguage();
   const fieldWords = useFieldWords();
-  const named = message.fields.map((field) => fieldWords(field).whole);
+  const named = message.fields.map((field) => fieldWords(field, message.fields).whole);
   const words = snippetOf(message, listed(named, language));
   const fields = named.length;
   return (

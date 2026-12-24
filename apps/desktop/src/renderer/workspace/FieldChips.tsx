@@ -32,7 +32,7 @@ export function FieldChips({ fields, onRemove, className = "", list }: FieldChip
       className={`flex max-w-full flex-wrap gap-1 ${className}`}
     >
       {fields.map((field) => {
-        const said = words(field);
+        const said = words(field, fields);
         const [name, kind] = [isolated(said.whole), said.kind];
         return (
           <li
