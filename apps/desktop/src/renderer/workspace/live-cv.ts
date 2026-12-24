@@ -5,7 +5,8 @@ import type { FeedEvent, JobView } from "../../shared/job.ts";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import { namedCvFile } from "../cv-file.ts";
 import { listed } from "../format.ts";
-import type { CvSection, FeedItem, RunEnd } from "../preview/model.ts";
+import type { CvSection, FeedItem } from "../preview/model.ts";
+import type { RunEnd } from "../preview/run-end.ts";
 import { CONTINUES } from "./live-end.ts";
 import { heldCv } from "./live-fill.ts";
 

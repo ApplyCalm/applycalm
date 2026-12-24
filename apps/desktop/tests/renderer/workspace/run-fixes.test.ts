@@ -42,6 +42,11 @@ void test("a fault of Codex's own folder opens the page with Add account, whiche
     ]);
 });
 
+void test("an account at its usage limit offers another agent", () => {
+  assert.deepEqual(fixesOf("usageLimit", run), [AGENT]);
+  assert.deepEqual(fixesOf("usageLimit", imported), [AGENT]);
+});
+
 void test("a level Pi refused is changed in the agent menu, or in Settings for an import", () => {
   assert.deepEqual(fixesOf("piEffort", run), [{ kind: "menu" }]);
   assert.deepEqual(fixesOf("piEffort", imported), [{ kind: "open", provider: "pi" }]);

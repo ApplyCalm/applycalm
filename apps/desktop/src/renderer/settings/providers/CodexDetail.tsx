@@ -28,6 +28,7 @@ import {
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
+import { LimitRow } from "./LimitRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
@@ -438,6 +439,7 @@ export function CodexDetail(props: CodexDetailProps) {
           <ColourRow look={look} onColour={props.actions.onColour} disabled={busy} />
         ) : null}
         {loaded === undefined ? null : <ModelRows overview={loaded} props={props} />}
+        {loaded?.signedIn ? <LimitRow provider="codex" account={account?.id} /> : null}
         <PlaceRows props={props} />
       </div>
     </>

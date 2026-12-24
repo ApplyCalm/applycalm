@@ -12,16 +12,19 @@ import {
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { isCliModelId } from "../../shared/settings.ts";
-import type { FeedItem, RunEnd } from "../preview/model.ts";
+import type { FeedItem } from "../preview/model.ts";
+import type { RunEnd } from "../preview/run-end.ts";
 import { Button, ContentText, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { RunFixes } from "./RunFixes.tsx";
+import { LimitReset } from "./LimitReset.tsx";
 import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
+import { useNowUntil } from "../use-now-until.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -59,7 +62,7 @@ const BY_PERSON: readonly RunEnd[] = [
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   const actions = useRunActions();
-  const words = useEndWords(item.cli);
+  const words = useEndWords(item);
   const why = useWhyWords(words, item.cli);
   const retryOff = actions?.retryOff === true;
   const whyOnly = retryOff || (item.reason === "tookControl" && actions?.handBackOff === true);
@@ -70,6 +73,13 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   // The person's own end takes a quiet mark, and so does the app's closing.
   const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
   const mark = markOf(item.reason);
+  const resetsAt = item.limit?.now?.resetsAt;
+  const now = useNowUntil(item.limit?.now?.waitsFor ?? resetsAt);
+  const reset = resetsAt !== undefined && resetsAt <= now;
+  const fixes =
+    canRetry || otherAgent ? (
+      <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
+    ) : null;
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="flex items-baseline gap-2 text-small">
@@ -83,10 +93,14 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
       </p>
       {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
       {canRetry ? <SignInHere item={item} /> : null}
-      {canRetry || otherAgent ? (
-        <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
-      ) : null}
-      {canRetry ? <Retry goesOn={CONTINUES.includes(item.reason)} /> : null}
+      {item.limit === undefined ? (
+        fixes
+      ) : (
+        <LimitReset limit={item.limit} at={now} off={!canRetry}>
+          {fixes}
+        </LimitReset>
+      )}
+      {canRetry ? <Retry goesOn={reset || CONTINUES.includes(item.reason)} /> : null}
     </div>
   );
 }
@@ -107,7 +121,7 @@ const markOf = (reason: RunEnd) => {
 };
 
 /** Each reason's words by its whole key, so every message is found where it is used. */
-function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
+function useEndWords({ cli, limit }: Item<"ended">): Record<RunEnd, string> {
   const { t } = useTranslation();
   const tool = cliWords(t, cli ?? "claude");
   return {
@@ -118,6 +132,7 @@ function useEndWords(cli: Item<"ended">["cli"]): Record<RunEnd, string> {
     cliStopped: t("run.ended.cliStopped", tool),
     piPictures: t("run.ended.piPictures"),
     sentForm: t("run.ended.sentForm"),
+    usageLimit: t("run.ended.usageLimit", { name: providerName(t, limit?.ran ?? "codex") }),
     piEffort: t("run.ended.effort", { name: providerName(t, "pi") }),
     openCodeEffort: t("run.ended.effort", { name: providerName(t, "opencode") }),
     cliEffort: t("run.ended.effort", tool),
@@ -224,7 +239,9 @@ function Said({ reason, said }: { readonly reason: RunEnd; readonly said: string
   return (
     <div className="border-s-2 border-line-strong ps-3 text-small">
       <p className="text-ink-muted">
-        {reason === "laterBuild" ? t("run.ended.agentSaid") : t("run.ended.codexSaid")}
+        {reason === "laterBuild" || reason === "usageLimit"
+          ? t("run.ended.agentSaid")
+          : t("run.ended.codexSaid")}
       </p>
       <ContentText className="wrap-anywhere whitespace-pre-wrap">{said}</ContentText>
     </div>

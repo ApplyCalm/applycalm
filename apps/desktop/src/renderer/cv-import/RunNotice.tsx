@@ -92,6 +92,7 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
     folderUnusable: t("import.refused.folderUnusable"),
     accountFolderChanged: t("import.refused.accountFolderChanged"),
     stopped: t("import.refused.stopped"),
+    usageLimit: t("import.refused.usageLimit"),
   };
   const title =
     reason === "piFailed" || reason === "piEffort"
@@ -100,7 +101,9 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
         ? t("import.openCodeTitle")
         : reason.startsWith("cli")
           ? t("import.cliTitle", { name: tool.name })
-          : t("import.refusedTitle");
+          : reason === "usageLimit"
+            ? t("import.limitTitle")
+            : t("import.refusedTitle");
   return (
     <Notice icon={CircleAlert} iconClass="text-attention" title={title}>
       <p className="text-small text-ink-muted">{words[reason]}</p>

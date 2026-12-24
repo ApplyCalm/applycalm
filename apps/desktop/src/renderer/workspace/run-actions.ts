@@ -71,6 +71,13 @@ export interface RunActions {
    * while no turn takes words.
    */
   readonly steerQueued?: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
+  /** What the end at a usage limit offers until the limit resets (shared/limits.ts). */
+  readonly limits?: {
+    /** The person's yes to go on by itself at the reset. False when nothing waits. */
+    readonly wait: () => Promise<boolean>;
+    readonly callOff: () => Promise<void>;
+    readonly snooze: (until: Date) => Promise<void>;
+  };
   readonly documentText?: (id: number, copy?: string) => Promise<string | null>;
   /** Picture `id` of a message, as an address the feed draws, or null when its file is gone. */
   readonly picture?: (id: number) => Promise<string | null>;

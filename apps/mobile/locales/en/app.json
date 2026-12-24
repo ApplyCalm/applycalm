@@ -257,6 +257,7 @@
       "framedRefused": "You chose to fill the form yourself"
     },
     "why": {
+      "usageLimit": "The agent’s AI account reached its usage limit. What it saved is kept.",
       "stopped": "The agent stopped before it finished. What it saved is kept.",
       "failed": "The agent couldn’t finish this step.",
       "effort": "The agent couldn’t use the reasoning level chosen for this run.",

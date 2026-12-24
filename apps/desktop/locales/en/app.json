@@ -1979,7 +1979,9 @@
     "readyNote": "Pressing Read my CVs sends the text of these files to Codex, which runs on your own Codex account. Nothing is saved until you press Save.",
     "openCodeTitle": "OpenCode couldn’t finish",
     "refusedTitle": "Codex did not run",
+    "limitTitle": "Usage limit reached",
     "refused": {
+      "usageLimit": "Your AI account has reached its usage limit, and nothing was saved. Wait until the limit resets, or open another agent in Settings and press Use for applications. Then press Read my CVs again.",
       "effort": "{{name}} couldn’t use the saved reasoning level. Open {{name}} in Settings and choose another level. Then press Read my CVs again.",
       "piFailed": "Pi couldn’t finish this step. No other agent was used. Open another agent in Settings and press Use for applications, or open Pi in Settings to see what it needs. Then press Read my CVs again.",
       "openCodeFailed": "OpenCode couldn’t finish this step. No other agent was used. Open another agent in Settings and press Use for applications, or open OpenCode in Settings to see what it needs. Then press Read my CVs again.",
@@ -2053,8 +2055,30 @@
     "confirm": "Take out and save",
     "cancel": "Cancel"
   },
+  "limits": {
+    "title": "Usage limits",
+    "resetsAt": "The limit resets at {{time}}.",
+    "resetsOn": "The limit resets on {{time}}.",
+    "hasReset": "The limit has reset.",
+    "resetUnknown": "{{name}} didn’t say when the limit resets.",
+    "goesOnAt": "The agent goes on by itself at {{time}}, as long as ApplyCalm is open.",
+    "goesOnOn": "The agent goes on by itself on {{time}}, as long as ApplyCalm is open.",
+    "goesOnSoon": "The limit has reset. The agent goes on by itself in a moment.",
+    "wait": "Go on after the reset",
+    "callOff": "Don’t go on by itself",
+    "snooze": "Snooze until the reset",
+    "notWaiting": "The agent can’t go on by itself here. Press Continue once the limit has reset.",
+    "used": "Limit: {{used}} used.",
+    "usedOf": "Limit for {{length}}: {{used}} used.",
+    "windowResetsAt": "Resets at {{time}}.",
+    "windowResetsOn": "Resets on {{time}}.",
+    "noneYet": "{{name}} tells ApplyCalm about your limits while the agent works. It has said nothing since you opened ApplyCalm.",
+    "untold": "{{name}} doesn’t tell ApplyCalm how much you have left. The application tells you when the agent reaches the limit.",
+    "readFailed": "ApplyCalm couldn’t read your limits. Open this page again."
+  },
   "run": {
     "ended": {
+      "usageLimit": "{{name}} has reached the usage limit of your account. What the agent saved is kept.",
       "piFailed": "Pi couldn’t finish this step. No other agent was used. Choose another agent, or open Pi in Settings to see what it needs. Then press Try again.",
       "openCodeFailed": "OpenCode couldn’t finish this step. No other agent was used. Choose another agent, or open OpenCode in Settings to see what it needs. Then press Try again.",
       "codexMissing": "ApplyCalm can’t find Codex on this computer. Install it, or choose another agent. Then press Try again.",
