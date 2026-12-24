@@ -155,7 +155,7 @@ for (const place of PLACES)
   );
 
 void test(
-  "the phone's pictures and the agent's reader cannot share a debugger",
+  "a phone that takes a tab's debugger itself, past pictures.ts, keeps the agent's reader out",
   LIMIT,
   async () => {
     const folder = freshFolder("phone-share");

@@ -38,8 +38,11 @@ const readPlace = Schema.decodeUnknownSync(Place);
 /** The place a test names after the "#" of `address`. */
 export const placeIn = (address: string): Place => readPlace(new URL(address).hash.slice(1));
 
-/** Whose reader the tab has: nobody's, or the agent's, connected as for a fill turn. */
-export type Reader = "nobody" | "agent";
+/**
+ * Whose reader the tab has: nobody's, or the agent's, connected as for a fill turn. With "later" the
+ * run lets the engine take the tab's debugger itself.
+ */
+export type Reader = "nobody" | "agent" | "later";
 
 export interface Opening {
   readonly address: string;
@@ -147,7 +150,7 @@ async function openPhoneTab({ address, place, reader: readBy }: Opening): Promis
   const reader = pageReaderFor(page);
   const frameSession = frameSessionOf(page);
   if (readBy === "agent") await reader.snapshot();
-  else {
+  if (readBy === "nobody") {
     page.debugger.attach("1.3");
     await page.debugger.sendCommand("Target.setAutoAttach", AUTO_ATTACH);
   }

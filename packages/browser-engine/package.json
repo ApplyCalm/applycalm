@@ -23,6 +23,7 @@
     "./owner": "./src/owner.ts",
     "./own-load": "./src/own-load.ts",
     "./page-owners": "./src/page-owners.ts",
+    "./pictures": "./src/pictures.ts",
     "./point": "./src/point.ts",
     "./point-fields": "./src/point-fields.ts",
     "./pointed": "./src/pointed.ts",

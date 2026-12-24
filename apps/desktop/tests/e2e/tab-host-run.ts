@@ -3,12 +3,15 @@
 // (held.e2e.ts) and of the agent's pages kept to the public web (public-web.e2e.ts).
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after } from "node:test";
+import { Schema } from "effect";
 import { readResult } from "./tab-result.ts";
 import { readActs, type Steps } from "./tab-acts-file.ts";
+
+const readCame = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Number));
 
 // A host still running when the tests end, such as one that hung, is stopped with them.
 const hosts = new Set<ChildProcess>();
@@ -25,10 +28,14 @@ type PhoneRun =
   | "phone-sends"
   | "phone-press"
   | "phone-late"
-  | "phone-stale";
+  | "phone-stale"
+  | "phone-stream"
+  | "phone-stream-ends"
+  | "phone-stream-held"
+  | "phone-stream-quits";
 
 /** The runs tab-host.ts knows. */
-type HostRun =
+export type HostRun =
   | "read"
   | "held"
   | "scheme"
@@ -64,8 +71,13 @@ type HostRun =
   | "box-oks"
   | "crashes";
 
-/** Runs tab-host.ts's `run` on `address`, and gives what it wrote. */
-async function runHost(folder: string, address: string, run: HostRun): Promise<unknown> {
+/** Runs tab-host.ts's `run` on `address` with `more` in its environment, and gives what it wrote. */
+async function runHost(
+  folder: string,
+  address: string,
+  run: HostRun,
+  more: NodeJS.ProcessEnv = {},
+): Promise<unknown> {
   const electron: unknown = createRequire(import.meta.url)("electron");
   if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
   const result = join(folder, "result.json");
@@ -77,6 +89,7 @@ async function runHost(folder: string, address: string, run: HostRun): Promise<u
     stdio: "inherit",
     env: {
       ...env,
+      ...more,
       APPLYCALM_USER_DATA: join(folder, "user-data"),
       APPLYCALM_TAB_URL: address,
       APPLYCALM_RESULT: result,
@@ -92,6 +105,20 @@ async function runHost(folder: string, address: string, run: HostRun): Promise<u
   assert.equal(code, 0, "tab-host.ts failed");
   return JSON.parse(readFileSync(result, "utf8"));
 }
+
+/**
+ * Runs tab-host.ts's `run` with a viewer on every tab it opens, and gives what it saw and how many
+ * pictures came of each tab (tab-watched.ts).
+ */
+export async function watchedInHost(folder: string, address: string, run: HostRun) {
+  const file = join(folder, "pictures.json");
+  const seen = await runHost(folder, address, run, { APPLYCALM_TAB_WATCHED: file });
+  const came: unknown = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  return { seen, came: Object.values(readCame(came)) };
+}
+
+/** Runs tab-host.ts's `run` as its own test does, and gives what it saw. */
+export const unwatchedInHost = runHost;
 
 /** Runs tab-host.ts on `address`, and gives what it read. */
 export const readInHost = async (folder: string, address: string) =>

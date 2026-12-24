@@ -76,7 +76,9 @@ export const actOn = (
     more,
   );
 
-export const inPage = async (page: WebContents, script: string): Promise<unknown> =>
+/** A page, or a frame of one, that runs a script of a test. */
+export type Runs = Pick<WebContents, "executeJavaScript">;
+export const inPage = async (page: Runs, script: string): Promise<unknown> =>
   page.executeJavaScript(script);
 export const pressedIn = (page: WebContents) => inPage(page, "window.pressed.splice(0)");
 export const sitesOf = ({ held }: Tab) => held.splice(0).map(({ site }) => site);
