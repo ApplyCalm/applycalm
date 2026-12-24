@@ -40,7 +40,7 @@ interface Held {
  * so for everyone, so it never carries the mark (owner, 2026-12-08, and Questions 72 and 104).
  */
 export async function ownSetupAsks(
-  { options, approvals }: Pick<Runs, "options" | "approvals">,
+  { options, approvals, ownSetups }: Pick<Runs, "options" | "approvals" | "ownSetups">,
   scope: AnyScope,
   { run, agent, ended }: Held,
 ): Promise<AskPerson | undefined> {
@@ -49,9 +49,21 @@ export async function ownSetupAsks(
   const onSite = () => workspace(onEmployerSite(application));
   if (harnessOf(agent) !== "codex" || runsLocked(scope, await onSite())) return undefined;
   if (ownSetup?.() !== true) return undefined;
+  // Noted before anything is written, so no phone touches the tab as the agent starts.
+  ownSetups.add(run);
   await workspace(addRunEvent(run, { kind: "ownSetup" }));
   // A job the person skipped as its turn worked on asks them nothing more.
   const asksOn = async () =>
     AT_WORK.includes(await workspace(statusOf(application))) && (await onSite());
   return approvals.asking({ application, run, ended, onSite: asksOn });
 }
+
+/** Whether an agent with the person's own tools, a shell among them, is at work. */
+export interface OwnSetups {
+  /** Whether such a turn works or still closes. No phone may touch the live tab beside one. */
+  readonly ownSetupWorks: () => boolean;
+}
+
+export const ownSetupsOf = ({ ownSetups }: Pick<Runs, "ownSetups">): OwnSetups => ({
+  ownSetupWorks: () => ownSetups.size > 0,
+});

@@ -160,7 +160,7 @@ export async function endHelpers(
 
 // The pending fill refreshes the page when it releases the tab.
 export function lastSteps(
-  { options, quitting }: Pick<Runs, "options" | "quitting">,
+  { options, ownSetups, quitting }: Pick<Runs, "options" | "ownSetups" | "quitting">,
   scope: AnyScope,
   run: number,
   made: Pick<Made, "cwd" | "heard">,
@@ -181,6 +181,9 @@ export function lastSteps(
       made.cwd === undefined
         ? undefined
         : rm(made.cwd, { recursive: true, force: true }).catch(options.cleanupFailed),
+    () => {
+      ownSetups.delete(run);
+    },
     () => {
       if ("sequence" in scope && scope.sequence?.waiting) return;
       refresh(options, scope.application);
