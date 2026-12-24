@@ -1,6 +1,7 @@
 // What the phone keeps of its computer: the phone's own private key, the computer's key and where
 // it was last. It stays in the system's own safe and never leaves the phone.
 import { Place } from "@applycalm/core/phone-link/messages";
+import { PhoneName } from "@applycalm/core/phone-link/phone-name";
 import { Option, Schema } from "effect";
 
 /** One text in the phone's safe, which is Keychain on an iPhone and Keystore on Android. */
@@ -15,6 +16,8 @@ const Kept = Schema.Struct({
   ownKey: Schema.RedactedFromValue(Key),
   key: Key,
   ...Place.fields,
+  /** What the computer calls itself, once it said so. */
+  name: Schema.optionalKey(PhoneName),
 });
 export type Kept = typeof Kept.Type;
 

@@ -2,8 +2,15 @@
 // front, and what the screens show of that.
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
-import type { FromComputer, NeedsYou, Place } from "@applycalm/core/phone-link/messages";
+import type {
+  CallName,
+  Computer,
+  FromComputer,
+  NeedsYou,
+} from "@applycalm/core/phone-link/messages";
+import type { Schema } from "effect";
 import { type CallOver, type CallTools, ComputerCall } from "./call.ts";
+import { type CallEnd, Calls } from "./calls.ts";
 import { type Kept, KeptComputer, type SafeBox } from "./kept.ts";
 
 /** How long the phone waits before each new call to a computer it lost. The last one repeats. */
@@ -22,6 +29,8 @@ interface Paired {
   readonly state: "paired";
   readonly connection: Connection;
   readonly host: string;
+  /** What the computer calls itself, once it said so. */
+  readonly name?: string;
   /** Undefined until the computer said what waits, since the app started. */
   readonly waiting: NeedsYou["waiting"] | undefined;
   /** Whether that list is from before the connection was lost. */
@@ -45,10 +54,19 @@ interface Asking {
   readonly again: number;
 }
 
+/** What the computer says of itself, without the rest of its message. */
+const computerOf = ({ hosts, port, name }: Computer): Computer => ({
+  hosts,
+  port,
+  ...(name === undefined ? {} : { name }),
+});
+
 export class PhoneLink {
   readonly #tools: CallTools;
   readonly #keep: KeptComputer;
+  readonly #calls: Calls;
   readonly #listeners = new Set<() => void>();
+  readonly #jobListeners = new Set<(application: string) => void>();
   #view: LinkView = { state: "starting" };
   #asking: Asking | undefined;
   #kept: Kept | undefined;
@@ -67,6 +85,7 @@ export class PhoneLink {
   constructor(tools: CallTools, box: SafeBox) {
     this.#tools = tools;
     this.#keep = new KeptComputer(box);
+    this.#calls = new Calls(tools.clock);
   }
 
   readonly view = (): LinkView => this.#view;
@@ -74,6 +93,18 @@ export class PhoneLink {
   readonly listen = (changed: () => void): (() => void) => {
     this.#listeners.add(changed);
     return () => this.#listeners.delete(changed);
+  };
+
+  /** `changed` hears of each application the computer says is new since it was read. */
+  onJobChanged(changed: (application: string) => void): void {
+    this.#jobListeners.add(changed);
+  }
+
+  /** Asks the computer for one thing, once. A connection that is not open leaves it not known. */
+  readonly ask = async (name: CallName, input: Schema.Json): Promise<CallEnd> => {
+    const call = this.#call;
+    if (call === undefined || this.#paired?.connection !== "open") return { state: "unknown" };
+    return this.#calls.make(async (message) => call.send(message), name, input);
   };
 
   /** Reads the computer the phone kept, and calls it. */
@@ -133,7 +164,9 @@ export class PhoneLink {
   /** The app left the front. Pairing goes on, as the person may look at another app meanwhile. */
   back(): void {
     this.#inFront = false;
-    if (this.#kept !== undefined) this.#hangUp();
+    if (this.#kept === undefined) return;
+    this.#hangUp();
+    this.#showPaired({ connection: "calling" });
   }
 
   /** Forgets the computer and the phone's key for it. It fails when the safe does, and then the
@@ -164,6 +197,7 @@ export class PhoneLink {
       state: "paired",
       connection: change.connection ?? before?.connection ?? "calling",
       host: this.#host ?? this.#kept?.hosts[0] ?? "",
+      ...(this.#kept?.name === undefined ? {} : { name: this.#kept.name }),
       waiting: change.waiting ?? before?.waiting,
       old: before?.waiting !== undefined && !this.#listed,
     };
@@ -175,6 +209,7 @@ export class PhoneLink {
     this.#call?.end();
     this.#call = undefined;
     this.#listed = false;
+    this.#calls.lost();
   }
 
   #leave(removed: boolean): void {
@@ -242,8 +277,7 @@ export class PhoneLink {
       const asked = again > 0 ? "lost" : "refused";
       this.#pairingFailed(digits === undefined ? "codeRefused" : asked);
     } else {
-      const { hosts, port } = message;
-      void this.#admitted({ ownKey: own.privateKey, key: invite.key, hosts, port });
+      void this.#admitted({ ownKey: own.privateKey, key: invite.key, ...computerOf(message) });
     }
   }
 
@@ -294,10 +328,13 @@ export class PhoneLink {
       this.#listed = true;
       this.#showPaired({ waiting: message.waiting });
     }
+    if (message.type === "answer") this.#calls.answered(message);
+    if (message.type === "jobChanged")
+      for (const changed of this.#jobListeners) changed(message.application);
     if (message.type !== "pair") return;
     if (message.state === "allowed") {
+      void this.#moved(computerOf(message));
       this.#connected();
-      void this.#moved(message);
     } else if (message.state === "refused") void this.#removed();
   }
 
@@ -306,12 +343,13 @@ export class PhoneLink {
     this.#showPaired({ connection: "open" });
   }
 
-  /** Keeps the computer's address when it is a new one. */
-  async #moved({ hosts, port }: Place): Promise<void> {
+  /** Keeps the computer's address and name when one of them is new. */
+  async #moved(computer: Computer): Promise<void> {
     const before = this.#kept;
     if (before === undefined) return;
-    if (before.port === port && before.hosts.join() === hosts.join()) return;
-    const moved = { ...before, hosts, port };
+    const moved = { ...before, ...computer };
+    const samePlace = before.port === moved.port && before.hosts.join() === moved.hosts.join();
+    if (samePlace && before.name === moved.name) return;
     this.#kept = moved;
     try {
       await this.#keep.write(moved);
@@ -331,6 +369,7 @@ export class PhoneLink {
   #lost(why: CallOver): void {
     this.#call = undefined;
     this.#listed = false;
+    this.#calls.lost();
     if (why === "updatePhone" || why === "updateComputer") {
       this.#showPaired({ connection: why });
       return;

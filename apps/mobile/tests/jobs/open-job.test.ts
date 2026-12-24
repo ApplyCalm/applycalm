@@ -1,0 +1,176 @@
+// An application open on the phone: what it shows, and what became of each press on it.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CALL_MS } from "../../src/link/calls.ts";
+import { connection, LIMIT, needs, nextCall } from "../link/phone-here.ts";
+import { ANSWER, ANSWERED, callsOf, callTo, give, JOB, opened, refuse } from "./open-here.ts";
+
+void test("the application is read again each time the computer says it changed", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    assert.deepEqual(job.shown(), {
+      job: JOB,
+      old: false,
+      missing: false,
+      sending: undefined,
+      told: undefined,
+    });
+    await guest.end.send({ type: "jobChanged", application: "8" });
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await give(guest, await callTo(guest, "getJob", 2), ANSWERED);
+    await shown((one) => one.job?.busy === true);
+    assert.equal(callsOf(guest, "getJob").length, 2);
+  }),
+);
+
+void test("changes that come during a read are read once more, and no more than that", LIMIT, () =>
+  opened(async ({ guest, shown }) => {
+    const change = { type: "jobChanged", application: "7" } as const;
+    await guest.end.send(change);
+    const second = await callTo(guest, "getJob", 2);
+    await guest.end.send(change);
+    await guest.end.send(change);
+    await give(guest, second, JOB);
+    await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+    await shown((one) => one.job?.busy === true);
+    assert.equal(callsOf(guest, "getJob").length, 3);
+  }),
+);
+
+void test(
+  "an answer goes once, and the presses stay off until the application is read",
+  LIMIT,
+  () =>
+    opened(async ({ guest, job, shown }) => {
+      const sent = job.press(ANSWER);
+      void job.press({ ...ANSWER, input: { ...ANSWER.input, text: "Twice." } });
+      const call = await callTo(guest, "answerQuestion");
+      assert.deepEqual(call.input, ANSWER.input);
+      assert.equal(job.shown().sending, ANSWER);
+      await give(guest, call);
+      await sent;
+      assert.equal(job.shown().sending, ANSWER);
+      await give(guest, await callTo(guest, "getJob", 2), ANSWERED);
+      const { told, job: now } = await shown((one) => one.sending === undefined);
+      assert.deepEqual([told, now], [undefined, ANSWERED]);
+      assert.equal(callsOf(guest, "answerQuestion").length, 1);
+    }),
+);
+
+void test("an answer that came too late says so and shows what waits now", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    void job.press(ANSWER);
+    await refuse(guest, await callTo(guest, "answerQuestion"));
+    const site = { address: "https://jobs.example/7", domain: "jobs.example", asked: "now" };
+    const next = { ...ANSWERED, busy: false, turn: null, waits: "site", site } as const;
+    await give(guest, await callTo(guest, "getJob", 2), next);
+    const { told, job: now } = await shown((one) => one.sending === undefined);
+    assert.deepEqual([told, now?.site], ["changed", site]);
+  }),
+);
+
+void test("an answer the computer refused and still waits for can be sent again", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    job.write(3, { text: "I love them.", save: true });
+    void job.press(ANSWER);
+    await refuse(guest, await callTo(guest, "answerQuestion"));
+    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    assert.equal((await shown((one) => one.sending === undefined)).told, "notTaken");
+    assert.deepEqual(job.draft(3), { text: "I love them.", save: true });
+    void job.press(ANSWER);
+    await callTo(guest, "answerQuestion", 2);
+    assert.equal(job.shown().told, undefined);
+  }),
+);
+
+void test("an approval of a CV that changed says that it changed", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    void job.press({ name: "approveCv", input: { application: "7", revision: "a", kept: [] } });
+    await give(guest, await callTo(guest, "approveCv"), false);
+    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    assert.equal((await shown((one) => one.sending === undefined)).told, "cvChanged");
+  }),
+);
+
+for (const [became, now, told] of [
+  ["did not arrive", JOB, "notArrived"],
+  ["arrived", ANSWERED, "answered"],
+] as const)
+  void test(
+    `an answer cut off by a lost connection that ${became} is never sent again`,
+    LIMIT,
+    () =>
+      opened(async ({ at, guest, job, shown }) => {
+        job.write(3, { text: "I love them.", save: true });
+        void job.press(ANSWER);
+        await callTo(guest, "answerQuestion");
+        guest.end.end();
+        const cut = await shown((one) => one.told !== undefined);
+        assert.deepEqual([cut.told, cut.old, cut.job], ["lost", true, JOB]);
+        await nextCall(at.clock);
+        const back = await at.computer.guest(2);
+        await back.end.allow(at.computer.place);
+        await connection(at.link, "open");
+        await give(back, await callTo(back, "getJob"), now);
+        const after = await shown((one) => one.sending === undefined);
+        assert.deepEqual([after.told, after.old, after.job], [told, false, now]);
+        assert.deepEqual(callsOf(back, "answerQuestion"), []);
+        const kept = told === "notArrived" ? { text: "I love them.", save: true } : undefined;
+        assert.deepEqual(job.draft(3), kept);
+      }),
+  );
+
+void test(
+  "a call that nobody answers ends, and the application says what became of it",
+  LIMIT,
+  () =>
+    opened(async ({ at, guest, job, shown }) => {
+      void job.press(ANSWER);
+      const call = await callTo(guest, "answerQuestion");
+      const wait = at.clock.waiting.find(({ ms }) => ms === CALL_MS);
+      wait?.run();
+      await give(guest, await callTo(guest, "getJob", 2), JOB);
+      assert.equal((await shown((one) => one.sending === undefined)).told, "notArrived");
+      // It answers after all, and that ends nothing else.
+      await give(guest, call);
+      await guest.end.send(needs());
+      await guest.end.send({ type: "jobChanged", application: "7" });
+      await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+      await shown((one) => one.job?.busy === true);
+    }),
+);
+
+void test("nothing can be pressed on an application from an earlier connection", LIMIT, () =>
+  opened(async ({ at, guest, job, shown }) => {
+    at.link.back();
+    await shown((one) => one.old);
+    await job.press(ANSWER);
+    at.link.front();
+    const back = await at.computer.guest(2);
+    await back.end.allow(at.computer.place);
+    const read = await callTo(back, "getJob");
+    assert.equal(job.shown().old, true);
+    await give(back, read, JOB);
+    await shown((one) => !one.old);
+    assert.deepEqual([...callsOf(guest, "answerQuestion"), ...callsOf(back, "answerQuestion")], []);
+  }),
+);
+
+void test("an application the computer does not give is said to be missing", LIMIT, () =>
+  opened(async ({ guest, shown }) => {
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await refuse(guest, await callTo(guest, "getJob", 2));
+    const { job, old } = await shown((one) => one.missing);
+    assert.deepEqual([job, old], [undefined, false]);
+  }),
+);
+
+void test("a read that nobody answered is made again when the computer is heard of", LIMIT, () =>
+  opened(async ({ at, guest, shown }) => {
+    await guest.end.send({ type: "jobChanged", application: "7" });
+    await callTo(guest, "getJob", 2);
+    at.clock.waiting.find(({ ms }) => ms === CALL_MS)?.run();
+    await guest.end.send(needs());
+    await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+    await shown((one) => one.job?.busy === true);
+  }),
+);

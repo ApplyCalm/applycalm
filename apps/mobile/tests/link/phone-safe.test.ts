@@ -111,6 +111,24 @@ void test("the phone learns the computer's new address from the computer", LIMIT
   }),
 );
 
+void test("the phone keeps what the computer calls itself, and shows it", LIMIT, () =>
+  here(async (at) => {
+    const guest = await paired(at);
+    const nameNow = () => {
+      const view = at.link.view();
+      return view.state === "paired" ? view.name : undefined;
+    };
+    assert.equal(nameNow(), undefined);
+    await guest.end.allow({ ...at.computer.place, name: "Studio" });
+    await until(() => nameNow() === "Studio");
+    await until(() => /"name":"Studio"/.test(at.box.text ?? ""));
+    // A computer that says no name has not changed it.
+    await guest.end.allow({ hosts: [HERE, "192.168.1.20"], port: at.computer.place.port });
+    await until(() => /192\.168\.1\.20/.test(at.box.text ?? ""));
+    assert.equal(nameNow(), "Studio");
+  }),
+);
+
 void test("a forgotten computer is gone from the phone, and nothing calls it", LIMIT, () =>
   here(async (at) => {
     const guest = await paired(at);
