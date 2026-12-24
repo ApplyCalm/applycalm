@@ -47,3 +47,4 @@ export const storedJob = (id: number) =>
       ...(suggested === undefined ? {} : { suggestedAt: suggested }),
     };
   });
+export type StoredJob = Effect.Success<ReturnType<typeof storedJob>>;

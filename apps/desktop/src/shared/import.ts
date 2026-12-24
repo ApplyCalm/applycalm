@@ -81,6 +81,7 @@ export const RefusedReasonSchema = Schema.Literals([
   "homeChanged",
   "folderUnusable",
   "accountFolderChanged",
+  "usageLimit",
   "stopped",
 ]);
 export type RefusedReason = typeof RefusedReasonSchema.Type;

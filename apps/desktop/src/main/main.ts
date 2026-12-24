@@ -29,11 +29,11 @@ import { serveApplications } from "./applications-ipc.ts";
 import { runIfCommand } from "./command/program.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { askedByBrowser } from "./browser-asks.ts";
-import { homeHolds, runAccount } from "./codex-accounts.ts";
+import { homeHolds } from "./codex-accounts.ts";
 import { serveCodexAccounts } from "./codex-accounts-ipc.ts";
 import { codexSignIns } from "./codex-sign-ins.ts";
 import { runAgent } from "./run-agent.ts";
-import { runSettings } from "./run-settings.ts";
+import { codexChosen, runSettings } from "./run-settings.ts";
 import { facesIn } from "./cv-fonts.ts";
 import { importFlow } from "./cv-import-flow.ts";
 import { serveCvImport } from "./cv-import-ipc.ts";
@@ -43,6 +43,7 @@ import { placeDownloads } from "./downloads.ts";
 import { errorLog } from "./error-log.ts";
 import { failedToStart } from "./failed-start.ts";
 import { formWatches } from "./form-watches.ts";
+import { type HeardLimits, hearing } from "./heard-limits.ts";
 import type { HeldLines } from "./held-lines.ts";
 import { heldJournal } from "./held-journal.ts";
 import {
@@ -55,6 +56,8 @@ import {
 import { handle } from "./ipc.ts";
 import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
+import type { LimitWatch } from "./limit-watch.ts";
+import { serveLimits } from "./limits-ipc.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
@@ -69,7 +72,7 @@ import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
-import { environmentRoots, findTool, piInstallation } from "./provider-find.ts";
+import { environmentRoots, piInstallation } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
 import { quitAfter } from "./quit.ts";
 import { showMenu } from "./show-menu.ts";
@@ -139,6 +142,7 @@ const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 let finishForms: HeldLines["quit"] | undefined;
 let phones: PhonesAway | undefined;
+let limits: LimitWatch | undefined;
 const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
@@ -230,22 +234,11 @@ async function runSetup(
       heard: fakeReplyLog(process.env, APPLYCALM_TEST_BUILD),
       quitting: quitting.signal,
       homeHolds: (home) => homeHolds(data, currentSettings(), home),
-      // The runs use the Codex Settings finds, so Settings never says ready for another one.
       pi: () => ({ setup: piInstallation(PROVIDERS.pi, roots), keys }),
       openCode: () => openCodeInstallation(roots),
       cli: (id) => cliSetup(id, { searchRoots: roots, codexEnv: env }),
       deletionFailed: caught.deletionFailed,
-      codex: () => {
-        const current = currentSettings();
-        const found = findTool(PROVIDERS.codex, roots, current.codexPath ?? null);
-        return {
-          program: found?.path ?? null,
-          home: runAccount(data, current).home,
-          model: current.codexModel,
-          effort: current.codexEffort,
-          serviceTier: current.codexServiceTier,
-        };
-      },
+      codex: () => codexChosen(data, currentSettings(), roots),
     }),
     runs,
     providers: {
@@ -267,7 +260,8 @@ async function runSetup(
 }
 
 type RunSetup = Awaited<ReturnType<typeof runSetup>> &
-  ServedBrowser & {
+  ServedBrowser &
+  HeardLimits & {
     readonly held: HeldLines;
     readonly changed: Telling["changed"];
     readonly active: ActiveTime;
@@ -304,6 +298,7 @@ function serveJobRuns(
     cleanupFailed: caught.cleanupFailed,
     takeFailed: caught.takeFailed,
     underWay: pageWork,
+    pageUsed: (application) => void limits?.used(application),
   });
   const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
   const { agentOf, settings, tab, pages, currentTab, openJob, held, playbooks } = setup;
@@ -319,6 +314,7 @@ function serveJobRuns(
     counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,
   });
+  limits = serveLimits(window, { ...served, ...setup, runs, failed: caught.actionFailed });
   serveDelete(window, { ...served, folder, pages, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
   const takes = takeOnShow(openJob, runs.takeControl);
@@ -340,7 +336,10 @@ const tellingIn = (
     toFront: () => toFront(window),
     failed: caught.actionFailed,
     phonesOn: () => phones?.on() ?? false,
-    phones: (application) => phones?.jobChanged(application),
+    also: (application) => {
+      phones?.jobChanged(application);
+      void limits?.look();
+    },
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });
 
@@ -405,7 +404,7 @@ async function start(): Promise<void> {
   const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, last);
-  const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
+  const setup = { ...hearing(await runSetup(playbooks, settings)), ...browser, held, changed };
   serveCodexAccounts(window, setup.providers, settings, signIns);
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
@@ -432,7 +431,7 @@ async function start(): Promise<void> {
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.
   recoverWindow(window, text, caught.windowCrashed);
-  void tell.started();
+  void Promise.all([tell.started(), limits?.start()]);
   goOnAtStart(runs, going, caught.actionFailed);
 }
 

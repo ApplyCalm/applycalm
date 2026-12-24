@@ -9,6 +9,7 @@ import {
   readHandoverBrief,
   stopChildRuns,
 } from "@applycalm/core/helpers";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
@@ -376,6 +377,9 @@ void test("a helper out of time and one whose AI failed each keep why", () =>
     assert.deepEqual(await whyOf(fakeHarness([], { waits: true }), 1), ["failed", "outOfTime"]);
     const failing = fakeHarness([], { says: "Partly done", ended: "failed" });
     assert.deepEqual(await whyOf(failing), ["failed", "noAnswer"]);
+    // Its AI is there, and only out of use until the reset.
+    const limit = new CodexTurnFailed({ message: "Limit", limit: { said: "Limit" } });
+    assert.deepEqual(await whyOf(fakeHarness([], { stops: limit })), ["failed", "noAnswer"]);
   }));
 
 void test("a helper at work as the app quits is kept as cut off by it, and the person's Stop still wins", () =>

@@ -1,0 +1,101 @@
+// What Settings knows of the usage limits, which the tools tell of as they work. Made-up data only.
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
+import type { Harness } from "@applycalm/harness-bridge/harness";
+import type { LimitWindow } from "@applycalm/harness-bridge/usage-limits";
+import { Effect } from "effect";
+import { heardLimits, hearing } from "../../src/main/heard-limits.ts";
+import { fakeTurns, importHarness, type PickedCodex } from "../../src/main/import-harness.ts";
+import type { JobRunOptions } from "../../src/main/job-run.ts";
+import { sameLimit } from "../../src/shared/limits.ts";
+import type { Settings } from "../../src/shared/settings.ts";
+
+const NOON = Date.UTC(2026, 11, 3, 12);
+const at = (hours: number) => new Date(NOON + hours * 3_600_000).toISOString();
+const DATA = "/made-up/data";
+const work = { id: "work", name: "Work", home: "/made-up/work" };
+const SETTINGS: Settings = { language: "en", appearance: "light", codexAccounts: [work] };
+const FIVE_HOURS: LimitWindow = { minutes: 300, usedPercent: 82, resetsAt: at(2) };
+const WEEK: LimitWindow = { minutes: 10_080, usedPercent: 40, resetsAt: at(90) };
+
+/** A harness that tells of `windows` as each of its turns starts. */
+const telling = (windows: readonly LimitWindow[]): Harness<unknown> => {
+  const run = ({ limits }: { limits?: (told: readonly LimitWindow[]) => void }) =>
+    Effect.sync(() => {
+      limits?.(windows);
+      return "completed";
+    });
+  return { runTurn: run, runSearch: run };
+};
+const SEARCH = {
+  cwd: "/made-up",
+  prompt: "",
+  compactPrompt: "",
+  task: "Find this job.",
+  found: async () => undefined,
+};
+
+void test("each account's limits are kept apart, one told of at a time beside the others", async () => {
+  let tells: readonly LimitWindow[] = [];
+  const providers = { data: DATA };
+  const made: JobRunOptions["harness"] = () => telling(tells);
+  const setup = { harness: made, providers, settings: () => SETTINGS };
+  const { harness, heard } = hearing(setup, () => NOON);
+  const turn = (picked: PickedCodex | undefined, windows: readonly LimitWindow[]) => {
+    tells = windows;
+    return Effect.runPromise(harness(undefined, false, picked).runSearch(SEARCH));
+  };
+  await turn(undefined, [WEEK]);
+  await turn({ home: work.home }, [FIVE_HOURS]);
+  await turn({ cliModel: "claude/opus" }, [WEEK]);
+  await turn({ cliModel: "claude/opus" }, [FIVE_HOURS]);
+  await turn({ cliModel: "claude/opus" }, [{ ...FIVE_HOURS, usedPercent: 91 }]);
+  assert.deepEqual(heard(), [
+    { provider: "codex", account: null, windows: [WEEK] },
+    { provider: "codex", account: "work", windows: [FIVE_HOURS] },
+    { provider: "claude", account: null, windows: [{ ...FIVE_HOURS, usedPercent: 91 }, WEEK] },
+  ]);
+});
+
+void test("a limit is forgotten once it reset, and one of a removed account is not shown", () => {
+  let now = NOON;
+  const heard = heardLimits(() => now);
+  heard.hears({ provider: "claude", home: undefined }, [FIVE_HOURS, WEEK]);
+  heard.hears({ provider: "codex", home: "/made-up/gone" }, [WEEK]);
+  now += 3 * 3_600_000;
+  assert.deepEqual(heard.listed(DATA, SETTINGS), [
+    { provider: "claude", account: null, windows: [WEEK] },
+  ]);
+  now += 100 * 3_600_000;
+  assert.deepEqual(heard.listed(DATA, SETTINGS), []);
+});
+
+void test("two agents share a limit when they use one account, whatever its model", () => {
+  const codex = { account: null, model: "gpt-6" };
+  assert.equal(sameLimit(codex, { account: null, model: null }), true);
+  assert.equal(sameLimit(codex, { account: "work", model: "gpt-6" }), false);
+  const claude = { account: null, model: "claude/opus", cli: "claude" } as const;
+  assert.equal(sameLimit(claude, { ...claude, model: "claude/sonnet" }), true);
+  assert.equal(sameLimit(claude, codex), false);
+  const pi = { account: null, model: "openai/gpt-6", pi: true } as const;
+  assert.equal(sameLimit(pi, { ...pi, model: "openai/gpt-6-mini" }), true);
+  assert.equal(sameLimit(pi, { ...pi, model: "mistral/large" }), false);
+});
+
+void test("a scripted turn can tell of the usage limits, or end at one", async () => {
+  const limitAt = { said: "You've hit your usage limit.", resetsAt: at(2) };
+  const file = join(mkdtempSync(join(tmpdir(), "applycalm-limits-")), "fake.json");
+  writeFileSync(file, JSON.stringify({ turns: [{ calls: [], limits: [WEEK], limitAt }] }));
+  const turns = await fakeTurns({ APPLYCALM_FAKE_HARNESS: file }, true);
+  const heard: unknown[] = [];
+  const limits = (windows: unknown) => void heard.push(windows);
+  const search = importHarness(turns, {})(undefined).runSearch({ ...SEARCH, limits });
+  const failure = await Effect.runPromise(Effect.flip(search));
+  assert.deepEqual(heard, [[WEEK]]);
+  assert.ok(failure instanceof CodexTurnFailed);
+  assert.deepEqual(failure.limit, limitAt);
+});

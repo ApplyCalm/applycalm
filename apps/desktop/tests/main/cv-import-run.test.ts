@@ -196,6 +196,8 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
   assert.equal(reasonOf(new CodexGone({ message: "Codex stopped" })), "stopped");
   assert.equal(reasonOf(new ConfigUnread({ message: "made-up setting" })), "stopped");
   assert.equal(reasonOf(new CodexTurnFailed({ message: "Quota exceeded." })), "stopped");
+  const limited = new CodexTurnFailed({ message: "Limit", limit: { said: "Limit" } });
+  assert.equal(reasonOf(limited), "usageLimit");
   assert.equal(reasonOf(new CodexHomeChanged({ home: "/made-up/side" })), "homeChanged");
   assert.equal(reasonOf(new UnusableHome()), "folderUnusable");
   assert.equal(reasonOf(new AccountFolderChanged()), "accountFolderChanged");

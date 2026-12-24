@@ -14,6 +14,12 @@ import type { OneAtATime } from "./one-at-a-time.ts";
 import { askedInLine } from "./phone-line.ts";
 import { storedJob } from "./stored-job.ts";
 
+/** Who else hears of the person's presses in the pages of the applications. */
+export interface PageUses {
+  /** Hears that the person pressed in a page of `application`, or sent its form. */
+  readonly pageUsed?: (application: number) => void;
+}
+
 /** What the runs do with the line, beside starting its turns. */
 export interface Lined {
   /** The applications that wait for the one the agent works on. None with one tab for all. */
@@ -141,7 +147,9 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       await line?.next();
     }
   };
-  const used = (application: number, sent?: "sent") =>
+  const used = (application: number, sent?: "sent") => {
+    options.pageUsed?.(application);
     void line?.used(application, sent).catch(failed);
+  };
   return { ...turns, resumes, line, handsBack, freeing, used };
 }

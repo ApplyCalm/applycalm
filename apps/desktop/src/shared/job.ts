@@ -11,6 +11,7 @@ import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { DownloadEventSchema } from "./download-event.ts";
 import { FormEventSchema } from "./sent-form.ts";
+import { RunEndSchema } from "./run-end.ts";
 import { ClearSchema, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
 import { SENT_MAX } from "./sent-job.ts";
@@ -359,17 +360,7 @@ export const FeedEventSchema = Schema.Union([
   }),
   ApprovalEventSchema,
   LookedAtSchema,
-  Schema.Struct({
-    kind: Schema.Literal("ended"),
-    reason: RunEndReason,
-    said: Schema.optionalKey(Schema.String),
-    sentForm: Schema.optionalKey(Schema.Literal(true)),
-    /** The person's Force stop ended it. */
-    forced: Schema.optionalKey(Schema.Literal(true)),
-    /** The app closed on this turn, with the tab the agent's or the person's. */
-    cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
-    ...at,
-  }),
+  RunEndSchema,
   /** An end a newer build saved, for a reason this build doesn't know, as core reads it. */
   Schema.Struct({
     kind: Schema.Literal("ended"),
@@ -486,6 +477,8 @@ export const JobViewSchema = Schema.Struct({
   leftOver: Schema.Boolean,
   /** Whether the application waits in the line for its turn (shared/waiting-line.ts). */
   waitsInLine: Schema.optionalKey(Schema.Literal(true)),
+  /** When the application goes on by itself, as its usage limit has reset by then (shared/limits.ts). */
+  limitWait: Schema.optionalKey(Schema.String),
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * files they attached to it.

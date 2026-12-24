@@ -1,6 +1,7 @@
 // The view of an application that the Workspace draws, read from what is stored with its runs.
 import { languageGoingOut } from "@applycalm/core/fit";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
+import { limitWaitOf } from "@applycalm/core/limit-waits";
 import type { JobView } from "../shared/job.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
@@ -21,6 +22,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const asked = runs.waitingApprovals(id);
   // Read before `goingOn` below, as it forgets an entry the application left since.
   const place = await runs.line?.placeOf(id);
+  const wait = await workspace(limitWaitOf(id));
   const agent = shownAgent(services.agentOf(stored.picked));
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
@@ -49,6 +51,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),
+    ...(wait === undefined ? {} : { limitWait: wait.dueAt }),
     messages: stored.messages,
     ...(stored.clears.length === 0 ? {} : { clears: stored.clears }),
     canClear: stored.canClear,
