@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import ar from "../locales/ar/app.json" with { type: "json" };
+import en from "../locales/en/app.json" with { type: "json" };
+import {
+  isRightToLeft,
+  languageOf,
+  LANGUAGES,
+  messageResources,
+  faceLanguage,
+} from "../src/languages.ts";
+
+void test("the phone's first language that the app has is the one shown, and English otherwise", () => {
+  assert.equal(languageOf(["ar-EG", "en-GB"]), "ar");
+  assert.equal(languageOf(["fr-FR", "ar"]), "ar");
+  assert.equal(languageOf(["en_US"]), "en");
+  assert.equal(languageOf(["he-IL"]), "en");
+  assert.equal(languageOf([]), "en");
+});
+
+void test("every language has messages, and only Arabic is read from right to left", () => {
+  assert.deepEqual(Object.keys(messageResources()), [...LANGUAGES]);
+  assert.deepEqual(LANGUAGES.filter(isRightToLeft), ["ar"]);
+});
+
+void test("a text is set in the typeface that has its letters", () => {
+  assert.equal(faceLanguage("Orchard Lane", "en"), "en");
+  assert.equal(faceLanguage("بستان لين", "en"), "ar");
+  assert.equal(faceLanguage("Orchard Lane", "ar"), "ar");
+  assert.equal(faceLanguage(["Orchard Lane"], "en"), "en");
+});
+
+/** Every message under `messages`, without the names a person reads in place of `{{…}}`. */
+function textsOf(messages: object): string[] {
+  return Object.values(messages).flatMap((entry: unknown) =>
+    typeof entry === "string" ? [entry] : typeof entry === "object" && entry ? textsOf(entry) : [],
+  );
+}
+
+void test("every message starts in its own script, which gives it its direction on a phone", () => {
+  for (const [messages, script] of [
+    [en, /^\p{Script=Latin}/u],
+    [ar, /^[^\p{L}{]*\p{Script=Arabic}/u],
+  ] as const)
+    assert.deepEqual(
+      textsOf(messages).filter((text) => !script.test(text)),
+      [],
+    );
+});

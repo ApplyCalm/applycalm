@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AppSettings } from "../../src/settings/app-settings.ts";
+import { TestBox } from "../link/test-box.ts";
+
+const FIRST = { language: "system", appearance: "system" };
+
+async function started(box: TestBox): Promise<AppSettings> {
+  const settings = new AppSettings(box);
+  await settings.start();
+  return settings;
+}
+
+void test("the phone follows the system until the person chooses, and keeps each choice", async () => {
+  const box = new TestBox();
+  const settings = new AppSettings(box);
+  assert.deepEqual(settings.view(), { choices: undefined, unread: false });
+  await settings.start();
+  assert.deepEqual(settings.view(), { choices: FIRST, unread: false });
+  let told = 0;
+  const leave = settings.listen(() => {
+    told += 1;
+  });
+  await settings.choose({ language: "ar" });
+  await settings.choose({ appearance: "dark" });
+  assert.equal(told, 2);
+  leave();
+  const again = await started(box);
+  const choices = { language: "ar", appearance: "dark" };
+  assert.deepEqual(again.view(), { choices, unread: false });
+});
+
+void test("choices that cannot be read are said to be lost, and a new choice ends that", async () => {
+  const box = new TestBox();
+  for (const damaged of ["{}", '{"language":"xx","appearance":"dark"}', "nonsense"]) {
+    box.text = damaged;
+    assert.deepEqual((await started(box)).view(), { choices: FIRST, unread: true });
+  }
+  box.fault = new Error("The safe is locked.");
+  const settings = await started(box);
+  assert.deepEqual(settings.view(), { choices: FIRST, unread: true });
+  await settings.choose({ appearance: "light" });
+  assert.equal(settings.view().unread, false);
+});
+
+void test("a choice the phone cannot keep fails, and the one before it stays", async () => {
+  const box = new TestBox();
+  const settings = await started(box);
+  box.fault = new Error("The safe is locked.");
+  await assert.rejects(settings.choose({ appearance: "dark" }));
+  assert.deepEqual(settings.view().choices, FIRST);
+});
+
+void test("two choices made close together are both kept", async () => {
+  const box = new TestBox();
+  const settings = await started(box);
+  await Promise.all([settings.choose({ appearance: "dark" }), settings.choose({ language: "ar" })]);
+  const choices = { language: "ar", appearance: "dark" };
+  assert.deepEqual(settings.view().choices, choices);
+  assert.deepEqual((await started(box)).view().choices, choices);
+});

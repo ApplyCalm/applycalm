@@ -1,6 +1,6 @@
 // Where the phone may look for the computer. This check is the only limit on the connection, as
 // React Native's WebSocket goes past iOS's rule against plain connections and Android has none for
-// a range.
+// a range. On Android the build also keeps a connection from being sent on (native-code.ts).
 
 /** The private networks the computer listens on, and the phone itself, where a simulator finds it. */
 export const PRIVATE_RANGES = [

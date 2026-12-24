@@ -1,0 +1,71 @@
+// The person's choices on this phone: the language and light or dark. They stay on the phone.
+import { Option, Schema } from "effect";
+import { LANGUAGES } from "../languages.ts";
+import type { SafeBox } from "../link/kept.ts";
+
+const Choices = Schema.Struct({
+  language: Schema.Literals(["system", ...LANGUAGES]),
+  appearance: Schema.Literals(["system", "light", "dark"]),
+});
+export type Choices = typeof Choices.Type;
+export type Appearance = Choices["appearance"];
+
+const Written = Schema.fromJsonString(Choices);
+const decode = Schema.decodeUnknownOption(Written);
+
+const FIRST: Choices = { language: "system", appearance: "system" };
+
+export interface SettingsView {
+  /** Undefined until the phone read them. */
+  readonly choices: Choices | undefined;
+  /** What was kept could not be read, so these are the first choices again, and Settings says so. */
+  readonly unread: boolean;
+}
+
+export class AppSettings {
+  readonly #box: SafeBox;
+  readonly #listeners = new Set<() => void>();
+  /** The choice made last. The next one waits for it, and so holds it too. */
+  #last: Promise<unknown> = Promise.resolve();
+  #view: SettingsView = { choices: undefined, unread: false };
+
+  constructor(box: SafeBox) {
+    this.#box = box;
+  }
+
+  readonly view = (): SettingsView => this.#view;
+
+  readonly listen = (changed: () => void): (() => void) => {
+    this.#listeners.add(changed);
+    return () => this.#listeners.delete(changed);
+  };
+
+  async start(): Promise<void> {
+    const [read] = await Promise.allSettled([this.#box.read()]);
+    if (read.status === "fulfilled" && read.value === null)
+      this.#show({ choices: FIRST, unread: false });
+    else {
+      const kept = decode(read.status === "fulfilled" ? read.value : undefined);
+      const choices = Option.getOrElse(kept, () => FIRST);
+      this.#show({ choices, unread: Option.isNone(kept) });
+    }
+  }
+
+  /** Keeps a choice and then shows it. When the phone cannot keep it, it fails and nothing changed. */
+  choose(change: Partial<Choices>): Promise<void> {
+    const done = this.#last.then(() => this.#keep(change));
+    this.#last = Promise.allSettled([done]);
+    return done;
+  }
+
+  async #keep(change: Partial<Choices>): Promise<void> {
+    const choices = { ...FIRST, ...this.#view.choices, ...change };
+    await this.#box.write(JSON.stringify(choices));
+    this.#show({ choices, unread: false });
+  }
+
+  #show(view: SettingsView): void {
+    this.#view = view;
+    for (const changed of this.#listeners) changed();
+  }
+}

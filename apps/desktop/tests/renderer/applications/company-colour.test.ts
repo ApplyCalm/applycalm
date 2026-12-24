@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { companyColour as phones } from "../../../../mobile/src/company-colour.ts";
 import { companyColour } from "../../../src/renderer/applications/company-colour.ts";
 import { ACCOUNT_COLOURS } from "../../../src/shared/settings.ts";
 
@@ -18,4 +19,16 @@ void test("a list of companies uses every colour", () => {
 
 void test("a company with no name has a colour too", () => {
   assert.ok(ACCOUNT_COLOURS.includes(companyColour("")));
+});
+
+void test("a company has the same colour on the phone", () => {
+  for (const name of [
+    "Harbour Lane Books",
+    " harbour  lane books",
+    "مكتبة النيل",
+    "Ångström",
+    "𝒜",
+    "",
+  ])
+    assert.equal(phones(name), companyColour(name), name);
 });

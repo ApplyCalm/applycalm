@@ -63,13 +63,29 @@ Every packed app has a `legal` folder in its resources. It holds the notice for 
 
 Each release also carries the source of the three libraries. [decoder-sources.ts](../apps/desktop/scripts/decoder-sources.ts) downloads the archives and checks them against the checksums it lists. When you update `heic-to`, update that list and the notice. A test fails while they name other versions than the app bundles.
 
+## Building the phone app
+
+`apps/mobile` is the phone app. It uses no Expo account and no Expo service. Its native projects are generated from `app.config.ts` and stay out of git, so change the config and write them again. For an iOS simulator you need Xcode and CocoaPods:
+
+```sh
+cd apps/mobile
+export EXPO_NO_TELEMETRY=1 COCOAPODS_DISABLE_STATS=true
+bunx expo prebuild --no-install
+(cd ios && pod install)
+xcodebuild -workspace ios/ApplyCalm.xcworkspace -scheme ApplyCalm -configuration Release -sdk iphonesimulator -derivedDataPath dist/derived
+```
+
+The app is then `dist/derived/Build/Products/Release-iphonesimulator/ApplyCalm.app`. A Release build holds its own JavaScript, so nothing else has to run. For Android you need the Android SDK and JDK 17. Run `./gradlew :app:assembleRelease` in `android`.
+
+To try it, open the desktop app on the same computer, turn on **Phone access** in Settings, under Phones, and paste the text of **Copy code** in the phone app. `bun run test` runs the phone app's unit tests with the others.
+
 ## Planned repository layout
 
 ```text
 applycalm/
 ├── apps/
 │   ├── desktop/              # Electron app: UI and built-in browser
-│   └── mobile/               # Phone companion (later phase)
+│   └── mobile/               # Phone app (Expo), in development
 ├── packages/
 │   ├── core/                 # Schemas, SQLite storage, workspace files, state machines
 │   ├── harness-bridge/       # Codex client, ACP client, one profile per AI harness, ApplyCalm's MCP tool server
