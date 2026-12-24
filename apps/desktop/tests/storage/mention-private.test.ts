@@ -82,6 +82,65 @@ void test("a private label and its value in two places of an entry keep it back"
   assert.deepEqual(await shareable(facts), []);
 });
 
+// Each name ends with a full stop or stands far from its value, so no part alone says what it is.
+const WHOLE = [
+  "D.O.B. 14 May 1990, Cairo, Egypt",
+  "Passport no. 1234567, issued in Cairo",
+  "Office PIN no. 4271 for the side door",
+  "Date of birth is the fourteenth of May nineteen ninety. Updated: Monday.",
+  "تاريخ الميلاد الرابع عشر من مايو. آخر تحديث: الاثنين.",
+  "جواز سفر رقم. 1234567، صدر في القاهرة",
+  "Reisepass Nr. 1234567, ausgestellt in Berlin",
+  "Geburtsdatum der vierzehnte Mai. Stand: Montag.",
+];
+
+void test("a line is read whole too, so a name that ends with a full stop keeps its value back", async () => {
+  const lines = entries([
+    ...WHOLE.map((line) => ({ bullets: [line] })),
+    ...WHOLE.map((line) => ({ bullets: [`Drew the maps\n${line}`] })),
+    // One line breaks off before the value, so only the whole bullet says what it is.
+    { bullets: ["Passport no.\n1234567, issued in Cairo"] },
+  ]);
+  assert.deepEqual(await shareable(lines), []);
+});
+
+void test("what amounts to work stays offered beside a number, a date or a password in it", async () => {
+  const work = entries([
+    { title: "Account Manager", org: "Fernbrook", bullets: ["Grew sales to 12 000 000 EUR"] },
+    { title: "Account Manager", org: "Fernbrook", bullets: ["Handled 10000000 requests"] },
+    { title: "Account Manager", org: "Fernbrook", bullets: ["2021-03-01"] },
+    { title: "Account Manager", org: "Fernbrook", bullets: ["1 March 2021", "From March 1, 2021"] },
+    { title: "National Sales Director", org: "Fernbrook", bullets: ["Budget 1 200 000"] },
+    { title: "مدير حسابات", org: "فيرنبروك", bullets: ["ميزانية ٥٠٠٠٠", "٢٠٢١-٠٣-٠١"] },
+    { title: "Passport Officer", org: "Home Office", bullets: ["Budget 50000"] },
+    { bullets: ["Handled 10000000 requests"], skills: ["Routing"] },
+    ...bullets(
+      ["Implemented password resets"],
+      ["Wrote the password policy"],
+      ["إعادة تعيين كلمة المرور"],
+      ["Restablecimiento de contraseña"],
+    ),
+  ]);
+  assert.deepEqual(await shareable(work), work);
+});
+
+void test("where a number or a password could be either, the entry is kept back", async () => {
+  const either = entries([
+    { title: "Account Manager", org: "Fernbrook", bullets: ["Handled 12345678 requests"] },
+    { title: "Passport", org: "Home", bullets: ["50000"] },
+    ...bullets(
+      ["Date of birth", "1990-05-14"],
+      ["تاريخ الميلاد", "١٤/٥/١٩٩٠"],
+      ["Geburtsdatum", "14. Mai 1990"],
+      ["Fecha de nacimiento", "14 de mayo de 1990"],
+      ["National ID", "No 2900 101 000 11"],
+      ["Home password", "lavender"],
+      ["Password manager lavender"],
+    ),
+  ]);
+  assert.deepEqual(await shareable(either), []);
+});
+
 const saved = (question: string, answer: string) => ({ question, answer, language: "en" });
 
 void test("a saved answer goes only when neither its question nor its own words hold a private fact", async () => {
@@ -97,6 +156,7 @@ void test("a saved answer goes only when neither its question nor its own words 
     saved("Anything else we should know?", "Password lavender!7"),
     saved("Anything else we should know?", "Passport\nX1234567"),
     saved("Do you have a passport?", "Yes, X1234567"),
+    ...WHOLE.map((line) => saved("Anything else we should know?", line)),
   ];
   assert.deepEqual(await shareableAnswers([...facts, ...plain]), plain);
 });
