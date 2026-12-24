@@ -54,3 +54,35 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
 - 2026-12-24 Keep the line of applications that wait for their turn in the workspace.
 - 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
+- 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
+- 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
+- 2026-12-24 The phone app keeps a pairing allowed while it was stopped, hears of the computer's new addresses, marks an old list until the new one comes, hides itself in the app switcher, refuses oversized messages on Android, and leaves the computer's list when the person presses Cancel just after Allow.
+- 2026-12-24 Install the fixed `css-what` and `domutils` with `css-select` 7.0.0.
+- 2026-12-24 Move `css-select` to 7.0.0, out of reach of the advisories on two packages it brings to the phone app's icons.
+- 2026-12-24 Show a computer the phone could not forget after Cancel, so the person can forget it there.
+- 2026-12-24 Add pictures of the phone app, and what its reviewers and designers left for later.
+- 2026-12-24 The phone app opens on iOS and Android: scan or paste the computer's code, compare the six digits, see each application that waits, and change the language, the look or forget the computer. Rows open nothing yet.
+- 2026-12-24 The computer repeats to each phone what waits every ten seconds, so a phone can tell a computer that went to sleep from one with nothing new to say.
+- 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
+- 2026-12-24 The phone's side of the phone link, in `apps/mobile`: it pairs with the computer, finds it again after a lost connection and keeps only the keys, the addresses and the port. No screen yet.
+- 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
+- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
+- 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
+- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
+- 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
+- 2026-12-24 Take the picture of a yes that came too late again, with its new words.
+- 2026-12-24 Name on the card of a file change the place each path leads to, and refuse the yes when a link leads elsewhere by then.
+- 2026-12-24 Refuse a yes to a file change when a file it deletes changed while the card waited.
+- 2026-12-24 Keep Allow once off for its second also when another request comes and goes within it.
+- 2026-12-24 Add the pictures of the cards that show what Codex asks before it acts.
+- 2026-12-24 Check that a message about a field of the form queues while the agent's request waits, and answers nothing.
+- 2026-12-24 Tell a phone that only the computer answers what Codex asks, also when Codex asks a question of its own.
+- 2026-12-24 Refuse what the agent of a skipped job still asks, which had stayed open on its card with a yes that worked.
+- 2026-12-24 Look for the first question's own text in its end-to-end test, which at times found the line for screen readers in its place.
+- 2026-12-24 Close a notification about the agent's request once it is answered, also when a helper told of before still waits for a yes.
+- 2026-12-24 Say in the feed that a yes to a file change came too late when a file had appeared where it writes, and that ApplyCalm refused it.
+- 2026-12-24 Refuse a file change of Codex after the yes when a file came to stand where it writes while the card waited.
+- 2026-12-24 Refuse a file change of Codex on another computer before its path is looked up.
+- 2026-12-24 Say in the specs and in PRIVACY.md what a permission card shows of a file change, which requests get no card, and that a secret question is refused.
+- 2026-12-24 Refuse a file change of Codex that would write over a file, as its card cannot say what is lost.
+- 2026-12-24 Open a tall permission card at its heading, say where a box has more text, keep its yes off for the first second, and say in plain words what a tool asks and how long access lasts.

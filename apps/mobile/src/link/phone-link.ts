@@ -24,6 +24,8 @@ interface Paired {
   readonly host: string;
   /** Undefined until the computer said what waits, since the app started. */
   readonly waiting: NeedsYou["waiting"] | undefined;
+  /** Whether that list is from before the connection was lost. */
+  readonly old: boolean;
 }
 
 export type LinkView =
@@ -38,6 +40,9 @@ export type LinkView =
 interface Asking {
   readonly invite: Invite;
   readonly name: string;
+  readonly own: KeyPair;
+  /** How many calls came after the one that sent the code. */
+  readonly again: number;
 }
 
 export class PhoneLink {
@@ -55,6 +60,8 @@ export class PhoneLink {
   #host: string | undefined;
   #inFront = true;
   #failed = 0;
+  /** Whether the computer said what waits on this connection. */
+  #listed = false;
   #stopWaiting: () => void = () => undefined;
 
   constructor(tools: CallTools, box: SafeBox) {
@@ -85,14 +92,17 @@ export class PhoneLink {
 
   /** Asks the computer of `invite` to allow this phone, with a key made for it. */
   pair(invite: Invite, name: string): void {
-    this.#asking = { invite, name };
-    this.#ask(this.#asking);
+    this.#show({ state: "pairing", digits: undefined });
+    this.#ask({ invite, name, own: this.#tools.crypto.newKeyPair(), again: 0 });
   }
 
   stopPairing(): void {
     const { state } = this.#view;
     if (state !== "pairing" && state !== "pairingFailed") return;
     const saving = this.#saving !== undefined;
+    // The person may have pressed Allow by now, also when the phone has not heard of it.
+    void this.#call?.unpair();
+    this.#call = undefined;
     this.#leave(false);
     if (saving) void this.#forgetLeft();
   }
@@ -110,7 +120,10 @@ export class PhoneLink {
     const view = this.#view;
     // The code was not used, and the person may just have allowed the phone to use the network.
     if (view.state === "pairingFailed" && view.why === "unreachable" && this.#asking !== undefined)
-      this.#ask(this.#asking);
+      this.pair(this.#asking.invite, this.#asking.name);
+    // The connection ended as the app was not in front.
+    if (view.state === "pairing" && this.#call === undefined && this.#asking !== undefined)
+      this.#ask({ ...this.#asking, again: 1 });
     if (view.state !== "paired") return;
     this.#failed = 0;
     if (this.#call === undefined) this.#callComputer("calling");
@@ -152,6 +165,7 @@ export class PhoneLink {
       connection: change.connection ?? before?.connection ?? "calling",
       host: this.#host ?? this.#kept?.hosts[0] ?? "",
       waiting: change.waiting ?? before?.waiting,
+      old: before?.waiting !== undefined && !this.#listed,
     };
     if (this.#saving === undefined) this.#show(this.#paired);
   }
@@ -160,6 +174,7 @@ export class PhoneLink {
     this.#stopWaiting();
     this.#call?.end();
     this.#call = undefined;
+    this.#listed = false;
   }
 
   #leave(removed: boolean): void {
@@ -172,10 +187,10 @@ export class PhoneLink {
     this.#show({ state: "alone", removed });
   }
 
-  #ask({ invite, name }: Asking): void {
+  #ask(asking: Asking): void {
     this.#hangUp();
-    this.#show({ state: "pairing", digits: undefined });
-    const own = this.#tools.crypto.newKeyPair();
+    this.#asking = asking;
+    const { invite, name, own } = asking;
     const call = new ComputerCall(
       this.#tools,
       { own, computer: invite },
@@ -185,13 +200,32 @@ export class PhoneLink {
           // It fails only when the call is over, and then `over` says so.
           void call.send({ type: "pair", code: invite.code, name });
         },
-        heard: (message) => this.#heardAnswer(message, own, invite),
+        heard: (message) => this.#heardAnswer(message, asking),
         // The same call goes on once the computer allowed the phone.
-        over: (why) => (this.#kept === undefined ? this.#pairingFailed(why) : this.#lost(why)),
+        over: (why) => (this.#kept === undefined ? this.#askAgain(why, asking) : this.#lost(why)),
       },
     );
     this.#call = call;
     call.start();
+  }
+
+  /**
+   * The person may have allowed the phone while it heard nothing, as an iPhone stops an app it does
+   * not show. The computer knows the phone's key then, so the phone calls again with it.
+   */
+  #askAgain(why: CallOver, asking: Asking): void {
+    const asked = this.#view.state === "pairing" && this.#view.digits !== undefined;
+    const wait = AGAIN_MS[asking.again];
+    if (!asked || wait === undefined || why === "updatePhone" || why === "updateComputer") {
+      this.#pairingFailed(asked && wait === undefined ? "lost" : why);
+      return;
+    }
+    this.#call = undefined;
+    // `front` does it for an app that is not in front.
+    if (!this.#inFront) return;
+    this.#stopWaiting = this.#tools.clock.after(wait, () =>
+      this.#ask({ ...asking, again: asking.again + 1 }),
+    );
   }
 
   #pairingFailed(why: PairingFailure): void {
@@ -199,13 +233,14 @@ export class PhoneLink {
     this.#show({ state: "pairingFailed", why });
   }
 
-  #heardAnswer(message: FromComputer, own: KeyPair, invite: Invite): void {
+  #heardAnswer(message: FromComputer, { own, invite, again }: Asking): void {
     if (this.#kept !== undefined) this.#heard(message);
     else if (message.type !== "pair") return;
     else if (message.state === "waiting") this.#show({ state: "pairing", digits: message.digits });
     else if (message.state === "refused") {
       const { digits } = this.#view.state === "pairing" ? this.#view : { digits: undefined };
-      this.#pairingFailed(digits === undefined ? "codeRefused" : "refused");
+      const asked = again > 0 ? "lost" : "refused";
+      this.#pairingFailed(digits === undefined ? "codeRefused" : asked);
     } else {
       const { hosts, port } = message;
       void this.#admitted({ ownKey: own.privateKey, key: invite.key, hosts, port });
@@ -255,7 +290,10 @@ export class PhoneLink {
   }
 
   #heard(message: FromComputer): void {
-    if (message.type === "needsYou") this.#showPaired({ waiting: message.waiting });
+    if (message.type === "needsYou") {
+      this.#listed = true;
+      this.#showPaired({ waiting: message.waiting });
+    }
     if (message.type !== "pair") return;
     if (message.state === "allowed") {
       this.#connected();
@@ -292,6 +330,7 @@ export class PhoneLink {
 
   #lost(why: CallOver): void {
     this.#call = undefined;
+    this.#listed = false;
     if (why === "updatePhone" || why === "updateComputer") {
       this.#showPaired({ connection: why });
       return;

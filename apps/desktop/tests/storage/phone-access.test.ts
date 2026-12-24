@@ -14,7 +14,7 @@ import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { PHONE_KEY_FILE } from "../../src/main/phone-key.ts";
 import { STRANGER_MS } from "../../src/main/phone-listener.ts";
 import { readSettings } from "../../src/main/settings-store.ts";
-import { scriptedPhone } from "../scripted-phone.ts";
+import { hearsPast, scriptedPhone } from "../scripted-phone.ts";
 import {
   asking,
   deskOn,
@@ -297,6 +297,24 @@ void test("a code and a phone's call come through a move to another network with
     );
     assert.deepEqual(readInvite(shown)?.hosts, ["::1"]);
     assert.deepEqual(await phone.next(), { type: "closed" });
+  }));
+
+void test("a connected phone hears of another address of the computer, once", () =>
+  movingAbout(async (desk) => {
+    const { phone, invite } = await paired(desk, "Rana’s phone");
+    desk.addresses = [HERE, "::1"];
+    mock.timers.tick(LOOK_MS);
+    assert.deepEqual(await hearsPast("list", phone), {
+      type: "pair",
+      state: "allowed",
+      hosts: [HERE, "::1"],
+      port: invite.port,
+    });
+    // The next look finds the same addresses, so the phone hears its list and nothing else.
+    mock.timers.tick(LOOK_MS);
+    await desk.access.turn(true);
+    await phone.send({ type: "call", id: 1, name: "getJob", input: "1" });
+    assert.deepEqual(await hearsPast("list", phone), { type: "answer", id: 1, done: false });
   }));
 
 void test("a code ends with the network and does not come back with another one", () =>

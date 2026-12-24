@@ -247,6 +247,10 @@ const AnswerBox = Schema.Struct({
   ok: Schema.Boolean,
 });
 
+/** Take this phone off the computer's list, as its person pressed Cancel just after Allow. A computer
+ * from before this message ends the connection, which the phone is about to do as well. */
+const Unpair = Schema.Struct({ type: Schema.Literal("unpair") });
+
 /** Everything a phone may say once the person allowed it. */
 const FromPhone = Schema.Union([
   PairAsk,
@@ -260,6 +264,7 @@ const FromPhone = Schema.Union([
   Choose,
   AnswerBox,
   Call,
+  Unpair,
 ]);
 export type FromPhone = typeof FromPhone.Type;
 

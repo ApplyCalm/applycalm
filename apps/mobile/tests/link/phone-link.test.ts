@@ -52,6 +52,7 @@ void test(
         connection: "open",
         host: HERE,
         waiting: undefined,
+        old: false,
       });
       await guest.end.send(needs(ROW));
       await until(() => {

@@ -66,6 +66,15 @@ export class ComputerCall {
     return this.#line.send(message);
   }
 
+  /** Ends the call, and asks a computer that may just have allowed this phone to remove it again. */
+  async unpair(): Promise<void> {
+    this.#over = true;
+    this.#stopWaiting();
+    // It fails before the connection is open, and then the computer never heard of the phone.
+    await Promise.allSettled([(async () => this.send({ type: "unpair" }))()]);
+    this.#line?.end();
+  }
+
   /** Ends the call from the phone. */
   end(): void {
     this.#over = true;
