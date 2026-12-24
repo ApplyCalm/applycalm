@@ -8,6 +8,7 @@ import type { ShownFields, ShownFiles, ShownMentions } from "../../shared/job-me
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
+import type { Looks } from "../workspace/live-looks.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 
 /** Text the agent wrote, in the person's language. */
@@ -256,6 +257,8 @@ export type FeedItem =
    * words of a search, which waits for new ones.
    */
   | { readonly kind: "cleared"; readonly at: Date; readonly wantsWords?: true }
+  /** The agent looked at the person's other applications (ARCHITECTURE §3.6). */
+  | ({ readonly kind: "lookedAt"; readonly at: Date } & Looks)
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */

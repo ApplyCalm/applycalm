@@ -1073,6 +1073,14 @@
     "signInSite": "Sign in only if you know this site:",
     "signInNext": "Once you're signed in, press Hand back. The agent then reads the page, and its text goes to your AI provider.",
     "hiddenEvents": "This version of ApplyCalm can't show everything saved in this run. A newer version may have saved it. What it can't show is kept.",
+    "looked": "The agent looked at your other applications",
+    "lookedNone": "The agent searched your other applications and found none",
+    "lookedRead": "Read, with your answers:",
+    "lookedFound": "Found by company and role:",
+    "lookedGone": "Deleted since then: {{number}}",
+    "lookedAsks": "It asks you before each step in the page until it finishes its current work.",
+    "lookedName": "{{role}} at {{company}}",
+    "lookedNoName": "an application with no name yet",
     "downloaded": "Downloaded to this application's folder",
     "notDownloaded": "Download not saved",
     "downloadTooLarge": "Download not saved, as it is over {{size}}",
@@ -1202,6 +1210,7 @@
       "notThere": "ApplyCalm can't do that in this part of the page.",
       "fileRefused": "ApplyCalm does not attach that file.",
       "notAllowed": "You did not allow it, or it got no answer from you.",
+      "afterLook": "The agent looked at your other applications before this, so ApplyCalm did not do it.",
       "failed": "It did not work."
     }
   },

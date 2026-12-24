@@ -37,6 +37,8 @@ function useEntryWords() {
     if (item.kind === "cleared")
       return item.wantsWords ? t("feed.clearedSearch") : t("feed.cleared");
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
+    if (item.kind === "lookedAt" && item.asksSteps)
+      return joined([t("feed.looked"), t("feed.lookedAsks")]);
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");

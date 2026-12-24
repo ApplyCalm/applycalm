@@ -11,13 +11,16 @@ import { runsOf } from "@applycalm/core/runs";
 import { stepModeOf } from "@applycalm/core/step-modes";
 import { Effect } from "effect";
 import { cvsOfJob } from "./job-cvs.ts";
+import { withLookedNames } from "./looked-names.ts";
 
 /** The application `id` as stored, and its runs, the first first. */
 export const storedJob = (id: number) =>
   Effect.gen(function* () {
-    const found = (yield* listApplications).find((application) => application.id === id);
+    const all = yield* listApplications;
+    const found = all.find((application) => application.id === id);
     if (found === undefined) return yield* new ApplicationNotFound({ id });
-    const runs = yield* runsOf(id);
+    const kept = yield* runsOf(id);
+    const runs = kept.map((run) => ({ ...run, events: withLookedNames(run.events, all) }));
     const due = yield* dueTurn(id);
     const left = yield* leftOver(id);
     const messages = yield* shownMessages(id);

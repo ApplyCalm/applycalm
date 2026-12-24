@@ -40,6 +40,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
   "applied",
   "maybeSent",
   "hidden",
+  "lookedAt",
   "tookOver",
   "helper",
   "cleared",

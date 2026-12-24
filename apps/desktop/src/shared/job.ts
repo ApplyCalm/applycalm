@@ -2,15 +2,17 @@
 // §5). The main process checks each input with these schemas (rule 26), and the preload each answer.
 import { LanguageCode } from "@applycalm/core/languages";
 import { CallCame, CallDid } from "@applycalm/core/run-calls";
-import { DownloadWhy, RunEndReason } from "@applycalm/core/run-events";
+import { RunEndReason } from "@applycalm/core/run-events";
 import { Schema } from "effect";
 import { ListedApplicationSchema } from "./applications.ts";
 import { CvIdSchema, OwnFileSchema } from "./cvs.ts";
 import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
+import { DownloadEventSchema } from "./download-event.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { ClearSchema, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
+import { LookedAtSchema } from "./looked-at.ts";
 import { SENT_MAX } from "./sent-job.ts";
 import {
   CliProviderSchema,
@@ -356,6 +358,7 @@ export const FeedEventSchema = Schema.Union([
     ...at,
   }),
   ApprovalEventSchema,
+  LookedAtSchema,
   Schema.Struct({
     kind: Schema.Literal("ended"),
     reason: RunEndReason,
@@ -380,13 +383,7 @@ export const FeedEventSchema = Schema.Union([
     eachTime: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
-  Schema.Struct({
-    kind: Schema.Literal("download"),
-    file: Schema.String,
-    kept: Schema.Boolean,
-    why: Schema.optionalKey(DownloadWhy),
-    ...at,
-  }),
+  DownloadEventSchema,
   FormEventSchema,
   Schema.Struct({
     kind: Schema.Literal("pack"),

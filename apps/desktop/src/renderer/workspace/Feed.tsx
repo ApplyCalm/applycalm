@@ -39,6 +39,7 @@ import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
 import { AppliedByItself, MaybeSent, SentSaid } from "./SentForm.tsx";
+import { LookedAt } from "./LookedAt.tsx";
 import { When } from "./When.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
@@ -162,6 +163,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "approval") return <ApprovalCard item={item} />;
   if (item.kind === "closed") return <Closed item={item} />;
   if (item.kind === "signIn") return <SignIn item={item} />;
+  if (item.kind === "lookedAt") return <LookedAt item={item} />;
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "cleared") return <Cleared item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
