@@ -500,6 +500,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 564. Remove the extra space above the button of a site card on Android when the warning over it is long (builder of `phone-answers`).
 565. Find why the app can end with SIGSEGV as it closes after a site's page crashed. `page-crash.e2e.ts` met it in 2 of 15 runs on main's code and in 2 of 15 with the reader of the person's presses, on 2026-12-24. In one more run with the reader, on a busy Mac, the app did not close in time. A plain Electron run on 2026-12-22 crashed at the same place in Electron's own code.
 566. On a Linux desktop that shows no such icons, Settings still says that ApplyCalm keeps running after its window closes, while closing it quits there. Say there what closing does on that desktop.
+567. Look again at how long the app takes to close on a busy computer when Electron's Chromium changes. On 2026-12-24 the end-to-end tests met it on main's code too: 3 of 310 quits took more than 4 s, and 3 tests of other runs stopped an app 10 s after its signal. In the 3 slow ones the app's own quit (`quit.ts`) ended within 8 ms and its pages were gone, so ending them sooner saves nothing. Chromium then waits up to 10 s for its network service to save cookies and cache (`ProcessHostCleanUp`), and after that for its last database writes. In two of the three the disk held those up, once for more than 1.5 s in one write. No setting shortens the first wait, which alone is as long as the tests' limit.
 
 ## Job searches
 
