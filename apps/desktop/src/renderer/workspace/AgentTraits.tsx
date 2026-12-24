@@ -66,13 +66,18 @@ export function Words({ choice, grow = false }: WordsProps) {
 export function Note({
   choice,
   picked,
+  room = "",
 }: {
   readonly choice: PickChoice;
   readonly picked: boolean;
+  /** Where the note stands in its row, and the widths at which it is only heard. */
+  readonly room?: string;
 }) {
   if (choice.note === undefined) return null;
   return (
-    <span className={picked ? "sr-only" : "shrink-0 text-meta text-ink-muted"}>{choice.note}</span>
+    <span className={`${picked ? "sr-only" : "shrink-0 text-meta text-ink-muted"} ${room}`}>
+      {choice.note}
+    </span>
   );
 }
 
