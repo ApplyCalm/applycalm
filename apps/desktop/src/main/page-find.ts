@@ -67,8 +67,8 @@ const teller = (window: BrowserWindow) => (event: PageFindEvent) => {
 };
 
 export interface ServedFind {
-  /** Hears the page on show at each change of the tabs. */
-  readonly shows: (page: WebContents) => void;
+  /** Hears the page on show at each change of the tabs, or that there is none. */
+  readonly shows: (page?: WebContents) => void;
   /** Whether find on page takes a key pressed in a tab's page. */
   readonly takesKey: (input: Input) => boolean;
 }
@@ -121,8 +121,8 @@ export function serveFind(window: BrowserWindow): ServedFind {
   };
   // Another application's turn takes the tab before it opens a page there.
   window.once("closed", tabOwners.onBind(check));
-  const shows = (page: WebContents) => {
-    if (!finders.has(page)) {
+  const shows = (page?: WebContents) => {
+    if (page !== undefined && !finders.has(page)) {
       finders.set(
         page,
         findOn(page, (found) => {

@@ -76,6 +76,7 @@ import { serveProviders } from "./helper-catalogs.ts";
 import { serveSettings } from "./settings-change-ipc.ts";
 import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
+import { takeOnShow } from "./take-control.ts";
 import { type Telling, telling, type TellingOptions } from "./telling.ts";
 import { activityCheck, hideSystem, noticesByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
@@ -317,8 +318,9 @@ function serveJobRuns(
   });
   serveDelete(window, { ...served, folder, held, pages, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
+  const takes = takeOnShow(setup.openJob, runs.takeControl);
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
-    runs.takeControl(fill).catch(caught.takeFailed),
+    takes(fill).catch(caught.takeFailed),
   );
   watchDaily(watch);
   serveScout(window, { workspace, start: runs.start, changed });

@@ -13,8 +13,8 @@ import { pagePointing, type PersonReads } from "./page-pointing.ts";
 export type { PersonReads } from "./page-pointing.ts";
 
 export interface ServedPointing extends Required<KeyOptions> {
-  /** Hears the page on show at each change of the tabs. */
-  readonly shows: (page: WebContents) => void;
+  /** Hears the page on show at each change of the tabs, or that there is none. */
+  readonly shows: (page?: WebContents) => void;
   /** Hears which application the person opens. */
   readonly opens: (application?: number) => void;
 }
@@ -42,7 +42,7 @@ export function servePointing(window: BrowserWindow, reads: PersonReads): Served
   window.webContents.on("render-process-gone", () => stop());
   return {
     shows: (page) => {
-      if (!followed.has(page)) {
+      if (page !== undefined && !followed.has(page)) {
         followed.add(page);
         followMoves(page, (address) => moved(page, address));
       }

@@ -56,69 +56,79 @@ async function startNew(page: Page, say: Say) {
   await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
 }
 
-async function checkControl(page: Page, say: Say, name: string) {
+/** Another application's workspace offers nothing of the fill of `owner`, and stops nothing of it. */
+async function checkNoControl(page: Page, say: Say, name: string, owner: string) {
   const bar = browserBar(page);
   const take = bar.getByRole("button", { name: say("browser.takeControl") });
-  const save = bar.getByRole("button", { name: say("browser.saveJob") });
-  await shown(bar.getByRole("status"));
+  await shown(bar.getByText(say("browser.noPage")), { timeout: STEP_MS });
   await attachmentShot(page, join(shots, name + ".png"));
-  assert.equal(await bar.getByRole("status").innerText(), say("browser.agentDriving"));
-  assert.equal(await save.isDisabled(), true);
-  assert.equal(await bar.getByRole("button", { name: say("browser.handBack") }).count(), 0);
+  assert.equal(await take.count(), 0);
+  assert.equal(await bar.getByText(say("browser.agentDriving")).count(), 0);
   assert.equal(
     await page.getByRole("button", { name: say("composer.stop"), exact: true }).count(),
     0,
   );
-  await take.click({ timeout: STEP_MS });
-  await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
-  await shown(bar.getByRole("button", { name: say("browser.saveJob"), disabled: false }));
-  assert.equal(await take.count(), 0);
-  assert.equal(await bar.getByRole("button", { name: say("browser.handBack") }).count(), 0);
+  // Not even a press that was on its way as the person opened another application.
+  const activity = () => page.evaluate((id) => window.applycalm.getJobActivity(id), owner);
+  const before = await activity();
+  assert.equal(before.drives, true);
+  await page.evaluate(({ id, turn }) => window.applycalm.takeControl(id, turn), {
+    id: owner,
+    turn: before.turnId ?? 0,
+  });
+  assert.deepEqual(await activity(), before);
 }
 
 for (const language of ["en", "ar"] as const) {
   const say = messagesOf(language);
   for (const destination of ["new", "saved"]) {
     const name = `${language}-${destination}`;
-    void test(`Take control follows the fill across applications in ${name}`, LIMIT, async () => {
-      const turns = turnsIn(language, form, [fill]);
-      const saved = destination === "saved";
-      const app = await appWith(
-        name,
-        language,
-        saved ? [other, ...turns] : turns,
-        saved ? "light" : "dark",
-      );
-      const { page } = app;
-      try {
-        if (saved) {
-          await send(page, say, forms.pageUrl("employer"));
-          await siteCard(page, say, form);
-          await untilEnded(page, "ended");
-          await startNew(page, say);
-        }
-        await toFill(page, say, form);
-        const owner = shownId(page);
-        await shown(browserBar(page).getByRole("button", { name: say("browser.takeControl") }));
-        if (saved) {
-          await rows(page, say)
-            .getByRole("link", { name: /Map Designer/ })
-            .click();
-          await siteCard(page, say, form);
-          assert.notEqual(shownId(page), owner);
-        } else await startNew(page, say);
-        await checkControl(page, say, name);
-        await rows(page, say).locator(`a[href$="workspace/${owner}"]`).click();
-        await shown(browserBar(page).getByRole("button", { name: say("browser.handBack") }));
-        await untilEnded(page, "ended: tookControl");
-        assert.deepEqual(
-          forms.requests.filter((request) => request.submit),
-          [],
+    void test(
+      `Take control stays with the application the agent fills for in ${name}`,
+      LIMIT,
+      async () => {
+        const turns = turnsIn(language, form, [fill]);
+        const saved = destination === "saved";
+        const app = await appWith(
+          name,
+          language,
+          saved ? [other, ...turns] : turns,
+          saved ? "light" : "dark",
         );
-      } finally {
-        await app.close();
-      }
-    });
+        const { page } = app;
+        try {
+          if (saved) {
+            await send(page, say, forms.pageUrl("employer"));
+            await siteCard(page, say, form);
+            await untilEnded(page, "ended");
+            await startNew(page, say);
+          }
+          await toFill(page, say, form);
+          const owner = shownId(page);
+          await shown(browserBar(page).getByRole("button", { name: say("browser.takeControl") }));
+          if (saved) {
+            await rows(page, say)
+              .getByRole("link", { name: /Map Designer/ })
+              .click();
+            await siteCard(page, say, form);
+            assert.notEqual(shownId(page), owner);
+          } else await startNew(page, say);
+          await checkNoControl(page, say, name, owner);
+          await rows(page, say).locator(`a[href$="workspace/${owner}"]`).click();
+          const take = browserBar(page).getByRole("button", { name: say("browser.takeControl") });
+          await shown(take);
+          await take.click();
+          await shown(browserBar(page).getByRole("button", { name: say("browser.handBack") }));
+          await untilEnded(page, "ended: tookControl");
+          assert.deepEqual(
+            forms.requests.filter((request) => request.submit),
+            [],
+          );
+        } finally {
+          await app.close();
+        }
+      },
+    );
   }
 }
 
@@ -359,7 +369,6 @@ void test("Take control updates the bar before a slow stop finishes", LIMIT, asy
   try {
     await toFill(page, say, form);
     const id = shownId(page);
-    await startNew(page, say);
     await take.click();
     await shown(bar.getByText(say("browser.personDriving")), { timeout: STEP_MS });
     const activity = await page.evaluate((job) => window.applycalm.getJobActivity(job), id);

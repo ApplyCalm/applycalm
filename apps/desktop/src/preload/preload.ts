@@ -124,7 +124,8 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
     return () => ipcRenderer.off(CHANNELS.pageKey, receive);
   },
   onTabState: (listener) => {
-    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseTabState(raw));
+    const receive = (_event: IpcRendererEvent, raw: unknown) =>
+      listener(raw === null ? undefined : parseTabState(raw));
     ipcRenderer.on(CHANNELS.tabState, receive);
     return () => ipcRenderer.off(CHANNELS.tabState, receive);
   },

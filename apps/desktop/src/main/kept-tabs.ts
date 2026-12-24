@@ -62,17 +62,47 @@ export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" 
   readonly made: () => T | undefined;
   /** The tabs whose first page is `application`'s. */
   readonly of: (application: number | undefined) => T | undefined;
+  /**
+   * The tabs the pane shows with `application` open, or with none: its own, and no page of another
+   * one's. Those it `shows` stay while no other has them, as once it left work.
+   */
+  readonly onShow: (application: number | undefined, shows?: T) => T | undefined;
+  /** The tabs for a page the person opens there, which the agent and no other application have. */
+  readonly persons: (application: number | undefined) => T;
   readonly all: () => readonly T[];
+}
+
+/** Finds in `tabs` those of an application. `whose` gives the application whose page one shows. */
+function tabsOf<T extends Tabs>(
+  tabs: readonly T[],
+  whose: (page: T["page"]) => number | undefined,
+) {
+  const ownerOf = ({ page }: T) => tabOwners.ownerOf(page.id);
+  const of = (application: number | undefined) =>
+    application === undefined ? undefined : tabs.find((one) => ownerOf(one) === application);
+  /** The tabs of no application, which show `application`'s page still, or a page of nobody's. */
+  const nobodys = (application: number | undefined) =>
+    tabs.find((one) => ownerOf(one) === undefined && whose(one.page) === application);
+  const onShow: KeptTabs<T>["onShow"] = (application, shows) => {
+    const own = of(application);
+    if (own === undefined)
+      return shows !== undefined && ownerOf(shows) === undefined ? shows : nobodys(application);
+    const user = whose(own.page);
+    return user === undefined || user === application ? own : undefined;
+  };
+  return { ownerOf, of, nobodys, onShow };
 }
 
 /**
  * Tabs made by `open`. `holds` tells whether the page of an application waits for the person, so no
- * other application may use its tabs, and `opened` gives the pages opened from the first one.
+ * other application may use its tabs, `opened` gives the pages opened from the first one, and
+ * `whose` the application whose page the first one shows, which can be the one before's.
  */
 export function keptTabs<T extends Tabs>(
   open: () => T,
   holds: (application: number) => boolean,
   opened: (page: T["page"]) => readonly Page[],
+  whose: (page: T["page"]) => number | undefined,
 ): KeptTabs<T> {
   const tabs: T[] = [];
   let agents: T | undefined;
@@ -81,16 +111,26 @@ export function keptTabs<T extends Tabs>(
     tabs.push(made);
     return made;
   };
-  const ownerOf = ({ page }: T) => tabOwners.ownerOf(page.id);
+  const { ownerOf, of, nobodys, onShow } = tabsOf(tabs, whose);
   const free = (one: T) => {
     const owner = ownerOf(one);
     return owner === undefined || !holds(owner);
   };
-  const of = (application: number | undefined) =>
-    application === undefined ? undefined : tabs.find((one) => ownerOf(one) === application);
   const next = (application: number) =>
     of(application) ?? (agents !== undefined && free(agents) ? agents : tabs.find(free));
+  const bind = ({ page }: T, application: number) => tabOwners.bindPrimary(page.id, application);
+  const persons = (application: number | undefined) => {
+    const has = of(application) ?? nobodys(application);
+    if (has !== undefined) return has;
+    const spare =
+      tabs.length <= MOST_KEPT ? undefined : tabs.find((one) => one !== agents && free(one));
+    const made = spare ?? add();
+    if (application !== undefined) bind(made, application);
+    return made;
+  };
   return {
+    onShow,
+    persons,
     pageOf: (application) => {
       const page = of(application)?.page;
       return page?.isDestroyed() === true ? undefined : page;
@@ -109,6 +149,8 @@ export function keptTabs<T extends Tabs>(
     // One more than the app keeps is better than a form lost.
     take: (application) => {
       agents = next(application) ?? add();
+      // Its own at once, so nothing the person does on a page of nobody's reaches the turn.
+      if (ownerOf(agents) === undefined) bind(agents, application);
     },
   };
 }

@@ -8,7 +8,7 @@ import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./a
 import { agentEdge, drag, middle, out, wide } from "./frame-steps.ts";
 import { browserBar, read, SUMMARY, toFill, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot, importCvs, toFitCard } from "./fit-steps.ts";
-import { shownId, untilKind } from "./job-steps.ts";
+import { JOB, shownId, untilKind } from "./job-steps.ts";
 import { ANSWER, WHY } from "./question-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { within } from "./waits.ts";
@@ -76,8 +76,6 @@ for (const language of ["en", "ar"] as const) {
       const take = bar.getByRole("button", { name: say("browser.takeControl") });
       const save = bar.getByRole("button", { name: say("browser.saveJob") });
       await shown(take);
-      const rows = await newWorkspace(page, say);
-      await shown(take);
       const marker = join(app.userData, "workspace", "fail-browser-activity");
       const reports: string[] = [];
       page.on("pageerror", (error) => reports.push(error.message));
@@ -86,7 +84,7 @@ for (const language of ["en", "ar"] as const) {
       // A fresh renderer has never seen a turn id. It must wait for a successful read.
       await page.reload();
       assert.match((await failed).message, /Browser activity unavailable/);
-      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+      await shown(page.getByRole("heading", { name: JOB.role, exact: true }));
       await shown(bar.getByRole("status"), { state: "detached" });
       assert.equal(await take.count(), 0);
       const outage = bar.getByRole("alert");
@@ -101,7 +99,6 @@ for (const language of ["en", "ar"] as const) {
       await attachmentShot(page, join(shots, `${language}-recovered.png`));
       await take.click();
       await shown(bar.getByText(say("browser.personDriving")));
-      await rows.locator(`a[href$="workspace/${owner}"]`).click();
       await untilEnded(page, "ended: tookControl");
       const back = bar.getByRole("button", { name: say("browser.handBack") });
       await shown(back);
@@ -147,10 +144,12 @@ for (const language of ["en", "ar"] as const) {
         const rows = await newWorkspace(page, say);
         await checkOutage(page, say);
         await attachmentShot(page, join(shots, language + "-switch.png"));
-        assert.equal(await take.count(), 1);
+        // The fill is another application's, so a new one offers nothing of it.
+        assert.equal(await take.count(), 0);
+        await rows.locator(`a[href$="workspace/${owner}"]`).click();
+        await shown(take);
         await take.click();
         await shown(take, { state: "detached" });
-        await rows.locator(`a[href$="workspace/${owner}"]`).click();
         await untilEnded(page, "ended: tookControl");
         await checkOutage(page, say);
         assert.equal(await take.count(), 0);

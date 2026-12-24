@@ -31,6 +31,7 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
     () => ({ page: { id: (made += 1), isDestroyed: () => false } }),
     (application) => application === FILLED,
     () => [],
+    () => undefined,
   );
   const kept: KeptPages = { ...tabs, pageOf: () => undefined, showsAgents: () => true };
   const asked = { ...options, changed: () => undefined, kept };

@@ -91,8 +91,9 @@ export const pagesKept = (runs: Runs): PagesKept => ({
   personDrives: () => personDrives(runs),
   browserActivity: () => {
     runs.options.checkActivity?.();
-    // The tabs of an application that waits are the person's, whoever works beside them.
-    return runs.options.kept?.showsAgents() === false ? "person" : agentsActivity(runs);
+    // The tabs of any other application are the person's, whoever works beside them.
+    if (runs.options.kept?.showsAgents() !== false) return agentsActivity(runs);
+    return browserActivityOf(runs) === "idle" ? "idle" : "person";
   },
   holdsPage: (application) => holdsPage(runs, application),
   keptTabMoved: (application) => barMoved(runs, application),
