@@ -5,17 +5,23 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
+import { addApplication, recordJob } from "@applycalm/core/applications";
 import type { Mention } from "@applycalm/core/mentions";
 import { keepMessage } from "@applycalm/core/messages";
 import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
 import { removeEntry } from "@applycalm/core/remove";
 import { startRun } from "@applycalm/core/runs";
-import { listSavedAnswers, removeSavedAnswer } from "@applycalm/core/saved-answers";
-import { offeredMentions, shareable, toldMention } from "../../src/main/job-mentions.ts";
+import {
+  editSavedAnswer,
+  listSavedAnswers,
+  removeSavedAnswer,
+} from "@applycalm/core/saved-answers";
+import { offeredMentions, toldMention } from "../../src/main/job-mentions.ts";
 import { messagesTo, toldAfterSiteTo } from "../../src/main/job-told.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
+import { confirm, JOB, ORCHARD } from "./approved-fill.ts";
+import { nextOf } from "./told-turns.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const ROLE: Entry = {
@@ -70,6 +76,12 @@ async function inWorkspace(
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+/** Records the job of `application`, whose form the person then confirms. */
+async function confirmed(workspace: Workspace, folder: string, application: number) {
+  await workspace(recordJob(folder, application, JOB));
+  await confirm(workspace, application, ORCHARD);
 }
 
 const mentionOf = async (workspace: Workspace, entry: Entry): Promise<Mention> => {
@@ -136,35 +148,33 @@ void test("an entry with a fact only the person may give is not offered and does
     assert.deepEqual(await toldMention(workspace, here, holds), gone);
   }));
 
-const entryWith = (bullet: string, id: number) => ({ ...ROLE, id, bullets: [bullet] });
-
-void test("work at a bank or with passwords is no sensitive fact, and a number or a code is", async () => {
-  const work = [
-    "Opened 30 customer bank accounts a week",
-    "Managed password resets for 300 staff",
-    "Kept the CI/CD of 12 services",
-  ].map(entryWith);
-  const facts = [
-    "Bank account: 12345678",
-    "Password: Fernbrook!7",
-    "Date of birth 14 May 1990",
-    "National ID 29001011234567",
-    "رقم جواز السفر ٢٩٠٠١٠١١",
-  ].map(entryWith);
-  assert.deepEqual(await shareable(work), work);
-  assert.deepEqual(await shareable(facts), []);
-});
+void test("a saved answer whose own words hold a private fact does not go, in the box or in a turn", () =>
+  inWorkspace(async ({ workspace, folder, here, other }) => {
+    for (const saved of await workspace(listSavedAnswers))
+      await workspace(editSavedAnswer(saved.id, "My passport number is X1234567"));
+    const told = await toldMention(workspace, here, other);
+    assert.deepEqual("savedAnswers" in told ? told.savedAnswers : undefined, []);
+    await workspace(keepMessage(here, { text: WORDS, mentions: [other] }));
+    await confirmed(workspace, folder, here);
+    assert.doesNotMatch(
+      JSON.stringify(await toldAfterSiteTo(nextOf(folder, workspace), here)),
+      /X1234567/,
+    );
+  }));
 
 void test("a turn after the site reads each thing mentioned once, and one before it reads none", () =>
   inWorkspace(async ({ workspace, folder, here, other }) => {
     const entry = await mentionOf(workspace, ROLE);
+    // The same words with no mention, so only its place says which message carries one.
+    await workspace(keepMessage(here, { text: WORDS }));
     await workspace(keepMessage(here, { text: WORDS, mentions: [other] }));
     await workspace(keepMessage(here, { text: "Use both.", mentions: [entry, other] }));
-    const next = { workspace, folder, appLanguage: () => "en" as const, changed: () => undefined };
+    await confirmed(workspace, folder, here);
+    const next = nextOf(folder, workspace);
     const { mentioned } = await toldAfterSiteTo(next, here);
     assert.deepEqual(mentioned?.messages, [
-      { words: WORDS, mentions: [1] },
-      { words: "Use both.", mentions: [2, 1] },
+      { message: 2, words: WORDS, mentions: [1] },
+      { message: 3, words: "Use both.", mentions: [2, 1] },
     ]);
     assert.deepEqual(
       mentioned?.facts.map(({ source }) => source),

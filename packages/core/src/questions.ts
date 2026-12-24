@@ -119,6 +119,10 @@ export const waitingQuestions = (application: number) =>
     questions.flatMap((question) => (question.answer === undefined ? [question.asked] : [])),
   );
 
+/** Every question `application` asked, answered or not. */
+export const askedBy = (application: number) =>
+  Effect.map(questionsOf(application), (questions) => questions.map(({ asked }) => asked.question));
+
 /** The person's answers for `application`, each with its question, in the order they were asked. */
 export const givenAnswers = (application: number) =>
   Effect.map(questionsOf(application), (questions) =>

@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { listApplications, type StoredApplication } from "./applications.ts";
 import type { Mention } from "./mentions.ts";
 import { listEntries, type StoredEntry } from "./profile.ts";
-import { givenAnswers, plainOf } from "./questions.ts";
+import { askedBy, plainOf } from "./questions.ts";
 import { type ListedAnswer, listSavedAnswers } from "./saved-answers.ts";
 
 /** An application with a job the person can tell it by. */
@@ -34,9 +34,7 @@ export const mentionable = (application: number) =>
 
 const savedOf = (application: number) =>
   Effect.gen(function* () {
-    const asked = new Set(
-      (yield* givenAnswers(application)).map(({ question }) => plainOf(question)),
-    );
+    const asked = new Set((yield* askedBy(application)).map(plainOf));
     return (yield* listSavedAnswers)
       .filter(({ question }) => asked.has(plainOf(question)))
       .map(({ question, answer, language }) => ({ question, answer, language }));

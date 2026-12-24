@@ -28,7 +28,7 @@ import { browserCalls } from "./job-calls.ts";
 import type { TabRun } from "./job-browser.ts";
 import type { NextTurns } from "./job-next.ts";
 import { type FieldReads, pointedOn, whileAgents } from "./job-pointed.ts";
-import { toldAfterSiteTo } from "./job-told.ts";
+import { readyAfterSite } from "./job-told.ts";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
@@ -222,9 +222,11 @@ export async function fillingTurn(
   let fields = noFields;
   let persons = notYetPersons;
   const told = async (stops: AbortSignal) => {
-    const { pointed, ...rest } = await toldAfterSiteTo(next, application, stops);
-    if (pointed === undefined) return rest;
-    return { ...rest, pointed: pointedOn(pointed, await whileAgents(fields, persons, stops)) };
+    const { told: read, now } = await readyAfterSite(next, application, stops);
+    const { pointed, ...rest } = read;
+    const found = pointed && pointedOn(pointed, await whileAgents(fields, persons, stops));
+    const mentioned = await next.workspace(now);
+    return { ...rest, ...(found ? { pointed: found } : {}), ...mentioned };
   };
   return {
     application,

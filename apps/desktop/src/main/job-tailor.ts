@@ -14,7 +14,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import type { TurnScope, TurnTools } from "./job-run.ts";
 import type { NextTurns } from "./job-next.ts";
-import { toldAfterSiteTo } from "./job-told.ts";
+import { readyAfterSite } from "./job-told.ts";
 
 // A profile edit can exclude an entry and change its words in the same save.
 // The CV and the entries it may cite must come from the same snapshot.
@@ -83,12 +83,13 @@ export async function tailoringTurn(
   let snapshot: Snapshot | undefined;
   const words = async (stops: AbortSignal) => {
     // An exclusion can be saved while the turn waits or reads the person's attachments.
-    const told = await toldAfterSiteTo(next, application, stops);
+    const { told: read, now } = await readyAfterSite(next, application, stops);
     const { tailoring, cv, citable, asked } = await next.workspace(tailoringData(application));
     snapshot = { cv: tailoring.tailorable, citable: new Set(tailoring.citable), asked };
     if (asked !== undefined) await next.workspace(markAsked(application, "in_progress"));
     const proposed = proposedBefore(snapshot);
     const shown = { language: cv.language, title: cv.title, ...snapshot.cv };
+    const told = { ...read, ...(await next.workspace(now)) };
     return tailorTurn(job, shown, citable, proposed ? { ...told, proposed } : told);
   };
   // The server starts before the task is ready. Its calls must use the CV the agent read.

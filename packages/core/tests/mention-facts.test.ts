@@ -21,6 +21,7 @@ import { inFolder } from "./folder.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const WORDS = "Say it as you did there.";
 const START = "When could you start?";
+const NOTICE = "What is your notice period?";
 const WHY = "Why do you want to work here?";
 const ORCHARD = {
   company: "Orchard Lane",
@@ -70,8 +71,8 @@ void test("a message is told and shown with what it mentions, beside its fields"
     const message = await atTime(folder, NOW, keepMessage(orchard, sent));
     const told = await inStore(folder, toldMessages(orchard));
     assert.deepEqual(told.mentioned, [
-      { words: WORDS, mentions },
-      { words: WORDS, mentions },
+      { message: 1, words: WORDS, mentions },
+      { message: 2, words: WORDS, mentions },
     ]);
     assert.deepEqual(told.pointed, [{ words: WORDS, fields }]);
     const [alone, both] = await inStore(folder, shownMessages(orchard));
@@ -113,6 +114,25 @@ void test("an application's facts are its job and its saved answers as they are 
     assert.equal((await facts()).savedAnswers[0]?.answer, "From 1 April");
     await inStore(folder, removeSavedAnswer(saved.id));
     assert.deepEqual((await facts()).savedAnswers, []);
+  }));
+
+void test("an answer saved for a question the application never got answered is one of its facts", () =>
+  inFolder(async (folder) => {
+    const { orchard, kestrel, mention } = await two(folder);
+    const asks = async (application: number) => {
+      const run = await atTime(folder, NOW, startRun(application, "codex"));
+      return atTime(folder, NOW, askQuestion(run, { question: NOTICE }));
+    };
+    await asks(kestrel);
+    await asks(orchard);
+    const answer = { number: 1, text: "4 weeks", save: true };
+    await atTime(folder, NOW, answerQuestion(orchard, answer));
+    const found = await inStore(folder, mentionFacts(orchard, mention));
+    const answers = found?.kind === "application" ? found.savedAnswers : [];
+    assert.deepEqual(
+      answers.map(({ question }) => question).toSorted(),
+      [NOTICE, START].toSorted(),
+    );
   }));
 
 void test("an entry's facts are the profile's now, and none once it has another name", () =>

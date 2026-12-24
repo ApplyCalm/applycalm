@@ -337,17 +337,23 @@ type SavedTold = readonly (Told[number] & { readonly language: string })[];
 const keptAlready = (made: string, as: string, tool: string) =>
   `The ${made} for this job is already kept, as ${as} in the data, and ${tool} refuses another. Answer the person's new messages about it, then end your turn.`;
 
+/** What the store holds once every wait of the pack turn is over. */
+export type PackNow = Pick<PackData, "savedAnswers" | "mentioned">;
+
 /**
  * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `now` reads the saved
- * answers again after the reader's read, and only those read and still saved as read are told.
+ * answers again after the reader's read, and only those read and still saved as read are told. It
+ * reads what the person mentioned then too, as the reader can take seconds.
  */
 export async function packTurn(
-  { pictures, savedAnswers, kept, ...data }: PackData,
+  { pictures, savedAnswers, kept, ...told }: PackData,
   signal?: AbortSignal,
-  now?: () => Promise<SavedTold>,
+  now?: () => Promise<PackNow>,
 ) {
   const read = await savedForAgent(savedAnswers, signal);
-  const handed = now === undefined ? read : stillSaved(read, await now());
+  const { savedAnswers: held, ...mentioned } = now ? await now() : { savedAnswers: read };
+  const handed = stillSaved(read, held);
+  const data = { ...told, ...mentioned };
   const withKept = kept === null ? data : { ...data, keptPack: kept };
   const turn = askedWith({ ...withKept, savedAnswers: handed }, pictures, [
     kept === null
