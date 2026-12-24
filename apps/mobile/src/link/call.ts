@@ -125,7 +125,8 @@ export class ComputerCall {
     let work: Promise<unknown> = Promise.resolve();
     // A step fails only on a fault of this app's own, and has then closed the socket.
     const then = (step: Promise<void>) => {
-      work = Promise.allSettled([work, step]);
+      // Its own result is dropped, as each would hold every one before it.
+      work = Promise.allSettled([work, step]).then(() => undefined);
     };
     socket.addEventListener("open", () => {
       // Android goes on connecting after a hang-up, so a socket the phone left can still open.

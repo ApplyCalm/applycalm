@@ -33,6 +33,18 @@ export async function inTime<T>(wait: Promise<T>): Promise<T> {
   return Promise.race([wait, late]);
 }
 
+/**
+ * What the phone hears next, past what the computer says again every ten seconds: the digits while
+ * the person is asked about the phone, or the list once they allowed it.
+ */
+export async function hearsPast(again: "digits" | "list", phone: ScriptedPhone): Promise<Heard> {
+  for (;;) {
+    const heard = await phone.next();
+    const digits = heard.type === "pair" && heard.state === "waiting";
+    if (!(again === "digits" ? digits : heard.type === "needsYou")) return heard;
+  }
+}
+
 /** Keeps what comes until somebody asks for it. */
 export function inOrder<T>() {
   const kept: T[] = [];

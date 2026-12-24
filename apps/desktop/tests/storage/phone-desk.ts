@@ -10,7 +10,7 @@ import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
-import { inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
+import { hearsPast, inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
 
 const desks: PhoneAccess[] = [];
@@ -127,7 +127,7 @@ export async function asking({ until }: Desk) {
 
 /** Waits until `phone` hears that it is allowed, and then that nothing waits on the person. */
 export async function isAllowed(phone: ScriptedPhone) {
-  const allowed = await phone.next();
+  const allowed = await hearsPast("digits", phone);
   assert.ok(allowed.type === "pair" && allowed.state === "allowed", JSON.stringify(allowed));
   assert.deepEqual(await phone.next(), { type: "needsYou", waiting: [] });
   return allowed;

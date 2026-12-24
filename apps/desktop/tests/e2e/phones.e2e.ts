@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Invite } from "@applycalm/core/phone-link/invite";
 import { nodeCrypto } from "@applycalm/core/phone-link/node-crypto";
-import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
+import { hearsPast, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { qrSquares } from "../../src/renderer/settings/phones/qr-squares.ts";
 import { freshFolder, LIMIT, openSettings, shown, startApp, watchFront } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -17,7 +17,6 @@ import {
   codeCopied,
   codeInPanel,
   codeShown,
-  hearsNext,
   HERE,
   pairOne,
   phoneRow,
@@ -30,8 +29,8 @@ const neverInFront = watchFront();
 /** Each phone's name is in the other language than the page, so its direction is its own. */
 const NAMES = { en: "هاتف رنا", ar: "Rana's phone (2)" } as const;
 
-async function refused(phone: ScriptedPhone): Promise<void> {
-  assert.deepEqual(await hearsNext(phone), { type: "pair", state: "refused" });
+async function refused(phone: ScriptedPhone, again: "digits" | "list" = "digits"): Promise<void> {
+  assert.deepEqual(await hearsPast(again, phone), { type: "pair", state: "refused" });
   assert.deepEqual(await phone.next(), { type: "closed" });
 }
 
@@ -85,7 +84,7 @@ for (const language of ["en", "ar"] as const)
       } finally {
         await first.close();
       }
-      assert.deepEqual(await hearsNext(paired.phone), { type: "closed" });
+      assert.deepEqual(await hearsPast("list", paired.phone), { type: "closed" });
       const app = await startApp(folder, undefined, HERE);
       try {
         // Nobody opened Settings yet, and the phone finds the computer where it was.
@@ -95,7 +94,7 @@ for (const language of ["en", "ar"] as const)
         await openSettings(app.page, "phones");
         await shown(phoneRow(app.page, name).getByText(say("settings.phones.here")));
         await removePhone(app.page, say, name);
-        await refused(phone);
+        await refused(phone, "list");
         await shown(app.page.getByText(say("settings.phones.none")));
         const again = scriptedPhone(paired.invite, paired.phone.own);
         assert.deepEqual(await again.next(), { type: "opened" });

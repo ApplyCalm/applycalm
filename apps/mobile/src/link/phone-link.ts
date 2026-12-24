@@ -94,8 +94,14 @@ export class PhoneLink {
     if (state !== "pairing" && state !== "pairingFailed") return;
     const saving = this.#saving !== undefined;
     this.#leave(false);
-    // Should the safe refuse, the next start finds the computer that allowed this phone.
-    if (saving) void Promise.allSettled([this.#keep.forget()]);
+    if (saving) void this.#forgetLeft();
+  }
+
+  /** Should the safe refuse, it holds a computer that allowed this phone. The phone then shows it,
+   * and the person can forget it there. */
+  async #forgetLeft(): Promise<void> {
+    const [{ status }] = await Promise.allSettled([this.#keep.forget()]);
+    if (status === "rejected" && this.#view.state === "alone") await this.start();
   }
 
   /** The app came to the front, or the person asks to try again. */

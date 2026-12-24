@@ -475,6 +475,11 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 539. Give no card to a file change that moves a link, or whose folder is a link that leads nowhere yet, so the card always names the real place. `at-work.ts` names the link in both cases (review of `own-setup-approvals`).
 540. Limit the size of a message the phone app takes on Android before release. React Native sets no limit there, so a very large message can close the app (builder of `phone-app`).
 541. Polish the phone app's small flaws: the connection notice scrolls away with the list, the title bar has a hard edge when scrolled, Settings names the computer by its address alone, the first screen does not say where to get the desktop app, and on Android a row can keep its focus shade with a keyboard (designers on `phone-app`).
+542. Keep a pairing the person allowed while the phone app was suspended. An iPhone stops the app soon after another app comes in front. After 35 seconds the phone gives the call up and throws its new key away, while the computer keeps the phone it allowed (`call.ts`, `phone-link.ts`, council of `phone-app`).
+543. Tell a connected phone when the computer's addresses change. It hears them only as it connects, so a computer that moves to another address leaves it calling the old one until the person pairs again (`phone-access.ts`, `phone-guests.ts`, council of `phone-app`).
+544. Keep a list from before a lost connection marked as old until the new one arrives. The phone drops that mark as soon as the computer knows it, and can say for a moment that nothing needs the person (`phone-link.ts`, council of `phone-app`).
+545. Cover the phone app as it leaves the front, so the picture the system keeps for its app switcher shows no company or role (council of `phone-app`).
+546. Remove the phone on the computer too when the person presses Cancel on the phone just after Allow. The computer keeps it in its list until the person removes it there (`phone-link.ts`, council of `phone-app`).
 
 ## Job searches
 
