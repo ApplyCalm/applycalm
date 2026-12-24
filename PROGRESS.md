@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
 - 2026-12-24 The phone app shows an application's page live. Open the page, press Take control or tap, then tap, scroll and zoom in the picture. Leaving the screen ends it. Typing, lists and a page's messages stay on the computer for now. What it leaves open is Next 600.
 - 2026-12-24 The phone app keeps the state of a watched tab: its newest picture, who holds it, what became of a tap, and taps, drags and pinches at any zoom. No screen shows it yet.
+- 2026-12-24 Force stop first makes the agent's programs stand still, so none starts another as it ends. It never ends a program that got the number of one that ended, and on Windows it waits until the agent has ended.
 - 2026-12-24 An AI tool killed for a tool outside the lockdown leaves no program of its group running either.
 - 2026-12-24 Force stop takes the place of Stop when an agent has not answered for 9.5 seconds. The feed says it was used, and a new agent can start at once.
 - 2026-12-24 A stop that had to kill an AI tool also ends the programs that tool left running. A Stop from a phone, a crashed tab and a page off the public web force themselves once the agent has not answered.
@@ -56,4 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
 - 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
 - 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.
-- 2026-12-24 The agent is told that lines of a message starting with ">" quote what it said before, so it does not take them for your words.

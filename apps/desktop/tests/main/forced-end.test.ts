@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { startCodex } from "@applycalm/harness-bridge/codex/process";
 import { Cause, Effect, Exit, Fiber } from "effect";
 import { forcedEnd } from "../../src/main/forced-end.ts";
-import { pidsOnce, plantAgent } from "../stubborn-agent.ts";
+import { pidsOnce, plantAgent, runs } from "../stubborn-agent.ts";
 
 const nothing = async () => undefined;
 
@@ -62,14 +62,6 @@ test("force kills the programs before the work is over, and once however often i
   expect(done).toEqual(["killed", "over"]);
   expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
 });
-
-const runs = (pid: number): boolean => {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-};
 
 /** Runs `body` with a program Codex's client runs, which ignores its stop, and removes it after. */
 async function withStubborn(
