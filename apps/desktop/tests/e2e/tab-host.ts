@@ -22,12 +22,31 @@ const userData = process.env["APPLYCALM_USER_DATA"];
 const page = process.env["APPLYCALM_TAB_URL"];
 const result = process.env["APPLYCALM_RESULT"];
 const run = process.env["APPLYCALM_TAB_RUN"];
+/** Where to note the pictures of a viewer on every tab, when the test wants one (tab-watched.ts). */
+const watched = process.env["APPLYCALM_TAB_WATCHED"];
 if (process.platform === "darwin") app.setActivationPolicy("accessory");
 
-/** No page draws its boxes on the screen, and the `local` sites count as public ones. */
+/** The runs of the phone's pictures of a tab, from the engine's own stream and past it. */
+async function picturesRun(name: string, at: { page: string; result: string }): Promise<void> {
+  if (name === "phone-stream") return (await import("./tab-phone-stream.ts")).phoneStreamOfTab(at);
+  if (name === "phone-stream-ends") return (await import("./tab-phone-ends.ts")).phoneEndsOfTab(at);
+  if (name === "phone-stream-held") return (await import("./tab-phone-held.ts")).phoneHeldOfTab(at);
+  if (name === "phone-stream-quits")
+    return (await import("./tab-phone-ends.ts")).phoneQuitsOfTab(at);
+  const pictures = await import("./tab-phone-pictures.ts");
+  if (name === "phone-pictures") return pictures.phonePicturesOfTab(at);
+  if (name === "phone-share") return pictures.phoneShareOfTab(at);
+  throw new Error(`tab-host has no run ${name}`);
+}
+
+/**
+ * No page draws its boxes on the screen, the `local` sites count as public ones, and a viewer
+ * watches every tab when the test wants one.
+ */
 async function readyFor(local: readonly string[]): Promise<void> {
   (await import("./page-boxes.ts")).drawNoBox();
   (await import("@applycalm/browser-engine/guard/public")).allowLocalSites(local);
+  if (watched !== undefined) (await import("./tab-watched.ts")).watchEveryTab(watched);
 }
 
 /** The runs of what a phone sees of the tab, sends to it and starts beside it. */
@@ -39,10 +58,7 @@ async function phoneRun(name: string, made: { readonly page: string; readonly re
   if (name === "phone-press") return (await import("./tab-phone-press.ts")).phonePressOfTab(made);
   if (name === "phone-late") return (await import("./tab-phone-late.ts")).phoneLateOfTab(made);
   if (name === "phone-stale") return (await import("./tab-phone-stale.ts")).phoneStaleOfTab(made);
-  const pictures = await import("./tab-phone-pictures.ts");
-  if (name === "phone-pictures") return pictures.phonePicturesOfTab(made);
-  if (name === "phone-share") return pictures.phoneShareOfTab(made);
-  throw new Error(`tab-host has no run ${name}`);
+  return picturesRun(name, made);
 }
 
 if (userData === undefined || page === undefined || result === undefined) {

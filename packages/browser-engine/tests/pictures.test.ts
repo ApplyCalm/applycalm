@@ -1,0 +1,27 @@
+// Who can reach the pictures of a tab (ARCHITECTURE §8): one may show what the person typed, so
+// nothing the harness can call may name them, and their file writes nothing down. What the stream
+// does is tested on real tabs in apps/desktop/tests/e2e.
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+const ROOT = join(import.meta.dirname, "../../..");
+const OWN = "packages/browser-engine/src/pictures.ts";
+const PICTURES = /browser-engine\/(src\/)?pictures\b|\bwatchTab\b|\bTabPicture\b/;
+const textOf = (file: string) => readFileSync(join(ROOT, file), "utf8");
+
+void test("no other file of the app, a tool of the agent's least of all, names the pictures of a tab", () => {
+  const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT });
+  assert.ok(sources.some((file) => file.startsWith("packages/harness-bridge/src/tools/")));
+  assert.deepEqual(
+    sources.filter((file) => PICTURES.test(textOf(file))),
+    [OWN],
+  );
+});
+
+void test("the pictures' file reaches no disk and no log", () => {
+  const imports = [...textOf(OWN).matchAll(/from "([^"]+)"/g)].map(([, name]) => name);
+  assert.deepEqual(imports, ["effect", "electron", "./drawings.ts", "./look.ts"]);
+  assert.doesNotMatch(textOf(OWN), /\bconsole\b|\bprocess\.|import\(|Effect\.log/);
+});

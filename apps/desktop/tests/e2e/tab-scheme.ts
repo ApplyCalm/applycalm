@@ -74,11 +74,11 @@ export function formFrame(page: WebContents): WebFrameMain {
 }
 
 /** The tab a page of `first` opens for itself, once its page has loaded. */
-export async function openChild(window: BrowserWindow, first: WebContents): Promise<WebContents> {
+export async function openChild(first: WebContents): Promise<WebContents> {
+  // The tabs of windows that are gone stay in this list for a while.
+  const before = new Set(webContents.getAllWebContents());
   await first.executeJavaScript("window.open(location.href) !== null", true);
-  const child = webContents
-    .getAllWebContents()
-    .find((page) => page !== first && page !== window.webContents);
+  const child = webContents.getAllWebContents().find((page) => !before.has(page));
   if (child === undefined) throw new Error("The page opened no tab");
   // The new tab may not have started on its page yet, and a page that comes later wipes a watch.
   const settled = async (): Promise<void> => {
@@ -164,7 +164,7 @@ export async function schemeOfTab({ page, result }: Run): Promise<void> {
   tab.place({ x: 0, y: 0, ...SIZE });
   await tab.page.loadURL(page);
   const base = await cornerPixel(tab.page);
-  const child = await openChild(window, tab.page);
+  const child = await openChild(tab.page);
   const pages = [tab.page, formFrame(tab.page), child];
   const told = () => Promise.all(pages.map(prefersDark));
   const before = await told();

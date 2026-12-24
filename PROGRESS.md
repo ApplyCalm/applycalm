@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Stream pictures of a tab for a phone at the phone's own pace, also from a window out of sight, while the agent works and while a form waits for Send it. Nothing uses it yet.
 - 2026-12-24 Let the pictures for a phone share a tab's debugger with the agent and the look, and keep them from Playwright. Nothing uses it yet.
 - 2026-12-24 Add the one way in for a phone's tap, scroll, text and key to a tab: a form leaves only on a tap or key the page heard, on the picture it still shows. The live tab on a phone will use it.
 - 2026-12-24 The phone names and orders languages as the desktop does. Its list held a Mac's names, 208, and now holds the desktop's own, 150. A check in a page of the app compares them.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Know the button of a double click that the app hears late, and ask about a press in doubt when only the app's own look of the page names a button that sends.
 - 2026-12-24 Have the tests of a draft saved in a frame fail when the draft reads as sent.
 - 2026-12-24 Forget which frame began each load once the tab's page leaves for another.
-- 2026-12-24 On Android the phone app also ends a connection that sends a compressed frame or a header with unusual line ends, which could get past the limit on a message's size.

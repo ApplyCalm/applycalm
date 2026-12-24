@@ -166,10 +166,10 @@ async function closed(page: WebContents): Promise<void> {
  * A tab closes while its look holds its debugger, and another while the reader holds it. The
  * host fails on a promise nobody handles, so a look that reached for a closed tab ends the run.
  */
-async function closedWhileHeld(window: BrowserWindow, tab: BrowserTab, child: WebContents) {
+async function closedWhileHeld(tab: BrowserTab, child: WebContents) {
   await closed(child);
   await setLook(tab.page, "light");
-  const second = await openChild(window, tab.page);
+  const second = await openChild(tab.page);
   const reader = pageReaderFor(tab.page);
   await reader.snapshot();
   const byRelay = [relayHolds(second)];
@@ -183,8 +183,8 @@ async function closedWhileHeld(window: BrowserWindow, tab: BrowserTab, child: We
 const OPEN_AND_CLOSE = "for (let n = 0; n < 5; n += 1) window.open(location.href).close(); true";
 
 /** A tab closes with the telling of its look on its way, and five as soon as their page opened them. */
-async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
-  const third = await openChild(window, tab.page);
+async function closedWhileTold(tab: BrowserTab) {
+  const third = await openChild(tab.page);
   const telling = setLook(third, "dark");
   await Promise.all([closed(third), telling]);
   await tab.page.executeJavaScript(OPEN_AND_CLOSE, true);
@@ -198,10 +198,10 @@ async function closedWhileTold(window: BrowserWindow, tab: BrowserTab) {
  * First a tab the look holds, then one on System, which a picture attaches to itself. Each
  * picture comes as none.
  */
-async function closedWhilePictured(window: BrowserWindow, tab: BrowserTab) {
+async function closedWhilePictured(tab: BrowserTab) {
   const pictures: Promise<readonly (string | undefined)[]>[] = [];
   for (const look of ["light", "system"] as const) {
-    const child = await openChild(window, tab.page);
+    const child = await openChild(tab.page);
     await setLook(child, look);
     const coming = pictureOf(child);
     const atEnd = once(child.debugger, "detach").then(() =>
@@ -439,7 +439,7 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   const system = await systemLook(tab);
   await setLook(tab.page, "light");
   await frameTold(tab, lightIn);
-  const child = await openChild(window, tab.page);
+  const child = await openChild(tab.page);
   await lightIn(child);
   const inherited = lookOf(child);
   const [toFirst, toChild] = [keepMedia(tab.page), keepMedia(child)];
@@ -452,9 +452,9 @@ export async function lookOfTab({ page, result }: Run): Promise<void> {
   const released = { told: await toldOf(tab, child), held: held([tab.page, child]) };
   // Each scheme that reached the page, a session of a frame of its own, and the opened tab.
   const sent = [schemesIn(toFirst, false), schemesIn(toFirst, true), schemesIn(toChild, false)];
-  const closing = await closedWhileHeld(window, tab, child);
-  const whileTold = await closedWhileTold(window, tab);
-  const whilePictured = await closedWhilePictured(window, tab);
+  const closing = await closedWhileHeld(tab, child);
+  const whileTold = await closedWhileTold(tab);
+  const whilePictured = await closedWhilePictured(tab);
   const inGap = await picturedInGap(tab);
   const pictures = await pictured(tab);
   const shared = await sharedDebugger(tab);
