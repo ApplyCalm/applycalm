@@ -1,8 +1,9 @@
 // One run of the agent in the feed, and its steps. A step opens as T3 Code's work row does
 // (TimelineWorkEntryRow.tsx) when its detail is cut or the search has links to show.
 import { Collapsible } from "@base-ui/react/collapsible";
-import { ChevronRight, CircleAlert, LoaderCircle } from "lucide-react";
+import { ChevronRight, CircleAlert, CirclePause, LoaderCircle } from "lucide-react";
 import {
+  use,
   useContext,
   useLayoutEffect,
   useRef,
@@ -22,6 +23,7 @@ import { FeedPosition } from "./feed-follow.ts";
 import { KeepPlace } from "./feed-follow.ts";
 import type { Fold } from "./feed-parts.ts";
 import { useRunActions } from "./run-actions.ts";
+import { WaitingNow } from "./use-approval-answer.ts";
 
 function SearchLinks({
   links,
@@ -153,6 +155,8 @@ function useStepButton(
 /** What stands before a step's words: that its call did not go, or that the turn is at work. */
 function StepMark({ live, failed }: { readonly live: boolean; readonly failed: boolean }) {
   const { t } = useTranslation();
+  // Nothing goes on while a card waits for the person, so nothing turns.
+  const waits = use(WaitingNow) !== "";
   if (failed)
     return (
       <>
@@ -161,6 +165,7 @@ function StepMark({ live, failed }: { readonly live: boolean; readonly failed: b
       </>
     );
   if (!live) return null;
+  if (waits) return <Icon icon={CirclePause} className="text-attention" />;
   return (
     <Icon icon={LoaderCircle} className="animate-spin text-accent motion-reduce:animate-none" />
   );

@@ -19,6 +19,8 @@ export interface Drives {
   /** Whether the agent drives, or null where nothing says who does. */
   readonly agent: boolean | null;
   readonly reads: boolean;
+  /** Whether the agent there has asked the person for a yes and waits for it. */
+  readonly asks: boolean;
   readonly busy: boolean;
   readonly control: Control | undefined;
 }
@@ -29,11 +31,13 @@ export function controlOnShow(activity: BrowserActivity | undefined, pane: Pane)
   const fill = typeof activity === "object" ? activity : undefined;
   const mine = fill?.application === application ? fill : undefined;
   const unknown = failed || activity === undefined;
-  const reads = !unknown && activity === "reading";
+  const waiting = activity === "waiting";
+  const reads = !unknown && (activity === "reading" || waiting);
   const back = unknown || fill !== undefined || handBack === undefined ? undefined : { handBack };
   return {
     agent: unknown || !placed ? null : mine !== undefined || reads,
     reads,
+    asks: !unknown && (waiting || mine?.waits === true),
     busy: unknown || activity !== "idle",
     // Hand back starts a new turn, which opens the page again where none is open.
     control: placed && mine !== undefined ? mine : back,

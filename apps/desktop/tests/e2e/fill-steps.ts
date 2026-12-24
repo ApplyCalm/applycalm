@@ -39,10 +39,10 @@ export const press = (name: string, key: string) =>
 /** Chooses `option` in the list the latest read names `name`. */
 export const choose = (name: string, option: unknown) =>
   act({ kind: "select", ref: named("combobox", name), option });
-/** Sends `first` and `second` at the same time, as an agent that calls two tools at once. */
-export const together = (first: object, second: { name: string; arguments: unknown }) => ({
+/** Sends `first` and `others` at the same time, as an agent that calls several tools at once. */
+export const together = (first: object, ...others: { name: string; arguments: unknown }[]) => ({
   ...first,
-  alongside: second,
+  alongside: others,
 });
 export const handoff = (reason: string, message: string) => ({
   name: "ac_handoff",
@@ -71,23 +71,27 @@ export function tabPage(app: RunningApp, form: string): Page {
   return tab;
 }
 
-/**
- * Goes from the job link `form` to the fill turn, past Tailor and fill and Approve CV, until the
- * fill turn's feed holds an event of `until`.
- */
-export async function toFill(
-  page: Page,
-  say: Say,
-  form: string,
-  until: Parameters<typeof untilKind>[1] = "filled",
-) {
+/** Goes from the job link `form` to the card of the tailored CV, past Tailor and fill. */
+export async function toCv(page: Page, say: Say, form: string) {
   await importCvs(page);
   const fit = await toFitCard(page, say, { link: form, form });
   await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
   await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+}
+
+type FeedKind = Parameters<typeof untilKind>[1];
+
+/** Approves the CV, and waits until the fill turn's feed holds an event of `until`. */
+export async function approveCv(page: Page, say: Say, until: FeedKind = "filled") {
   const feed = page.locator("[data-part=feed]");
   await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
   await untilKind(page, until);
+}
+
+/** Goes from the job link `form` to the fill turn, until its feed holds an event of `until`. */
+export async function toFill(page: Page, say: Say, form: string, until: FeedKind = "filled") {
+  await toCv(page, say, form);
+  await approveCv(page, say, until);
 }
 
 /** The browser pane, whose bar holds the driving mark and Take control or Hand back. */

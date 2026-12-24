@@ -19,8 +19,9 @@ const PLACES = {
   box: {
     trigger:
       "inline-flex h-8 shrink-0 items-center gap-1 rounded-control px-2 text-small text-ink-muted hover:bg-lit hover:text-ink data-popup-open:bg-lit",
-    // In a narrow message box the icon stands alone, and the hover text names the mode.
-    name: "hidden @min-[24rem]/tools:inline",
+    // A short name shows down to the narrowest pane a person is likely to keep. Under that the icon
+    // stands alone, and the hover text names the mode.
+    name: "hidden @min-[14rem]/tools:inline",
     arrow: ChevronUp,
     arrowClass: "hidden @min-[24rem]/tools:block",
     // Clear of the browser's page, which lies over what the app draws, in the narrowest pane.
@@ -30,7 +31,7 @@ const PLACES = {
   },
   settings: {
     trigger:
-      "inline-flex h-9 w-72 max-w-full items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-lit",
+      "inline-flex h-9 w-80 max-w-full items-center gap-2 rounded-control border border-line-strong bg-surface px-3 text-body text-ink hover:bg-lit",
     name: "min-w-0 flex-1 truncate text-start",
     arrow: ChevronDown,
     arrowClass: "text-ink-muted",
@@ -44,6 +45,7 @@ export function StepModePicker({ mode, onPick, place }: StepModePickerProps) {
   const { t } = useTranslation();
   const names = { ask: t("stepMode.ask"), fill: t("stepMode.fill") };
   const notes = { ask: t("stepMode.askNote"), fill: t("stepMode.fillNote") };
+  const short = { ask: t("stepMode.askShort"), fill: t("stepMode.fillShort") };
   const look = PLACES[place];
   const label = t("stepMode.label", { mode: names[mode] });
   const choiceOf = (value: StepMode) => ({
@@ -56,12 +58,12 @@ export function StepModePicker({ mode, onPick, place }: StepModePickerProps) {
     <SearchPicker
       part="step-mode"
       label={label}
-      hint={label}
+      hint={t("stepMode.hint", { label, note: notes[mode] })}
       triggerClass={look.trigger}
       trigger={
         <>
           <Icon icon={ICONS[mode]} />
-          <span className={look.name}>{names[mode]}</span>
+          <span className={look.name}>{place === "box" ? short[mode] : names[mode]}</span>
           <Icon icon={look.arrow} className={look.arrowClass} />
         </>
       }

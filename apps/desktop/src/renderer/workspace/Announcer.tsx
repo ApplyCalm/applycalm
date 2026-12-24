@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { type RefObject, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ChoicesContext } from "../choices.ts";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
 import { approvalTitle } from "./approval-words.ts";
 import { rowWords } from "./call-words.ts";
@@ -20,6 +20,7 @@ import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
 function useEntryWords() {
   const { t } = useTranslation();
   const language = useLanguage();
+  const locale = useLocale();
   const brief = (text: string): string => {
     const start = shortened(text);
     return start === undefined ? text : t("announce.long", { text: start });
@@ -30,7 +31,7 @@ function useEntryWords() {
     if (item.kind === "cv") return t("waiting.cvChanges");
     if (item.kind === "ready") return t("status.ready");
     if (item.kind === "question") return t("announce.question", { question: brief(item.question) });
-    if (item.kind === "approval") return item.waiting && approvalTitle(t, item.waiting.ask);
+    if (item.kind === "approval") return item.waiting && approvalTitle(t, item.waiting.ask, locale);
     if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
     if (item.kind === "held") return t("feed.held", { site: item.site });
     if (item.kind === "cleared")

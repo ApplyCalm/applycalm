@@ -10,6 +10,7 @@ import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { serveTools } from "@applycalm/harness-bridge/tools/server";
 import { Effect, Layer } from "effect";
 import type { WebContents } from "electron";
+import { browserActivityOf } from "../../src/main/browser-activity.ts";
 import { heldBy } from "../../src/main/held-lines.ts";
 import {
   type JobRunOptions,
@@ -21,13 +22,7 @@ import {
 import type { Current } from "../../src/main/job-run.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
 import { watchHandBack } from "../../src/main/hand-back.ts";
-import {
-  activityOf,
-  browserActivityOf,
-  type Runs,
-  sharedRuns,
-  takeControl,
-} from "../../src/main/job-tools.ts";
+import { activityOf, type Runs, sharedRuns, takeControl } from "../../src/main/job-tools.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";

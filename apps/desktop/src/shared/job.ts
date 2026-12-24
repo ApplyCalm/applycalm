@@ -52,8 +52,9 @@ export const FillTurnSchema = Schema.Struct({
 
 // During a handoff the person has the tab, but the turn can still be working.
 const BrowserActivitySchema = Schema.Union([
-  Schema.Literals(["idle", "reading", "person"]),
-  FillTurnSchema,
+  // "waiting" is a turn that reads and has asked the person for a yes. A fill says so with `waits`.
+  Schema.Literals(["idle", "reading", "waiting", "person"]),
+  Schema.Struct({ ...FillTurnSchema.fields, waits: Schema.optionalKey(Schema.Literal(true)) }),
 ]);
 export type BrowserActivity = typeof BrowserActivitySchema.Type;
 export const parseBrowserActivity = Schema.decodeUnknownSync(BrowserActivitySchema);

@@ -34,6 +34,7 @@ void test("each kind of step has its own sentence, with its field and its value 
     step("type", "a".repeat(81)),
     step("type", ""),
     step("choose", "Germany"),
+    step("choose", ""),
     step("tick"),
     step("untick"),
     step("attach", "/files/cv.pdf"),
@@ -43,19 +44,28 @@ void test("each kind of step has its own sentence, with its field and its value 
   assert.deepEqual(
     steps.map((asked) => said("en", asked)),
     [
-      "Fill [field] with [value]",
-      "Fill [field] with this text:",
-      "Fill [field] with this text:",
-      "Clear [field]",
-      "Choose [value] in [field]",
-      "Tick [field]",
-      "Untick [field]",
-      "Attach [value] to [field]",
-      "Press [field]",
-      "Press the [value] key in [field]",
+      "Fill “[field]” with [value]",
+      "Fill “[field]” with this text:",
+      "Fill “[field]” with this text:",
+      "Clear “[field]”",
+      "Choose [value] for “[field]”",
+      "Clear “[field]”",
+      "Tick “[field]”",
+      "Untick “[field]”",
+      "Attach [value] to “[field]”",
+      "Press “[field]”",
+      "Press the [value] key in “[field]”",
     ],
   );
-  assert.equal(said("ar", step("choose", "Germany")), "اختيار [value] في [field]");
+  assert.equal(said("ar", step("choose", "Germany")), "اختيار [value] في «[field]»");
+});
+
+void test("only a name the page gives stands in quotation marks", () => {
+  const nameless: AskStep = { does: "type", about: [], value: "Mira" };
+  assert.deepEqual(
+    [said("en", nameless), said("ar", nameless), said("ar", step("choose", "Germany"))],
+    ["Fill [field] with [value]", "كتابة [value] في [field]", "اختيار [value] في «[field]»"],
+  );
 });
 
 void test("a file goes by its name, on either kind of system", () => {

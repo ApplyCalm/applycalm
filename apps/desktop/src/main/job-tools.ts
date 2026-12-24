@@ -12,7 +12,7 @@ import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
 import type { WebContents } from "electron";
-import type { BrowserActivity, JobActivity } from "../shared/job.ts";
+import type { JobActivity } from "../shared/job.ts";
 import { type Approvals, approvals } from "./job-approvals.ts";
 import { browserRun, sentToLink, stoppedBySend, type TurnRun } from "./job-browser.ts";
 import { browserCalls, toolCalls } from "./job-calls.ts";
@@ -114,22 +114,6 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     quitting,
     going: goingTurns((application) => refresh(options, application)),
   };
-}
-
-/** The first tab stays open when the person switches applications. Only one turn runs at a time. */
-type Activity = Pick<Runs, "working" | "driven" | "stoppedBy">;
-
-export function browserActivityOf(runs: Activity): BrowserActivity {
-  for (const [id, turn] of runs.working) {
-    if (!runs.driven.has(id) && !runs.stoppedBy.has(turn) && turn.pollUnsafe() === undefined)
-      return "reading";
-  }
-  // Hand back can arrive while a different job still has to finish stopping.
-  for (const [application, driven] of runs.driven) {
-    if (!driven.owner.isPersons())
-      return { application: String(application), turnId: driven.turnId };
-  }
-  return runs.working.size === 0 && runs.driven.size === 0 ? "idle" : "person";
 }
 
 // Stop must still recognise the fill while its result is being saved after the tab is released.

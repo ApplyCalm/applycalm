@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { CutText, IconButton } from "@applycalm/ui";
-import { useLanguage } from "../i18n.ts";
+import { useLanguage, useLocale } from "../i18n.ts";
 import {
   FEWEST_MARKS,
   keyTo,
@@ -86,6 +86,7 @@ function stripLook(lit: boolean, distance: number): string {
 /** The card beside the mark in hand. It shows only, and the strip keeps the pointer under it. */
 function Preview({ mark, top }: { readonly mark: RailMark; readonly top: number }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const body = bodyOf(mark, useLanguage());
   return (
     <span
@@ -93,7 +94,7 @@ function Preview({ mark, top }: { readonly mark: RailMark; readonly top: number 
       className="pointer-events-none absolute start-8 flex w-80 -translate-y-1/2 flex-col gap-1 rounded-card border border-line bg-raised p-3 text-start shadow-menu"
       style={{ top: `${top}%` }}
     >
-      <CutText text={titleOf(mark, t)} className="block text-body font-medium text-ink" />
+      <CutText text={titleOf(mark, t, locale)} className="block text-body font-medium text-ink" />
       {body === undefined ? null : (
         <span
           // An address reads from the left in both languages, as the site's card writes it.
@@ -195,6 +196,7 @@ function usePointer(
  */
 function Said({ mark, turn }: { readonly mark: RailMark | undefined; readonly turn: number }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const language = useLanguage();
   const body = mark === undefined ? undefined : bodyOf(mark, language);
   return (
@@ -202,7 +204,7 @@ function Said({ mark, turn }: { readonly mark: RailMark | undefined; readonly tu
       {mark === undefined ? null : (
         // A new element for each mark, so that one worded as the last is said too.
         <span key={turn}>
-          <span className="block">{titleOf(mark, t)}</span>
+          <span className="block">{titleOf(mark, t, locale)}</span>
           {body === undefined ? null : <span className="block">{body}</span>}
         </span>
       )}
@@ -217,6 +219,7 @@ const RING = "outline-accent focus-visible:outline-2 focus-visible:-outline-offs
 function Marks(props: MarksProps) {
   const { marks, seen, strips } = props;
   const { t } = useTranslation();
+  const locale = useLocale();
   const { active, mark, named, setHeld, keys, escape, focus } = useMarks(props);
   const { box, handlers } = usePointer(props, named, setHeld);
   const inHand = active === undefined ? undefined : stripOf(active, marks.length, strips);
@@ -226,7 +229,9 @@ function Marks(props: MarksProps) {
         type="button"
         data-part="rail-marks"
         data-current={seen.current}
-        aria-label={named === undefined ? undefined : t("rail.goTo", { text: titleOf(named, t) })}
+        aria-label={
+          named === undefined ? undefined : t("rail.goTo", { text: titleOf(named, t, locale) })
+        }
         // A pixel past each end, so that the first and the last strip lie inside the button.
         className={`absolute inset-x-0 -inset-y-px cursor-pointer rounded-chip before:absolute before:inset-x-0 before:-inset-y-1 ${RING}`}
         onBlur={() => setHeld(undefined)}

@@ -13,17 +13,22 @@ const MARKS = { field: "<field>", value: "<value>" } as const;
 const PLACES = /(<field>|<value>)/u;
 
 function sentence(t: TFunction, step: AskStep): string {
-  if (step.does === "type") {
-    if (step.value === undefined || step.value === "") return t("approval.stepClear", MARKS);
-    return standsAlone(step) ? t("approval.stepWrite", MARKS) : t("approval.stepFill", MARKS);
-  }
-  if (step.does === "choose") return t("approval.stepChoose", MARKS);
-  if (step.does === "tick") return t("approval.stepTick", MARKS);
-  if (step.does === "untick") return t("approval.stepUntick", MARKS);
-  if (step.does === "attach") return t("approval.stepAttach", MARKS);
+  // Only a name the page gives stands in quotation marks, so the app's own words show as such.
+  const field =
+    step.field === undefined ? MARKS.field : t("approval.fieldName", { name: MARKS.field });
+  const marks = { field, value: MARKS.value };
+  // An empty text, and an option with no words, both leave the field with no answer.
+  const takesValue = step.does === "type" || step.does === "choose";
+  if (takesValue && (step.value ?? "") === "") return t("approval.stepClear", marks);
+  if (step.does === "type")
+    return standsAlone(step) ? t("approval.stepWrite", marks) : t("approval.stepFill", marks);
+  if (step.does === "choose") return t("approval.stepChoose", marks);
+  if (step.does === "tick") return t("approval.stepTick", marks);
+  if (step.does === "untick") return t("approval.stepUntick", marks);
+  if (step.does === "attach") return t("approval.stepAttach", marks);
   return step.does === "pressButton"
-    ? t("approval.stepPress", MARKS)
-    : t("approval.stepKey", MARKS);
+    ? t("approval.stepPress", marks)
+    : t("approval.stepKey", marks);
 }
 
 /** What `step` does, in words, with the places where its field and its value stand. */

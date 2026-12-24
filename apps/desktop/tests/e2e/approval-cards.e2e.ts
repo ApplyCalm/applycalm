@@ -19,6 +19,7 @@ import {
 import {
   askedApp,
   asking,
+  assertOffAtFirst,
   belowIn,
   cardOf,
   closeForms,
@@ -26,7 +27,9 @@ import {
   press,
   type Shot,
   shotsOf,
+  stopClock,
 } from "./approval-steps.ts";
+import { browserBar } from "./fill-steps.ts";
 import { fitCard } from "./fit-steps.ts";
 import { heard } from "./job-steps.ts";
 import type { Say } from "./messages.ts";
@@ -95,21 +98,6 @@ for (const look of LOOKS) {
 const yesOf = (card: Locator, say: Say) =>
   card.getByRole("button", { name: say("approval.allow"), exact: true });
 
-/** Stops the page's clock, which then moves only as the test drives it. */
-async function stopClock(page: Page) {
-  const now = Date.now();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now + 1000);
-}
-
-/** Fails unless `yes` is off for all of a card's first second. It comes on with the next one. */
-async function assertOffAtFirst(page: Page, yes: Locator) {
-  assert.equal(await yes.isDisabled(), true, "a yes was there before anyone could read");
-  await page.clock.runFor(999);
-  assert.equal(await yes.isDisabled(), true, "a yes came too soon");
-  await page.clock.runFor(1000);
-}
-
 void test("a new card takes no yes in its first second, and a no at once", LIMIT, async () => {
   const asks = [COMMAND, FILES, QUESTIONS];
   const { page, say, userData, close } = await askedApp("cards-early", asks);
@@ -156,6 +144,8 @@ for (const look of LOOKS) {
           timeout: STEP_MS,
         });
         assert.equal(await cardOf(page).count(), 2);
+        // The bar names who the work waits for, also while the agent only reads.
+        await shown(browserBar(page).getByText(say("browser.agentWaiting"), { exact: true }));
         await shotsOf(page, look)("two");
         const yes = yesOf(files, say);
         await yes.click({ trial: true });

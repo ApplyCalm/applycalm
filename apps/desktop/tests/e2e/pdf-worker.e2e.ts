@@ -23,6 +23,7 @@ import { FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import type { Say } from "./messages.ts";
+import { seesPage } from "./page-seen.ts";
 import { holdWorker } from "./photo-tile.ts";
 import { pick, refusal } from "./picture-steps.ts";
 
@@ -83,13 +84,6 @@ const workersLeft = (page: Page) => page.workers().map((worker) => worker.url())
 /** Waits until the preview's workers ended, which a closing preview gives a moment. */
 const workersEnd = (page: Page) =>
   Promise.all(page.workers().map((worker) => worker.waitForEvent("close", { timeout: STEP_MS })));
-
-/** Shows the page as hidden or in sight, as Chromium says it of a window the person put away. */
-const sees = (page: Page, seen: "hidden" | "visible") =>
-  page.evaluate((state) => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
-    document.dispatchEvent(new Event("visibilitychange"));
-  }, seen);
 
 /** Lets the page paint no frame, as in a hidden window, until the function it gives is called. */
 const holdFrames = (page: Page) =>
@@ -197,9 +191,9 @@ void test("the time a page takes to draw stops while the window is hidden", LIMI
     const words = open.locator("[data-pdf-text]").first();
     await shown(words, { state: "attached", timeout: STEP_MS });
     await page.clock.fastForward(PDF_MS / 3);
-    await sees(page, "hidden");
+    await seesPage(page, "hidden");
     await page.clock.fastForward(4 * PDF_MS);
-    await sees(page, "visible");
+    await seesPage(page, "visible");
     await page.clock.fastForward(PDF_MS / 3);
     assert.equal(await open.count(), 1);
     await page.clock.fastForward(PDF_MS / 3);

@@ -14,6 +14,7 @@ import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
 import { ApprovalSteps } from "./ApprovalSteps.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
 import { approvalLine, approvalTitle } from "./approval-words.ts";
+import { useLocale } from "../i18n.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { useApprovalAnswer } from "./use-approval-answer.ts";
 import { When } from "./When.tsx";
@@ -134,13 +135,14 @@ interface YesOrNoProps {
 /** The request, and its two answers. The yes waits until the card has shown all of it. */
 function YesOrNo({ waiting, ask }: YesOrNoProps) {
   const { t } = useTranslation();
-  const { off, noYes, answer } = useApprovalAnswer(waiting);
+  const { noNo, noYes, answer } = useApprovalAnswer(waiting);
   const [presses, setPresses] = useState(0);
   const room = useMemo(() => roomAt(presses), [presses]);
   const partly = useMemo(() => leavesOut(ask, room), [ask, room]);
+  const many = ask.kind === "steps" && ask.steps.length > 1;
   const allows: Partial<Record<Judged["kind"], string>> = {
     permissions: t("approval.allowWork"),
-    steps: t("approval.allowSteps"),
+    steps: many ? t("approval.allowAllSteps") : t("approval.allowSteps"),
   };
   return (
     <ShownRoom value={room}>
@@ -157,8 +159,8 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
         >
           {allows[ask.kind] ?? t("approval.allow")}
         </Button>
-        <Button disabled={off} onClick={() => answer({ allowed: false })}>
-          {t("approval.refuse")}
+        <Button disabled={noNo} onClick={() => answer({ allowed: false })}>
+          {many ? t("approval.refuseAllSteps") : t("approval.refuse")}
         </Button>
       </div>
     </ShownRoom>
@@ -188,13 +190,14 @@ function Over({ item }: { readonly item: ApprovalItem }) {
 
 function Waiting({ waiting }: { readonly waiting: WaitingApproval }) {
   const { t } = useTranslation();
+  const locale = useLocale();
   const title = useId();
   const { ask } = waiting;
   return (
     <article className={CARD} aria-labelledby={title} data-part="approval">
       <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
         <Icon icon={ShieldQuestionMark} className="mt-1 text-attention" />
-        <span id={title}>{approvalTitle(t, ask)}</span>
+        <span id={title}>{approvalTitle(t, ask, locale)}</span>
       </h2>
       {ask.kind === "questions" ? (
         <ApprovalQuestions waiting={waiting} questions={ask.questions} />

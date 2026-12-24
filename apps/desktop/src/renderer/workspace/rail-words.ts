@@ -1,6 +1,7 @@
 // The words a mark of the rail shows in its preview and reads aloud.
 import type { TFunction } from "i18next";
 import type { Language } from "../../shared/settings.ts";
+import type { Locale } from "../format.ts";
 import { type FeedItem, wordsIn } from "../preview/model.ts";
 import { approvalWords } from "./approval-words.ts";
 import type { MarkedKind, RailMark } from "./rail.ts";
@@ -49,10 +50,10 @@ function heldTitle(item: Item<"held">, t: TFunction): string {
  * A mark's first line: the person's own words, or what its entry says in the feed, which is a
  * card's heading while it asks and the line it becomes once it is settled.
  */
-export function titleOf({ item, words }: RailMark, t: TFunction): string {
+export function titleOf({ item, words }: RailMark, t: TFunction, locale: Locale): string {
   if (item.kind === "held") return heldTitle(item, t);
   if (item.kind === "site") return siteTitle(item, t);
-  if (item.kind === "approval") return approvalWords(t, item);
+  if (item.kind === "approval") return approvalWords(t, item, locale);
   if (item.kind !== "person") return HEADINGS[item.kind](t);
   return words === undefined || words.trim() === "" ? t("feed.yourMessage") : cut(words);
 }
