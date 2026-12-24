@@ -24,10 +24,19 @@ export const sendsAgain = (job: PhoneJob): boolean =>
 
 /** Whether something waits that has no card here, so the person goes on at the computer. */
 export function onComputerOnly(job: PhoneJob): boolean {
-  const { questions, site, fit, cvChanges, retry } = job;
+  const { questions, site, fit, cvChanges, retry, onComputer } = job;
   const waits = waitsNow(job);
-  if (waits === null || waits === "ready" || questions.length > 0) return false;
-  return site === null && fit === null && cvChanges === null && retry === null;
+  if (waits === null || waits === "ready" || retry !== null) return false;
+  // What the mark is of has no card, whichever others show. A failed turn has no mark.
+  if (onComputer === true) return true;
+  return questions.length === 0 && site === null && fit === null && cvChanges === null;
+}
+
+/** What the card of the agent at work says: what it does, or that it waits for the computer. */
+export function workOf(job: PhoneJob): "onComputer" | "revising" | "starting" | "working" {
+  if (onComputerOnly(job)) return "onComputer";
+  if (revising(job)) return "revising";
+  return job.turn === null ? "starting" : "working";
 }
 
 /** Whether the application neither waits for the person nor has anything to tell them. */

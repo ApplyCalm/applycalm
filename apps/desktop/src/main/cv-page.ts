@@ -2,6 +2,7 @@
 // shows a PDF (ARCHITECTURE §8). It is made as the approval makes it, from the same revision.
 import { attentionOf } from "@applycalm/core/attention";
 import type { CvPage, CvPageAsked } from "@applycalm/core/phone-link/job";
+import { waitingTailoring } from "@applycalm/core/tailor";
 import type { FontFile, PrintableCv } from "@applycalm/resume-engine/print";
 import type { DrawnPage } from "../shared/pdf-page.ts";
 import { type Asker, checkStill, Refused } from "./asker.ts";
@@ -50,6 +51,11 @@ async function pdfOf(files: TailoredFiles, asked: CvPageAsked, print: Makes["pri
   return { printed, pdf: reviewed.original?.kind === "pdf" ? approval.own?.bytes : undefined };
 }
 
+/** Whether the approval still waits, which one on the computer can end while a page is drawn. */
+const stillWaits = async ({ workspace }: TailoredFiles, application: number) =>
+  (await workspace(attentionOf(application))) !== undefined &&
+  (await workspace(waitingTailoring(application))) !== undefined;
+
 /** Page `asked.page` of the PDF that approving the card as `asked` says would send. */
 export async function cvPage(
   files: TailoredFiles & { readonly drawing: string },
@@ -57,12 +63,12 @@ export async function cvPage(
   { print, draw }: Makes,
   asker: Asker,
 ): Promise<CvPage> {
-  if ((await files.workspace(attentionOf(Number(asked.application)))) === undefined)
-    return "notWaiting";
+  if (!(await stillWaits(files, Number(asked.application)))) return "notWaiting";
   try {
     const { printed, pdf } = await pdfOf(files, asked, print);
     if (pdf === undefined) return "noPicture";
     const drawn = await draw({ files: files.drawing, pdf, page: asked.page });
+    if (!(await stillWaits(files, Number(asked.application)))) return "notWaiting";
     // The person can remove the phone that asked while the page is drawn.
     checkStill(asker);
     if (drawn === "unreadable") return "noPicture";

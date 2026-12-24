@@ -31,7 +31,7 @@ import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
 import { ToldBanner } from "./application/Told.tsx";
-import { onComputerOnly, quiet, revising, stopped, waitsNow } from "./application/waits.ts";
+import { onComputerOnly, quiet, stopped, waitsNow, workOf } from "./application/waits.ts";
 import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
@@ -77,23 +77,28 @@ function Head({ job }: { readonly job: PhoneJob }) {
   );
 }
 
-function workWords(t: TFunction, job: PhoneJob): string {
-  if (revising(job)) return t("cv.revising");
-  return job.turn === null ? t("job.starting") : t("announce.working");
+function workWords(t: TFunction, work: ReturnType<typeof workOf>): string {
+  if (work === "revising") return t("cv.revising");
+  return work === "starting" ? t("job.starting") : t("announce.working");
 }
 
-/** The agent at work, and Stop once there is a turn to stop. */
+/** The agent at work, or that it waits for the computer, and Stop once there is a turn to stop. */
 function Working({ job, open, off }: CardOf) {
   const { application, turn } = job;
   const { t } = useTranslation();
   const beside = useBeside();
+  const work = workOf(job);
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
-        <View style={{ flexDirection: beside, gap: SPACE.m }}>
-          <Spinner />
-          <Words fills={beside === "row"}>{workWords(t, job)}</Words>
-        </View>
+        {work === "onComputer" ? (
+          <Marked icon={Monitor} tone="inkMuted" size="body" text={t("job.onComputer")} />
+        ) : (
+          <View style={{ flexDirection: beside, gap: SPACE.m }}>
+            <Spinner />
+            <Words fills={beside === "row"}>{workWords(t, work)}</Words>
+          </View>
+        )}
         {turn === null ? null : (
           <Button
             icon={Square}
@@ -159,6 +164,7 @@ type CardsProps = CardOf & Pick<JobNow, "picked" | "review" | "told">;
 function Cards({ picked, review, told, ...props }: CardsProps) {
   const { t } = useTranslation();
   const { job } = props;
+  const atWork = job.busy && job.inLine !== true;
   return (
     <>
       {job.questions.map((asked) => (
@@ -167,13 +173,13 @@ function Cards({ picked, review, told, ...props }: CardsProps) {
       {job.site === null ? null : <SiteCard key={job.site.asked} {...props} site={job.site} />}
       {stopped(job) ? <StoppedCard {...props} /> : null}
       {job.inLine === true ? <InLine {...props} /> : null}
-      {job.busy && job.inLine !== true ? <Working {...props} /> : null}
+      {atWork ? <Working {...props} /> : null}
       {job.fit === null ? null : <FitCard {...props} {...{ picked }} fit={job.fit} />}
       {job.cvChanges === null ? null : (
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
       {job.waits === "ready" ? <OnComputer text={t("job.ready")} /> : null}
-      {onComputerOnly(job) ? <OnComputer text={t("job.onComputer")} /> : null}
+      {onComputerOnly(job) && !atWork ? <OnComputer text={t("job.onComputer")} /> : null}
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
   );

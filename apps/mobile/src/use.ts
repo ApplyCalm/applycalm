@@ -1,8 +1,9 @@
 // How a screen follows the connection and the person's choices.
+import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { CvPages } from "./jobs/cv-pages.ts";
-import { approval } from "./jobs/cv-review.ts";
+import { approval, sendsSame } from "./jobs/cv-review.ts";
 import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "./link/phone-link.ts";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
@@ -29,17 +30,19 @@ export function useSentPdf(application: string) {
     const fromRight = writtenFromRight(changes.language);
     return { ...input, fromRight, pages: new CvPages(link.ask, input) };
   });
-  return changes?.revision === opened?.revision ? opened : undefined;
+  if (!changes || opened === undefined) return undefined;
+  return sendsSame(opened, approval(application, changes, review).input) ? opened : undefined;
 }
 
-/** What came of `pages`, and whether the phone can ask for more. It forgets them as the app leaves
- * the front and as their screen closes. */
+/** What came of `pages`, and whether the phone can ask for more. It forgets them as the app or their
+ * screen leaves the front, and as that screen closes. */
 export function usePages(pages: CvPages) {
   const view = useLink();
+  const focused = useIsFocused();
   const [front, setFront] = useState(AppState.currentState !== "background");
   useEffect(() => {
     const watching = AppState.addEventListener("change", (state) => {
-      if (state === "background") pages.forget();
+      if (state === "background") pages.watched(false);
       setFront(state !== "background");
     });
     return () => {
@@ -47,7 +50,9 @@ export function usePages(pages: CvPages) {
       pages.forget();
     };
   }, [pages]);
-  const ready = front && view.state === "paired" && view.connection === "open";
+  const watched = front && focused;
+  useEffect(() => pages.watched(watched), [pages, watched]);
+  const ready = watched && view.state === "paired" && view.connection === "open";
   useEffect(() => {
     if (ready) pages.resume();
   }, [pages, ready]);

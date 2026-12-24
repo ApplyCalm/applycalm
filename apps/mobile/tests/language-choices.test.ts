@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isLanguageCode } from "@applycalm/core/languages";
 import { languageChoices as desktops } from "../../desktop/src/renderer/language-names.ts";
-import { languageChoices, languagesWith } from "../src/language-choices.ts";
+import { isCode, languageChoices, languagesWith } from "../src/language-choices.ts";
 import { LANGUAGES } from "../src/languages.ts";
 
 void test("the list holds the desktop's languages in the desktop's order", () => {
   for (const language of LANGUAGES)
-    for (const first of [["de", "ar", "de"], ["en"], ["fr", "ur"]])
+    for (const first of [["de", "ar", "de"], ["en"], ["fr", "ur"], ["English", "الألمانية", "fr"]])
       assert.deepEqual(
         languageChoices(first, language),
         desktops([...first, ...LANGUAGES], language),
       );
+});
+
+void test("a CV that keeps its language as a word leaves the choice of that language as it is", () => {
+  const choices = languageChoices(["de", "English"], "en");
+  assert.deepEqual(choices.find(({ name }) => name === "English")?.code, "en");
+  for (const code of ["en", "EN", "pt-BR", "zh-Hant-TW", "es-419", "English", "e", "en_US", ""])
+    assert.equal(isCode(code), isLanguageCode(code), code);
 });
 
 void test("the list opens in the phone's engine, which has no toSorted", () => {
