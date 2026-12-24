@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Test a tap and text made on the pictures a phone gets, on the page's own form and in one from another site.
 - 2026-12-24 Stream pictures of a tab for a phone at the phone's own pace, also from a window out of sight, while the agent works and while a form waits for Send it. Nothing uses it yet.
 - 2026-12-24 Let the pictures for a phone share a tab's debugger with the agent and the look, and keep them from Playwright. Nothing uses it yet.
 - 2026-12-24 Add the one way in for a phone's tap, scroll, text and key to a tab: a form leaves only on a tap or key the page heard, on the picture it still shows. The live tab on a phone will use it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Read a button by the words that show in it alone, so a hidden Submit in a Save button no longer counts as sent, and read a frame whose button holds a picture with a slot of its own.
 - 2026-12-24 Know the button of a double click that the app hears late, and ask about a press in doubt when only the app's own look of the page names a button that sends.
 - 2026-12-24 Have the tests of a draft saved in a frame fail when the draft reads as sent.
-- 2026-12-24 Forget which frame began each load once the tab's page leaves for another.

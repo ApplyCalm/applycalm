@@ -1,7 +1,12 @@
 // What the runs of the phone's stream of pictures share (ARCHITECTURE §8): a viewer that takes the
 // pictures one by one, and a page that shows a number in black and white boxes, so a picture says
 // when it was made.
-import { type TabPicture, type Viewer, watchTab } from "@applycalm/browser-engine/pictures";
+import {
+  type TabPicture,
+  type Viewer,
+  type Watching,
+  watchTab,
+} from "@applycalm/browser-engine/pictures";
 import { nativeImage, type WebContents } from "electron";
 import { DRAWN } from "./tab-phone.ts";
 import { inPage, type Runs } from "./tab-press.ts";
@@ -22,6 +27,9 @@ const SWATCH = `{ const swatch = document.createElement("div"); swatch.style.css
  */
 const MOVES =
   "window.moving = true; { const next = () => { if (!moving) return; shows(number + 1); requestAnimationFrame(() => setTimeout(next)); }; next(); } null";
+
+/** Ends after a second by the page's own clock, in which a page that rests gives no picture. */
+export const SECOND = "new Promise((done) => setTimeout(() => done(true), 1000))";
 
 export const numbers = (page: Runs) => inPage(page, SWATCH);
 export const moves = (page: Runs) => inPage(page, MOVES);
@@ -60,28 +68,32 @@ export async function markOf(page: WebContents): Promise<number | undefined> {
   return seen.status === "fulfilled" && typeof seen.value === "number" ? seen.value : undefined;
 }
 
-export interface Watcher {
+export interface Watcher<Mark = number> {
   readonly viewer: Viewer;
   /** Every picture so far. */
-  readonly pictures: Numbered[];
+  readonly pictures: TabPicture<Mark>[];
   /** Ends once another picture came. */
   readonly news: () => Promise<void>;
   /** The next picture that was not taken yet, once it comes. */
-  readonly next: () => Promise<Numbered>;
+  readonly next: () => Promise<TabPicture<Mark>>;
   readonly ends: () => number;
 }
 
 /**
- * Watches the tab of `page`, and says of each picture that it arrived at once only when `quick`. The
- * numbers are those of `frame`, when they are not the page's own.
+ * Watches the tab of `page` with `mark`, and says of each picture that it arrived at once only when
+ * `quick`.
  */
-export function watches(page: WebContents, quick: boolean, frame?: Runs): Watcher {
-  const pictures: Numbered[] = [];
+export function watchesWith<Mark>(
+  page: WebContents,
+  quick: boolean,
+  mark: Watching<Mark>["mark"],
+): Watcher<Mark> {
+  const pictures: TabPicture<Mark>[] = [];
   let taken = 0;
   let ends = 0;
   let wakes = Promise.withResolvers<void>();
   const viewer = watchTab(page, {
-    mark: frame === undefined ? markOf : () => numberOf(frame),
+    mark,
     picture: (picture) => {
       pictures.push(picture);
       wakes.resolve();
@@ -91,7 +103,7 @@ export function watches(page: WebContents, quick: boolean, frame?: Runs): Watche
     ended: () => (ends += 1),
   });
   const news = () => wakes.promise;
-  const next = async (): Promise<Numbered> => {
+  const next = async (): Promise<TabPicture<Mark>> => {
     const picture = pictures[taken];
     if (picture === undefined) {
       await news();
@@ -102,6 +114,10 @@ export function watches(page: WebContents, quick: boolean, frame?: Runs): Watche
   };
   return { viewer, pictures, news, next, ends: () => ends };
 }
+
+/** Watches with the numbers of the page, or of `frame` when they are not the page's own. */
+export const watches = (page: WebContents, quick: boolean, frame?: Runs): Watcher =>
+  watchesWith(page, quick, frame === undefined ? markOf : () => numberOf(frame));
 
 /** Takes `count` pictures of a page that moves, and gives how many show what it was before its mark. */
 export async function takes(watcher: Watcher, count: number): Promise<number> {
