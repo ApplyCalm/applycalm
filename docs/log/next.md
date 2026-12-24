@@ -499,6 +499,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 563. Check the keyboard focus of grouped rows in the phone app on Android (builder of `phone-answers`).
 564. Remove the extra space above the button of a site card on Android when the warning over it is long (builder of `phone-answers`).
 565. Find why the app can end with SIGSEGV as it closes after a site's page crashed. `page-crash.e2e.ts` met it in 2 of 15 runs on main's code and in 2 of 15 with the reader of the person's presses, on 2026-12-24. In one more run with the reader, on a busy Mac, the app did not close in time. A plain Electron run on 2026-12-22 crashed at the same place in Electron's own code.
+566. On a Linux desktop that shows no such icons, Settings still says that ApplyCalm keeps running after its window closes, while closing it quits there. Say there what closing does on that desktop.
 
 ## Job searches
 
