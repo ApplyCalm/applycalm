@@ -83,7 +83,7 @@ import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
 import type { UnderWay } from "./under-way.ts";
-import { personActs } from "./untold-turns.ts";
+import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 import type { Language } from "../shared/settings.ts";
 
@@ -155,7 +155,7 @@ export type TurnWords = Pick<HarnessTurn, "prompt" | "compactPrompt" | "task" | 
  * it has them, as the fit, tailoring and filling do. Without them it has the first turn's: the
  * browser and the job's tools, and nothing that reads the profile.
  */
-export interface TurnScope extends Pick<Asked, "allowed" | "phone"> {
+export interface TurnScope extends Pick<Asked, "allowed" | "phone">, DueOnSite {
   readonly application: number;
   readonly handBack?: Driven;
   readonly sequence?: FillSequence;

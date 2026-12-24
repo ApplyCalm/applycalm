@@ -445,7 +445,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
     options.changed(application);
     return fiber;
   };
-  if ("turn" in scope && scope.tools) await startsUntold(runs, application, made);
+  if ("turn" in scope && scope.onSite) await startsUntold(runs, application, made);
   // Opening the browser would give this job the previous job's page.
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   // A Send it since a job link's turn was asked gave the person the tab, so no harness starts.

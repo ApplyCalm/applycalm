@@ -19,7 +19,7 @@ const NAMES_SECRET = new RegExp(`(?:${SECRET})(?![\\p{L}\\p{N}])`, "iu");
 const IS_SECRET = new RegExp(`(?:${SECRET})$`, "iu");
 // "Implemented password resets" and "Reset the password" say what was done, and give none away.
 const WORK_AFTER =
-  "resets?|resetting|recovery|rotation|polic(?:y|ies)|rules?|managers?|management|security|hashing|encryption|authentication|auditing|audits?|cracking|hygiene|vaults?|storage|flows?|forms?|pages?|emails?|tools?";
+  "resets?|resetting|recovery|rotation|polic(?:y|ies)|rules?|managers?|management|security|hashing|encryption|authentication|auditing|audits?|cracking|hygiene|vaults?|storage|flows?|forms?|pages?|emails?|tools?|automation|integration|compliance|administration|support|software|testing|training";
 const WORK_BEFORE =
   "resets?|resetting|forgotten|إعادة تعيين|استعادة|تغيير|restablecimiento de|recuperación de|redefinição de|recuperação de";
 const NAMES_WORK = new RegExp(
