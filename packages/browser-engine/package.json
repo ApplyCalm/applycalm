@@ -9,6 +9,7 @@
     "./address": "./src/address.ts",
     "./agent-press": "./src/agent-press.ts",
     "./boxes": "./src/boxes.ts",
+    "./browser-profiles": "./src/browser-profiles.ts",
     "./child-tabs": "./src/child-tabs.ts",
     "./downloads": "./src/downloads.ts",
     "./elements": "./src/elements.ts",

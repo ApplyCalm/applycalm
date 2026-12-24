@@ -1,5 +1,5 @@
-// The application's browser tabs: native views inside the app's window, on the saved profile's
-// session. The first is the tab the agent uses. A popup or new window of a page opens as a tab
+// The application's browser tabs: native views inside the app's window, on the session of one
+// browser profile. The first is the tab the agent uses. A popup or new window of a page opens as a tab
 // after it (ARCHITECTURE §4.5).
 import {
   app,
@@ -18,6 +18,7 @@ import {
 import { pageLeft, pressCarried, pressTried, waitsStill } from "./agent-press.ts";
 import { boxIsPersons, byPerson, followHands, inheritHands } from "./box-owner.ts";
 import { watchBoxes } from "./boxes.ts";
+import { FIRST_PROFILE, partitionOf } from "./browser-profiles.ts";
 import { presentAsChrome, sendHints } from "./chrome-agent.ts";
 import { closeOtherSources, registerChildTab } from "./child-tabs.ts";
 import { crashedAddress, crashMark, followCrash } from "./crashed.ts";
@@ -47,10 +48,10 @@ import { followForPhone } from "./remote-frames.ts";
 import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
-import { isolatedView, openedBy, PROFILE_PARTITION, type SiteTabOptions } from "./site-tab.ts";
+import { isolatedView, openedBy, type SiteTabOptions } from "./site-tab.ts";
 import { tabOwners } from "./tab-owners.ts";
 import type { PhoneSize } from "./tab-size.ts";
-import { arrange, pageOf, sizeFor, type TabViews } from "./tab-views.ts";
+import { arrange, closeAll, pageOf, sizeFor, type TabViews } from "./tab-views.ts";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -85,6 +86,10 @@ export type Bounds = Readonly<Rectangle>;
 export interface BrowserTab extends KeyTab {
   /** The first tab's page, which the agent reads through the relay (snapshot.ts). */
   readonly page: WebContents;
+  /** The browser profile whose sign-ins every one of these tabs has. */
+  readonly profile: string;
+  /** Closes every tab, the first one too. Nothing may use them after. */
+  readonly discard: () => void;
   /** Opens `address` in the tab on show, as back, forward and reload act on it. */
   readonly open: (address: URL) => Promise<void>;
   readonly openSource: (address: URL, application: number) => Promise<boolean>;
@@ -109,6 +114,8 @@ export interface BrowserTab extends KeyTab {
 }
 
 export interface TabOptions extends KeyOptions, SiteTabOptions {
+  /** The browser profile the tabs are in for as long as they are open, or the first. */
+  readonly profile?: string;
   /** Called with the tabs' state after each change. The titles set while one waits share it. */
   readonly onState: (state: TabState, shown: WebContents) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
@@ -189,6 +196,18 @@ function lockSession(profile: Session): void {
   followForms(profile);
 }
 
+/**
+ * The session of the browser profile `profile`. No other code makes one, so each profile has every
+ * lock the first has, and one added later.
+ */
+export function sessionOf(profile: string): Session {
+  // A session takes the app-wide user agent when it is made, so that one is set first.
+  presentAsChrome(app, session.defaultSession, process.versions.chrome);
+  const own = session.fromPartition(partitionOf(profile));
+  lockSession(own);
+  return own;
+}
+
 const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:blank";
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
@@ -198,6 +217,8 @@ const MOST_TABS = 10;
 interface Tabs extends TabViews {
   readonly window: BrowserWindow;
   readonly options: TabOptions;
+  /** The browser profile's, which a page it opens shares. */
+  readonly session: Session;
   readonly views: WebContentsView[];
   /** Only a failure before navigation needs a retry address. Otherwise Chromium knows it. */
   readonly failed: WeakMap<WebContents, { reason: string; retry?: URL }>;
@@ -442,20 +463,20 @@ function goesBy(page: WebContents, by: -1 | 1): void {
 }
 
 /**
- * Makes the first tab, hidden, in the window. It reports each change of the tabs' state to
+ * Makes the first tab, hidden, in the window, in the browser profile `options` names. It reports each change of the tabs' state to
  * `onState`, the titles their pages set once a turn, and saves each file their pages download
  * where `downloads` places it.
  */
 export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab {
-  // A session takes the app-wide user agent when it is made, so that one is set first.
-  presentAsChrome(app, session.defaultSession, process.versions.chrome);
-  lockSession(session.fromPartition(PROFILE_PARTITION));
-  const first = isolatedView(options);
+  const { profile = FIRST_PROFILE } = options;
+  const own = sessionOf(profile);
+  const first = isolatedView(options, own);
   first.setVisible(false);
   window.contentView.addChildView(first);
   const tabs: Tabs = {
     window,
     options,
+    session: own,
     views: [first],
     failed: new WeakMap(),
     shown: 0,
@@ -479,10 +500,12 @@ export function openTab(window: BrowserWindow, options: TabOptions): BrowserTab 
   };
   return {
     page,
+    profile,
+    discard: () => closeAll(window, tabs.views),
     open: (address) => openIn(tabs, shownPage(tabs) ?? page, address),
     openSource: async (address, application) => {
       if (tabs.views.length >= MOST_TABS) return false;
-      const child = adopt(tabs, application, isolatedView(options), false);
+      const child = adopt(tabs, application, isolatedView(options, own), false);
       await openIn(tabs, child, address);
       return true;
     },

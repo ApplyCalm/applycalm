@@ -64,6 +64,7 @@ export type HostRun =
   | "labelled"
   | "labelled-cases"
   | "covered"
+  | "profiles"
   | PhoneRun
   | "file-covers"
   | "file-sends"
@@ -220,6 +221,10 @@ export const labelledCasesInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's ticks of the boxes a page draws something over, on `address`. */
 export const coveredInHost = (folder: string, address: string) =>
   runHost(folder, address, "covered");
+
+/** Runs tab-host.ts's tabs of two browser profiles on `address`, and gives what each was given. */
+export const profilesInHost = (folder: string, address: string) =>
+  runHost(folder, address, "profiles");
 
 /**
  * Runs tab-host.ts's phone companion on `address`: `run` says whether what a page hears of its
