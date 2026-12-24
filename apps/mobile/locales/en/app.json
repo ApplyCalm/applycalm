@@ -326,6 +326,7 @@
     "open": "Open the page",
     "loading": "The page is loading",
     "picture": "A picture of the page, which a screen reader cannot read. Use your computer to read it.",
+    "reader": "Your screen reader cannot read this page or press anything on it. Go on with it at your computer.",
     "noneHelp": "When the agent opens a page for this application, it shows here.",
     "gone": "This page is no longer open here",
     "goneHelp": "If you sent the form, look on your computer to see whether it arrived.",

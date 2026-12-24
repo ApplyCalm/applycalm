@@ -1,13 +1,16 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import AppWindow from "lucide-react-native/icons/app-window";
+import EyeOff from "lucide-react-native/icons/eye-off";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../app.tsx";
 import { endedOf, lineOf } from "../live/line.ts";
+import { Banner } from "../parts/Banner.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { useKeyboard } from "../parts/use-keyboard.ts";
+import { useScreenReader } from "../parts/use-screen-reader.ts";
 import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
@@ -42,6 +45,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const { page, shown } = useLivePage(application);
   const { job } = useJob(application);
   const keyboard = useKeyboard();
+  const reader = useScreenReader();
   const [choosing, setChoosing] = useState(false);
   // A list has a search of its own, and its sheet makes the room for that.
   const under = shown.list === undefined ? keyboard : { up: false, room: 0 };
@@ -75,6 +79,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   return (
     <View style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}>
       {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
+      {reader ? <Banner icon={EyeOff} text={t("live.reader")} /> : null}
       <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />
       <AddressBar
         {...{ page, shown }}
