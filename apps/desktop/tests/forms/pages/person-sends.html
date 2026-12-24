@@ -167,7 +167,12 @@
       const counted = () =>
         new Promise((done) => {
           if (parent === window) return done();
-          addEventListener("message", done, { once: true });
+          const heard = ({ data, origin }) => {
+            if (origin !== location.origin || data !== "counted") return;
+            removeEventListener("message", heard);
+            done();
+          };
+          addEventListener("message", heard);
           parent.postMessage("pressed", "*");
         });
 
