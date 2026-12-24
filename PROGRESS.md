@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Make every table of a new workspace in one go, so two connections of the app that open it at once no longer wait five seconds and fail.
 - 2026-12-24 Keep the mode the person picks for an application, Ask before each step or Fill and ask when unsure, in a column an older workspace gains empty.
 - 2026-12-24 Give the agent words to read when a step waits for the person's yes, gets a no or finds the page changed.
 - 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Give the words of a page's message to a phone too, and let the first answer close it on both. The live tab on a phone will use it.
 - 2026-12-24 Give the options of a page's drop-down list to a phone as text and take its choice, which counts as no press, so a form that goes on a choice is held. The live tab on a phone will use it.
 - 2026-12-24 Give each thing a phone does in the live tab a number of its own, which the computer answers with what became of it, and let a picture name the tab and the page it shows.
-- 2026-12-24 Test a tap and text made on the pictures a phone gets, on the page's own form and in one from another site.
