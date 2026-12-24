@@ -29,8 +29,8 @@ export interface Asked extends Pick<HandoverChecks, "allowed"> {
 
 /** `current`, standing only while `still` holds too. */
 export const currentWhile = (current: Current, still: () => boolean): Current => {
-  const { unsent, allowed } = current;
-  return Object.assign(() => still() && current(), { unsent, allowed });
+  const { unsent, allowed, phone } = current;
+  return Object.assign(() => still() && current(), { unsent, allowed, phone });
 };
 
 /** `current` for a request of `asker`, whose turns start only while the person allows it. */

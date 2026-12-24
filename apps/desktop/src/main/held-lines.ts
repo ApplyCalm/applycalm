@@ -100,8 +100,12 @@ export interface HeldLines {
   readonly open: (application: number) => string[];
   /** Whether any application has a form held or on its way. */
   readonly any: () => boolean;
-  /** The person's Send it on the line of the form `form`, which `application`'s feed shows. */
-  readonly send: (application: number, form: string) => Promise<void>;
+  /**
+   * The person's Send it on the line of the form `form`, which `application`'s feed shows, and
+   * whether the form went. `holds` says whether who asks may send a form of a tab, asked again as
+   * the form is about to go.
+   */
+  readonly send: (application: number, form: string, holds?: Holds) => Promise<boolean>;
   /** Stop accepting forms and presses, then save outstanding notes before exit. */
   readonly quit: (stopping?: Promise<void>) => Promise<void>;
   /**
@@ -109,11 +113,15 @@ export interface HeldLines {
    * each tab: held, or pressed and still writing the note.
    */
   readonly formsOf: (application: number, tabId?: number) => ReadonlySet<string>;
+  /** The tab that holds the form `form`, or nothing once it is gone. */
+  readonly tabOf: (form: string) => number | undefined;
   /** Disable Send it while another turn has the tab, or an end or correction awaits saving. */
   readonly waiting: (application: number) => string[];
   /** Read between writes so saved notes agree with `open` and `waiting` (Next 347). */
   readonly betweenNotes: <T>(read: () => Promise<T>) => Promise<T>;
 }
+
+type Holds = (tab: number) => boolean;
 
 /** Where a form held or on its way shows: its application's line, and the tab that holds it. */
 interface Line {
@@ -175,17 +183,27 @@ interface Sending {
   readonly sent: Set<string>;
 }
 
+/** The Send it that asks, and which tabs' forms it may send. */
+interface Asked {
+  readonly application: number;
+  readonly form: string;
+  readonly holds: Holds;
+}
+
 /**
  * The person's Send it on the form `form` in `application`'s feed. A form another application's
  * feed shows, one gone since the page drew it, or one already on its way is not sent, and leaves
  * the tab to whichever turn drives it now. Nor is one whose tab another application's turn has.
  */
-async function letGoOf(sending: Sending, application: number, form: string): Promise<void> {
+async function letGoOf(sending: Sending, { application, form, holds }: Asked): Promise<boolean> {
   const { notes, letGo } = sending;
   const { options, writes } = notes;
-  const eligible = () =>
-    notes.phase === "open" && mayGo(options, application, sending.owners.get(form));
-  if (!eligible() || letGo.has(form)) return;
+  const eligible = () => {
+    const line = sending.owners.get(form);
+    if (line === undefined || !holds(line.tab)) return false;
+    return notes.phase === "open" && mayGo(options, application, line);
+  };
+  if (!eligible() || letGo.has(form)) return false;
   // Marked first, so a press while the note is written does nothing.
   letGo.set(form, "pressed");
   const pressed = new Date().toISOString();
@@ -202,7 +220,7 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
     });
     if (!saved) {
       letGo.delete(form);
-      return;
+      return false;
     }
   } catch (error) {
     // A press that fails sends nothing, and the card's Send it works again.
@@ -211,10 +229,12 @@ async function letGoOf(sending: Sending, application: number, form: string): Pro
   }
   // The page can replace or drop the form while its release is being saved.
   if (eligible()) {
-    if (sendForm(form)) sending.sent.add(form);
-    return;
+    const went = sendForm(form);
+    if (went) sending.sent.add(form);
+    return went;
   }
   await correctRelease(sending, { application, form, pressed });
+  return false;
 }
 
 /** One press of Send it. A correction names it, so it takes back no later one. */
@@ -302,16 +322,17 @@ function disablePresses({ owners, sent, notes }: Sending) {
 
 /** A press can queue a correction after its first write. Quit waits for both. */
 function actions(sending: Sending) {
-  const presses = new Set<Promise<void>>();
+  const presses = new Set<Promise<boolean>>();
   const { notes } = sending;
   return {
-    send: async (application: number, form: string) => {
-      if (notes.phase !== "open") return;
-      const press = letGoOf(sending, application, form);
+    send: async (application: number, form: string, holds: Holds = () => true) => {
+      if (notes.phase !== "open") return false;
+      const press = letGoOf(sending, { application, form, holds });
       presses.add(press);
       try {
-        await press;
+        const went = await press;
         notes.options.changed(application);
+        return went;
       } finally {
         presses.delete(press);
       }
@@ -411,6 +432,7 @@ export function heldLines(options: HeldOptions): HeldLines {
         .map(([form]) => form),
     any: () => owners.size > 0,
     formsOf: (application, tabId) => formsOnLine(owners, sent, application, tabId),
+    tabOf: (form) => owners.get(form)?.tab,
     waiting: (application) => waitingForms(sending, shown, application),
     betweenNotes: (read) =>
       writes.inTurn(async () => {

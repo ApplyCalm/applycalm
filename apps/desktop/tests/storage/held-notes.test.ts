@@ -305,7 +305,7 @@ void test("a newer form's note waits for a Send it pressed before it, so no let-
   const { application, held, during, untilTold } = lined;
   held.watch.held(form("4f0c"), undefined);
   await untilTold(1);
-  const pressed: { send?: Promise<void> } = {};
+  const pressed: { send?: Promise<boolean> } = {};
   // As another form's note is written, the person presses Send it, and a newer form replaces it.
   during.write = () => {
     pressed.send = held.send(application, "4f0c");

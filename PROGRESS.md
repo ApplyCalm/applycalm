@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Let a person's Send it from their phone go only while that phone holds the tab of the form, asked again just before it goes. The live tab on a phone will use it.
 - 2026-12-24 Keep which turns run with the person's own tools, as no phone may touch a tab beside one.
 - 2026-12-24 Give a tab the width of the phone that holds it, and its own size back after, with what was typed still there. The live tab on a phone will use it.
 - 2026-12-24 Give the words of a page's message to a phone too, and let the first answer close it on both. The live tab on a phone will use it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app also calls the computer at its Tailscale address, and says what to check when it cannot reach it.
 - 2026-12-24 With Phone access on, the computer also listens on its own Tailscale addresses, and Settings says whether Tailscale is on.
 - 2026-12-24 Notice an application the person sent on a page that takes its form away as they press, and read the button they pressed out of reach of the page's scripts.
-- 2026-12-24 Tell two quick presses on a busy page apart by when each came, and read a button whose label stands outside its shadow root.
