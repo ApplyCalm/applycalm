@@ -52,13 +52,32 @@ interface Notes {
 }
 const untold = new WeakMap<WebContents, Notes>();
 
+/** A box of the person's as their phone shows it (ARCHITECTURE §8). */
+export interface PhoneBox {
+  /** Its number, which no other box of any page has. */
+  readonly id: number;
+  readonly kind: "alert" | "confirm";
+  readonly words: string;
+}
+
 /** A box on the screen that waits for the person, whose page and whose frame's process it holds. */
 interface Open {
   readonly page: WebContents;
   readonly process: number;
+  /** What the phone shows, or nothing for a box only the computer can answer. */
+  readonly phone: PhoneBox | undefined;
+  /** The person's answer from the phone, which Chromium takes only if it is the first. */
+  readonly answer: (accept: boolean) => void;
   over: boolean;
 }
 const waiting = new Set<Open>();
+let boxes = 0;
+
+/** Who hears of each change of the boxes a page has open, for the person's phone. */
+const hearing = new WeakMap<WebContents, Set<() => void>>();
+const tellPhone = (page: WebContents) => {
+  for (const hear of hearing.get(page) ?? []) hear();
+};
 
 /** What waits for boxes to go, in the order it came. */
 interface Held {
@@ -70,6 +89,10 @@ const held: Held[] = [];
 /** The agent hears of this many boxes at most, the last ones, each cut to this many characters. */
 const MOST_BOXES = 5;
 const MOST_WORDS = 300;
+/** The phone shows more, as the person reads there what they would read on the computer. */
+const MOST_ON_PHONE = 4000;
+const cutTo = (most: number, words: string) =>
+  words.length > most ? `${words.slice(0, most)}…` : words;
 
 /** Forgets what the boxes of `notes` that `left` picks said. The agent still hears that they came. */
 function silence({ came }: Notes, left: (box: Came) => boolean = () => true): void {
@@ -86,9 +109,8 @@ function note(page: WebContents, box?: typeof Box.Type): void {
   if (notes === undefined) return;
   const hears = !notes.asks && personsUses(page) === notes.uses;
   const said = box?.messageText ?? "";
-  const words = said.length > MOST_WORDS ? `${said.slice(0, MOST_WORDS)}…` : said;
   const came: Came = {
-    words: box !== undefined && hears ? words : undefined,
+    words: box !== undefined && hears ? cutTo(MOST_WORDS, said) : undefined,
     origin: box?.frame.origin ?? "",
     frame: box?.frame.frameTreeNodeId ?? -1,
     told: false,
@@ -134,12 +156,21 @@ export const afterEveryBox = (step: () => void): void => onceFree(() => waiting.
 function over(box: Open): boolean {
   if (box.over) return false;
   box.over = true;
+  tellPhone(box.page);
   setImmediate(() => {
     waiting.delete(box);
     // Each step on its own, so one that throws keeps none after it from running.
     for (const { holds, step } of held.splice(0)) queueMicrotask(() => onceFree(holds, step));
   });
   return true;
+}
+
+/** What the phone shows of the box `read`. That of prompt() asks for text, which no box here takes. */
+function onPhone(read: typeof Box.Type | undefined): PhoneBox | undefined {
+  const kind = read?.dialogType;
+  if (read === undefined || (kind !== "alert" && kind !== "confirm")) return undefined;
+  boxes += 1;
+  return { id: boxes, kind, words: cutTo(MOST_ON_PHONE, read.messageText) };
 }
 
 /** Has Electron draw the box `asked` with its own listeners, and waits for the person's answer. */
@@ -151,8 +182,6 @@ async function draw(
 ): Promise<void> {
   const read = Option.getOrUndefined(readBox(asked));
   const process = read?.frame.osProcessId ?? page.getOSProcessId();
-  const box: Open = { page, process, over: false };
-  waiting.add(box);
   // An alert asks nothing, and Escape closes it as its OK does.
   const counts = read?.dialogType === "confirm" ? pressOnOk(page, Date.now) : undefined;
   // Chromium takes one answer, so none goes to a box that has one or went with its page.
@@ -161,8 +190,18 @@ async function draw(
     if (accept) counts?.();
     answer(accept, words);
   };
+  const box: Open = {
+    page,
+    process,
+    phone: onPhone(read),
+    answer: (accept) => answerOnce(accept, ""),
+    over: false,
+  };
+  waiting.add(box);
   try {
-    await Promise.all(draws.map((each) => Reflect.apply(each, page, [asked, answerOnce])));
+    const drawn = draws.map((each) => Reflect.apply(each, page, [asked, answerOnce]));
+    tellPhone(page);
+    await Promise.all(drawn);
   } catch (cause) {
     // A box that could not be drawn has nobody to answer it, and its page would wait for ever.
     answerOnce(false, "");
@@ -201,6 +240,34 @@ export function watchBoxes(
   };
   events.on(GONE, gone);
   page.once("destroyed", gone);
+}
+
+/** The boxes of `page` that wait for the person now, the newest last. */
+const openOn = (page: WebContents) => [...waiting].filter((box) => box.page === page && !box.over);
+
+/** The box over `page` that the person's phone may answer now, the newest if there are more. */
+export const phoneBoxOf = (page: WebContents): PhoneBox | undefined =>
+  openOn(page).findLast(({ phone }) => phone !== undefined)?.phone;
+
+/** Runs `hear` at each change of the boxes open on `page`, until what this returns runs. */
+export function phoneHearsBoxes(page: WebContents, hear: () => void): () => void {
+  const hears = hearing.get(page) ?? new Set();
+  hearing.set(page, hears.add(hear));
+  return () => void hears.delete(hear);
+}
+
+/**
+ * The person's answer on their phone to the box `id` of `page`, and whether it was the first. An OK
+ * counts as a press by the same rule as one at the computer (presses.ts). Electron's own box goes
+ * away with it, unless another of the page is open, as Electron takes back all or none.
+ */
+export function phoneAnswersBox(page: WebContents, id: number, accept: boolean): boolean {
+  const box = openOn(page).find(({ phone }) => phone?.id === id);
+  if (box === undefined) return false;
+  box.answer(accept);
+  const events: EventEmitter = page;
+  if (openOn(page).length === 0) events.emit(GONE);
+  return true;
 }
 
 /** The agent's turn begins on `page`, and hears nothing of the boxes before it. */
