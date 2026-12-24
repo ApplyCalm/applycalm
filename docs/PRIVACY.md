@@ -65,6 +65,12 @@ On Linux, your browser hands over the address in the command that starts ApplyCa
 
 A web page can open ApplyCalm in the same way, after your browser asks you. All it can do is put an address in that box.
 
+## What the command line tool shows
+
+ApplyCalm comes with a small command line tool for developers. It does nothing until you run it. `list` and `show` print what your computer already holds: each application's number, company, role, location, link, status and dates, and its last steps with the agent's questions. They print none of your answers, no line of your CV, no key and no path of a file. What you print can stay in your terminal's window, and in any file or program you send it to.
+
+`send` hands your words to the app that is open on this computer. Like any command, one with your words in it can stay in your terminal's history, and other users of the computer may be able to read it while it runs. To avoid both, use `-` and give the words on standard input. Your AI provider gets the message as it gets one you type in the app.
+
 ## What goes to websites
 
 The built-in browser loads pages as any browser does, and an employer's site gets what is typed into its form. Some sites save a form before you press Submit.

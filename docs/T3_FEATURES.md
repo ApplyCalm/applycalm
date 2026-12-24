@@ -147,7 +147,7 @@ T3 Code's docs describe `delegate_task`, which lets an agent hand a task to a su
 | Plugins                                                                                       | Not copied, a safety rule: outside code would run beside personal data. Playbooks are the reviewed way to extend ApplyCalm                                                                | **No**          |
 | Visual replies (`html_render`)                                                                | Not copied, a safety rule: the agent's HTML would run in the app beside personal data. The fit card and the CV diff are built-in views                                                    | **No**          |
 | Outside agents: external agents connect to T3 Code over MCP with sign-in and permission tiers | An MCP endpoint so the user's own agent elsewhere can say "prepare an application for this job". Same guard                                                                               | **P5**          |
-| `t3 thread` commands for scripting                                                            | A small CLI for developers                                                                                                                                                                | **P2**          |
+| `t3 thread` commands for scripting                                                            | `applycalm-cli` with `list`, `show`, `start` and `send` ([DEVELOPERS](./DEVELOPERS.md)). `start` puts the link in the app's box, and the person presses Send there                        | **P2**          |
 
 ---
 

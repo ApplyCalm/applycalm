@@ -583,3 +583,10 @@ The numbers from 586 to 589 are left for other branches.
 ## The live tab in the phone app
 
 600. Say on the phone that a form arrived. The computer moves the application to Applied and stops naming its tab at once (`browserState` in `apps/desktop/src/main/phone-live.ts`), so the thank-you page is gone from the phone. The computer sends no status of an application, so the phone can only say that the page is no longer open there and that the computer shows whether the form arrived.
+
+## The command line tool
+
+- Give `applycalm-cli start` the job search and a note. The box of a new application takes a link alone today, so a note waits until the application started and goes with `send`.
+- Add a button in Settings that links `applycalm-cli` into a folder of the person's path and says what it does. The person links it by hand today ([DEVELOPERS](../DEVELOPERS.md)).
+- Say in the notice of a waiting link that it can come from the command line tool too. It names the browser alone.
+- Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
