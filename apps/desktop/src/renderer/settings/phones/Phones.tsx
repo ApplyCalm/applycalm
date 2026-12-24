@@ -105,12 +105,12 @@ function AccessRow({
         />
       }
     >
-      <p className="text-small text-ink-muted">{t("settings.phones.awake")}</p>
       <AccessNote
         access={access}
         connected={connected}
         onOtherPort={() => run(actions.otherPhonePort())}
       />
+      <p className="text-small text-ink-muted">{t("settings.phones.awake")}</p>
     </SettingsRow>
   );
 }
