@@ -106,7 +106,7 @@ export function MenuPopup<O>({ part, label, titleOf, none, note, ...row }: MenuP
             </div>
           )}
           {note === undefined ? null : (
-            <p aria-hidden data-part="menu-note" className={`border-t border-line ${line}`}>
+            <p aria-hidden data-part="menu-note" className={`mt-1 border-t border-line ${line}`}>
               {note}
             </p>
           )}

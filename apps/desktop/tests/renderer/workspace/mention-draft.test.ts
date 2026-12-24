@@ -54,7 +54,7 @@ void test("the menu offers what the message does not name yet, and nothing once 
 
 void test("a search finds the role, the title and the company by the start of any word", () => {
   const all = [LUMEN, TERN, MAPS];
-  const finds = (query: string) => found(all, mentionName, query);
+  const finds = (query: string) => found([all], mentionName, query);
   assert.deepEqual(finds(""), all);
   assert.deepEqual(finds("atl"), [LUMEN, MAPS]);
   assert.deepEqual(finds("MOB"), [TERN]);

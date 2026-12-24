@@ -183,3 +183,8 @@ void test("a month of the profile reads as a month and a year, whatever the cloc
   assert.equal(monthYear("2021-03", "en"), "Mar 2021");
   assert.equal(monthYear("2020-01", "en"), "Jan 2020");
 });
+
+void test("a year the profile keeps without a month reads as that year alone", () => {
+  assert.equal(monthYear("2021", "en"), "2021");
+  assert.equal(monthYear("2021", "ar"), year(2021, "ar"));
+});

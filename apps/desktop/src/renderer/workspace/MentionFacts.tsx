@@ -1,42 +1,17 @@
 // All the agent is given of what a message mentions, read from the store as the agent's turn reads
 // it (main/mention-view.ts), so the person sees what goes before they send it.
-import type { Mention } from "@applycalm/core/mentions";
 import type { TFunction } from "i18next";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ShownFacts } from "../../shared/mentions.ts";
-import { type Locale, monthYear } from "../format.ts";
+import { isolated, type Locale, monthYear } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { Chips } from "../profile/parts.tsx";
+import { whyNothing } from "./mention-words.ts";
 import { statusWord } from "./words.ts";
 
-interface MentionFactsProps {
-  readonly application: string;
-  readonly mention: Mention;
-}
-
-/** The facts, once they are read. */
-function useFacts({ application, mention }: MentionFactsProps): ShownFacts | "failed" | undefined {
-  const [facts, setFacts] = useState<ShownFacts | "failed">();
-  useEffect(() => {
-    let over = false;
-    const keep = (read: ShownFacts | "failed") => {
-      if (!over) setFacts(read);
-    };
-    const read = async () => {
-      try {
-        keep(await window.applycalm.mentionFacts({ application, mention }));
-      } catch (error) {
-        keep("failed");
-        throw error;
-      }
-    };
-    void read();
-    return () => {
-      over = true;
-    };
-  }, [application, mention]);
-  return facts;
-}
+// The command as the "/" menu takes it (use-slash-menu.ts).
+const CLEAR = "/clear";
 
 const TEXT = "min-w-0 wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]";
 
@@ -126,9 +101,7 @@ function EntryFacts({ entry }: { readonly entry: Entry }) {
       )}
       {skills.length === 0 ? null : (
         <Fact name={t("composer.mention.skills")}>
-          {skills.map((skill, at) => (
-            <Name key={at}>{skill}</Name>
-          ))}
+          <Chips names={skills} />
         </Fact>
       )}
       {useInCvs ? null : (
@@ -138,9 +111,13 @@ function EntryFacts({ entry }: { readonly entry: Entry }) {
   );
 }
 
-export function MentionFacts(props: MentionFactsProps) {
+interface MentionFactsProps {
+  /** What was read, once it is (use-mention-facts.ts). */
+  readonly facts: ShownFacts | "failed" | undefined;
+}
+
+export function MentionFacts({ facts }: MentionFactsProps) {
   const { t } = useTranslation();
-  const facts = useFacts(props);
   if (facts === undefined)
     return (
       <p role="status" className="text-body text-ink-muted">
@@ -156,7 +133,7 @@ export function MentionFacts(props: MentionFactsProps) {
   if ("gone" in facts)
     return (
       <p role="status" className="text-body text-attention">
-        {t("composer.mention.gone")}
+        {whyNothing(t, facts)}
       </p>
     );
   const other = facts.source === "application";
@@ -167,7 +144,7 @@ export function MentionFacts(props: MentionFactsProps) {
       </dl>
       <p className="text-small text-ink-muted">
         {other ? `${t("composer.mention.leftOut")} ` : null}
-        {t("composer.mention.readAgain")}
+        {t("composer.mention.readAgain", { command: isolated(CLEAR) })}
       </p>
     </>
   );

@@ -104,16 +104,55 @@ const seed = (words: Words) => async (userData: string) => {
   );
 };
 
-/** The whole menu: other applications, models and the profile, each under its title. */
+const setNarrow = (page: Page) => setPageSize(page, NARROW);
+const setWide = (page: Page) => setPageSize(page, { width: 1280, height: 768 });
+
+/** Keeps a picture of the page in the smallest window, and makes it wide again. */
+async function narrowShot(page: Page, name: string) {
+  await setNarrow(page);
+  await shown(box(page));
+  await attachmentShot(page, join(shots, `${name}.png`));
+  await setWide(page);
+}
+
+/** What a screen reader hears as a mention comes or goes. */
+const heard = (page: Page, words: string) =>
+  shownWhen(
+    page,
+    ({ wanted }) =>
+      [...document.querySelectorAll("[aria-live=polite]")].some((region) =>
+        // Each name stands between two marks that isolate its direction.
+        region.textContent.replaceAll(/[\u2066-\u2069]/gu, "").includes(String(wanted)),
+      ),
+    { wanted: words },
+    { timeout: STEP_MS },
+  );
+
+/** The menu while the message mentions something: no model, and a line that says why. */
+async function leavesModelsOut(page: Page, say: Say, words: Words, at: string) {
+  await box(page).focus();
+  await box(page).pressSequentially("@");
+  await shown(menu(page).getByText(say("composer.mention.noModels"), { exact: true }));
+  await shown(options(page).first());
+  assert.equal(await options(page).getByText("Opus").count(), 0);
+  assert.equal(await options(page).getByText(words.company).count(), 0);
+  await attachmentShot(page, join(shots, `${at}-no-models.png`));
+  await box(page).press("Backspace");
+  await shown(menu(page), gone);
+}
+
+/** The whole menu: other applications, the profile and the models, each under its title. */
 async function readsMenu(page: Page, say: Say, words: Words, at: string) {
+  await shown(page.getByPlaceholder(say("composer.placeholderMentions"), { exact: true }));
+  await narrowShot(page, `${at}-empty-narrow`);
   await box(page).press("@");
   await shown(options(page).getByText(words.role), { timeout: STEP_MS });
   await shown(options(page).getByText("Opus"), { timeout: STEP_MS });
   const titles = menu(page).locator("[data-part=menu-title]");
   assert.deepEqual(await titles.allTextContents(), [
     say("composer.mention.applications"),
-    say("composer.askModels"),
     say("composer.mention.entries"),
+    say("composer.askModels"),
   ]);
   // Every name starts on one line, whatever its icon.
   const starts = await options(page).evaluateAll((rows) =>
@@ -139,6 +178,7 @@ async function mentionsOther(page: Page, say: Say, words: Words, at: string) {
   await box(page).press("Enter");
   await shown(chips(page).getByText(words.company));
   await boxReads(page, words.before);
+  await leavesModelsOut(page, say, words, at);
   await chips(page).locator("[data-part=mention]").focus();
   await page.keyboard.press("Enter");
   const facts = popover(page);
@@ -147,9 +187,11 @@ async function mentionsOther(page: Page, say: Say, words: Words, at: string) {
     await shown(facts.getByText(text, { exact: true }));
   assert.equal(await facts.getByText(words.private).count(), 0);
   await attachmentShot(page, join(shots, `${at}-application.png`));
+  await narrowShot(page, `${at}-application-narrow`);
   await page.keyboard.press("Escape");
   await shown(facts, gone);
   await hasKeys(page, "[data-part=mention]");
+  await attachmentShot(page, join(shots, `${at}-focus.png`));
 }
 
 /** Picks the profile's entry with the pointer, and reads what goes of it. */
@@ -173,12 +215,13 @@ interface Mentioned {
 }
 
 /** Takes the entry out by a key, and has a draft keep the application until it comes back. */
-async function keepsInDraft(page: Page, words: Words, { entry, find }: Mentioned) {
+async function keepsInDraft(page: Page, say: Say, words: Words, { entry, find }: Mentioned) {
   // Backspace before the words takes out the last one, and a draft keeps the other.
   await box(page).focus();
   await box(page).press("Home");
   await box(page).press("Backspace");
   await shown(chips(page).getByText(entry.title), gone);
+  await heard(page, say("composer.mention.removed", { name: entry.title }));
   await box(page).press("ControlOrMeta+s");
   await boxReads(page, "");
   assert.equal(await chips(page).count(), 0);
@@ -260,14 +303,14 @@ for (const language of ["en", "ar"] as const)
           await mentionsOther(page, say, words, at);
           await mentionsEntry(page, { entry: LUMEN[language], find: words.findEntry }, at);
 
-          await keepsInDraft(page, words, { entry: LUMEN[language], find: words.findEntry });
+          await keepsInDraft(page, say, words, { entry: LUMEN[language], find: words.findEntry });
           await box(page).pressSequentially(words.after);
           await shown(page.getByText(say("composer.mention.toProvider"), { exact: true }));
           await attachmentShot(page, join(shots, `${at}-chips.png`));
-          await setPageSize(page, NARROW);
+          await setNarrow(page);
           await shown(chips(page).getByText(words.company));
           await attachmentShot(page, join(shots, `${at}-narrow.png`));
-          await setPageSize(page, { width: 1280, height: 768 });
+          await setWide(page);
 
           const before = toldData(userData).length;
           await box(page).press("Enter");
@@ -286,6 +329,28 @@ for (const language of ["en", "ar"] as const)
       },
     );
   }
+
+/** The chip of something deleted says why nothing goes, before a press and in its popover. */
+async function saysWhy(page: Page, why: string) {
+  const chip = page.locator("[data-part=mention]");
+  await shownWhen(
+    page,
+    ({ wanted }) =>
+      document
+        .querySelector("[data-part=mention]")
+        ?.getAttribute("aria-label")
+        ?.includes(String(wanted)),
+    { wanted: why },
+    { timeout: STEP_MS },
+  );
+  // With no words the message cannot go, and the button is off.
+  await attachmentShot(page, join(shots, "send-off.png"));
+  await chip.click();
+  await shown(popover(page).getByText(why, { exact: true }), { timeout: STEP_MS });
+  await attachmentShot(page, join(shots, "gone.png"));
+  await page.keyboard.press("Escape");
+  await shown(popover(page), gone);
+}
 
 void test(
   "a mention of a deleted application says that the agent gets nothing of it",
@@ -328,12 +393,8 @@ void test(
       await attachmentShot(page, join(shots, "deleted.png"));
       await page.keyboard.press("Escape");
       await shown(draft, gone);
-      await chips(page).getByText(words.company).click();
-      await shown(popover(page).getByText(say("composer.mention.gone")), { timeout: STEP_MS });
-      await attachmentShot(page, join(shots, "gone.png"));
-      await page.keyboard.press("Escape");
-      await shown(popover(page), gone);
-      // The menu offers it no more, and the words find a model or an entry alone.
+      await saysWhy(page, say("composer.mention.wasDeleted"));
+      // The menu offers it no more, and nothing else has its name.
       await box(page).focus();
       await box(page).pressSequentially(words.find);
       await shown(menu(page).getByText(say("composer.mention.none"), { exact: true }), {

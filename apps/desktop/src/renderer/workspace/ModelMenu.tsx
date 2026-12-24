@@ -43,15 +43,22 @@ export function ModelMenu({ menu }: { readonly menu: Menu }) {
     model: t("composer.askModels"),
     entry: t("composer.mention.entries"),
   };
-  const nothing = menu.offers ? t("composer.mention.none") : t("composer.noModel");
-  const most = t("composer.mention.most", { max: count(MENTIONS_MOST, locale) });
+  const none = () => {
+    if (menu.reading) return t("composer.checkingModels");
+    if (menu.full) return t("composer.mention.most", { max: count(MENTIONS_MOST, locale) });
+    return menu.offers ? t("composer.mention.none") : t("composer.noModel");
+  };
+  const note = () => {
+    if (menu.failed) return t("composer.mention.readFailed");
+    return menu.modelsLeftOut ? t("composer.mention.noModels") : undefined;
+  };
   return (
     <MenuPopup
       menu={menu}
       part="models"
       titleOf={({ kind }) => titles[kind]}
-      none={menu.reading ? t("composer.checkingModels") : nothing}
-      note={menu.failed ? t("composer.mention.readFailed") : menu.full ? most : undefined}
+      none={none()}
+      note={note()}
       align="items-center"
     >
       {(option) =>

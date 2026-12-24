@@ -258,10 +258,20 @@ interface AboveProps extends Pick<BoxDraft, "unsent"> {
   readonly field: RefObject<HTMLTextAreaElement | null>;
   readonly editing: boolean;
   readonly warning: boolean;
+  readonly menus: BoxMenus;
 }
 
 /** What stands over the box: its files, its fields, what it mentions, and why the last message was not kept. */
-function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: AboveProps) {
+function AboveBox({
+  draftKey,
+  files,
+  picker,
+  field,
+  unsent,
+  editing,
+  warning,
+  menus: { removal },
+}: AboveProps) {
   return (
     <>
       {picker ? (
@@ -269,7 +279,11 @@ function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: 
       ) : null}
       <DraftFiles files={files} warning={warning} />
       <DraftFields draftKey={draftKey} />
-      <DraftMentions draftKey={draftKey} />
+      <DraftMentions
+        draftKey={draftKey}
+        removed={removal.removed}
+        onRemove={removal.removeMention}
+      />
       <UnsentNote unsent={unsent} editing={editing} />
       <DraftFilesNote id="draft-files-note" attached={files.attached} />
     </>
@@ -277,14 +291,15 @@ function AboveBox({ draftKey, files, picker, field, unsent, editing, warning }: 
 }
 
 /** What the empty field asks for, and the line under the box that says who gets the words. */
-function useBoxWords({ placeholder }: ComposerProps, { draftKey, asks, box, takes }: BoxState) {
+function useBoxWords(props: ComposerProps, { draftKey, asks, box, takes }: BoxState) {
   const { t } = useTranslation();
   const saved = useSavedLine(draftKey, box);
   const needs = useNeeds(box);
+  const own = props.mentioning ? t("composer.placeholderMentions") : undefined;
   const alone = takes ? t("composer.toProviderWithPictures") : t("composer.toProvider");
   const provider = box.mentions.length > 0 ? t("composer.mention.toProvider") : alone;
   return {
-    placeholder: asks ? t("composer.placeholderAsk") : (needs ?? placeholder),
+    placeholder: asks ? t("composer.placeholderAsk") : (needs ?? props.placeholder ?? own),
     note: saved ?? (asks ? t("composer.toHelper") : provider),
   };
 }
@@ -331,7 +346,7 @@ export function Composer(props: ComposerProps) {
   const warning = unsent !== false || files.warning;
   return (
     <div {...files.drop} className="mx-4 mb-3 flex flex-col gap-2">
-      <AboveBox draftKey={key} {...{ files, picker, field, unsent, editing, warning }} />
+      <AboveBox draftKey={key} {...{ files, picker, field, unsent, editing, warning, menus }} />
       <AskedModelNote model={model} held={held} onRemove={menus.removeModel} />
       <div className="relative">
         <CommandMenu menu={menus.commands} />
