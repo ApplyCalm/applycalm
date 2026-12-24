@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The phone app keeps the state of a watched tab: its newest picture, who holds it, what became of a tap, and taps, drags and pinches at any zoom. No screen shows it yet.
 - 2026-12-24 The foot of the message box gives Drafts, the mode and the agent a room each. The agent picker had measured a shared one, and at some widths the whole page went blank.
 - 2026-12-24 A test shows that a phone that takes the tab while a step waits for a yes takes its card back as a no.
 - 2026-12-24 Turn a card's buttons off again for a second when the window comes back into sight.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A message put aside comes back whole or not at all, with fields of one name kept apart, and its list opens on the message box while a question waits. Coming back late, it takes no keys from another application.
 - 2026-12-24 Put a half-written message aside in its application and take it back, also after a restart. It stays on this computer.
 - 2026-12-24 Bring back what you sent in an application with Up in the empty message box, and come forward with Down.
-- 2026-12-24 Quote a reply of the agent, or the part you select, in the message box, with room for a comment.
