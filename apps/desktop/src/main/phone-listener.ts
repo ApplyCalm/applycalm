@@ -1,8 +1,8 @@
-// Where phones connect: a server on each private address of this computer, all on one port. It has
+// Where phones connect: a server on each address of phone-addresses.ts, all on one port. It has
 // a port and rules of its own, apart from the agent's tools (harness-bridge, tools/server.ts).
 // T3 Code opens its private listeners the same way (PrivateNetworkListener.ts).
 import { createServer, type IncomingMessage, type Server } from "node:http";
-import type { AddressInfo, Socket } from "node:net";
+import { type AddressInfo, isIPv6, type Socket } from "node:net";
 import { type WebSocket, WebSocketServer } from "@effect/platform-node/NodeWS";
 import type { Wire } from "@applycalm/core/phone-link/link";
 import type { Place } from "@applycalm/core/phone-link/messages";
@@ -51,8 +51,9 @@ export interface Opened {
 const codeOf = (error: Error): unknown => ("code" in error ? error.code : undefined);
 
 /** A page in a browser names its site here. A phone names nothing, or on Android this server. */
-const isOwnOrigin = ({ headers }: IncomingMessage, at: AddressInfo): boolean =>
-  headers.origin === undefined || headers.origin === `http://${at.address}:${at.port}`;
+const isOwnOrigin = ({ headers }: IncomingMessage, { address, port }: AddressInfo): boolean =>
+  headers.origin === undefined ||
+  headers.origin === `http://${isIPv6(address) ? `[${address}]` : address}:${port}`;
 
 export class PhoneListener {
   readonly #options: ListenerOptions;

@@ -4,6 +4,7 @@ import { at } from "./time.ts";
 
 const ON: PhonesView = {
   access: { state: "on" },
+  tailscale: true,
   phones: [
     { id: "1", name: "Maya's Pixel", lastSeenAt: at(11, 2).toISOString(), here: true },
     { id: "2", name: "هاتف مايا القديم", lastSeenAt: at(8, 14).toISOString(), here: false },
@@ -12,7 +13,7 @@ const ON: PhonesView = {
 };
 /** Access that did not start has no phone connected. */
 const AWAY = ON.phones.map((phone) => ({ ...phone, here: false }));
-const OFF: PhonesView = { access: { state: "off" }, phones: [], pairing: null };
+const OFF: PhonesView = { access: { state: "off" }, tailscale: false, phones: [], pairing: null };
 
 const MADE_UP_CODE = JSON.stringify({
   applycalm: "phone",
@@ -25,8 +26,8 @@ const CODE = { state: "code", text: MADE_UP_CODE, until: at(11, 25).getTime() } 
 
 /** By the address after "settings/phones/". */
 const VIEWS: Readonly<Record<string, PhonesView>> = {
-  none: { ...ON, phones: [] },
-  "no-address": { ...ON, access: { state: "noAddress" }, phones: AWAY },
+  none: { ...ON, tailscale: false, phones: [] },
+  "no-address": { ...ON, tailscale: false, access: { state: "noAddress" }, phones: AWAY },
   "port-taken": { ...ON, access: { state: "portTaken" }, phones: AWAY },
   "port-taken-partly": { ...ON, access: { state: "on", taken: true } },
   "off-not-saved": { ...ON, access: { state: "offNotSaved" }, phones: AWAY },
