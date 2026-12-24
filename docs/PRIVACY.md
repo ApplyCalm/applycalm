@@ -24,6 +24,7 @@ The folder holds:
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
 - when Codex runs with your own setup, that it asked for your permission, what kind of request it was, the name of your own tool that asked and how it ended. ApplyCalm writes the command, the file names, the text it wants to change and your answers to no file. A question that Codex marks as secret, such as one for a password, is refused and never shown
+- when you choose **Ask before each step**, that choice, that the agent asked about steps in the page and how each request ended. ApplyCalm writes the field and the value on the card to no file
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins
