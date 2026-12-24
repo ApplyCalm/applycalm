@@ -17,7 +17,15 @@ after(() => {
 });
 
 /** What the phone companion's runs look at (tab-phone.ts). */
-type PhoneRun = "phone-input" | "phone-pictures" | "phone-share" | "phone-text" | "phone-sends";
+type PhoneRun =
+  | "phone-input"
+  | "phone-pictures"
+  | "phone-share"
+  | "phone-text"
+  | "phone-sends"
+  | "phone-press"
+  | "phone-late"
+  | "phone-stale";
 
 /** The runs tab-host.ts knows. */
 type HostRun =
@@ -178,7 +186,7 @@ export const coveredInHost = (folder: string, address: string) =>
 /**
  * Runs tab-host.ts's phone companion on `address`: `run` says whether what a page hears of its
  * input, how many pictures come, how they share the debugger with the agent, which boxes take its
- * text, or which input lets a form leave.
+ * text, which input lets a form leave, or which input the engine refuses.
  */
 export const phoneInHost = (folder: string, address: string, run: PhoneRun) =>
   runHost(folder, address, run);

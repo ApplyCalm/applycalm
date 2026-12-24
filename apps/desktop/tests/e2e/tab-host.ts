@@ -36,6 +36,9 @@ async function phoneRun(name: string, made: { readonly page: string; readonly re
   if (name === "phone-input") return (await import("./tab-phone-input.ts")).phoneInputOfTab(made);
   if (name === "phone-text") return (await import("./tab-phone-text.ts")).phoneTextOfTab(made);
   if (name === "phone-sends") return (await import("./tab-phone-sends.ts")).phoneSendsOfTab(made);
+  if (name === "phone-press") return (await import("./tab-phone-press.ts")).phonePressOfTab(made);
+  if (name === "phone-late") return (await import("./tab-phone-late.ts")).phoneLateOfTab(made);
+  if (name === "phone-stale") return (await import("./tab-phone-stale.ts")).phoneStaleOfTab(made);
   const pictures = await import("./tab-phone-pictures.ts");
   if (name === "phone-pictures") return pictures.phonePicturesOfTab(made);
   if (name === "phone-share") return pictures.phoneShareOfTab(made);

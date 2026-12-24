@@ -1,6 +1,7 @@
 // What a tab hears of the phone companion's tap, text and key, and which pictures it gives, while
 // the app's window is out of sight (ARCHITECTURE §8). The phone is not built. These tests send
-// what it would send, and pin what Chromium and the browser engine do with it today.
+// what it would send, bare and through the engine's one way in (remote-press.ts), and pin what
+// Chromium and the browser engine do with it.
 // Its windows share one corner of the screen, so one test runs after another.
 import assert from "node:assert/strict";
 import { after, test, type TestContext } from "node:test";
@@ -18,7 +19,7 @@ type Place = (typeof PLACES)[number];
 
 const at = (place: Place) => `${forms.pageUrl("greenhouse")}#${place}`;
 
-// A tap and a key of Electron's count as the person's press, heard or not. Text never counts.
+// Sent bare, a tap and a key of Electron's count as the person's press, heard or not. Text never counts.
 const COUNTED = { tap: true, text: false, key: true };
 const EVERYTHING = {
   counted: COUNTED,
@@ -70,6 +71,12 @@ const UNTOLD_FRAME: Readonly<Record<Place, unknown>> = {
   covered: BESIDE,
 };
 
+// The engine's one way in: a tap and a key it can tell were heard count, and nothing else does.
+const HEARD = { answer: "sent", counted: true };
+const NO_PRESS = { answer: "sent", counted: false };
+const BY_PHONE = { tap: HEARD, text: NO_PRESS, key: HEARD, value: "Mira" };
+const IN_FRAME = { ...BY_PHONE, key: NO_PRESS };
+
 for (const place of PLACES)
   void test(
     `${place}: a tab hears the phone's tap, text and key once told it has the focus`,
@@ -85,6 +92,7 @@ for (const place of PLACES)
         untoldFrame: UNTOLD_FRAME[place],
         frame: FRAME,
         agentsFrame: FRAME,
+        byPhone: { page: BY_PHONE, agentsPage: BY_PHONE, frame: IN_FRAME, agentsFrame: IN_FRAME },
       });
     },
   );

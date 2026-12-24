@@ -27,6 +27,24 @@ const taking = new WeakSet<object>();
 let started = 0;
 let running = 0;
 
+/** A press the phone makes in a page, from when it is sent until Electron told of it or never will. */
+interface Coming {
+  readonly type: PhonePress;
+  /** What it counts as once the page heard it. */
+  press: Press | undefined;
+}
+export type PhonePress = "mouseDown" | "keyDown";
+// The presses of the phone's on their way to each page, which Electron has not told of yet.
+const coming = new WeakMap<WebContents, Set<Coming>>();
+
+/** The press of the phone's that Electron tells of now as an input of `type`, if it is one. */
+function comes(page: WebContents, type: string): Coming | undefined {
+  const all = coming.get(page);
+  const first = [...(all ?? [])].find((one) => one.type === type);
+  if (first !== undefined) all?.delete(first);
+  return first;
+}
+
 /** A pressed button or key is the person's. Moving the pointer, or the wheel to read, is not. */
 export const presses = (type: string): boolean => type === "mouseDown" || type === "keyDown";
 
@@ -145,6 +163,13 @@ export async function asAgent<A>(page: WebContents, act: () => Promise<A>): Prom
   }
 }
 
+// How often each tab changed hands, by the person's Hand back or the start of the agent's turn.
+const turns = new WeakMap<WebContents, number>();
+const nextTurn = (page: WebContents) => void turns.set(page, turnsOf(page) + 1);
+
+/** How often `page` changed hands, which makes an input of the phone's from before it an old one. */
+export const turnsOf = (page: WebContents): number => turns.get(page) ?? 0;
+
 function endPresses(page: WebContents): void {
   pressed.delete(page);
   ended.set(page, (ended.get(page) ?? 0) + 1);
@@ -156,6 +181,7 @@ function endPresses(page: WebContents): void {
  */
 export function agentDrivesPresses(page: WebContents, by: object): void {
   driven.set(page, by);
+  nextTurn(page);
   endPresses(page);
 }
 
@@ -164,6 +190,7 @@ export function agentDrivesPresses(page: WebContents, by: object): void {
  * moment, before the agent's turn drives the tab, as the owner chose on 2026-12-04.
  */
 export function personHandsBack(page: WebContents): void {
+  nextTurn(page);
   endPresses(page);
 }
 
@@ -184,13 +211,61 @@ export function personTakes(page: WebContents, by: object, press?: object): void
  */
 export function watchPresses(page: WebContents, now: () => number): void {
   const input = (event: Heard, seen: Seen) => {
+    const remote = comes(page, seen.type);
     if (!pressesIn(event, seen) || agentActing() || isPointedAt(page)) return;
     if (driven.has(page) || taking.has(seen)) return;
-    pressed.set(page, { at: now(), acts: started });
+    const press = { at: now(), acts: started };
+    if (remote !== undefined) {
+      remote.press = press;
+      return;
+    }
+    pressed.set(page, press);
     personActs(page);
   };
   page.on("before-mouse-event", input);
   page.on("before-input-event", input);
+}
+
+/** Whether the agent drives `page`, so the person's next press there only takes the tab. */
+export const agentDrivesTab = (page: WebContents): boolean => driven.has(page);
+
+/** The phone types in `page`: a press before the text counts no more, so the text sends no form. */
+export function textEndsPresses(page: WebContents): void {
+  endPresses(page);
+}
+
+/** An input of the phone's on its way. */
+export interface PhoneSends {
+  /** Whether the page heard it in time. */
+  readonly heard: Promise<boolean>;
+  /** Ends, or fails, once Electron told of the input or never will. */
+  readonly done: Promise<unknown>;
+}
+
+/**
+ * Presses in `page` for the person's phone by `send`, whose input Electron tells of as `type`.
+ * Electron tells of an input before the page hears it, and of one the page never hears. So the
+ * press waits here, and counts only once it was heard, with no Hand back, fill turn's start or
+ * step of the agent's since. One that Electron tells of after the wait counts for nothing.
+ */
+export async function countsOnceHeard(
+  page: WebContents,
+  type: PhonePress,
+  send: () => PhoneSends,
+): Promise<"sent" | "unheard"> {
+  const remote: Coming = { type, press: undefined };
+  const all = coming.get(page) ?? new Set();
+  coming.set(page, all.add(remote));
+  const before = ended.get(page);
+  const { heard, done } = send();
+  void Promise.allSettled([done]).then(() => all.delete(remote));
+  if (!(await heard)) return "unheard";
+  const { press } = remote;
+  if (press === undefined || agentActing() || press.acts !== started) return "sent";
+  if (ended.get(page) !== before) return "sent";
+  pressed.set(page, press);
+  personActs(page);
+  return "sent";
 }
 
 /** Gives `page`, which `opener` opened, the opener's last press, so a form it posts there can leave. */
