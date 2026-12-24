@@ -11,11 +11,9 @@ export const askedOn = (kind: Need["kind"] | null, inLine: true | undefined): bo
 /** What the row of an application says under its name, a line for each. */
 export function needLines({ kind, otherSite, inLine, onComputer }: Need): readonly NeedLine[] {
   if (askedOn(kind, inLine)) return ["inLine"];
-  // Both wait in the browser tab, which this app does not show.
-  const inTab = kind === "ready" || kind === "form";
   return [
     otherSite === true ? "otherSite" : kind,
     ...(inLine === true ? (["inLine"] as const) : []),
-    ...(onComputer === true || inTab ? (["onComputer"] as const) : []),
+    ...(onComputer === true ? (["onComputer"] as const) : []),
   ];
 }

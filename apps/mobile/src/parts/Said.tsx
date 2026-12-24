@@ -2,7 +2,10 @@ import { useEffect } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { Words, type WordsProps } from "./Words.tsx";
 
-interface SaidProps extends Pick<WordsProps, "size" | "tone" | "centred" | "fills"> {
+interface SaidProps extends Pick<
+  WordsProps,
+  "size" | "tone" | "centred" | "fills" | "maxFontSizeMultiplier"
+> {
   readonly children: string;
 }
 

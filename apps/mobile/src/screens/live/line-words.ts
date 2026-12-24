@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Clock from "lucide-react-native/icons/clock";
 import Hand from "lucide-react-native/icons/hand";
 import Lock from "lucide-react-native/icons/lock";
 import Monitor from "lucide-react-native/icons/monitor";
@@ -13,6 +14,10 @@ const looksAgain = { icon: CircleAlert, tone: "attention" } as const;
 export const lineLooks = (
   t: TFunction,
 ): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
+  asks: { icon: Clock, tone: "inkMuted", text: t("job.sending") },
+  held: { ...looksAgain, text: t("live.held") },
+  notOpened: { ...looksAgain, text: t("browser.notOpened") },
+  crashed: { ...looksAgain, text: t("browser.crashed") },
   yours: { icon: Hand, tone: "ink", text: t("browser.personDriving") },
   working: { icon: PenLine, tone: "inkMuted", text: t("announce.working") },
   free: { icon: Hand, tone: "inkMuted", text: t("live.free") },

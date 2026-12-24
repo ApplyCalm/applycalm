@@ -12,7 +12,7 @@ import { Icon } from "../../parts/Icon.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { useColours, useLanguage } from "../../theme/look.tsx";
-import { HAIRLINE, LINE_HEIGHT, SIZE, SPACE } from "../../theme/tokens.ts";
+import { HAIRLINE, LINE_HEIGHT, MOST, SIZE, SPACE } from "../../theme/tokens.ts";
 import { lineLooks } from "./line-words.ts";
 
 /** Room for two lines, and for the most it ever needed, as the page changes size with it. */
@@ -20,7 +20,8 @@ function Told({ line }: { readonly line: Line | undefined }) {
   const [most, setMost] = useState(0);
   const { t } = useTranslation();
   const language = useLanguage();
-  const row = Math.round(SIZE.small * LINE_HEIGHT[language]) * PixelRatio.getFontScale();
+  const row =
+    Math.round(SIZE.small * LINE_HEIGHT[language]) * Math.min(PixelRatio.getFontScale(), MOST.bar);
   // A phone draws two lines a part of a point higher than they are, and that must not move the page.
   const room = Math.ceil(row * 2) + 1;
   const look = line === undefined ? undefined : lineLooks(t)[line];
@@ -34,7 +35,7 @@ function Told({ line }: { readonly line: Line | undefined }) {
       {look === undefined ? null : (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: SPACE.s }}>
           <Icon icon={look.icon} tone={look.tone} before="small" />
-          <Said size="small" fills>
+          <Said size="small" fills maxFontSizeMultiplier={MOST.bar}>
             {look.text}
           </Said>
         </View>

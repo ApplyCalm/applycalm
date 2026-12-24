@@ -119,6 +119,21 @@ void test("a drag scrolls one message at a time, each with all since the one bef
   }),
 );
 
+void test("what the first tap did is said until the person scrolls on", LIMIT, () =>
+  watching(async (now) => {
+    const { guest, page, shown } = now;
+    await pictures(now, guest);
+    taps(now, 100, 300);
+    const { id } = await hears(guest, "tap");
+    await holds(guest, true);
+    await guest.end.send({ type: "input", id, became: "took" });
+    await shown(({ told, yours }) => told === "took" && yours);
+    drags(now, 40);
+    assert.equal(page.shown().told, undefined);
+    await hears(guest, "scroll");
+  }),
+);
+
 void test("a person who does not hold the tab reads that scrolling needs it", LIMIT, () =>
   watching(async (now) => {
     const { guest, page } = now;
