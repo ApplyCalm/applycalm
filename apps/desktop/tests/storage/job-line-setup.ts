@@ -42,7 +42,11 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
   };
   const line = jobLine({
     workspace,
-    kept: { room: (application) => !full.has(application) },
+    // Six pages wait, that of the one at work among them.
+    kept: {
+      room: (application) => !full.has(application),
+      waiting: (running) => (running === undefined ? 6 : 5),
+    },
     changed: () => undefined,
     failed: (error) => failures.push(error),
     quitting,

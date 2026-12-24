@@ -1,5 +1,5 @@
 import { Ellipsis } from "lucide-react";
-import { type ComponentProps, use, useRef } from "react";
+import { type ComponentProps, type ReactNode, use, useRef } from "react";
 import { IconButton } from "../Button.tsx";
 import { ITEM, NO_LINE_BY_OPEN_ROW } from "./NavigationList.tsx";
 import { RenamingContext } from "./RowName.tsx";
@@ -15,12 +15,14 @@ interface Props extends ComponentProps<"a"> {
     "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
   >;
   readonly compact: boolean;
+  /** The buttons of a row that has more than its menu, which stand on it beside its link. */
+  readonly controls?: ReactNode;
 }
 
 const ROW = `${ITEM} group-hover:bg-lit/60 aria-[current=page]:bg-lit data-over:bg-lit data-over:ring-1 data-over:ring-accent`;
 
 /** One application of the sidebar. While it is renamed its name is a field, so nothing links. */
-export function JobRow({ row, menu, onPick, compact, drop, children, ...link }: Props) {
+export function JobRow({ row, menu, onPick, compact, drop, controls, children, ...link }: Props) {
   const anchor = useRef<HTMLAnchorElement>(null);
   const renaming = use(RenamingContext);
   const renamed = renaming?.id === row.id;
@@ -65,6 +67,7 @@ export function JobRow({ row, menu, onPick, compact, drop, children, ...link }: 
           {children}
         </a>
       )}
+      {renamed ? null : controls}
       {opens ? (
         <IconButton
           name={row.menuName}

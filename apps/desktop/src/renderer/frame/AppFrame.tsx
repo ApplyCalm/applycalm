@@ -44,6 +44,7 @@ import { Commands, useCommands } from "./Commands.tsx";
 import { useJobActions } from "./JobActions.tsx";
 import { ErrorNotice } from "./ErrorNotice.tsx";
 import { useFrameData } from "./frame-data.ts";
+import { workingRows } from "./line-rows.ts";
 import { JobLinkNotice } from "./JobLinkNotice.tsx";
 import { PaneDragContext } from "./pane-drag.ts";
 import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
@@ -179,11 +180,11 @@ function useDock(): Dock {
 
 function useRows(openId: string | undefined) {
   const { t } = useTranslation();
-  const { workingOn, base, now, threads } = useFrameData();
+  const { workingOn, base, now, threads, line, unread } = useFrameData();
   const locale = useLocale();
   const states = new Map(threads?.map((entry) => [entry.applicationId, entry]));
   const visits = useVisits(workingOn, openId);
-  return workingOn
+  return workingRows(workingOn, line, unread)
     .map((application) => {
       const state = states.get(application.id);
       const until = state?.snoozedUntil;
@@ -242,6 +243,7 @@ function useNewSearch(open: () => void) {
 function useWorkingList(
   openId: string | undefined,
   active: string | undefined,
+  current: Destination | undefined,
   settings: SettingsState["settings"],
 ) {
   const { t } = useTranslation();
@@ -273,7 +275,10 @@ function useWorkingList(
   // An application that waits in a folded folder waits all the same.
   const unfolded = folders?.map((folder) => ({ ...folder, open: true }));
   const waiting = nextWaiting(shownOrder(rows, unfolded, openId), openId);
-  return { workingOn, waiting, commands, jobs, searches, notices, dialog };
+  // The Workspace has the strip over the message box, which says why its application waits.
+  const strip = current === "workspace" ? active : undefined;
+  const line = { openId: active, strip, menu: commands.onRow };
+  return { workingOn, waiting, line, commands, jobs, searches, notices, dialog };
 }
 
 function FrameNotices({ saves }: { readonly saves: ReactNode }) {
@@ -306,9 +311,10 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
   const covered = use(CoveredContext);
   const newApplication = useNewApplication(base);
   const active = isSettings(location.hash.slice(1)) ? undefined : openId;
-  const { workingOn, waiting, commands, jobs, searches, notices, dialog } = useWorkingList(
+  const { workingOn, waiting, line, commands, jobs, searches, notices, dialog } = useWorkingList(
     openId,
     active,
+    current,
     state.settings,
   );
   const pages = destinations(t, base);
@@ -324,7 +330,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       product={t("product")}
       navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={workingOn}
-      waiting={<WaitingLine openId={active} onPick={onPick} />}
+      waiting={<WaitingLine {...line} onPick={onPick} />}
       settled={settled}
       newApplication={newApplication}
       search={search}

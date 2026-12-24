@@ -34,6 +34,7 @@ async function lined(page: WebContents, folder: string, asked: () => void = () =
   const kept: KeptPages = {
     take: () => undefined,
     room: () => true,
+    waiting: () => 0,
     pageOf: () => page,
     agentTabs: () => [page.id],
     showsAgents: () => true,

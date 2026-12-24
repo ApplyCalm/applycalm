@@ -17,6 +17,8 @@ export type LineEntry = typeof LineEntrySchema.Type;
 const WaitingLineSchema = Schema.Struct({
   /** The application the agent works on. */
   running: Schema.NullOr(ApplicationIdSchema),
+  /** How many open pages wait for the person, which is why one more may have no room. */
+  pages: Schema.Number,
   /** Those that wait, the next to start first. */
   entries: Schema.Array(LineEntrySchema),
 });
@@ -46,7 +48,7 @@ export interface LineBridge {
   readonly moveInLine: (move: LineMove) => Promise<void>;
   /** Takes an application out of the line. Its turn stays due. */
   readonly leaveLine: (application: string) => Promise<void>;
-  /** Starts it now, which stops the one at work. False means too many filled forms are open. */
+  /** Starts it now, which stops the one at work. False means there is no room for its page. */
   readonly startWaiting: (application: string) => Promise<boolean>;
   /** Goes on with those that waited as the app closed. Until then none of them starts. */
   readonly goOnWithLine: () => Promise<void>;

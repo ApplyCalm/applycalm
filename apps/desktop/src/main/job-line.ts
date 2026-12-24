@@ -19,7 +19,7 @@ import type { Workspace } from "./workspace.ts";
 
 export interface LineOptions {
   readonly workspace: Workspace;
-  readonly kept: Pick<KeptPages, "room">;
+  readonly kept: Pick<KeptPages, "room" | "waiting">;
   /** Tells the page to read the line again. */
   readonly changed: (application: number) => void;
   readonly failed: (error: unknown) => void;
@@ -341,6 +341,7 @@ async function lineShown({ kept }: LineOptions, entries: Entries): Promise<Waiti
   };
   return {
     running: running === undefined ? null : String(running),
+    pages: kept.waiting(running),
     entries: line
       .filter(({ application }) => !chains.has(application))
       .map(({ application }) => ({

@@ -32,6 +32,7 @@ const SEARCH = { recipient: { searchModel: null } };
 const kept: KeptPages = {
   take: () => undefined,
   room: () => true,
+  waiting: () => 0,
   pageOf: () => undefined,
   agentTabs: () => [],
   showsAgents: () => true,

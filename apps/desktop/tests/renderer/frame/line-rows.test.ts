@@ -1,7 +1,12 @@
 // The rows of the waiting line. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineRows, runningName, unreadJobs } from "../../../src/renderer/frame/line-rows.ts";
+import {
+  lineRows,
+  runningName,
+  unreadJobs,
+  workingRows,
+} from "../../../src/renderer/frame/line-rows.ts";
 
 const jobs = [
   { id: "1", role: "Baker", company: "Nimbus Bakery" },
@@ -31,19 +36,44 @@ const entry = (application: string, why: "turn" | "forms" | "restart" = "turn", 
   room,
 });
 
-void test("each application waits for the one right before it, by company or else by role", () => {
+void test("the next one says which it starts after, and those behind it their place", () => {
   const line = { running: "1", entries: [entry("2"), entry("3"), entry("4"), entry("9")] };
   assert.deepEqual(
-    lineRows(line, known).map(({ role, after }) => [role, after]),
+    lineRows(line, known).map(({ role, after, place }) => [role, after, place]),
     [
-      ["مهندسة خرائط", "Nimbus Bakery"],
-      ["Mapmaker", "شركة النورس"],
-      ["Gardener", "Mapmaker"],
-      ["", "Fern & Co"],
+      ["مهندسة خرائط", "Nimbus Bakery", undefined],
+      ["Mapmaker", undefined, 2],
+      ["Gardener", undefined, 3],
+      ["", undefined, 4],
     ],
   );
-  assert.equal(runningName(line, known), "Nimbus Bakery");
-  assert.equal(runningName({ running: null, entries: [] }, known), undefined);
+  assert.equal(runningName(line, known, "2"), "Nimbus Bakery");
+  assert.equal(runningName({ running: null, entries: [] }, known, "2"), undefined);
+});
+
+void test("the one at work goes by its role where no company tells the two apart", () => {
+  const two = [
+    { id: "1", role: "Baker", company: "Nimbus Bakery" },
+    { id: "2", role: "Driver", company: "Nimbus Bakery" },
+    { id: "3", role: "Mapmaker", company: "" },
+  ];
+  const at = (running: string) =>
+    lineRows({ running, entries: [entry("2")] }, { jobs: two, unread })[0]?.after;
+  assert.deepEqual([at("1"), at("3")], ["Baker", "Mapmaker"]);
+});
+
+void test("Working on leaves out those in the line, and names an unread job by its link", () => {
+  const line = { running: "1", entries: [entry("2"), entry("6", "restart")] };
+  const names = (now: typeof line | undefined) =>
+    workingRows(jobs, now, unread).map(({ id, role }) => [id, role]);
+  assert.deepEqual(names(line), [
+    ["1", "Baker"],
+    ["3", "Mapmaker"],
+    ["4", "Gardener"],
+    ["5", "kelp.example/jobs?id=7"],
+    ["7", "The map shop"],
+  ]);
+  assert.equal(names(undefined).length, jobs.length);
 });
 
 void test("none waits for an application that starts nothing until the person asks", () => {
@@ -52,11 +82,11 @@ void test("none waits for an application that starts nothing until the person as
     entries: [entry("2", "restart"), entry("3"), entry("4", "forms", false)],
   };
   assert.deepEqual(
-    lineRows(line, known).map(({ why, after, room }) => [why, after, room]),
+    lineRows(line, known).map(({ why, after, place, room }) => [why, after, place, room]),
     [
-      ["restart", undefined, true],
-      ["turn", "Nimbus Bakery", true],
-      ["forms", undefined, false],
+      ["restart", undefined, undefined, true],
+      ["turn", "Nimbus Bakery", undefined, true],
+      ["forms", undefined, undefined, false],
     ],
   );
 });
@@ -80,18 +110,18 @@ void test("an application whose job the agent has not read goes by its link", ()
     [
       ["New application", "kelp.example/jobs?id=7"],
       ["kelp.example/jobs?id=7", undefined],
-      ["مهندسة خرائط", "kelp.example/jobs?id=7"],
+      ["مهندسة خرائط", undefined],
     ],
   );
 });
 
 void test("an unread job the person renamed goes by their name for it", () => {
-  const line = { running: null, entries: [entry("7"), entry("2")] };
+  const line = { running: "7", entries: [entry("2"), entry("7")] };
   assert.deepEqual(
     lineRows(line, known).map(({ role, after }) => [role, after]),
     [
-      ["The map shop", undefined],
       ["مهندسة خرائط", "The map shop"],
+      ["The map shop", undefined],
     ],
   );
 });

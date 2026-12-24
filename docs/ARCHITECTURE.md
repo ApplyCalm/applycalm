@@ -426,7 +426,7 @@ The feed names both agents at the change. Reasoning, raw tool calls and the last
 - A filled form that waits for the person keeps its tab, its text and its holds (§4.1). When no tab is left for another one, the next application does not start, and the line says so and what makes room.
 - Start now stops the turn at work, as a new application did before the line. The stopped application waits for the person and does not join the line.
 - An application leaves the line when its turn starts, when the person removes it, and when it leaves work, is settled, is snoozed or is deleted. It also leaves when the person sends its held form or uses its page, since the agent then takes that page only after Hand back. One removed with a turn still due shows Continue or Hand back.
-- The line is kept across a restart. The applications that waited as the app closed start nothing until the person presses Go on or Start now, so nobody finds a form filled in that they did not ask for that day. The turn that was at work goes on by itself, as before.
+- The line is kept across a restart. The applications that waited as the app closed start nothing until the person presses Continue or Start now, so nobody finds a form filled in that they did not ask for that day. The turn that was at work goes on by itself, as before.
 
 The page reads and changes the line through plain calls of the main process ([line-ipc.ts](../apps/desktop/src/main/line-ipc.ts)), so a phone can use the same ones.
 

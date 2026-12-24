@@ -25,6 +25,7 @@ import type { Command } from "./Commands.tsx";
 import { archive, type AskedKind, AskJob, type NamedJob, useSaveJob } from "./job-changes.tsx";
 import { followUpItems } from "./follow-up-items.ts";
 import { pin } from "./job-saves.ts";
+import { workingRows } from "./line-rows.ts";
 import { moveItems } from "./move-items.ts";
 import { PageAddressContext } from "./page-address.ts";
 import { restItems } from "./rest-items.ts";
@@ -141,7 +142,7 @@ export function useJobGroup(
 ) {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { base, threads, searches, now, workingOn } = useFrameData();
+  const { base, threads, searches, now, workingOn, line } = useFrameData();
   const job = useTarget(row?.id);
   const label = job?.company.trim() || job?.role.trim() || t("frame.workingOn");
   const items: Command[] = [];
@@ -176,7 +177,9 @@ export function useJobGroup(
     ...restItems({ t, locale, now, job, state, save: saved }),
     ...followUpItems({ t, locale, job, save: saved }),
     renameItem(t, () => renaming.onStart(application)),
-    ...(workingOn.some(({ id }) => id === application) ? [unreadItem(t, application)] : []),
+    ...(workingRows(workingOn, line).some(({ id }) => id === application)
+      ? [unreadItem(t, application)]
+      : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
     copyIdItem(t, application),
   );
