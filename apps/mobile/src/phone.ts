@@ -1,4 +1,5 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
+import { JobDesk } from "./jobs/desk.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto } from "./native/phone-crypto.ts";
@@ -13,4 +14,5 @@ const clock: Clock = {
 };
 
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
+export const desk = new JobDesk(link);
 export const settings = new AppSettings(safeBox("settings"));

@@ -1,0 +1,28 @@
+// Where the phone shows what the desktop shows, it says it in the desktop's own words.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import desktopAr from "../../desktop/locales/ar/app.json" with { type: "json" };
+import desktopEn from "../../desktop/locales/en/app.json" with { type: "json" };
+import ar from "../locales/ar/app.json" with { type: "json" };
+import en from "../locales/en/app.json" with { type: "json" };
+
+/** Every message of `messages` by its whole key. */
+const flat = (messages: object, before = ""): [string, unknown][] =>
+  Object.entries(messages).flatMap(([key, value]: [string, unknown]) =>
+    typeof value === "object" && value !== null
+      ? flat(value, `${before}${key}.`)
+      : [[`${before}${key}`, value]],
+  );
+
+void test("the words of a card, a step and a stop are the desktop's, in both languages", () => {
+  for (const [phone, desktop] of [
+    [en, desktopEn],
+    [ar, desktopAr],
+  ] as const) {
+    const theirs = new Map(flat(desktop));
+    const { question, site, feed, run, errors, announce, composer, line } = phone;
+    const ours = flat({ question, site, feed, run, errors, announce, composer, line });
+    assert(ours.length > 50);
+    for (const [key, words] of ours) assert.equal(words, theirs.get(key), key);
+  }
+});

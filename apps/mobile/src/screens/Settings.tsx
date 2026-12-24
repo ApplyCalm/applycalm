@@ -48,9 +48,7 @@ export function Settings() {
   if (choices === undefined) return null;
   return (
     <Page>
-      {view.state === "paired" ? (
-        <ComputerCard host={view.host} connection={view.connection} />
-      ) : null}
+      {view.state === "paired" ? <ComputerCard {...view} /> : null}
       {unread || !kept ? (
         <Said tone="danger">{kept ? t("settings.unread") : t("settings.notSaved")}</Said>
       ) : null}

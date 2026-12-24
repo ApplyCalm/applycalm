@@ -6,6 +6,7 @@ import { ROW } from "../link/phone-here.ts";
 void test("a row says what waits, that it is in the line and that only the computer answers it", () => {
   assert.deepEqual(needLines(ROW), ["question"]);
   assert.deepEqual(needLines({ ...ROW, kind: "form", onComputer: true }), ["form", "onComputer"]);
+  assert.deepEqual(needLines({ ...ROW, kind: "ready" }), ["ready", "onComputer"]);
   const both = needLines({ ...ROW, kind: "form", inLine: true, onComputer: true });
   assert.deepEqual(both, ["form", "inLine", "onComputer"]);
 });

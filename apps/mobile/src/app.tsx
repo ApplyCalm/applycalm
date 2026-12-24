@@ -31,6 +31,7 @@ import { usePhoneLanguage } from "./native/this-phone.ts";
 import { Cover } from "./parts/Cover.tsx";
 import { Icon } from "./parts/Icon.tsx";
 import { link, settings } from "./phone.ts";
+import { Application } from "./screens/Application.tsx";
 import { Connect } from "./screens/Connect.tsx";
 import { groupOf } from "./screens/group.ts";
 import { NeedsYou } from "./screens/NeedsYou.tsx";
@@ -47,6 +48,7 @@ export type Screens = {
   readonly connect: undefined;
   readonly unreadable: undefined;
   readonly needsYou: undefined;
+  readonly application: { readonly application: string };
   readonly settings: undefined;
 };
 
@@ -97,17 +99,31 @@ function Navigator() {
   const view = useLink();
   const colours = useColours();
   const language = useLanguage();
+  const dark = useColorScheme() === "dark";
   if (view.state === "starting")
     return <View style={{ flex: 1, backgroundColor: colours.surface }} />;
   return (
     <Stack.Navigator
       screenOptions={({ route }) => ({
         ...barLook(colours, language),
+        // An iPhone asks each screen, and would take the phone's own look and not the app's.
+        statusBarStyle: dark ? "light" : "dark",
         ...(route.name === "settings" ? {} : { headerRight: settingsButton }),
       })}
     >
       {view.state === "paired" ? (
-        <Stack.Screen name="needsYou" component={NeedsYou} options={{ title: t("needs.title") }} />
+        <>
+          <Stack.Screen
+            name="needsYou"
+            component={NeedsYou}
+            options={{ title: t("needs.title") }}
+          />
+          <Stack.Screen
+            name="application"
+            component={Application}
+            options={{ title: t("job.title") }}
+          />
+        </>
       ) : view.state === "unreadable" ? (
         <Stack.Screen name="unreadable" component={Unreadable} options={{ title: NAME }} />
       ) : (

@@ -68,12 +68,13 @@ function Fact({ name, value, icon }: FactProps) {
 }
 
 interface ComputerCardProps {
+  readonly name?: string;
   readonly host: string;
   readonly connection: Connection;
 }
 
 /** The computer this phone is connected to, and the way to forget it. */
-export function ComputerCard({ host, connection }: ComputerCardProps) {
+export function ComputerCard({ name, host, connection }: ComputerCardProps) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -81,6 +82,7 @@ export function ComputerCard({ host, connection }: ComputerCardProps) {
   return (
     <View style={{ gap: SPACE.m }}>
       <Card title={t("settings.computer")}>
+        {name === undefined ? null : <Fact name={t("settings.name")} value={name} />}
         <Fact name={t("settings.connection")} value={text} icon={icon} />
         <Fact name={t("settings.address")} value={host} />
       </Card>

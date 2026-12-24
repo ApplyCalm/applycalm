@@ -89,6 +89,8 @@ export class OpenJob {
   #again = false;
   /** A press whose outcome the next read tells. */
   #pressed: Pressed | undefined;
+  /** The press the person was told of last. */
+  #toldOf: Press | undefined;
 
   constructor(application: string, ask: Ask, connected: boolean) {
     this.#application = application;
@@ -112,13 +114,16 @@ export class OpenJob {
   connection(open: boolean): void {
     const before = this.#connected;
     this.#connected = open;
-    if (!open && before) this.#show({ old: true });
+    if (!open && before) this.#lost();
     // A read that ended without an answer is made again here, and not at once.
     if (open && (!before || this.#again)) this.#look();
   }
 
   /** The computer said that the application changed, or the person asks to read it again. */
   readonly look = (): void => this.#look();
+
+  /** The person has read what was said about their last press. */
+  readonly heard = (): void => this.#show({ told: undefined });
 
   draft(number: number): Draft | undefined {
     return this.#drafts.get(number);
@@ -138,6 +143,11 @@ export class OpenJob {
     if (end.state === "unknown") this.#show({ told: "lost" });
     this.#look();
   };
+
+  /** What was said of an earlier press goes too: the screen says one thing at a time. */
+  #lost(): void {
+    this.#show({ old: true, told: this.#shown.told === "lost" ? "lost" : undefined });
+  }
 
   #show(change: Partial<JobShown>): void {
     this.#shown = { ...this.#shown, ...change };
@@ -183,8 +193,16 @@ export class OpenJob {
   }
 
   #settled(pressed: Pressed | undefined, job: PhoneJob): Partial<JobShown> {
-    if (pressed === undefined || pressed !== this.#pressed) return {};
+    if (pressed === undefined || pressed !== this.#pressed) return this.#outdated(job);
     this.#pressed = undefined;
+    this.#toldOf = pressed.press;
     return { sending: undefined, told: toldOf(pressed, job) };
+  }
+
+  /** Nobody is told to send again what someone else has answered since. */
+  #outdated(job: PhoneJob): Partial<JobShown> {
+    const { told } = this.#shown;
+    if (this.#toldOf === undefined || (told !== "notArrived" && told !== "notTaken")) return {};
+    return stillWaits(this.#toldOf, job) ? {} : { told: "answered" };
   }
 }

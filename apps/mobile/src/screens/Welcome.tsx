@@ -20,7 +20,13 @@ import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { useLink } from "../use.ts";
 
-function Need({ icon, text }: { readonly icon: LucideIcon; readonly text: string }) {
+interface NeedProps {
+  readonly icon: LucideIcon;
+  readonly text: string;
+  readonly help?: string;
+}
+
+function Need({ icon, text, help }: NeedProps) {
   const beside = useBeside();
   return (
     <View
@@ -28,7 +34,14 @@ function Need({ icon, text }: { readonly icon: LucideIcon; readonly text: string
       style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.m, padding: SPACE.l }}
     >
       <Icon icon={icon} before="body" />
-      <Words fills={beside === "row"}>{text}</Words>
+      <View style={{ flexGrow: beside === "row" ? 1 : 0, flexShrink: 1 }}>
+        <Words>{text}</Words>
+        {help === undefined ? null : (
+          <Words size="small" tone="inkMuted">
+            {help}
+          </Words>
+        )}
+      </View>
     </View>
   );
 }
@@ -60,7 +73,7 @@ export function Welcome() {
         </View>
       )}
       <Card title={t("welcome.needs")}>
-        <Need icon={Monitor} text={t("welcome.desktop")} />
+        <Need icon={Monitor} text={t("welcome.desktop")} help={t("welcome.desktopFrom")} />
         <Need icon={Wifi} text={t("welcome.network")} />
         <Need icon={Smartphone} text={t("welcome.access")} />
       </Card>

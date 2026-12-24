@@ -28,6 +28,8 @@ export interface WordsProps extends Pick<
   readonly centred?: boolean;
   /** A heading a screen reader can jump to. */
   readonly heading?: boolean;
+  /** An address of a site, which is read from left to right in every language. */
+  readonly address?: boolean;
   /** Takes the room beside other parts of its row, and no more. */
   readonly fills?: boolean;
 }
@@ -41,6 +43,7 @@ export function Words(props: WordsProps) {
     centred,
     heading,
     fills,
+    address,
     ...text
   } = props;
   const colours = useColours();
@@ -61,6 +64,7 @@ export function Words(props: WordsProps) {
         lineHeight: Math.round(SIZE[size] * LINE_HEIGHT[language]),
         paddingBottom: below,
         marginBottom: -below,
+        ...(address === true ? { writingDirection: "ltr" as const } : {}),
         textAlign: centred === true ? "center" : "start",
       }}
     />
