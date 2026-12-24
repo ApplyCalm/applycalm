@@ -37,6 +37,7 @@ export async function lentTab(page: WebContents, folder: string) {
   await takenAsOtherStarts(page, join(folder, "taken"));
   await pressedAsOtherOpens(page, join(folder, "pressed"));
   await lentAsNoteWritten(page, join(folder, "noting"));
+  await personsAgain(page, join(folder, "persons"));
   await sentBeforeOtherFails(page, join(folder, "sent"));
   await sentDuringOther(page, join(folder, "during"));
   await sentAsLinkFails(page, join(folder, "link"));
@@ -220,6 +221,31 @@ async function takenAsOtherStarts(page: WebContents, folder: string) {
 export async function letGoNotes(workspace: Workspace, application: number) {
   const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
   return events.filter((event) => event.kind === "heldLetGo").length;
+}
+
+/**
+ * A tab only the person of the first application used is theirs alone again once a turn failed to
+ * start there, the other's or its own, and once it is back at work. So no turn reads what they
+ * open there next before Hand back.
+ */
+async function personsAgain(page: WebContents, folder: string) {
+  const workspace = openWorkspace(folder);
+  const [first, other] = [await workspace(newJob()), await workspace(newJob())];
+  const { readers } = turnsOnTab(page, workspace, folder, { harness: failing, line: () => first });
+  for (const bind of ["bindPersons", "bindPrimary"] as const)
+    for (const starts of [other, first]) {
+      tabOwners[bind](page.id, first);
+      const before = tabOwners.turnOf(page.id);
+      await readers.readerFor(starts);
+      assert.equal(tabOwners.turnOf(page.id), starts);
+      readers.giveBack(starts);
+      const now = () => [tabOwners.ownerOf(page.id), tabOwners.turnOf(page.id)];
+      assert.deepEqual(now(), [first, before]);
+      tabOwners.leaveOwner(first);
+      readers.returns(first);
+      assert.deepEqual(now(), [first, before]);
+    }
+  await leave(readers, first);
 }
 
 /**
