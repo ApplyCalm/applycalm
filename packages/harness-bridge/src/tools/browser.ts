@@ -81,11 +81,19 @@ const BrowserAct = Tool.make("ac_browser_act", {
 
 export const BrowserToolkit = Toolkit.make(BrowserSnapshot, BrowserNavigate, BrowserAct);
 
+/**
+ * A scroll or a move the agent chose after it looked at the person's other applications (§3.6). It
+ * shows on no card, and a page can read which one was made.
+ */
+export interface AfterLook {
+  readonly refused: "looked_at_others";
+}
+
 /** The tab of one run, which the tools read, move and act on. */
 export interface BrowserRun {
   readonly snapshot: () => Promise<SnapshotResult>;
-  readonly navigate: (target: Target) => Promise<NavigateResult>;
-  readonly act: (action: Act) => Promise<ActResult>;
+  readonly navigate: (target: Target) => Promise<NavigateResult | AfterLook>;
+  readonly act: (action: Act) => Promise<ActResult | AfterLook>;
   /** Whether a button the guard refuses gives the person the tab, as in a fill turn (§4.4). */
   readonly handsOver: boolean;
 }
@@ -112,6 +120,9 @@ const REFUSALS = {
     "The tab shows no page: its address is on a host that could not be found, as a dead link's is. Go on with your task without that page.",
 } as const;
 
+const LOOKED_AT_OTHERS =
+  "You looked at the person's other applications in this turn, so ApplyCalm no longer scrolls for you or follows a link of the page until the turn ends. You can still open the job link or the confirmed form, and fill fields once the person allows each step. Go on with that.";
+
 const NAVIGATE_REFUSALS = {
   unknown_link:
     "The latest read shows no link with that ref. Read the page again and name a link from it.",
@@ -122,6 +133,7 @@ const NAVIGATE_REFUSALS = {
     "No page of this application named that host. Open the job link, or a link of a read that leads there.",
   unconfirmed_host:
     "While you fill, ApplyCalm opens only the job link and pages on the sites the person confirmed: the scheme, host and port of the last form they confirmed on each host they have not taken back, and its https site too when that form is plain http on its scheme's own port. That page is on a site the person has not confirmed, so the tab stays on the page it was on. Do not open that page again. Read the page the tab is on and go on filling as your task says. Open the form the person confirmed, with ac_browser_navigate's target confirmed-form, only when the tab does not show the form, since opening it loads it afresh and can lose what is in its fields. Only when the form itself goes on at that page: first fill what the page the tab shows still lets you; then ask every question still to ask about that page's fields in no frame, once ApplyCalm has put a value of yours in one of them, since a read does not show a frame's site; then end your turn if you asked any question this turn, or call ac_handoff with site_not_confirmed, naming the page you tried to open, and end your turn if you asked none. Otherwise end the fill as your task and every refusal before this one say.",
+  looked_at_others: LOOKED_AT_OTHERS,
   form_taken_back:
     "The person took back the site of the form they confirmed, so the fill cannot go on: ApplyCalm did not open that page, and the tab stays on the page it was on. Ask nothing more for that form, as nothing can fill it now. End your turn if you asked any question this turn. When you asked none, call ac_handoff with site_not_confirmed, telling the person that the form's site is no longer confirmed, and end your turn.",
   not_filling:
@@ -187,6 +199,7 @@ const ACT_REFUSALS = {
   not_focusable:
     "Keys go only to a field the form holds itself, an input, a select list or a text area, while it holds the focus. A key on any other element, even one the read shows as a field or a choice, can pass to a field it does not show. Use type, select or check on it instead, or leave it.",
   persons_tab: PERSONS_TAB,
+  looked_at_others: LOOKED_AT_OTHERS,
   waits_for_yes:
     "ApplyCalm did not do this yet. The person has a question on their screen about this step, or about one you sent before it, and has not answered. Call ac_browser_act again now with exactly the same action to go on waiting. If you sent several actions at the same time, send each of them again as it was. Do nothing else until they answer.",
   not_allowed:
@@ -270,7 +283,7 @@ export function offeredRefusal(options: readonly string[], more: boolean, nested
 }
 
 /** What the act did, or why it did not, in words for the agent of a turn that `handsOver` or not. */
-function acted(result: ActResult, handsOver: boolean) {
+function acted(result: ActResult | AfterLook, handsOver: boolean) {
   if ("acted" in result) return Effect.succeed(result);
   if ("options" in result) {
     const nested = "refused" in result && result.refused === "answer_not_kept";
@@ -288,7 +301,7 @@ function acted(result: ActResult, handsOver: boolean) {
 }
 
 /** The page that opened, or why none did, in words the agent can act on. */
-function opened(result: NavigateResult) {
+function opened(result: NavigateResult | AfterLook) {
   if ("opened" in result) return Effect.succeed(result.opened);
   if ("refused" in result) return Effect.fail({ message: moveRefusal(result.refused) });
   return Effect.fail({ message: `The page did not open: ${result.failed}.` });
@@ -321,9 +334,9 @@ function seen(result: SnapshotResult) {
 }
 
 /** What came of an act, and that the page opened a box, also when the act then failed. */
-function actedOn(result: ActResult, handsOver: boolean) {
+function actedOn(result: ActResult | AfterLook, handsOver: boolean) {
   const told = acted(result, handsOver);
-  if (result.openedBox === undefined) return told;
+  if (!("openedBox" in result) || result.openedBox === undefined) return told;
   return Effect.mapBoth(told, {
     onSuccess: (done) => ({ ...done, box: OPENED_BOX }),
     onFailure: ({ message }) => ({ message: `${message} ${OPENED_BOX}` }),

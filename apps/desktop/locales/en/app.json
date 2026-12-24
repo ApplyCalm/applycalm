@@ -35,6 +35,12 @@
       "on": "On",
       "off": "Off"
     },
+    "others": {
+      "label": "Let the agent look at your other applications",
+      "description": "The agent can then search and read your other applications, for example to reuse an answer you gave. Their company, role, status, dates and your answers go to its AI provider. It can also suggest a new application, and you decide whether to add it. Each application it looked at is named in the application where it worked.",
+      "on": "On",
+      "off": "Off"
+    },
     "activity": {
       "section": "Activity",
       "label": "Level of detail",
@@ -1375,6 +1381,17 @@
     "askedServer": "{{server}} asked for your permission",
     "askedQuestions": "The agent asked you a question",
     "askedSteps": "The agent asked to do something in the page",
+    "application": "The agent suggests a new application",
+    "company": "Company",
+    "role": "Role",
+    "jobLink": "Link to the job",
+    "adds": "If you add it, it joins your list and waits there. ApplyCalm opens the page once you press Continue in it.",
+    "addsNoLink": "If you add it, it joins your list and waits there. The agent looks for the job’s page once you press Continue in it.",
+    "addApplication": "Add application",
+    "addNothing": "Don’t add",
+    "askedApplication": "The agent suggested a new application",
+    "added": "You added it",
+    "notAdded": "You did not add it",
     "allowed": "You allowed it",
     "refused": "You did not allow it",
     "refusedSteps": "You did not allow it, so nothing changed. Write to the agent if you want something else.",

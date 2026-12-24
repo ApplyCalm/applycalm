@@ -19,7 +19,7 @@ import { browserCalls, toolCalls } from "./job-calls.ts";
 import { goingTurns } from "./job-going.ts";
 import { type PersonHelpers, personHelpers, turnHelpers } from "./helper-runs.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
-import { fieldsNow } from "./job-pointed.ts";
+import { type FieldReads, fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -34,6 +34,7 @@ import { forcedEnd } from "./forced-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
+import { helpersAfterLook, turnLooks } from "./turn-looks.ts";
 import { askedTab, turnSteps } from "./turn-steps.ts";
 import { hears, leavesUntold, startsUntold, type Untold } from "./untold-turns.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
@@ -368,13 +369,14 @@ async function toolsOf(
     driven.run = run;
     return fillOwner(runs, application, driven, run);
   };
+  const looks = turnLooks(runs, scope, () => made.onTab === true);
   const reach = oneReach({
     browser: openPages,
     drive,
-    helpers: () => turnHelpers(runs, scope, made),
+    helpers: () => helpersAfterLook(turnHelpers(runs, scope, made), looks.looked),
     page,
   });
-  const steps = turnSteps(runs, scope, () => owner()?.taken);
+  const steps = turnSteps(runs, scope, () => owner()?.taken, looks.looked);
   if (scope.tools === undefined) {
     const tab = askedTab(await reach.browser(), steps);
     const browsing = browserCalls(options, scope, tab.asked);
@@ -387,7 +389,8 @@ async function toolsOf(
       site: () => hostOf(page().getURL()),
     });
   }
-  return scope.tools({ run, ...reach, steps, fields: (stops) => fieldsNow(reader, stops) });
+  const fields: FieldReads["fields"] = (stops) => fieldsNow(reader, stops);
+  return scope.tools({ run, ...reach, steps, fields, ...looks });
 }
 
 /**

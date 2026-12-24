@@ -67,8 +67,8 @@ export async function packTurnScope(
   link: string,
 ): Promise<TurnScope> {
   const data = await next.workspace(approvedData(next.folder, application, keptPack));
-  const tools = ({ run }: TurnTools) =>
-    startPackTools({ folder: next.folder, run }, () => next.changed(application));
+  const tools = ({ run, threads }: TurnTools) =>
+    startPackTools({ folder: next.folder, run, threads }, () => next.changed(application));
   const saved = Effect.map(listSavedAnswers, (all) =>
     all.map(({ question, answer, language }) => ({ question, answer, language })),
   );
@@ -94,8 +94,8 @@ export async function emailTurnScope(
   link: string,
 ): Promise<TurnScope> {
   const data = await next.workspace(approvedData(next.folder, application, keptDraft));
-  const tools = ({ run }: TurnTools) =>
-    startEmailTools({ folder: next.folder, run }, () => next.changed(application));
+  const tools = ({ run, threads }: TurnTools) =>
+    startEmailTools({ folder: next.folder, run, threads }, () => next.changed(application));
   const turn = async (signal: AbortSignal) =>
     emailTurn({ ...data, ...(await toldAfterSiteTo(next, application, signal)) });
   return { application, link, turn, tools };

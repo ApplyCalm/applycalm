@@ -269,7 +269,7 @@ async function fitAfter(
     fitTurn(job, await toldAfterSiteTo(next, application, stops));
   const tools = (made: TurnTools) =>
     startFitTools(
-      { folder: next.folder, run: made.run },
+      { folder: next.folder, run: made.run, threads: made.threads },
       () => next.changed(application),
       made.helpers(),
     );

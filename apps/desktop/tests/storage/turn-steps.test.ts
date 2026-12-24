@@ -30,7 +30,7 @@ async function turn(workspace: Workspace, folder: string, inSettings: StepMode) 
   const { application, options } = await setup(workspace, folder, () => fakeHarness([]));
   await confirm(workspace, application, ORCHARD);
   const run = await workspace(startRun(application, "codex"));
-  const settings = { mode: inSettings };
+  const settings = { mode: inSettings, looked: false };
   const [ended, taken] = [new AbortController(), new AbortController()];
   let shown = Promise.withResolvers<void>();
   const live = approvals({
@@ -51,6 +51,7 @@ async function turn(workspace: Workspace, folder: string, inSettings: StepMode) 
     { options: { ...options, stepMode: () => settings.mode }, approvals: live },
     { application, run, ended: ended.signal, agent: options.agentOf(undefined) },
     () => taken.signal,
+    () => settings.looked,
   )({ act, after: async (_, result) => result, inTurn: (step) => step() });
   return {
     application,
@@ -117,6 +118,22 @@ void test("the mode of Settings holds until the person picks one for the applica
     await last.heard;
     assert.equal(typed.length, 4);
   }),
+);
+
+void test(
+  "once the agent looked at another application, each step asks whatever the mode is",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace, folder) => {
+      const { act, asked, pick, settings, typed } = await turn(workspace, folder, "fill");
+      await pick("fill");
+      assert.deepEqual(await act(), { acted: true });
+      settings.looked = true;
+      const { heard, answer } = await asked();
+      answer(false);
+      assert.deepEqual(await heard, { refused: "not_allowed" });
+      assert.equal(typed.length, 1);
+    }),
 );
 
 void test("the page is told of the application's own mode, and of none before a pick", LIMIT, () =>

@@ -225,6 +225,8 @@ export const ApprovalKind = Schema.Literals([
   "questions",
   // Steps in the page, which ApplyCalm asks about itself, with any agent (step-modes.ts).
   "steps",
+  // A new application the agent proposes, which ApplyCalm asks about itself too.
+  "application",
 ]);
 export type ApprovalKind = typeof ApprovalKind.Type;
 

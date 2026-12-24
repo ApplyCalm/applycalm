@@ -93,6 +93,14 @@ export const HarnessAsk = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
   Schema.Struct({ kind: Schema.Literal("steps"), steps: Schema.Array(AskStep) }),
+  /** A job the agent proposes to add as an application of its own (tools/threads.ts). */
+  Schema.Struct({
+    kind: Schema.Literal("application"),
+    company: Schema.String,
+    role: Schema.String,
+    /** The job's whole address, or none when the agent has only its name. */
+    link: Schema.optionalKey(Schema.String),
+  }),
 ]);
 export type HarnessAsk = typeof HarnessAsk.Type;
 

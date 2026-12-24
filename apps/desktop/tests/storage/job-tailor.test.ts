@@ -221,6 +221,8 @@ async function startTools(scope: TurnScope, run: number) {
     page: unused,
     steps: unused,
     fields: unused,
+    threads: undefined,
+    looked: () => false,
   });
 }
 

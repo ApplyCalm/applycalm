@@ -25,6 +25,8 @@ export const choiceFields = {
   askBeforeForget: Schema.optionalKey(Schema.Boolean),
   /** The mode of an application the person picked none for. */
   stepMode: Schema.optionalKey(StepMode),
+  /** Whether the agent may look at the person's other applications (ARCHITECTURE §3.6). */
+  looksAtOthers: Schema.optionalKey(Schema.Boolean),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -43,6 +45,7 @@ export const DEFAULT_CHOICES: Choices = {
   askBeforeArchive: true,
   askBeforeForget: true,
   stepMode: "fill",
+  looksAtOthers: false,
 };
 
 /** The choices among `settings`, and nothing else of them. */

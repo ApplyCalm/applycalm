@@ -14,6 +14,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     askBeforeArchive: true,
     askBeforeForget: true,
     stepMode: "fill",
+    looksAtOthers: false,
   });
 });
 

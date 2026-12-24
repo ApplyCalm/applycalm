@@ -8,7 +8,7 @@ import type { NavigateResult } from "@applycalm/browser-engine/navigate";
 import type { SnapshotResult } from "@applycalm/browser-engine/snapshot";
 import type { CallCame, CallDid } from "@applycalm/core/run-calls";
 import { addRunEvent } from "@applycalm/core/runs";
-import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
+import type { AfterLook, BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import type { CallHeard } from "@applycalm/harness-bridge/tools/server";
 import { Effect } from "effect";
 import type { JobRunOptions } from "./job-run.ts";
@@ -16,7 +16,11 @@ import type { JobRunOptions } from "./job-run.ts";
 type RefusalOf<Result> = Result extends { readonly refused: infer Reason extends string }
   ? Reason
   : never;
-type Refusal = RefusalOf<SnapshotResult> | RefusalOf<NavigateResult> | RefusalOf<ActResult>;
+type Refusal =
+  | RefusalOf<SnapshotResult>
+  | RefusalOf<NavigateResult>
+  | RefusalOf<ActResult>
+  | RefusalOf<AfterLook>;
 
 const REFUSED: Record<Refusal, CallCame> = {
   persons_tab: "personsTab",
@@ -60,10 +64,11 @@ const REFUSED: Record<Refusal, CallCame> = {
   not_allowed: "notAllowed",
   no_yes_came: "notAllowed",
   changed_since_yes: "readAgain",
+  looked_at_others: "afterLook",
 };
 
 /** What came of a read, a move or an act, by its own result. */
-function cameOf(result: SnapshotResult | NavigateResult | ActResult): CallCame {
+function cameOf(result: SnapshotResult | NavigateResult | ActResult | AfterLook): CallCame {
   if ("refused" in result) return REFUSED[result.refused];
   // A page that says nothing of the answer as it sends its form did not take it for certain.
   if ("pagePosted" in result) return result.kept === false ? "sendsNotHeld" : "pageSends";
@@ -146,7 +151,7 @@ export function actUnheard(kept: Kept, scope: CallScope) {
 /** `base`, the browser's tools of run `scope.run`, with each call kept in the run once it ends. */
 export function browserCalls(kept: Kept, scope: CallScope, base: BrowserRun): BrowserRun {
   const keep = keeper(kept, scope);
-  const keeping = async <Result extends SnapshotResult | NavigateResult | ActResult>(
+  const keeping = async <Result extends SnapshotResult | NavigateResult | ActResult | AfterLook>(
     did: CallDid,
     call: Promise<Result>,
   ) => {

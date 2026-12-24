@@ -84,11 +84,26 @@ function Server({ ask }: { readonly ask: Ask<"server"> }) {
   );
 }
 
+function NewApplication({ ask }: { readonly ask: Ask<"application"> }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Line label={t("approval.company")} text={ask.company} />
+      <Line label={t("approval.role")} text={ask.role} />
+      <Text label={t("approval.jobLink")} text={ask.link} />
+      <p className="mt-3 text-body text-pretty">
+        {ask.link === undefined ? t("approval.addsNoLink") : t("approval.adds")}
+      </p>
+    </>
+  );
+}
+
 /** What a yes to `ask` lets the agent do. */
 function Asked({ ask }: { readonly ask: Judged }) {
   const { t } = useTranslation();
   if (ask.kind === "server") return <Server ask={ask} />;
   if (ask.kind === "steps") return <ApprovalSteps steps={ask.steps} />;
+  if (ask.kind === "application") return <NewApplication ask={ask} />;
   return (
     <>
       {ask.kind === "command" ? <Command ask={ask} /> : null}
@@ -142,7 +157,11 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
   const many = ask.kind === "steps" && ask.steps.length > 1;
   const allows: Partial<Record<Judged["kind"], string>> = {
     permissions: t("approval.allowWork"),
+    application: t("approval.addApplication"),
     steps: many ? t("approval.allowAllSteps") : t("approval.allowSteps"),
+  };
+  const refuses: Partial<Record<Judged["kind"], string>> = {
+    application: t("approval.addNothing"),
   };
   return (
     <ShownRoom value={room}>
@@ -160,7 +179,7 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
           {allows[ask.kind] ?? t("approval.allow")}
         </Button>
         <Button disabled={noNo} onClick={() => answer({ allowed: false })}>
-          {many ? t("approval.refuseAllSteps") : t("approval.refuse")}
+          {many ? t("approval.refuseAllSteps") : (refuses[ask.kind] ?? t("approval.refuse"))}
         </Button>
       </div>
     </ShownRoom>
