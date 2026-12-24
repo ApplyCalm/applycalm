@@ -3,7 +3,9 @@
 // (Next 338).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { type FeedEvent, type JobView, knownEnd } from "../../shared/job.ts";
-import type { FeedItem, RunEnd } from "../preview/model.ts";
+import type { FeedItem } from "../preview/model.ts";
+import type { RunEnd } from "../preview/run-end.ts";
+import { limitEndOf } from "./limit-end.ts";
 
 /** The ends of a run the app closed on, whose button goes on with it and tries nothing again. */
 export const CONTINUES: readonly RunEnd[] = ["cutOff", "notStarted"];
@@ -55,7 +57,11 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
     return [{ kind: "ended", at, reason, retryOff: true }];
   const said = event.said === undefined ? {} : { said: event.said };
   const account = run.ranAccount === null ? {} : { account: run.ranAccount };
-  return [{ kind: "ended", at, reason, ...said, ...ran, ...account }];
+  const latest = event === run.last && run.workOn;
+  const resetsAt = "resetsAt" in event ? event.resetsAt : undefined;
+  const limit =
+    reason === "usageLimit" ? { limit: limitEndOf(run.view, run.run, { resetsAt, latest }) } : {};
+  return [{ kind: "ended", at, reason, ...said, ...ran, ...account, ...limit }];
 }
 
 /** The feed's last word when the next step never started before the app closed: Continue does. */

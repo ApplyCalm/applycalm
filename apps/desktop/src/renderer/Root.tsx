@@ -30,6 +30,7 @@ import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
+import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { failedInRoute, providerInRoute } from "./settings/providers/provider-route.ts";
 import { isSettings, sectionInRoute } from "./settings/sections.ts";
@@ -86,13 +87,15 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         section={section}
         state={state}
         providers={
-          <LiveProviders
-            visible={section === "providers"}
-            state={state}
-            selected={id}
-            failed={failedInRoute(route)}
-            selectedAccount={account}
-          />
+          <HeardLimits>
+            <LiveProviders
+              visible={section === "providers"}
+              state={state}
+              selected={id}
+              failed={failedInRoute(route)}
+              selectedAccount={account}
+            />
+          </HeardLimits>
         }
         sites={<LiveSites />}
         phones={<LivePhones visible={section === "phones"} />}

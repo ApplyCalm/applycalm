@@ -2,7 +2,7 @@
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import type { RefusedReason } from "../../shared/import.ts";
 import type { ProviderId } from "../../shared/providers.ts";
-import type { RunEnd } from "../preview/model.ts";
+import type { RunEnd } from "../preview/run-end.ts";
 
 export type Fix =
   /** The provider's page in Settings, whose first row installs it. */
@@ -54,6 +54,8 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   piEffort: levelOf("pi"),
   openCodeEffort: levelOf("opencode"),
   cliEffort: (ended) => (ended.cli === undefined ? [AGENT] : levelOf(ended.cli)(ended)),
+  // The same model meets the same limit until it resets, and another agent does not.
+  usageLimit: onlyAgent,
   modelNotListed: onlyMenu,
   piPictures: onlyMenu,
   picturesUnsupported: onlyMenu,

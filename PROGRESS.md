@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.
 - 2026-12-25 An application goes on by itself once a usage limit resets, by the person's yes. It takes its place in the waiting line, and starts nothing while the person has the tab or a form or question waits.
 - 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
 - 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
 - 2026-12-25 Taking a site back in Settings stops an agent that is still starting for it, so your profile and CV don't go to your AI provider. An agent that already has its task goes on, and may no longer act on that site.
 - 2026-12-25 Undo on a deleted draft waits while the drafts are read, so a press is never lost. A chip over the message box loses the name of what you deleted, and says why it sends nothing once you took the site back.
-- 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.

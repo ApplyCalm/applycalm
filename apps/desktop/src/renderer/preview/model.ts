@@ -9,7 +9,9 @@ import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
 import type { Looks } from "../workspace/live-looks.ts";
+import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
+import type { RunEnd } from "./run-end.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -307,6 +309,8 @@ export type FeedItem =
       readonly cli?: CliProvider;
       /** The added Codex account that ran it, if one did. */
       readonly account?: string;
+      /** For `usageLimit`: who ran it, and what comes at the reset. */
+      readonly limit?: LimitEnd;
     }
   /**
    * A page of `site` sent a form no one pressed to send, and ApplyCalm held it, so the tab is the
@@ -361,73 +365,6 @@ export type FeedItem =
       readonly body: string;
       readonly file: string;
     };
-
-/**
- * Why a run ended early: Codex would not run or stopped, or the person pressed Stop.
- * "modelNotListed": the person's Codex is set to a model outside its own list, which a locked turn
- * needs. "codexError": Codex ended the turn with an error and said why. "noCv": the
- * person has no CV, so no turn could propose one. "tookControl": the person took the browser from
- * the agent while it filled the form. "otherApplication": the person set the agent to work on
- * another application, as one is worked on at a time. "notPublic": the tools ended the turn at a page
- * off the public web, or on a site ApplyCalm could not check. "tabCrashed": the page the agent
- * worked on crashed. "noPage": the search for a job named in
- * words ended with no page a result listed. "noResults": its searches listed no page at all.
- * "piPictures": a model Pi ran could not read the pictures. "sentForm": the person's Send it on a
- * held form stopped a job link's turn. "forced": the agent did not answer Stop, so ApplyCalm ended
- * its program. "excludedCvLeftWork": a CV kept an excluded entry, and the
- * application has left work, so nothing waits on its fix.
- */
-export type RunEnd =
-  | "piPictures"
-  | "sentForm"
-  | "forced"
-  | "excludedCvLeftWork"
-  | "tinyfishKey"
-  | "openCodeSearch"
-  | "providerChanged"
-  | "openCodeCleanup"
-  | "piFailed"
-  | "piEffort"
-  | "piLink"
-  | "piStopped"
-  | "searchEnded"
-  | "openCodeFailed"
-  | "cliFailed"
-  | "cliMissing"
-  | "cliSignedOut"
-  | "cliLink"
-  | "cliStopped"
-  | "cliEffort"
-  | "openCodeEffort"
-  | "codexMissing"
-  | "codexVersion"
-  | "signedOut"
-  | "signInLocked"
-  | "serverName"
-  | "homeChanged"
-  | "folderUnusable"
-  | "accountFolderChanged"
-  | "modelNotListed"
-  | "picturesUnsupported"
-  | "stopped"
-  | "cutOff"
-  | "wentOn"
-  | "notStarted"
-  | "codexError"
-  | "byPerson"
-  | "noCv"
-  | "excludedCv"
-  | "excludedCvCard"
-  | "savedCvGone"
-  | "tookControl"
-  | "otherApplication"
-  | "notPublic"
-  | "notPublicQuestion"
-  | "notPublicSaved"
-  | "tabCrashed"
-  | "noPage"
-  | "noResults"
-  | "laterBuild";
 
 export interface Field {
   readonly name: string;

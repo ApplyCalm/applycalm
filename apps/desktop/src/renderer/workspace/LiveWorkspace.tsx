@@ -13,7 +13,7 @@ import { choicesOf } from "../../shared/choices.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
-import { type Changed, offerArchive } from "../frame/job-saves.ts";
+import { type Changed, offerArchive, snooze } from "../frame/job-saves.ts";
 import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
 import { undos } from "../frame/undo.ts";
 import { useLanguage } from "../i18n.ts";
@@ -221,6 +221,11 @@ const actionsFor = (
   openEmailDraft: () => window.applycalm.openEmailDraft(application),
   steerQueued: (of) => window.applycalm.steerJobMessage({ application, ...of }),
   removeQueued: (of) => window.applycalm.removeJobMessage({ application, ...of }),
+  limits: {
+    wait: () => window.applycalm.waitForReset(application),
+    callOff: () => window.applycalm.callOffWait(application),
+    snooze: (until) => snooze({ id: application, role }, until.toISOString(), null),
+  },
   documentText: (id, copy) =>
     window.applycalm.jobDocument({
       application,

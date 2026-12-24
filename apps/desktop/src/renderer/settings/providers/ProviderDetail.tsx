@@ -10,6 +10,7 @@ import { StatusLine, Version } from "./ProvidersPanel.tsx";
 import { type CheckPhase, providerStatus } from "./provider-status.ts";
 import { foundInWords, type ProviderStatus, providerName } from "./provider-words.ts";
 import { CliRows, type CliProps } from "./CliRows.tsx";
+import { LimitRow } from "./LimitRow.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
@@ -341,6 +342,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         />
         <LocationRow provider={provider} />
         <ModelRows {...props} openCodeKey={openCodeKey} />
+        {missing ? null : <LimitRow provider={provider.id} />}
       </div>
     </>
   );

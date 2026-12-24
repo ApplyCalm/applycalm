@@ -42,6 +42,7 @@ const agents = (t: TFunction): Words => [
 
 const others = (t: TFunction): Words => [
   ["stopped", t("job.why.stopped")],
+  ["usageLimit", t("job.why.usageLimit")],
   ["byPerson", t("job.why.byPerson")],
   ["tookControl", t("run.endedWhy.tookControl")],
   ["otherApplication", t("job.why.otherApplication")],
