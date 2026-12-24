@@ -66,18 +66,18 @@ function lookNow(page: WebContents, by: PressedBy, press?: Press): Look {
  * frame, and no other frame can name a button the person pressed. When it may have told of another
  * press, no button is known.
  */
-export async function saidAt({ said, press }: Look): Promise<Said> {
+export async function saidAt({ said, press, addresses }: Look): Promise<Said> {
   const read = await said;
-  const landed = press === undefined ? "untold" : landedOn(press);
+  const landed = press === undefined ? "untold" : landedOn(press, addresses);
   if (landed === "untold") return read;
   const others = [...read].map(([id, one]) => [id, { ...one, pressed: "" }] as const);
   return new Map(landed === "doubt" ? others : [...others, [landed.frame, landed.said]]);
 }
 
 /** Whether the press of `look` may have been on a button that sends, though which is in doubt. */
-export const mayHaveSent = ({ press }: Look): boolean =>
+export const mayHaveSent = ({ press, addresses }: Look): boolean =>
   press !== undefined &&
-  landedOn(press) === "doubt" &&
+  landedOn(press, addresses) === "doubt" &&
   press.told.some(({ said }) => pressSends(said));
 
 /** Notes what `page` shows now, as the person presses in it, and what their press lands on. */

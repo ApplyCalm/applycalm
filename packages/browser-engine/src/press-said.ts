@@ -1,6 +1,6 @@
 // What the page a press landed in showed then, before the page heard the press. The app hears a
 // press first, but a busy page answers what the app asks of it only after the press ran, when its
-// form may be gone. So a reader in the page (press-reader.ts) tells it as the press lands. A frame has no reader.
+// form may be gone. So a reader in each frame (press-reader.ts) tells it as the press lands there.
 import { Schema } from "effect";
 import type { WebContents } from "electron";
 import type { PageSaid } from "./outcome.ts";
@@ -25,9 +25,14 @@ export const readSaid = Schema.decodeUnknownOption(Shown);
 /** What a frame tells of a press: what it showed then, and when the press came. */
 export const ToldSchema = Schema.Struct({ at: Schema.Finite, said: Shown });
 
-/** What one frame told of one press. */
-interface Told {
+/** A frame that told of a press, as Electron names it. Nothing the frame says of itself counts. */
+export interface Teller {
   readonly frame: number;
+  readonly address: string;
+}
+
+/** What one frame told of one press. */
+interface Told extends Teller {
   readonly at: number;
   readonly said: PageSaid;
 }
@@ -45,10 +50,10 @@ const HEARD_WITHIN_MS = 1000;
 const HEARD_SOON_MS = 50;
 // The clocks of the page and the app tell one moment this far apart at most.
 const CLOCKS_MS = 20;
-// The presses kept for a page that has yet to tell of them.
+// The presses kept for a tab whose frames have yet to tell of them, and what is kept of each.
 const MOST_KEPT = 5;
 
-/** The last presses in one page. */
+/** The last presses in one tab, whichever of its frames each landed in. */
 export function pressesIn() {
   let kept: readonly Press[] = [];
   return {
@@ -67,7 +72,7 @@ export function pressesIn() {
       const sure = first?.told.length === 0 && first.at <= one.at + HEARD_SOON_MS;
       const of = sure ? [first] : may;
       for (const press of of) {
-        press.told.push(one);
+        press.told.splice(MOST_KEPT - 1, 1, one);
         press.among = Math.max(press.among, of.length);
       }
     },
@@ -78,24 +83,31 @@ export function pressesIn() {
   };
 }
 
+export const hostOf = (address = ""): string => URL.parse(address)?.host ?? "";
+
 /**
  * What the frame that `press` landed in showed then, "untold" when none told of it, or "doubt" when
- * what was told may be of another press that names another button.
+ * what was told may be of another press that names another button. A frame that is on another site
+ * than its address in `addresses`, taken as the app heard the press, is in doubt too.
  */
-export function landedOn({ told, among }: Press): Told | "untold" | "doubt" {
+export function landedOn(
+  { told, among }: Press,
+  addresses: ReadonlyMap<number, string>,
+): Told | "untold" | "doubt" {
   const last = told.at(-1);
   if (last === undefined) return "untold";
   const same = told.every(
     ({ frame, said }) => frame === last.frame && said.pressed === last.said.pressed,
   );
-  return same && told.length >= among ? last : "doubt";
+  const there = hostOf(addresses.get(last.frame)) === hostOf(last.address);
+  return same && there && told.length >= among ? last : "doubt";
 }
 
 const heard = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
 
-/** The frame `frame` of `page` told of a press, which counts only when the app heard it there. */
-export const pressTold = (page: WebContents, frame: number, told: typeof ToldSchema.Type): void =>
-  heard.get(page)?.told({ frame, ...told });
+/** The frame `teller` of `page` told of a press, which counts only when the app heard it there. */
+export const pressTold = (page: WebContents, teller: Teller, told: typeof ToldSchema.Type): void =>
+  heard.get(page)?.told({ ...teller, ...told });
 
 /** Keeps the presses in `page` from now on, until it leaves for another document. */
 export function keepPresses(page: WebContents): void {

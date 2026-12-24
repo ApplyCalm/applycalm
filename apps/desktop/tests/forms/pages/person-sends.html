@@ -30,10 +30,11 @@
         <label><input name="remote" type="checkbox" /> I can work from home</label>
         <button>Submit application</button>
       </form>
-      <form id="busy">
+      <form id="busy" action="/sent/mine" method="post">
         <label>Full name <input name="name" autocomplete="off" /></label>
         <label>Email <input name="email" autocomplete="off" /></label>
         <button>Submit application</button>
+        <button value="draft">Save draft</button>
       </form>
       <form id="steps">
         <h2>Step 1 of 2</h2>
@@ -88,6 +89,48 @@
       // The form is in a frame, of another posting or of this one, or one the page writes itself.
       if (kind === "frame") framed(`/person-sends${action}#loads`);
       if (kind === "frame-tells") framed("/person-sends#script=/sent/json");
+      // The page takes its form away at the press, in a frame of its own site or of another one.
+      if (kind === "frame-busy") framed("/person-sends#busy=/sent/json");
+      if (kind === "board-busy") framed("{{board}}/person-sends#busy=/sent/json");
+      // The form in the frame loads the whole tab, or it only tells the page around it.
+      if (kind === "frame-top") framed("/person-sends#top");
+      if (kind === "top") {
+        document.forms.loads.hidden = false;
+        document.forms.loads.target = "_top";
+        document.forms.loads.action = "/sent/thanks";
+      }
+      if (kind === "frame-only-tells") framed("{{board}}/person-sends#only-tells");
+      if (kind === "only-tells") {
+        document.forms.loads.hidden = false;
+        document.forms.loads.addEventListener("submit", (event) => {
+          event.preventDefault();
+          document.forms.loads.remove();
+          parent.postMessage("saved", "*");
+        });
+      }
+      addEventListener("message", async ({ data }) => {
+        if (data !== "saved") return;
+        await post("/sent/json");
+        said.textContent = "Thank you! Your application has been submitted.";
+      });
+      // The person adds a note, and as they press, the frame's script presses the button there.
+      if (kind === "frame-pretends") {
+        framed("{{board}}/person-sends#pretends");
+        document
+          .getElementById("note")
+          .addEventListener("pointerdown", () => inside.contentWindow.postMessage("press", "*"));
+      }
+      if (kind === "pretends") {
+        const form = document.forms.loads;
+        form.hidden = false;
+        form.action = "/sent/thanks";
+        const button = form.querySelector("button");
+        addEventListener("message", () => {
+          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+            button.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true }));
+          button.click();
+        });
+      }
       if (kind === "written") {
         inside.hidden = false;
         inside.srcdoc = document.forms.review.outerHTML.replace("hidden", "");
@@ -141,7 +184,7 @@
 
       // The person can do something else while their form still waits for its answer.
       const note = document.getElementById("note");
-      note.hidden = action !== "/silent";
+      note.hidden = action !== "/silent" && kind !== "frame-pretends";
       note.addEventListener("click", async () => {
         await post("/sent/json");
         said.textContent = "Your note is saved.";
@@ -194,7 +237,8 @@
       });
 
       // A page whose other scripts keep it busy as the pointer comes, so a press waits its turn. It
-      // gives thanks as soon as it hears the press, before the site has the form.
+      // gives thanks as soon as it hears the press, before the site has the form. A saved draft then
+      // loads the page of the person's applications.
       const busy = document.forms.busy;
       const works = () => {
         const until = performance.now() + 100;
@@ -203,9 +247,10 @@
       };
       if (kind === "busy") addEventListener("pointermove", works, { once: true });
       busy.addEventListener("submit", (event) => {
+        said.textContent = "Thank you! Your application has been submitted.";
+        if (event.submitter.value === "draft") return busy.replaceChildren();
         event.preventDefault();
         busy.remove();
-        said.textContent = "Thank you! Your application has been submitted.";
         void post(action);
       });
 

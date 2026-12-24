@@ -1,9 +1,9 @@
 // Electron security invariants verified at run time across every window and embedded tab
 // (ENGINEERING §5; CHECKS.md "Electron settings"): no Node globals anywhere, context isolation on,
-// and no ApplyCalm preload bridge exposed to embedded site tabs or child popups.
+// and no ApplyCalm preload bridge exposed to embedded site tabs, their frames or child popups.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
 import { type PageName, startFormServer } from "../forms/server.ts";
 import {
   freshFolder,
@@ -31,7 +31,7 @@ interface SurfaceCheck {
 }
 
 /** Reads whether any Node global or the ApplyCalm preload bridge is reachable from `page`. */
-function inspectSurface(page: Page): Promise<SurfaceCheck> {
+function inspectSurface(page: Page | Frame): Promise<SurfaceCheck> {
   return page.evaluate(() => {
     const names = ["require", "process", "module", "exports", "Buffer", "__dirname", "__filename"];
     const present = names.filter((name) => name in globalThis);
@@ -61,7 +61,7 @@ function tabPage(app: RunningApp, page: PageName): Page {
 }
 
 void test(
-  "main window, embedded tab and child popup expose no Node globals and keep the bridge off site tabs",
+  "main window, embedded tab, its frames and child popup expose no Node globals and keep the bridge off site tabs",
   LIMIT,
   async () => {
     const app = await startApp(freshFolder("electron-security"), SETTINGS);
@@ -82,6 +82,22 @@ void test(
       await openTab(app, forms.pageUrl("popups"), "Orchard Lane links");
       const firstTab = tabPage(app, "popups");
       assert.deepEqual(await inspectSurface(firstTab), { nodeGlobals: [], hasBridge: false });
+
+      // A frame runs the app's reader of the person's presses, in a world the page cannot see.
+      const account = forms.pageUrl("account");
+      for (const address of [account, account.replace("127.0.0.1", "localhost")]) {
+        await firstTab.evaluate(async (src) => {
+          const frame = document.createElement("iframe");
+          frame.src = src;
+          await new Promise((done) => {
+            frame.addEventListener("load", done);
+            document.body.append(frame);
+          });
+        }, address);
+        const inside = firstTab.frames().find((frame) => frame.url() === address);
+        assert.ok(inside !== undefined);
+        assert.deepEqual(await inspectSurface(inside), { nodeGlobals: [], hasBridge: false });
+      }
 
       const popupReady = firstTab.waitForEvent("popup", { timeout: STEP_MS });
       await firstTab.evaluate(() => window.open("/account") !== null);

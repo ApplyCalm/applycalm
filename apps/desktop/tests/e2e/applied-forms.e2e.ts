@@ -18,6 +18,8 @@ after(async () => {
 
 const PAGE = forms.pageUrl("person-sends");
 const SITE = new URL(PAGE).host;
+// The same server under another name, so a frame of it is of another site.
+const BOARD = SITE.replace("127.0.0.1", "localhost");
 const say = messagesOf("en");
 // Made-up data only (AGENTS.md, rule 8).
 const DONE = "The form is filled. Read it, then press Submit application yourself.";
@@ -54,20 +56,24 @@ async function onForm(
 // A person holds the button for a moment, while a page may change as soon as it is let go.
 const submit = (tab: Page) =>
   tab.getByRole("button", { name: "Submit application" }).click({ delay: 80 });
+const submitInside = (tab: Page) =>
+  tab.frameLocator("#inside").getByRole("button", { name: "Submit application" }).click();
 const line = (page: Page) => page.locator('[data-part="sent-form"]');
 
 /** Ends once the feed says how the form ended, and gives what the feed and the status say. */
-async function ending(page: Page) {
+async function ending(page: Page, site = SITE) {
   await shown(line(page).last(), { timeout: STEP_MS });
   const status = await page.evaluate(
     async () => (await window.applycalm.listApplications())[0]?.status,
   );
-  const words = await line(page).last().getByText(SITE).innerText();
+  const words = await line(page).last().getByText(site).innerText();
   return { status, words };
 }
 
-const APPLIED = { status: "applied", words: say("feed.applied", { site: SITE }) };
-const ASKED = { status: "ready", words: say("feed.maybeSent", { site: SITE }) };
+const applied = (site: string) => ({ status: "applied", words: say("feed.applied", { site }) });
+const asked = (site: string) => ({ status: "ready", words: say("feed.maybeSent", { site }) });
+const APPLIED = applied(SITE);
+const ASKED = asked(SITE);
 
 for (const [name, form, end] of [
   ["a page of thanks", "loads", APPLIED],
@@ -289,19 +295,55 @@ for (const [name, form, end] of [
   ["for another posting", "frame=?7654321", ASKED],
   ["whose page counts the press first", "frame-tells", APPLIED],
   ["the page wrote itself", "written", APPLIED],
+  ["that loads the whole tab", "frame-top", APPLIED],
 ] as const)
   void test(`a form in a frame ${name} is ${end.status}`, LIMIT, () =>
     onForm(
       name.replaceAll(" ", "-"),
       form,
       async ({ page, tab }) => {
-        const inside = tab.frameLocator("#inside");
-        await inside.getByRole("button", { name: "Submit application" }).click();
+        await submitInside(tab);
         assert.deepEqual(await ending(page), end);
       },
       `${PAGE}?job=4567890#loads`,
     ),
   );
+
+for (const [where, form, site] of [
+  ["the same site", "frame-busy", SITE],
+  ["another site", "board-busy", BOARD],
+] as const)
+  for (const [button, end] of [
+    ["Submit application", applied(site)],
+    ["Save draft", asked(site)],
+  ] as const)
+    void test(
+      `"${button}" in a frame of ${where} that takes its form away at the press is ${end.status}`,
+      LIMIT,
+      () =>
+        onForm(`${form}-${end.status}`, form, async ({ page, tab }) => {
+          await tab.frameLocator("#inside").getByRole("button", { name: button }).click();
+          assert.deepEqual(await ending(page, site), end);
+        }),
+    );
+
+void test("a press in a frame counts for nothing the page around it sends", LIMIT, () =>
+  onForm("only-tells", "frame-only-tells", async ({ page, tab }) => {
+    await submitInside(tab);
+    await shown(tab.locator("#said").getByText("Thank you!"), { timeout: STEP_MS });
+    assert.deepEqual(await ending(page, BOARD), asked(BOARD));
+  }),
+);
+
+void test("a button that a frame's script presses, as the person adds a note, asks", LIMIT, () =>
+  onForm("pretends", "frame-pretends", async ({ page, tab }) => {
+    const inside = tab.frameLocator("#inside");
+    await shown(inside.getByRole("button", { name: "Submit application" }), { timeout: STEP_MS });
+    await tab.getByRole("button", { name: "Add a note" }).click();
+    await shown(inside.getByText("Thank you for applying"), { timeout: STEP_MS });
+    assert.deepEqual(await ending(page), ASKED);
+  }),
+);
 
 for (const [name, form, act, end] of [
   // Its button says only that the form goes on, so the person confirms what the page says.

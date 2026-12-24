@@ -33,19 +33,19 @@ export function handle<T, R>(
 }
 
 /**
- * Hears what the app's reader in a site's page tells on `channel`, with the page and its frame, by
- * the frame's id. It is told, and answers nothing. What does not parse tells nothing.
+ * Hears what the app's reader in the frames of a site's page tells on `channel`, with the page and
+ * the frame that told, by its id and address as Electron gives them. It is told, and answers nothing. What does not parse tells nothing.
  */
 export function hearPages<T>(
   channel: string,
   input: Schema.ConstraintDecoder<T>,
-  told: (page: WebContents, frame: number, value: T) => void,
+  told: (page: WebContents, from: { frame: number; address: string }, value: T) => void,
 ): void {
   const read = Schema.decodeUnknownOption(input);
   ipcMain.on(channel, ({ sender, senderFrame }, raw: unknown) => {
     const value = read(raw);
     // A frame that left as it told of a press has no name any more.
     if (senderFrame !== null && Option.isSome(value))
-      told(sender, senderFrame.frameTreeNodeId, value.value);
+      told(sender, { frame: senderFrame.frameTreeNodeId, address: senderFrame.url }, value.value);
   });
 }
