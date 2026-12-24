@@ -28,6 +28,7 @@ import {
 import { buildTarget, pinnedElectron } from "./build-target.ts";
 import { checkMacApp, macApps } from "./mac-app.ts";
 import { writeNotices } from "./notices.ts";
+import { writeCommand } from "./command-line.ts";
 import { ABOUT, encryptsCookies, packConfig } from "./pack-config.ts";
 import { buildPdfPage } from "./pdf-page.ts";
 import { bundlePreload } from "./preload-bundle.ts";
@@ -123,10 +124,11 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   writeBesideMain(outdir);
 }
 
-const legal = `${stage}-legal`;
-for (const folder of [stage, legal]) rmSync(folder, { recursive: true, force: true });
+const [legal, command] = [`${stage}-legal`, `${stage}-command`];
+for (const folder of [stage, legal, command]) rmSync(folder, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 writeNotices(legal);
+writeCommand(command, target);
 
 // bun install can relink electron without its binary. Reading its path puts the binary back.
 const desktopRequire = createRequire(join(desktop, "package.json"));
@@ -216,7 +218,14 @@ if (forTests) {
 }
 writeFileSync(join(stage, "package.json"), `${JSON.stringify(appManifest, null, 2)}\n`);
 
-const config = packConfig(target, { output, electronVersion, distribution, signing, legal });
+const config = packConfig(target, {
+  output,
+  electronVersion,
+  distribution,
+  signing,
+  legal,
+  command,
+});
 
 const macDir = process.arch === "arm64" ? "mac-arm64" : "mac";
 const resourcesApp = join(output, macDir, "ApplyCalm.app", "Contents", "Resources", "app");

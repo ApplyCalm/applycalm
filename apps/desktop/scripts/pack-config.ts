@@ -49,6 +49,8 @@ export interface PackParts {
   readonly signing: Signing;
   /** The folder of licences, which goes beside the app's code where a person can open it. */
   readonly legal: string;
+  /** The folder of the command line tool's script, which starts the packed app beside it. */
+  readonly command: string;
 }
 
 // Runs before the app is signed, since a change after it would break the signature.
@@ -117,7 +119,10 @@ export function packConfig(target: BuildTarget, parts: PackParts) {
     asar: !forTests,
     directories: { output: parts.output },
     files: ["**/*"],
-    extraResources: [{ from: parts.legal, to: "legal" }],
+    extraResources: [
+      { from: parts.legal, to: "legal" },
+      { from: parts.command, to: "bin" },
+    ],
     electronVersion: parts.electronVersion,
     ...parts.distribution,
     npmRebuild: false,

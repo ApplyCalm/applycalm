@@ -15,6 +15,7 @@ const packed = (args: readonly string[], signing: Signing) =>
     distribution: { electronDist: "/tmp/electron" },
     signing,
     legal: "/tmp/legal",
+    command: "/tmp/command",
   });
 
 const configOf = (...args: string[]) => packed(args, { signed: false });
@@ -130,9 +131,12 @@ void test("the packages name ApplyCalm as their maker", () => {
   assert.equal(ABOUT.author, "ApplyCalm");
 });
 
-void test("every build carries the licences of what it holds", () => {
+void test("every build carries the licences of what it holds, and the command line tool", () => {
   for (const args of [[], ["--mac"], ["--win"], ["--linux"], ["--test"]])
-    assert.deepEqual(configOf(...args).extraResources, [{ from: "/tmp/legal", to: "legal" }]);
+    assert.deepEqual(configOf(...args).extraResources, [
+      { from: "/tmp/legal", to: "legal" },
+      { from: "/tmp/command", to: "bin" },
+    ]);
 });
 
 void test("every build refuses to run as plain Node or to open an inspector", () => {

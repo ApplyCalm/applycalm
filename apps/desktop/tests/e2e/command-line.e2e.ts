@@ -1,0 +1,139 @@
+// The command line tool, through the script beside the packed app: a job link goes into the box of
+// a new application and waits for the person, a message goes to the agent as a typed one does, and
+// the list reads the same with the app open or closed. Made-up data only (AGENTS.md, rule 8).
+//   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts command-line
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { readlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { text } from "node:stream/consumers";
+import { after, test } from "node:test";
+import { Schema } from "effect";
+import { MESSAGE_MAX } from "../../src/shared/job.ts";
+import { startFormServer } from "../forms/server.ts";
+import {
+  appExecutable,
+  backgroundEnv,
+  fakeHarnessFile,
+  freshFolder,
+  LIMIT,
+  shown,
+  startApp,
+  STEP_MS,
+  watchFront,
+} from "./app.ts";
+import { boxReads } from "./draft-steps.ts";
+import { firstTurnCalls, JOB, runsShown, siteCard } from "./job-steps.ts";
+import { messagesOf } from "./messages.ts";
+import { linkTo, noticeOf, nothingStarted, OTHER } from "./open-link-steps.ts";
+import { until } from "./until.ts";
+
+const neverInFront = watchFront();
+const forms = await startFormServer();
+after(async () => {
+  await forms.close();
+});
+const LINK = forms.pageUrl("employer");
+const FORM = forms.pageUrl("greenhouse");
+const say = messagesOf("en");
+const SCRIPT = join(appExecutable(), "../../Resources/bin/applycalm-cli");
+
+/** Runs the tool on the data of `userData`, with `input` on its standard input. */
+async function tool(userData: string, words: readonly string[], input = "") {
+  const env = backgroundEnv(userData, {});
+  const child = spawn(SCRIPT, words, { env, timeout: STEP_MS * 2 });
+  child.stdin.end(input);
+  const over = new Promise<number | null>((done) => child.once("exit", done));
+  const [printed, said, code] = await Promise.all([text(child.stdout), text(child.stderr), over]);
+  return { code, printed, said };
+}
+
+const Listed = Schema.fromJsonString(
+  Schema.Struct({
+    applications: Schema.Array(
+      Schema.Struct({
+        number: Schema.Int,
+        company: Schema.NullOr(Schema.String),
+        status: Schema.String,
+      }),
+    ),
+  }),
+);
+
+/** The applications the tool lists for a program. */
+async function listed(userData: string) {
+  const { code, printed } = await tool(userData, ["list", "--json"]);
+  assert.equal(code, 0);
+  return Schema.decodeUnknownSync(Listed)(printed).applications;
+}
+
+void test("a link and a message from the tool go the way of the app's own box", LIMIT, async () => {
+  const userData = freshFolder("command-line");
+  writeFileSync(fakeHarnessFile(userData), `${JSON.stringify(firstTurnCalls(FORM))}\n`);
+  const app = await startApp(userData, { language: "en", appearance: "light" });
+  try {
+    const { page } = app;
+    const waiting = tool(userData, ["start", LINK, "--wait"]);
+    await boxReads(page, LINK);
+    await nothingStarted(page, userData);
+    assert.deepEqual(await listed(userData), []);
+    await page.getByRole("button", { name: say("composer.send"), exact: true }).click();
+    await siteCard(page, say, FORM);
+    const waited = await waiting;
+    assert.equal(waited.code, 2, waited.said);
+    assert.match(waited.printed, new RegExp(`^1 {2}${JOB.role}, ${JOB.company}\\n {3}Needs you`));
+    const one = { number: 1, company: JOB.company, status: "needsYou" };
+    assert.deepEqual(await listed(userData), [one]);
+
+    // The words of a message may themselves name a link, which stays a part of the message.
+    const words = `Lead with the map work.\nمرحبًا ${linkTo(OTHER)}`;
+    const sent = await tool(userData, ["send", "1", "-"], `${words}\n`);
+    assert.equal(sent.code, 0, sent.said);
+    const named = await tool(userData, ["send", "1", linkTo(OTHER)]);
+    assert.equal(named.code, 0, named.said);
+    const said = page.locator('[data-from="person"]');
+    await shown(said.getByText("Lead with the map work."), { timeout: STEP_MS });
+    await shown(said.getByText(linkTo(OTHER), { exact: true }), { timeout: STEP_MS });
+    assert.equal(await noticeOf(page).count(), 0);
+    const longest = await tool(userData, ["send", "1", "-"], "求".repeat(MESSAGE_MAX));
+    assert.equal(longest.code, 0, longest.said);
+    // The site card still waits for the person, and the message started no turn.
+    await siteCard(page, say, FORM);
+    assert.equal((await runsShown(page)).length, 1);
+    await app.close();
+    assert.deepEqual(await listed(userData), [one]);
+    const closed = await tool(userData, ["send", "1", "Is anyone there?"]);
+    assert.equal(closed.code, 4);
+    assert.match(closed.said, /is not open, so the message was not sent/);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a link opens the app when it is closed", LIMIT, async () => {
+  const userData = freshFolder("command-line-closed");
+  const { code, said } = await tool(userData, ["start", LINK]);
+  assert.equal(code, 0, said);
+  // The link of Chromium's lock names the program that holds this test's own data folder.
+  const lock = join(userData, "SingletonLock");
+  const pid = await until("app", () => {
+    try {
+      return /-(\d+)$/.exec(readlinkSync(lock))?.[1];
+    } catch {
+      return undefined;
+    }
+  });
+  const { stdout } = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
+  const command = `${appExecutable()} ${linkTo(LINK)}`;
+  assert.equal(stdout.trim(), command);
+  await until("workspace", async () =>
+    (await tool(userData, ["list"])).code === 0 ? true : undefined,
+  );
+  process.kill(Number(pid), "SIGTERM");
+  await until("end of the app", () => {
+    const left = spawnSync("ps", ["-p", pid, "-o", "command="], { encoding: "utf8" });
+    return left.stdout.trim() === command ? undefined : true;
+  });
+});
+
+void test("the app never came to the front", LIMIT, neverInFront);

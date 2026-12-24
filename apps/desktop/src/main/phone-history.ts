@@ -3,7 +3,7 @@
 import type { PastStep, PhoneJob } from "@applycalm/core/phone-link/job";
 import type { FeedEvent, JobView } from "../shared/job.ts";
 
-type Past = NonNullable<PhoneJob["history"]>[number];
+type Past = NonNullable<PhoneJob["history"]>[number] & { readonly what: PastStep };
 /** What happened, and what it was about. */
 type Step = Pick<Past, "about"> & { readonly what: PastStep };
 type Seen = Pick<JobView, "runs" | "cvs">;
