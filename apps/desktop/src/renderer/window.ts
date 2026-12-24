@@ -1,5 +1,6 @@
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
+import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
 import type { ProfilesBridge } from "../shared/profile-calls.ts";
 import type { StashCalls } from "../shared/message-stash.ts";
@@ -13,6 +14,7 @@ declare global {
       FollowUpBridge &
       ScoutBridge &
       LineBridge &
+      LimitBridge &
       ProfilesBridge &
       StashCalls &
       MentionCalls;

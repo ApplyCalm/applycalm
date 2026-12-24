@@ -99,6 +99,7 @@ const AT_WORK: readonly string[] = [
   "openCodeFailed",
   "cliFailed",
   "openCodeCleanup",
+  "usageLimit",
 ];
 
 /** Whether `error` says the provider could not start: missing, signed out or without the model. */

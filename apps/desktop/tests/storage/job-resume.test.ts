@@ -255,3 +255,15 @@ void test("an application in the line offers no Continue, and offers Continue on
   assert.equal(dueShown(due, true, "out").leftOver, true);
   assert.equal(dueShown({ due: "none", left: false }, true, "out").leftOver, false);
 });
+
+void test("an application goes on at its reset only while its wait stands and no turn is at work", () =>
+  restarted("at-reset", async ({ workspace, steps, goOnAtReset }) => {
+    const id = await cutOffJob(workspace, "limited");
+    await workspace(endWorkingRuns);
+    const one = { application: id, link: "https://orchard-lane.example/jobs/limited" };
+    await goOnAtReset(one, async () => false);
+    assert.deepEqual(steps, []);
+    // The stand-in answers `runIfIdle` alone, so a turn that stopped another one would fail here.
+    await goOnAtReset(one, async () => true);
+    assert.deepEqual(steps, wholeTurns(id));
+  }));

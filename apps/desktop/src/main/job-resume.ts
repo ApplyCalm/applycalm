@@ -9,7 +9,17 @@ import type { ReaderManager } from "./job-readers.ts";
 import type { Current, JobRunOptions } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
+/**
+ * Goes on with an application at the reset of its usage limit (limit-watch.ts). It joins the line
+ * while another application is at work, and its first turn starts only while `stands` says so.
+ */
+export type GoesOnAtReset = (
+  one: Pick<GoesOn, "application" | "link">,
+  stands: () => Promise<boolean>,
+) => Promise<void>;
+
 export interface Resumed {
+  readonly goOnAtReset: GoesOnAtReset;
   /**
    * Goes on with the applications the app closed on (resume.ts), one after another, each only while
    * no turn is at work, so a turn the person started since keeps the tab. One the person moved,
@@ -64,6 +74,13 @@ export function resumed(runs: Started, { next, stillCurrent, line }: Turns) {
   const holds = (one: GoesOn | undefined) =>
     (one && line?.holds(one.application)) ?? (() => undefined);
   const resumes: Resumed = {
+    goOnAtReset: ({ application, link }, stands) => {
+      const atReset: NextTurns = {
+        ...next,
+        runTurn: (scope) => next.runIfIdle({ ...scope, stands }),
+      };
+      return runs.going.through(application, () => goOn(atReset, application, link));
+    },
     goOnAfterRestart: async (going) => {
       let release = holds(going[0]);
       try {

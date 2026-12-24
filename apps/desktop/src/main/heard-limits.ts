@@ -1,0 +1,79 @@
+// What each account of the person's AI told of its usage limits while it worked, for Settings to
+// show. It comes from messages the tools send anyway and lasts until the app closes.
+import type { HearsLimits, LimitWindow } from "@applycalm/harness-bridge/usage-limits";
+import type { AccountLimits } from "../shared/limits.ts";
+import { cliOf, type Settings } from "../shared/settings.ts";
+import { accountUse, runAccount } from "./codex-accounts.ts";
+import type { PickedCodex } from "./import-harness.ts";
+import type { JobRunOptions } from "./job-run.ts";
+import type { HarnessId } from "./run-agent.ts";
+
+/** Who told of a limit: the provider and, for Codex, the home of its account. */
+interface Teller {
+  readonly provider: HarnessId;
+  readonly home: string | undefined;
+}
+
+export function heardLimits(now: () => number = Date.now) {
+  const heard: { readonly by: Teller; readonly windows: Map<number | null, LimitWindow> }[] = [];
+  const of = ({ provider, home }: Teller) =>
+    heard.find(({ by }) => by.provider === provider && by.home === home);
+  const stands = ({ resetsAt }: LimitWindow) =>
+    resetsAt === undefined || new Date(resetsAt).getTime() > now();
+  return {
+    /** Keeps the limits `by` told of. A tool can tell of one at a time, so the others stay. */
+    hears: (by: Teller, windows: readonly LimitWindow[]): void => {
+      const known = of(by)?.windows ?? new Map<number | null, LimitWindow>();
+      if (of(by) === undefined) heard.push({ by, windows: known });
+      for (const window of windows) known.set(window.minutes, window);
+    },
+    /** What each account told of the limits that did not reset since, the shortest first. */
+    listed: (data: string, settings: Settings): readonly AccountLimits[] => {
+      const accounts = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
+      return heard.flatMap(({ by: { provider, home }, windows }) => {
+        const standing = [...windows.values()]
+          .filter(stands)
+          .toSorted((one, other) => (one.minutes ?? Infinity) - (other.minutes ?? Infinity));
+        if (standing.length === 0) return [];
+        const theirs =
+          provider === "codex"
+            ? accounts.filter((id) => accountUse(data, settings, id).home === home)
+            : [null];
+        return theirs.map((account) => ({ provider, account, windows: standing }));
+      });
+    },
+  };
+}
+
+const providerOf = (picked: PickedCodex | undefined): HarnessId => {
+  if (picked?.piModel) return "pi";
+  return picked?.openCode ? "opencode" : (cliOf(picked?.cliModel) ?? "codex");
+};
+
+/** What Settings shows of the limits (limits-ipc.ts). */
+export interface HeardLimits {
+  readonly heard: () => readonly AccountLimits[];
+}
+
+interface Hearable extends Pick<JobRunOptions, "harness"> {
+  readonly settings: () => Settings;
+  /** `data` is the folder that holds the homes of the Codex accounts. */
+  readonly providers: { readonly data: string };
+}
+
+/** `setup`, each of whose harnesses tells of the usage limits it hears, and what they told. */
+export function hearing<T extends Hearable>(setup: T, now?: () => number): T & HeardLimits {
+  const { settings, providers } = setup;
+  const heard = heardLimits(now);
+  const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked) => {
+    const made = setup.harness(confirmed, ownSetup, picked);
+    const home = picked === undefined ? runAccount(providers.data, settings()).home : picked.home;
+    const by = { provider: providerOf(picked), home };
+    const limits: HearsLimits = (windows) => heard.hears(by, windows);
+    return {
+      runTurn: (turn) => made.runTurn({ ...turn, limits }),
+      runSearch: (turn) => made.runSearch({ ...turn, limits }),
+    };
+  };
+  return { ...setup, harness, heard: () => heard.listed(providers.data, settings()) };
+}

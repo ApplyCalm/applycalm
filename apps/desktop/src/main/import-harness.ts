@@ -22,6 +22,7 @@ import { openCodeHarness } from "@applycalm/harness-bridge/opencode/harness";
 import type { Installation } from "@applycalm/harness-bridge/opencode/probe";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { Effect, Schema } from "effect";
+import { LimitWindowSchema } from "../shared/limits.ts";
 import { cliOf, type OpenCodeChoice } from "../shared/settings.ts";
 import { cliRuns } from "./cli-runs.ts";
 import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts";
@@ -61,6 +62,11 @@ const FakeTurnSchema = Schema.Struct({
   stopsWhen: Schema.optionalKey(Schema.String),
   stopAsked: Schema.optionalKey(Schema.String),
   failsWith: Schema.optionalKey(Schema.String),
+  /** The usage limits the turn tells of, and the one it ends at after its calls. */
+  limits: Schema.optionalKey(Schema.Array(LimitWindowSchema)),
+  limitAt: Schema.optionalKey(
+    Schema.Struct({ said: Schema.String, resetsAt: Schema.optionalKey(Schema.String) }),
+  ),
   /** A program the turn runs beside its calls, as a harness runs its agent. */
   program: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
@@ -314,8 +320,8 @@ function codexOf(
 
 /** How a scripted turn starts and ends: on the files it names, or failed with the words it gives. */
 function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefined) {
-  const { endsWhen, readsWhen, startsWhen, startAsked, stopsWhen, stopAsked, failsWith, ...end } =
-    script;
+  const { endsWhen, readsWhen, startsWhen, startAsked, stopsWhen, stopAsked, ...rest } = script;
+  const { failsWith, limitAt, ...end } = rest;
   const taking =
     readsWhen === undefined
       ? {}
@@ -334,8 +340,10 @@ function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefi
     if (stopsWhen !== undefined) await fileOrQuit(stopsWhen, quitting);
   };
   const hold = stopsWhen === undefined && stopAsked === undefined ? {} : { halted };
+  const said = limitAt?.said ?? failsWith;
+  const limit = limitAt === undefined ? {} : { limit: limitAt };
   const failed =
-    failsWith === undefined ? {} : { stops: new CodexTurnFailed({ message: failsWith }) };
+    said === undefined ? {} : { stops: new CodexTurnFailed({ message: said, ...limit }) };
   return { ...end, ...cue, ...taking, cued: fileAppears, ...late, ...hold, ...failed };
 }
 

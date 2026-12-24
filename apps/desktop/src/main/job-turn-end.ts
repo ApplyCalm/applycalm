@@ -12,6 +12,7 @@ import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
 import {
   type ConfirmedProvider,
+  limitReached,
   providerAsked,
   providerQuestion,
   reasonOf,
@@ -38,6 +39,9 @@ function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
       provider,
     };
   }
+  const limit = limitReached(error);
+  if (limit !== undefined)
+    return { state: "failed", note: { kind: "ended", reason: "usageLimit", ...limit } };
   // A locked turn takes its model from Codex's own list, so the person picks one there (Question 105).
   if (error instanceof ModelNotInCatalog)
     return { state: "failed", note: { kind: "ended", reason: "modelNotListed" } };

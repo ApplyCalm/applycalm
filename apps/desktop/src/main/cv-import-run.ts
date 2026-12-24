@@ -91,8 +91,18 @@ const REASONS: readonly (readonly [new (...args: never[]) => object, RefusedReas
   [NoModel, "stopped"],
 ];
 
+/** The usage limit of the person's AI that ended a turn, if one did (T3_FEATURES §2). */
+export const limitReached = (error: unknown) =>
+  error instanceof CodexTurnFailed ||
+  error instanceof CliFailure ||
+  error instanceof AcpFailure ||
+  error instanceof PiFailure
+    ? error.limit
+    : undefined;
+
 /** The page's reason for one of Codex's refusals. Any other error is the app's own, and rises. */
 export function reasonOf(error: unknown): RefusedReason {
+  if (limitReached(error) !== undefined) return "usageLimit";
   if (
     error instanceof PiFailure &&
     (error.step === "effort" || error.step === "set_thinking_level")

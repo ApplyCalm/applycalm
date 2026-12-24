@@ -1,0 +1,64 @@
+// The usage limits of the person's AI accounts, as their tools told of them, and the application
+// that goes on by itself once one resets (T3_FEATURES §2 and §3).
+import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
+import { Schema } from "effect";
+import { ShownAgentSchema } from "./shown-agent.ts";
+
+/** One limit, as the bridge hears it (harness-bridge, usage-limits.ts). */
+export const LimitWindowSchema = Schema.Struct({
+  /** How long the limit counts, or null when the tool did not say. */
+  minutes: Schema.NullOr(Schema.Number),
+  usedPercent: Schema.Number,
+  resetsAt: Schema.optionalKey(Schema.String),
+});
+
+/** What one account told of its limits since the app started. */
+const AccountLimitsSchema = Schema.Struct({
+  provider: ShownAgentSchema.fields.provider,
+  /** The Codex account, or null for the person's own and for every other provider. */
+  account: Schema.NullOr(Schema.String),
+  windows: Schema.Array(LimitWindowSchema),
+});
+export type AccountLimits = typeof AccountLimitsSchema.Type;
+export const parseLimits = Schema.decodeUnknownSync(Schema.Array(AccountLimitsSchema));
+
+/** The IPC channels of the limits. bridge.ts holds the others. */
+export const LIMIT_CHANNELS = {
+  get: "limits:get",
+  wait: "limits:wait",
+  callOff: "limits:call-off",
+} as const;
+
+/** What the page does with the limits, beside the other calls of the bridge. */
+export interface LimitBridge {
+  readonly getLimits: () => Promise<readonly AccountLimits[]>;
+  /**
+   * The person's yes to go on with `application` by itself once its limit resets. False means that
+   * nothing waits, as when the reset is over or another agent is picked.
+   */
+  readonly waitForReset: (application: string) => Promise<boolean>;
+  readonly callOffWait: (application: string) => Promise<void>;
+}
+
+/** What names the account an agent uses, as a run and the page name the agent. */
+interface LimitedAgent {
+  readonly account: string | null;
+  readonly model: string | null;
+  readonly pi?: true;
+  readonly openCode?: true;
+  readonly cli?: CliProvider;
+}
+
+/** Whether both agents spend the same account's limit, whatever model of it they run. */
+export function sameLimit(one: LimitedAgent, other: LimitedAgent): boolean {
+  // Pi and OpenCode reach several vendors, each with a key of its own.
+  const vendor = ({ pi, openCode, model }: LimitedAgent) =>
+    pi || openCode ? model?.split("/")[0] : undefined;
+  return (
+    one.pi === other.pi &&
+    one.openCode === other.openCode &&
+    one.cli === other.cli &&
+    one.account === other.account &&
+    vendor(one) === vendor(other)
+  );
+}

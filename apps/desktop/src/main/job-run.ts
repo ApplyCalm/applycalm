@@ -48,7 +48,7 @@ import type { PersonActs } from "./job-approvals.ts";
 import type { TabRun } from "./job-browser.ts";
 import type { ManagedHelperRunner } from "./job-helpers.ts";
 import { type Confirmed, confirmedTurns, goOn, type NextTurns, turnThenFit } from "./job-next.ts";
-import { type Lined, linedTurns } from "./job-line-start.ts";
+import { type Lined, linedTurns, type PageUses } from "./job-line-start.ts";
 import { type StartResult, type StartsAs, startsOf } from "./job-start.ts";
 import type { FieldReads } from "./job-pointed.ts";
 import { type Going, withGoing } from "./job-going.ts";
@@ -87,7 +87,8 @@ import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobRunOptions extends HelperOptions, SettingsRead, Pick<NextTurns, "adds"> {
+export interface JobRunOptions
+  extends HelperOptions, SettingsRead, Pick<NextTurns, "adds">, PageUses {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;

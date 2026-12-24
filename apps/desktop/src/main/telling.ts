@@ -53,8 +53,11 @@ export interface TellingOptions {
   /** Brings the app's window to the front, as the person's press on a notification asks. */
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
-  /** Tells the phones connected now that `application` changed, or else a choice in Settings. */
-  readonly phones: (application?: number) => void;
+  /**
+   * Tells what else follows that `application` changed, or else a choice in Settings: the phones
+   * connected now and the applications that wait for a usage limit's reset.
+   */
+  readonly also: (application?: number) => void;
   /** A hidden test run's stand-in for the system's notifications (test-run.ts). */
   readonly draw?: DrawBanner | undefined;
 }
@@ -140,7 +143,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   return {
     changed: (application) => {
       send(CHANNELS.jobChanged, String(application));
-      options.phones(application);
+      options.also(application);
       awake();
       void told.changed(application);
       void followUps.look();
@@ -157,7 +160,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     },
     phonesTurned: awake,
     settingsChanged: () => {
-      options.phones();
+      options.also();
       awake();
       void followUps.look();
     },

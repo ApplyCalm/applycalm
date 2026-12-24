@@ -61,6 +61,29 @@ void test("a turn Codex ended as failed fails the run with what Codex said of wh
   });
 });
 
+void test("a turn that reached the person's usage limit says so, with the reset it named", async () => {
+  const { PiFailure } = await import("@applycalm/harness-bridge/pi/harness");
+  const { AcpFailure } = await import("@applycalm/harness-bridge/opencode/harness");
+  const { CliFailure } = await import("@applycalm/harness-bridge/cli/provider");
+  const limit = { said: "You've hit your usage limit.", resetsAt: "2026-12-03T17:00:00.000Z" };
+  const failures = [
+    new CodexTurnFailed({ message: limit.said, limit }),
+    new CliFailure({ provider: "claude", step: "turn", limit }),
+    new AcpFailure({ step: "prompt", limit }),
+    new PiFailure({ step: "prompt", limit }),
+  ];
+  for (const failure of failures)
+    assert.deepEqual(turnEnd(await ended(Effect.fail(failure))), {
+      state: "failed",
+      note: { kind: "ended", reason: "usageLimit", ...limit },
+    });
+  const silent = new CliFailure({ provider: "grok", step: "turn", limit: { said: "Too many" } });
+  assert.deepEqual(turnEnd(await ended(Effect.fail(silent))), {
+    state: "failed",
+    note: { kind: "ended", reason: "usageLimit", said: "Too many" },
+  });
+});
+
 void test("each of Codex's refusals fails the run with its reason, as CV import names it", async () => {
   const reasons = await Promise.all(
     [
