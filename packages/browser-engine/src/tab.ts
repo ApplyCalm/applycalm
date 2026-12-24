@@ -47,10 +47,8 @@ import { watchKeys } from "./keys.ts";
 import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
+import { isolatedView, openedBy, PROFILE_PARTITION, type SiteTabOptions } from "./site-tab.ts";
 import { tabOwners } from "./tab-owners.ts";
-
-/** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
-export const PROFILE_PARTITION = "persist:applycalm-profile-1";
 
 /** One of the application's tabs, as the tab strip names it. */
 export interface TabName {
@@ -106,7 +104,7 @@ export interface BrowserTab extends KeyTab {
   readonly picture: () => Promise<string | undefined>;
 }
 
-export interface TabOptions extends KeyOptions {
+export interface TabOptions extends KeyOptions, SiteTabOptions {
   /** Called with the tabs' state after each change. The titles set while one waits share it. */
   readonly onState: (state: TabState, shown: WebContents) => void;
   /** Where a file that a page of any of the tabs downloads is saved. */
@@ -120,17 +118,10 @@ export interface TabOptions extends KeyOptions {
   readonly agentHas: (tabId: number) => boolean;
   /** Called once the page of tab `tabId` crashed. */
   readonly onCrash?: (tabId: number) => void;
-  /**
-   * What Electron offers the person beside the second box a page opens and each after it, in their
-   * language: to have the next ones closed with Cancel unseen.
-   */
-  readonly noMoreBoxes: () => string;
   /** Who shows a form the guard refused, held for the person's Send it (ARCHITECTURE §4.4). */
   readonly forms: FormWatch;
   /** Who hears how a form the person sent themselves ended (send-watch.ts). */
   readonly sends?: SendWatch;
-  /** Where the built press-reader.ts is, which tells what the person pressed as they send a form. */
-  readonly pressReader?: string;
 }
 
 const locked = new WeakSet<Session>();
@@ -198,25 +189,6 @@ const opens = (url: string): boolean => /^https?:/i.test(url) || url === "about:
 
 // A page that opens window after window gets no more tabs than this, as each costs memory (§4.1).
 const MOST_TABS = 10;
-
-/** What the page of every tab has, one a page opened too. */
-const everyTab = ({ noMoreBoxes, pressReader }: TabOptions) => ({
-  // Lets the person stop a page that opens box after box, which would keep them from the window.
-  safeDialogs: true,
-  safeDialogsMessage: noMoreBoxes(),
-  ...(pressReader === undefined ? {} : { preload: pressReader }),
-});
-
-const isolatedView = (options: TabOptions) =>
-  new WebContentsView({
-    webPreferences: {
-      ...everyTab(options),
-      partition: PROFILE_PARTITION,
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
 
 /** The application's tabs: the agent's first, then those its pages opened. */
 interface Tabs {
@@ -402,8 +374,7 @@ function opened(tabs: Tabs, page: WebContents, details: HandlerDetails): WindowO
   return {
     action: "allow",
     outlivesOpener: true,
-    // Electron gives a tab a page opens the locks of its opener's preferences, and not these.
-    overrideBrowserWindowOptions: { webPreferences: everyTab(tabs.options) },
+    overrideBrowserWindowOptions: openedBy(tabs.options),
     createWindow: (options) => {
       const made = adopt(tabs, page, new WebContentsView(options), !refused);
       if (refused) refusedOpenings.set(made, unhashed(details.url));

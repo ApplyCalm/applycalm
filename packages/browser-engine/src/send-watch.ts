@@ -6,7 +6,7 @@ import { counts } from "./agent-press.ts";
 import { framesOf } from "./frames.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
-import { keepPresses, pressLands, type Said } from "./press-said.ts";
+import { hostOf, keepPresses, pressLands, type Said } from "./press-said.ts";
 import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
 import {
   carryLook,
@@ -72,7 +72,7 @@ interface Sending {
   page: WebContents;
   readonly before: Look;
   readonly began: number;
-  /** The frames that sent it on the press, not those that only sent something meanwhile. */
+  /** The frames that sent it on the press or began its load, not those that only sent something meanwhile. */
   readonly frames: Set<number>;
   loads: boolean;
   letGo: boolean;
@@ -104,6 +104,8 @@ const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
 const byRequest = new Map<number, Sending>();
+// Which frame began the last load of each frame of a page, as a form in one may load another.
+const loadedBy = new WeakMap<WebContents, Map<number, number | undefined>>();
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
 
@@ -114,6 +116,7 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
 export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
   watches.set(page, { ...watch, holds });
   keepPresses(page);
+  loadedBy.set(page, new Map());
   // What the page shows after a newer press may be what that press opened, with no request to tell.
   const goesOn = () => {
     const sending = sendings.get(page);
@@ -137,7 +140,8 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     if (sends) lookBefore(page, key === " " ? "space" : "enter", press);
     else forgetLook(page);
   });
-  page.on("did-start-navigation", ({ isMainFrame, frame }) => {
+  page.on("did-start-navigation", ({ isMainFrame, frame, initiator }) => {
+    if (frame !== null) loadedBy.get(page)?.set(frame.frameTreeNodeId, initiator?.frameTreeNodeId);
     const sending = sendings.get(page);
     if (sending === undefined || !(agentActing() || opensNow(page))) return;
     const own = frame !== null && sending.frames.has(frame.frameTreeNodeId);
@@ -179,6 +183,18 @@ function countsIn(
   });
 }
 
+/**
+ * Whether the frame the person pressed in sent `sending`. A press in one frame tells nothing of
+ * what another frame, or the page around it, sends then. The page's own press counts for its
+ * frames, as it may have one send its form. A form Send it let go, or one that left from a new tab,
+ * names no such frame.
+ */
+function sentWherePressed({ before, page, frames, letGo }: Sending, said: Said): boolean {
+  if (letGo || before.page !== page) return true;
+  const ids = [...before.addresses.keys()].filter((id) => (said.get(id)?.pressed ?? "") !== "");
+  return ids.length === 0 || ids.some((id) => id === before.main || frames.has(id));
+}
+
 /** What `ids` say, as one page, or nothing when none could be read. */
 function together(said: Said, ids: readonly number[]): PageSaid | undefined {
   const each = ids.flatMap((id) => said.get(id) ?? []);
@@ -193,8 +209,6 @@ function together(said: Said, ids: readonly number[]): PageSaid | undefined {
     pressed: each.findLast(({ pressed = "" }) => pressed !== "")?.pressed ?? "",
   };
 }
-
-const hostOf = (address: string): string => URL.parse(address)?.host ?? "";
 
 /**
  * How the watch of a form ends: its page said it arrived, it did not, or the person went on to
@@ -228,7 +242,7 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
 /** The addresses of the page of `sending` once it says that the form arrived, or nothing. */
 async function saysNow(sending: Sending, seen: Said): Promise<readonly string[] | undefined> {
   const before = together(seen, countsIn(sending, seen));
-  if (before === undefined) return undefined;
+  if (before === undefined || !sentWherePressed(sending, seen)) return undefined;
   const [main, ...others] = framesOf(sending.page);
   if (main === undefined) return undefined;
   const ids = new Set(countsIn(sending, seen));
@@ -284,7 +298,8 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
   if (how.loads) sending.form = id;
   // Once Send it let the form go, what else the page sends then tells of no frame.
   const sent = sending.letGo ? how.letGo === true : how.pressed;
-  if (sent && frame !== undefined) sending.frames.add(frame);
+  const by = how.loads && frame !== undefined ? loadedBy.get(page)?.get(frame) : undefined;
+  if (sent) for (const one of [frame, by]) if (one !== undefined) sending.frames.add(one);
   byRequest.set(id, sending);
 }
 

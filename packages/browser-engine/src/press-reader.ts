@@ -1,6 +1,6 @@
-// Runs in the page of each tab before the page's own scripts, in a world of its own that they cannot
-// reach. As the person presses, it reads the page and tells the app, before the page hears the
-// press. It is a preload script: it gives the page nothing, stops no press and holds nothing back.
+// Runs in each frame of a tab before the frame's own scripts, in a world of its own that they cannot
+// reach. As the person presses in the frame, it reads it and tells the app, before the frame hears
+// the press. It is a preload script: it gives the page nothing, stops no press and holds none back.
 import { ipcRenderer } from "electron";
 import {
   finderOnPage,
