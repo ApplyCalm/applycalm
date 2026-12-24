@@ -72,6 +72,27 @@ void test("an application keeps the profile it was given, and a new one takes th
   await assert.rejects(profiles.give(first, LOST));
 });
 
+void test("the profile given on New application goes to the one that begins next, and to no other", async () => {
+  const { profiles, adds } = await started(work);
+  await profiles.give(undefined, WORK);
+  assert.equal(profiles.of(undefined), WORK);
+  const first = await adds("Designer");
+  await profiles.begins(first);
+  assert.deepEqual([profiles.of(first), profiles.of(undefined)], [WORK, "1"]);
+  const second = await adds("Writer");
+  await profiles.begins(second);
+  assert.equal(profiles.of(second), "1");
+
+  await profiles.give(undefined, WORK);
+  await profiles.remove(WORK, () => Promise.resolve());
+  assert.equal(profiles.of(undefined), WORK, "an application at work kept the profile");
+  await profiles.give(first, "1");
+  await profiles.remove(WORK, () => Promise.resolve());
+  const third = await adds("Editor");
+  await profiles.begins(third);
+  assert.equal(profiles.of(third), "1", "the profile given for it is gone");
+});
+
 void test("a profile an application at work uses stays, whether it was given or is the default", async () => {
   const { data, keeper, profiles, adds, failures } = await started(work, [WORK]);
   const given = await adds("Designer");

@@ -73,6 +73,7 @@ export async function startJob(
       }),
     ),
   );
+  await next.begins?.(application);
   // A message the person sends before the turn is at work is in it.
   void turnThenFit(next, { application, link, turn: jobTurnOf(next, application, link) });
   return { kind: "started", application };
@@ -91,6 +92,7 @@ export async function startSent(
   if (job.kind === "none") return { kind: "notLink" };
   if (job.kind === "link") return startJob(next, job.link, { search });
   const application = await next.workspace(addedTo(search, startFromWords(job.words)));
+  await next.begins?.(application);
   void searchThenJob(next, application);
   return { kind: "started", application };
 }

@@ -28,6 +28,9 @@ const readSeen = Schema.decodeUnknownSync(
     first: Looks,
     work: Looks,
     cookies: Schema.Unknown,
+    sites: Schema.Unknown,
+    erased: Schema.Unknown,
+    kept: Schema.Unknown,
     discarded: Schema.Unknown,
     folders: Schema.Unknown,
     stored: Schema.Boolean,
@@ -83,6 +86,13 @@ void test(
     );
   },
 );
+
+void test("Remove names the sites of its profile and deletes theirs alone", LIMIT, async () => {
+  const { sites, erased, kept } = await seen();
+  const site = new URL(forms.pageUrl("account")).hostname;
+  assert.deepEqual({ sites, erased }, { sites: [[site], [site]], erased: [[], [site]] });
+  assert.equal(kept, null, "the page finds nothing it kept there before");
+});
 
 void test(
   "tabs that are thrown away leave no page, no view and no report behind",

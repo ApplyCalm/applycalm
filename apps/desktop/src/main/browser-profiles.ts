@@ -50,7 +50,10 @@ interface InProfile {
 export interface BrowserProfiles {
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly of: (application: number | undefined) => string;
-  readonly give: (application: number, profile: string) => Promise<void>;
+  /** Gives `application`, or with none the next new one, the profile `profile`. */
+  readonly give: (application: number | undefined, profile: string) => Promise<void>;
+  /** Hears of a new application before it opens a page, which has the profile given for it. */
+  readonly begins: (application: number) => Promise<void>;
   readonly add: (name: string) => Promise<Settings>;
   readonly rename: (profile: { readonly id: string; readonly name: string }) => Promise<Settings>;
   /** Makes `id` the default. Every application there is stays in the profile it is in. */
@@ -109,11 +112,13 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
   const { data, workspace, settings, failed } = options;
   await settle(options);
   let own = await workspace(applicationProfiles);
+  /** What the person gave the next new application, until there is one. */
+  let next: string | undefined;
   const changed = async () => {
     own = await workspace(applicationProfiles);
   };
   const of = (application: number | undefined) =>
-    profileOr(settings.current(), application === undefined ? undefined : own.get(application));
+    profileOr(settings.current(), application === undefined ? next : own.get(application));
   const atWork = async (id: string) =>
     (await workspace(applicationsAtWork))
       .filter((application) => of(application.id) === id)
@@ -124,6 +129,14 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
     give: async (application, profile) => {
       if (profileOr(settings.current(), profile) !== profile)
         throw new Error("There is no such browser profile.");
+      if (application === undefined) next = profile;
+      else await workspace(giveProfile(application, profile));
+      await changed();
+    },
+    begins: async (application) => {
+      if (next === undefined) return;
+      const profile = of(undefined);
+      next = undefined;
       await workspace(giveProfile(application, profile));
       await changed();
     },
@@ -132,6 +145,7 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
     choose: async (id) => {
       await workspace(keepDefault(defaultProfile(settings.current())));
       await changed();
+      next = undefined;
       return settings.edit((current) => withDefault(current, id));
     },
     remove: async (id, erase) => {

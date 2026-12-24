@@ -56,6 +56,16 @@ interface Page {
 
 interface Tabs {
   readonly page: Page;
+  /** The browser profile its pages have the sign-ins of. */
+  readonly profile: string;
+}
+
+/** What makes and closes sets of tabs, and the browser profile each is for. */
+export interface TabSets<T extends Tabs> {
+  readonly open: (profile: string) => T;
+  readonly close: (tabs: T) => void;
+  /** The profile the pages of `application` open in, or, with none, those of a new one. */
+  readonly profileOf: (application: number | undefined) => string;
 }
 
 export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "given"> {
@@ -75,66 +85,119 @@ export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" 
   /** The tabs for a page the person opens there, which the agent and no other application have. */
   readonly persons: (application: number | undefined) => T;
   readonly all: () => readonly T[];
+  /** Closes every tab in the browser profile `profile`, which the person removed. */
+  readonly leave: (profile: string) => void;
 }
+
+type Whose<T extends Tabs> = (page: T["page"]) => number | undefined;
+
+const ownerOf = ({ page }: Tabs) => tabOwners.ownerOf(page.id);
 
 /** Finds in `tabs` those of an application. `whose` gives the application whose page one shows. */
 function tabsOf<T extends Tabs>(
   tabs: readonly T[],
-  whose: (page: T["page"]) => number | undefined,
+  whose: Whose<T>,
+  profileOf: TabSets<T>["profileOf"],
 ) {
-  const ownerOf = ({ page }: T) => tabOwners.ownerOf(page.id);
+  const fits = (one: T, application: number | undefined) => one.profile === profileOf(application);
   const of = (application: number | undefined) =>
-    application === undefined ? undefined : tabs.find((one) => ownerOf(one) === application);
+    application === undefined
+      ? undefined
+      : tabs.find((one) => ownerOf(one) === application && fits(one, application));
   /** The tabs of no application, which show `application`'s page still, or a page of nobody's. */
   const nobodys = (application: number | undefined) =>
-    tabs.find((one) => ownerOf(one) === undefined && whose(one.page) === application);
+    tabs.find(
+      (one) =>
+        ownerOf(one) === undefined && whose(one.page) === application && fits(one, application),
+    );
   const onShow: KeptTabs<T>["onShow"] = (application, shows) => {
     const own = of(application);
     if (own === undefined)
-      return shows !== undefined && ownerOf(shows) === undefined ? shows : nobodys(application);
+      return shows !== undefined && ownerOf(shows) === undefined && fits(shows, application)
+        ? shows
+        : nobodys(application);
     const user = whose(own.page);
     return user === undefined || user === application ? own : undefined;
   };
-  return { ownerOf, of, nobodys, onShow };
+  return { fits, of, nobodys, onShow };
+}
+
+type Holds = (application: number) => boolean;
+type Opened<T extends Tabs> = (page: T["page"]) => readonly Page[];
+
+/**
+ * The sets there are, and which of them the agent works in. A set stays in the profile it was made
+ * in, so at the most the app keeps, one no page needs makes way for one in another profile.
+ */
+function shelf<T extends Tabs>(sets: TabSets<T>, holds: Holds, opened: Opened<T>) {
+  const tabs: T[] = [];
+  const now: { agents: T | undefined } = { agents: undefined };
+  const isFree = (page: Page) => {
+    const owner = tabOwners.ownerOf(page.id);
+    return owner === undefined || !holds(owner);
+  };
+  const free = ({ page }: T) => isFree(page);
+  /** Whether no page there waits for the person, nor one opened from it. */
+  const spent = (one: T) => free(one) && opened(one.page).every(isFree);
+  const drop = (one: T) => {
+    tabs.splice(tabs.indexOf(one), 1);
+    if (now.agents === one) now.agents = undefined;
+    sets.close(one);
+  };
+  return {
+    tabs,
+    now,
+    free,
+    spent,
+    /** Makes a set for `application`, in the place of one that is `spent` once there are enough. */
+    add: (application: number | undefined, mayDrop: (one: T) => boolean = () => true) => {
+      const spare = tabs.length > MOST_KEPT ? tabs.filter((one) => mayDrop(one) && spent(one)) : [];
+      const old = spare.find((one) => one !== now.agents) ?? spare[0];
+      if (old !== undefined) drop(old);
+      const made = sets.open(sets.profileOf(application));
+      tabs.push(made);
+      return made;
+    },
+    leave: (profile: string) => {
+      for (const one of tabs.filter((each) => each.profile === profile)) drop(one);
+    },
+  };
 }
 
 /**
- * Tabs made by `open`. `holds` tells whether the page of an application waits for the person, so no
+ * Tabs made by `sets`. `holds` tells whether the page of an application waits for the person, so no
  * other application may use its tabs, `opened` gives the pages opened from the first one, and
  * `whose` the application whose page the first one shows, which can be the one before's.
  */
 export function keptTabs<T extends Tabs>(
-  open: () => T,
-  holds: (application: number) => boolean,
-  opened: (page: T["page"]) => readonly Page[],
-  whose: (page: T["page"]) => number | undefined,
+  sets: TabSets<T>,
+  holds: Holds,
+  opened: Opened<T>,
+  whose: Whose<T>,
 ): KeptTabs<T> {
-  const tabs: T[] = [];
-  let agents: T | undefined;
-  const add = () => {
-    const made = open();
-    tabs.push(made);
-    return made;
+  const { tabs, now, free, spent, add, leave } = shelf(sets, holds, opened);
+  const { fits, of, nobodys, onShow } = tabsOf(tabs, whose, sets.profileOf);
+  const next = (application: number) => {
+    const suits = (one: T | undefined) => one !== undefined && free(one) && fits(one, application);
+    return of(application) ?? (suits(now.agents) ? now.agents : tabs.find(suits));
   };
-  const { ownerOf, of, nobodys, onShow } = tabsOf(tabs, whose);
-  const free = (one: T) => {
-    const owner = ownerOf(one);
-    return owner === undefined || !holds(owner);
-  };
-  const next = (application: number) =>
-    of(application) ?? (agents !== undefined && free(agents) ? agents : tabs.find(free));
   const persons = (application: number | undefined) => {
     const has = of(application) ?? nobodys(application);
     if (has !== undefined) return has;
+    const { agents } = now;
+    const others = (one: T) => one !== agents;
     const spare =
-      tabs.length <= MOST_KEPT ? undefined : tabs.find((one) => one !== agents && free(one));
-    const made = spare ?? add();
+      tabs.length <= MOST_KEPT
+        ? undefined
+        : tabs.find((one) => others(one) && free(one) && fits(one, application));
+    const made = spare ?? add(application, others);
     if (application !== undefined) tabOwners.bindPersons(made.page.id, application);
     return made;
   };
   return {
     onShow,
     persons,
+    leave,
     given: (application, shows) => {
       const page = onShow(application, shows)?.page;
       if (page === undefined || page.isDestroyed()) return undefined;
@@ -142,26 +205,28 @@ export function keptTabs<T extends Tabs>(
       if (tabOwners.ownerOf(page.id) === undefined) tabOwners.bindPersons(page.id, application);
       return page;
     },
-    agents: () => (agents ??= add()),
-    made: () => agents,
+    agents: () => (now.agents ??= add(undefined)),
+    made: () => now.agents,
     of,
     all: () => tabs,
     agentTabs: () =>
-      agents === undefined
+      now.agents === undefined
         ? []
-        : [agents.page, ...opened(agents.page)].flatMap((page) =>
+        : [now.agents.page, ...opened(now.agents.page)].flatMap((page) =>
             page.isDestroyed() ? [] : [page.id],
           ),
-    room: (application) => tabs.length <= MOST_KEPT || next(application) !== undefined,
+    room: (application) =>
+      tabs.length <= MOST_KEPT || next(application) !== undefined || tabs.some(spent),
     waiting: (running) => {
       const held = tabs.filter((one) => !free(one));
       return held.filter((one) => ownerOf(one) !== running).length;
     },
     // One more than the app keeps is better than a form lost.
     take: (application) => {
-      agents = next(application) ?? add();
+      const taken = next(application) ?? add(application);
+      now.agents = taken;
       // Its own at once, so nothing the person does on a page of nobody's reaches the turn.
-      if (ownerOf(agents) === undefined) tabOwners.bindPrimary(agents.page.id, application);
+      if (ownerOf(taken) === undefined) tabOwners.bindPrimary(taken.page.id, application);
     },
   };
 }

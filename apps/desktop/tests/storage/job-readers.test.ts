@@ -31,7 +31,11 @@ const inTabs = (first: number, body: (made: Awaited<ReturnType<typeof tabsOf>>) 
 async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setup>>) {
   let made = first;
   const tabs = keptTabs(
-    () => ({ page: { id: (made += 1), isDestroyed: () => false } }),
+    {
+      open: (profile) => ({ profile, page: { id: (made += 1), isDestroyed: () => false } }),
+      close: () => assert.fail("There is room for every tab"),
+      profileOf: () => "1",
+    },
     (application) => application === FILLED,
     () => [],
     () => undefined,

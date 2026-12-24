@@ -1,14 +1,15 @@
 // What ends an application's turns from outside: the app's quit and the person's delete, for good,
-// and a crash of the page a turn works on.
+// a crash of the page a turn works on, and a change of its browser profile.
 import { dropForms } from "@applycalm/browser-engine/held";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { forgetTab, quitRuns, stopTurn } from "./job-cleanup.ts";
 import { cancelWaiting, refresh, type Runs } from "./job-tools.ts";
+import { type TabsGivenUp, tabsGivenUp } from "./job-profile.ts";
 import type { JobLine } from "./job-line.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { pageCrashed } from "./page-crash.ts";
 
-export interface Endings {
+export interface Endings extends TabsGivenUp {
   /** Ends every turn, waits until each one's end is kept, Codex gone, and starts none after. */
   readonly quit: () => Promise<void>;
   /**
@@ -58,6 +59,7 @@ export function endings(
   const removed = new Map<number, Promise<void>>();
   return {
     quit: () => quitRuns(runs, starting),
+    ...tabsGivenUp(runs, starting),
     pageCrashed: (tabId) => pageCrashed(runs, tabId),
     remove: (application, erase) => {
       const before = removed.get(application);
