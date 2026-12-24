@@ -78,6 +78,11 @@ const ASKS_LATE_TURN = { calls: [read, choose("Start date", "March"), ASK_WHEN] 
 // A turn whose Codex refuses to start, as its setup names a provider the person hasn't confirmed.
 const REFUSED_TURN = { calls: [], unconfirmedProvider: "https://llm.example.com/v1" };
 
+// The announcer reads some of the feed's words out beside it, so a wait looks in the feed alone.
+const feedOf = (page: Page) => page.locator("[data-part=feed]");
+const inFeed = (page: Page, words: string) =>
+  shown(feedOf(page).getByText(words), { timeout: STEP_MS });
+
 const sent = () => forms.requests.filter((request) => request.submit).length;
 
 /** Whether each form application `id` held, and that has ended, was sent. */
@@ -109,7 +114,7 @@ async function openAgain(page: Page, id: string): Promise<void> {
   await page.evaluate((application) => {
     location.hash = `#workspace/${application}`;
   }, id);
-  await shown(page.locator("[data-part=feed]"), { timeout: STEP_MS });
+  await shown(feedOf(page), { timeout: STEP_MS });
 }
 
 for (const language of ["en", "ar"] as const) {
@@ -131,11 +136,11 @@ for (const language of ["en", "ar"] as const) {
         const question = app.page.locator("article").filter({ hasText: say("question.title") });
         await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
         await question.getByRole("button", { name: say("question.send") }).click();
-        await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+        await inFeed(app.page, say("run.ended.stopped"));
         assert.equal(await app.page.getByText(say("feed.heldNotSent", { site: SITE })).count(), 0);
         mend();
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
@@ -168,7 +173,7 @@ for (const language of ["en", "ar"] as const) {
         // Codex stopped before the agent had the task, so no turn used the tab.
         assert.deepEqual(await endsOf(app.page, id), []);
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
@@ -203,11 +208,11 @@ for (const language of ["en", "ar"] as const) {
           .filter({ hasText: say("feed.held", { site: SITE }) });
         await shown(card, { timeout: STEP_MS });
         writeFileSync(files.startsWhen, "");
-        await shown(app.page.getByText(done), { timeout: STEP_MS });
+        await inFeed(app.page, done);
         // The form gave the tab to the person before the agent had the task, so it stays theirs.
         assert.deepEqual(await endsOf(app.page, id), []);
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
@@ -242,11 +247,11 @@ for (const language of ["en", "ar"] as const) {
         const take = browserBar(app.page).getByRole("button", { name: say("browser.takeControl") });
         await shown(take, { timeout: STEP_MS });
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
         // The person acted on the tab, so the turn finds it theirs once its harness starts.
         await shown(take, { state: "hidden", timeout: STEP_MS });
         writeFileSync(files.startsWhen, "");
-        await shown(app.page.getByText(done), { timeout: STEP_MS });
+        await inFeed(app.page, done);
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
@@ -276,13 +281,13 @@ for (const language of ["en", "ar"] as const) {
           location.hash = "#workspace";
         });
         await send(app.page, say, forms.pageUrl("employer"));
-        await shown(app.page.getByText(say("run.ended.stopped")), { timeout: STEP_MS });
+        await inFeed(app.page, say("run.ended.stopped"));
         // The turn that stopped took nothing over, so the first application still holds its form.
         assert.deepEqual(await endsOf(app.page, id), []);
         mend();
         await openAgain(app.page, id);
         await card.getByRole("button", { name: say("feed.sendIt") }).click();
-        await shown(app.page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(app.page, say("feed.heldSent", { site: SITE }));
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
@@ -310,7 +315,7 @@ for (const language of ["en", "ar"] as const) {
         const question = app.page.locator("article").filter({ hasText: WHEN });
         await question.getByRole("textbox", { name: say("question.answer") }).fill("In March.");
         await question.getByRole("button", { name: say("question.send") }).click();
-        await shown(app.page.getByText("Which office would you work from?"), { timeout: STEP_MS });
+        await inFeed(app.page, "Which office would you work from?");
         // Codex had the tab from its start, so the form dropped before the agent asked anything.
         assert.deepEqual(await heldEnds(app.page, id), [false]);
         assert.equal(await card.count(), 0, "the card gives way to its line");
@@ -348,9 +353,10 @@ for (const language of ["en", "ar"] as const) {
         });
         const fit = await toFitCard(page, say, { link: FORM, form: FORM });
         await fit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
-        const feed = page.locator("[data-part=feed]");
-        await feed.getByRole("button", { name: say("workspace.approveCv") }).click();
+        await inFeed(page, SUMMARY);
+        await feedOf(page)
+          .getByRole("button", { name: say("workspace.approveCv") })
+          .click();
         await untilKind(page, "handoff");
         const card = page
           .getByRole("article")
@@ -360,12 +366,12 @@ for (const language of ["en", "ar"] as const) {
         await openAgain(page, tailoring);
         const otherFit = await fitCard(page, say);
         await otherFit.getByRole("button", { name: say("fit.tailor") }).click({ timeout: STEP_MS });
-        await shown(page.getByText(SUMMARY), { timeout: STEP_MS });
+        await inFeed(page, SUMMARY);
         // Codex started for the tailoring turn before it proposed the summary, and nothing ended.
         assert.deepEqual(await endsOf(page, holding), []);
         await openAgain(page, holding);
         await card.getByRole("button", { name: say("feed.sendIt") }).click({ timeout: STEP_MS });
-        await shown(page.getByText(say("feed.heldSent", { site: SITE })), { timeout: STEP_MS });
+        await inFeed(page, say("feed.heldSent", { site: SITE }));
         assert.equal(sent(), before + 1);
       } finally {
         await app.close();
