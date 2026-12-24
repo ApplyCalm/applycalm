@@ -15,12 +15,11 @@ import {
   takes,
   until,
   watches,
+  SECOND,
 } from "./tab-phone-viewer.ts";
 
 // Enough drawings that a picture out of its time shows.
 const MANY = 25;
-/** Ends after a second by the page's own clock, in which a page that rests gives no picture. */
-const SECOND = "new Promise((done) => setTimeout(() => done(true), 1000))";
 const seenAs = (page: WebContents) => inPage(page, "document.visibilityState");
 
 /** Pictures of a page that moves and then rests, for a viewer that takes each at once. */

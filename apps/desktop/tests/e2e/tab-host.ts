@@ -33,6 +33,7 @@ async function picturesRun(name: string, at: { page: string; result: string }): 
   if (name === "phone-stream-held") return (await import("./tab-phone-held.ts")).phoneHeldOfTab(at);
   if (name === "phone-stream-quits")
     return (await import("./tab-phone-ends.ts")).phoneQuitsOfTab(at);
+  if (name === "phone-stream-taps") return (await import("./tab-phone-taps.ts")).phoneTapsOfTab(at);
   const pictures = await import("./tab-phone-pictures.ts");
   if (name === "phone-pictures") return pictures.phonePicturesOfTab(at);
   if (name === "phone-share") return pictures.phoneShareOfTab(at);

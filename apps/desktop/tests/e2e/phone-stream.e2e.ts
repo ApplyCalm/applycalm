@@ -59,6 +59,27 @@ for (const place of ["never-shown", "in-view", "put-away", "minimized", "covered
     },
   );
 
+void test(
+  "a tap and text on the pictures of the stream reach the page, and a form in a frame",
+  LIMIT,
+  async () => {
+    const seen = await phoneInHost(
+      freshFolder("stream-taps"),
+      forms.pageUrl("greenhouse"),
+      "phone-stream-taps",
+    );
+    const reached = {
+      tapped: "sent",
+      // The picture from before a tap is an old one, and the viewer asks for another.
+      again: "old-picture",
+      later: "sent",
+      typed: "sent",
+      value: "Mira",
+    };
+    assert.deepEqual(seen, { own: reached, framed: reached, beside: reached });
+  },
+);
+
 void test("no window took the focus", LIMIT, () => {
   neverInFront();
 });

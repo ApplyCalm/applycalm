@@ -19,13 +19,13 @@ import {
   takes,
   until,
   watches,
+  SECOND,
 } from "./tab-phone-viewer.ts";
 import { DRAWN } from "./tab-phone.ts";
 import { inPage, type Run } from "./tab-press.ts";
 import { FRAME_FIELD, NO_LINE, openChild, prefersDark } from "./tab-scheme.ts";
 
 const SIZE = { width: 1000, height: 800 };
-const SECOND = "new Promise((done) => setTimeout(() => done(true), 1000))";
 const isHeld = (page: WebContents) => page.debugger.isAttached();
 
 /** Runs `body` on `address` in a tab of the person's, in a window of its own that never shows. */

@@ -32,7 +32,8 @@ type PhoneRun =
   | "phone-stream"
   | "phone-stream-ends"
   | "phone-stream-held"
-  | "phone-stream-quits";
+  | "phone-stream-quits"
+  | "phone-stream-taps";
 
 /** The runs tab-host.ts knows. */
 export type HostRun =
