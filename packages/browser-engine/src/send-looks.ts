@@ -3,8 +3,8 @@
 import { Option } from "effect";
 import type { WebContents, WebFrameMain } from "electron";
 import { framesOf } from "./frames.ts";
-import type { PageSaid } from "./outcome.ts";
-import { readSaid, type Said } from "./press-said.ts";
+import { type PageSaid, pressSends } from "./outcome.ts";
+import { landedOn, type Press, readSaid, type Said } from "./press-said.ts";
 import { finderOnPage, type PressedBy, saidOnPage, SELECTORS } from "./said-page.ts";
 import { kitOnPage } from "./written.ts";
 
@@ -14,8 +14,8 @@ export interface Look {
   readonly main: number | undefined;
   readonly addresses: ReadonlyMap<number, string>;
   readonly said: Promise<Said>;
-  /** What the frame the press landed in showed then, once that frame told of it. */
-  readonly landed: Said;
+  /** The press, which the frame it landed in tells of. A form the guard held has none. */
+  readonly press: Press | undefined;
 }
 
 // A page that stands still, or one that goes, gives no answer.
@@ -49,32 +49,40 @@ export async function saidBy(frames: readonly WebFrameMain[], by: PressedBy): Pr
   return new Map((await Promise.all(each)).flat());
 }
 
-function lookNow(page: WebContents, by: PressedBy, landed: Said = new Map()): Look {
+function lookNow(page: WebContents, by: PressedBy, press?: Press): Look {
   const frames = framesOf(page);
   return {
     page,
     main: frames[0]?.frameTreeNodeId,
     addresses: new Map(frames.map((frame) => [frame.frameTreeNodeId, frame.url])),
     said: saidBy(frames, by),
-    landed,
+    press,
   };
 }
 
 /**
  * What the page of `look` showed, once a request came of its press. The frame the press landed in
  * told it then, out of reach of the page's scripts, so that goes before what the app read of the
- * frame, and no other frame can name a button the person pressed.
+ * frame, and no other frame can name a button the person pressed. When it may have told of another
+ * press, no button is known.
  */
-export async function saidAt({ said, landed }: Look): Promise<Said> {
+export async function saidAt({ said, press }: Look): Promise<Said> {
   const read = await said;
-  if (landed.size === 0) return read;
+  const landed = press === undefined ? "untold" : landedOn(press);
+  if (landed === "untold") return read;
   const others = [...read].map(([id, one]) => [id, { ...one, pressed: "" }] as const);
-  return new Map([...others, ...landed]);
+  return new Map(landed === "doubt" ? others : [...others, [landed.frame, landed.said]]);
 }
 
+/** Whether the press of `look` may have been on a button that sends, though which is in doubt. */
+export const mayHaveSent = ({ press }: Look): boolean =>
+  press !== undefined &&
+  landedOn(press) === "doubt" &&
+  press.told.some(({ said }) => pressSends(said));
+
 /** Notes what `page` shows now, as the person presses in it, and what their press lands on. */
-export const lookBefore = (page: WebContents, by: PressedBy, landed: Said): void =>
-  void looks.set(page, lookNow(page, by, landed));
+export const lookBefore = (page: WebContents, by: PressedBy, press?: Press): void =>
+  void looks.set(page, lookNow(page, by, press));
 
 /** The look of `page` as the person last pressed there. */
 export const lastLook = (page: WebContents): Look | undefined => looks.get(page);

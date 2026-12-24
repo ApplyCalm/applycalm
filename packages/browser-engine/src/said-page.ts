@@ -44,6 +44,8 @@ export interface Finder {
   readonly said: (of: unknown, name: string) => string;
   readonly seen: (of: unknown) => boolean;
   readonly words: (of: unknown) => string;
+  /** The words of a button, those the page puts in its slots from outside its shadow root too. */
+  readonly label: (of: unknown) => string;
 }
 
 export function finderOnPage(kit: Reads): Finder {
@@ -74,24 +76,36 @@ export function finderOnPage(kit: Reads): Finder {
     const text = isHtml(of) ? call("HTMLElement", "innerText", of) : "";
     return typeof text === "string" ? text : "";
   };
-  return { kit, roots, found, said, seen, words };
+  // The words of an element leave out what stands in a slot of it, though a person sees it there.
+  const put = (slot: unknown): string[] =>
+    listOf(call("HTMLSlotElement", "assignedNodes", slot)).flatMap((each) => {
+      if (call("Node", "nodeType", each) !== 1) return String(call("Node", "textContent", each));
+      if (call("Element", "matches", each, "slot") === true) return put(each);
+      return seen(each) ? label(each) : [];
+    });
+  const label = (of: unknown): string =>
+    [words(of), ...listOf(call("Element", "querySelectorAll", of, "slot")).flatMap(put)]
+      .map((each) => each.trim())
+      .filter((each) => each !== "")
+      .join(" ");
+  return { kit, roots, found, said, seen, words, label };
 }
 
 /**
  * Everything the frame shows, as `PageSaid` names it, or nothing when the page hides a part. `on` is
- * the element a press lands on, when the reading is of that press.
+ * the element a press lands on and each around it, in shadow roots too, when the reading is of it.
  */
 export function saidOnPage(
-  { kit, roots, found, said, seen, words }: Finder,
+  { kit, roots, found, said, seen, words, label }: Finder,
   by: PressedBy,
   selectors: typeof SELECTORS,
-  on?: unknown,
+  on?: readonly unknown[],
 ): unknown {
   const { call, listOf, state } = kit;
   const kindOf = (of: unknown) => said(of, "type").toLowerCase();
   const nameOf = (of: unknown) =>
     said(of, "aria-label") ||
-    words(of).trim() ||
+    label(of) ||
     said(of, "value") ||
     said(of, "alt") ||
     // The name a browser gives such a button that has none.
@@ -118,10 +132,12 @@ export function saidOnPage(
       ? listOf(call(kind, "querySelectorAll", root, ":hover")).slice(-1)
       : (call(kind === "Document" ? "Document" : "ShadowRoot", "activeElement", root) ?? []),
   );
-  const at = on ?? under.at(-1);
+  const at = on?.[0] ?? under.at(-1);
   const near = (of: unknown, selector: string) =>
     of === undefined || of === null ? null : call("Element", "closest", of, selector);
-  const control = near(at, selectors.control);
+  // A label the page gives a button from outside its shadow root is in no element of the button.
+  const isControl = (of: unknown) => call("Element", "matches", of, selectors.control) === true;
+  const control = on?.find(isControl) ?? near(at, selectors.control);
   // Enter in a box of one line presses the form's own button, wherever the page puts it.
   const lines = { pointer: "", space: "", enter: "input", held: selectors.fields }[by];
   const form = control === null && lines !== "" ? near(near(at, lines), "form") : null;

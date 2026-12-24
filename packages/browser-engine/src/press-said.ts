@@ -22,50 +22,91 @@ const Shown = Schema.Struct({
 
 export const readSaid = Schema.decodeUnknownOption(Shown);
 
-/** What a frame tells of a press: what it showed then, and how many ms ago the press came. */
-export const ToldSchema = Schema.Struct({ ago: Schema.Finite, said: Shown });
+/** What a frame tells of a press: what it showed then, and when the press came. */
+export const ToldSchema = Schema.Struct({ at: Schema.Finite, said: Shown });
 
-/** A press the app heard, and what the frame it landed in showed, once that frame told. */
+/** What one frame told of one press. */
+interface Told {
+  readonly frame: number;
+  readonly at: number;
+  readonly said: PageSaid;
+}
+
+/** A press the app heard, and all that may have been told of it. */
 export interface Press {
   readonly at: number;
-  readonly landed: Map<number, PageSaid>;
+  readonly told: Told[];
+  /** How many presses heard about then what was told may be of. */
+  among: number;
 }
 
-// The app and the page time one press this far apart at most.
-const SAME_PRESS_MS = 1000;
-// No page is so busy that it hears a press later than this.
-const HEARS_WITHIN_MS = 60_000;
+// The app hears a press this long after it came at most. One it hears soon after is no other.
+const HEARD_WITHIN_MS = 1000;
+const HEARD_SOON_MS = 50;
+// The clocks of the page and the app tell one moment this far apart at most.
+const CLOCKS_MS = 20;
+// The presses kept for a page that has yet to tell of them.
+const MOST_KEPT = 5;
 
-/**
- * The press of `presses` that came at `at`, unless none did or a frame told of it already. A press
- * lands in one frame.
- */
-export function pressAt(presses: readonly Press[], at: number): Press | undefined {
-  const far = (press: Press) => Math.abs(press.at - at);
-  const [press] = presses.toSorted((one, other) => far(one) - far(other));
-  if (press === undefined || far(press) > SAME_PRESS_MS) return undefined;
-  return press.landed.size === 0 ? press : undefined;
+/** The last presses in one page. */
+export function pressesIn() {
+  let kept: readonly Press[] = [];
+  return {
+    /** A press the app heard at `at`. */
+    lands(at: number): Press {
+      const press: Press = { at, told: [], among: 1 };
+      kept = [...kept, press].slice(-MOST_KEPT);
+      return press;
+    },
+    /** Gives what a frame told to the press it is of, or to each it may be of when more may be. */
+    told(one: Told): void {
+      const may = kept.filter(
+        ({ at }) => at >= one.at - CLOCKS_MS && at <= one.at + HEARD_WITHIN_MS,
+      );
+      const [first] = may;
+      const sure = first?.told.length === 0 && first.at <= one.at + HEARD_SOON_MS;
+      const of = sure ? [first] : may;
+      for (const press of of) {
+        press.told.push(one);
+        press.among = Math.max(press.among, of.length);
+      }
+    },
+    /** The page left for another document, which tells of no press in this one. */
+    left(): void {
+      kept = [];
+    },
+  };
 }
 
-const heard = new WeakMap<WebContents, readonly Press[]>();
-
 /**
- * The frame `frame` of `page` told of a press that landed in it. It tells of nothing unless the app
- * heard that press there itself.
+ * What the frame that `press` landed in showed then, "untold" when none told of it, or "doubt" when
+ * what was told may be of another press that names another button.
  */
-export function pressTold(page: WebContents, frame: number, told: typeof ToldSchema.Type): void {
-  const press = pressAt(heard.get(page) ?? [], Date.now() - told.ago);
-  press?.landed.set(frame, told.said);
+export function landedOn({ told, among }: Press): Told | "untold" | "doubt" {
+  const last = told.at(-1);
+  if (last === undefined) return "untold";
+  const same = told.every(
+    ({ frame, said }) => frame === last.frame && said.pressed === last.said.pressed,
+  );
+  return same && told.length >= among ? last : "doubt";
+}
+
+const heard = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
+
+/** The frame `frame` of `page` told of a press, which counts only when the app heard it there. */
+export const pressTold = (page: WebContents, frame: number, told: typeof ToldSchema.Type): void =>
+  heard.get(page)?.told({ frame, ...told });
+
+/** Keeps the presses in `page` from now on, until it leaves for another document. */
+export function keepPresses(page: WebContents): void {
+  const presses = pressesIn();
+  heard.set(page, presses);
+  page.on("did-navigate", () => presses.left());
 }
 
 /**
  * Notes a press the app heard in `page` just now, whoever made it, so what a frame tells of one is
- * never taken for another. Gives what the frame it lands in tells of it, once it has.
+ * never taken for another.
  */
-export function pressLands(page: WebContents): Said {
-  const at = Date.now();
-  const press: Press = { at, landed: new Map() };
-  const before = (heard.get(page) ?? []).filter((one) => at - one.at < HEARS_WITHIN_MS);
-  heard.set(page, [...before, press]);
-  return press.landed;
-}
+export const pressLands = (page: WebContents): Press | undefined =>
+  heard.get(page)?.lands(Date.now());
