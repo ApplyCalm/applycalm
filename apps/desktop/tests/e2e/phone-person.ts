@@ -63,6 +63,7 @@ export type Person = ReturnType<typeof personOn>;
 interface Started {
   /** Whether the agent runs with the person's own setup. */
   readonly ownSetup?: boolean;
+  readonly stepMode?: "ask" | "fill";
   readonly start?: typeof HERE & { readonly main?: string };
 }
 
@@ -71,11 +72,12 @@ export async function withPhone(
   name: string,
   language: "en" | "ar",
   turns: readonly object[],
-  { ownSetup = false, start = HERE }: Started = {},
+  { ownSetup = false, stepMode = "fill", start = HERE }: Started = {},
 ) {
   const folder = freshFolder(name);
   writeFileSync(fakeHarnessFile(folder), `${JSON.stringify({ turns })}\n`);
-  const app = await startApp(folder, { language, appearance: "light", ownSetup }, start);
+  const options = { language, appearance: "light", ownSetup, stepMode } as const;
+  const app = await startApp(folder, options, start);
   const say = messagesOf(language);
   const { phone, invite } = await pairOne(app.page, say, folder, "Rana’s phone");
   await app.page.goto("applycalm://app/index.html#workspace/new");

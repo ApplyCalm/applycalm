@@ -10,9 +10,10 @@ import type { FrameLocator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { scriptedPhone } from "../scripted-phone.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { asking, cardOf, closeForms, keptAnswers } from "./approval-steps.ts";
 import { heldIn, pressInBox } from "./box-file.ts";
 import { CLOSE } from "./close-words.ts";
-import { choose, handoff, read, tabPage, turnsIn } from "./fill-steps.ts";
+import { choose, handoff, read, tabPage, turnsIn, type, untilEnded } from "./fill-steps.ts";
 import { type Hand, handOn, SCREEN } from "./phone-hand.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
 import { HERE, phoneRow, removePhone } from "./phone-steps.ts";
@@ -20,7 +21,10 @@ import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
-after(() => forms.close());
+after(async () => {
+  await forms.close();
+  await closeForms();
+});
 const FORM = forms.pageUrl("phone-apply");
 const FRAMED = forms.pageUrl("phone-framed");
 /** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
@@ -246,6 +250,39 @@ void test(
       await shown(frame.getByText("Application received").first(), { timeout: STEP_MS });
       assert.equal(submitted(), before + 1);
       await untilApplied(app.page);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a phone that takes the tab while a step waits for a yes takes the card back as a no",
+  LIMIT,
+  async () => {
+    const turns = turnsIn("en", FORM, [{ calls: [read, type("Full name", "Noor")], waits: true }]);
+    const { app, say, phone } = await withPhone("phone-asked", "en", turns, { stepMode: "ask" });
+    try {
+      const hand = handOn(phone);
+      const application = await fillsFrom(hand, app.page, say, FORM);
+      await hand.waitsFor("approval", application);
+      await asking(app.page, say("approval.steps"));
+      const field = leftAlone(app, FORM).locator("#full_name");
+      const noCard = () => shown(cardOf(app.page), { state: "hidden", timeout: STEP_MS });
+      const tab = await hand.watches(application);
+      // The first tap on a tab the agent fills takes it, and touches nothing.
+      assert.equal(await hand.taps(field), "took");
+      await untilEnded(app.page, "ended: tookControl");
+      await noCard();
+      assert.equal(await field.inputValue(), "");
+      await hand.types(field, "Rana");
+      // The next turn asks for its step anew, and Take control takes that card back too.
+      assert.equal((await hand.call("handBack", { tab, application })).done, true);
+      await asking(app.page, say("approval.steps"));
+      await hand.takes(tab);
+      await noCard();
+      assert.equal(await field.inputValue(), "Rana");
+      assert.deepEqual(await keptAnswers(app.page), ["unanswered", "unanswered"]);
     } finally {
       await app.close();
     }
