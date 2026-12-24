@@ -29,6 +29,7 @@ testLanguage(SERBIAN, {
     "add: Додај искуство | Додајте образовање | Dodaj iskustvo | Dodajte obrazovanje",
   ],
   sends: [
+    "send or apply, in other words: Konkuriši | Konkurišite",
     "send the application: Пошаљи | Пошаљите пријаву | Пријави се | Пријавите се | Поднеси пријаву | Pošalji | Pošaljite prijavu | Prijavi se | Prijavite se | Podnesi prijavu",
     "finish: Заврши | Готово | Završi | Gotovo",
   ],

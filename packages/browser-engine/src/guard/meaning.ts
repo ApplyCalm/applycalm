@@ -2,8 +2,9 @@
 // and the languages of the world's forms are not, so a field asked in words that are not plainly
 // English or Arabic takes nothing until the agent says in English what it asks. The guard then reads
 // the page's words and the agent's, and either can only add a refusal.
+import { isPart, onlyHow } from "../answer-words.ts";
 import { ENGLISH_WORDS } from "./english-words.ts";
-import { saysHow, saysOnlyAPart } from "./private-words.ts";
+import { saysANumber } from "./private-words.ts";
 import { isShortName } from "./sensitive.ts";
 
 /** What tells what a field asks, as the read shows it. */
@@ -29,6 +30,8 @@ const ENDINGS: readonly (readonly [RegExp, string])[] = [
 const ARABIC = /^[\u0621-\u063A\u0641-\u064A]+$/;
 const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640]/g;
 const LONE_LETTER = /^[a-z]$/;
+// A day, a month and a year as an English date's form writes them, which other languages share.
+const DATE_FORM = /^(?:dd|mm|yy(?:yy)?)$/i;
 // The dots of initials, as in "N.I.D.", which make one word.
 const INITIALS = /(?<=(?<!\p{L})\p{L})\.(?=\p{L}(?!\p{L}))/gu;
 const WORDS = /[\p{L}\p{M}]+/gu;
@@ -91,8 +94,9 @@ const tells = (text: string | undefined): text is string =>
   text !== undefined &&
   wordsOf(text).some((word) => !HOLLOW.has(word)) &&
   !(isShortName(text) && isRead(text)) &&
-  !saysOnlyAPart(text) &&
-  !saysHow(text);
+  !saysANumber(text) &&
+  !onlyHow(text) &&
+  !(text.match(WORDS) ?? []).every((word) => isPart(word) || DATE_FORM.test(word));
 
 // The short form of an answer in brackets, as in "English (ENG)".
 const SHORT_FORM = /\(\p{Lu}{2,5}\)/gu;

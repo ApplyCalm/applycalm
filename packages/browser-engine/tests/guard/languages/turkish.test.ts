@@ -29,6 +29,7 @@ testLanguage(TURKISH, {
     "add: Deneyim ekle | Eğitim ekleyin",
   ],
   sends: [
+    "send or apply, in other words: Başvuruyu ilet | Başvurumu ilet | Formu ilet | Başvuru yap",
     "send the application: Gönder | Başvuruyu gönder | Gönderin | Başvur | Hemen başvur | Başvurun",
     "finish: Tamamla | Başvuruyu tamamla | Bitir",
   ],

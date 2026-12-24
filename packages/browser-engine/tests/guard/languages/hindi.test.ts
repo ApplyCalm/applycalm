@@ -28,6 +28,7 @@ testLanguage(HINDI, {
     "add: अनुभव जोड़ें | भाषा जोडें",
   ],
   sends: [
+    "send or apply, in other words: आवेदन जमा करे | अप्लाई करें",
     "send the application: जमा करें | आवेदन जमा करें | सबमिट करें | भेजें | आवेदन करें",
     "finish: समाप्त करें | पूरा करें",
   ],

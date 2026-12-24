@@ -28,6 +28,7 @@ testLanguage(BENGALI, {
     "add: অভিজ্ঞতা যোগ করুন | ভাষা যুক্ত করুন",
   ],
   sends: [
+    "send or apply, in other words: সাবমিট করুন",
     "send the application: জমা দিন | আবেদন জমা দিন | পাঠান | আবেদন করুন",
     "finish: সম্পন্ন করুন | শেষ করুন",
   ],

@@ -14,13 +14,12 @@ export const CROATIAN: LanguageWords = {
     "putovnic*, osobna iskaznica, osobne iskaznice, vozačka dozvola, vozačke dozvole, dozvola boravka, dozvole boravka, boravišna dozvola, boravišne dozvole, putna isprava, putne isprave",
   accounts: "račun, računa, kartica, kartice",
   numbers: "broj, br",
-  parts: "dan, mjesec, godina, datum, broj, br, dd, gggg, vrijedi do",
   asking: "vaš, vaša, vaše, tvoj, unesite, upišite, molimo, navedite",
-  answering: "odaberite, odaberi, izaberite, vaš odgovor, odgovor, obavezno, neobavezno",
   next: "dalje, sljedeći, sljedeća, sljedeću, sljedeće, nastavi, nastavite, naprijed",
   add: "dodaj, dodajte",
   before: "spremi, spremite, i, idi, na",
-  sends: "pošalji, pošaljite, prijavi se, prijavite se, podnesi, podnesite, dovrši, završi, gotovo",
+  sends:
+    "pošalji, pošaljite, prijavi se, prijavite se, podnesi, podnesite, dovrši, završi, gotovo, predaj prijavu, predaj životopis, predaj molbu",
   refuses:
     "potvrdi, potvrdite, prijava, registracija, registriraj, račun, slažem, prihvaćam, prihvati, suglasan, plati, plaćanje, kupi, naruči, datotek*, dokument*, prilog*, priloži, fotografij*, foto*, slik*, životopis*, cv, putem, bez, kao gost, favorit*, košaric*",
   and: "i",

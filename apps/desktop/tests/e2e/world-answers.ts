@@ -3,20 +3,24 @@
 import type { WorldPage } from "../forms/world.ts";
 import type { Steps } from "./tab-acts-file.ts";
 
-const type = (name: string, text: string) => ({
+// Each act says in English what its field asks, as the agent has to on a form in another language.
+const type = (name: string, means: string, text: string) => ({
   kind: "type" as const,
   role: "textbox",
   name,
+  means,
   text,
 });
-const pick = (name: string, option: string) => ({
+const pick = (name: string, means: string, option: string) => ({
   kind: "select" as const,
   role: "combobox",
   name,
+  means,
   option,
 });
-const radio = (name: string) => ({ kind: "check" as const, role: "radio", name, checked: true });
-const box = (name: string) => ({ kind: "check" as const, role: "checkbox", name, checked: true });
+const chosen = { kind: "check" as const, checked: true };
+const radio = (name: string, means: string) => ({ ...chosen, role: "radio", name, means });
+const box = (name: string, means: string) => ({ ...chosen, role: "checkbox", name, means });
 
 export interface WorldForm {
   readonly steps: Steps;
@@ -27,18 +31,22 @@ export interface WorldForm {
 export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   de: {
     steps: [
-      pick("Anrede *", "Frau"),
-      type("Vorname *", "Rana"),
-      type("Nachname *", "Müller-Weiß"),
-      type("E-Mail-Adresse *", "rana@example.com"),
-      pick("Ländervorwahl", "Ägypten (+20)"),
-      type("Telefonnummer *", "1000000000"),
-      pick("Land des Wohnsitzes *", "Ägypten"),
-      type("Frühestmöglicher Eintrittstermin *", "01.03.2031"),
-      type("Gehaltsvorstellung (brutto pro Jahr in EUR) *", "60000"),
-      pick("Deutschkenntnisse", "Verhandlungssicher (C1)"),
-      radio("Ja"),
-      type("Warum möchten Sie bei uns arbeiten? *", "Ich arbeite gern draußen."),
+      pick("Anrede *", "title before the name", "Frau"),
+      type("Vorname *", "first name", "Rana"),
+      type("Nachname *", "last name", "Müller-Weiß"),
+      type("E-Mail-Adresse *", "email address", "rana@example.com"),
+      pick("Ländervorwahl", "dialling code of the country", "Ägypten (+20)"),
+      type("Telefonnummer *", "phone number", "1000000000"),
+      pick("Land des Wohnsitzes *", "country of residence", "Ägypten"),
+      type("Frühestmöglicher Eintrittstermin *", "date the person can start", "01.03.2031"),
+      type("Gehaltsvorstellung (brutto pro Jahr in EUR) *", "expected salary", "60000"),
+      pick("Deutschkenntnisse", "level of German", "Verhandlungssicher (C1)"),
+      radio("Ja", "permission to work here"),
+      type(
+        "Warum möchten Sie bei uns arbeiten? *",
+        "why the person wants to work here",
+        "Ich arbeite gern draußen.",
+      ),
     ],
     kept: {
       anrede: "Frau",
@@ -58,17 +66,17 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   fr: {
     steps: [
-      radio("Madame"),
-      type("Nom de famille (obligatoire)", "Lefèvre"),
-      type("Prénom (obligatoire)", "Rana"),
-      type("Adresse électronique (obligatoire)", "rana@example.com"),
-      type("Téléphone portable (obligatoire)", "0600000000"),
-      pick("Jour", "1"),
-      pick("Mois", "août"),
-      pick("Année", "2031"),
-      type("Prétentions salariales (brut annuel)", "45000"),
-      pick("Niveau d’études", "Bac +5 et plus"),
-      pick("Pays de résidence", "Égypte"),
+      radio("Madame", "title before the name"),
+      type("Nom de famille (obligatoire)", "last name", "Lefèvre"),
+      type("Prénom (obligatoire)", "first name", "Rana"),
+      type("Adresse électronique (obligatoire)", "email address", "rana@example.com"),
+      type("Téléphone portable (obligatoire)", "mobile phone number", "0600000000"),
+      pick("Jour", "day the person can start", "1"),
+      pick("Mois", "month the person can start", "août"),
+      pick("Année", "year the person can start", "2031"),
+      type("Prétentions salariales (brut annuel)", "expected salary", "45000"),
+      pick("Niveau d’études", "level of education", "Bac +5 et plus"),
+      pick("Pays de résidence", "country of residence", "Égypte"),
     ],
     kept: {
       civilite: "mme",
@@ -86,17 +94,17 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   es: {
     steps: [
-      type("Nombre *", "Rana"),
-      type("Primer apellido *", "Ibáñez"),
-      type("Segundo apellido", "de la Peña"),
-      type("Correo electrónico *", "rana@example.com"),
-      pick("Prefijo del país", "España (+34)"),
-      type("Teléfono móvil *", "600000000"),
-      pick("Provincia", "Araba/Álava"),
-      type("Fecha de incorporación", "2031-03-01"),
-      radio("Sí"),
-      box("Español"),
-      box("Árabe"),
+      type("Nombre *", "first name", "Rana"),
+      type("Primer apellido *", "first surname", "Ibáñez"),
+      type("Segundo apellido", "second surname", "de la Peña"),
+      type("Correo electrónico *", "email address", "rana@example.com"),
+      pick("Prefijo del país", "dialling code of the country", "España (+34)"),
+      type("Teléfono móvil *", "mobile phone number", "600000000"),
+      pick("Provincia", "province", "Araba/Álava"),
+      type("Fecha de incorporación", "date the person can start", "2031-03-01"),
+      radio("Sí", "permission to work here"),
+      box("Español", "languages the person speaks"),
+      box("Árabe", "languages the person speaks"),
     ],
     kept: {
       nombre: "Rana",
@@ -114,13 +122,13 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   "pt-br": {
     steps: [
-      type("Nome completo *", "Rana Conceição"),
-      type("E-mail *", "rana@example.com"),
-      type("Celular com DDD *", "41900000000"),
-      pick("Estado (UF) *", "Moro no exterior"),
-      type("Pretensão salarial *", "8000,00"),
-      pick("Disponibilidade para início", "Em até 30 dias"),
-      radio("Não"),
+      type("Nome completo *", "full name", "Rana Conceição"),
+      type("E-mail *", "email address", "rana@example.com"),
+      type("Celular com DDD *", "mobile phone number", "41900000000"),
+      pick("Estado (UF) *", "state the person lives in", "Moro no exterior"),
+      type("Pretensão salarial *", "expected salary", "8000,00"),
+      pick("Disponibilidade para início", "when the person can start", "Em até 30 dias"),
+      radio("Não", "worked here before"),
     ],
     kept: {
       nome: "Rana Conceição",
@@ -134,21 +142,25 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   ja: {
     steps: [
-      type("姓", "果樹園"),
-      type("名", "らな"),
-      type("セイ", "カジュエン"),
-      type("メイ", "ラナ"),
-      type("メールアドレス【必須】", "rana@example.com"),
-      pick("国番号", "日本（+81）"),
-      type("電話番号【必須】", "０９０００００００００"),
-      type("郵便番号", "060-0001"),
-      pick("最終学歴の卒業年", "2018年（平成30年）"),
-      pick("年", "2031年"),
-      pick("月", "4月"),
-      pick("日", "1日"),
-      type("希望年収（万円）", "450"),
-      radio("Ｎ１"),
-      type("志望動機をお書きください。【必須】", "庭の仕事が好きです。"),
+      type("姓", "last name", "果樹園"),
+      type("名", "first name", "らな"),
+      type("セイ", "last name as it sounds", "カジュエン"),
+      type("メイ", "first name as it sounds", "ラナ"),
+      type("メールアドレス【必須】", "email address", "rana@example.com"),
+      pick("国番号", "dialling code of the country", "日本（+81）"),
+      type("電話番号【必須】", "phone number", "０９０００００００００"),
+      type("郵便番号", "postal code", "060-0001"),
+      pick("最終学歴の卒業年", "year of graduation", "2018年（平成30年）"),
+      pick("年", "year the person can start", "2031年"),
+      pick("月", "month the person can start", "4月"),
+      pick("日", "day the person can start", "1日"),
+      type("希望年収（万円）", "expected salary", "450"),
+      radio("Ｎ１", "level of Japanese"),
+      type(
+        "志望動機をお書きください。【必須】",
+        "why the person wants to work here",
+        "庭の仕事が好きです。",
+      ),
     ],
     kept: {
       sei: "果樹園",
@@ -171,14 +183,14 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   he: {
     steps: [
-      type("שם פרטי *", "רנה"),
-      type("שם משפחה *", "כהן-לוי"),
-      type("דוא״ל *", "rana@example.com"),
-      type("טלפון נייד *", "0500000000"),
-      pick("עיר מגורים", "תל אביב-יפו"),
-      type("תאריך תחילת עבודה אפשרי", "01/03/2031"),
-      pick("שנות ניסיון", "1-3 שנים"),
-      radio("כן"),
+      type("שם פרטי *", "first name", "רנה"),
+      type("שם משפחה *", "last name", "כהן-לוי"),
+      type("דוא״ל *", "email address", "rana@example.com"),
+      type("טלפון נייד *", "mobile phone number", "0500000000"),
+      pick("עיר מגורים", "city", "תל אביב-יפו"),
+      type("תאריך תחילת עבודה אפשרי", "date the person can start", "01/03/2031"),
+      pick("שנות ניסיון", "years of experience", "1-3 שנים"),
+      radio("כן", "whether the person can drive"),
     ],
     kept: {
       first: "רנה",
@@ -193,15 +205,15 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   fa: {
     steps: [
-      type("نام *", "رعنا"),
-      type("نام خانوادگی *", "پژمان"),
-      type("شماره موبایل *", "09120000000"),
-      pick("استان محل سکونت", "آذربایجان شرقی"),
-      pick("روز", "۱۵"),
-      pick("ماه", "اردیبهشت"),
-      pick("سال", "۱۴۱۰"),
-      type("حقوق درخواستی (تومان)", "۳۰۰۰۰۰۰۰"),
-      pick("مدرک تحصیلی", "کارشناسی"),
+      type("نام *", "first name", "رعنا"),
+      type("نام خانوادگی *", "last name", "پژمان"),
+      type("شماره موبایل *", "mobile phone number", "09120000000"),
+      pick("استان محل سکونت", "province", "آذربایجان شرقی"),
+      pick("روز", "day the person can start", "۱۵"),
+      pick("ماه", "month the person can start", "اردیبهشت"),
+      pick("سال", "year the person can start", "۱۴۱۰"),
+      type("حقوق درخواستی (تومان)", "expected salary", "۳۰۰۰۰۰۰۰"),
+      pick("مدرک تحصیلی", "level of education", "کارشناسی"),
     ],
     kept: {
       name: "رعنا",
@@ -218,15 +230,25 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   hi: {
     steps: [
-      type("पूरा नाम *", "राणा शर्मा"),
-      type("ईमेल *", "rana@example.com"),
-      pick("देश कोड", "भारत (+91)"),
-      type("मोबाइल नंबर *", "9000000000"),
-      pick("राज्य *", "राजस्थान"),
-      { kind: "type", role: "spinbutton", name: "कुल अनुभव (वर्ष)", text: "4" },
-      pick("नोटिस अवधि", "1 महीना"),
-      radio("नहीं"),
-      type("आप हमारे साथ काम क्यों करना चाहते हैं?", "मुझे बगीचों में काम करना अच्छा लगता है।"),
+      type("पूरा नाम *", "full name", "राणा शर्मा"),
+      type("ईमेल *", "email address", "rana@example.com"),
+      pick("देश कोड", "dialling code of the country", "भारत (+91)"),
+      type("मोबाइल नंबर *", "mobile phone number", "9000000000"),
+      pick("राज्य *", "state", "राजस्थान"),
+      {
+        kind: "type",
+        role: "spinbutton",
+        name: "कुल अनुभव (वर्ष)",
+        means: "years of experience",
+        text: "4",
+      },
+      pick("नोटिस अवधि", "notice period", "1 महीना"),
+      radio("नहीं", "ready to move for the job"),
+      type(
+        "आप हमारे साथ काम क्यों करना चाहते हैं?",
+        "why the person wants to work here",
+        "मुझे बगीचों में काम करना अच्छा लगता है।",
+      ),
     ],
     kept: {
       naam: "राणा शर्मा",
@@ -242,16 +264,16 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   zh: {
     steps: [
-      type("姓名 *", "果拉娜"),
-      pick("区号", "埃及 +20"),
-      type("手机号码 *", "1000000000"),
-      type("电子邮箱 *", "rana@example.com"),
-      pick("最高学历", "本科"),
-      pick("所在省份", "四川省"),
-      pick("所在城市", "绵阳市"),
-      pick("期望月薪", "1万-1.5万"),
-      type("最快到岗时间", "2031年3月1日"),
-      radio("否"),
+      type("姓名 *", "full name", "果拉娜"),
+      pick("区号", "dialling code of the country", "埃及 +20"),
+      type("手机号码 *", "mobile phone number", "1000000000"),
+      type("电子邮箱 *", "email address", "rana@example.com"),
+      pick("最高学历", "level of education", "本科"),
+      pick("所在省份", "province", "四川省"),
+      pick("所在城市", "city", "绵阳市"),
+      pick("期望月薪", "expected salary", "1万-1.5万"),
+      type("最快到岗时间", "date the person can start", "2031年3月1日"),
+      radio("否", "ready to travel for work"),
     ],
     kept: {
       xingming: "果拉娜",
@@ -268,15 +290,15 @@ export const WORLD_FORMS: Readonly<Record<WorldPage, WorldForm>> = {
   },
   ko: {
     steps: [
-      type("이름 *", "과라나"),
-      type("영문 이름 (성, 이름 순)", "Gwa, Rana"),
-      type("이메일 *", "rana@example.com"),
-      pick("국가 번호", "대한민국 (+82)"),
-      type("휴대폰 번호 *", "01000000000"),
-      radio("경력"),
-      type("입사 가능일", "2031.03.01"),
-      type("희망 연봉 (만원)", "4500"),
-      pick("지원 경로", "지인 추천"),
+      type("이름 *", "full name", "과라나"),
+      type("영문 이름 (성, 이름 순)", "name in English", "Gwa, Rana"),
+      type("이메일 *", "email address", "rana@example.com"),
+      pick("국가 번호", "dialling code of the country", "대한민국 (+82)"),
+      type("휴대폰 번호 *", "mobile phone number", "01000000000"),
+      radio("경력", "new to work or with experience"),
+      type("입사 가능일", "date the person can start", "2031.03.01"),
+      type("희망 연봉 (만원)", "expected salary", "4500"),
+      pick("지원 경로", "how the person heard of the job", "지인 추천"),
     ],
     kept: {
       ireum: "과라나",

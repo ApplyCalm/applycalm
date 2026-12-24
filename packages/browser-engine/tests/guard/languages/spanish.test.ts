@@ -31,6 +31,7 @@ testLanguage(SPANISH, {
     "add: Añadir experiencia | Añade tus estudios | Agregar experiencia | Agrega un idioma",
   ],
   sends: [
+    "send or apply, in other words: Inscribirse | Postularse | Aplicar",
     "send the application: Enviar | Enviar solicitud | Envía tu candidatura | Postular | Postularme | Postúlate | Presentar candidatura | Solicitar empleo | Inscribirme | Aplicar ahora",
     "finish: Finalizar | Terminar",
   ],

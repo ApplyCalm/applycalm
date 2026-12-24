@@ -28,6 +28,7 @@ testLanguage(MALAY, {
     "add: Tambah pengalaman",
   ],
   sends: [
+    "send or apply, in other words: Serah permohonan",
     "send the application: Hantar | Hantar permohonan | Mohon | Mohon sekarang | Mohon jawatan ini",
     "finish: Selesai",
   ],

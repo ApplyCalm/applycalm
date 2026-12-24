@@ -29,6 +29,7 @@ testLanguage(VIETNAMESE, {
     "add: Thêm kinh nghiệm",
   ],
   sends: [
+    "send or apply, in other words: Gửi CV | Gửi biểu mẫu | Gửi đi",
     "send the application: Gửi | Gửi đơn ứng tuyển | Gửi hồ sơ | Nộp đơn | Ứng tuyển ngay",
     "finish: Hoàn tất | Hoàn thành | Kết thúc",
   ],

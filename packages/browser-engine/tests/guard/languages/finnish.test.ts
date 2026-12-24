@@ -29,6 +29,7 @@ testLanguage(FINNISH, {
     "add: Lisää työkokemus",
   ],
   sends: [
+    "send or apply, in other words: Jätä hakemus",
     "send the application: Lähetä | Lähetä hakemus | Hae paikkaa | Hae työpaikkaa | Hae nyt",
     "finish: Viimeistele | Valmis | Lopeta",
   ],

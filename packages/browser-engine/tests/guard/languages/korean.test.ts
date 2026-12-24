@@ -28,6 +28,7 @@ testLanguage(KOREAN, {
     "add: 경력 추가 | 학력 추가하기",
   ],
   sends: [
+    "send or apply, in other words: 입사지원 | 바로지원",
     "send the application: 제출 | 제출하기 | 지원하기 | 전송 | 보내기",
     "finish: 지원 완료 | 완료",
   ],

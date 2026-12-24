@@ -29,6 +29,7 @@ testLanguage(SLOVAK, {
     "add: Pridať prax | Pridajte vzdelanie",
   ],
   sends: [
+    "send or apply, in other words: Reagovať na ponuku | Prihlásiť sa na pozíciu",
     "send the application: Odoslať | Odošlite žiadosť | Poslať | Podať žiadosť | Uchádzať sa",
     "finish: Dokončiť | Hotovo",
   ],

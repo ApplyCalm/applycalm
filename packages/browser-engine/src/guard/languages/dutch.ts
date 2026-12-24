@@ -15,15 +15,13 @@ export const DUTCH: LanguageWords = {
     "paspoort*, identiteitskaart*, identiteitsbewijs*, id kaart, rijbewijs*, verblijfsvergunning*, verblijfsdocument*, reisdocument*, legitimatie*",
   accounts: "rekening, rek, kaart",
   numbers: "nummer*, nr",
-  parts: "dag, maand, jaar, datum, nummer, nr, dd, jjjj, vervaldatum, geldig tot",
   asking: "uw, je, jouw, de, het, een, van, vul, voer, in, a.u.b, aub",
-  answering: "selecteer, kies, maak een keuze, uw antwoord, jouw antwoord, verplicht, optioneel",
   next: "volgende, verder, doorgaan, ga verder, ga door",
   add: "voeg",
   addLast: "toevoegen",
   before: "opslaan, en, naar, bewaren",
   sends:
-    "verzenden, versturen, verstuur, indienen, solliciteer, solliciteren, afronden, voltooien, voltooi, klaar, stuur",
+    "verzenden, versturen, verstuur, indienen, solliciteer, solliciteren, afronden, voltooien, voltooi, klaar, stuur, verzend, insturen",
   refuses:
     "bevestig*, inloggen, aanmelden, registreren, registreer, account, akkoord, accepteren, betalen, betaling, kopen, bestellen, bestand*, document*, bijlage*, foto*, afbeelding*, cv, met, zonder, als gast, favorieten, winkelwagen",
   and: "en",

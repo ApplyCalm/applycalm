@@ -16,11 +16,8 @@ export const PORTUGUESE: LanguageWords = {
     "passaporte*, carteira de motorista, carteira de habilitação, cnh, carteira de trabalho, carteira de identidade, carta de condução, autorização de residência, título de residência, documento de viagem",
   accounts: "conta, cartão",
   numbers: "número, núm, nro, nr",
-  parts: "dia, mês, ano, data, número, nr, aaaa, data de validade, validade",
   asking:
     "seu, sua, teu, tua, o, a, de, do, da, digite, informe, insira, introduza, indique, por, favor",
-  answering:
-    "selecionar, selecione, seleccione, escolher, escolha, sua resposta, a sua resposta, obrigatório, opcional",
   next: "próximo, próxima, próxima etapa, seguinte, passo seguinte, continuar, continue, avançar, prosseguir",
   add: "adicionar, adicione, acrescentar",
   before: "salvar, guardar, gravar, e, ir, para, o, a",

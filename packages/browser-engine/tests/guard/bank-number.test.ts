@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { holdsBankNumber } from "../../src/guard/bank-number.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 // Example numbers of the IBAN standard and of card networks' test pages, which name no account.
 void test("an IBAN with a right checksum is found, in any script's digits and with spaces", () => {
@@ -128,5 +129,16 @@ void test("each network's first and last numbers are found, and those just outsi
       assert.equal(holdsBankNumber(cardOf(start, length)), true, `${network} ${start}`);
     for (const start of starts(outside))
       assert.equal(holdsBankNumber(cardOf(start, length)), false, `${network}, not ${start}`);
+  }
+});
+
+/** The CPU milliseconds it takes to look for a bank's number in `text`. */
+const lookMs = (text: string) => fewestMs(() => holdsBankNumber(text), shown(text));
+const LONG_PARTS = ["4", "4111 ", "4111 - ", "GB29", "GB29 - ", "GB", " ", "\t", "\u00AD", "-1"];
+
+speedTest("a bank's number is looked for in time that grows with the length alone", 40, () => {
+  for (const part of LONG_PARTS) {
+    const [short, long] = [5_000, 20_000].map((size) => part.repeat(size / part.length));
+    within(lookMs(`${long}!`), 4 * lookMs(`${short}!`), 20, shown(long));
   }
 });

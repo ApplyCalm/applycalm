@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type AskedWords, isEnglish, isRead, needsMeaning } from "../../src/guard/meaning.ts";
+import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 /** Whether the agent has to say what a text field of these words asks, with no word of its own. */
 const asksFor = (field: AskedWords): boolean =>
@@ -15,6 +16,7 @@ void test("a question in English or Arabic needs no word of the agent's", () => 
     "Which countries are you authorised to work in?",
     "What are your salary expectations (EUR)?",
     "Studies completed",
+    "I hold a diving licence",
     "الاسم الأول",
     "المُسمّى الوظيفي",
     "متى يمكنك البدء؟",
@@ -97,6 +99,16 @@ void test("a name that says nothing of the question leaves it to the words aroun
   }
 });
 
+void test("a part of an answer or a word of how to answer is told from a question in any language", () => {
+  const parts = ["Monat", "Año", "JJ/MM/AAAA", "Gün", "年", "일", "Nummer", "Nº"];
+  for (const name of [...parts, "Auswählen", "Bitte wählen", "必須"]) {
+    assert.equal(asksFor({ name, beside: "City" }), false, name);
+    assert.equal(asksFor({ name, beside: "Namba ya kitambulisho" }), true, name);
+  }
+  for (const name of ["Vorname", "¿Cuándo puede empezar?", "志望動機"])
+    assert.equal(asksFor({ name, beside: "City" }), true, name);
+});
+
 void test("words beside a named text field are read, and beside a named list may be its answer", () => {
   const beside = "Namba ya kitambulisho";
   assert.equal(asksFor({ name: "First name", beside }), true);
@@ -140,4 +152,30 @@ void test("English is read by its words' endings, and every word has to be known
   assert.equal(isEnglish("Kubernetes"), false);
   assert.equal(isEnglish("Used Kubernetes daily"), false);
   assert.equal(isRead(""), false);
+});
+
+/** The CPU milliseconds it takes to read a field that says `name` wherever a field has words. */
+const readMs = (name: string) => {
+  const field = { name, role: "textbox", placeholder: name, beside: name, groups: [name] };
+  return fewestMs(() => needsMeaning(field, name), shown(name));
+};
+
+speedTest("a field's words are read in time that grows with their length alone", 80, () => {
+  for (const part of [
+    "\t",
+    " ",
+    "why Orchard ",
+    "at A",
+    "n.i.d.",
+    "(EN",
+    "dd/",
+    "क्",
+    "日",
+    "a(",
+    ".",
+  ])
+    for (const start of ["", "Card number "]) {
+      const [short, long] = [2_000, 8_000].map((size) => start + part.repeat(size / part.length));
+      within(readMs(`${long}!`), 4 * readMs(`${short}!`), 20, shown(long));
+    }
 });

@@ -29,6 +29,7 @@ testLanguage(ROMANIAN, {
     "add: Adaugă experiență | Adăugați studii",
   ],
   sends: [
+    "send or apply, in other words: Aplicați",
     "send the application: Trimite | Trimiteți | Aplică | Aplică acum | Aplică la acest job | Depune candidatura",
     "finish: Finalizează | Finalizați | Încheie | Gata",
   ],

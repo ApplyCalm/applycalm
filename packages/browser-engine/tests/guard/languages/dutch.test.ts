@@ -29,6 +29,7 @@ testLanguage(DUTCH, {
     "add: Voeg werkervaring toe | Opleiding toevoegen",
   ],
   sends: [
+    "send or apply, in other words: Verzend sollicitatie | Sollicitatie insturen",
     "send the application: Sollicitatie verzenden | Versturen | Verstuur | Indienen | Solliciteer nu | Solliciteren | Stuur sollicitatie",
     "finish: Afronden | Voltooien | Voltooi sollicitatie | Klaar",
   ],
