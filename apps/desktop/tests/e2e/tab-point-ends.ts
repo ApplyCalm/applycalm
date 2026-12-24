@@ -34,6 +34,13 @@ function hearsCommands(page: WebContents, hears: Hears): () => void {
   };
 }
 
+/** What the agent's last read still names: elements of the page itself, and of each frame in it. */
+async function namedIn(reader: PageReader) {
+  const refs = await reader.inRead((_tab, seen) => Promise.resolve([...seen.keys()]));
+  const frames = new Set((refs ?? []).flatMap((ref) => /^(f\d+)e\d+$/.exec(ref)?.[1] ?? []));
+  return { page: refs?.some((ref) => /^e\d+$/.test(ref)) ?? false, frames: frames.size };
+}
+
 /** Whether the agent can still act by its last read. */
 const actsOn = async (reader: PageReader): Promise<boolean> =>
   (await reader.inRead(() => Promise.resolve(true))) ?? false;
@@ -60,9 +67,9 @@ async function lateReads(page: WebContents, reader: PageReader) {
   const afterStop = await actsOn(reader);
   // The frame's next document gives its fields the refs the old one's had.
   await inPage(page, FRAME_ANEW);
-  const beforeAnew = await actsOn(reader);
+  const beforeAnew = await namedIn(reader);
   await reader.aside(fieldsOf);
-  const afterAnew = await actsOn(reader);
+  const afterAnew = await namedIn(reader);
   const told = { late, afterLate, hung, afterHung, stopped, atOnce, afterStop };
   return { ...told, beforeAnew, afterAnew };
 }
@@ -88,7 +95,10 @@ function objectsOf(page: WebContents) {
   return { open, stop };
 }
 
-/** Points until the reader gave the pointing `most` of the page's objects, then stops. */
+/**
+ * Points until the reader gave the pointing `most` of the page's objects, then stops. Gives how
+ * many it left, without the document of each frame, which the agent's last read keeps.
+ */
 async function stopsAfter(page: WebContents, reader: PageReader, most: number) {
   let pointer: FieldPointer | undefined;
   const { open, stop } = objectsOf(page);
@@ -108,9 +118,10 @@ async function stopsAfter(page: WebContents, reader: PageReader, most: number) {
   await using.promise;
   // The agent's own next read comes after it, and what is let go goes meanwhile.
   await reader.snapshot();
-  for (let turns = 0; turns < 200 && open.size > 0; turns += 1) await inPage(page, "0");
+  const documents = 1 + (await namedIn(reader)).frames;
+  for (let turns = 0; turns < 200 && open.size > documents; turns += 1) await inPage(page, "0");
   stop();
-  return open.size;
+  return open.size - documents;
 }
 
 /** Stops as the outline is on its way to the page. */

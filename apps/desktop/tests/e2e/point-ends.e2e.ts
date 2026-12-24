@@ -21,9 +21,10 @@ void test("a pointing leaves nothing behind, however it ends", LIMIT, async () =
       stopped: { refused: "page_changed" },
       atOnce: true,
       afterStop: true,
-      // The agent reads again before it acts on a frame that shows another form since.
-      beforeAnew: true,
-      afterAnew: false,
+      // The agent reads again before it acts on a frame that shows another form since, and keeps
+      // what it read of the page around it.
+      beforeAnew: { page: true, frames: 1 },
+      afterAnew: { page: true, frames: 0 },
     },
     held: [0, 0],
     drawn: 0,
