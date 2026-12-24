@@ -3,6 +3,8 @@ import { JobDesk } from "./jobs/desk.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto } from "./native/phone-crypto.ts";
+import { LivePage } from "./live/live-page.ts";
+import { LiveTabs } from "./live/tabs.ts";
 import { safeBox } from "./native/safe-box.ts";
 import { AppSettings } from "./settings/app-settings.ts";
 
@@ -15,4 +17,8 @@ const clock: Clock = {
 
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
 export const desk = new JobDesk(link);
+export const liveTabs = new LiveTabs(link, clock);
+/** The page of `application`, for one screen that shows it. */
+export const livePage = (application: string) =>
+  new LivePage(application, { link, tabs: liveTabs, clock, now: () => performance.now() });
 export const settings = new AppSettings(safeBox("settings"));

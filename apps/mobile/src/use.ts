@@ -1,13 +1,14 @@
 // How a screen follows the connection and the person's choices.
 import { useIsFocused } from "@react-navigation/native";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { CvPages } from "./jobs/cv-pages.ts";
 import { approval, sendsSame } from "./jobs/cv-review.ts";
 import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "./link/phone-link.ts";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
-import { desk, link, settings } from "./phone.ts";
+import type { JobTabs } from "./live/tabs.ts";
+import { desk, link, livePage, liveTabs, settings } from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
 
 export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.view);
@@ -34,23 +35,45 @@ export function useSentPdf(application: string) {
   return sendsSame(opened, approval(application, changes, review).input) ? opened : undefined;
 }
 
-/** What came of `pages`, and whether the phone can ask for more. It forgets them as the app or their
- * screen leaves the front, and as that screen closes. */
-export function usePages(pages: CvPages) {
-  const view = useLink();
+/** Whether the person has the screen before them. `leaves` hears at once that the app does not. */
+function useBefore(leaves: () => void): boolean {
   const focused = useIsFocused();
   const [front, setFront] = useState(AppState.currentState !== "background");
   useEffect(() => {
     const watching = AppState.addEventListener("change", (state) => {
-      if (state === "background") pages.watched(false);
+      if (state === "background") leaves();
       setFront(state !== "background");
     });
-    return () => {
-      watching.remove();
-      pages.forget();
-    };
-  }, [pages]);
-  const watched = front && focused;
+    return () => watching.remove();
+  }, [leaves]);
+  return front && focused;
+}
+
+/** The tabs an application has open on the computer, as far as this connection named them. */
+export function useJobTabs(application: string): JobTabs | undefined {
+  useSyncExternalStore(liveTabs.listen, liveTabs.said);
+  return liveTabs.of(application);
+}
+
+/** One application's page, live for as long as its screen is before the person. */
+export function useLivePage(application: string) {
+  const [page] = useState(() => livePage(application));
+  const leaves = useCallback(() => page.watched(false), [page]);
+  const watched = useBefore(leaves);
+  useEffect(() => {
+    page.watched(watched);
+    return leaves;
+  }, [page, watched, leaves]);
+  return { page, shown: useSyncExternalStore(page.listen, page.shown) };
+}
+
+/** What came of `pages`, and whether the phone can ask for more. It forgets them as the app or their
+ * screen leaves the front, and as that screen closes. */
+export function usePages(pages: CvPages) {
+  const view = useLink();
+  const leaves = useCallback(() => pages.watched(false), [pages]);
+  const watched = useBefore(leaves);
+  useEffect(() => () => pages.forget(), [pages]);
   useEffect(() => pages.watched(watched), [pages, watched]);
   const ready = watched && view.state === "paired" && view.connection === "open";
   useEffect(() => {

@@ -109,7 +109,11 @@ export class ComputerCall {
       else if (opened) this.#finish("lost");
       else this.#dial(others);
     };
-    const wire = { send: (frame: Uint8Array) => socket.send(frame), close: () => socket.close() };
+    const wire = {
+      // A copy, as a browser's types take no frame that could lie in shared memory.
+      send: (frame: Uint8Array) => socket.send(new Uint8Array(frame)),
+      close: () => socket.close(),
+    };
     const line = new PhoneEnd(this.#tools.crypto, { own, theirKey: computer.key }, wire, {
       opened: () => {
         if (left || this.#over) return;

@@ -37,6 +37,7 @@ import { Connect } from "./screens/Connect.tsx";
 import { CvPages } from "./screens/CvPages.tsx";
 import { groupOf } from "./screens/group.ts";
 import { Languages } from "./screens/Languages.tsx";
+import { Live } from "./screens/Live.tsx";
 import { NeedsYou } from "./screens/NeedsYou.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { Unreadable } from "./screens/Unreadable.tsx";
@@ -55,6 +56,7 @@ export type Screens = {
   /** The two that a card of an application opens. */
   readonly languages: { readonly application: string };
   readonly cvPages: { readonly application: string };
+  readonly live: { readonly application: string };
   readonly settings: undefined;
 };
 
@@ -107,6 +109,12 @@ const pairedScreens = (t: TFunction) => (
     <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
+    <Stack.Screen
+      name="live"
+      component={Live}
+      // A drag along the page scrolls it. The way back starts at the edge of the screen alone.
+      options={{ title: t("live.title"), fullScreenGestureEnabled: false }}
+    />
   </>
 );
 

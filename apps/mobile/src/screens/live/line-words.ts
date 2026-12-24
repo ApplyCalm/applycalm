@@ -1,0 +1,30 @@
+import type { TFunction } from "i18next";
+import CircleAlert from "lucide-react-native/icons/circle-alert";
+import Hand from "lucide-react-native/icons/hand";
+import Lock from "lucide-react-native/icons/lock";
+import Monitor from "lucide-react-native/icons/monitor";
+import PenLine from "lucide-react-native/icons/pen-line";
+import type { Line } from "../../live/line.ts";
+import type { Mark } from "../../parts/Marked.tsx";
+
+const looksAgain = { icon: CircleAlert, tone: "attention" } as const;
+
+/** The mark and the words of each line under the page. */
+export const lineLooks = (
+  t: TFunction,
+): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
+  yours: { icon: Hand, tone: "ink", text: t("browser.personDriving") },
+  working: { icon: PenLine, tone: "inkMuted", text: t("announce.working") },
+  free: { icon: Hand, tone: "inkMuted", text: t("live.free") },
+  ownSetup: { icon: Lock, tone: "attention", text: t("live.ownSetup") },
+  pointing: { icon: Lock, tone: "attention", text: t("live.pointing") },
+  took: { icon: Hand, tone: "ink", text: t("live.told.took") },
+  takeFirst: { icon: Hand, tone: "attention", text: t("live.told.takeFirst") },
+  missed: { ...looksAgain, text: t("live.told.missed") },
+  unheard: { ...looksAgain, text: t("live.told.unheard") },
+  taken: { ...looksAgain, text: t("live.told.taken") },
+  unsure: { ...looksAgain, text: t("live.told.unsure") },
+  lost: { ...looksAgain, text: t("live.told.lost") },
+  refused: { icon: CircleAlert, tone: "danger", text: t("live.told.refused") },
+  onComputer: { icon: Monitor, tone: "attention", text: t("live.told.onComputer") },
+});

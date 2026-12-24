@@ -570,3 +570,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 453. Ask before a reload of a crashed page whose address holds the fields of a form. The reload asks the site for that address again, as any browser does, so a site that takes a form in its address hears it twice.
 454. Tell a workspace whose record of its migrations is empty from one of a newer version. Its tables are whole, and the box of the failed start says that a newer version wrote it.
 455. Keep the opener's five seconds of Send it when only its popup crashes. The two share the press that says where the page may go on sending, and `letGoEnds` in `agent-press.ts` clears it for both. The opener's next request then waits for the person, so nothing leaves too early.
+
+## The live tab in the phone app
+
+600. Say on the phone that a form arrived. The computer moves the application to Applied and stops naming its tab at once (`browserState` in `apps/desktop/src/main/phone-live.ts`), so the thank-you page is gone from the phone. The computer sends no status of an application, so the phone can only say that the page is no longer open there and that the computer shows whether the form arrived.
