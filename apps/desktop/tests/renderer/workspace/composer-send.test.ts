@@ -108,6 +108,14 @@ void test("a pressed Stop stays, off, beside what is written until the run ends"
   assert.deepEqual(buttonsOf({ ...pending, written: true }), { submit: "queue", stop: "off" });
 });
 
+void test("a Stop pressed before the person came back to the application is off until Force stop has its place", () => {
+  const stopping = { working: true, phase: undefined, stopping: true } as const;
+  assert.deepEqual(buttonsOf({ ...stopping, written: false }), { submit: undefined, stop: "off" });
+  assert.deepEqual(buttonsOf({ ...stopping, written: true }), { submit: "queue", stop: "off" });
+  assert.equal(buttonsOf({ ...stopping, phase: "timedOut", written: false }).stop, "on");
+  assert.equal(buttonsOf({ ...stopping, working: false, written: true }).stop, undefined);
+});
+
 void test("a Stop that timed out can be pressed again, beside what is written too", () => {
   const late = { working: true, phase: "timedOut" } as const;
   // A clicked stop whose run has ended leaves the box as any end does.
@@ -119,6 +127,7 @@ void test("a Stop that timed out can be pressed again, beside what is written to
 
 void test("Force stop stands where Stop was, beside what is written too, until the run ends", () => {
   const stuck = { working: true, ignoresStop: true, phase: undefined } as const;
+  assert.equal(buttonsOf({ ...stuck, stopping: true, written: false }).stop, "on");
   assert.deepEqual(buttonsOf({ ...stuck, written: false }), { submit: undefined, stop: "on" });
   assert.deepEqual(buttonsOf({ ...stuck, written: true }), { submit: "queue", stop: "on" });
   const pressed = { ...stuck, phase: "pending" } as const;

@@ -78,13 +78,22 @@ const picker = (page: Page) => page.locator("[data-part=agent-popup]");
 /** The id of what has the keyboard's focus. */
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.id);
 
+/** Sets the program `pid` going again, unless the app has ended it since the test looked. */
+function goOn(pid: number): void {
+  try {
+    process.kill(pid, "SIGCONT");
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
+  }
+}
+
 /**
  * Sets the programs `pids` going again each time the app holds them still, so the app takes its
  * longest for a force stop, and a picture can show it. The answer lets them be.
  */
 function keepGoing(pids: readonly number[]): () => void {
   const timer = setInterval(() => {
-    for (const pid of running(pids)) process.kill(pid, "SIGCONT");
+    for (const pid of running(pids)) goOn(pid);
   }, 1);
   return () => clearInterval(timer);
 }
@@ -298,12 +307,12 @@ for (const language of LANGUAGES)
   );
 
 void test(
-  "by keyboard alone, a search is stopped and then ended by force, and the focus is in the message box after each press",
+  "by keyboard alone, a search is stopped and then ended by force, the focus is in the message box after each press, and a second Enter sends no draft",
   LIMIT,
   async () => {
     const agent = stubborn("force-keys");
     const search = { calls: [], finds: [[BOARD]], waits: true, program: agent.program };
-    const app = await appWith("force-keys", "en", [search]);
+    const app = await appWith("force-keys", "en", [search, { calls: [] }]);
     const { page } = app;
     const say = messagesOf("en");
     /** Tabs on from the box until the button `name` has the focus. */
@@ -331,14 +340,20 @@ void test(
       const says = page.getByRole("alert").filter({ hasText: say("composer.ignoresStop") });
       const lines = [say("composer.ignoresStop"), say("composer.ignoresStopHelp")];
       assert.deepEqual(await says.locator("p").allInnerTexts(), lines);
+      await page.keyboard.type(WORDS);
       await reach(say("composer.forceStop"));
-      await page.keyboard.press("Space");
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
       await shown(page.getByText(say("run.ended.forced"), { exact: true }), { timeout: STEP_MS });
       assert.deepEqual(running(pids), []);
       assert.equal(await focused(page), "composer");
-      // No key of the journey wrote in the box or sent anything.
-      assert.equal(await box(page, say).inputValue(), "");
+      // The second Enter came to the box, where it wrote and sent nothing.
+      assert.equal(await box(page, say).inputValue(), WORDS);
       assert.equal(await messages(page).count(), 1);
+      const now = await page.evaluate(() => performance.now());
+      await shownWhen(page, ({ came }) => performance.now() - Number(came) > 600, { came: now });
+      await page.keyboard.press("Enter");
+      await shown(messages(page).nth(1));
     } finally {
       agent.clear();
       await app.close();
@@ -359,17 +374,30 @@ void test("the next application of the line starts after a Force stop", LIMIT, a
     await send(page, say, LINK);
     const pids = await agent.pids();
     const first = shownId(page);
-    await page
-      .getByRole("navigation", { name: say("frame.workingOn") })
-      .getByRole("button", { name: say("start.newApplication"), exact: true })
-      .click();
-    await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+    const begin = async () => {
+      await page
+        .getByRole("navigation", { name: say("frame.workingOn") })
+        .getByRole("button", { name: say("start.newApplication"), exact: true })
+        .click();
+      await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+    };
+    await begin();
     await send(page, say, `${LINK}?next`);
     const waits = page.locator("[data-part=waits-in-line]");
     await shown(waits, { timeout: STEP_MS });
     const next = shownId(page);
-    await page.locator(`nav a[href$='workspace/${first}']`).click();
-    await (await stopUnheard(page, say)).click();
+    const open = () => page.locator(`nav a[href$='workspace/${first}']`).click();
+    await open();
+    await button(page, say("composer.stop")).click({ timeout: STEP_MS });
+    // The Stop pressed before the person looked elsewhere is still off as they come back.
+    await begin();
+    await open();
+    const stopping = button(page, say("composer.stopping")).and(page.locator("form button"));
+    await shown(stopping);
+    assert.equal(await stopping.isDisabled(), true);
+    const force = button(page, say("composer.forceStop"));
+    await shown(force, { timeout: STEP_MS });
+    await force.click();
     await untilEnded(page, "ended: byPerson");
     assert.deepEqual(running(pids), []);
     await until("turn of the next application", async () => {

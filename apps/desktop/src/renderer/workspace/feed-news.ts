@@ -85,15 +85,16 @@ export function newsOf(
   const run = at < 0 ? undefined : keys[at];
   const steps = stepsOf(feed[at]);
   const helping = new Set(feed.flatMap((item, index) => (helps(item) ? (keys[index] ?? []) : [])));
+  const same = run === heard?.run;
   const now = {
     keys: new Set([...(heard?.keys ?? []), ...keys]),
     run,
-    stopping: stopsIn(feed[at]),
+    // A failed refresh says nothing of a stop, and the run it hides still stops.
+    stopping: stopsIn(feed[at]) || (same && heard?.stopping === true),
     steps: steps.length,
     helping,
   };
   if (heard === undefined) return { heard: now, news: undefined };
-  const same = run === heard.run;
   const ended = same || heard.run === undefined ? undefined : feed[keys.indexOf(heard.run)];
   const lastRun = feed.findLastIndex((entry) => entry.kind === "run");
   const fresh = (key = "") => !heard.keys.has(key) || (heard.helping.has(key) && !helping.has(key));

@@ -122,6 +122,24 @@ void test("a run whose end a failed refresh hides is not said to be done", () =>
   assert.deepEqual(readings([run(1, true)], [lost])[1], QUIET);
 });
 
+void test("a stopping run a failed refresh hides for a moment says Stopping once", () => {
+  const stopping: FeedItem = {
+    kind: "run",
+    at: at(1),
+    seconds: 5,
+    steps: [],
+    live: true,
+    stopping: true,
+  };
+  const lost: FeedItem = { kind: "run", at: at(1), seconds: null, steps: [] };
+  const next: FeedItem = { ...stopping, at: at(2) };
+  const said = readings([run(1, true)], [stopping], [lost], [stopping], [run(1, false), next]);
+  assert.deepEqual(
+    said.map((news) => news?.stops),
+    [undefined, true, false, false, true],
+  );
+});
+
 type HelperItem = Extract<FeedItem, { kind: "helper" }>;
 const helper = (minute: number, state: HelperItem["state"]): HelperItem => ({
   kind: "helper",

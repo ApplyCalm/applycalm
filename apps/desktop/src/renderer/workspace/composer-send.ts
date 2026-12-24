@@ -102,6 +102,8 @@ export interface ButtonsWith {
   readonly asks?: boolean;
   /** The agent has not answered Stop, so Force stop has its place. */
   readonly ignoresStop?: boolean;
+  /** The run was told to stop, by a press this box may not have seen. */
+  readonly stopping?: boolean;
 }
 
 export interface Buttons {
@@ -118,9 +120,11 @@ export interface Buttons {
  */
 export function buttonsOf(box: ButtonsWith): Buttons {
   const { working, written, phase, editing, steers, asks } = box;
-  const stop = phase === "pending" ? "off" : "on";
+  const told = working && box.stopping === true && box.ignoresStop !== true && phase === undefined;
+  const pending = told || phase === "pending";
+  const stop = pending ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  const stopped = phase === "pending" || phase === "timedOut";
+  const stopped = pending || phase === "timedOut";
   const stays = stopped || (working && (asks === true || box.ignoresStop === true));
   const after = stays ? stop : undefined;
   if (asks) return { submit: "ask", stop: after };

@@ -18,6 +18,7 @@ import { AttachButton, DraftFilesNote } from "./ComposerPictures.tsx";
 import type { Preview } from "./attachment-preview.ts";
 import { DraftFiles } from "./DraftFiles.tsx";
 import { DraftFields } from "./FieldChips.tsx";
+import { justHanded } from "./handed-focus.ts";
 import { isLockedFile } from "./locked-pdf.ts";
 import {
   COMPOSER_FIELD,
@@ -70,6 +71,8 @@ interface ComposerProps {
   readonly onStop?: () => Promise<void>;
   /** The agent has not answered that Stop, so the next one ends its program. */
   readonly ignoresStop?: boolean;
+  /** The turn at work was told to stop, and has not ended. */
+  readonly stopping?: boolean;
   /** The box holds a queued message to change, in place of a new one (QueuedComposer.tsx). */
   readonly editing?: boolean;
   /** The turn at work takes words, so a message with no files goes into it (job-steer.ts). */
@@ -150,6 +153,7 @@ function sendingOf(props: ComposerProps, { box, draft }: Held) {
     // A draft cannot be queued until the job loads. Keep Stop within reach.
     written: off === undefined && writtenIn({ sends, pictured, pointed }, text),
     ignoresStop: props.ignoresStop === true,
+    stopping: props.stopping === true,
   };
 }
 
@@ -231,7 +235,8 @@ function Field({ text, change, menus, editing, onKeyDown, placeholder, ...rest }
           change((now) => ({ ...now, text: value }));
         }}
         onKeyDown={(event) => {
-          if (!menus.takesKey(event)) onKeyDown?.(event);
+          if (event.key === "Enter" && justHanded()) event.preventDefault();
+          else if (!menus.takesKey(event)) onKeyDown?.(event);
         }}
       />
     </>

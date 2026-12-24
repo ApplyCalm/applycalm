@@ -3,7 +3,8 @@ import { type MouseEvent, type ReactNode, useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import { heldLabel, onMac } from "../shortcuts.ts";
-import { asksOther, buttonsOf, COMPOSER_FIELD, type OffReason, slipped } from "./composer-send.ts";
+import { asksOther, buttonsOf, type OffReason, slipped } from "./composer-send.ts";
+import { handFocus } from "./handed-focus.ts";
 import { forceOf } from "./stop-phase.ts";
 import { useOffReason } from "./use-off-reason.ts";
 import { useStopPhase } from "./use-stop-phase.ts";
@@ -25,6 +26,8 @@ export interface ComposerButtonsProps {
   readonly onStop: (() => Promise<void>) | undefined;
   /** The agent has not answered Stop, so a press now ends its program. */
   readonly ignoresStop: boolean;
+  /** The run was told to stop, and has not ended. */
+  readonly stopping: boolean;
   /** What is written changes a queued message. */
   readonly editing: boolean;
   /** The turn at work takes what is written now, unless a press on the button asks for the queue. */
@@ -66,15 +69,19 @@ async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
   }
 }
 
-const focusField = () => document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
-
-/** A button that hands the focus it has to the box's field as it goes, and never to its successor. */
-function useHandsFocus() {
+/**
+ * A button that hands the focus it has to the box's field as it goes or goes off, and never to its
+ * successor. A focused button that goes off would lose the keys to the page.
+ */
+function useHandsFocus(off: boolean) {
   const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (off && button.current === document.activeElement) handFocus();
+  }, [off]);
   useLayoutEffect(() => {
     const here = button.current;
     return () => {
-      if (here !== null && here === document.activeElement) focusField();
+      if (here !== null && here === document.activeElement) handFocus();
     };
   }, []);
   return button;
@@ -87,7 +94,7 @@ interface StopButtonProps {
 
 function StopButton({ off, onPress }: StopButtonProps) {
   const { t } = useTranslation();
-  const button = useHandsFocus();
+  const button = useHandsFocus(off);
   return (
     <IconButton
       ref={button}
@@ -108,7 +115,7 @@ function StopButton({ off, onPress }: StopButtonProps) {
  */
 function ForceStopButton({ off, onPress }: StopButtonProps) {
   const { t } = useTranslation();
-  const button = useHandsFocus();
+  const button = useHandsFocus(off);
   const name = off ? t("composer.forceStopping") : t("composer.forceStop");
   return (
     <Button
@@ -142,7 +149,7 @@ const LANDED = "pointer-events-none";
  */
 export function ComposerButtons(props: ComposerButtonsProps) {
   const { working, run, written, sendOff, busy, onStop, editing, steers, asks } = props;
-  const { ignoresStop } = props;
+  const { ignoresStop, stopping } = props;
   const { t } = useTranslation();
   // Force stop is a press of its own, which the wait of the Stop before it does not hold.
   const { phase, press, fail } = useStopPhase(ignoresStop ? forceOf(run) : run, working);
@@ -154,10 +161,10 @@ export function ComposerButtons(props: ComposerButtonsProps) {
     began.current = "stop";
     press(event.detail > 0);
     // The button goes off under the keys, so they go on in the field.
-    if (event.detail === 0) focusField();
+    if (event.detail === 0) handFocus();
     void asked(onStop(), fail);
   };
-  const holds = { working, written, phase, editing, steers, asks, ignoresStop };
+  const holds = { working, written, phase, editing, steers, asks, ignoresStop, stopping };
   const { submit, stop } = buttonsOf(holds);
   const bothWays = useBothWays(props.modSends);
   const names = {
