@@ -56,6 +56,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
 - 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
 - 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
+- 2026-12-24 A phone's view of an application says once that the agent took the same step twice in a row, such as opening the job.
 - 2026-12-24 Tests answer each question and site card from a scripted phone, in English and Arabic, and one answer that comes too late.
 - 2026-12-24 The phone sends each press once, and says so when it does not know whether the computer took it. It then reads the application to find out.
 - 2026-12-24 A phone's view of an application ends with the last things that happened on it, and a phone hears the computer's name.
@@ -85,4 +86,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Close a notification about the agent's request once it is answered, also when a helper told of before still waits for a yes.
 - 2026-12-24 Say in the feed that a yes to a file change came too late when a file had appeared where it writes, and that ApplyCalm refused it.
 - 2026-12-24 Refuse a file change of Codex after the yes when a file came to stand where it writes while the card waited.
-- 2026-12-24 Refuse a file change of Codex on another computer before its path is looked up.

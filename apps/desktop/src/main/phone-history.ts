@@ -48,9 +48,10 @@ class History {
     if (event.kind === "site") this.#site = event;
     if (event.kind === "question") this.#questions.set(event.number, event.question);
     const past = this.#of(event);
-    // A form is filled field by field, which is one thing to a person who looks back.
-    if (past === undefined || (past.what === "filled" && this.#past.at(-1)?.what === "filled"))
-      return;
+    if (past === undefined) return;
+    // A form is filled field by field, and a page can be opened again, which is one thing to a
+    // person who looks back. An answer names what it was about, so each one stays.
+    if (past.about === undefined && past.what === this.#past.at(-1)?.what) return;
     this.#past.push({ ...past, at: event.at });
   }
 
