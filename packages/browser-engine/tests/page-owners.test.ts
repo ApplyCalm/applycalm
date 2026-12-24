@@ -245,6 +245,21 @@ void test("a page the person opens where no turn worked is not the application's
   assert.equal(readableFor(tab, 1), true);
 });
 
+void test("a page the person opens where no turn worked shows in the application it was opened in", () => {
+  const tab = Object.assign(new Tab(), { isCrashed: () => false });
+  followPages(tab);
+  tabOwners.bindPersons(tab.id, 1);
+  tab.opens(OTHER, "person");
+  tab.goes(REVIEW);
+  tabOwners.bindPrimary(tab.id, 2);
+  assert.equal(pageUser(tab), 1, "also once another application's turn took the tab");
+  assert.deepEqual([readableFor(tab, 1), readableFor(tab, 2)], [false, false]);
+  const nobodys = Object.assign(new Tab(), { isCrashed: () => false });
+  followPages(nobodys);
+  nobodys.opens(OTHER, "person");
+  assert.equal(pageUser(nobodys), undefined);
+});
+
 void test("a tab a page opens is of the page's application, and an emptied one of none", () => {
   const tab = filling(1);
   tabOwners.bindPrimary(tab.id, 2);

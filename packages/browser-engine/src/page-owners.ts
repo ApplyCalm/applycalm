@@ -8,6 +8,8 @@ import { tabOwners } from "./tab-owners.ts";
 interface Whose {
   readonly application: number | undefined;
   readonly persons: boolean;
+  /** The one the person opened it in, where no turn had the tab, so no turn reads it. */
+  readonly openedIn?: number | undefined;
 }
 
 interface Entry {
@@ -161,7 +163,8 @@ export function opensPage(page: PageOfTab, url: string, by: "agent" | "person"):
   if (by === "person" && url === page.getURL()) return;
   const byPerson = by === "person";
   const application = byPerson ? tabOwners.turnOf(page.id) : tabOwners.ownerOf(page.id);
-  const whose = { application, persons: byPerson };
+  const openedIn = application === undefined ? tabOwners.ownerOf(page.id) : undefined;
+  const whose = { application, persons: byPerson, openedIn };
   const shown = shownIn(page);
   shown.last = { url, whose };
   shown.opening = { url, whose, led: new Set() };
@@ -220,16 +223,18 @@ export function crashStops(page: object, application: number): boolean {
   return cutOff || readableFor(page, application);
 }
 
+const userOf = (whose: Whose | undefined) => whose?.application ?? whose?.openedIn;
+
 /**
- * The application whose page a tab shows, or whose opening page its crash cut off. A tab that
- * passed to another application still shows the page of the one before.
+ * The application whose page a tab shows, or whose opening page its crash cut off, or in which the
+ * person opened it. A tab that passed to another application still shows the page of the one before.
  */
 export function pageUser(
   page: PageOfTab & { readonly isCrashed: () => boolean },
 ): number | undefined {
   const { whose, opening, last } = shownIn(page);
-  const cutOff = page.isCrashed() && opening === undefined ? last?.whose.application : undefined;
-  return cutOff ?? whose.application;
+  const cutOff = page.isCrashed() && opening === undefined ? userOf(last?.whose) : undefined;
+  return cutOff ?? userOf(whose);
 }
 
 /**

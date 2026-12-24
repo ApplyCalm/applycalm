@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Hand back gives the agent only the page the browser pane shows with that application open. A page the person opened in another application stays unread, also when the turn takes its tab.
 - 2026-12-24 A page the person opens in an application before a turn has a tab there stays theirs until Hand back.
 - 2026-12-24 (waiting-line): three more end-to-end files expect the browser pane to show only the open application's page and a job the agent has not read to go by its link.
 - 2026-12-24 Pictures of the waiting line are in docs/design/reviews/waiting-line.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
 - 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
 - 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
-- 2026-12-24 Fixed what three reviewers found in the guard's languages: a step's button counts only by its whole name, ordinary answers and short names no longer count as commands or ID numbers, a private field stays the person's when its page renames or redraws it, and no option that sends an account number is picked. Lists for Azerbaijani, Estonian, Latvian and Lithuanian. A bare "Pincode", "BI" or "CI" is the person's on every form, and so is an answer button named "Fine".

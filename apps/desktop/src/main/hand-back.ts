@@ -54,6 +54,10 @@ function givesNow(page: WebContents, application: number): void {
   handedTo(page, application);
 }
 
+/** The page the person gives back now, which with one tab for all is its page. */
+const givenNow = ({ options: { kept, tab } }: Runs, application: number) =>
+  kept === undefined ? tab() : kept.given(application);
+
 // Every form still held is dropped at once (ARCHITECTURE §4.4). The other applications' forms wait
 // in tabs of their own.
 const dropsForms = ({ options }: Runs, application: number) =>
@@ -101,7 +105,7 @@ export async function watchHandBack(
     }
     return;
   }
-  const given = runs.options.kept?.pageOf(application);
+  const given = runs.options.kept?.given(application);
   if (given !== undefined) givesLater(given, application);
   dropsForms(runs, application);
   const unused = line.unusedSince(application);
@@ -131,6 +135,8 @@ export async function handedBackTurns(
   { unlessAtWork, gaveBack = false }: Pick<HandsBack, "unlessAtWork"> & { gaveBack?: boolean },
 ): Promise<{ readonly turns: Promise<void> } | undefined> {
   if (othersDrive(runs)) return undefined;
+  // Asked before the turn takes a tab, whose page the person may never have seen here.
+  const given = gaveBack ? undefined : givenNow(runs, application);
   const driven = watchFill(runs, application);
   const release = () => {
     if (runs.driven.get(application) !== driven) return;
@@ -139,8 +145,8 @@ export async function handedBackTurns(
   };
   let queuedFill = false;
   try {
-    const gives = gaveBack ? gaveEarlier : givesNow;
-    gives(runs.options.tab(), application);
+    if (gaveBack) gaveEarlier(runs.options.tab(), application);
+    else if (given !== undefined) givesNow(given, application);
     dropsForms(runs, application);
     const request = await ready();
     if (!request || driven.stopped) return undefined;
