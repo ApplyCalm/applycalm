@@ -71,23 +71,43 @@ const runs = (pid: number): boolean => {
   }
 };
 
-test("a stop whose harness had to kill its program ends what that program left running", async () => {
+/** Runs `body` with a program Codex's client runs, which ignores its stop, and removes it after. */
+async function withStubborn(
+  body: (at: string, codex: ReturnType<typeof startCodex>) => Promise<void>,
+) {
   const folder = mkdtempSync(join(tmpdir(), "forced-end-"));
   try {
     const at = join(folder, "pids");
     mkdirSync(at);
-    const command = { program: plantAgent(at, process.execPath), args: [], cwd: folder, env: {} };
-    const codex = Effect.scoped(Effect.andThen(startCodex(command), Effect.never));
+    const program = plantAgent(at, process.execPath);
+    await body(at, startCodex({ program, args: [], cwd: folder, env: {} }));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+test("a stop whose harness had to kill its program ends what that program left running", () =>
+  withStubborn(async (at, codex) => {
     const work = forcedEnd();
-    const fiber = Effect.runFork(work.run(codex));
+    const fiber = Effect.runFork(work.run(Effect.scoped(Effect.andThen(codex, Effect.never))));
     const pids = await pidsOnce(at);
     work.look();
     await Effect.runPromise(Fiber.interrupt(fiber));
     expect(pids.filter(runs)).toEqual([]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-});
+  }));
+
+test("work that fails with no stop, and whose program had to be killed, leaves none of its group", () =>
+  withStubborn(async (at, codex) => {
+    const failure = new Error("The agent has a tool it should not have");
+    const pids = Promise.withResolvers<readonly number[]>();
+    const breaks = Effect.promise(async () => pids.resolve(await pidsOnce(at)));
+    const work = Effect.andThen(Effect.andThen(codex, breaks), Effect.fail(failure));
+    const exit = await Effect.runPromiseExit(forcedEnd().run(Effect.scoped(work)));
+    expect(exit).toEqual(Exit.fail(failure));
+    // Nothing looked before the end, so the one in a session of its own is not known.
+    const [agent, beside] = await pids.promise;
+    expect([agent, beside].filter((pid) => pid !== undefined && runs(pid))).toEqual([]);
+  }));
 
 test("a program the system does not end leaves no one waiting, and force says so", async () => {
   const failure = new Error("A program of the agent did not end");

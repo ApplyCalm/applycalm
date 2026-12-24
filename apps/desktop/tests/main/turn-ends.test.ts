@@ -175,6 +175,23 @@ test("a stop whose sweep fails keeps the turn as stopped, and whoever stopped it
   expect(exit && Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
 });
 
+test("a turn that ends by itself but whose sweep fails says why as it closes", async () => {
+  const failure = new Error("A program of the agent did not end");
+  const ends = turnEnds();
+  const work = forcedEnd({
+    started: () => undefined,
+    look: async () => undefined,
+    endLeft: () => Promise.reject(failure),
+    kill: async () => undefined,
+  });
+  const fiber = Effect.runFork(work.run(Effect.succeed("completed")));
+  ends.keep(fiber, { over: new AbortController(), work });
+  const exit = await Effect.runPromise(Fiber.await(fiber));
+  const closed = await ends.close(fiber).catch((error: unknown) => error);
+  expect(exit).toEqual(Exit.succeed("completed"));
+  expect(closed).toBe(failure);
+});
+
 test("a turn that does not answer its stop ends for the person though a program stays, and whoever forced it hears why", async () => {
   const failure = new Error("A program of the agent did not end");
   const { ends, fiber } = stubborn(() => Promise.reject(failure));
