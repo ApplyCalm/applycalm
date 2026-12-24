@@ -42,11 +42,18 @@ function keepsIn(phone: ScriptedPhone, last: Heard, became: Map<number, Became>)
   };
 }
 
-/** The middle of what `target` shows on the picture, in the page's own pixels. */
-async function middleOf(target: Locator) {
-  const box = await target.boundingBox();
+/** The middle of what `target` shows, by its share of what `picture` shows, in the picture's size. */
+async function middleOf(target: Locator, picture: Of<"picture"> | undefined) {
+  const [box, page] = await Promise.all([
+    target.boundingBox(),
+    target.page().evaluate(() => ({ width: innerWidth, height: innerHeight })),
+  ]);
   assert.ok(box !== null, "The page shows no such thing");
-  return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  assert.ok(picture !== undefined, "The phone has no picture");
+  return {
+    x: Math.round(((box.x + box.width / 2) / page.width) * picture.width),
+    y: Math.round(((box.y + box.height / 2) / page.height) * picture.height),
+  };
 }
 
 /** Waits until `read` gives something of what the phone heard. */
@@ -88,7 +95,7 @@ export function handOn(phone: ScriptedPhone) {
   /** Taps the middle of `target`, again on the next picture while one is old or the page moves. */
   const taps = async (target: Locator): Promise<Became> => {
     const { picture } = onLast();
-    const answer = await makes({ type: "tap", picture, ...(await middleOf(target)) });
+    const answer = await makes({ type: "tap", picture, ...(await middleOf(target, last.picture)) });
     if (answer !== "oldPicture" && answer !== "notReady") return answer;
     await until(() => (onLast().picture > picture ? true : undefined));
     return taps(target);

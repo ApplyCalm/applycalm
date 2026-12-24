@@ -185,7 +185,7 @@ const fromAgent = (opening: Opening) =>
     const { around, page, phone } = tab;
     around.activity = { application: String(JOB), turnId: 3 };
     const typed = await phone.makes({ type: "text", text: WORDS });
-    const old = phone.picture();
+    const old = phone.picture().number;
     personHandsBack(page);
     const late = await phone.makes({ type: "tap", x: 5, y: 5 }, old);
     const before = around.taken;

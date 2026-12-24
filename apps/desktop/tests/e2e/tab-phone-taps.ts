@@ -8,11 +8,12 @@ import {
   middleOf,
   otherSitesFrame,
   type PhoneTab,
+  placeInPage,
+  placeOn,
   type Reader,
   scrollsTo,
 } from "./tab-phone.ts";
 import { SECOND, type Watcher, watchesWith } from "./tab-phone-viewer.ts";
-import { tapIn } from "./tab-phone-stale.ts";
 import { inPage, type Run } from "./tab-press.ts";
 
 /** A picture whose mark was taken after this began, though one was on its way. */
@@ -22,25 +23,27 @@ async function renewed<Mark>({ viewer, news, pictures }: Watcher<Mark>) {
     viewer.renew();
     await came;
   }
-  return markOfLast(pictures);
+  return lastOf(pictures).mark;
 }
 
-function markOfLast<Mark>(pictures: Watcher<Mark>["pictures"]): Mark {
+function lastOf<Mark>(pictures: Watcher<Mark>["pictures"]) {
   const last = pictures.at(-1);
   if (last === undefined) throw new Error("No picture came");
-  return last.mark;
+  return last;
 }
 
 /** Taps a field and types in it, each on the last picture that the person has of a page at rest. */
 async function tapsAndTypes({ page }: PhoneTab, framed: boolean) {
   const within = framed ? otherSitesFrame(page) : page;
   await scrollsTo(within, FIRST);
-  const own: RemoteInput = { kind: "tap", ...(await middleOf(within, FIRST)) };
-  const tap = framed ? await tapIn(page, otherSitesFrame(page)) : own;
+  const inFrame = await middleOf(within, FIRST);
+  const at = framed ? await placeInPage(page, inFrame) : inFrame;
   const watcher = watchesWith(page, true, markPicture);
   await watcher.next();
   await inPage(page, SECOND);
-  const first = markOfLast(watcher.pictures);
+  const seen = lastOf(watcher.pictures);
+  const first = seen.mark;
+  const tap: RemoteInput = { kind: "tap", ...(await placeOn(page, seen, at)) };
   const tapped = await remotePress(page, first, tap);
   // The tap may have changed the page, so the picture it was made on is an old one.
   const again = await remotePress(page, first, tap);
