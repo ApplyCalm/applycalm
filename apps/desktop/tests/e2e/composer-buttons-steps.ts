@@ -26,17 +26,17 @@ export function boxButtons(names: readonly string[]): BoxButton[] {
 }
 
 /**
- * Keeps each state the box's button `name` passes through from now on, for a state too short to
- * wait for: whether it is off, busy and turning, and its hover text.
+ * Keeps each state the box's button passes through from now on under any of `names`, for a state
+ * too short to wait for: whether it is off, busy and turning, and its hover text.
  */
-export function watchButton(name: string): void {
+export function watchButton(names: readonly string[]): void {
   const form = document.getElementById("composer")?.closest("form");
   if (!(form instanceof HTMLFormElement)) throw new Error("The page has no message box");
   const states: string[] = [];
   const times: number[] = [];
   const read = () => {
-    const button = [...form.querySelectorAll("button")].find(
-      (one) => one.getAttribute("aria-label") === name,
+    const button = [...form.querySelectorAll("button")].find((one) =>
+      names.includes(one.getAttribute("aria-label") ?? ""),
     );
     if (button === undefined) return;
     const icon = button.querySelector("svg");
@@ -58,18 +58,18 @@ export function watchButton(name: string): void {
   new MutationObserver(read).observe(form, { subtree: true, childList: true, attributes: true });
 }
 
-/** Keeps whether the box's button that reads `words` is off, once it shows, however short. */
-export function watchWords(words: string): void {
+/** Keeps whether the box's button named `name` is off, once it shows, however short. */
+export function watchName(name: string): void {
   const form = document.getElementById("composer")?.closest("form");
   if (!(form instanceof HTMLFormElement)) throw new Error("The page has no message box");
   new MutationObserver(() => {
-    const button = [...form.querySelectorAll("button")].find((one) => one.textContent === words);
-    if (button) document.body.dataset["buttonWords"] = button.disabled ? "off" : "on";
+    const button = [...form.querySelectorAll("button")].find((one) => one.ariaLabel === name);
+    if (button) document.body.dataset["buttonNamed"] = button.disabled ? "off" : "on";
   }).observe(form, { subtree: true, childList: true, attributes: true, characterData: true });
 }
 
-/** What `watchWords` has kept. */
-export const watchedWords = (): string | undefined => document.body.dataset["buttonWords"];
+/** What `watchName` has kept. */
+export const watchedName = (): string | undefined => document.body.dataset["buttonNamed"];
 
 /** When the page drew each state `watchButton` has kept, in its own milliseconds. */
 export function watchedTimes(): number[] {
@@ -80,3 +80,38 @@ export function watchedTimes(): number[] {
 export function watchedStates(): string[] {
   return (document.body.dataset["buttonStates"] ?? "").split("\n");
 }
+
+/**
+ * Presses the page at `x` and `y` as a mouse does, and keeps what was there. With `after` it waits
+ * for the box's button named so and presses in the very moment that one has gone, which no
+ * press from outside the page could be sure to meet.
+ */
+export function pressFoot(where: { x: number; y: number; after?: string }): void {
+  const { x, y, after } = where;
+  const form = document.getElementById("composer")?.closest("form");
+  if (!(form instanceof HTMLFormElement)) throw new Error("The page has no message box");
+  const press = () => {
+    const at = document.elementFromPoint(x, y);
+    const mouse = { bubbles: true, cancelable: true, clientX: x, clientY: y };
+    at?.dispatchEvent(new PointerEvent("pointerdown", { ...mouse, pointerType: "mouse" }));
+    for (const type of ["mousedown", "mouseup", "click"])
+      at?.dispatchEvent(new MouseEvent(type, { ...mouse, detail: 1 }));
+    const button = at?.closest("button");
+    document.body.dataset["pressed"] = button?.ariaLabel ?? button?.dataset["part"] ?? "";
+    document.body.dataset["pressedAt"] = String(performance.now());
+  };
+  if (after === undefined) return press();
+  let there = false;
+  const watch = new MutationObserver(() => {
+    const now = [...form.querySelectorAll("button")].some((one) => one.ariaLabel === after);
+    if (there && !now) {
+      watch.disconnect();
+      press();
+    }
+    there = now;
+  });
+  watch.observe(form, { subtree: true, childList: true, attributes: true });
+}
+
+/** The name or part of the button `pressFoot` pressed last, or nothing when it met none. */
+export const pressedButton = (): string | undefined => document.body.dataset["pressed"];

@@ -431,8 +431,8 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
       leaveTab(runs, application, made);
     };
     const fiber = Effect.runFork(work.run(task).pipe(Effect.ensuring(Effect.sync(left))));
-    const ignored = () => refresh(options, application);
-    runs.ends.keep(fiber, { over: setup.over, tools: made.tools, work, ignored });
+    const changed = () => refresh(options, application);
+    runs.ends.keep(fiber, { over: setup.over, tools: made.tools, work, changed });
     runs.working.set(application, fiber);
     made.fiber = fiber;
     options.changed(application);

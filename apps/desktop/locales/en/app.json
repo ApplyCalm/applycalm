@@ -1526,7 +1526,8 @@
     "forceStop": "Force stop",
     "forceStopping": "Force stopping…",
     "ignoresStop": "The agent isn’t answering Stop",
-    "ignoresStopHelp": "Force stop ends its program at once. What it saved so far is kept.",
+    "ignoresStopHelp": "Force stop closes the agent at once. What it saved is kept.",
+    "ignoresStopHelpPage": "Force stop closes the agent at once. What it saved is kept, and the page stays open.",
     "sending": "Sending message",
     "off": {
       "askFiles": "A helper reads only what you write. Remove the files to send",
@@ -1962,7 +1963,7 @@
       "codexSaid": "Codex said",
       "agentSaid": "The agent said",
       "byPerson": "Your saved work is still here. Press Try again.",
-      "forced": "The agent didn’t answer Stop, so you used Force stop. Your saved work is still here. Press Try again to start the agent afresh.",
+      "forced": "The agent didn’t answer Stop, so you used Force stop. Your saved work is still here. Press Try again to continue.",
       "sentForm": "You sent the held form, so the agent stopped. Your saved work is still here. Press Try again.",
       "otherApplication": "You set the agent to work on another application, so it stopped here. What it saved is kept. Press Try again to go on.",
       "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still here. Press Try again to continue. If the job link keeps stopping the agent, start a new application with the public link to the job.",

@@ -55,6 +55,9 @@ const shots = join(
 rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 
+/** The pressed Stop. The line of the run reads so too, before it. */
+const stoppingOf = (page: Page, say: Say) =>
+  page.getByRole("button", { name: say("composer.stopping"), exact: true }).last();
 const pickerOf = (page: Page) => page.locator("[data-part=agent-picker]");
 const menuOf = (page: Page) => page.locator("[data-part=agent-popup]");
 const lineOf = (page: Page) => page.locator("[data-part=agent-changed]");
@@ -408,7 +411,7 @@ for (const language of ["en", "ar"] as const) {
         await stop.click();
         await box.fill(say("composer.ownCodex"));
         await shown(page.getByRole("button", { name: say("composer.queue") }));
-        assert.equal(await stop.isDisabled(), true);
+        assert.equal(await stoppingOf(page, say).isDisabled(), true);
         await openPicker(page, say("composer.account"));
         assert.deepEqual(await menuPlace(page), { inPane: true, overBrowser: false });
         await closePicker(page);

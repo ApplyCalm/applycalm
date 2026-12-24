@@ -245,7 +245,8 @@ function useRunLabel({ item, fold }: Pick<RunProps, "item" | "fold">) {
   const locale = useLocale();
   if (item.seconds === null) return t("workspace.activity");
   const time = duration(item.seconds, locale);
-  if (fold.live) return t("feed.working", { duration: time });
+  if (fold.live)
+    return item.stopping ? t("composer.stopping") : t("feed.working", { duration: time });
   return fold.stopped
     ? t("feed.stoppedAfter", { duration: time })
     : t("feed.worked", { duration: time });

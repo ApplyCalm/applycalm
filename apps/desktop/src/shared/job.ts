@@ -431,6 +431,8 @@ const JobActivitySchema = Schema.Struct({
   takesWords: Schema.optionalKey(Schema.Boolean),
   /** The numbers of the messages on their way into it, which its agent has not shown it has. */
   steering: Schema.optionalKey(Schema.Array(Schema.Int)),
+  /** Whether that turn was stopped and still ends, so its line says so. */
+  stopping: Schema.optionalKey(Schema.Literal(true)),
   /** Whether that turn has not answered its stop, so the page offers Force stop. */
   ignoresStop: Schema.optionalKey(Schema.Literal(true)),
 });

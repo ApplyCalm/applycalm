@@ -110,6 +110,9 @@ void test("a pressed Stop stays, off, beside what is written until the run ends"
 
 void test("a Stop that timed out can be pressed again, beside what is written too", () => {
   const late = { working: true, phase: "timedOut" } as const;
+  // A clicked stop whose run has ended leaves the box as any end does.
+  const landed = { working: false, phase: "landed", written: true } as const;
+  assert.deepEqual(buttonsOf(landed), { submit: "send", stop: undefined });
   assert.deepEqual(buttonsOf({ ...late, written: false }), { submit: undefined, stop: "on" });
   assert.deepEqual(buttonsOf({ ...late, written: true }), { submit: "queue", stop: "on" });
 });

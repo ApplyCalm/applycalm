@@ -103,8 +103,8 @@ function stubborn(
   });
   const harness = Effect.never.pipe(Effect.ensuring(Effect.promise(() => letGo.promise)));
   const fiber = Effect.runFork(work.run(harness));
-  const ignored = () => void heard.push("ignored");
-  ends.keep(fiber, { over: new AbortController(), work, ignored, tools });
+  const changed = () => void heard.push("changed");
+  ends.keep(fiber, { over: new AbortController(), work, changed, tools });
   return { ends, fiber, heard, letGo };
 }
 
@@ -114,16 +114,18 @@ afterEach(() => void jest.useRealTimers());
 test("a turn that does not answer its stop is told of after a while, and ends once the person forces it", async () => {
   const { ends, fiber, heard } = stubborn();
   const stopped = ends.stop(fiber);
+  const atOnce = [...heard];
   jest.advanceTimersByTime(PATIENCE_MS - 1);
   const early = ends.ignoresStop(fiber);
   jest.advanceTimersByTime(1);
   const late = ends.ignoresStop(fiber);
   // A second press while the first still ends it changes nothing.
   await Promise.all([ends.force(fiber), ends.force(fiber), stopped]);
-  expect({ early, late, heard }).toEqual({
+  expect({ atOnce, early, late, heard }).toEqual({
+    atOnce: ["changed"],
     early: false,
     late: true,
-    heard: ["ignored", "killed"],
+    heard: ["changed", "changed", "killed"],
   });
   expect(fiber.pollUnsafe()).toBeDefined();
   expect(ends.ignoresStop(fiber)).toBe(false);
@@ -135,7 +137,7 @@ test("a turn that does not answer its stop is told of no more once it ends by it
   letGo.resolve();
   await stopped;
   jest.advanceTimersByTime(PATIENCE_MS);
-  expect(heard).toEqual([]);
+  expect(heard).toEqual(["changed"]);
   expect(ends.ignoresStop(fiber)).toBe(false);
 });
 
@@ -145,7 +147,10 @@ test("a turn that does not answer its stop is forced by itself where no one can 
   const stops = [quit.ends.stop(quit.fiber, "alone"), next.ends.stopForHandover(next.fiber)];
   jest.advanceTimersByTime(PATIENCE_MS);
   await Promise.all(stops);
-  expect([quit.heard, next.heard]).toEqual([["killed"], ["killed"]]);
+  expect([quit.heard, next.heard]).toEqual([
+    ["changed", "killed"],
+    ["changed", "killed"],
+  ]);
 });
 
 test("a turn that does not answer its stop is forced at once when the app quits after it had its time", async () => {
@@ -153,7 +158,7 @@ test("a turn that does not answer its stop is forced at once when the app quits 
   const stopped = ends.stop(fiber);
   jest.advanceTimersByTime(PATIENCE_MS);
   await Promise.all([ends.stop(fiber, "alone"), stopped]);
-  expect(heard).toEqual(["ignored", "killed"]);
+  expect(heard).toEqual(["changed", "changed", "killed"]);
 });
 
 test("a turn its own tools stopped, whose Stop no one pressed, forces itself", async () => {
@@ -161,7 +166,7 @@ test("a turn its own tools stopped, whose Stop no one pressed, forces itself", a
   ends.requestStop(fiber);
   jest.advanceTimersByTime(PATIENCE_MS);
   await ends.close(fiber);
-  expect(heard).toEqual(["killed"]);
+  expect(heard).toEqual(["changed", "killed"]);
 });
 
 test("a stop whose sweep fails keeps the turn as stopped, and whoever stopped it hears why", async () => {
@@ -211,7 +216,7 @@ test("a turn whose harness lets go only after its time ends though its tools nev
   letGo.resolve();
   await stopped;
   // The harness let go by itself, so what it left running stays.
-  expect(heard).toEqual(["ignored"]);
+  expect(heard).toEqual(["changed", "changed"]);
   expect(ends.ignoresStop(fiber)).toBe(false);
 });
 

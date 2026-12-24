@@ -27,6 +27,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
 - 2026-12-24 The phone app shows an application's page live. Open the page, press Take control or tap, then tap, scroll and zoom in the picture. Leaving the screen ends it. Typing, lists and a page's messages stay on the computer for now. What it leaves open is Next 600.
 - 2026-12-24 The phone app keeps the state of a watched tab: its newest picture, who holds it, what became of a tap, and taps, drags and pinches at any zoom. No screen shows it yet.
+- 2026-12-24 From the press on Stop until the agent has ended, the feed, the button and a screen reader say Stopping. Stop and Force stop work by keyboard alone, and a second click right after a stop does nothing.
 - 2026-12-24 A Stop from a phone after Force stop no longer hides that force was used. The feed still says it.
 - 2026-12-24 Force stop first makes the agent's programs stand still, so none starts another as it ends. It never ends a program that got the number of one that ended, and on Windows it waits until the agent has ended.
 - 2026-12-24 An AI tool killed for a tool outside the lockdown leaves no program of its group running either.
@@ -56,4 +57,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.
 - 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
-- 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.

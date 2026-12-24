@@ -122,6 +122,8 @@ export type FeedItem =
       readonly seconds: number | null;
       readonly steps: readonly RunRow[];
       readonly live?: boolean;
+      /** The run at work was stopped and still ends. */
+      readonly stopping?: boolean;
     }
   | { readonly kind: "agent"; readonly at: Date; readonly text: Local }
   /**

@@ -120,7 +120,8 @@ export function buttonsOf(box: ButtonsWith): Buttons {
   const { working, written, phase, editing, steers, asks } = box;
   const stop = phase === "pending" ? "off" : "on";
   if (working && !written) return { submit: undefined, stop };
-  const stays = phase !== undefined || (working && (asks === true || box.ignoresStop === true));
+  const stopped = phase === "pending" || phase === "timedOut";
+  const stays = stopped || (working && (asks === true || box.ignoresStop === true));
   const after = stays ? stop : undefined;
   if (asks) return { submit: "ask", stop: after };
   const goes = working ? (steers ? "steer" : "queue") : "send";

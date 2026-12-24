@@ -36,7 +36,14 @@ function readings(...feeds: readonly (readonly FeedItem[])[]) {
     return read.news;
   });
 }
-const QUIET = { started: false, done: false, entries: [], step: undefined, lastStep: undefined };
+const QUIET = {
+  started: false,
+  stops: false,
+  done: false,
+  entries: [],
+  step: undefined,
+  lastStep: undefined,
+};
 
 void test("opening an application says nothing of what already happened in it", () => {
   const feed = [run(1, true, [step(1)]), words(2, "Hello")];
@@ -173,4 +180,18 @@ void test("a request that waits says the run ended on it, and one that is over d
     [run(1, false), { ...asked, answer: "allowed" }],
   );
   assert.deepEqual(over, { ...QUIET, done: true });
+});
+
+void test("a run that stops is news once, until it ends", () => {
+  const line = { kind: "run", at: at(1), seconds: 5, steps: [], live: true } as const;
+  const stopping: FeedItem = { ...line, stopping: true };
+  const [, , asked, still, ended] = readings(
+    [],
+    [run(1, true)],
+    [stopping],
+    [stopping],
+    [run(1, false)],
+  );
+  assert.deepEqual([asked, still], [{ ...QUIET, stops: true }, QUIET]);
+  assert.deepEqual(ended, { ...QUIET, done: true });
 });

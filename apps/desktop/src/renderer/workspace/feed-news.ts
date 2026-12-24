@@ -8,6 +8,8 @@ export interface Heard {
   readonly keys: ReadonlySet<string>;
   /** The run at work, by its key. */
   readonly run: string | undefined;
+  /** That run was stopped and still ends. */
+  readonly stopping: boolean;
   readonly steps: number;
   /** The helpers at work or waiting for a yes, by their keys. */
   readonly helping: ReadonlySet<string>;
@@ -16,6 +18,8 @@ export interface Heard {
 export interface News {
   /** A run began. */
   readonly started: boolean;
+  /** The run at work was stopped, and still ends. */
+  readonly stops: boolean;
   /** The run at work ended, and nothing after it waits on the person or says why. */
   readonly done: boolean;
   /** The entries that are new, and each helper that ended since. */
@@ -55,6 +59,9 @@ function speaks(item: FeedItem): boolean {
 const works = (item: FeedItem): boolean =>
   item.kind === "run" && (item.live === true || item.seconds === null);
 
+const stopsIn = (item: FeedItem | undefined): boolean =>
+  item?.kind === "run" && item.stopping === true;
+
 const stepsOf = (item: FeedItem | undefined): readonly RunRow[] =>
   item?.kind === "run" ? item.steps : [];
 
@@ -81,6 +88,7 @@ export function newsOf(
   const now = {
     keys: new Set([...(heard?.keys ?? []), ...keys]),
     run,
+    stopping: stopsIn(feed[at]),
     steps: steps.length,
     helping,
   };
@@ -93,6 +101,7 @@ export function newsOf(
     heard: now,
     news: {
       started: run !== undefined && run !== heard.run,
+      stops: now.stopping && !(same && heard.stopping),
       done: run === undefined && heard.run !== undefined && !feed.slice(lastRun).some(speaks),
       entries: feed.filter((_, index) => fresh(keys[index])),
       step: newest(steps, same ? heard.steps : 0),

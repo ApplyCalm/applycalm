@@ -82,8 +82,8 @@ export interface TurnTools {
   readonly tools?: ToolServer | undefined;
   /** The harness's work, which a force stop ends. */
   readonly work?: ForcedEnd;
-  /** Hears that the turn did not answer its stop, so the page offers Force stop. */
-  readonly ignored?: () => void;
+  /** Hears that the turn began to stop, or did not answer its stop, so the page shows it. */
+  readonly changed?: () => void;
 }
 
 export interface TurnEnds {
@@ -156,7 +156,7 @@ function stopped(fiber: TurnFiber, turn: TurnTools | undefined): Stopping {
   const patience = setTimeout(() => {
     stop.ignored = true;
     if (stop.alone) return forceStop(stop, turn);
-    if (fiber.pollUnsafe() === undefined) turn?.ignored?.();
+    if (fiber.pollUnsafe() === undefined) turn?.changed?.();
     // Once the harness is gone only its tools hold up the end, and the page has no Stop.
     void Effect.runPromise(Fiber.await(fiber)).then(() => forceStop(stop, turn));
   }, PATIENCE_MS);
@@ -183,8 +183,11 @@ export function turnEnds(): TurnEnds {
   const turns = new WeakMap<TurnFiber, TurnTools>();
   const stopping = new WeakMap<TurnFiber, Stopping>();
   const stopOf = (fiber: TurnFiber): Stopping => {
-    const stop = stopping.get(fiber) ?? stopped(fiber, turns.get(fiber));
+    const under = stopping.get(fiber);
+    if (under !== undefined) return under;
+    const stop = stopped(fiber, turns.get(fiber));
     stopping.set(fiber, stop);
+    turns.get(fiber)?.changed?.();
     return stop;
   };
   const stopAlone = (fiber: TurnFiber) => {

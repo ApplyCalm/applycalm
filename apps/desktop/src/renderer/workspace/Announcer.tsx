@@ -108,6 +108,7 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
     const texts = [
       ...(last === undefined ? [] : [rowText(t, last)]),
       ...(news.started ? [t("announce.working")] : []),
+      ...(news.stops ? [t("composer.stopping")] : []),
       ...said,
       ...(news.done ? [endWords(t, waiting)] : []),
     ];

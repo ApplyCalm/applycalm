@@ -2,12 +2,12 @@ import {
   Ban,
   CircleAlert,
   CirclePause,
+  CircleStop,
   Globe,
   Hand,
   Play,
   RotateCcw,
   Send,
-  Square,
 } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -103,7 +103,7 @@ const markOf = (reason: RunEnd) => {
   if (reason === "tookControl") return Hand;
   if (reason === "sentForm") return Send;
   if (QUIET.includes(reason)) return CirclePause;
-  return BY_PERSON.includes(reason) ? Square : CircleAlert;
+  return BY_PERSON.includes(reason) ? CircleStop : CircleAlert;
 };
 
 /** Each reason's words by its whole key, so every message is found where it is used. */
