@@ -4,9 +4,9 @@ import { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Option, Schema } from "effect";
 import type { CallEnd } from "../link/calls.ts";
-import { NEW_REVIEW, type Review, sameProposal, switchesPress } from "./cv-review.ts";
+import { NEW_REVIEW, type Review, sameProposal, switchesPress, taken } from "./cv-review.ts";
 import { type Picked, sameFit } from "./fit-choice.ts";
-import { holds, isRead, type Press, stillWaits } from "./press.ts";
+import { arrived, isRead, keepsOthers, type Press, stillWaits } from "./press.ts";
 
 /** How the application asks the computer. */
 export type Ask = (name: CallName, input: Schema.Json) => Promise<CallEnd>;
@@ -80,8 +80,29 @@ function cvTold(value: unknown, press: Press, job: PhoneJob): Told | undefined {
   return undefined;
 }
 
-function toldOf({ press, end }: Pressed, job: PhoneJob): Told | undefined {
-  const waits = stillWaits(press, job);
+/** Whether the computer took comments whose answer was lost. */
+const cameAnyway = ({ press, end }: Pressed, job: PhoneJob): boolean =>
+  end.state === "unknown" && press.name === "askCvChanges" && arrived(press.input, job);
+
+/** Whether the computer said yes to a press on the CV, and not why it did not take it. */
+const tookIt = ({ end }: Pressed): boolean =>
+  end.state === "done" && end.value !== false && typeof end.value !== "string";
+
+/** Whether the switches the computer holds are as this phone had them last. It holds those of a
+ * press it took. After a lost answer they can be as sent, or as before. */
+function asLeft(pressed: Pressed | undefined, before: PhoneJob | undefined, job: PhoneJob) {
+  const same = !keepsOthers(job, before?.cvChanges?.off ?? []);
+  if (pressed === undefined) return same;
+  const { press, end } = pressed;
+  if (press.name !== "askCvChanges" && press.name !== "keepCvSwitches") return same;
+  const asSent = !keepsOthers(job, press.input.dropped);
+  if (end.state === "unknown") return asSent || same;
+  return tookIt(pressed) ? asSent : same;
+}
+
+function toldOf(pressed: Pressed, job: PhoneJob): Told | undefined {
+  const { press, end } = pressed;
+  const waits = stillWaits(press, job) && !cameAnyway(pressed, job);
   if (end.state === "done")
     return press.name === "skipJob" ? "skipped" : cvTold(end.value, press, job);
   // The switches show where they stand.
@@ -103,8 +124,8 @@ export class OpenJob {
   #again = false;
   /** A press whose outcome the next read tells. */
   #pressed: Pressed | undefined;
-  /** The press the person was told of last. */
-  #toldOf: Press | undefined;
+  /** The press the person was told to send again, until the computer has it. */
+  #toldOf: Pressed | undefined;
 
   constructor(application: string, ask: Ask, connected: boolean) {
     this.#application = application;
@@ -224,13 +245,14 @@ export class OpenJob {
     const waiting = new Set(job.questions.map(({ number }) => number));
     for (const number of this.#drafts.keys()) if (!waiting.has(number)) this.#drafts.delete(number);
     const { job: before, picked } = this.#shown;
+    const late = this.#toldOf !== undefined && cameAnyway(this.#toldOf, job);
     this.#show({
       job,
       old: !this.#connected,
       missing: false,
       picked: sameFit(before?.fit, job.fit) ? picked : {},
       review: sameProposal(before?.cvChanges, job.cvChanges)
-        ? this.#unsent(pressed, job)
+        ? this.#unsent(pressed ?? (late ? this.#toldOf : undefined), job)
         : NEW_REVIEW,
       ...this.#settled(pressed, job),
     });
@@ -239,29 +261,29 @@ export class OpenJob {
   #settled(pressed: Pressed | undefined, job: PhoneJob): Partial<JobShown> {
     if (pressed === undefined || pressed !== this.#pressed) return this.#outdated(job);
     this.#pressed = undefined;
-    this.#toldOf = pressed.press;
-    return { sending: undefined, told: toldOf(pressed, job) };
+    const told = toldOf(pressed, job);
+    this.#toldOf = told === "notArrived" || told === "notTaken" ? pressed : undefined;
+    return { sending: undefined, told };
   }
 
   /** What the person set on the CV's changes that the computer does not hold now. */
   #unsent(pressed: Pressed | undefined, job: PhoneJob): Review {
-    const { review } = this.#shown;
+    const { job: before, review: shown } = this.#shown;
+    // A switch moved at the computer is no part of the way back from the person's own file.
+    const review = asLeft(pressed, before, job) ? shown : { ...shown, before: undefined };
     if (pressed === undefined) return review;
-    const { press, end } = pressed;
+    const { press } = pressed;
     if (press.name === "keepCvSwitches") return { ...review, moved: NEW_REVIEW.moved };
     if (press.name !== "askCvChanges") return review;
-    const { comments } = press.input;
-    const took = end.state === "done" && end.value === true;
-    if (!took && !holds(job, comments)) return review;
-    // The file they picked stays, with the way back from it.
-    const { own, before, sent } = review;
-    return { ...NEW_REVIEW, own, before, sent: [...sent, ...comments] };
+    return tookIt(pressed) || cameAnyway(pressed, job) ? taken(review, press.input) : review;
   }
 
   /** Nobody is told to send again what someone else has answered since. */
   #outdated(job: PhoneJob): Partial<JobShown> {
     const { told } = this.#shown;
-    if (this.#toldOf === undefined || (told !== "notArrived" && told !== "notTaken")) return {};
-    return stillWaits(this.#toldOf, job) ? {} : { told: "answered" };
+    const again = this.#toldOf;
+    if (again === undefined || (stillWaits(again.press, job) && !cameAnyway(again, job))) return {};
+    this.#toldOf = undefined;
+    return told === "notArrived" || told === "notTaken" ? { told: "answered" } : {};
   }
 }

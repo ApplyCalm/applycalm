@@ -77,6 +77,16 @@ void test("a request only the computer answers comes before the agent's work on 
   assert.equal(onComputerOnly({ ...asks, waits: "ready" }), false);
 });
 
+void test("the agent works on while a helper of it asks for something at the computer", () => {
+  const job = { ...FREE, waits: "helper", onComputer: true, busy: true, turn: 4 } as const;
+  assert.deepEqual([onComputerOnly(job), workOf(job)], [true, "working"]);
+  const cvChanges = { revision: "a", language: "en", sections: [], off: [], asked: true } as const;
+  assert.deepEqual(
+    [onComputerOnly({ ...job, cvChanges }), workOf({ ...job, cvChanges })],
+    [true, "revising"],
+  );
+});
+
 void test("the agent at work is about to start until it has a turn", () => {
   const job = { ...FREE, busy: true };
   assert.deepEqual([workOf(job), workOf({ ...job, turn: 4 })], ["starting", "working"]);

@@ -2,7 +2,7 @@
 // the desktop's phone-press.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Press, stillWaits } from "../../src/jobs/press.ts";
+import { arrived, type Press, stillWaits } from "../../src/jobs/press.ts";
 import { ANSWER, ANSWERED, JOB } from "./open-here.ts";
 
 const application = "7";
@@ -64,20 +64,22 @@ for (const [press, before, after] of PRESSES)
     assert.deepEqual([stillWaits(press, before), stillWaits(press, after)], [true, false]);
   });
 
-void test("comments wait until the computer holds each of them, on the same CV", () => {
+void test("comments arrived once the computer holds each, with the switches sent with them", () => {
   const comments = [
     { index: 0, text: "Shorter." },
     { index: 2, text: "Name the city." },
   ];
-  const press = { name: "askCvChanges", input: { ...ask, comments } } as const;
-  const waits = (held?: typeof comments) => {
-    const cvChanges = { ...CHANGES, asked: true, ...(held ? { comments: held } : {}) } as const;
-    return stillWaits(press, { ...JOB, cvChanges });
+  const came = (held?: typeof comments, off: readonly number[] = [1]) => {
+    const cvChanges = { ...CHANGES, off, ...(held ? { comments: held } : {}) };
+    return arrived({ ...ask, comments }, { ...JOB, cvChanges });
   };
-  assert.equal(waits(comments.toReversed()), false);
+  assert.equal(came(comments.toReversed()), true);
   // Comments sent earlier were waiting there already.
-  assert.equal(waits(comments.slice(1)), true);
-  assert.equal(waits(comments.map((one) => ({ ...one, text: "Longer." }))), true);
+  assert.equal(came(comments.slice(1)), false);
+  assert.equal(came(comments.map((one) => ({ ...one, text: "Longer." }))), false);
+  // The same words written at the computer come with its own switches.
+  assert.equal(came(comments, []), false);
   // A computer from before this does not say which it holds.
-  assert.equal(waits(), true);
+  assert.equal(came(), false);
+  assert.equal(arrived({ ...ask, comments }, JOB), false);
 });

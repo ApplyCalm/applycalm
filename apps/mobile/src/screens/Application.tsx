@@ -179,7 +179,9 @@ function Cards({ picked, review, told, ...props }: CardsProps) {
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
       {job.waits === "ready" ? <OnComputer text={t("job.ready")} /> : null}
-      {onComputerOnly(job) && !atWork ? <OnComputer text={t("job.onComputer")} /> : null}
+      {onComputerOnly(job) && !(atWork && workOf(job) === "onComputer") ? (
+        <OnComputer text={t("job.onComputer")} />
+      ) : null}
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
   );

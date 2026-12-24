@@ -5,9 +5,15 @@ import type { PhoneJob } from "@applycalm/core/phone-link/job";
 /** The longest answer the computer takes (the desktop's shared/job.ts). */
 export const ANSWER_MAX = 4000;
 
-// A type and not an interface, as only a type passes for the JSON of a call.
+// Types and not interfaces, as only a type passes for the JSON of a call.
 type On = { readonly application: string };
-type Comments = readonly { readonly index: number; readonly text: string }[];
+type Comment = { readonly index: number; readonly text: string };
+type Comments = readonly Comment[];
+/** What Send comments sends of the CV's changes. */
+export interface Commented {
+  readonly comments: Comments;
+  readonly dropped: readonly number[];
+}
 type Answered = On & { readonly number: number; readonly save: boolean };
 
 export type Press =
@@ -61,17 +67,19 @@ export type Press =
     };
 
 /** Whether the computer keeps other changes as off than `dropped`. */
-const keepsOthers = ({ cvChanges }: PhoneJob, dropped: readonly number[]): boolean =>
+export const keepsOthers = ({ cvChanges }: PhoneJob, dropped: readonly number[]): boolean =>
   cvChanges !== null &&
   (cvChanges.off.length !== dropped.length || cvChanges.off.some((at) => !dropped.includes(at)));
 
-/** Whether the computer has each of `comments`. One from before it said so never does. */
-export const holds = ({ cvChanges }: PhoneJob, comments: Comments): boolean => {
-  const held = cvChanges?.comments ?? [];
-  return comments.every(({ index, text }) =>
-    held.some((one) => one.index === index && one.text === text),
-  );
-};
+export const isIn = (list: Comments, { index, text }: Comment): boolean =>
+  list.some((one) => one.index === index && one.text === text);
+
+/** Whether comments whose answer was lost came: the computer holds each, and the switches sent with
+ * them, as the same words can come from its own page. One from before it said so never does. */
+export function arrived({ comments, dropped }: Commented, job: PhoneJob): boolean {
+  const held = job.cvChanges?.comments ?? [];
+  return comments.every((one) => isIn(held, one)) && !keepsOthers(job, dropped);
+}
 
 /** Whether the CV's changes are still the ones the person read as `revision`. */
 export const isRead = ({ cvChanges }: PhoneJob, revision: string): boolean =>
@@ -87,7 +95,5 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "stopJob")
     return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
   if (name === "keepCvSwitches") return keepsOthers(job, input.dropped);
-  // Comments change no line of the CV, so what it holds tells whether they came.
-  if (name === "askCvChanges" && holds(job, input.comments)) return false;
   return isRead(job, input.revision);
 }

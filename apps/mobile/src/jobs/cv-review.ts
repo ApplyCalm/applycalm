@@ -2,7 +2,7 @@
 // keep, which file goes and their comments. The rules are those of the desktop's card
 // (renderer/workspace/cv-keep.ts), so a CV goes out the same from either.
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import type { Press } from "./press.ts";
+import { type Commented, isIn, type Press } from "./press.ts";
 
 /** The longest comment on one change the computer takes (the desktop's shared/cv-ask.ts). */
 export const COMMENT_MAX = 500;
@@ -86,6 +86,22 @@ export const commentsIn = (changes: CvChanges, { comments }: Review) =>
     const text = comments.get(index)?.trim() ?? "";
     return text === "" ? [] : [{ index, text }];
   });
+
+/** The review once the computer has the comments and switches sent. What the person changed since then is still to send, and
+ * the file they picked stays, with the way back from it. */
+export function taken(review: Review, { comments, dropped }: Commented): Review {
+  const left = [...review.comments].filter(
+    ([index, text]) => text.trim() !== "" && !isIn(comments, { index, text: text.trim() }),
+  );
+  const moved = [...review.moved].filter(([index, kept]) => kept === dropped.includes(index));
+  const earlier = review.sent.filter((one) => !isIn(comments, one));
+  return {
+    ...review,
+    comments: new Map(left),
+    moved: new Map(moved),
+    sent: [...earlier, ...comments],
+  };
+}
 
 type Of<Name extends Press["name"]> = Extract<Press, { readonly name: Name }>;
 
