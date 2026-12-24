@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `phone-pictures`, `phone-live-tab`, `composer-extras`, `ask-each-step`, `red-main`, `phone-away` and `phone-cvs`. `phone-press` is ready and merges together with `phone-pictures` and `phone-live-tab`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `red-main`, `context-chips`, `browser-profiles`, `thread-tools` and `phone-live-app`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
 - 2026-12-24 The phone app shows an application's page live. Open the page, press Take control or tap, then tap, scroll and zoom in the picture. Leaving the screen ends it. Typing, lists and a page's messages stay on the computer for now. What it leaves open is Next 600.
 - 2026-12-24 The phone app keeps the state of a watched tab: its newest picture, who holds it, what became of a tap, and taps, drags and pinches at any zoom. No screen shows it yet.
@@ -53,7 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Say in the specs how Ask before each step works and what it keeps, with pictures of its card, its picker and its setting.
 - 2026-12-24 Add the picker of Ask before each step and Fill and ask when unsure, in the message box for one application and in Settings for the rest.
 - 2026-12-24 Ask the person on a card before each step of the agent in the page, when they chose that, and check the page again after their yes.
-- 2026-12-24 Let the app stop an act of the agent just before it changes the page, once the guard has allowed it.
-- 2026-12-24 Make every table of a new workspace in one go, so two connections of the app that open it at once no longer wait five seconds and fail.
-- 2026-12-24 Keep the mode the person picks for an application, Ask before each step or Fill and ask when unsure, in a column an older workspace gains empty.
-- 2026-12-24 Give the agent words to read when a step waits for the person's yes, gets a no or finds the page changed.

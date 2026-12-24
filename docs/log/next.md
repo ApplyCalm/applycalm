@@ -523,6 +523,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 The numbers from 586 to 589 are left for other branches.
 
 590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
+591. Offer the 58 further languages, such as Tibetan, Swiss German and Kashmiri, on the desktop and the phone from one table of names. Both offer 150 today, as Electron has no name for the others.
+592. Answer an act on a field of a frame that is gone with "unknown element", as for any field that is gone. The agent gets a general error today (builder of `ask-each-step`).
 
 ## Job searches
 

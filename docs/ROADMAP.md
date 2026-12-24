@@ -91,7 +91,7 @@ Built in three steps, each usable on its own.
 
 - [x] Claude Code, Antigravity, Grok Build and Kiro run applications, pulled in by the owner on 2026-12-22. Grok Build and Kiro still need a run with a signed-in account ([ARCHITECTURE §3.2](./ARCHITECTURE.md)).
 - [ ] Decide how harnesses published only as npm packages run for users without Node ([ARCHITECTURE §3.4](./ARCHITECTURE.md)). Waits for the owner's decision.
-- [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads. Built for Codex. Still missing: showing Codex's own approval requests to the person, which ApplyCalm refuses today, and a switch for the other providers.
+- [ ] The Advanced switch **Run this AI with my own setup**, with its warning and the **Own setup** label on threads. Built for Codex, whose own approval requests go to the person. No real Codex has asked one yet. Still missing: a switch for the other providers.
 - [ ] Harness detection, and **Install** and **Sign in** buttons that install the reviewed release and open the vendor's own sign-in. Settings' Providers, as T3 Code's, were pulled in on 2026-12-06 by owner decision: seven providers found as a CLI or with their desktop app, the vendor's install script, and Codex's browser sign-in, model and path. Sign in and Sign out for Claude Code, Antigravity, Grok Build and Kiro were built on 2026-12-22 on stand-ins, and wait for a try with real accounts. OpenAI's managed-token flow remains in Phase 2 ([ARCHITECTURE §3.4](./ARCHITECTURE.md)).
 - [x] Hand a thread over to another harness or model mid-application ([ARCHITECTURE §3.7](./ARCHITECTURE.md)). The next turn runs on the agent the person picked. Tests cover two Codex accounts, and a change from Codex to Claude Code on stand-ins, whose turn gets the record, the answers and the messages.
 - [ ] Helper agents: `ac_delegate` and `@model`, read-only. A helper runs on the application's own agent or on another provider and model, after the notice of who gets the data, and its row in the feed and the record name them. Built on 2026-12-23 on stand-ins. Still missing: a run with real accounts.
@@ -105,7 +105,7 @@ Built in three steps, each usable on its own.
 - [ ] Public repository, contributor guide for playbooks, security and privacy page, short demo video. Still missing: the demo video.
 - [x] Contributor guide for code: the test-first rule, the merge gates and the rules for coding agents, in [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Council review in CI for outside pull requests, with API keys and the rules in [ENGINEERING §4.6](./ENGINEERING.md). Not started. It needs the owner's API keys.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: Sign in with ChatGPT, queue or steer, a link to an application, related threads, files in answers, long pastes and locked PDFs, pointing at a field, Claude's compaction settings and the command line tool.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P2**, as the owner chose on 2026-12-01. Still missing: OpenAI's managed Sign in with ChatGPT, forks among related threads, Claude's compaction settings and the command line tool.
 
 ### Exit test
 
@@ -126,7 +126,7 @@ This is the point to decide whether to continue to Phase 3. Real use by develope
 - [ ] Fill-only mode polished for sites without a playbook, since these users meet many more systems. On twenty forms with no playbook it fills 257 of 263 questions ([ENGINEERING §2.4](./ENGINEERING.md)). Still missing: the other six, and a try on live forms.
 - [ ] Workday playbook and other systems common outside tech, chosen from real job listings in several fields. The [desk research](./research/application-systems.md) of 2026-12-23 says which systems come first. Workday, iCIMS, Taleo and SuccessFactors have draft playbooks and made-up test forms. Still missing: a check on their real forms, which stand behind accounts, so it waits for the owner.
 - [ ] Research where Arabic-speaking job seekers actually apply (regional job boards, employer sites, email), read each board's terms, and decide the route for each. Test how application systems read an Arabic CV. The [desk research](./research/arabic-job-boards.md) of 2026-12-23 proposes a route for each board, and the owner has not decided yet. Still missing: the test of an Arabic CV.
-- [ ] Error messages and recovery written for people who cannot debug. The messages say what to do, with a button where the app can help. Still missing: recovery when a page or the window crashes.
+- [ ] Error messages and recovery written for people who cannot debug. The messages say what to do, with a button where the app can help. A page or a window that crashes comes back, and the app says so. Still missing: a try by a person who can't debug.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P3**, as the owner chose on 2026-12-01. Built so far: project agents, model order and hiding, colours, text size, the fixed shortcuts, quoting a reply, recalling a message and saving one as a draft. Still missing: forks and merging back, one task to two models, edit from here, side chats, usage limits and the usage page, a fallback model, context chips, dictation, the bug report card, more browser profiles, cookie import, recordings, the floating preview, WSL, the update button, the text model, background activity, traces, and a listen by a person who uses a screen reader.
 
 ### Exit test
@@ -139,11 +139,11 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 
 **Goal:** Review, answer, take control and submit from a phone.
 
-- [ ] Decide the transport (see [ARCHITECTURE §8](./ARCHITECTURE.md)). Waits for the owner's decision.
+- [x] Decide the transport: straight to the computer in the same network, and through Tailscale from elsewhere (the owner, 2026-12-23, [ARCHITECTURE §8](./ARCHITECTURE.md)).
 - [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Both sides are built. Still missing: a scan with the camera of a real phone, since a simulator has none.
-- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it, and answers the agent's questions, a site to confirm, the choice of a CV, its changes and a run that stopped. Still missing: a form that needs the person, which the live tab view brings.
+- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it, and answers the agent's questions, a site to confirm, the choice of a CV, its changes and a run that stopped. A form that is ready or needs a hand opens on the phone. Still missing: Send it for a form ApplyCalm holds, which comes with the rest of the live tab view.
 - [ ] Live tab view with touch, keyboard and **Take control**. The computer sends an allowed phone the tab's pictures and takes its taps, text and choices. The phone app shows the tab, takes control of it, taps, scrolls and zooms. Still missing there: the keyboard, lists, a page's messages and Send it.
-- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Not started.
+- [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Pairing, the list and the live tab are built or in work, as above. Still missing: notifications on the phone and opening the applications from another computer.
 
 ### Exit test
 
