@@ -86,14 +86,16 @@ const endsFirst = (by?: StoppedBy): by is "notPublic" | "tabCrashed" | "postingC
  * Who a turn is kept as stopped by when `by` stops it, and `had`, if set, stopped it before. A
  * start on another application only makes it give way, so it keeps the reason it had (council on
  * #215). A force stop ends a turn that already stops, so only the person's own Stop, or a start on
- * another application, becomes one. A turn its tools ended was over before any later stop, unless its
- * posting closed meanwhile, as Try again starts no turn for a closed posting, and one whose
- * posting closed was over before any later stop.
+ * another application, becomes one, and a Stop that comes later, as from a phone, leaves it one. A
+ * turn its tools ended was over before any later stop, unless its posting closed meanwhile, as Try
+ * again starts no turn for a closed posting, and one whose posting closed was over before any later
+ * stop.
  */
 export const stoppedFor = (had: StoppedBy | undefined, by: StoppedBy): StoppedBy =>
   ((had === "notPublic" || had === "tabCrashed") && by !== "postingClosed") ||
   had === "postingClosed" ||
   (by === "otherApplication" && had !== undefined) ||
+  (by === "byPerson" && had === "forced") ||
   (by === "forced" && (had === "sentForm" || had === "tookControl"))
     ? had
     : by;

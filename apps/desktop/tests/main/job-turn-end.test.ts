@@ -224,6 +224,8 @@ void test("a turn ended by force is kept as the person's Stop, marked as forced"
   ] as const)
     assert.equal(stoppedFor(had, "forced"), had);
   assert.equal(stoppedFor("forced", "otherApplication"), "forced");
+  // A phone's Stop, or a move out of work, while the forced turn still ends.
+  assert.equal(stoppedFor("forced", "byPerson"), "forced");
 });
 
 void test("a turn its tools ended keeps that reason when it is stopped again before it is over", () => {
