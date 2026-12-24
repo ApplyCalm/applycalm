@@ -66,21 +66,31 @@ const LINES: readonly (readonly [Became, Told])[] = [
   ["unheard", "unheard"],
   ["noControl", "takeFirst"],
 ];
-void test("the person reads why a tap did not go in, until the next one", LIMIT, () =>
-  watching(async (now) => {
-    const { guest, page, shown } = now;
-    await hears(guest, "watch");
-    await pictures(now, guest);
-    for (const [index, [became, told]] of LINES.entries()) {
+// The line under the page gives the page its room, so one that went as the finger lifted would make
+// the page another size before the tap got there.
+void test(
+  "the person reads why a tap did not go in, until the next one has its answer",
+  LIMIT,
+  () =>
+    watching(async (now) => {
+      const { guest, page, shown } = now;
+      await hears(guest, "watch");
+      await pictures(now, guest);
+      for (const [index, [became, told]] of LINES.entries()) {
+        const before = page.shown().told;
+        taps(now, 10, 10);
+        assert.equal(page.shown().told, before);
+        const { id } = await hears(guest, "tap", index + 1);
+        await guest.end.send({ type: "input", id, became });
+        await shown((one) => one.told === told);
+      }
       taps(now, 10, 10);
-      assert.equal(page.shown().told, undefined);
-      const { id } = await hears(guest, "tap", index + 1);
-      await guest.end.send({ type: "input", id, became });
-      await shown((one) => one.told === told);
-    }
-    // Nothing sent any of them again.
-    assert.equal(guest.heard.filter(({ type }) => type === "tap").length, LINES.length);
-  }),
+      const { id } = await hears(guest, "tap", LINES.length + 1);
+      await guest.end.send({ type: "input", id, became: "sent" });
+      await shown((one) => one.told === undefined);
+      // Nothing sent any of them again.
+      assert.equal(guest.heard.filter(({ type }) => type === "tap").length, LINES.length + 1);
+    }),
 );
 
 void test("a drag scrolls one message at a time, each with all since the one before", LIMIT, () =>
@@ -199,7 +209,10 @@ void test("the phone follows a page to the tab it opened, and a person can go ba
     await shown(({ tab }) => tab?.id === 6);
     await names(guest, 9);
     await shown(({ tab }) => tab === undefined);
-    assert.deepEqual(page.shown().tabs, []);
+    // The person reads that the page went, and not that none was opened yet.
+    assert.deepEqual([page.shown().tabs, page.shown().gone], [[], true]);
+    await names(guest, 5, TAB);
+    await shown(({ tab, gone }) => tab?.id === 5 && !gone);
   }),
 );
 
@@ -249,9 +262,17 @@ void test("a page that waits for typing, a list or a message says where that goe
     await guest.end.send({ type: "field", tab: 5, takesText: true });
     await shown(({ told }) => told === "onComputer");
     taps(now, 1, 1);
-    assert.equal(page.shown().told, undefined);
+    const first = await hears(guest, "tap");
+    await guest.end.send({ type: "input", id: first.id, became: "sent" });
+    await shown(({ told }) => told === undefined);
+    // The tap that opened a page's message has its answer after it.
+    taps(now, 1, 1);
+    const { id } = await hears(guest, "tap", 2);
     const box = { id: 2, kind: "alert", message: "Saved" } as const;
     await guest.end.send({ type: "box", tab: 5, box });
-    await shown(({ told }) => told === "onComputer");
+    await guest.end.send({ type: "input", id, became: "sent" });
+    await guest.end.send({ type: "control", tab: 5, yours: true, locked: "pointing" });
+    await shown(({ locked }) => locked === "pointing");
+    assert.equal(page.shown().told, "onComputer");
   }),
 );

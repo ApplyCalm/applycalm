@@ -1,0 +1,120 @@
+import { memo, useMemo, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { type GestureResponderEvent, Image, type LayoutChangeEvent, View } from "react-native";
+import type { Finger } from "../../live/fingers.ts";
+import { WHOLE } from "../../live/lie.ts";
+import type { Frame, LivePage, PageShown } from "../../live/live-page.ts";
+import { Spinner } from "../../parts/Spinner.tsx";
+import { useColours } from "../../theme/look.tsx";
+import { OFF } from "../../theme/tokens.ts";
+
+/** Few enough bytes at a time for one call to take. */
+const CHUNK = 8192;
+
+function base64Of(bytes: Uint8Array): string {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += CHUNK)
+    text += String.fromCharCode(...bytes.subarray(at, at + CHUNK));
+  return btoa(text);
+}
+
+interface DrawnProps {
+  readonly frame: Frame;
+  readonly page: LivePage;
+}
+
+/** One picture, as wide as its room. The next one is drawn over it before it leaves. */
+const Drawn = memo(function Drawn({ frame: { key, picture }, page }: DrawnProps) {
+  const uri = useMemo(() => `data:image/jpeg;base64,${base64Of(picture.jpeg)}`, [picture]);
+  return (
+    <Image
+      source={{ uri }}
+      fadeDuration={0}
+      onLoad={() => page.drew(key)}
+      onError={() => page.drew(key, true)}
+      style={{
+        position: "absolute",
+        top: 0,
+        start: 0,
+        width: "100%",
+        aspectRatio: picture.width / picture.height,
+      }}
+    />
+  );
+});
+
+/** The fingers of `event` that are still on the picture, by their places in it. */
+function fingersOf({ nativeEvent }: GestureResponderEvent, lifted: boolean): Finger[] {
+  const gone = lifted ? nativeEvent.changedTouches.map(({ identifier }) => identifier) : [];
+  return nativeEvent.touches
+    .filter(({ identifier, target }) => target === nativeEvent.target && !gone.includes(identifier))
+    .map(({ identifier, locationX, locationY }) => ({
+      id: identifier,
+      x: locationX,
+      y: locationY,
+    }));
+}
+
+interface PagePictureProps {
+  readonly page: LivePage;
+  readonly shown: PageShown;
+}
+
+/** The page as the computer shows it. Every finger on it goes to `live/fingers.ts`. */
+export function PagePicture({ page, shown }: PagePictureProps) {
+  const { t } = useTranslation();
+  const colours = useColours();
+  const { fingers } = page;
+  const { zoom, x, y } = useSyncExternalStore(fingers.listen, fingers.lie, () => WHOLE);
+  const { drawn, coming, old } = shown;
+  const frames = [drawn, coming].filter((frame) => frame !== undefined);
+  const goes = (lifted: boolean) => (event: GestureResponderEvent) =>
+    fingers.touches(fingersOf(event, lifted), event.nativeEvent.timestamp);
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={drawn === undefined ? t("live.loading") : t("live.picture")}
+      onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => page.sized(layout)}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderStart={goes(false)}
+      onResponderMove={goes(false)}
+      onResponderEnd={goes(true)}
+      onResponderTerminate={() => fingers.cancel()}
+      // A page has its own direction, so its picture does not turn round with the app.
+      style={{ flex: 1, direction: "ltr", overflow: "hidden", backgroundColor: colours.sunken }}
+    >
+      <View
+        pointerEvents="none"
+        style={{
+          width: "100%",
+          height: "100%",
+          opacity: old ? OFF : 1,
+          transformOrigin: [0, 0, 0],
+          transform: [{ translateX: x }, { translateY: y }, { scale: zoom }],
+        }}
+      >
+        {frames.map((frame) => (
+          <Drawn key={frame.key} {...{ frame, page }} />
+        ))}
+      </View>
+      {drawn === undefined ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            start: 0,
+            end: 0,
+            justifyContent: "center",
+          }}
+        >
+          <Spinner />
+        </View>
+      ) : null}
+    </View>
+  );
+}

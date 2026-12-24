@@ -9,12 +9,15 @@ interface IconButtonProps {
   /** What a screen reader says, as nothing else names it. */
   readonly label: string;
   readonly hint?: string;
+  /** The icon points along the line, as in parts/Button.tsx. */
+  readonly pointing?: boolean;
   readonly disabled?: boolean;
   readonly onPress: () => void;
 }
 
 /** A button of an icon alone, for what a line beside it makes clear. */
-export function IconButton({ icon, label, hint, disabled = false, onPress }: IconButtonProps) {
+export function IconButton(props: IconButtonProps) {
+  const { icon, label, hint, pointing = false, disabled = false, onPress } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -34,7 +37,7 @@ export function IconButton({ icon, label, hint, disabled = false, onPress }: Ico
         opacity: disabled ? OFF : 1,
       })}
     >
-      <Icon icon={icon} tone="ink" size="alone" grows={false} />
+      <Icon {...{ icon, pointing }} tone="ink" size="alone" grows={false} />
     </Pressable>
   );
 }

@@ -41,6 +41,8 @@ export interface PageShown {
   /** Undefined until the computer named the tabs, on this connection or one before. */
   readonly tabs: readonly LiveTab[] | undefined;
   readonly tab: LiveTab | undefined;
+  /** Whether the person had a page here, and none is left. A form that arrived ends it too. */
+  readonly gone: boolean;
   /** Where the tab can go, while it is the one on show on the computer. */
   readonly bar: TabBar | undefined;
   /** The picture before the person, and the next one until the phone has drawn it. */
@@ -64,6 +66,7 @@ export interface PageTools {
 const NOTHING: PageShown = {
   tabs: undefined,
   tab: undefined,
+  gone: false,
   bar: undefined,
   drawn: undefined,
   coming: undefined,
@@ -98,6 +101,8 @@ export class LivePage {
   #watching: number | undefined;
   /** The application's tab that was on show on the computer last. */
   #onShow: number | undefined;
+  /** Whether the line under the page says something newer than the person's last tap. */
+  #newer = false;
   /** What a button asks for ends with this, as the tab or the connection does. */
   #round = 0;
 
@@ -250,7 +255,7 @@ export class LivePage {
       this.#tools.link.tell({ type: "unwatch" });
     this.#ends();
     this.fingers.shows(undefined);
-    this.#shows({ ...NEW_TAB, tab, bar: this.#barOf(tab) });
+    this.#shows({ ...NEW_TAB, tab, gone: tab === undefined, bar: this.#barOf(tab) });
     this.#watches();
   }
 
@@ -279,6 +284,7 @@ export class LivePage {
     const { yours: before, told: line, asking: asked } = this.#shown;
     const taken = before && !now && lock === null && asked !== "handBack";
     if (!now) this.fingers.halt();
+    this.#newer ||= taken;
     const gained = now && !before && line !== "took" ? undefined : line;
     this.#shows({ yours: now, locked: lock, told: taken ? "taken" : gained });
   }
@@ -294,17 +300,21 @@ export class LivePage {
       (message.type === "field" && message.takesText) ||
       (message.type === "choices" && message.list !== null) ||
       (message.type === "box" && message.box !== null);
-    if (waits) this.#shows({ told: "onComputer" });
+    if (!waits) return;
+    this.#newer = true;
+    this.#shows({ told: "onComputer" });
   }
 
   #taps(picture: Shows, place: Point): void {
     if (this.#shown.old || picture.tab !== this.#watching) return;
-    if (this.#shown.told !== undefined) this.#shows({ told: undefined });
+    this.#newer = false;
     this.#inputs.tap(picture, place);
   }
 
+  /** The line stays until now, as its room is the page's too, and a tap needs the page as it was. */
   #tapped(became: Became): void {
     if (became !== "sent") this.#shows({ told: TOLD[became] ?? "missed" });
+    else if (!this.#newer) this.#shows({ told: undefined });
   }
 
   #scrolls(on: Shows, place: Point, by: Point): void {

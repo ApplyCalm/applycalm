@@ -1,0 +1,137 @@
+// The phone app's own code on a phone the desktop allowed, for the app's end-to-end tests: its
+// connection, its live page and its fingers. The test draws each picture at once, as no screen does.
+import assert from "node:assert/strict";
+import type { Locator } from "playwright-core";
+import type { KeyPair } from "@applycalm/core/phone-link/crypto";
+import type { Invite } from "@applycalm/core/phone-link/invite";
+import type { Became } from "@applycalm/core/phone-link/live-tab";
+import type { FromComputer } from "@applycalm/core/phone-link/messages";
+import type { Clock } from "../../../mobile/src/link/clock.ts";
+import { KeptComputer } from "../../../mobile/src/link/kept.ts";
+import { PhoneLink } from "../../../mobile/src/link/phone-link.ts";
+import type { Finger } from "../../../mobile/src/live/fingers.ts";
+import { scaleOf, type Point } from "../../../mobile/src/live/lie.ts";
+import { LivePage, type PageShown } from "../../../mobile/src/live/live-page.ts";
+import { LiveTabs } from "../../../mobile/src/live/tabs.ts";
+import { TestBox } from "../../../mobile/tests/link/test-box.ts";
+import { testCrypto } from "../../../mobile/tests/link/test-crypto.ts";
+import { until } from "./until.ts";
+
+const clock: Clock = {
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
+const now = () => performance.now();
+type Shown = (what: string, fits: (shown: PageShown) => boolean) => Promise<PageShown>;
+
+/** The middle of what `target` shows, by its share of what the tab shows. */
+async function shareOf(target: Locator): Promise<Point> {
+  const [box, page] = await Promise.all([
+    target.boundingBox(),
+    target.page().evaluate(() => ({ width: innerWidth, height: innerHeight })),
+  ]);
+  assert.ok(box !== null, "The page shows no such thing");
+  return { x: (box.x + box.width / 2) / page.width, y: (box.y + box.height / 2) / page.height };
+}
+
+/** What the person's fingers do on the picture of `page`, in a room they can change. `became` is
+ * what the computer said of each tap and scroll so far. */
+function handOn(page: LivePage, became: readonly Became[]) {
+  const { fingers } = page;
+  let room = { width: 390, height: 640 };
+  /** Where the finger goes for `share` of the picture before the person, at its zoom. */
+  const fingerAt = ({ x, y }: Point): Finger => {
+    const picture = page.shown().drawn?.picture;
+    assert.ok(picture !== undefined, "The phone has no picture");
+    const lie = fingers.lie();
+    const scale = scaleOf(lie, room, picture);
+    return { id: 1, x: lie.x + x * picture.width * scale, y: lie.y + y * picture.height * scale };
+  };
+  const tapsOnce = async (target: Locator) => {
+    const finger = fingerAt(await shareOf(target));
+    const { x, y } = finger;
+    assert.ok(x >= 0 && y >= 0 && x < room.width && y < room.height, `No finger at ${x}, ${y}`);
+    fingers.touches([finger], now());
+    fingers.touches([], now());
+  };
+  return {
+    sized: (size: typeof room) => {
+      room = size;
+      page.sized(size);
+    },
+    tapsOnce,
+    /** Taps `target` until `done`, as a person does who reads that a tap did not go in. */
+    taps: (target: Locator, done: () => Promise<boolean>) =>
+      until("the tap to go in", async () => {
+        const before = became.length;
+        await tapsOnce(target);
+        const answer = await until("the word of the tap", () => became[before]);
+        if (answer !== "sent") return undefined;
+        await until("what the tap did", async () => ((await done()) ? true : undefined));
+        return true;
+      }),
+    /** Two fingers go apart around `target` until the picture is twice as large. */
+    zoomsTo: async (target: Locator) => {
+      const { x, y } = fingerAt(await shareOf(target));
+      const pinch = (apart: number) => [
+        { id: 1, x: x - apart, y },
+        { id: 2, x: x + apart, y },
+      ];
+      fingers.touches(pinch(30), now());
+      fingers.touches(pinch(60), now());
+      fingers.touches([], now());
+    },
+    /** One finger goes `far` up in small steps, and rests before it lifts. */
+    drags: (far: number) => {
+      const from = { id: 1, x: room.width / 2, y: room.height - 20 };
+      const began = now();
+      for (let step = 0; step <= 10; step += 1)
+        fingers.touches([{ ...from, y: from.y - (far * step) / 10 }], began + step * 10);
+      fingers.touches([], began + 1000);
+    },
+  };
+}
+
+/** Opens the app on the phone whose key is `own`, with `application` before the person. */
+export async function openApp(own: KeyPair, invite: Invite, application: string) {
+  const safe = new TestBox();
+  const { key, hosts, port } = invite;
+  await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
+  const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
+  const page = new LivePage(application, { link, tabs: new LiveTabs(link, clock), clock, now });
+  let asked: Extract<FromComputer, { readonly type: "box" }>["box"] = null;
+  const became: Became[] = [];
+  link.onMessage((message) => {
+    if (message.type === "box") asked = message.box;
+    if (message.type === "input") became.push(message.became);
+  });
+  page.listen(() => {
+    const { coming } = page.shown();
+    if (coming !== undefined) queueMicrotask(() => page.drew(coming.key));
+  });
+  const shown: Shown = (what, fits) =>
+    until(what, () => (fits(page.shown()) ? page.shown() : undefined));
+  const hand = handOn(page, became);
+  hand.sized({ width: 390, height: 640 });
+  page.watched(true);
+  await link.start();
+  await shown("the first picture", ({ drawn }) => drawn !== undefined);
+  return {
+    ...hand,
+    link,
+    page,
+    shown,
+    box: () => asked,
+    /** Presses OK on the page's own message, which the app does not show yet. */
+    saysOk: () => {
+      const [box, tab] = [asked?.id ?? 0, page.shown().tab?.id ?? 0];
+      link.tell({ type: "answerBox", id: 900_000, tab, box, ok: true });
+    },
+    close: () => {
+      page.watched(false);
+      link.back();
+    },
+  };
+}

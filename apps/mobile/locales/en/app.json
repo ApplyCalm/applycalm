@@ -304,6 +304,41 @@
       "noneHelp": "Open it on your computer to read it."
     }
   },
+  "browser": {
+    "tabs": "Tabs",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "address": "Address",
+    "personDriving": "You have control",
+    "takeControl": "Take control",
+    "handBack": "Hand back",
+    "noPage": "No page open"
+  },
+  "live": {
+    "title": "Live page",
+    "open": "Open the page",
+    "loading": "The page is loading",
+    "picture": "A picture of the page, which a screen reader cannot read",
+    "noneHelp": "When the agent opens a page for this application, it shows here.",
+    "gone": "This page is no longer open here",
+    "goneHelp": "If you sent the form, look on your computer to see whether it arrived.",
+    "old": "Not connected. This is the page as it was, and nothing on it can be pressed.",
+    "free": "Take control to use this page.",
+    "ownSetup": "Your agent runs with your own setup, so a phone cannot use this page. Go on at your computer.",
+    "pointing": "Someone is pointing at a field on your computer. You can take control once they finish.",
+    "told": {
+      "took": "You have control now. Your tap pressed nothing, so tap again.",
+      "takeFirst": "Take control before you tap or scroll.",
+      "missed": "The page changed, so your tap did not go in. Check the page, then tap again.",
+      "unheard": "The page did not react to your tap. Tap again.",
+      "taken": "You no longer have control of this page.",
+      "refused": "Your computer did not do this. Try again, or do it there.",
+      "unsure": "Your computer did not answer. Check the page before you try again.",
+      "lost": "Your last tap may not have gone in. Check the page before you tap again.",
+      "onComputer": "For now, type, choose from a list or answer a site’s message on your computer."
+    }
+  },
   "settings": {
     "title": "Settings",
     "computer": "Your computer",

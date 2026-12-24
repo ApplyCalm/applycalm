@@ -1,6 +1,7 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
+import AppWindow from "lucide-react-native/icons/app-window";
 import Archive from "lucide-react-native/icons/archive";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
@@ -22,7 +23,7 @@ import { Spinner } from "../parts/Spinner.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
 import { SPACE } from "../theme/tokens.ts";
-import { QUIET_MS, useHeld, useJob, useLink } from "../use.ts";
+import { QUIET_MS, useHeld, useJob, useJobTabs, useLink } from "../use.ts";
 import type { CardOf } from "./application/card.ts";
 import { CvCard } from "./application/CvCard.tsx";
 import { FitCard } from "./application/FitCard.tsx";
@@ -229,8 +230,10 @@ function Pinned({ now, connection }: { readonly now: JobNow; readonly connection
 }
 
 /** One application: what waits for the person in it, their answer, and what happened before. */
-export function Application({ route }: NativeStackScreenProps<Screens, "application">) {
+export function Application({ route, navigation }: NativeStackScreenProps<Screens, "application">) {
+  const { t } = useTranslation();
   const view = useLink();
+  const tabs = useJobTabs(route.params.application)?.tabs ?? [];
   const now = useJob(route.params.application);
   const connection = view.state === "paired" ? view.connection : "away";
   if (isOutdated(connection))
@@ -245,6 +248,13 @@ export function Application({ route }: NativeStackScreenProps<Screens, "applicat
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />
+      {tabs.length === 0 ? null : (
+        <Button
+          icon={AppWindow}
+          label={t("live.open")}
+          onPress={() => navigation.navigate("live", route.params)}
+        />
+      )}
       <Cards
         {...{ job, open, picked, review, told }}
         off={old || sending !== undefined}
