@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The phone names and orders languages as the desktop does. Its list held a Mac's names, 208, and now holds the desktop's own, 150. A check in a page of the app compares them.
 - 2026-12-24 The phone counts comments whose answer was lost as sent only with their switches, clears them when they come late, drops a way back that a switch moved on the computer made old, and keeps showing the agent's work while a helper asks.
 - 2026-12-24 On the phone, a permission only the computer gives shows over Stop, the CV's pages go when Settings opens over them or a switch moves on the computer, a job without a CV is read again, and a CV that keeps its language as a word no longer hides that language.
 - 2026-12-24 The phone sees when its comments on the CV came although the answer was lost, keeps the way back from the person's own file, and moves the switches only of the changes it read.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 On Android the phone app also ends a connection that sends a compressed frame or a header with unusual line ends, which could get past the limit on a message's size.
 - 2026-12-24 The phone app opens an application from a row of Needs you. It shows what waits and what happened before, and answers a question, the employer's site and a turn that stopped. One whose next turn waits in the line says so, and can be taken out of it there.
 - 2026-12-24 The phone app names whose CV file an approval sends, and reads why the computer did not take one.
-- 2026-12-24 A phone's view of an application says once that the agent took the same step twice in a row, such as opening the job.

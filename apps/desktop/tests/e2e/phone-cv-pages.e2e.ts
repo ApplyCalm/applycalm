@@ -1,8 +1,9 @@
 // A scripted phone sees the CV before it approves it, page by page as pictures (ARCHITECTURE §8):
 // the PDF ApplyCalm makes from the changes kept, or the person's own file. Then it approves, and
 // the file kept is the one it saw. The window is closed meanwhile, as pages are drawn in windows of
-// their own. The AI is the scripted stand-in. Made-up data only (AGENTS.md,
-// rule 8).
+// their own. The AI is the scripted stand-in. Made-up data only (AGENTS.md, rule 8).
+// The languages a phone offers for the CV are held against a page's own here, as only Electron has
+// the language data the desktop shows. Bun's differs from one system to the next.
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-cv-pages
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,8 +11,15 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { CvPage } from "@applycalm/core/phone-link/job";
 import { Schema } from "effect";
+import type { Page } from "playwright-core";
+import { languageChoices } from "../../../mobile/src/language-choices.ts";
+import { nameOfLanguage } from "../../../mobile/src/language-names.ts";
+import NAMES from "../../../mobile/src/language-names.json" with { type: "json" };
+import { writtenFromRight } from "../../../mobile/src/languages.ts";
+import { languageChoices as desktops } from "../../src/renderer/language-names.ts";
+import { LANGUAGES } from "../../src/shared/languages.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, startApp, watchFront } from "./app.ts";
 import { AWAY, firstClose, iconShown } from "./close-steps.ts";
 import { drawnPages } from "./draw-run.ts";
 import { handoff, read, SUMMARY, turnsIn } from "./fill-steps.ts";
@@ -36,6 +44,54 @@ async function seen({ call }: Person, asked: Schema.Json) {
   if (typeof page === "string") throw new Error(`No picture: ${page}`);
   return page;
 }
+
+/** The languages with `codes` by name, as `page` itself names them, orders them and begins them. */
+const inPage = (page: Page, codes: readonly string[], language: string) =>
+  page.evaluate(
+    ([all, shown]) => {
+      const names = new Intl.DisplayNames(shown, { type: "language", fallback: "none" });
+      return all
+        .map((code) => ({
+          code,
+          name: names.of(code) ?? "",
+          right: new Intl.Locale(code).getTextInfo().direction === "rtl",
+        }))
+        .toSorted((a, b) => a.name.localeCompare(b.name, shown));
+    },
+    [codes, language] as const,
+  );
+
+void test(
+  "a phone names, orders and begins every language as the computer does",
+  LIMIT,
+  async () => {
+    const settings = { language: "en", appearance: "light" } as const;
+    const app = await startApp(freshFolder("phone-languages"), settings);
+    try {
+      for (const language of LANGUAGES) {
+        const codes = Object.keys(NAMES[language]);
+        const phones = codes.map((code) => ({
+          code,
+          name: nameOfLanguage(code, language),
+          right: writtenFromRight(code),
+        }));
+        assert.deepEqual(phones, await inPage(app.page, codes, language));
+        for (const first of [
+          ["de", "ar", "de"],
+          ["en"],
+          ["fr", "ur"],
+          ["English", "الألمانية", "fr"],
+        ])
+          assert.deepEqual(
+            languageChoices(first, language),
+            desktops([...first, ...LANGUAGES], language),
+          );
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 for (const language of ["en", "ar"] as const) {
   void test(

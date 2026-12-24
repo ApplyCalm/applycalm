@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { UNKNOWN_LANGUAGE as KEPT } from "@applycalm/core/languages";
-import { nameOfLanguage as desktops } from "../../desktop/src/renderer/language-names.ts";
 import { nameOfLanguage, UNKNOWN_LANGUAGE } from "../src/language-names.ts";
 import NAMES from "../src/language-names.json" with { type: "json" };
-import { LANGUAGES } from "../src/languages.ts";
 
-void test("a language has the name the desktop shows for it, in either language", () => {
-  for (const language of LANGUAGES)
-    for (const code of ["ar", "de", "en", "fil", "fr", "ja", "ur", "zh"])
-      assert.equal(nameOfLanguage(code, language), desktops(code, language));
+// Every name is held against Electron's own in desktop/tests/e2e/phone-cv-pages.e2e.ts.
+void test("a language has its name in either language", () => {
+  for (const [code, en, ar] of [
+    ["ar", "Arabic", "العربية"],
+    ["ckb", "Central Kurdish", "السورانية الكردية"],
+    ["de", "German", "الألمانية"],
+    ["fil", "Filipino", "الفلبينية"],
+    ["ja", "Japanese", "اليابانية"],
+  ] as const)
+    assert.deepEqual([nameOfLanguage(code, "en"), nameOfLanguage(code, "ar")], [en, ar]);
   assert.deepEqual(new Set(Object.keys(NAMES.ar)), new Set(Object.keys(NAMES.en)));
 });
 
