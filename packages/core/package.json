@@ -30,6 +30,8 @@
     "./frame-ask": "./src/frame-ask.ts",
     "./fill": "./src/fill.ts",
     "./page-waits": "./src/page-waits.ts",
+    "./step-mode": "./src/step-mode.ts",
+    "./step-modes": "./src/step-modes.ts",
     "./questions": "./src/questions.ts",
     "./tracking": "./src/tracking.ts",
     "./postings": "./src/postings.ts",

@@ -1171,6 +1171,7 @@
       "notHeld": "The page did not keep the answer.",
       "notThere": "ApplyCalm can't do that in this part of the page.",
       "fileRefused": "ApplyCalm does not attach that file.",
+      "notAllowed": "You did not allow it, or it got no answer from you.",
       "failed": "It did not work."
     }
   },

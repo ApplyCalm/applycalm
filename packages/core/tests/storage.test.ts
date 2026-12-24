@@ -128,6 +128,7 @@ void test("each migration runs once, however often the folder is opened", () =>
       { migration_id: 32, name: "message_fields" },
       { migration_id: 33, name: "original_cvs" },
       { migration_id: 34, name: "waiting_line" },
+      { migration_id: 35, name: "step_mode" },
     ]);
     assert.ok((await run(storageLayer(folder), columns("agent_choices"))).includes("pi_model"));
   }));
@@ -191,6 +192,7 @@ void test("the migrations make the applications table, with the columns of §6.2
       "updated_at",
       "board_form",
       "language",
+      "step_mode",
     ]);
   }));
 

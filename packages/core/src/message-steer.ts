@@ -29,6 +29,16 @@ export const wordsToSteer = (application: number, of: QueuedMessage) =>
     return queued?.text;
   });
 
+/** How many messages went into run `run` while it worked. One more is a new word of the person's. */
+export const steeredInto = (run: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [found] = yield* sql<{ words: number }>`
+      SELECT COUNT(*) AS words FROM messages WHERE read_run = ${run} AND steered_at IS NOT NULL
+    `;
+    return found?.words ?? 0;
+  });
+
 /** The words an agent has, the run it has them in, and when it got them, in milliseconds. */
 export interface Steered extends QueuedMessage {
   readonly text: string;

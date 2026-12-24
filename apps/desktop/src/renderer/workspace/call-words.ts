@@ -84,6 +84,7 @@ const cameWords = (t: TFunction): Record<Exclude<CallCame, "done">, string> => (
   notHeld: t("feed.came.notHeld"),
   notThere: t("feed.came.notThere"),
   fileRefused: t("feed.came.fileRefused"),
+  notAllowed: t("feed.came.notAllowed"),
   failed: t("feed.came.failed"),
 });
 
