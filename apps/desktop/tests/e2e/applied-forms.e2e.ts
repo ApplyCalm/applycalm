@@ -152,6 +152,19 @@ void test("a button that draws its label from outside its shadow root names itse
   }),
 );
 
+// The page after the press thanks the person whichever button it was.
+for (const [name, to, end] of [
+  ["Save, with a hidden Submit in it,", "saves", ASKED],
+  ["Submit, with a hidden draft in it,", "sends", APPLIED],
+  ["Submit, with a picture that holds a slot of its own,", "pictured", APPLIED],
+] as const)
+  void test(`a button that shows ${name} is ${end.status}`, LIMIT, () =>
+    onForm(`slotted-${to}`, `slotted=${to}`, async ({ page, tab }) => {
+      await tab.locator("x-button").click();
+      assert.deepEqual(await ending(page), end);
+    }),
+  );
+
 /** The person clicks each button of `names`, this many ms after the one before, on a busy page. */
 const CLICKS_APART_MS = 250;
 async function clicksInARow(tab: Page, names: readonly string[]): Promise<void> {

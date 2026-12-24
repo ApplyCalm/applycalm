@@ -276,11 +276,22 @@
       }
 
       // The page's own kind of button draws the real one in a shadow root and its label outside it.
+      // Another draws a part of the label out of sight, or a picture that holds what is no slot.
+      const DRAWN = {
+        saves: ["<button>Save <slot hidden></slot></button>", "Submit application"],
+        sends: ["<button>Submit application <slot hidden></slot></button>", "draft"],
+        pictured: [
+          "<button><svg width=9 height=9><slot></slot></svg>Submit application</button>",
+          "",
+        ],
+      };
+      const [drawn, label] = DRAWN[to] ?? ["<button><slot></slot></button>"];
+      if (label !== undefined) document.querySelector("x-button").textContent = label;
       customElements.define(
         "x-button",
         class extends HTMLElement {
           connectedCallback() {
-            this.attachShadow({ mode: "open" }).innerHTML = "<button><slot></slot></button>";
+            this.attachShadow({ mode: "open" }).innerHTML = drawn;
             this.addEventListener("click", () => this.closest("form").requestSubmit());
           }
         },
