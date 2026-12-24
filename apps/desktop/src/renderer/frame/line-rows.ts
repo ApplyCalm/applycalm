@@ -8,8 +8,10 @@ import { movedBefore } from "./search-groups.ts";
 export interface LineRow extends Pick<LineEntry, "why" | "room"> {
   readonly id: string;
   readonly role: string;
-  /** The application it starts after. Left out when it starts next or that one has no name yet. */
+  /** For the next to start, the application at work, once that one has a name. */
   readonly after?: string;
+  /** Its place in the line, for those behind the next to start. */
+  readonly place?: number;
   /** Where one place up or down puts it, or undefined at that end. */
   readonly up: ReturnType<typeof movedBefore>;
   readonly down: ReturnType<typeof movedBefore>;
@@ -41,31 +43,53 @@ export const unreadJobs = (
   );
 };
 
-/** What another application waits for by name: a company, a role or the link of an unread job. */
-const nameOf = ({ jobs, unread }: LineJobs, id: string | null): string | undefined => {
-  const job = jobs.find((one) => one.id === id);
-  if (id === null || job === undefined) return undefined;
-  return job.company || (unread.has(id) ? unread.get(id) : job.role);
-};
+type Line = Pick<WaitingLine, "running" | "entries">;
 
-/** The application at work by its name, which a start now stops. */
-export const runningName = (line: WaitingLine, known: LineJobs): string | undefined =>
-  nameOf(known, line.running);
+/**
+ * The application at work by its name, for `application`, which starts after it or stops it: the
+ * company, or else the role or the link of an unread job, as where both are at one company.
+ */
+export function runningName(
+  { running }: Line,
+  { jobs, unread }: LineJobs,
+  application: string,
+): string | undefined {
+  const job = jobs.find(({ id }) => id === running);
+  if (running === null || job === undefined) return undefined;
+  const { company } = job;
+  const same = jobs.some((one) => one.id === application && one.company === company);
+  if (company !== "" && !same) return company;
+  return unread.has(running) ? unread.get(running) : job.role;
+}
 
-export function lineRows(line: WaitingLine, known: LineJobs): LineRow[] {
+/**
+ * The applications Working on lists: all but those in the line, which has a row for each. Until the
+ * agent reads a job, its link tells it from the others.
+ */
+export function workingRows<A extends Pick<Listed, "id" | "role">>(
+  workingOn: readonly A[],
+  line: Pick<Line, "entries"> | undefined,
+  unread: LineJobs["unread"] = new Map(),
+): A[] {
+  const waits = new Set(line?.entries.map(({ application }) => application));
+  return workingOn
+    .filter(({ id }) => !waits.has(id))
+    .map((one) => ({ ...one, role: unread.get(one.id) ?? one.role }));
+}
+
+export function lineRows(line: Line, known: LineJobs): LineRow[] {
   const ids = line.entries.map(({ application }) => ({ id: application }));
-  // An entry kept from before a restart starts nothing until the person asks, so none waits for it.
-  let before = line.running;
-  return line.entries.map(({ application: id, why, room }) => {
-    const after = why === "turn" ? nameOf(known, before) : undefined;
-    if (why !== "restart") before = id;
+  // An entry kept from before a restart starts nothing until the person asks.
+  const next = line.entries.find(({ why }) => why !== "restart")?.application;
+  return line.entries.map(({ application: id, why, room }, at) => {
+    const after = id === next && why === "turn" ? runningName(line, known, id) : undefined;
     return {
       id,
-      // Until the agent reads the job, its link tells it from the others.
       role: known.unread.get(id) ?? known.jobs.find((job) => job.id === id)?.role ?? "",
       why,
       room,
       ...(after === undefined ? {} : { after }),
+      ...(id !== next && why === "turn" ? { place: at + 1 } : {}),
       up: movedBefore(ids, id, "up"),
       down: movedBefore(ids, id, "down"),
     };

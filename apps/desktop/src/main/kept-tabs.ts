@@ -12,6 +12,8 @@ export interface KeptPages {
   readonly take: (application: number) => void;
   /** Whether `take` finds such tabs without one more than the app keeps. */
   readonly room: (application: number) => boolean;
+  /** How many tabs hold a page that waits for the person, besides that of the one `running`. */
+  readonly waiting: (running: number | undefined) => number;
   /** The first page of the tabs that are `application`'s, if it has some. */
   readonly pageOf: (application: number) => WebContents | undefined;
   /** The tabs beside each other that the agent works in now. None before the first is made. */
@@ -146,6 +148,10 @@ export function keptTabs<T extends Tabs>(
             page.isDestroyed() ? [] : [page.id],
           ),
     room: (application) => tabs.length <= MOST_KEPT || next(application) !== undefined,
+    waiting: (running) => {
+      const held = tabs.filter((one) => !free(one));
+      return held.filter((one) => ownerOf(one) !== running).length;
+    },
     // One more than the app keeps is better than a form lost.
     take: (application) => {
       agents = next(application) ?? add();

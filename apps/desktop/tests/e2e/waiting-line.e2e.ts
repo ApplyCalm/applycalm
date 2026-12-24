@@ -18,7 +18,7 @@ import {
   STEP_MS,
   watchFront,
 } from "./app.ts";
-import { handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { endings, firstTurnCalls, JOB, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -63,22 +63,42 @@ async function sendNew(page: Page, say: Say, link: string): Promise<string> {
   return until("new application", () => shownId(page) || undefined);
 }
 
-/** Opens the application `id` from the sidebar. */
-const openFrom = (page: Page, say: Say, id: string) =>
-  page
-    .getByRole("navigation", { name: say("frame.workingOn") })
-    .locator(`a[href$="workspace/${id}"]`)
-    .click();
+/** Opens the application `id` from its one row in the sidebar, of Working on or of the line. */
+const openFrom = (page: Page, id: string) =>
+  page.locator(`:is(nav, [data-part=waiting-line]) a[href$="workspace/${id}"]`).click();
+
+/** The pane of an application that waits: no page, no driving mark and no Take control. */
+async function emptyPane(page: Page, say: Say) {
+  const bar = browserBar(page);
+  await shown(bar.getByText(say("browser.opensOnTurn")), { timeout: STEP_MS });
+  await shown(bar.getByText(say("browser.noPage")));
+  assert.equal(await bar.getByRole("status").count(), 0);
+  assert.equal(await bar.getByRole("button", { name: say("browser.takeControl") }).count(), 0);
+}
 
 /** Waits until the line's rows are `roles`, in their order. */
 const untilLine = (page: Page, roles: readonly string[]) =>
   until(`line of ${roles.join(", ")}`, async () => {
-    const rows = await lineOf(page).locator("li a > :first-child").allInnerTexts();
+    const rows = await lineOf(page).locator("li a [data-role]").allInnerTexts();
     return rows.join("\n") === roles.join("\n") ? true : undefined;
   });
 
 const reasons = async (page: Page) =>
-  (await lineOf(page).locator("li a > :last-child").allInnerTexts()).map(plain);
+  (await lineOf(page).locator("li a [data-reason]").allInnerTexts()).map(plain);
+
+/** The application `id` waits, says for which, and has its row in the line and none in Working on. */
+async function waitsBehind(page: Page, say: Say, id: string) {
+  await shown(notice(page), { timeout: STEP_MS });
+  await untilLine(page, [shortOf("maps")]);
+  const waits = say("line.startsAfter", { name: JOB.company });
+  assert.deepEqual(await reasons(page), [waits]);
+  assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
+  const stops = say("line.stopsNamed", { name: JOB.company });
+  assert.ok(plain(await notice(page).innerText()).includes(stops));
+  await emptyPane(page, say);
+  const listed = page.getByRole("navigation", { name: say("frame.workingOn") });
+  assert.equal(await listed.locator(`a[href$="workspace/${id}"]`).count(), 0);
+}
 
 /** Presses the button of the line named `name` with the keyboard. */
 async function pressIn(page: Page, name: string) {
@@ -132,17 +152,12 @@ for (const [language, appearance] of looks)
         const first = shownId(page);
         const tasks = toldTasks(app.userData).length;
         const next = await sendNew(page, say, linkOf("maps"));
-        // It waits, says for which, and the one at work goes on.
-        await shown(notice(page), { timeout: STEP_MS });
-        await untilLine(page, [shortOf("maps")]);
-        const waits = say("line.waitsFor", { name: JOB.company });
-        assert.deepEqual(await reasons(page), [waits]);
-        assert.equal(plain(await notice(page).getByRole("status").innerText()), waits);
+        await waitsBehind(page, say, next);
         assert.equal(toldTasks(app.userData).length, tasks);
         await attachmentShot(page, join(shots, `waits-${language}-${appearance}.png`));
         // The person looks at the form as its turn ends, and the next one works in a tab of its own.
         const form = tabPage(app, FORM);
-        await openFrom(page, say, first);
+        await openFrom(page, first);
         writeFileSync(over, "");
         await until(
           "the next one's turn",
@@ -156,7 +171,7 @@ for (const [language, appearance] of looks)
           [beside, form].map((one) => one.evaluate(() => innerWidth)),
         );
         assert.equal(wide, across, "a page not on show yet is as wide as the pane, as reads need");
-        await openFrom(page, say, next);
+        await openFrom(page, next);
         await siteCard(page, say, OTHER_FORM);
         assert.equal(await lineOf(page).count(), 0);
         assert.equal(await notice(page).count(), 0);
@@ -164,7 +179,7 @@ for (const [language, appearance] of looks)
         await form.getByLabel("Last name").first().fill("Example");
         // The filled form stands as it was, in its own tab, which its application shows.
         assert.equal(await form.getByLabel("First name").first().inputValue(), "Rana");
-        await openFrom(page, say, first);
+        await openFrom(page, first);
         await shown(page.getByRole("button", { name: say("browser.handBack") }), {
           timeout: STEP_MS,
         });
@@ -200,9 +215,9 @@ for (const language of ["en", "ar"] as const)
           const dune = await sendNew(page, say, linkOf("dune"));
           await untilLine(page, ["birch", "cedar", "dune"].map(shortOf));
           assert.deepEqual(await reasons(page), [
-            say("line.waitsFor", { name: JOB.company }),
-            say("line.waitsFor", { name: shortOf("birch") }),
-            say("line.waitsFor", { name: shortOf("cedar") }),
+            say("line.startsAfter", { name: JOB.company }),
+            say("line.placeOf", { place: "2", total: "3" }),
+            say("line.placeOf", { place: "3", total: "3" }),
           ]);
           await toTheFront(page, say, name);
           await pressIn(page, say("line.removeRole", { role: shortOf("cedar") }));
@@ -248,12 +263,12 @@ for (const [language, appearance] of looks)
       const start = () => startApp(userData, { language, appearance });
       script([AT_WORK]);
       const app = await start();
-      let first = "";
+      let [first, second] = ["", ""];
       try {
         await send(app.page, say, linkOf("orchard"));
         await shown(app.page.getByRole("heading", { name: JOB.role }), { timeout: STEP_MS });
         first = shownId(app.page);
-        await sendNew(app.page, say, linkOf("birch"));
+        second = await sendNew(app.page, say, linkOf("birch"));
         await sendNew(app.page, say, linkOf("cedar"));
         await untilLine(app.page, ["birch", "cedar"].map(shortOf));
       } finally {
@@ -279,10 +294,12 @@ for (const [language, appearance] of looks)
             : undefined,
         );
         await untilLine(page, ["birch", "cedar"].map(shortOf));
-        assert.deepEqual(await reasons(page), Array(2).fill(say("line.waitsForYou")));
+        assert.deepEqual(await reasons(page), Array(2).fill(say("line.notStarted")));
         assert.equal(toldTasks(userData).length, 2);
         assert.equal((await endings(page)).length, 2);
         await shown(lineOf(page).getByText(say("line.afterRestart")));
+        await openFrom(page, second);
+        await shown(notice(page).getByText(say("line.startsWhenPressed")));
         await attachmentShot(page, join(shots, `restart-${language}-${appearance}.png`));
         await lineOf(page)
           .getByRole("button", { name: say("line.goOn"), exact: true })
@@ -299,6 +316,10 @@ for (const [language, appearance] of looks)
 
 // A page the agent handed over waits for the person as a filled form does, and is quicker to get to.
 const TABS = ["alder", "birch", "cedar", "dune", "elm", "fir"];
+
+/** Why there is no room while `pages` pages wait. */
+const noRoom = (language: "en" | "ar", say: Say, pages: number) =>
+  say(language === "en" ? "line.noRoom_other" : "line.noRoom_few", { pages: String(pages) });
 
 /** Waits until `count` turns began and the agent works on `running`, or on none. */
 const untilAt = (
@@ -337,21 +358,28 @@ for (const [language, appearance] of looks)
         }
         await sendNew(page, say, linkOf("gorse"));
         await untilLine(page, [shortOf("gorse")]);
-        assert.deepEqual(await reasons(page), [say("line.waitsForForm")]);
-        await shown(lineOf(page).getByText(say("line.noRoom")));
-        await shown(notice(page).getByText(say("line.noRoom")));
+        assert.deepEqual(await reasons(page), [say("line.waitsForRoom")]);
+        // The strip says it for the open application, and the sidebar for any other.
+        const six = noRoom(language, say, 6);
+        await shown(notice(page).getByText(six));
+        assert.equal(await lineOf(page).getByText(six).count(), 0);
         const start = notice(page).getByRole("button", { name: say("line.start") });
         assert.equal(await start.isDisabled(), true);
         assert.equal(toldTasks(app.userData).length, TABS.length);
         await attachmentShot(page, join(shots, `room-${language}-${appearance}.png`));
         await page.evaluate((id) => window.applycalm.handBack(id), first);
         await untilAt(app, TABS.length + 1, first);
-        await until("the seventh to wait for it", async () =>
-          (await reasons(page))[0] === say("line.waitsForForm") ? undefined : true,
-        );
+        // The one at work leaves its page to its person again, so its end makes no room.
+        await shown(notice(page).getByText(noRoom(language, say, 5)));
+        assert.deepEqual(await reasons(page), [say("line.waitsForRoom")]);
         assert.equal(await start.isDisabled(), true);
-        await shown(lineOf(page).getByText(say("line.noRoom")));
+        await emptyPane(page, say);
         await attachmentShot(page, join(shots, `room-beside-${language}-${appearance}.png`));
+        const seventh = shownId(page);
+        await openFrom(page, first);
+        await shown(lineOf(page).getByText(noRoom(language, say, 5)));
+        await attachmentShot(page, join(shots, `room-other-${language}-${appearance}.png`));
+        await openFrom(page, seventh);
         // A deleted one's page is emptied before the next takes its tab.
         await page.evaluate(
           async ({ application, deletes }) => {

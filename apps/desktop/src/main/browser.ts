@@ -380,6 +380,7 @@ export function serveBrowser(
     pages: () => tabs.all().map((one) => one.page),
     kept: {
       room: tabs.room,
+      waiting: tabs.waiting,
       take: (application) => {
         tabs.take(application);
         onShow.follow();

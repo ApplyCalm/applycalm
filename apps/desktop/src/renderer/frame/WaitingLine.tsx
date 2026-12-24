@@ -3,7 +3,15 @@
 import { ChevronDown, ChevronUp, Play, X } from "lucide-react";
 import { type MouseEvent, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, CutText, FOCUS, IconButton, measureEdges } from "@applycalm/ui";
+import {
+  Button,
+  CutText,
+  IconButton,
+  JobRow,
+  measureEdges,
+  type RowMenu,
+  RowName,
+} from "@applycalm/ui";
 import { count } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -67,14 +75,20 @@ function useSteps(rows: readonly LineRow[], list: RefObject<HTMLElement | null>)
   return { move, remove, said };
 }
 
-const OFF = "aria-disabled:text-line-strong aria-disabled:hover:bg-transparent";
+// The list cuts what a ring draws past its edges, so the ring is drawn inside the button.
+const RING = "focus-visible:-outline-offset-2!";
+const OFF = `${RING} aria-disabled:text-line-strong aria-disabled:hover:bg-transparent`;
+// A finger has no hover, so there the buttons always show, in a line of their own.
 const SHOWN_ON_HOVER =
-  "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100";
+  "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100";
+const HIDDEN_ON_HOVER =
+  "pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0 pointer-coarse:mb-6";
 
 interface RowProps {
   readonly row: LineRow;
   readonly open: boolean;
   readonly steps: ReturnType<typeof useSteps>;
+  readonly menu: RowMenu;
   readonly onPick: (() => void) | undefined;
 }
 
@@ -83,7 +97,7 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
   const words = useLineWords();
   const { role, room, id } = row;
   return (
-    <span className={`absolute end-2 bottom-1 flex gap-1 ${SHOWN_ON_HOVER}`}>
+    <span data-line={id} className={`absolute end-2 bottom-1 flex gap-1 ${SHOWN_ON_HOVER}`}>
       <IconButton
         icon={ChevronUp}
         size="small"
@@ -106,7 +120,7 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
         icon={Play}
         size="small"
         name={t("line.startRole", { role })}
-        title={words.startHint(room)}
+        title={words.startHint(row)}
         aria-disabled={!room}
         className={OFF}
         onClick={() => {
@@ -118,31 +132,39 @@ function RowButtons({ row, steps }: Pick<RowProps, "row" | "steps">) {
         size="small"
         name={t("line.removeRole", { role })}
         data-step="remove"
+        className={RING}
         onClick={(event) => steps.remove(row, event)}
       />
     </span>
   );
 }
 
-function Row({ row, open, steps, onPick }: RowProps) {
+/** A row of the sidebar as Working on draws it, with the same menu, and the line's buttons. */
+function Row({ row, open, steps, menu, onPick }: RowProps) {
+  const { t } = useTranslation();
   const { base } = useFrameData();
   const { reason } = useLineWords();
+  const { id, role } = row;
   return (
-    <li data-line={row.id} className="group relative py-0.5">
-      <a
-        href={`${base}workspace/${row.id}`}
-        aria-current={open ? "page" : undefined}
-        onClick={onPick}
-        className={`flex min-h-11 flex-col justify-center gap-0.5 rounded-control px-2 text-small group-hover:bg-lit/60 aria-[current=page]:bg-lit ${FOCUS}`}
-      >
-        <CutText text={row.role} className="font-medium text-ink" />
+    <JobRow
+      row={{ id, href: `${base}workspace/${id}`, menuName: t("commands.jobMenu", { role }) }}
+      menu={menu}
+      onPick={onPick}
+      compact={false}
+      aria-current={open ? "page" : undefined}
+      controls={<RowButtons row={row} steps={steps} />}
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-small">
+        <span className="flex pe-6">
+          <RowName id={id} name={role} className="font-medium text-ink" />
+        </span>
         <CutText
+          data-reason=""
           text={reason(row)}
-          className="text-ink-muted group-focus-within:opacity-0 group-hover:opacity-0"
+          className={`text-ink-muted ${HIDDEN_ON_HOVER}`}
         />
-      </a>
-      <RowButtons row={row} steps={steps} />
-    </li>
+      </span>
+    </JobRow>
   );
 }
 
@@ -159,23 +181,32 @@ function AfterRestart() {
   );
 }
 
-/** Says what makes room for one that has none, while every tab holds a form for the person. */
+/** Says what makes room for one that has none, while every tab holds a page for the person. */
 function NoRoom() {
-  const { t } = useTranslation();
-  return <p className="px-2 pb-2 text-small text-pretty text-ink-muted">{t("line.noRoom")}</p>;
+  const { noRoom } = useLineWords();
+  return <p className="px-2 pb-2 text-small text-pretty text-ink-muted">{noRoom}</p>;
 }
 
 interface WaitingLineProps {
   /** The application open in the Workspace or beside the Applications list. */
   readonly openId: string | undefined;
+  /** The application whose Workspace is open, where the strip over its message box says the same. */
+  readonly strip: string | undefined;
+  readonly menu: RowMenu;
   readonly onPick: (() => void) | undefined;
 }
 
-function Line({ rows, openId, onPick }: WaitingLineProps & { readonly rows: readonly LineRow[] }) {
+function Line({
+  rows,
+  openId,
+  strip,
+  ...picks
+}: WaitingLineProps & { readonly rows: readonly LineRow[] }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const list = useFade();
   const steps = useSteps(rows, list);
+  const full = rows.filter(({ room }) => !room);
   return (
     <section
       data-part="waiting-line"
@@ -187,7 +218,7 @@ function Line({ rows, openId, onPick }: WaitingLineProps & { readonly rows: read
         <span className="font-normal tabular-nums">{count(rows.length, locale)}</span>
       </p>
       {rows.some(({ why }) => why === "restart") ? <AfterRestart /> : null}
-      {rows.some(({ room }) => !room) ? <NoRoom /> : null}
+      {full.length > 0 && !full.some(({ id }) => id === strip) ? <NoRoom /> : null}
       <div
         ref={list}
         onScroll={(event) => measureEdges(event.currentTarget)}
@@ -195,7 +226,7 @@ function Line({ rows, openId, onPick }: WaitingLineProps & { readonly rows: read
       >
         <ol className="flex flex-col divide-y divide-line">
           {rows.map((row) => (
-            <Row key={row.id} row={row} open={row.id === openId} steps={steps} onPick={onPick} />
+            <Row key={row.id} row={row} open={row.id === openId} steps={steps} {...picks} />
           ))}
         </ol>
       </div>

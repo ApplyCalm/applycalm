@@ -1,48 +1,67 @@
 // Over the message box of an application that waits its turn: what it waits for, as T3 Code's queue
 // stands over its composer, with the ways to start it now and to take it out.
-import { Clock, Play, X } from "lucide-react";
+import { Clock, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon, IconButton } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
-import { lineRows } from "../frame/line-rows.ts";
+import { type LineRow, lineRows } from "../frame/line-rows.ts";
 import { useLineJobs, useLineWords } from "../frame/line-words.ts";
+
+/** The one reason it waits, and below it what Start now does to the application at work. */
+function Reason({ row }: { readonly row: LineRow }) {
+  const { t } = useTranslation();
+  const words = useLineWords();
+  const stops = words.stops(row);
+  const waits = row.why === "restart" ? t("line.startsWhenPressed") : words.reason(row);
+  // A sentence takes the width, and the buttons then stand below it.
+  const long = !row.room || row.why === "restart";
+  return (
+    <div className={`flex flex-1 items-start gap-2 ${long ? "basis-full" : "basis-52"}`}>
+      {/* Words of two lines leave the icon level with the first. */}
+      <span className="flex h-8 shrink-0 items-center">
+        <Icon icon={Clock} />
+      </span>
+      <div className="min-w-0 flex-1 py-1.5 leading-5 text-pretty">
+        <p role="status" className="text-ink">
+          {row.room ? waits : words.noRoom}
+        </p>
+        {stops === undefined ? null : <p>{stops}</p>}
+      </div>
+    </div>
+  );
+}
 
 export function WaitingNotice({ application }: { readonly application: string }) {
   const { t } = useTranslation();
   const { line } = useFrameData();
   const known = useLineJobs();
-  const { reason, startHint } = useLineWords();
   const row = line && lineRows(line, known).find(({ id }) => id === application);
   if (row === undefined) return null;
   return (
     <div
       data-part="waits-in-line"
-      className="mx-4 mb-2 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-control border border-dashed border-line-strong py-1 ps-3 pe-1 text-small text-ink-muted"
+      className="mx-4 mb-2 flex flex-wrap items-start gap-x-2 rounded-control border border-dashed border-line-strong py-1 ps-3 pe-1 text-small text-ink-muted"
     >
-      {/* Words of two lines leave the buttons level with the first. */}
-      <span className="flex h-8 items-center">
-        <Icon icon={Clock} />
-      </span>
-      <span role="status" className="min-w-0 flex-1 py-1.5 leading-5 text-ink">
-        {reason(row)}
-      </span>
-      <Button
-        size="small"
-        kind="plain"
-        icon={Play}
-        title={startHint(row.room)}
-        disabled={!row.room}
-        className="disabled:text-line-strong disabled:hover:bg-transparent"
-        onClick={() => void window.applycalm.startWaiting(application)}
-      >
-        {t("line.start")}
-      </Button>
-      <IconButton
-        icon={X}
-        name={t("line.remove")}
-        onClick={() => void window.applycalm.leaveLine(application)}
-      />
-      {row.room ? null : <p className="basis-full pb-1">{t("line.noRoom")}</p>}
+      <Reason row={row} />
+      <div className="ms-auto flex flex-wrap justify-end">
+        <Button
+          size="small"
+          kind="plain"
+          icon={Play}
+          disabled={!row.room}
+          className="disabled:text-line-strong disabled:hover:bg-transparent"
+          onClick={() => void window.applycalm.startWaiting(application)}
+        >
+          {t("line.start")}
+        </Button>
+        <Button
+          size="small"
+          kind="plain"
+          onClick={() => void window.applycalm.leaveLine(application)}
+        >
+          {t("line.remove")}
+        </Button>
+      </div>
     </div>
   );
 }
