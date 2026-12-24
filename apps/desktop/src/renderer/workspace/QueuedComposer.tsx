@@ -7,7 +7,7 @@ import type { Settings } from "../../shared/settings.ts";
 import type { Ask } from "./ask-send.ts";
 import { boxes } from "./box-draft.ts";
 import { Composer } from "./Composer.tsx";
-import { COMPOSER_FIELD } from "./composer-send.ts";
+import { focusFieldEnd } from "./field-end.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { type Editing, editBox, editGone, edits, saveEdit } from "./queued-edit.ts";
 import { settingsModels } from "./settings-models.ts";
@@ -18,10 +18,7 @@ function useFocusOnEdit(application: string, edit: Editing | undefined): void {
   useEffect(() => {
     const began = last.current.application === application && last.current.edit !== edit;
     last.current = { application, edit };
-    const field = document.getElementById(COMPOSER_FIELD);
-    if (!began || edit === undefined || !(field instanceof HTMLTextAreaElement)) return;
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(field.value.length, field.value.length);
+    if (began && edit !== undefined) focusFieldEnd();
   }, [application, edit]);
 }
 

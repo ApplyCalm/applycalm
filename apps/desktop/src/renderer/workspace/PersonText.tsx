@@ -11,6 +11,7 @@ import { FieldChips } from "./FieldChips.tsx";
 import { hasFiles, type Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
 import { QueuedRow, useIsEdited } from "./QueuedRow.tsx";
+import { partsOf } from "./quote.ts";
 import { SentFiles } from "./SentFiles.tsx";
 
 type Person = Extract<FeedItem, { kind: "person" }>;
@@ -39,21 +40,43 @@ function useTall() {
   return { words, tall };
 }
 
-/** The words, or each comment on the CV under the line it is about, which is the agent's. */
+const OWN = "text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]";
+
+/** Words of the agent's that the person answers. */
+function Quoted({ text }: { readonly text: string }) {
+  return (
+    <blockquote className="border-s-2 border-line-strong ps-3 text-small text-ink-muted">
+      <ContentText className="wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]">
+        {text}
+      </ContentText>
+    </blockquote>
+  );
+}
+
+/** The words with what they quote, or each comment on the CV under the line it is about. */
 function Said({ item: { text, comments } }: { readonly item: Person }) {
-  const own = "text-body wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]";
-  if (comments === undefined) return <ContentText className={own}>{text}</ContentText>;
+  if (comments === undefined)
+    return (
+      <div className="flex flex-col gap-2">
+        {partsOf(text).map((part, at) =>
+          part.quote ? (
+            // The parts of a message never move, so a part's place names it.
+            <Quoted key={at} text={part.text} />
+          ) : (
+            <ContentText key={at} className={OWN}>
+              {part.text}
+            </ContentText>
+          ),
+        )}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-4">
       {comments.map((comment, at) => (
         // The comments of a message never move, so a comment's place names it.
         <div key={`${at} ${comment.line}`} className="flex flex-col gap-2">
-          <blockquote className="border-s-2 border-line-strong ps-3 text-small text-ink-muted">
-            <ContentText className="wrap-anywhere whitespace-pre-wrap [unicode-bidi:plaintext]">
-              {comment.line}
-            </ContentText>
-          </blockquote>
-          <ContentText className={own}>{comment.text}</ContentText>
+          <Quoted text={comment.line} />
+          <ContentText className={OWN}>{comment.text}</ContentText>
         </div>
       ))}
     </div>

@@ -1,6 +1,7 @@
 // The turn rail's own rules, as T3 Code's timelineMinimapItems.ts and MessagesTimeline.logic.ts:
 // what it marks in a feed, where a mark lies on the rail, and which mark is in view or in hand.
 import type { FeedItem, Local } from "../preview/model.ts";
+import { ownWords } from "./quote.ts";
 
 /** T3 Code shows no rail under two marks. */
 export const FEWEST_MARKS = 2;
@@ -58,7 +59,7 @@ export interface RailMark {
 }
 
 function wordsOf(item: Marked): string | undefined {
-  if (item.kind === "person") return item.text;
+  if (item.kind === "person") return ownWords(item.text);
   if (item.kind === "question") return item.question;
   if (item.kind === "site") return item.address;
   if (item.kind === "emailDraft") return item.subject;

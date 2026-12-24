@@ -34,6 +34,7 @@ import { FindBar, useFindKeys } from "./FindBar.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { CopyMessage } from "./CopyMessage.tsx";
 import { PersonText } from "./PersonText.tsx";
+import { QuoteMessage } from "./QuoteMessage.tsx";
 import { Rail } from "./Rail.tsx";
 import { Run } from "./Run.tsx";
 import { HeldForm, ProviderCard, RunEnded } from "./RunNotes.tsx";
@@ -47,10 +48,14 @@ import { WaitingNow, waitingNow } from "./use-approval-answer.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
   const words = wordsIn(item.text, useLanguage());
+  const shown = useRef<HTMLParagraphElement>(null);
   return (
     <div className="group/message relative">
-      <ContentText className="text-body leading-relaxed">{words}</ContentText>
+      <ContentText ref={shown} className="text-body leading-relaxed">
+        {words}
+      </ContentText>
       <CopyMessage text={words} className="start-0 top-full -ms-0.5 -mt-1" />
+      <QuoteMessage words={shown} />
     </div>
   );
 }

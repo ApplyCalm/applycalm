@@ -85,7 +85,7 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 | Context chips: files, PRs (`#`), threads (`@`), models (`@`) | Chips for other applications, profile entries and models | **P3** |
 | `@model` in a prompt: ask another model without switching the thread | Built. "@" in the message box picks a model of any provider in the menu, and a helper on it answers in the feed. The application's own agent and its model stay | **P2** |
 | Slash commands and skills | A short list of ApplyCalm commands, which "/" at the start of the message box opens. It holds `/clear`. Playbooks play the role of skills | **P2** |
-| Cite an assistant reply with a comment | Same | **P3** |
+| Cite an assistant reply with a comment | Built. “Quote in your message” under a reply puts it, or the part you selected, in the message box, and you write your comment under it | **P3** |
 | Prompt recall, prompt stash, suggested next prompt | Convenience | **P3** |
 | Voice dictation | Answer question cards by voice | **P3** |
 | Remember last provider and model, and a default model and effort in Settings | Each application keeps its own choice. Settings holds the default for new applications | **P1** |
