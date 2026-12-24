@@ -96,6 +96,14 @@ function tellChildOwners(changed: (application: number) => void) {
   for (const owner of tabOwners.childOwners()) changed(owner);
 }
 
+/** A tab a turn took from `from`, another application or its own while the person alone used it. */
+interface Lent {
+  readonly tab: number;
+  readonly from: number;
+  readonly to: number;
+  readonly persons: boolean;
+}
+
 /** The application that last used the first tab, which `changed` hears of as the tab passes on. */
 function tabUser(tab: () => WebContents, changed: (application: number) => void) {
   let user: number | undefined;
@@ -104,8 +112,10 @@ function tabUser(tab: () => WebContents, changed: (application: number) => void)
   return {
     all,
     now: () => user,
-    bind: (application: number, tabId = tab().id) => {
-      tabOwners.bindPrimary(tabId, application);
+    /** Binds the tab, by a turn or, with `persons`, as one the person alone used. */
+    bind: (application: number, tabId = tab().id, persons = false) => {
+      if (persons) tabOwners.bindPersons(tabId, application);
+      else tabOwners.bindPrimary(tabId, application);
       const before = user;
       user = application;
       all.add(application);
@@ -145,15 +155,16 @@ export function readerManager(
   const readers = tabReaders();
   const user = tabUser(tab, changed);
   const { bind } = user;
-  let lent: { readonly tab: number; readonly from: number; readonly to: number } | undefined;
+  let lent: Lent | undefined;
   // The application whose turn starts on the tab, until its harness hands its agent the task.
   let starting: number | undefined;
   // Lent by the application that has the tab, not one that left work since it last used it.
   const lend = (application: number) => {
     const { id } = tab();
     const from = tabOwners.ownerOf(id);
-    const lends = from !== undefined && from !== application;
-    lent = lends ? { tab: id, from, to: application } : undefined;
+    const persons = tabOwners.turnOf(id) === undefined;
+    const lends = from !== undefined && (from !== application || persons);
+    lent = lends ? { tab: id, from, to: application, persons } : undefined;
     // Told once the start is noted, so an application that reads its forms then finds them waiting.
     const begins = starting === undefined;
     starting = application;
@@ -176,7 +187,7 @@ export function readerManager(
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;
-      if (user.now() === application) bind(lent.from, lent.tab);
+      if (user.now() === application) bind(lent.from, lent.tab, lent.persons);
       lent = undefined;
     },
     forget: (application) => {
@@ -185,8 +196,9 @@ export function readerManager(
     },
     returns: (application) => {
       if (!tabOwners.returnOwner(application)) return;
-      if (kept && tabOwners.ownerOf(tab().id) !== application) return changed(application);
-      bind(application);
+      const { id } = tab();
+      if (kept && tabOwners.ownerOf(id) !== application) return changed(application);
+      bind(application, id, tabOwners.turnOf(id) === undefined);
     },
     keep: (application) => {
       if (lent?.to === application) lent = undefined;
