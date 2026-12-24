@@ -16,7 +16,7 @@ import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Initial } from "../parts/Initial.tsx";
-import { Marked } from "../parts/Marked.tsx";
+import { type Mark, Marked } from "../parts/Marked.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Spinner } from "../parts/Spinner.tsx";
@@ -32,7 +32,7 @@ import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
 import { ToldBanner } from "./application/Told.tsx";
-import { onComputerOnly, quiet, stopped, waitsNow, workOf } from "./application/waits.ts";
+import { inPage, onComputerOnly, quiet, stopped, waitsNow, workOf } from "./application/waits.ts";
 import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
@@ -84,11 +84,11 @@ function workWords(t: TFunction, work: ReturnType<typeof workOf>): string {
 }
 
 /** The agent at work, or that it waits for the computer, and Stop once there is a turn to stop. */
-function Working({ job, open, off }: CardOf) {
+function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage">) {
   const { application, turn } = job;
   const { t } = useTranslation();
   const beside = useBeside();
-  const work = workOf(job);
+  const work = workOf(job, hasPage);
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
@@ -134,11 +134,15 @@ function InLine({ job: { application }, open, off }: CardOf) {
   );
 }
 
-function OnComputer({ text }: { readonly text: string }) {
+const atComputer: Mark = { icon: Monitor, tone: "inkMuted" };
+const onPage: Mark = { icon: AppWindow, tone: "inkMuted" };
+
+/** Where the person goes on, for what has no card here. */
+function GoOn({ mark = atComputer, text }: { readonly mark?: Mark; readonly text: string }) {
   return (
     <Card>
       <View style={{ padding: SPACE.l }}>
-        <Marked icon={Monitor} tone="inkMuted" size="body" text={text} />
+        <Marked {...mark} size="body" text={text} />
       </View>
     </Card>
   );
@@ -159,13 +163,17 @@ function Quiet({ skipped }: { readonly skipped: boolean }) {
   );
 }
 
-type CardsProps = CardOf & Pick<JobNow, "picked" | "review" | "told">;
+interface CardsProps extends CardOf, Pick<JobNow, "picked" | "review" | "told"> {
+  /** Whether the application has a page open, which the person can go on with here. */
+  readonly hasPage: boolean;
+}
 
 /** A card for each thing the phone can answer, and a line for what only the computer answers. */
-function Cards({ picked, review, told, ...props }: CardsProps) {
+function Cards({ picked, review, told, hasPage, ...props }: CardsProps) {
   const { t } = useTranslation();
   const { job } = props;
   const atWork = job.busy && job.inLine !== true;
+  const here = inPage(job, hasPage);
   return (
     <>
       {job.questions.map((asked) => (
@@ -174,14 +182,17 @@ function Cards({ picked, review, told, ...props }: CardsProps) {
       {job.site === null ? null : <SiteCard key={job.site.asked} {...props} site={job.site} />}
       {stopped(job) ? <StoppedCard {...props} /> : null}
       {job.inLine === true ? <InLine {...props} /> : null}
-      {atWork ? <Working {...props} /> : null}
+      {atWork ? <Working {...props} hasPage={hasPage} /> : null}
       {job.fit === null ? null : <FitCard {...props} {...{ picked }} fit={job.fit} />}
       {job.cvChanges === null ? null : (
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
-      {job.waits === "ready" ? <OnComputer text={t("job.ready")} /> : null}
-      {onComputerOnly(job) && !(atWork && workOf(job) === "onComputer") ? (
-        <OnComputer text={t("job.onComputer")} />
+      {job.waits === "ready" && here === undefined ? <GoOn text={t("job.ready")} /> : null}
+      {here === undefined ? null : (
+        <GoOn mark={onPage} text={here === "ready" ? t("job.readyHere") : t("job.formHere")} />
+      )}
+      {onComputerOnly(job, hasPage) && !(atWork && workOf(job, hasPage) === "onComputer") ? (
+        <GoOn text={t("job.onComputer")} />
       ) : null}
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
@@ -257,6 +268,7 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
       )}
       <Cards
         {...{ job, open, picked, review, told }}
+        hasPage={tabs.length > 0}
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />

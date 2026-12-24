@@ -55,6 +55,9 @@ function fingersOf({ nativeEvent }: GestureResponderEvent, lifted: boolean): Fin
     }));
 }
 
+/** A screen reader's double tap. Unanswered, it would press the middle of the page. */
+const pressesNothing = () => undefined;
+
 interface PagePictureProps {
   readonly page: LivePage;
   readonly shown: PageShown;
@@ -75,6 +78,9 @@ export function PagePicture({ page, shown }: PagePictureProps) {
       accessible
       accessibilityRole="image"
       accessibilityLabel={drawn === undefined ? t("live.loading") : t("live.picture")}
+      accessibilityActions={[{ name: "activate" }]}
+      onAccessibilityAction={pressesNothing}
+      onAccessibilityTap={pressesNothing}
       onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => page.sized(layout)}
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}

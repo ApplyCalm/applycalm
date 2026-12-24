@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  holds,
+  inPage,
   onComputerOnly,
   quiet,
   revising,
@@ -33,6 +35,28 @@ void test("what the phone has no card for is left to the computer", () => {
   assert.equal(onComputerOnly({ ...FREE, waits: "fit", fit }), false);
   const cvChanges = { revision: "a", language: "en", sections: [], off: [] };
   assert.equal(onComputerOnly({ ...FREE, waits: "cvChanges", cvChanges }), false);
+});
+
+void test("a form is for the page on the phone while it has one, and for the computer without", () => {
+  for (const waits of ["ready", "form"] as const) {
+    const job = { ...FREE, waits };
+    assert.deepEqual([inPage(job, true), inPage(job, false)], [waits, undefined]);
+  }
+  const form = { ...FREE, waits: "form", busy: true, turn: 4 } as const;
+  assert.deepEqual([onComputerOnly(form, true), workOf(form, true)], [false, "working"]);
+  assert.deepEqual([onComputerOnly(form, false), workOf(form, false)], [true, "onComputer"]);
+  assert.equal(inPage({ ...FREE, waits: "question" }, true), undefined);
+});
+
+void test("a form no phone may touch, or that waits for Send it, is for the computer", () => {
+  const locked = { ...FREE, waits: "form", onComputer: true } as const;
+  assert.deepEqual([inPage(locked, true), onComputerOnly(locked, true)], [undefined, true]);
+  const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
+  const waiting = { ...FREE, waits: "form", forms: [held] } as const;
+  assert.deepEqual([inPage(waiting, true), onComputerOnly(waiting, true)], [undefined, true]);
+  assert.deepEqual([holds(waiting, 5), holds(waiting, 6), holds(FREE, 5)], [true, false, false]);
+  assert.deepEqual([holds(undefined, 5), holds(waiting, undefined)], [false, false]);
+  assert.equal(inPage({ ...FREE, waits: "form", forms: [] }, true), "form");
 });
 
 void test("a stop is over once the next turn waits in the line", () => {

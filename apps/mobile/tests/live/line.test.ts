@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineOf } from "../../src/live/line.ts";
+import { endedOf, lineOf } from "../../src/live/line.ts";
 
-const NOW = { ready: true, locked: null, told: undefined, yours: false, working: false } as const;
+const NOW = {
+  ready: true,
+  asks: false,
+  locked: null,
+  told: undefined,
+  ended: undefined,
+  held: false,
+  yours: false,
+  working: false,
+} as const;
 
 void test("the line under the page says why nobody can tap, then what a tap did, then who drives", () => {
   assert.equal(lineOf({ ...NOW, locked: "pointing", told: "missed", working: true }), "pointing");
@@ -10,6 +19,34 @@ void test("the line under the page says why nobody can tap, then what a tap did,
   assert.equal(lineOf({ ...NOW, yours: true, working: true }), "yours");
   assert.equal(lineOf({ ...NOW, working: true }), "working");
   assert.equal(lineOf(NOW), "free");
+});
+
+void test("a form that ApplyCalm held is said before who drives, and after what a tap did", () => {
+  const held = { ...NOW, held: true, yours: true, working: true };
+  assert.equal(lineOf(held), "held");
+  assert.equal(lineOf({ ...held, told: "missed" }), "missed");
+  assert.equal(lineOf({ ...held, ended: "crashed" }), "crashed");
+});
+
+void test("a page that did not open or stopped working is named, whoever drives", () => {
+  for (const ended of ["notOpened", "crashed"] as const) {
+    assert.equal(lineOf({ ...NOW, ended, yours: true }), ended);
+    assert.equal(lineOf({ ...NOW, ended, working: true }), ended);
+    assert.equal(lineOf({ ...NOW, ended, told: "taken" }), "taken");
+  }
+  const bar = { tab: 5, canGoBack: false, canGoForward: false, loading: false };
+  assert.equal(endedOf(undefined), undefined);
+  assert.equal(endedOf(bar), undefined);
+  assert.equal(endedOf({ ...bar, failed: "ERR_FAILED" }), "notOpened");
+  assert.equal(endedOf({ ...bar, crashed: true }), "crashed");
+  // Reload is under way, so what ended before is over.
+  assert.equal(endedOf({ ...bar, loading: true, crashed: true }), undefined);
+});
+
+void test("a button the computer has not answered yet is said over who drives", () => {
+  assert.equal(lineOf({ ...NOW, asks: true }), "asks");
+  assert.equal(lineOf({ ...NOW, asks: true, yours: true, held: true }), "asks");
+  assert.equal(lineOf({ ...NOW, asks: true, ready: false }), undefined);
 });
 
 void test("without a connection it says nothing of who drives, only that a tap may be lost", () => {

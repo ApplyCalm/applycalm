@@ -320,8 +320,11 @@ export class LivePage {
   #scrolls(on: Shows, place: Point, by: Point): void {
     const newest = this.#shown.drawn?.picture;
     if (newest === undefined || this.#shown.old || on.tab !== this.#watching) return;
-    if (this.#shown.yours) this.#inputs.scroll(newest, place, by);
-    else {
+    if (this.#shown.yours) {
+      this.#inputs.scroll(newest, place, by);
+      // The person went on, so no line asks them to tap again.
+      if (this.#shown.told === "took") this.#shows({ told: undefined });
+    } else {
       this.fingers.halt();
       if (this.#shown.told !== "takeFirst") this.#shows({ told: "takeFirst" });
     }

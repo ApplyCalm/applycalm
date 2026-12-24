@@ -76,8 +76,9 @@ export const OFF = 0.45;
 export const SIZE = { meta: 13, small: 14, body: 16, heading: 17, title: 22, digits: 36 } as const;
 export type Size = keyof typeof SIZE;
 /** How far a part grows with the phone's text size. A title is large already, and its words must
- * still fit on a line. An icon or an initial must not fill its row. */
-export const MOST = { title: 2.5, mark: 1.6 } as const;
+ * still fit on a line. An icon or an initial must not fill its row, nor the bars of a live page its
+ * screen. */
+export const MOST = { title: 2.5, bar: 2, mark: 1.6 } as const;
 export const WEIGHT = { regular: "400", medium: "500" } as const;
 export const LINE_HEIGHT = { en: 1.5, ar: 1.6 } as const;
 /** The room under a line, in parts of the text size, that the marks and dots of Arabic letters need.

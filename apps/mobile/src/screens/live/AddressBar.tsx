@@ -6,9 +6,10 @@ import { View } from "react-native";
 import { splitAddress } from "../../live/address.ts";
 import type { LivePage, PageShown } from "../../live/live-page.ts";
 import { IconButton } from "../../parts/IconButton.tsx";
+import { Spinner } from "../../parts/Spinner.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useColours } from "../../theme/look.tsx";
-import { HAIRLINE, SPACE, TOUCH } from "../../theme/tokens.ts";
+import { HAIRLINE, MOST, SPACE, TOUCH } from "../../theme/tokens.ts";
 import { TabsSheet } from "./TabsSheet.tsx";
 
 interface AddressBarProps {
@@ -43,11 +44,17 @@ export function AddressBar({ page, shown, drives }: AddressBarProps) {
         accessibilityLabel={`${t("browser.address")}: ${tab?.address ?? ""}`}
         style={{ flexGrow: 1, flexShrink: 1 }}
       >
-        <Words size="small" weight="medium" address>
+        <Words size="small" weight="medium" address maxFontSizeMultiplier={MOST.bar}>
           {site}
         </Words>
         {rest === "" ? null : (
-          <Words size="small" tone="inkMuted" address numberOfLines={1}>
+          <Words
+            size="small"
+            tone="inkMuted"
+            address
+            numberOfLines={1}
+            maxFontSizeMultiplier={MOST.bar}
+          >
             {rest}
           </Words>
         )}
@@ -55,12 +62,7 @@ export function AddressBar({ page, shown, drives }: AddressBarProps) {
       {tabs.length > 1 ? (
         <IconButton icon={Layers} label={t("browser.tabs")} onPress={() => setChoosing(true)} />
       ) : null}
-      <IconButton
-        icon={RotateCw}
-        label={t("browser.reload")}
-        disabled={!drives || bar === undefined || bar.loading}
-        onPress={() => void page.reload()}
-      />
+      <Reload page={page} bar={bar} drives={drives} />
       {choosing ? (
         <TabsSheet
           tabs={tabs}
@@ -70,5 +72,33 @@ export function AddressBar({ page, shown, drives }: AddressBarProps) {
         />
       ) : null}
     </View>
+  );
+}
+
+/** Reload, or a spinner in its place while the page loads. */
+function Reload({
+  page,
+  bar,
+  drives,
+}: Pick<AddressBarProps, "page" | "drives"> & Pick<PageShown, "bar">) {
+  const { t } = useTranslation();
+  if (bar?.loading === true)
+    return (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={t("live.loading")}
+        style={{ width: TOUCH, height: TOUCH, justifyContent: "center" }}
+      >
+        <Spinner />
+      </View>
+    );
+  return (
+    <IconButton
+      icon={RotateCw}
+      label={t("browser.reload")}
+      disabled={!drives || bar === undefined}
+      onPress={() => void page.reload()}
+    />
   );
 }
