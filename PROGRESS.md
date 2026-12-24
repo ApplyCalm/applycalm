@@ -54,3 +54,49 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The browser's tabs can open in more than one profile, each with its own sign-ins. A test compares every setting a new profile's session gets with the first one's.
 - 2026-12-24 A command line tool for developers, `applycalm-cli`, comes with the app. It lists and shows applications, puts a job link in the app's box, waits for the application, and sends a message to its agent. It cannot submit, confirm or answer anything.
 - 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
+- 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
+- 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
+- 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.
+- 2026-12-24 “@” in the message box lists the other applications and the entries of the profile beside the models. A pick stands over the box as a chip, a press on it shows what the agent gets, and drafts and the feed keep it (PRD §7, T3_FEATURES §3).
+- 2026-12-24 The turns after the site is confirmed are told what a message mentions: an entry of the profile in full, or another application's company, role and status with the answers saved from it. An answer or an entry that looks private is left out. Nothing writes a mention yet.
+- 2026-12-24 The store keeps what a message mentions, an application or an entry of the profile, and reads what that is again for each turn. Nothing writes a mention yet.
+- 2026-12-24 The tests of a long message find the part that cuts it again, now that a message can quote the agent.
+- 2026-12-24 The heading of a run opened a second time stays in place when the agent's next step arrives.
+- 2026-12-24 The test of a second job started while a message with a document goes waits for that job's turn before it asks whether it works.
+- 2026-12-24 The first test of the job words stands below the constants it reads, so it runs again.
+- 2026-12-24 In a narrow menu of models, the note for screen readers on the picked model stays inside its row.
+- 2026-12-24 In a narrow window the buttons of an error stand under its words, which had little room since the button Open Your data came.
+- 2026-12-24 The test of a force stop on Windows runs on Linux too, whose shell takes no `--` before the number of a group to end.
+- 2026-12-24 The test of a pointing that ends asks for today's rule: a frame that loads another page takes only its own fields from the agent's last read.
+- 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
+- 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
+- 2026-12-24 Core can list, search and read the other applications of a person, for an agent that helps with one.
+- 2026-12-24 The foot of the message box gives Drafts, the mode and the agent a room each. The agent picker had measured a shared one, and at some widths the whole page went blank.
+- 2026-12-24 A test shows that a phone that takes the tab while a step waits for a yes takes its card back as a no.
+- 2026-12-24 Turn a card's buttons off again for a second when the window comes back into sight.
+- 2026-12-24 Name an option with no words by its value on the card of a step, where it read as clearing the field.
+- 2026-12-24 Run on a yes only the steps its card showed, and hold a no to an option wherever the page moves it in its list.
+- 2026-12-24 Keep what the agent read of the page and its other frames when one frame loads another page, so an allowed step still runs.
+- 2026-12-24 Say in the specs what is read just before a yes is used, what a yes to an option covers and when a no comes back, with new pictures of the cards and the picker.
+- 2026-12-24 Say "Waiting for you" on the browser's bar while a card waits, name several steps and a refused one on their cards, and turn both buttons on once the window has shown the card for a second.
+- 2026-12-24 Run a step the person allowed once, write one that ran after its call left to the run's record, and hold a no in every way the step comes back.
+- 2026-12-24 Read the whole page anew just before the person is asked and again just before the act, so a yes cannot go to another field.
+- 2026-12-24 Find the option of a list before the person is asked about it, show its label on the card, and choose it only while its label, value and place are the same.
+- 2026-12-24 The agent also reads that its step may wait behind a card about a step it sent before, not only behind its own.
+- 2026-12-24 Say in the specs how Ask before each step works and what it keeps, with pictures of its card, its picker and its setting.
+- 2026-12-24 Add the picker of Ask before each step and Fill and ask when unsure, in the message box for one application and in Settings for the rest.
+- 2026-12-24 Ask the person on a card before each step of the agent in the page, when they chose that, and check the page again after their yes.
+- 2026-12-24 Let the app stop an act of the agent just before it changes the page, once the guard has allowed it.
+- 2026-12-24 Make every table of a new workspace in one go, so two connections of the app that open it at once no longer wait five seconds and fail.
+- 2026-12-24 Keep the mode the person picks for an application, Ask before each step or Fill and ask when unsure, in a column an older workspace gains empty.
+- 2026-12-24 Give the agent words to read when a step waits for the person's yes, gets a no or finds the page changed.
+- 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.
+- 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
+- 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
+- 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
+- 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.
+- 2026-12-24 The agent is told that lines of a message starting with ">" quote what it said before, so it does not take them for your words.
+- 2026-12-24 Down no longer empties the message box after you changed a message you brought back and then undid the change. A message of nothing but ">" is not blank in the feed, and in a message that waits your own words stand out from what they quote.
+- 2026-12-24 A message put aside comes back whole or not at all, with fields of one name kept apart, and its list opens on the message box while a question waits. Coming back late, it takes no keys from another application.
+- 2026-12-24 Put a half-written message aside in its application and take it back, also after a restart. It stays on this computer.
+- 2026-12-24 Bring back what you sent in an application with Up in the empty message box, and come forward with Down.

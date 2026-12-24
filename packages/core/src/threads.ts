@@ -10,7 +10,7 @@ const TATWEEL = /\u0640/g;
 const ARABIC_MARKS = /[\u064B-\u065F\u0670\u06D6-\u06ED]/g;
 
 /** Normalizes text for case-, diacritic-, and Arabic-letter-form-insensitive search matching. */
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text
     .normalize("NFKC")
     .replace(TATWEEL, "")
@@ -20,6 +20,12 @@ function normalize(text: string): string {
     .replace(/ة/g, "ه")
     .toLocaleLowerCase();
 }
+
+/** The words of `query` a search looks for, as `normalize` gives them. */
+export const searchedWords = (query: string): readonly string[] =>
+  normalize(query)
+    .split(/\s+/)
+    .filter((word) => word !== "");
 
 function isInside(base: string, candidate: string): boolean {
   const rel = relative(base, candidate);
@@ -153,7 +159,7 @@ const parseAnswersJson = Schema.decodeUnknownOption(
 );
 
 /** Reads a regular file inside `workspaceRoot`, ignoring missing files, symlinks, and unreadable entries. */
-async function readContainedFile(workspaceRoot: string, file: string): Promise<string> {
+export async function readContainedFile(workspaceRoot: string, file: string): Promise<string> {
   try {
     const info = await lstat(file);
     if (!info.isFile() || info.isSymbolicLink()) return "";
@@ -211,9 +217,7 @@ export const searchApplications = (workspaceFolder: string, query: string) =>
       `,
     });
     const rows = yield* listApps();
-    const words = normalize(query)
-      .split(/\s+/)
-      .filter((word) => word !== "");
+    const words = searchedWords(query);
     if (words.length === 0) return rows.map((row) => row.id);
 
     const listMessages = SqlSchema.findAll({
