@@ -37,6 +37,7 @@
     "./tools/person-reader": "./src/tools/person-reader.ts",
     "./tools/browser": "./src/tools/browser.ts",
     "./tools/helpers": "./src/tools/helpers.ts",
+    "./tools/threads": "./src/tools/threads.ts",
     "./tools/server": "./src/tools/server.ts"
   },
   "dependencies": {
