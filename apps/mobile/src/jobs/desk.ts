@@ -3,11 +3,6 @@
 import type { PhoneLink } from "../link/phone-link.ts";
 import { OpenJob } from "./open-job.ts";
 
-const isOpen = (link: PhoneLink): boolean => {
-  const view = link.view();
-  return view.state === "paired" && view.connection === "open";
-};
-
 export class JobDesk {
   readonly #link: PhoneLink;
   readonly #jobs = new Map<string, OpenJob>();
@@ -15,9 +10,11 @@ export class JobDesk {
 
   constructor(link: PhoneLink) {
     this.#link = link;
-    this.#open = isOpen(link);
+    this.#open = link.isOpen();
     link.listen(() => this.#follow());
-    link.onJobChanged((application) => this.#jobs.get(application)?.look());
+    link.onMessage((message) => {
+      if (message.type === "jobChanged") this.#jobs.get(message.application)?.look();
+    });
   }
 
   job(application: string): OpenJob {
@@ -29,7 +26,7 @@ export class JobDesk {
   }
 
   #follow(): void {
-    this.#open = isOpen(this.#link);
+    this.#open = this.#link.isOpen();
     for (const job of this.#jobs.values()) job.connection(this.#open);
     if (this.#link.view().state !== "paired") this.#jobs.clear();
   }

@@ -2,6 +2,7 @@
 // front, and what the screens show of that.
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import type { Invite } from "@applycalm/core/phone-link/invite";
+import type { FromWatcher } from "@applycalm/core/phone-link/live-tab";
 import {
   type CallName,
   type Computer,
@@ -77,7 +78,7 @@ export class PhoneLink {
   readonly #keep: KeptComputer;
   readonly #calls: Calls;
   readonly #listeners = new Set<() => void>();
-  readonly #jobListeners = new Set<(application: string) => void>();
+  readonly #hearers = new Set<(message: FromComputer) => void>();
   #view: LinkView = { state: "starting" };
   #asking: Asking | undefined;
   #kept: Kept | undefined;
@@ -106,10 +107,21 @@ export class PhoneLink {
     return () => this.#listeners.delete(changed);
   };
 
-  /** `changed` hears of each application the computer says is new since it was read. */
-  onJobChanged(changed: (application: string) => void): void {
-    this.#jobListeners.add(changed);
-  }
+  /** `hears` gets everything the computer says, for as long as the phone has it. */
+  readonly onMessage = (hears: (message: FromComputer) => void): (() => void) => {
+    this.#hearers.add(hears);
+    return () => this.#hearers.delete(hears);
+  };
+
+  /** Whether the phone hears the computer, and the computer the phone. */
+  readonly isOpen = (): boolean =>
+    this.#view.state === "paired" && this.#view.connection === "open";
+
+  /** Says something of the tab the phone watches. Without a connection it goes nowhere. */
+  readonly tell = (message: FromWatcher): void => {
+    // It fails only when the call is over, and then `over` says so.
+    if (this.isOpen()) void Promise.allSettled([this.#call?.send(message)]);
+  };
 
   /** Asks the computer for one thing, once. A connection that is not open leaves it not known. */
   readonly ask = async (name: CallName, input: Schema.Json): Promise<CallEnd> => {
@@ -340,9 +352,10 @@ export class PhoneLink {
       this.#showPaired({ waiting: message.waiting });
     }
     if (message.type === "answer") this.#calls.answered(message);
-    if (message.type === "jobChanged")
-      for (const changed of this.#jobListeners) changed(message.application);
-    if (message.type !== "pair") return;
+    if (message.type !== "pair") {
+      for (const hears of this.#hearers) hears(message);
+      return;
+    }
     if (message.state === "allowed") {
       void this.#moved(computerOf(message));
       this.#connected();
