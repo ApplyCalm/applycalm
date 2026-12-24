@@ -507,6 +507,9 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 571. Point the Back arrow of the iPhone app the right way as soon as the language changes. After a change from Arabic to English it points the wrong way until the app is opened again (`apps/mobile/src/native/direction.ts`, builder of `phone-cvs`).
 572. Say on the phone that a job was skipped when the person skipped it on the computer. The phone then says only "Nothing here needs you" (`screens/Application.tsx`, builder of `phone-cvs`).
 573. Shorten the hints under the choice of the CV's file, and find plainer Arabic for Tailor and fill, Skip and Kept, on the desktop and the phone together (builder of `phone-cvs`).
+574. Wait for the page's fourth animation frame before a phone's input too. `drawn` in `packages/browser-engine/src/remote-frames.ts` waits for two, which can be one drawing too early, as the pictures showed (`drawings.ts`).
+575. Ask a page whether it was parsed before the agent's reader tells it that it has the focus. Playwright tells it as it connects, and a page told so just as it was parsed may crash when the tab moves on, as it did for the pictures (`pictures.ts`).
+576. Stop an act of the agent on a field that waits once its turn has ended. Playwright asks the page again and again whether the field is ready, and one such script that is already on its way still acts after the turn's end (`act.ts`). `takes.e2e.ts` failed twice on a busy Mac, each time on a choice in a list that came after the turn's end. This is the likely cause, read from the code and not proven.
 
 ## Job searches
 
@@ -558,9 +561,3 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 453. Ask before a reload of a crashed page whose address holds the fields of a form. The reload asks the site for that address again, as any browser does, so a site that takes a form in its address hears it twice.
 454. Tell a workspace whose record of its migrations is empty from one of a newer version. Its tables are whole, and the box of the failed start says that a newer version wrote it.
 455. Keep the opener's five seconds of Send it when only its popup crashes. The two share the press that says where the page may go on sending, and `letGoEnds` in `agent-press.ts` clears it for both. The opener's next request then waits for the person, so nothing leaves too early.
-
-## phone-tab
-
-- Wait for the page's fourth animation frame before a phone's input too. `drawn` in `packages/browser-engine/src/remote-frames.ts` waits for two, which can be one drawing too early, as the pictures showed (`drawings.ts`).
-- Ask a page whether it was parsed before the agent's reader tells it that it has the focus. Playwright tells it as it connects, and a page told so just as it was parsed may crash when the tab moves on, as it did for the pictures (`pictures.ts`).
-- Stop an act of the agent on a field that waits once its turn has ended. Playwright asks the page again and again whether the field is ready, and one such script that is already on its way still acts after the turn's end (`act.ts`). `takes.e2e.ts` failed twice on a busy Mac, each time on a choice in a list that came after the turn's end. This is the likely cause, read from the code and not proven.

@@ -34,8 +34,17 @@ const whileDrawing = (opening: Opening, input: RemoteInput) =>
     const made = await pictured(page);
     await inPage(page, HOLDS_DRAWING);
     let holds = true;
+    // The way in asks Electron for a picture each time it waits for a drawing, the first time once it
+    // has asked whether the phone holds the tab.
+    const waits = Promise.withResolvers<void>();
+    const takes = page.capturePage.bind(page);
+    page.capturePage = (...area) => {
+      holds = false;
+      waits.resolve();
+      return takes(...area);
+    };
     const answer = remotePress(page, made, input, () => holds);
-    holds = false;
+    await waits.promise;
     await inPage(page, "draws(); null");
     return [await answer, await inPage(page, "heard")];
   });

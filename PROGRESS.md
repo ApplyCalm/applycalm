@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 A test shows that nothing goes in from a phone that leaves while its tap, key or text waits for the page to draw. What the live tab leaves open is Next 574 to 576.
 - 2026-12-24 The live tab on the phone refuses more: nothing goes in from a phone that left, a tap in another site's frame ends with that phone's control, Enter and the arrows open no list on an old picture, a hidden option cannot be chosen, a tap through a turned or mirrored frame is refused, and a very long list comes cut to 1 MB and says so.
 - 2026-12-24 Tell a phone the size of a picture in the page's own pixels at any zoom, so a tap lands on what the picture shows there. On a page at 125% it landed a quarter too far.
 - 2026-12-24 Say in ARCHITECTURE §8 and PRIVACY what a phone sees and does in the live tab.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The line above the phone's list from before the connection was lost is short again, as it now stays in place while the list scrolls.
 - 2026-12-24 A window opened right after the answer in the box that says ApplyCalm goes on stays open, and the next close asks nothing.
 - 2026-12-24 Settings and the phone app say in plain words what Phone access and Tailscale do and need.
-- 2026-12-24 A phone keeps the computer's Tailscale addresses while Tailscale is off there for a while. The computer names its addresses in one order, and Settings reads Tailscale again as the person comes back.

@@ -101,7 +101,9 @@ const Unwatched = Schema.Struct({ type: Schema.Literal("unwatched"), tab: Id });
 
 /**
  * What became of an input. `sent` reached the page. `took` is the first tap on a tab the agent
- * fills: it gave the person control and touched nothing. With any other, nothing happened.
+ * fills: it gave the person control and touched nothing. With any other, nothing more goes in, but
+ * the first letters of a text may be in the page by then. So a phone never sends a text again by
+ * itself. It shows the new picture, on which the person sees what arrived.
  */
 export const Became = Schema.Literals([
   "sent",
