@@ -233,7 +233,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 229. Refuse an act on a field the page moves under a group of a field only the person fills after the read (PR 228 council; rule 28).
 230. Refuse an arrow key on a radio whose group holds one of a field only the person fills (PR 228 council; rule 28).
 231. Tell apart questions in the same words, as two roles' Start date.
-232. Fix the guard's `handoff` comment (rule 28); let a read wait for a frame's frames (`site-origin`).
+232. Fix the guard's `handoff` comment (rule 28). The other half, a read that waits for a frame's frames, is done.
 233. Read the shapes ARCHITECTURE §4.4 gives as limits of Next 233, as "ВІС" and "1.No." (rule 28).
 234. Read a name past 900 characters, an input with no ref named a button and groups around a frame; cap the placeholder read; show a list's choice in a chosen row with no ref (PR 230; rule 28).
 

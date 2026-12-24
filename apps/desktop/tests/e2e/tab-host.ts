@@ -125,6 +125,8 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-typed-sends.ts")).typedSendsOfTab({ page, result });
       if (run === "frame-sites")
         return (await import("./tab-frame-sites.ts")).frameSitesOfTab({ page, result });
+      if (run === "late-frames")
+        return (await import("./tab-late-frames.ts")).lateFramesOfTab({ page, result });
       if (run === "file-covers")
         return (await import("./tab-file-covers.ts")).fileCoversOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });

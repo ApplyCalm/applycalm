@@ -10,6 +10,7 @@ import { childPagesOf } from "./child-tabs.ts";
 import type { Seen } from "./elements.ts";
 import { failedLoadOf } from "./failed-load.ts";
 import { withFileTypes } from "./file-types.ts";
+import { framesKnown } from "./frames-known.ts";
 import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
@@ -235,14 +236,17 @@ interface Watching {
   readonly address: () => string;
   readonly failure: () => string | undefined;
   readonly boxes: () => BoxesRead | undefined;
+  /** Waits until Playwright's `tab` knows each frame the page shows (frames-known.ts). */
+  readonly known: (tab: Page, time: ReadTime) => Promise<void>;
 }
 
-const watchingOf = (page: WebContents, frames: FrameWatch) => ({
+const watchingOf = (page: WebContents, frames: FrameWatch, document: () => number) => ({
   resolve: resolverOf(page.session),
   commits: frames.commits,
   address: () => page.getURL(),
   failure: failedLoadOf(page),
   boxes: () => readsBoxes(page),
+  known: (tab: Page, time: ReadTime) => framesKnown({ page, document }, tab, time),
 });
 
 /** The site an address is on, which a move within its page keeps, as a page's script may move. */
@@ -335,6 +339,7 @@ async function readStill(
   left: number,
 ): Promise<Read> {
   if (left === 0) return { result: { refused: "page_changed" }, links: new Map() };
+  await watching.known(tab, watching.time);
   const going = framesGoing(tab);
   const read = await readOnce(tab, state, watching, going.went).finally(going.stop);
   return read ?? readStill(tab, state, watching, left - 1);
@@ -481,7 +486,7 @@ export function pageReaderFor(
   const named = new Set<string>(initialHosts);
   const frames = frameWatchOf(page);
   // How a load failed is noted before the read the failure wakes goes on.
-  const watching = watchingOf(page, frames);
+  const watching = watchingOf(page, frames, () => state.documents);
   const document = followDocument(page, state);
   const closing = new AbortController();
   const closed = () => closing.signal.aborted;
