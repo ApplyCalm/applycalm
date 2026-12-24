@@ -9,8 +9,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { copyCvFonts } from "./cv-fonts.ts";
-import { writePlaybooks } from "./playbooks.ts";
+import { writeBesideMain } from "./beside-main.ts";
 import { bundlePreload } from "./preload-bundle.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -79,8 +78,7 @@ async function bundleMain(): Promise<boolean> {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-copyCvFonts(out);
-writePlaybooks(out);
+writeBesideMain(out);
 const manifest = { name: "applycalm", productName: "ApplyCalm", type: "module", main: "main.js" };
 writeFileSync(join(out, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 

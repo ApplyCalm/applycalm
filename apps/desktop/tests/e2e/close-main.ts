@@ -1,11 +1,12 @@
 // The app's own main process, which writes down when it keeps the computer awake and when it hides
-// its window. A hidden run has no close button and no icon in the Dock, so both are pressed when the
-// page says so on its console. A page's own window.close() goes past the window's close event.
+// its window. A hidden run has no close button, no icon in the Dock and no full screen, so
+// each happens when the page says so on its console. A page's own window.close() goes past the
+// window's close event.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { env } from "node:process";
-import { app, BrowserWindow, powerSaveBlocker } from "electron";
-import { CLOSE, DOCK, HAPPENED } from "./close-words.ts";
+import { app, powerSaveBlocker } from "electron";
+import { CLOSE, DOCK, FULL, HAPPENED, LEFT } from "./close-words.ts";
 
 const happened = (what: string) =>
   appendFileSync(join(env["APPLYCALM_USER_DATA"] ?? "", HAPPENED), `${what}\n`);
@@ -21,12 +22,25 @@ powerSaveBlocker.stop = () => {
 
 app.on("browser-window-created", (_event, window) => {
   window.hide = () => happened("hidden");
-});
-app.on("web-contents-created", (_event, page) => {
-  page.on("console-message", ({ message }) => {
-    if (message === DOCK) app.emit("activate");
-    if (message === CLOSE) BrowserWindow.getAllWindows()[0]?.close();
-  });
+  const cues = new Map<string, () => unknown>([
+    [DOCK, () => app.emit("activate")],
+    [CLOSE, () => window.close()],
+    [
+      FULL,
+      () => {
+        window.isFullScreen = () => true;
+        window.setFullScreen = () => happened("leaves the full screen");
+      },
+    ],
+    [
+      LEFT,
+      () => {
+        window.isFullScreen = () => false;
+        window.emit("leave-full-screen");
+      },
+    ],
+  ]);
+  window.webContents.on("console-message", ({ message }) => cues.get(message)?.());
 });
 
 await import(join(import.meta.dirname, "../../dist/app/main.js"));

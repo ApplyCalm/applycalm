@@ -23,7 +23,7 @@ import {
   watchFront,
 } from "./app.ts";
 import { boxSays, heldIn, pressInBox } from "./box-file.ts";
-import { CLOSE, DOCK, HAPPENED } from "./close-words.ts";
+import { CLOSE, DOCK, FULL, HAPPENED, LEFT } from "./close-words.ts";
 import { tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 import { accessChoice, HERE, pairOne } from "./phone-steps.ts";
@@ -180,6 +180,38 @@ void test("a person who would rather quit does so from the box", LIMIT, async ()
     await firstClose(app.page, messagesOf("en"), folder, 1);
     await app.quits();
     assert.equal(iconOf(folder), undefined);
+  } finally {
+    await app.close();
+  }
+  // Nobody closed the window without quitting yet, so the next close asks again.
+  const again = await startApp(folder, undefined, AWAY);
+  try {
+    await openSettings(again.page, "phones");
+    await firstClose(again.page, messagesOf("en"), folder, 0);
+    await iconShown(folder);
+  } finally {
+    await again.close();
+  }
+});
+
+void test("a window opened again as it leaves the full screen stays", LIMIT, async () => {
+  const folder = freshFolder("phone-away-full");
+  const settings = { language: "en", appearance: "light", phones: { on: true } } as const;
+  const app = await startApp(folder, settings, AWAY);
+  const happened = () => heldIn(folder, HAPPENED)?.trim().split("\n") ?? [];
+  try {
+    const { page } = app;
+    await openSettings(page, "phones");
+    await says(page, FULL);
+    await firstClose(page, messagesOf("en"), folder, 0);
+    await iconShown(folder);
+    pressIcon(folder, "open");
+    await iconGone(folder);
+    await says(page, LEFT);
+    // The next close, from no full screen, is the first to hide the window.
+    await closeWindow(page);
+    await iconShown(folder);
+    assert.deepEqual(happened().slice(1), ["leaves the full screen", "hidden"]);
   } finally {
     await app.close();
   }
