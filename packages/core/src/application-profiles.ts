@@ -1,0 +1,61 @@
+// The browser profile the person gave each application (ARCHITECTURE §4.1). One with no row is in
+// the default profile.
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { AT_WORK, statusOf } from "./applications.ts";
+
+/** The profile of each application that has one of its own. */
+export const applicationProfiles = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ application: number; profile: string }>`
+    SELECT application_id AS application, profile FROM application_profiles
+  `;
+  return new Map(rows.map(({ application, profile }) => [application, profile]));
+});
+
+/** Gives application `application` the profile `profile`, in place of the one it had. */
+export const giveProfile = (application: number, profile: string) =>
+  Effect.gen(function* () {
+    yield* statusOf(application);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO application_profiles (application_id, profile) VALUES (${application}, ${profile})
+      ON CONFLICT(application_id) DO UPDATE SET profile = excluded.profile
+    `;
+  });
+
+/** Gives every application with none the profile `profile`, as another becomes the default. */
+export const keepDefault = (profile: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO application_profiles (application_id, profile)
+      SELECT id, ${profile} FROM applications WHERE true
+      ON CONFLICT(application_id) DO NOTHING
+    `;
+  });
+
+/** Leaves the applications of `profile`, which the person removed, in the default profile. */
+export const forgetProfile = (profile: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM application_profiles WHERE profile = ${profile}`;
+  });
+
+/** An application at work, as the person knows it: by the name they gave it, or its job's. */
+export interface AtWork {
+  readonly id: number;
+  readonly name: string | null;
+  readonly company: string | null;
+  readonly roleTitle: string | null;
+}
+
+/** Every application at work, the one changed last first. */
+export const applicationsAtWork = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql<AtWork>`
+    SELECT a.id, s.name, a.company, a.role_title AS roleTitle
+    FROM applications a LEFT JOIN thread_state s ON s.application_id = a.id
+    WHERE ${sql.in("a.status", AT_WORK)} ORDER BY a.updated_at DESC, a.id DESC
+  `;
+});
