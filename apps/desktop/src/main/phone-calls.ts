@@ -2,6 +2,7 @@
 // call runs what the app's own page runs, with the same schema on its input. None of them submits
 // an application, sends a form a page held back, presses in the tab, deletes one or changes
 // the profile, the providers or the settings.
+import { ApproveCv } from "@applycalm/core/phone-link/job";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
@@ -46,7 +47,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["chooseCv", { channel: CHANNELS.chooseCv }],
   ["skipJob", { channel: CHANNELS.skipJob }],
   ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches }],
-  ["approveCv", { channel: CHANNELS.approveCv }],
+  ["approveCv", { channel: CHANNELS.approveCv, only: ApproveCv }],
   ["askCvChanges", { channel: CHANNELS.askCvChanges }],
   [
     "savedCvPdf",

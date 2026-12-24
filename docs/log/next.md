@@ -480,6 +480,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 544. Keep a list from before a lost connection marked as old until the new one arrives. The phone drops that mark as soon as the computer knows it, and can say for a moment that nothing needs the person (`phone-link.ts`, council of `phone-app`).
 545. Cover the phone app as it leaves the front, so the picture the system keeps for its app switcher shows no company or role (council of `phone-app`).
 546. Remove the phone on the computer too when the person presses Cancel on the phone just after Allow. The computer keeps it in its list until the person removes it there (`phone-link.ts`, council of `phone-app`).
+547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
 
 ## Job searches
 

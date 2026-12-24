@@ -2,14 +2,16 @@
 // beside resume.json, and resume.docx where a PDF loses letters (§12.4). The JSON keeps the card as
 // approved, so a later edit of My profile leaves that record (Questions 13).
 import { originalBytes, originalOf } from "@applycalm/core/cv-originals";
+import { EntryKeptOut } from "@applycalm/core/cvs";
+import type { CvApproved } from "@applycalm/core/phone-link/job";
 import type { RunEvent } from "@applycalm/core/run-events";
-import type { FontFile } from "@applycalm/resume-engine/print";
+import { NoTailoringWaiting } from "@applycalm/core/tailor";
+import type { FontFile, PrintableCv } from "@applycalm/resume-engine/print";
 import type { i18n } from "i18next";
 import type { CvApproval, JobView } from "../shared/job.ts";
 import { type Asker, checkStill, THE_PAGE } from "./asker.ts";
 import { CvChanged, saveApproval, toApprove, waitingCard, withOwnFile } from "./cv-approval.ts";
 import { savedCard } from "./cv-saved.ts";
-import { printCv } from "./print-cv.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** Where the tailored CV's files go, and what prints them. */
@@ -22,26 +24,33 @@ export interface TailoredFiles {
   readonly faces: () => Promise<FontFile[]>;
 }
 
+/** Why `error` refused an approval, when the card changed since the person read it. */
+function refusalOf(error: unknown): Exclude<CvApproved, true> {
+  if (error instanceof CvChanged || error instanceof EntryKeptOut) return "changed";
+  if (error instanceof NoTailoringWaiting) return "notWaiting";
+  throw error;
+}
+
 /** Report an edit separately so the page can explain it even before the card refreshes. */
 export async function approveCv(
   files: TailoredFiles,
   request: CvApproval,
+  print: (cv: PrintableCv, fonts: readonly FontFile[]) => Promise<Uint8Array>,
   asker: Asker = THE_PAGE,
-): Promise<boolean> {
+): Promise<CvApproved> {
   const { application, kept, revision, own } = request;
   try {
     const reviewed = await files.workspace(
       toApprove(Number(application), kept, files.messages, revision),
     );
     const approval = own ? await withOwnFile(files, reviewed) : reviewed;
-    const pdf = await printCv(reviewed.printed, await files.faces());
+    const pdf = await print(reviewed.printed, await files.faces());
     // The person can remove the phone that asked while the CV prints.
     checkStill(asker);
     await files.workspace(saveApproval(files.folder, files.messages, approval, pdf));
     return true;
   } catch (error) {
-    if (error instanceof CvChanged) return false;
-    throw error;
+    return refusalOf(error);
   }
 }
 
