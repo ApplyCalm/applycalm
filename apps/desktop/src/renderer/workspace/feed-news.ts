@@ -41,6 +41,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
   "maybeSent",
   "hidden",
   "lookedAt",
+  "suggested",
   "tookOver",
   "helper",
   "cleared",
@@ -81,7 +82,11 @@ export function newsOf(
   heard: Heard | undefined,
   feed: readonly FeedItem[],
 ): { readonly heard: Heard; readonly news: News | undefined } {
-  const keys = keysOf(feed);
+  const keys = keysOf(feed).map((key, index) => {
+    const item = feed[index];
+    // Each look says its line again, as the line of the look before it takes it in.
+    return item?.kind === "lookedAt" ? `${key}-${item.looks}` : key;
+  });
   const at = feed.findLastIndex(works);
   const run = at < 0 ? undefined : keys[at];
   const steps = stepsOf(feed[at]);

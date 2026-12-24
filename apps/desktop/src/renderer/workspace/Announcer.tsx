@@ -1,17 +1,33 @@
 // Tells a screen reader what happens in the open application, as T3 Code tells of the open thread:
 // a turn that starts, needs the person or ends, and by the person's choice each message and step.
+import type { HarnessAsk } from "@applycalm/harness-bridge/asks";
 import type { TFunction } from "i18next";
 import { type RefObject, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { ChoicesContext } from "../choices.ts";
+import type { Locale } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import { type FeedItem, type RunRow, type Waiting, wordsIn } from "../preview/model.ts";
 import { approvalTitle } from "./approval-words.ts";
+import { applicationName, foundNone } from "./looked-words.ts";
+import type { Looks } from "./live-looks.ts";
 import { rowWords } from "./call-words.ts";
 import { useFeedFocus } from "./feed-focus.ts";
 import { helperEnd, taskOf } from "./helper-words.ts";
 import { type Heard, newsOf } from "./feed-news.ts";
 import { joined, shortened, type Voice, voiceOn } from "./voice.ts";
+
+/** A card that waits: its heading, and the job of one that suggests an application. */
+function askWords(t: TFunction, ask: HarnessAsk, locale: Locale): string {
+  const title = approvalTitle(t, ask, locale);
+  return ask.kind === "application" ? joined([title, applicationName(t, ask)]) : title;
+}
+
+/** A look at the person's other applications, and whether each step in the page asks from now on. */
+function lookWords(t: TFunction, looks: Looks): string {
+  const said = foundNone(looks) ? t("feed.lookedNone") : t("feed.looked");
+  return joined(looks.asksSteps ? [said, t("feed.lookedAsks")] : [said]);
+}
 
 /**
  * What each new entry says. One the person made, or that asks nothing of them, says nothing, and
@@ -31,14 +47,13 @@ function useEntryWords() {
     if (item.kind === "cv") return t("waiting.cvChanges");
     if (item.kind === "ready") return t("status.ready");
     if (item.kind === "question") return t("announce.question", { question: brief(item.question) });
-    if (item.kind === "approval") return item.waiting && approvalTitle(t, item.waiting.ask, locale);
+    if (item.kind === "approval") return item.waiting && askWords(t, item.waiting.ask, locale);
     if (item.kind === "signIn") return `${t("feed.signInSite")} ${item.site}`;
     if (item.kind === "held") return t("feed.held", { site: item.site });
     if (item.kind === "cleared")
       return item.wantsWords ? t("feed.clearedSearch") : t("feed.cleared");
     if (item.kind === "missingFile") return `${t("feed.missingFile")} ${item.file}`;
-    if (item.kind === "lookedAt" && item.asksSteps)
-      return joined([t("feed.looked"), t("feed.lookedAsks")]);
+    if (item.kind === "lookedAt") return lookWords(t, item);
     if (item.kind === "provider") return t("import.providerTitle");
     if (item.kind === "pack") return t("pack.heading");
     if (item.kind === "emailDraft") return t("emailDraft.heading");

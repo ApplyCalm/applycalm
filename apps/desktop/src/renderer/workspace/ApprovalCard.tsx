@@ -2,8 +2,8 @@
 // T3 Code's TimelinePendingApprovalRow.tsx shows it, and in the mode that asks before each step
 // (§4.4). A yes holds for this one request.
 import type { AskAccess, AskChange } from "@applycalm/harness-bridge/asks";
-import { Button, Icon } from "@applycalm/ui";
-import { Check, Shield, ShieldQuestionMark, X } from "lucide-react";
+import { Button, FOCUS, Icon } from "@applycalm/ui";
+import { Check, FilePlus, Shield, ShieldQuestionMark, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WaitingApproval } from "../../shared/approvals.ts";
@@ -14,6 +14,7 @@ import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
 import { ApprovalSteps } from "./ApprovalSteps.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
 import { approvalLine, approvalTitle } from "./approval-words.ts";
+import { LineText } from "./ApprovalText.tsx";
 import { useLocale } from "../i18n.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { useApprovalAnswer } from "./use-approval-answer.ts";
@@ -84,12 +85,32 @@ function Server({ ask }: { readonly ask: Ask<"server"> }) {
   );
 }
 
+const NAMES = { role: "<role>", company: "<company>" };
+
+/** The job on one line, so the buttons stay in sight, with its two names apart from the app's word. */
+function JobNames({ ask }: { readonly ask: Ask<"application"> }) {
+  const { t } = useTranslation();
+  return (
+    <p className="mt-3 text-body text-pretty">
+      {t("feed.lookedName", NAMES)
+        .split(/(<role>|<company>)/u)
+        .map((part, index) => {
+          if (part !== NAMES.role && part !== NAMES.company) return part;
+          return (
+            <span key={index} className="font-medium">
+              <LineText text={part === NAMES.role ? ask.role : ask.company} words />
+            </span>
+          );
+        })}
+    </p>
+  );
+}
+
 function NewApplication({ ask }: { readonly ask: Ask<"application"> }) {
   const { t } = useTranslation();
   return (
     <>
-      <Line label={t("approval.company")} text={ask.company} />
-      <Line label={t("approval.role")} text={ask.role} />
+      <JobNames ask={ask} />
       <Text label={t("approval.jobLink")} text={ask.link} />
       <p className="mt-3 text-body text-pretty">
         {ask.link === undefined ? t("approval.addsNoLink") : t("approval.adds")}
@@ -102,7 +123,15 @@ function NewApplication({ ask }: { readonly ask: Ask<"application"> }) {
 function Asked({ ask }: { readonly ask: Judged }) {
   const { t } = useTranslation();
   if (ask.kind === "server") return <Server ask={ask} />;
-  if (ask.kind === "steps") return <ApprovalSteps steps={ask.steps} />;
+  if (ask.kind === "steps")
+    return (
+      <>
+        {ask.afterLook ? (
+          <p className="mt-1 text-small text-pretty text-ink-muted">{t("approval.afterLook")}</p>
+        ) : null}
+        <ApprovalSteps steps={ask.steps} />
+      </>
+    );
   if (ask.kind === "application") return <NewApplication ask={ask} />;
   return (
     <>
@@ -186,10 +215,29 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
   );
 }
 
+interface JobProps {
+  readonly named: string;
+  /** The application it became, which a press opens. */
+  readonly added: number | undefined;
+}
+
+/** The job of a suggestion that is over. */
+function Job({ named, added }: JobProps) {
+  if (added === undefined) return <span className="min-w-0 wrap-anywhere">{named}</span>;
+  return (
+    <a
+      href={`#workspace/${added}`}
+      className={`min-w-0 rounded-control text-accent wrap-anywhere underline underline-offset-2 ${FOCUS}`}
+    >
+      {named}
+    </a>
+  );
+}
+
 /** The line a request that is over leaves in the feed. */
 function Over({ item }: { readonly item: ApprovalItem }) {
   const { t } = useTranslation();
-  const { asked, outcome } = approvalLine(t, item);
+  const { asked, named, outcome } = approvalLine(t, item);
   const allowed = item.answer === "allowed";
   const refused = item.answer === undefined ? Shield : X;
   return (
@@ -201,6 +249,7 @@ function Over({ item }: { readonly item: ApprovalItem }) {
       />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span className="min-w-0 wrap-anywhere">{asked}</span>
+        {named === undefined ? null : <Job named={named} added={item.added?.id} />}
         {outcome === undefined ? null : <span className="text-ink-muted">{outcome}</span>}
       </span>
     </p>
@@ -215,7 +264,10 @@ function Waiting({ waiting }: { readonly waiting: WaitingApproval }) {
   return (
     <article className={CARD} aria-labelledby={title} data-part="approval">
       <h2 className={`flex items-start gap-2 text-pretty ${HEADING}`}>
-        <Icon icon={ShieldQuestionMark} className="mt-1 text-attention" />
+        <Icon
+          icon={ask.kind === "application" ? FilePlus : ShieldQuestionMark}
+          className="mt-1 text-attention"
+        />
         <span id={title}>{approvalTitle(t, ask, locale)}</span>
       </h2>
       {ask.kind === "questions" ? (

@@ -4,34 +4,29 @@ import { Icon } from "@applycalm/ui";
 import { Files } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { LookedApplication } from "../../shared/looked-at.ts";
-import { count, isolated } from "../format.ts";
+import { count } from "../format.ts";
 import { useLanguage, useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
+import { applicationName, foundNone } from "./looked-words.ts";
 import { When } from "./When.tsx";
 
 /** The names of `applications`, in the order the agent got them. */
 function Names({ applications }: { readonly applications: readonly LookedApplication[] }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const names = applications.map(({ company, role }) => {
-    if (company === null) return role === null ? t("feed.lookedNoName") : isolated(role);
-    if (role === null) return isolated(company);
-    return t("feed.lookedName", { role: isolated(role), company: isolated(company) });
-  });
-  return new Intl.ListFormat(language).format(names);
+  return new Intl.ListFormat(language).format(applications.map((one) => applicationName(t, one)));
 }
 
 export function LookedAt({ item }: { readonly item: Extract<FeedItem, { kind: "lookedAt" }> }) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { read, found, gone, asksSteps } = item;
-  const nothing = read.length === 0 && found.length === 0 && gone.length === 0;
   return (
     <div className="flex items-baseline gap-2 text-small">
       <When at={item.at} />
       <Icon icon={Files} className="mt-0.5 self-start text-ink-muted" />
       <div className="flex min-w-0 flex-col gap-1 wrap-anywhere">
-        <p>{nothing ? t("feed.lookedNone") : t("feed.looked")}</p>
+        <p>{foundNone(item) ? t("feed.lookedNone") : t("feed.looked")}</p>
         {read.length === 0 ? null : (
           <p>
             <span className="me-1 text-ink-muted">{t("feed.lookedRead")}</span>

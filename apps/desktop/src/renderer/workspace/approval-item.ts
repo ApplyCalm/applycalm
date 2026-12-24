@@ -1,5 +1,6 @@
-import type { ApprovalAnswer, ApprovalKind } from "@applycalm/core/run-events";
+import type { ApprovalAnswer, ApprovalKind, SuggestedJob } from "@applycalm/core/run-events";
 import type { WaitingApproval } from "../../shared/approvals.ts";
+import type { LookedApplication } from "../../shared/looked-at.ts";
 
 /** What the agent asked before it acted, in a run with the person's own setup (ARCHITECTURE §3.3). */
 export interface ApprovalItem {
@@ -14,4 +15,8 @@ export interface ApprovalItem {
   readonly waiting?: WaitingApproval;
   /** How it ended, where the run kept that. */
   readonly answer?: ApprovalAnswer;
+  /** The job of a new application it suggested, unless the person added it. */
+  readonly job?: SuggestedJob;
+  /** The application the person's yes added, while they still have it. */
+  readonly added?: LookedApplication;
 }

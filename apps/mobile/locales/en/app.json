@@ -87,7 +87,7 @@
     "cvChanges": "Review the changes to your CV",
     "helper": "A helper needs your OK",
     "form": "The form needs you",
-    "approval": "The agent needs your permission to go on",
+    "approval": "The agent needs your yes or no to go on",
     "ready": "Ready for you to review and submit",
     "agent": "The agent needs you to continue",
     "failed": "The agent stopped before it finished"

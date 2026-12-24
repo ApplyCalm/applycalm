@@ -105,6 +105,9 @@ async function scene(body: (scene: Scene) => Promise<void>, proposal?: Proposal)
     },
   };
   const server = await serveTools(fitTools({ folder, run, threads }));
+  // The server opens the file while it starts. A test that writes before it has could hold it up for
+  // 5 s, after which it answers no call.
+  await toolNames(server);
   const read: Scene["read"] = async (tool, args, as) => {
     const reply = await call(server, tool, args);
     assert.equal(reply?.isError, false, JSON.stringify(reply));

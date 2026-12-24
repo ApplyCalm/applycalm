@@ -210,7 +210,9 @@ void test(
       assert.ok(changed.includes(added.threadId));
       assert.deepEqual(await workspace(messagesOf(added.threadId)), []);
       const opened = await workspace(storedJob(added.threadId));
-      assert.deepEqual([opened.messages, opened.suggestedAt], [[], made?.createdAt]);
+      assert.deepEqual(opened.messages, []);
+      assert.ok(made !== undefined && opened.suggestedAt !== undefined);
+      assert.ok(opened.suggestedAt >= made.createdAt, "it says when the person added it");
       assert.equal((await workspace(storedJob(application))).suggestedAt, undefined);
       const kept = (await workspace(runsOf(application))).flatMap(({ events }) => events);
       const answer = kept.find((event) => event.kind === "approvalAnswer");

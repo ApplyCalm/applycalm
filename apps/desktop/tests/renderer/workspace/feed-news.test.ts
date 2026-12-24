@@ -213,3 +213,22 @@ void test("a run that stops is news once, until it ends", () => {
   assert.deepEqual([asked, still], [{ ...QUIET, stops: true }, QUIET]);
   assert.deepEqual(ended, { ...QUIET, done: true });
 });
+
+const look = (looks: number): FeedItem => ({
+  kind: "lookedAt",
+  at: at(2),
+  read: [],
+  found: [],
+  gone: [],
+  asksSteps: false,
+  looks,
+});
+
+void test("each look at the person's other applications is news, though they share a line", () => {
+  const live = run(1, true);
+  const news = readings([live], [live, look(1)], [live, look(1)], [live, look(2)]);
+  assert.deepEqual(
+    news.map((read) => read?.entries),
+    [undefined, [look(1)], [], [look(2)]],
+  );
+});

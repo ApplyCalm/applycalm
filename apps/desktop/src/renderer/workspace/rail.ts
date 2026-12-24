@@ -40,6 +40,7 @@ const MARKS = {
   applied: false,
   maybeSent: false,
   lookedAt: false,
+  suggested: false,
 } as const satisfies Record<FeedItem["kind"], boolean>;
 
 type Kind = keyof typeof MARKS;

@@ -6,7 +6,11 @@ import { createInstance } from "i18next";
 import ar from "../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../locales/en/app.json" with { type: "json" };
 import { localeOf } from "../../../src/renderer/format.ts";
-import { approvalLine, approvalTitle } from "../../../src/renderer/workspace/approval-words.ts";
+import {
+  approvalLine,
+  approvalTitle,
+  approvalWords,
+} from "../../../src/renderer/workspace/approval-words.ts";
 
 const wordsOf = createInstance();
 await wordsOf.init({
@@ -59,15 +63,43 @@ void test("a proposed application's card and the line it leaves say what the per
   const over = { kind: "approval", at: new Date(0), number: 1, asks: "application" } as const;
   const said = (language: "en" | "ar") => {
     const t = wordsOf.getFixedT(language);
-    const outcomes = (["allowed", "refused"] as const).map(
+    const outcomes = (["allowed", "refused", "unanswered", "overtaken"] as const).map(
       (answer) => approvalLine(t, { ...over, answer }).outcome,
     );
     return [approvalTitle(t, ask, language), ...outcomes];
   };
   assert.deepEqual(said("en"), [
-    "The agent suggests a new application",
+    "The agent suggests this job",
     "You added it",
     "You did not add it",
+    "Not answered, so it was not added",
+    "You said yes, but ApplyCalm could not add it",
   ]);
-  assert.deepEqual(said("ar"), ["يقترح الوكيل طلبًا جديدًا", "أضفته", "لم تضفه"]);
+  assert.deepEqual(said("ar"), [
+    "يقترح الوكيل طلبًا جديدًا",
+    "أضفته",
+    "لم تضفه",
+    "لم تكن هناك إجابة، فلم يُضف",
+    "وافقت، لكن تعذّرت إضافته في ApplyCalm",
+  ]);
+});
+
+void test("the line of a suggestion that is over names its job, where that is still known", () => {
+  const t = wordsOf.getFixedT("en");
+  const over = { kind: "approval", at: new Date(0), number: 1, asks: "application" } as const;
+  const job = { company: "Harbor Grid", role: "Designer" };
+  const words = (item: Parameters<typeof approvalWords>[1]) =>
+    approvalWords(t, item, "en").replaceAll(/\p{Cf}/gu, "");
+  assert.deepEqual(
+    [
+      words({ ...over, answer: "refused", job }),
+      words({ ...over, answer: "allowed", added: { id: 9, ...job } }),
+      words({ ...over, answer: "allowed" }),
+    ],
+    [
+      "The agent suggested a new application: Designer at Harbor Grid. You did not add it",
+      "The agent suggested a new application: Designer at Harbor Grid. You added it",
+      "The agent suggested a new application. You added it",
+    ],
+  );
 });

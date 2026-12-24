@@ -22,6 +22,7 @@ export function NextStep({ application }: { readonly application: Listed }) {
     fit: t("waiting.fit"),
     question: t("waiting.question"),
     approval: t("waiting.approval"),
+    suggestion: t("waiting.suggestion"),
     cvChanges: t("waiting.cvChanges"),
     helper: t("waiting.helper"),
     page: t("waiting.page"),

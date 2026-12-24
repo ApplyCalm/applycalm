@@ -34,6 +34,7 @@ void test("looks in a row make one line, which names each application once and w
     found: [GRID, TWIN],
     gone: [9],
     asksSteps: true,
+    looks: 3,
   });
 });
 
