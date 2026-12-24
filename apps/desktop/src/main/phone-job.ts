@@ -27,13 +27,13 @@ const NO_CARDS = {
 } as const;
 
 /** The cards of `application` that wait on the person now. One out of work has none. */
-const cardsOf = (application: number) =>
+const cardsOf = (application: number, tabLocked: boolean) =>
   Effect.gen(function* () {
     const attention = yield* attentionOf(application);
     if (attention === undefined) return NO_CARDS;
     return {
       waits: attention.kind,
-      answered: onComputer(attention),
+      answered: onComputer(attention, tabLocked),
       questions: yield* waitingQuestions(application),
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,
@@ -126,6 +126,31 @@ function approvedCv(events: readonly FeedEvent[]): Pick<PhoneJob, "cvSaved" | "o
   return { cvSaved: true, ...(isOwnCv(file) ? { ownSent: cvFileShown(file) } : {}) };
 }
 
+/** What the tab says now, and which one holds the form `form`, or nothing once it is gone. */
+export interface TabsNow extends TabNow {
+  readonly tabOf: (form: string) => number | undefined;
+  /** Whether the person's own setup keeps every phone off the tabs. */
+  readonly locked: boolean;
+}
+
+/** The forms the tabs hold for the person's Send it, with where each would go. */
+function heldForms(
+  view: JobView,
+  events: readonly FeedEvent[],
+  tab: TabsNow,
+): NonNullable<PhoneJob["forms"]> {
+  const [open, waiting] = [new Set(view.heldOpen), new Set(view.heldWaiting)];
+  // Send it let these go, and their sites have not answered yet.
+  const letGo = new Set(events.filter(isOf("heldLetGo")).map(({ form }) => form));
+  return events.filter(isOf("held")).flatMap(({ form, site }) => {
+    const id = tab.tabOf(form);
+    if (id === undefined || !(open.has(form) || waiting.has(form))) return [];
+    return [
+      { form, site, tab: id, ready: open.has(form) && !waiting.has(form) && !letGo.has(form) },
+    ];
+  });
+}
+
 function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   if (last?.kind !== "ended") return null;
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
@@ -135,10 +160,10 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
 export async function phoneJob(
   workspace: Workspace,
   view: JobView,
-  tab: TabNow,
+  tab: TabsNow,
 ): Promise<PhoneJob> {
   const { application, runs, turnId } = view;
-  const cards = await workspace(cardsOf(Number(application.id)));
+  const cards = await workspace(cardsOf(Number(application.id), tab.locked));
   const events = runs.flatMap((run) => run.events);
   const inLine = view.waitsInLine === true;
   const busy = view.working || view.goingOn || inLine;
@@ -166,6 +191,7 @@ export async function phoneJob(
     site: siteCard(events, cards.site),
     fit: cards.fit ? fitCard(view, events) : null,
     cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
+    forms: heldForms(view, events, tab),
     ended: endedOf(runs.at(-1)?.events.at(-1)),
     ...approvedCv(events),
     history: phoneHistory(view),

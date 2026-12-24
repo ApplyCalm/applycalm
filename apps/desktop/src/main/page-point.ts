@@ -8,7 +8,7 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { PageAskToPointSchema, PointingNameSchema, PointStepSchema } from "../shared/page-point.ts";
 import { handle } from "./ipc.ts";
 import { followMoves, takeKeys } from "./page-find.ts";
-import { pagePointing, type PersonReads } from "./page-pointing.ts";
+import { pagePointing, type PersonReads, REST_MS } from "./page-pointing.ts";
 
 export type { PersonReads } from "./page-pointing.ts";
 
@@ -17,19 +17,31 @@ export interface ServedPointing extends Required<KeyOptions> {
   readonly shows: (page?: WebContents) => void;
   /** Hears which application the person opens. */
   readonly opens: (application?: number) => void;
+  /** Whether the person points now, or the page rests from it still. */
+  readonly points: () => boolean;
 }
 
-/** Answers the page's calls to point at the fields of the tab on show. */
-export function servePointing(window: BrowserWindow, reads: PersonReads): ServedPointing {
+/** Answers the page's calls to point at the fields of the tab on show. `turned` hears each begin and end. */
+export function servePointing(
+  window: BrowserWindow,
+  reads: PersonReads,
+  turned: () => void,
+): ServedPointing {
   const pointing = pagePointing({
     reads,
+    turned: () => {
+      turned();
+      // The page may rest from it for a while yet.
+      setTimeout(turned, REST_MS + 20);
+    },
     tell: (event) => {
       if (!window.isDestroyed()) window.webContents.send(CHANNELS.pagePoint, event);
     },
     onEscape: () => takeKeys(window),
     now: Date.now,
   });
-  const { begin, stop, pointer, shows, opens, check, moved, takesKey, takesMouse } = pointing;
+  const { begin, stop, pointer, points, shows, opens, check, moved, takesKey, takesMouse } =
+    pointing;
   const followed = new WeakSet<WebContents>();
   handle(window, CHANNELS.pointAtPage, PageAskToPointSchema, begin);
   handle(window, CHANNELS.stopPointing, PointingNameSchema, stop);
@@ -49,6 +61,7 @@ export function servePointing(window: BrowserWindow, reads: PersonReads): Served
       shows(page);
     },
     opens,
+    points,
     takesKey,
     takesMouse,
   };

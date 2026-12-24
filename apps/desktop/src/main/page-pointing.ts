@@ -39,6 +39,8 @@ export interface PagePointing extends Required<KeyOptions> {
   /** Ends it, or only the one named. */
   readonly stop: (which?: PointingName) => void;
   readonly pointer: () => FieldPointer | undefined;
+  /** Whether the person points now, or the page rests from it still. */
+  readonly points: () => boolean;
   /** Hears the page on show, or that there is none. */
   readonly shows: (page?: WebContents) => void;
   /** Hears which application is open, and ends the pointing in another one. */
@@ -64,7 +66,7 @@ function meantBy({
  * How long the page still hears nothing once a pointing ended by itself, as when the page moved:
  * the usual length of a double click. A press then under way was meant to point.
  */
-const REST_MS = 500;
+export const REST_MS = 500;
 
 /** Whether `page` is on show for `application`, which may read what it shows. */
 const isOwn = (page: WebContents, shown: WebContents | undefined, application: number): boolean =>
@@ -81,6 +83,8 @@ export interface PagePointingOptions {
   /** Escape in the page is about to end it. */
   readonly onEscape: () => void;
   readonly now: () => number;
+  /** Hears that a pointing began or ended, for the person's phone (phone-live.ts). */
+  readonly turned: () => void;
 }
 
 /** The pointing asked for last, if it is not over, and until when the page on show rests from one. */
@@ -91,7 +95,7 @@ interface State {
 }
 
 /** Begins and ends the pointings that `state` holds, one at a time. */
-function startsAndEnds({ reads, tell, now }: PagePointingOptions, state: State) {
+function startsAndEnds({ reads, tell, now, turned }: PagePointingOptions, state: State) {
   const say = ({ application, session }: PointingName, event: OfEach<PagePointEvent>) =>
     tell({ ...event, application, session });
   const stop = (which?: PointingName) => {
@@ -100,12 +104,13 @@ function startsAndEnds({ reads, tell, now }: PagePointingOptions, state: State) 
     asked.pointer?.stop();
     asked.release();
     state.asked = undefined;
+    turned();
   };
   const end = (why: "person" | "moved" | "unread") => {
     if (state.asked === undefined) return;
     const { ask } = state.asked;
-    stop();
     if (why !== "person") state.restsUntil = now() + REST_MS;
+    stop();
     say(ask, { kind: "ended", why });
   };
   const begins = async (mine: Asked): Promise<boolean> => {
@@ -130,6 +135,7 @@ function startsAndEnds({ reads, tell, now }: PagePointingOptions, state: State) 
     const address = documentOf(page.getURL());
     const mine: Asked = { ask, page, address, release: personPoints(page) };
     state.asked = mine;
+    turned();
     let began = false;
     try {
       began = await begins(mine);
@@ -137,8 +143,8 @@ function startsAndEnds({ reads, tell, now }: PagePointingOptions, state: State) 
     } finally {
       // Whatever kept it from beginning, the page has the person's mouse and keys again soon.
       if (!began && state.asked === mine) {
-        stop();
         state.restsUntil = now() + REST_MS;
+        stop();
       }
     }
   };
@@ -176,6 +182,7 @@ export function pagePointing(options: PagePointingOptions): PagePointing {
     stop,
     check,
     pointer: () => state.asked?.pointer,
+    points: () => state.asked !== undefined || rests(),
     shows: (page) => {
       state.shown = page;
       check();

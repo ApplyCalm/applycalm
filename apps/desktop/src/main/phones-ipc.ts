@@ -1,21 +1,39 @@
 // IPC handlers for Settings' Phones: Phone access, a phone that asks and the phones allowed
 // (rule 26; docs/ARCHITECTURE.md §8).
+import { watchTab } from "@applycalm/browser-engine/pictures";
 import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phones.ts";
+import type { ServedBrowser } from "./browser.ts";
 import { handle } from "./ipc.ts";
+import type { JobRuns } from "./job-run.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
 import { phoneCalls } from "./phone-calls.ts";
+import { PhoneLive } from "./phone-live.ts";
 
 interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings" | "failed"> {
   /** The addresses a test gives in place of this computer's own. */
   readonly addresses: (() => readonly string[]) | undefined;
   /** Hears that Phone access may be on or off now. */
   readonly turned: () => void;
+  readonly browser: Pick<ServedBrowser, "liveTabs">;
+  readonly runs: Pick<JobRuns, "tabActivity" | "takeControl" | "ownSetupWorks">;
 }
 
-export interface ServedPhones extends Pick<PhoneAccess, "jobChanged" | "allowed"> {
+/** Which phone may touch the live tab, by the tabs, the turns and the settings of this app. */
+const liveOf = ({ browser, runs, settings }: PhonesOptions) =>
+  new PhoneLive({
+    ...browser.liveTabs,
+    activity: runs.tabActivity,
+    takeControl: runs.takeControl,
+    ownSetup: () => settings.current().ownSetup === true || runs.ownSetupWorks(),
+    watchTab,
+  });
+
+export interface ServedPhones extends Pick<PhoneAccess, "allowed" | "tabsChanged"> {
+  /** Tells the phones that `application` changed, or else the settings. */
+  readonly jobChanged: (application?: number) => void;
   /** Whether Phone access is on now. */
   readonly on: () => boolean;
   /** Sends every phone away as the app quits. */
@@ -23,16 +41,15 @@ export interface ServedPhones extends Pick<PhoneAccess, "jobChanged" | "allowed"
 }
 
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
-export function servePhones(
-  window: BrowserWindow,
-  { workspace, settings, failed, addresses, turned }: PhonesOptions,
-): ServedPhones {
+export function servePhones(window: BrowserWindow, options: PhonesOptions): ServedPhones {
+  const { workspace, settings, failed, addresses, turned } = options;
   const access = new PhoneAccess({
     data: app.getPath("userData"),
     workspace,
     settings,
     failed,
-    makeCall: (call, asker) => phoneCalls.make(call, asker, workspace),
+    makeCall: (call, caller) => phoneCalls.make(call, caller, workspace),
+    live: liveOf(options),
     addresses: addresses ?? phoneAddresses,
     changed: () => {
       turned();
@@ -53,8 +70,10 @@ export function servePhones(
   void access.start().catch(failed);
   return {
     on: () => access.on,
-    jobChanged: (application) => access.jobChanged(application),
+    jobChanged: (application) =>
+      application === undefined ? access.tabsChanged() : access.jobChanged(application),
     allowed: (phone) => access.allowed(phone),
+    tabsChanged: () => access.tabsChanged(),
     quit: () => access.quit(),
   };
 }

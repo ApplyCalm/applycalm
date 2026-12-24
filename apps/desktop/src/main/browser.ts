@@ -27,6 +27,7 @@ import { ApplicationIdSchema, SearchLinkSchema } from "../shared/job.ts";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAddress } from "./job-search.ts";
 import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
+import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
 import type { Workspace } from "./workspace.ts";
@@ -117,16 +118,17 @@ function appKeys(window: BrowserWindow) {
  * Find on page and pointing at a field, with what the app takes from a page for them: the keys of
  * find, its other shortcuts, and the plain keys and the mouse while the person points.
  */
-function serveKeys(window: BrowserWindow, reads: PersonReads): ServedPointing {
+function serveKeys(window: BrowserWindow, reads: PersonReads, turned: () => void): ServedPointing {
   const find = serveFind(window);
   const forApp = appKeys(window);
-  const pointing = servePointing(window, reads);
+  const pointing = servePointing(window, reads, turned);
   return {
     shows: (page) => {
       find.shows(page);
       pointing.shows(page);
     },
     opens: pointing.opens,
+    points: pointing.points,
     takesKey: (input) => find.takesKey(input) || forApp(input) || pointing.takesKey(input),
     takesMouse: pointing.takesMouse,
   };
@@ -163,6 +165,8 @@ export interface BrowserOptions {
   readonly noMoreBoxes: () => string;
   /** The look Settings gives every tab now, which the first tab starts in. */
   readonly look: () => Look;
+  /** Hears each change of any tabs, and each begin and end of pointing at a field. */
+  readonly turned: () => void;
 }
 
 export interface ServedBrowser {
@@ -171,6 +175,7 @@ export interface ServedBrowser {
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
+  readonly liveTabs: LiveTabs;
   /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
   /** The application whose Workspace is open. */
@@ -246,18 +251,21 @@ function panePlace(window: BrowserWindow) {
   };
 }
 
-type ShowOptions = Omit<BrowserOptions, "personReads"> & Omit<ServedPointing, "shows">;
+/** What each set of tabs told last. */
+type States = Map<BrowserTab, TabState>;
+
+type ShowOptions = Omit<BrowserOptions, "personReads"> &
+  Omit<ServedPointing, "shows" | "points"> & { readonly states: States };
 
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
-  { look, holdsPage, onSwitch, opens, ...options }: ShowOptions,
+  { look, holdsPage, onSwitch, opens, turned, states, ...options }: ShowOptions,
   send: Shows,
 ): OnShow {
   const pane = panePlace(window);
   let open: number | undefined;
   let shown: BrowserTab | undefined;
-  const states = new Map<BrowserTab, TabState>();
   const make = () => {
     const tab: BrowserTab = openTab(window, {
       ...options,
@@ -267,6 +275,7 @@ function tabsOnShow(
       onState: (state, page) => {
         states.set(tab, state);
         if (tab === shown) send({ state, page });
+        turned();
       },
     });
     // The tab passed to an application shows once the page there is that application's.
@@ -330,6 +339,20 @@ function serveKeysTo(window: BrowserWindow, { tabs, now }: OnShow): void {
   handle(window, CHANNELS.focusPage, Schema.Undefined, () => now()?.focus() === true);
 }
 
+/** What the runs ask of the tabs. `turned` hears that the agent has others to work in. */
+const keptPages = ({ tabs, now, open, follow }: OnShow, turned: () => void): KeptPages => ({
+  room: tabs.room,
+  waiting: tabs.waiting,
+  take: (application) => {
+    tabs.take(application);
+    follow();
+    turned();
+  },
+  given: (id) => tabs.given(id, id === open() ? now() : undefined),
+  agentTabs: tabs.agentTabs,
+  showsAgents: () => now() !== undefined && now() === tabs.made(),
+});
+
 /**
  * Answers the page's browser calls, and gives the agent's page to a run. The tabs are made when
  * the first page opens, by the person or by a run.
@@ -340,11 +363,12 @@ export function serveBrowser(
   served: BrowserOptions,
 ): ServedBrowser {
   const { personReads, ...options } = served;
+  const states: States = new Map();
   let latest: TabState | null = null;
   // How often the tab on show or its address changed, by every report of the tabs.
   let moves = 0;
-  const { shows, ...takes } = serveKeys(window, personReads);
-  const onShow = tabsOnShow(window, { ...options, ...takes }, (on) => {
+  const { shows, points, ...takes } = serveKeys(window, personReads, options.turned);
+  const onShow = tabsOnShow(window, { ...options, ...takes, states }, (on) => {
     const state = on?.state ?? null;
     if (latest === null || state === null || pageOnShow(latest) !== pageOnShow(state)) moves += 1;
     latest = state;
@@ -352,7 +376,6 @@ export function serveBrowser(
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   });
   const { tabs, now } = onShow;
-  const showsAgents = () => now() !== undefined && now() === tabs.made();
   // The bar moves the tab on show. The agent drives only its first one, where a move takes the tab
   // from it before the page moves, as a click in the page does.
   const byPerson: ByPerson = async (move, { named, tab = now() } = {}) => {
@@ -377,21 +400,14 @@ export function serveBrowser(
     return picture === undefined || moves !== before ? null : picture;
   });
   serveKeysTo(window, onShow);
+  const { turned } = options;
+  const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
     tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
-    kept: {
-      room: tabs.room,
-      waiting: tabs.waiting,
-      take: (application) => {
-        tabs.take(application);
-        onShow.follow();
-      },
-      given: (id) => tabs.given(id, id === onShow.open() ? now() : undefined),
-      agentTabs: tabs.agentTabs,
-      showsAgents,
-    },
+    kept: keptPages(onShow, options.turned),
+    liveTabs,
     currentTab: () => latest,
     openJob: onShow.open,
     // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.

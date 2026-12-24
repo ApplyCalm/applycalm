@@ -132,6 +132,7 @@ const BrowserState = Schema.Struct({
     }),
   ),
 });
+export type BrowserState = typeof BrowserState.Type;
 
 /**
  * What a phone may ask for, by the name the desktop's page uses. A name that is not here does not

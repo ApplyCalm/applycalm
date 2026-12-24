@@ -196,6 +196,17 @@ const Past = Schema.Struct({
   about: Schema.optionalKey(Schema.String),
 });
 
+const HeldForm = Schema.Struct({
+  /** Names the form in `sendHeldForm`. */
+  form: Schema.String,
+  /** The site it would go to. */
+  site: Schema.String,
+  /** The tab that holds it, which the phone takes before it sends the form. */
+  tab: Schema.Int,
+  /** Whether it can go now. Not while another turn has the tab, or a note is still being saved. */
+  ready: Schema.Boolean,
+});
+
 export const PhoneJob = Schema.Struct({
   application: Schema.String,
   /** Null until the agent reads the job. */
@@ -222,6 +233,9 @@ export const PhoneJob = Schema.Struct({
   site: Schema.NullOr(Site),
   fit: Schema.NullOr(Fit),
   cvChanges: Schema.NullOr(CvChanges),
+  /** The forms a page wanted to send without the person's press, which wait for their Send it. A
+   * computer from before this sends none. */
+  forms: Schema.optionalKey(Schema.Array(HeldForm)),
   /** Why the agent's last turn ended, once it did, and what the agent or its provider said. */
   ended: Schema.NullOr(
     Schema.Struct({ reason: Schema.String, said: Schema.optionalKey(Schema.String) }),

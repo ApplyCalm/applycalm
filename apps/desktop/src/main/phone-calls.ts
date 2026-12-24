@@ -1,31 +1,50 @@
 // The one list of what a phone the person allowed may ask of this computer (ARCHITECTURE §8). Each
-// call but `cvPage` runs what the app's own page runs, with the same schema on its input. None of
-// them submits an application, sends a form a page held back, presses in the tab, deletes one or
-// changes the profile, the providers or the settings.
+// call but `cvPage` runs what the app's own page runs, with the same schema on its input. Those on a
+// tab need a phone that holds it (phone-live.ts), and Send it sends a form the person reads there.
+// None of them deletes an application or changes the profile, the providers or the settings. A
+// change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { ApproveCv } from "@applycalm/core/phone-link/job";
+import { OnTab, OnTabOfJob } from "@applycalm/core/phone-link/live-tab";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { parseSavedPdf } from "../shared/cv-sheet.ts";
 import { CvSwitchesSchema } from "../shared/cv-ask.ts";
-import { ApplicationIdSchema, CvRevision, parseJobView } from "../shared/job.ts";
-import type { Asker } from "./asker.ts";
-import { phoneJob } from "./phone-job.ts";
-import type { TabNow } from "./phone-retry.ts";
+import { ApplicationIdSchema, CvRevision, HeldSendSchema, parseJobView } from "../shared/job.ts";
+import { type Asker, Refused } from "./asker.ts";
+import { phoneJob, type TabsNow } from "./phone-job.ts";
+import type { PhoneSeat } from "./phone-seat.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What the phone's view is read from, besides the page's answer. */
 interface Seen {
   readonly workspace: Workspace;
   /** The tab a turn of the application would take. */
-  readonly tab: (application: number) => TabNow;
+  readonly tab: (application: number) => TabsNow;
+}
+
+/** What a call on a tab asks of the phone's seat there. */
+type Seat = Pick<PhoneSeat, "takes" | "holds" | "holdsOneOf" | "moves" | "givesBack" | "ownSetup">;
+
+/** A phone that asks, and its seat at the live tab. */
+export interface Caller {
+  readonly asker: Asker;
+  readonly seat: Seat;
+}
+
+/** What the page's own call is given, and for whom it runs. */
+interface Given {
+  readonly input: unknown;
+  readonly asker: Asker;
 }
 
 interface Listed {
-  /** The channel the page makes the same call on. */
-  readonly channel: string;
+  /** The channel the page makes the same call on, or none for one the seat carries out alone. */
+  readonly channel?: string;
   /** What a phone may ask of it, when that is less than the page may. */
   readonly only?: Schema.ConstraintDecoder<unknown>;
+  /** What the phone's seat at the tab says of it first. It fails while the phone may not. */
+  readonly seated?: (input: unknown, caller: Caller) => Promise<Given> | Given;
   /** What the phone is told, when that is not what the page is told. */
   readonly told?: (answer: unknown, seen: Seen) => Promise<Schema.Json>;
 }
@@ -41,6 +60,43 @@ const MarkApplied = Schema.Struct({
 
 /** The switches a phone moves. It names their changes, as others can wait once its call comes. */
 const PhoneSwitches = Schema.Struct({ ...CvSwitchesSchema.fields, revision: CvRevision });
+
+const checks = <T>(schema: Schema.ConstraintDecoder<T>) => Schema.decodeUnknownSync(schema);
+const [onTab, onTabOfJob, heldSend] = [checks(OnTab), checks(OnTabOfJob), checks(HeldSendSchema)];
+
+function needs(allowed: boolean): void {
+  if (!allowed) throw new Refused("This phone does not hold the tab.");
+}
+
+/** Take control, which the agent, the computer or another phone loses the tab to. */
+async function takesTab(input: unknown, { asker, seat }: Caller): Promise<Given> {
+  needs(await seat.takes(onTab(input).tab));
+  return { input: undefined, asker };
+}
+
+/** The phone holds nothing from before the turn that Hand back starts. */
+function handsBack(input: unknown, { asker, seat }: Caller): Given {
+  const { tab, application } = onTabOfJob(input);
+  needs(seat.holds(tab, Number(application)));
+  seat.givesBack();
+  return { input: application, asker };
+}
+
+/** Send it, for a form of the tab the phone holds, asked again as the form goes. */
+function sendsIt(input: unknown, { asker, seat }: Caller): Given {
+  const send = heldSend(input);
+  const application = Number(send.application);
+  needs(seat.holdsOneOf(application));
+  return { input: send, asker: { ...asker, holds: (tab) => seat.holds(tab, application) } };
+}
+
+/** Back, Forward or Reload in the tab the phone holds. */
+const movesTab =
+  (how: "back" | "forward" | "reload") =>
+  async (input: unknown, { asker, seat }: Caller): Promise<Given> => {
+    needs(await seat.moves(onTab(input).tab, how));
+    return { input: undefined, asker };
+  };
 
 const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   [
@@ -71,10 +127,16 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["tryJobAgain", { channel: CHANNELS.tryJobAgain }],
   ["stopJob", { channel: CHANNELS.stopJob }],
   ["moveApplication", { channel: CHANNELS.moveApplication, only: MarkApplied }],
+  ["takeControl", { seated: takesTab }],
+  ["handBack", { channel: CHANNELS.handBack, seated: handsBack }],
+  ["sendHeldForm", { channel: CHANNELS.sendHeldForm, seated: sendsIt }],
+  ["goBack", { seated: movesTab("back") }],
+  ["goForward", { seated: movesTab("forward") }],
+  ["reload", { seated: movesTab("reload") }],
 ]);
 
 const CHANNELS_LISTED: ReadonlySet<string> = new Set(
-  [...LISTED.values()].map(({ channel }) => channel),
+  [...LISTED.values()].flatMap(({ channel }) => channel ?? []),
 );
 
 /** What runs a call of the page, with its input checked first. */
@@ -89,10 +151,15 @@ const asJson = Schema.decodeUnknownSync(Schema.Json);
 
 export class PhoneCalls {
   readonly #served = new Map<string, Served>();
-  #tab: Seen["tab"] = () => ({ user: undefined, formHeld: false, persons: () => false });
+  #tab: (application: number) => Omit<TabsNow, "locked"> = () => ({
+    user: undefined,
+    formHeld: false,
+    persons: () => false,
+    tabOf: () => undefined,
+  });
 
   /** Keeps what tells whose the tab of an application is now. */
-  serveTab(tab: Seen["tab"]): void {
+  serveTab(tab: (application: number) => Omit<TabsNow, "locked">): void {
     this.#tab = tab;
   }
 
@@ -101,18 +168,24 @@ export class PhoneCalls {
     if (CHANNELS_LISTED.has(channel)) this.#served.set(channel, run);
   }
 
-  /** Carries out `call` for `asker`, a phone. It fails when the call is not listed or refused. */
+  /** Carries out `call` for `caller`, a phone. It fails when the call is not listed or refused. */
   async make(
     { name, input }: PhoneCall,
-    asker: Asker,
+    caller: Caller,
     workspace: Workspace,
   ): Promise<Schema.Json | undefined> {
     const listed = LISTED.get(name);
-    const run = listed && this.#served.get(listed.channel);
-    if (run === undefined) throw new Error(`A phone cannot call ${name}.`);
-    const given = listed?.only ? Schema.decodeUnknownSync(listed.only)(input) : input;
-    const answer = await run(given, asker);
-    if (listed?.told !== undefined) return listed.told(answer, { workspace, tab: this.#tab });
+    const channel = listed?.channel;
+    const run = channel === undefined ? undefined : this.#served.get(channel);
+    if (listed === undefined || (channel !== undefined && run === undefined))
+      throw new Error(`A phone cannot call ${name}.`);
+    const checked = listed.only ? Schema.decodeUnknownSync(listed.only)(input) : input;
+    const given = { input: checked, asker: caller.asker };
+    const seated = listed.seated ? await listed.seated(checked, caller) : given;
+    const answer = await run?.(seated.input, seated.asker);
+    const locked = caller.seat.ownSetup;
+    const tab = (application: number) => ({ ...this.#tab(application), locked });
+    if (listed.told !== undefined) return listed.told(answer, { workspace, tab });
     return answer === undefined ? undefined : asJson(answer);
   }
 }

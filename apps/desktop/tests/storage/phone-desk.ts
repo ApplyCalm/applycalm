@@ -7,6 +7,7 @@ import { after } from "node:test";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
+import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
@@ -16,6 +17,27 @@ import { testFolder } from "./folder.ts";
 const desks: PhoneAccess[] = [];
 // A test that fails before its own quit must not keep the run open.
 after(() => Promise.all(desks.map((access) => access.quit())));
+/** What the browser and the settings say of the tabs, with no page behind any of them. */
+interface Tabs {
+  tabs: ReturnType<LiveApp["tabs"]>;
+  ownSetup: boolean;
+}
+
+/** The app around the live tab as `tabs` has it. A page needs Electron (phone-seat.e2e.ts). */
+export const liveWith = (tabs: Tabs) =>
+  new PhoneLive({
+    tabs: () => tabs.tabs,
+    pageOf: () => undefined,
+    show: () => undefined,
+    move: async () => undefined,
+    sizeFor: () => undefined,
+    points: () => false,
+    activity: () => "idle",
+    takeControl: async () => undefined,
+    ownSetup: () => tabs.ownSetup,
+    watchTab: () => assert.fail("There is no page to watch"),
+  });
+
 const root = testFolder("phone-desk");
 export const HERE = "127.0.0.1";
 
@@ -25,6 +47,8 @@ export interface Desk {
   readonly workspace: Workspace;
   /** What a phone may call. A test serves the calls it needs, as ipc.ts does for the app. */
   readonly calls: PhoneCalls;
+  /** The tabs and the own setup as the app has them. `tabsChanged` tells of a change. */
+  readonly live: Tabs;
   /** Makes each use of the workspace wait from now on, until what it answers is called. */
   readonly holdWorkspace: () => () => void;
   /** Ends a wait a test began and did not end, as it failed first. */
@@ -46,6 +70,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
   const workspace = openWorkspace(join(data, "workspace"));
   const calls = new PhoneCalls();
   const faults: unknown[] = [];
+  const live: Tabs = { tabs: [], ownSetup: false };
   let news = Promise.withResolvers<void>();
   let told = 0;
   let hold = Promise.withResolvers<void>();
@@ -58,7 +83,8 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     },
     settings: settingsKeeper(file, settings),
     addresses: () => desk.addresses,
-    makeCall: (call, asker) => calls.make(call, asker, workspace),
+    makeCall: (call, caller) => calls.make(call, caller, workspace),
+    live: liveWith(live),
     changed: () => {
       told += 1;
       news.resolve();
@@ -72,6 +98,7 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     data,
     workspace,
     calls,
+    live,
     holdWorkspace: () => {
       hold = Promise.withResolvers();
       return hold.resolve;

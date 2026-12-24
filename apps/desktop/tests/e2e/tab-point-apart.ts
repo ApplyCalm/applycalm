@@ -190,6 +190,7 @@ function hostOn(window: BrowserWindow): Host {
     tell: (event) => void told.push(event),
     onEscape: () => undefined,
     now: () => 0,
+    turned: () => undefined,
   });
   return { tabs, readers, pointing, told, held };
 }

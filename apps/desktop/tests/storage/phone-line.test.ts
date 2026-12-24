@@ -22,10 +22,9 @@ import type { Workspace } from "../../src/main/workspace.ts";
 import { addSupportCv, approvedFill, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
 import { emptyServer, setup, words } from "./job-run-setup.ts";
 import { type Desk, deskOn } from "./phone-desk.ts";
-import { viewOf } from "./phone-view.ts";
+import { NO_TAB, viewOf } from "./phone-view.ts";
 
 const LIMIT = { timeout: 20_000 };
-const NO_TAB = { user: undefined, formHeld: false, persons: () => false };
 const SEARCH = { recipient: { searchModel: null } };
 
 /** A tab for every application, which no turn of these tests reaches. */
