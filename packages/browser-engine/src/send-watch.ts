@@ -3,6 +3,7 @@
 // step 9). It lets nothing go and holds nothing: the guard has decided before it is told.
 import type { WebContents } from "electron";
 import { counts } from "./agent-press.ts";
+import { frameLoads } from "./frame-loads.ts";
 import { framesOf } from "./frames.ts";
 import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
 import { opensNow } from "./opening.ts";
@@ -104,8 +105,7 @@ const sendings = new WeakMap<WebContents, Sending>();
 // The form each press sent, by the look taken then. Once it is over, the press sends no other.
 const byPress = new WeakMap<Look, Sending>();
 const byRequest = new Map<number, Sending>();
-// Which frame began the last load of each frame of a page, as a form in one may load another.
-const loadedBy = new WeakMap<WebContents, Map<number, number | undefined>>();
+const loadsIn = new WeakMap<WebContents, ReturnType<typeof frameLoads>>();
 
 const answered = ({ open, until }: Sending): boolean => until !== undefined && open.size === 0;
 
@@ -116,7 +116,8 @@ const answered = ({ open, until }: Sending): boolean => until !== undefined && o
 export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): void {
   watches.set(page, { ...watch, holds });
   keepPresses(page);
-  loadedBy.set(page, new Map());
+  const loading = frameLoads();
+  loadsIn.set(page, loading);
   // What the page shows after a newer press may be what that press opened, with no request to tell.
   const goesOn = () => {
     const sending = sendings.get(page);
@@ -140,8 +141,9 @@ export function watchSends(page: WebContents, watch: SendWatch, holds: Holds): v
     if (sends) lookBefore(page, key === " " ? "space" : "enter", press);
     else forgetLook(page);
   });
+  page.on("did-navigate", () => loading.left());
   page.on("did-start-navigation", ({ isMainFrame, frame, initiator }) => {
-    if (frame !== null) loadedBy.get(page)?.set(frame.frameTreeNodeId, initiator?.frameTreeNodeId);
+    if (frame !== null) loading.starts(frame.frameTreeNodeId, initiator?.frameTreeNodeId);
     const sending = sendings.get(page);
     if (sending === undefined || !(agentActing() || opensNow(page))) return;
     const own = frame !== null && sending.frames.has(frame.frameTreeNodeId);
@@ -298,7 +300,7 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
   if (how.loads) sending.form = id;
   // Once Send it let the form go, what else the page sends then tells of no frame.
   const sent = sending.letGo ? how.letGo === true : how.pressed;
-  const by = how.loads && frame !== undefined ? loadedBy.get(page)?.get(frame) : undefined;
+  const by = how.loads && frame !== undefined ? loadsIn.get(page)?.begunBy(frame) : undefined;
   if (sent) for (const one of [frame, by]) if (one !== undefined) sending.frames.add(one);
   byRequest.set(id, sending);
 }

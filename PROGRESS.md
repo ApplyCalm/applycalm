@@ -62,3 +62,38 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The line says what makes room once too many filled forms are open, and starts the next application only after a deleted one's pages are closed.
 - 2026-12-24 The waiting line goes on after the disk failed, keeps a Settle, Snooze or Send it pressed as a turn starts, and a Hand back that waits gives the agent only the page it was pressed on.
 - 2026-12-24 Tests of two applications press Start now where they need both turns, and expect the first form to stay in its own tab.
+- 2026-12-24 Ask whose tab it is where a form is held, so the person's own Submit, a refused form and a download stay with their application.
+- 2026-12-24 Keep a page the person uses theirs while its application joins the line or is about to start.
+- 2026-12-24 Prepare several applications one after another: the next ones wait in a line in the sidebar, and a filled form stays as it is.
+- 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
+- 2026-12-24 Keep the line of applications that wait for their turn in the workspace.
+- 2026-12-24 Forget which frame began each load once the tab's page leaves for another.
+- 2026-12-24 Know the button of a double click that the app hears late, and ask about a press in doubt when only the app's own look of the page names a button that sends.
+- 2026-12-24 Read a button by the words that show in it alone, so a hidden Submit in a Save button no longer counts as sent, and read a frame whose button holds a picture with a slot of its own.
+- 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
+- 2026-12-24 Read the frame the person presses in as the page itself is read, so a form in a frame that goes at the press is followed too, and count a press in a frame for that frame alone.
+- 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
+- 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
+- 2026-12-24 Fixed what three reviewers found in the guard's languages: a step's button counts only by its whole name, ordinary answers and short names no longer count as commands or ID numbers, a private field stays the person's when its page renames or redraws it, and no option that sends an account number is picked. Lists for Azerbaijani, Estonian, Latvian and Lithuanian. A bare "Pincode", "BI" or "CI" is the person's on every form, and so is an answer button named "Fine".
+- 2026-12-24 Let the agent fill labels that mix Latin letters with Japanese, Chinese, Korean or Hindi ones, or hold the joiner of Persian and Hindi, as the owner chose on 2026-12-23. Private ones among them stay the person's.
+- 2026-12-24 Fitted the guard's languages to the forms of ten countries now tested: more words for sending an application in 29 languages, and one list for the words that say how to answer.
+- 2026-12-24 Asked for a field's meaning whenever one word of it is unknown, and found card numbers that stand beside other digits or with dots between their groups, after a review of this branch.
+- 2026-12-24 The guard's word lists find a private number whose label writes the word for a number short, as "Nº de cuenta" and "Konto-Nr." do, and a tick whose short name sends in every script.
+- 2026-12-24 The agent says in English what a field asks when its words are not plainly English or Arabic, and the guard reads that beside the page's own words. No IBAN and no card number goes into any field.
+- 2026-12-24 Let the security test pass Electron's setting for scripts in frames, for the tabs of sites alone.
+- 2026-12-24 Tell two quick presses on a busy page apart by when each came, and read a button whose label stands outside its shadow root.
+- 2026-12-24 Notice an application the person sent on a page that takes its form away as they press, and read the button they pressed out of reach of the page's scripts.
+- 2026-12-24 Install the fixed `css-what` and `domutils` with `css-select` 7.0.0.
+- 2026-12-24 Move `css-select` to 7.0.0, out of reach of the advisories on two packages it brings to the phone app's icons.
+- 2026-12-24 Show a computer the phone could not forget after Cancel, so the person can forget it there.
+- 2026-12-24 Add pictures of the phone app, and what its reviewers and designers left for later.
+- 2026-12-24 The phone app opens on iOS and Android: scan or paste the computer's code, compare the six digits, see each application that waits, and change the language, the look or forget the computer. Rows open nothing yet.
+- 2026-12-24 The computer repeats to each phone what waits every ten seconds, so a phone can tell a computer that went to sleep from one with nothing new to say.
+- 2026-12-24 The repository's checks cover the phone app: its types, its coverage, its colours and its icons.
+- 2026-12-24 The phone's side of the phone link, in `apps/mobile`: it pairs with the computer, finds it again after a lost connection and keeps only the keys, the addresses and the port. No screen yet.
+- 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
+- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
+- 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
+- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
+- 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
+- 2026-12-24 Take the picture of a yes that came too late again, with its new words.
