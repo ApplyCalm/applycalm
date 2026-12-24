@@ -26,7 +26,7 @@ export interface Steering {
   readonly onItsWay: (application: number, message: number) => boolean;
 }
 
-type Sharing = Pick<Runs, "steers" | "driven" | "working" | "stoppedBy" | "options">;
+type Sharing = Pick<Runs, "steers" | "driven" | "working" | "stoppedBy" | "ends" | "options">;
 
 /**
  * Runs the turn of `scope`, which hands `takesWords` a way in once its agent takes words. The turn
@@ -48,6 +48,14 @@ export function withSteers<E>(
     await Promise.all(pending.values());
   };
   return turn(takesWords).pipe(Effect.ensuring(Effect.promise(over)));
+}
+
+/** Takes down the way into the turn of `run`, once it is over. */
+export function leaveSteers(
+  runs: Pick<Runs, "steers">,
+  { application, run }: Pick<TurnRun, "application" | "run">,
+): void {
+  if (runs.steers.get(application)?.run === run) runs.steers.delete(application);
 }
 
 /** The turn of `application` that takes words now. One that is stopping, or whose tab the person has, takes none. */
@@ -74,11 +82,13 @@ async function sendInto(
 export function steeringOf(runs: Sharing): Steering {
   return {
     activity: (application) => {
+      const fiber = runs.working.get(application);
       const steering = [...(runs.steers.get(application)?.pending.keys() ?? [])];
       return {
         ...activityOf(runs, application),
         ...(takingOf(runs, application) === undefined ? {} : { takesWords: true }),
         ...(steering.length === 0 ? {} : { steering }),
+        ...(fiber && runs.ends.ignoresStop(fiber) ? { ignoresStop: true } : {}),
       };
     },
     steer: (application, { message, sentAt }) => {

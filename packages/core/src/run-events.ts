@@ -112,6 +112,8 @@ const Ended = Schema.Struct({
   said: Schema.optionalKey(Schema.String),
   /** The person's Send it on a held form stopped this job link's turn. An older build reads a Stop. */
   sentForm: Schema.optionalKey(Schema.Literal(true)),
+  /** The person ended this turn by force, as its agent did not answer Stop. An older build reads a Stop. */
+  forced: Schema.optionalKey(Schema.Literal(true)),
   /**
    * The app closed on this turn, by a quit or a crash, with the tab the agent's or the person's
    * (resume.ts). An older build reads a stop.

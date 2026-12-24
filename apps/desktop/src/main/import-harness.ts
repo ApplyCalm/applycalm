@@ -61,6 +61,8 @@ const FakeTurnSchema = Schema.Struct({
   stopsWhen: Schema.optionalKey(Schema.String),
   stopAsked: Schema.optionalKey(Schema.String),
   failsWith: Schema.optionalKey(Schema.String),
+  /** A program the turn runs beside its calls, as a harness runs its agent. */
+  program: Schema.optionalKey(Schema.String),
   ended: Schema.optionalKey(Schema.String),
 });
 export type FakeTurn = typeof FakeTurnSchema.Type;

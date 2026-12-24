@@ -31,16 +31,10 @@ export const SentLinkSchema = Schema.String.check(
 /** An application, by the id the Applications page knows it by. */
 export const ApplicationIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
 
-export const StopJobSchema = Schema.Union([
-  Schema.Struct({ application: ApplicationIdSchema, turnId: Schema.UndefinedOr(Schema.Int) }),
-  /** A phone's, for an application that waits in the line, whose turn has not begun. */
-  Schema.Struct({ application: ApplicationIdSchema, inLine: Schema.Literal(true) }),
-]);
-
 /** What the page calls to stop work on an application. */
 export interface JobStops extends HelperCalls {
   /** A Stop from the workspace names the turn. A pending send can be cancelled before it starts. */
-  readonly stopJob: (application: string, turnId?: number) => Promise<void>;
+  readonly stopJob: (application: string, turnId?: number, force?: true) => Promise<void>;
   /** A late press must leave a later fill alone, even on the same job. */
   readonly takeControl: (application: string, turnId: number) => Promise<void>;
 }
@@ -368,6 +362,8 @@ export const FeedEventSchema = Schema.Union([
     reason: RunEndReason,
     said: Schema.optionalKey(Schema.String),
     sentForm: Schema.optionalKey(Schema.Literal(true)),
+    /** The person's Force stop ended it. */
+    forced: Schema.optionalKey(Schema.Literal(true)),
     /** The app closed on this turn, with the tab the agent's or the person's. */
     cutOff: Schema.optionalKey(Schema.Literals(["agent", "person"])),
     ...at,
@@ -435,6 +431,8 @@ const JobActivitySchema = Schema.Struct({
   takesWords: Schema.optionalKey(Schema.Boolean),
   /** The numbers of the messages on their way into it, which its agent has not shown it has. */
   steering: Schema.optionalKey(Schema.Array(Schema.Int)),
+  /** Whether that turn has not answered its stop, so the page offers Force stop. */
+  ignoresStop: Schema.optionalKey(Schema.Literal(true)),
 });
 export type JobActivity = typeof JobActivitySchema.Type;
 export const parseJobActivity = Schema.decodeUnknownSync(JobActivitySchema);

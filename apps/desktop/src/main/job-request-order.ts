@@ -6,7 +6,7 @@ import type { Move } from "../shared/record.ts";
 import { storedStatus } from "./applications-view.ts";
 import { firstReminder } from "./follow-up-watch.ts";
 import type { JobServices } from "./job-ipc.ts";
-import type { StopJobSchema } from "../shared/job.ts";
+import type { StopJobSchema } from "../shared/stop-job.ts";
 import type { Current, JobRuns } from "./job-run.ts";
 import { askedBy, currentWhile } from "./fill-control.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -24,11 +24,11 @@ export function requestOrder(runs: JobRuns, moves: ReadonlyMap<number, number>) 
     const id = Number(application);
     // A quit waits for it, as for the page's own Remove from the line.
     if ("inLine" in what) return untilOver(pageWork, Promise.resolve(runs.line?.remove(id, still)));
-    const { turnId } = what;
+    const { turnId, force } = what;
     // A late click must also leave the next turn's queued messages alone.
     if (turnId !== undefined && runs.activity(id).turnId !== turnId) return;
     stops.set(id, (stops.get(id) ?? 0) + 1);
-    await runs.stop(id);
+    await runs.stop(id, force);
   }
   async function ordered<T>(
     application: string,
