@@ -1,7 +1,8 @@
 // Runs a tool that prints one JSON event a line, and passes on what each line says.
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Effect } from "effect";
 import { steersOf } from "../steer.ts";
+import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 import { CliFailure, type CliProvider, type CliTurn } from "./provider.ts";
 
 export interface CliCommand {
@@ -28,13 +29,8 @@ export type Heard =
 const STOP_MS = 2000;
 
 // A tool that takes words while it works reads them from its input, which stays open for them.
-function launch(command: CliCommand) {
-  const child = spawn(command.program, command.args, {
-    cwd: command.cwd,
-    env: command.env,
-    windowsHide: true,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+function launch(command: CliCommand, told: ToldPrograms | undefined) {
+  const child = spawnTold({ ...command, windowsHide: true }, told);
   child.stderr.resume();
   child.once("error", () => child.stdout.destroy());
   child.stdin.on("error", () => child.stdout.destroy());
@@ -77,10 +73,12 @@ const withTool = <A>(
 ) =>
   Effect.scoped(
     Effect.acquireRelease(
-      Effect.try({
-        try: () => launch(command),
-        catch: () => new CliFailure({ provider, step: "launch" }),
-      }),
+      Effect.flatMap(TurnPrograms, (told) =>
+        Effect.try({
+          try: () => launch(command, told),
+          catch: () => new CliFailure({ provider, step: "launch" }),
+        }),
+      ),
       (tool) => Effect.promise(() => tool.stop()),
     ).pipe(
       Effect.flatMap(({ child }) =>

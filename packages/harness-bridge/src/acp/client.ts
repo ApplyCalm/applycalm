@@ -1,4 +1,4 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { access } from "node:fs/promises";
 import { Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -7,6 +7,7 @@ import { choices, levelsOf, listOf, type Options } from "./options.ts";
 import { searchResults } from "./search.ts";
 import { acpSteers, type Asks, type SteersBy } from "./steer.ts";
 import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
+import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 
 export interface AcpCommand {
   readonly searchReady?: string;
@@ -79,13 +80,8 @@ function connect(
 /** Hears one update. The answer is whether the agent is still within its lockdown. */
 type Hears = (notification: acp.SessionNotification) => boolean;
 
-function start(command: AcpCommand, hears: Hears) {
-  const child = spawn(command.program, command.args, {
-    env: command.env,
-    cwd: command.cwd,
-    windowsHide: true,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+function start(command: AcpCommand, hears: Hears, told: ToldPrograms | undefined) {
+  const child = spawnTold({ ...command, windowsHide: true }, told);
   const exited = new Promise<void>((done) => {
     if (child.pid === undefined) done();
     else child.once("exit", () => done());
@@ -232,7 +228,7 @@ function withSession<A>(
   return Effect.scoped(
     Effect.gen(function* () {
       const { agent } = yield* Effect.acquireRelease(
-        Effect.sync(() => start(command, hears)),
+        Effect.map(TurnPrograms, (told) => start(command, hears, told)),
         (process) => Effect.promise(() => process.stop()),
       );
       return yield* Effect.uninterruptibleMask((restore) =>
