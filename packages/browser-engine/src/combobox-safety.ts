@@ -4,7 +4,7 @@
 // A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, JSHandle } from "playwright-core";
 import { type Before, parentOfOption } from "./combobox-page.ts";
-import type { Element as Control } from "./guard/act.ts";
+import { type Element as Control, optionRefused } from "./guard/act.ts";
 import { holdsOdd } from "./guard/odd.ts";
 import { namesSending } from "./guard/sends.ts";
 import { isSensitive } from "./guard/sensitive.ts";
@@ -64,24 +64,29 @@ async function readAncestorWritten(optionEl: ElementHandle): Promise<readonly st
   }
 }
 
+// The attributes a list the page draws keeps an option's value in.
+const VALUES = ["value", "data-value", "data-key", "data-id"];
+
 /**
- * Whether an option, or a group around it, reads as a field only the person fills, holds an odd
- * character, or cannot be read.
+ * Why the words of an option, or of a group around it, or its value leave it to the person: they read
+ * as a field only the person fills, hold an odd character or a bank number, or cannot be read.
  */
-async function optionIsUnsafe(
+async function wordsRefusal(
   target: ElementHandle,
   control: Control,
   boxes: JSHandle<unknown>,
-): Promise<boolean> {
+): Promise<"sensitive_field" | "bank_number" | undefined> {
   const words = await target.evaluate(readOptionOwnWords);
   const labels = await target.evaluate(readAncestorLabels, boxes);
   const refs = await target.evaluate(readAncestorLabelledBy, false);
   const around = await readAncestorWritten(target);
   const written = await writtenOf(target, "option");
-  if (words === null || labels === null || refs === null) return true;
-  if (around === "unread" || written === "unread") return true;
+  if (words === null || labels === null || refs === null) return "sensitive_field";
+  if (around === "unread" || written === "unread") return "sensitive_field";
   const groups = [...labels, ...refs, ...around, ...wordsAbout(control)];
-  return isUnsafeOptionText(groups, words, written);
+  if (isUnsafeOptionText(groups, words, written)) return "sensitive_field";
+  const values = await Promise.all(VALUES.map((name) => target.getAttribute(name)));
+  return optionRefused([...words, ...written, ...values.map((value) => value ?? "")]);
 }
 
 /**
@@ -109,6 +114,9 @@ export interface ListOf {
   readonly before: JSHandle<Before>;
 }
 
+/** Why an option of a drawn list is not picked. */
+export type OptionRefusal = "drawn_list" | "sensitive_field" | "bank_number";
+
 /**
  * Why the guard leaves an option of `boxes` to the person, or nothing when it may be clicked.
  */
@@ -116,12 +124,12 @@ export async function optionRefusal(
   target: ElementHandle,
   { control, before }: ListOf,
   boxes: JSHandle<unknown>,
-): Promise<"drawn_list" | "sensitive_field" | undefined> {
+): Promise<OptionRefusal | undefined> {
   const safeTree =
     (await target.evaluate(isSafeOptionAncestors)) &&
     (await target.evaluate(isSafeOptionDescendants));
   if (!safeTree || (await namesCommand(target, before))) return "drawn_list";
-  return (await optionIsUnsafe(target, control, boxes)) ? "sensitive_field" : undefined;
+  return wordsRefusal(target, control, boxes);
 }
 
 async function readTargetWords(

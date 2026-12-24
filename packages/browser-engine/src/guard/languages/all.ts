@@ -1,4 +1,5 @@
 // Every language the guard has a table for, beside English and Arabic (ARCHITECTURE §4.4).
+import { AZERBAIJANI } from "./azerbaijani.ts";
 import { BENGALI } from "./bengali.ts";
 import { BULGARIAN } from "./bulgarian.ts";
 import { CHINESE } from "./chinese.ts";
@@ -6,6 +7,7 @@ import { CROATIAN } from "./croatian.ts";
 import { CZECH } from "./czech.ts";
 import { DANISH } from "./danish.ts";
 import { DUTCH } from "./dutch.ts";
+import { ESTONIAN } from "./estonian.ts";
 import { FINNISH } from "./finnish.ts";
 import { FRENCH } from "./french.ts";
 import { GERMAN } from "./german.ts";
@@ -17,6 +19,8 @@ import { INDONESIAN } from "./indonesian.ts";
 import { ITALIAN } from "./italian.ts";
 import { JAPANESE } from "./japanese.ts";
 import { KOREAN } from "./korean.ts";
+import { LATVIAN } from "./latvian.ts";
+import { LITHUANIAN } from "./lithuanian.ts";
 import { MALAY } from "./malay.ts";
 import { NORWEGIAN } from "./norwegian.ts";
 import { PERSIAN } from "./persian.ts";
@@ -36,6 +40,7 @@ import { URDU } from "./urdu.ts";
 import { VIETNAMESE } from "./vietnamese.ts";
 
 export const LANGUAGES: readonly LanguageWords[] = [
+  AZERBAIJANI,
   BENGALI,
   BULGARIAN,
   CHINESE,
@@ -43,6 +48,7 @@ export const LANGUAGES: readonly LanguageWords[] = [
   CZECH,
   DANISH,
   DUTCH,
+  ESTONIAN,
   FINNISH,
   FRENCH,
   GERMAN,
@@ -54,6 +60,8 @@ export const LANGUAGES: readonly LanguageWords[] = [
   ITALIAN,
   JAPANESE,
   KOREAN,
+  LATVIAN,
+  LITHUANIAN,
   MALAY,
   NORWEGIAN,
   PERSIAN,

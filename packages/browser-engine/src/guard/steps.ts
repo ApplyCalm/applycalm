@@ -2,6 +2,7 @@
 // on any site the person confirmed: in English and Arabic here, and in every language that has a
 // table in step-words.ts. A name proves nothing, so what the page sends after the press is held too
 // (agent-press.ts, ARCHITECTURE §4.4).
+import { hasOnlyEnglish } from "./english.ts";
 import { isRefused, stepsOn } from "./step-words.ts";
 import { isOne, setOf, wordsOf } from "./words.ts";
 
@@ -32,7 +33,9 @@ const PERSONS = setOf(
 /** Whether a button named `name` goes to a form's next step or adds a part to it. */
 export function namesStep(name: string): boolean {
   const words = wordsOf(name);
-  if (words.some((word) => isOne(word, PERSONS)) || isRefused(name)) return false;
+  if (words.some((word) => isOne(word, PERSONS))) return false;
+  // An English word may be another language's word for sending, as "them" is Vietnamese for "add".
+  if (!hasOnlyEnglish(name) && isRefused(name)) return false;
   if (stepsOn(name)) return true;
   const at = words.findIndex((word) => !isOne(word, BEFORE));
   const first = words[at];

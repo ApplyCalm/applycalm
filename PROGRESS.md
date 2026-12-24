@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
 - 2026-12-24 Keep the file a person added a CV from, and send employers that file as it is while the person keeps no change to the CV and My profile holds its words. Keep the old file until a new one is saved. Remove a file no approval names. Restore a file under the name its approval gave. Tell the agent which file types a form's file field takes when ApplyCalm knows them all. Show the CV opened last. Say whose file goes on the ready card, the record and the approved CV. Let a phone hear that file's name and approve it, or hear why not.
+- 2026-12-24 Fixed what three reviewers found in the guard's languages: a step's button counts only by its whole name, ordinary answers and short names no longer count as commands or ID numbers, a private field stays the person's when its page renames or redraws it, and no option that sends an account number is picked. Lists for Azerbaijani, Estonian, Latvian and Lithuanian.
 - 2026-12-24 Let the agent fill labels that mix Latin letters with Japanese, Chinese, Korean or Hindi ones, or hold the joiner of Persian and Hindi, as the owner chose on 2026-12-23. Private ones among them stay the person's.
 - 2026-12-24 Fitted the guard's languages to the forms of ten countries now tested: more words for sending an application in 29 languages, and one list for the words that say how to answer.
 - 2026-12-24 Asked for a field's meaning whenever one word of it is unknown, and found card numbers that stand beside other digits or with dots between their groups, after a review of this branch.
@@ -53,6 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Tell a phone that only the computer answers what Codex asks, also when Codex asks a question of its own.
 - 2026-12-24 Refuse what the agent of a skipped job still asks, which had stayed open on its card with a yes that worked.
 - 2026-12-24 Look for the first question's own text in its end-to-end test, which at times found the line for screen readers in its place.
-- 2026-12-24 Close a notification about the agent's request once it is answered, also when a helper told of before still waits for a yes.
-- 2026-12-24 Say in the feed that a yes to a file change came too late when a file had appeared where it writes, and that ApplyCalm refused it.
-- 2026-12-24 Refuse a file change of Codex after the yes when a file came to stand where it writes while the card waited.

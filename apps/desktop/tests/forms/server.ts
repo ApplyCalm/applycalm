@@ -116,6 +116,8 @@ const PAGES = {
   "odd-sources": { action: "/applications" },
   "odd-style": { action: "/applications" },
   "person-sends": { action: "/applications" },
+  "option-values": { action: "/applications" },
+  "person-marks": { action: "/applications" },
   "person-values": { action: "/applications" },
   "person-values-kept": { action: "/applications" },
   "person-values-xml": { action: "/applications", xml: true },

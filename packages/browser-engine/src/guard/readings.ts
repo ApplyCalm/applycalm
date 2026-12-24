@@ -17,9 +17,29 @@ export const JOINED = new RegExp(`${between("Arabic")}|${between("Devanagari")}`
 
 /** How many joiners a word holds at most, so each may be read both ways. */
 export const MOST_JOINERS = 3;
-const WAYS = [false, true].flatMap((first) =>
-  [false, true].flatMap((second) => [false, true].map((third) => [first, second, third])),
-);
+const EITHER = [false, true];
+/** Whether the joiner `at` a place of the joined word `nth` in a text reads as a space. */
+type Way = (nth: number, at: number) => boolean;
+const WAYS: readonly Way[] = [
+  // Every word alike,
+  ...EITHER.flatMap((first) =>
+    EITHER.flatMap((second) =>
+      EITHER.map(
+        (third): Way =>
+          (_, at) =>
+            [first, second, third][at] === true,
+      ),
+    ),
+  ),
+  // and any two of eight words in a row each in a way of its own, as their places differ in a bit.
+  ...[1, 2, 4].flatMap((bit) =>
+    EITHER.map(
+      (on): Way =>
+        (nth) =>
+          ((nth & bit) === bit) === on,
+    ),
+  ),
+];
 const JOINED_WORD = new RegExp(
   String.raw`(?<![\p{L}\p{M}])[\p{L}\p{M}]+(?:${JOINERS}[\p{L}\p{M}]+)+`,
   "gu",
@@ -29,18 +49,25 @@ const JOINER = new RegExp(JOINERS, "gu");
 // table holds.
 const ENDING = /\u200C(?:های?|هایی|ی|ای|ام|ات|اش)(?![\p{L}\p{M}])/gu;
 
-/** `text` with the joiners of each word as a space where `way` says so, and as nothing elsewhere. */
-const joinedBy = (text: string, way: readonly boolean[]): string =>
-  text.replaceAll(JOINED_WORD, (word) => {
+/** `text` with each joiner inside a word as a space where `way` says so, and as nothing elsewhere. */
+function joinedBy(text: string, way: Way): string {
+  let nth = -1;
+  return text.replaceAll(JOINED_WORD, (word) => {
+    nth += 1;
     let at = -1;
     return word.replaceAll(JOINER, () => {
       at += 1;
-      return way[at] === true ? " " : "";
+      return way(nth, at) ? " " : "";
     });
   });
+}
 
 const LATIN = /\p{sc=Latin}/u;
 const MAY_DIFFER = new RegExp(`${JOINERS}|${BESIDE}`, "u");
+const OTHER = new RegExp(BESIDE, "u");
+/** Whether `text` holds Latin letters and Japanese, Chinese, Korean or Hindi ones. */
+export const inTwoScripts = (text: string): boolean => LATIN.test(text) && OTHER.test(text);
+
 // Where one script ends and the other starts. The long mark "ー" has no script of its own.
 const BORDER = new RegExp(
   String.raw`(?=${BESIDE})(?<=\p{sc=Latin}\p{M}{0,4})|(?=\p{sc=Latin})(?<=${BESIDE}[\p{M}ー]{0,4})`,
@@ -49,7 +76,10 @@ const BORDER = new RegExp(
 // The words that name a private thing together with one in English, as "Passport番号" and "口座No"
 // do, in the languages whose letters may touch Latin ones.
 const IN_ENGLISH: readonly (readonly [string, string])[] = [
-  ["number", "番号 番號 号码 號碼 ナンバー 번호 넘버 नंबर नम्बर संख्या क्रमांक"],
+  [
+    "number",
+    "番号 番號 号码 號碼 编号 編號 编码 編碼 号 號 ナンバー 번호 넘버 नंबर नम्बर संख्या क्रमांक",
+  ],
   ["account", "口座 账户 帳戶 계좌 खाता खाते"],
   ["bank", "銀行 银行 은행 बैंक"],
   ["card", "カード 卡 카드 कार्ड"],
@@ -66,14 +96,25 @@ const IN_ENGLISH: readonly (readonly [string, string])[] = [
   ["pan", "पैन"],
   ["date", "年月日 日付 日期 날짜 तारीख तिथि दिनांक"],
 ];
+// Short words for a number that stand inside other words too, so each counts only by itself.
+const ALONE = [
+  String.raw`(?<!\p{sc=Han})番(?!\p{sc=Han})`,
+  String.raw`(?<!\p{sc=Hangul})호(?!\p{sc=Hangul})`,
+  String.raw`(?<!${DEVANAGARI})(?:नं|क्र)(?!${DEVANAGARI})`,
+];
 const ENGLISH = new Map(
-  IN_ENGLISH.flatMap(([english, words]) =>
+  [...IN_ENGLISH, ["number", "番 호 नं क्र"] as const].flatMap(([english, words]) =>
     words.split(" ").map((word) => [word.normalize("NFKC"), english] as const),
   ),
 );
 // The longer first, so "नंबर" is no part of another. "Of" between two words, as "の" is, tells nothing.
 const FOREIGN = new RegExp(
-  [...ENGLISH.keys()].toSorted((one, other) => other.length - one.length).join("|"),
+  [
+    ...IN_ENGLISH.flatMap(([, words]) => words.normalize("NFKC").split(" ")).toSorted(
+      (one, other) => other.length - one.length,
+    ),
+    ...ALONE,
+  ].join("|"),
   "gu",
 );
 const OF = /(?<=^|[\s\p{sc=Latin}])(?:の|的|의|का|की|के)(?=$|[\s\p{sc=Latin}])/gu;
@@ -143,6 +184,8 @@ export function waysOfField<Field extends Worded>(field: Field): readonly Field[
   const names = waysOf(name);
   const placeholders = placeholder === undefined ? [] : waysOf(placeholder);
   const around = groups.flatMap(waysOf);
+  // The two are read as a pair, so where each may read more than one way, all of them stand around.
+  if (names.length > 1 && placeholders.length > 1) around.push(...names, ...placeholders);
   const most = Math.max(names.length, placeholders.length);
   if (most === 1 && around.length === groups.length) return [field];
   return Array.from({ length: most }, (_, at) => {

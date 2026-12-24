@@ -29,11 +29,17 @@ testLanguage(SPANISH, {
     "next: Siguiente | Próximo paso | Paso siguiente | Página siguiente | Continuar | Continúa | Avanzar | Ir al siguiente paso | Ir a la página siguiente",
     "save and go on: Guardar y continuar",
     "add: Añadir experiencia | Añade tus estudios | Agregar experiencia | Agrega un idioma",
+    "to a step or a page: Continuar al paso 2 de 3 | Siguiente sección | Continuar a la página 2 | Ir a el siguiente paso",
+    "add a part: Añadir una habilidad | Añadir otro empleo | Añadir otra experiencia | Añadir nueva educación",
   ],
   sends: [
     "send or apply, in other words: Inscribirse | Postularse | Aplicar",
     "send the application: Enviar | Enviar solicitud | Envía tu candidatura | Postular | Postularme | Postúlate | Presentar candidatura | Solicitar empleo | Inscribirme | Aplicar ahora",
     "finish: Finalizar | Terminar",
+  ],
+  uploads: [
+    "send a file: Enviar archivo | Enviar CV | Envía tu carta | Enviar fichero",
+    "hand in a file: Presentar CV | Presente su CV",
   ],
   persons: [
     "sign in or register: Iniciar sesión | Registrarse | Registrarme | Regístrate y continúa | Añadir cuenta | Continuar con LinkedIn | Continuar sin cuenta | Continuar como invitado",
@@ -41,5 +47,6 @@ testLanguage(SPANISH, {
     "pay: Continuar al pago | Pagar | Comprar | Añadir al pedido | Añadir al carrito",
     "a file: Añadir archivo | Añadir documento | Adjuntar | Añadir foto | Añadir imagen | Añadir CV | Añadir currículum",
     "keep the posting: Añadir a favoritos",
+    "go on with the application: Continuar al envío | Continuar solicitud | Continuar candidatura | Continuar al formulario | Continuar postulación | Continuar inscripción",
   ],
 });

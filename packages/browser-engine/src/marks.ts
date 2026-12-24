@@ -1,0 +1,197 @@
+// A field found the person's stays theirs while its page lives, also once the page names it anew,
+// draws it again or moves it to another frame (README; ARCHITECTURE §4.4). Playwright gives it
+// another ref then, so each read looks for it by its element, and by its role and name. A change
+// here is the owner's to read line by line (AGENTS.md, rule 28).
+import { Schema } from "effect";
+import type { ElementHandle, Page } from "playwright-core";
+import type { Seen } from "./elements.ts";
+import { isPersonsField, type OddWords } from "./guard/odd.ts";
+import { tells } from "./guard/meaning.ts";
+import { BATCH, withElement } from "./links.ts";
+import { keyOf } from "./values.ts";
+
+/** A field found the person's. */
+interface Mark {
+  /** The refs its element had, each good while the tab's connection stays. */
+  readonly refs: Set<string>;
+  /** What the reads showed of it, one for each name it had. */
+  readonly shown: Seen[];
+  readonly element: ElementHandle;
+  /**
+   * Whether the page's own words told whose it was. They tell it again of a field drawn anew, so
+   * its element alone is followed, and only while it holds a value: one emptied and named anew, as
+   * a form that asks one thing at a time does, asks for something else.
+   */
+  told: boolean;
+}
+
+/** The fields found the person's in a document. */
+export interface Marks {
+  /** The connection the refs and the elements are of. */
+  tab: Page | undefined;
+  marks: Mark[];
+  /** The refs whose elements were compared with those of the marks, as a ref names one for good. */
+  readonly compared: Set<string>;
+}
+
+/** The refs found the person's in a document, each with its role and name. */
+export interface Found {
+  /** Every field found theirs, whose value each later read hides. */
+  readonly theirs: Map<string, string>;
+  /**
+   * Those the guard found theirs by their own words, type or autocomplete, or by what the agent
+   * said of them, which take nothing from the agent, rather than by a choice in them or a list
+   * with no name.
+   */
+  readonly guarded: Map<string, string>;
+  readonly marked: Marks;
+}
+
+export const noneFound = (): Found => ({
+  theirs: new Map(),
+  guarded: new Map(),
+  marked: { tab: undefined, marks: [], compared: new Set() },
+});
+
+/** Forgets what was found the person's, as a new document comes, which took its elements along. */
+export function forgetFound({ theirs, guarded, marked }: Found): void {
+  for (const each of [theirs, guarded, marked.compared]) each.clear();
+  marked.marks = [];
+}
+
+/** What the guard read of a field it found the person's. */
+type Read = OddWords & {
+  readonly type?: string | undefined;
+  readonly autocomplete?: string | undefined;
+};
+
+/** Whether the words of `read` alone tell that it is the person's, without its type. */
+function toldBy({ type: _type, autocomplete: _autocomplete, ...words }: Read): boolean {
+  return isPersonsField(words);
+}
+
+/** Marks `element`, which the read showed as `seen` with `ref`, the person's in `found`. */
+export async function mark(
+  found: Found,
+  { ref, seen, read }: { readonly ref: string; readonly seen: Seen; readonly read: Read },
+  element: ElementHandle,
+): Promise<void> {
+  const { marked } = found;
+  const told = toldBy(read);
+  if (marked.marks.some((one) => one.refs.has(ref) && (told || !one.told))) return;
+  const kept = (await element.evaluateHandle((node) => node)).asElement();
+  if (kept === null) return;
+  marked.marks.push({ refs: new Set([ref]), shown: [seen], element: kept, told });
+}
+
+// What a page adds to a name as it changes how the field stands: "(confirmed)", "*" or ":".
+const IN_BRACKETS = /\([^()]*\)|\[[^[\]]*\]/g;
+const BETWEEN = /[^\p{L}\p{M}\p{N}]+/gu;
+const plain = (name: string): string =>
+  name.normalize("NFKC").toLowerCase().replaceAll(IN_BRACKETS, " ").replaceAll(BETWEEN, " ").trim();
+const around = ({ groups = [], beside = "" }: Seen): string => JSON.stringify([groups, beside]);
+// The roles of an answer, whose name another question may have too.
+const ANSWERS = new Set(["checkbox", "option", "radio", "switch"]);
+
+/**
+ * Whether `now`, in a read that no longer shows the field `before`, is that field drawn again: one
+ * of the same role and name, and with the same words around it when its name tells nothing of what
+ * it asks, as "Number" or "Yes" does.
+ */
+export function isDrawnAgain(before: Seen, now: Seen): boolean {
+  if (before.role !== now.role || plain(before.name) !== plain(now.name)) return false;
+  const tellsAll = !ANSWERS.has(now.role) && tells(now.name);
+  return tellsAll || around(before) === around(now);
+}
+
+/** What a frame shows of an element that may hold a value. */
+interface ValueNode {
+  readonly nodeName: unknown;
+  readonly type?: unknown;
+  readonly value?: unknown;
+}
+
+const readSame = Schema.decodeUnknownSync(
+  Schema.Struct({ same: Schema.Boolean, holds: Schema.Boolean }),
+);
+
+/** Whether `element` is the one `held` holds, and whether it holds a value. */
+async function compare(held: ElementHandle, element: ElementHandle) {
+  const answer = await held
+    .evaluate(
+      (own: ValueNode, other: unknown) => ({
+        same: own === other,
+        holds: typeof own.value === "string" && own.value.trim() !== "",
+      }),
+      element,
+    )
+    // An element of another document cannot be compared, so it is another one.
+    .catch(() => ({ same: false, holds: false }));
+  return readSame(answer);
+}
+
+/** Adds `ref`, which the read shows as `seen`, to `one`, and hides and guards it as `one` was. */
+function follow(found: Found, one: Mark, [ref, seen]: readonly [string, Seen]): void {
+  one.refs.add(ref);
+  one.shown.push(seen);
+  for (const refs of [found.theirs, found.guarded]) refs.set(ref, keyOf(seen));
+}
+
+/** Follows the marks of `gone` whose element `ref` names now. */
+async function followElement(
+  tab: Page,
+  found: Found,
+  gone: readonly Mark[],
+  at: readonly [string, Seen],
+): Promise<void> {
+  const { marked } = found;
+  const lookup = await withElement(tab, at[0], (element) =>
+    Promise.all(gone.map(async (one) => ({ one, ...(await compare(one.element, element)) }))),
+  );
+  if (lookup.gone) return;
+  marked.compared.add(at[0]);
+  for (const { one, same, holds } of lookup.value) {
+    if (!same) continue;
+    if (one.told && !holds) marked.marks = marked.marks.filter((each) => each !== one);
+    else follow(found, one, at);
+    // Its new name may tell nothing of whose it is.
+    one.told = false;
+  }
+}
+
+// The roles a field may have, also one whose page gives it a button's or a group's.
+const FIELDS = new Set(
+  "button checkbox combobox group listbox option radio searchbox slider spinbutton switch textbox".split(
+    " ",
+  ),
+);
+
+/** Finds in `seen`, what a read of `tab` shows, each field of `found` the page changed since. */
+export async function followMarks(
+  tab: Page,
+  seen: ReadonlyMap<string, Seen>,
+  found: Found,
+): Promise<void> {
+  const { marked } = found;
+  if (marked.tab !== tab) {
+    // A new connection counts its refs again, and holds no element of the one before.
+    for (const refs of [found.theirs, found.guarded, marked.compared]) refs.clear();
+    for (const { refs } of marked.marks) refs.clear();
+    marked.tab = tab;
+  }
+  const missing = () => marked.marks.filter(({ refs }) => ![...refs].some((ref) => seen.has(ref)));
+  const others = () =>
+    [...seen].filter(
+      ([ref, { role }]) => FIELDS.has(role) && !marked.marks.some(({ refs }) => refs.has(ref)),
+    );
+  if (missing().length === 0) return;
+  const news = others().filter(([ref]) => !marked.compared.has(ref));
+  for (let start = 0; start < news.length; start += BATCH) {
+    const gone = missing();
+    const batch = news.slice(start, start + BATCH);
+    await Promise.all(batch.map((at) => followElement(tab, found, gone, at)));
+  }
+  for (const one of missing().filter(({ told }) => !told))
+    for (const at of others())
+      if (one.shown.some((before) => isDrawnAgain(before, at[1]))) follow(found, one, at);
+}

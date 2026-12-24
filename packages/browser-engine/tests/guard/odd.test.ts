@@ -2,7 +2,7 @@
 // words say, as the owner chose for Question 74 (README; ARCHITECTURE §4.4). Made-up labels only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPersonsField } from "../../src/guard/odd.ts";
+import { isPersonsField, oddToAsk } from "../../src/guard/odd.ts";
 import type { FieldWords } from "../../src/guard/sensitive.ts";
 
 const named = (name: string, more: Partial<FieldWords> = {}): FieldWords => ({ name, ...more });
@@ -366,4 +366,21 @@ void test("Arabic's vowels, shadda, hamza and madda on its letters are not", () 
     "\u0627\u0644\u0645\u0651\u064E\u062F\u064A\u0646\u0629",
   ];
   assert.deepEqual(agents(names.map((name) => named(name))), names);
+});
+
+void test("a question whose joined words may ask for a private thing, or are of a language no table reads, is odd to ask", () => {
+  const joiner = "\u200C";
+  const odd = [
+    "Tell us\u200B",
+    `رمز${joiner}عبورتان چیست؟`,
+    `شماره${joiner}حسابتان چیست؟`,
+    `وشەی نهێنی${joiner}ت چییە؟`,
+  ];
+  for (const text of odd) assert.equal(oddToAsk(text), true, text);
+  const plain = [
+    "Why this job?",
+    "What size of Tシャツ do you wear?",
+    `چرا این شغل را می${joiner}خواهید؟`,
+  ];
+  for (const text of plain) assert.equal(oddToAsk(text), false, text);
 });

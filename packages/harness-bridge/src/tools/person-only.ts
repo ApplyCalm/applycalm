@@ -2,7 +2,7 @@
 // fills, read as the guard reads a field's name, whatever their brackets, marks or lines, or an
 // odd character (ARCHITECTURE §3.6; Questions 75, 83 to 86 and 93 to 100). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
-import { holdsOdd } from "@applycalm/browser-engine/guard/odd";
+import { holdsOdd, oddToAsk } from "@applycalm/browser-engine/guard/odd";
 import {
   isNumberName,
   isSensitive,
@@ -258,6 +258,9 @@ export function askVerdict(ask: QuestionAsk, ms = READ_MS): AskVerdict {
   // The card shows the three together, so a draft and an option can name a field between them.
   if (draft !== "" && offered !== "" && names(`${question}\n${draft}\n${offered}`))
     return refused("options");
+  // Read after the names, which tell the agent more.
+  if (oddToAsk(`${question}\n${draft}`)) return refused("odd");
+  if (offered !== "" && oddToAsk(`${question}\n${offered}`)) return refused("options");
   const yesNo =
     oneLine(question, (line) => heldOnly(line, reads.holds)) &&
     oneLine(question, (line) => holdsField(line, reads.holds));

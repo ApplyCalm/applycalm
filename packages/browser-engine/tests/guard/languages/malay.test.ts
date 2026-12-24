@@ -26,17 +26,21 @@ testLanguage(MALAY, {
     "next: Seterusnya | Langkah seterusnya | Halaman seterusnya | Teruskan | Sambung | Teruskan ke langkah seterusnya | Ke langkah seterusnya",
     "save and go on: Simpan dan teruskan",
     "add: Tambah pengalaman",
+    "to a step or a page: Teruskan ke langkah 2 daripada 3 | Bahagian seterusnya",
+    "add a part: Tambah pekerjaan lagi | Tambah pendidikan | Tambah bahasa baharu | Tambah kemahiran",
   ],
   sends: [
     "send or apply, in other words: Serah permohonan",
     "send the application: Hantar | Hantar permohonan | Mohon | Mohon sekarang | Mohon jawatan ini",
     "finish: Selesai",
   ],
+  uploads: ["send a file: Hantar fail | Hantar CV | Hantar surat"],
   persons: [
     "sign in or register: Log masuk | Daftar | Tambah akaun | Teruskan dengan LinkedIn | Teruskan tanpa akaun | Teruskan sebagai tetamu",
     "confirm or agree: Sahkan dan teruskan | Setuju dan teruskan | Terima dan teruskan",
     "pay: Bayar | Teruskan ke pembayaran | Beli | Pesan | Tambah ke troli",
     "a file: Tambah fail | Tambah dokumen | Tambah lampiran | Lampirkan | Tambah gambar | Tambah resume",
     "keep the posting: Tambah ke kegemaran",
+    "go on with the application: Teruskan permohonan | Teruskan ke borang | Teruskan ke penghantaran",
   ],
 });

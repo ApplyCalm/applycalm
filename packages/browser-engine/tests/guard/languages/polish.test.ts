@@ -15,6 +15,7 @@ testLanguage(POLISH, {
     "ID card number: Seria i numer dowodu osobistego | Nr dowodu | Numer < Dowód osobisty | Numer dokumentu tożsamości | Numer < Dokument tożsamości",
     "driving licence number: Numer prawa jazdy | Numer < Prawo jazdy",
     "residence permit number: Numer karty pobytu | Numer < Karta pobytu | Numer dokumentu podróży | Numer < Dokument podróży",
+    "forms with a case ending: Dacie urodzenia | Dniem urodzenia | Dnia urodzenia | Dniu urodzenia | Koncie bankowym | Rachunku bankowym | Karcie kredytowej | Karcie płatniczej | Karcie debetowej",
   ],
   ordinary: [
     "name: Imię | Nazwisko | Imię i nazwisko | Nazwisko rodowe",
@@ -27,17 +28,21 @@ testLanguage(POLISH, {
     "next: Dalej | Następny | Następna strona | Kontynuuj | Przejdź dalej | Przejdź do następnego kroku | Przejdź do następnej strony",
     "save and go on: Zapisz i kontynuuj",
     "add: Dodaj doświadczenie",
+    "to a step or a page: Następny krok | Następna sekcja",
+    "add a part: Dodaj wykształcenie | Dodaj nowy język | Dodaj umiejętność | Dodaj kolejne stanowisko | Dodaj nowe doświadczenie",
   ],
   sends: [
     "send or apply, in other words: Aplikuję",
     "send the application: Wyślij | Wyślij aplikację | Aplikuj | Aplikuj teraz | Złóż aplikację | Prześlij zgłoszenie",
     "finish: Zakończ | Gotowe",
   ],
+  uploads: ["send a file: Wyślij plik | Prześlij CV | Wyślij list", "hand in a file: Złóż CV"],
   persons: [
     "sign in or register: Zaloguj się | Przejdź do logowania | Zarejestruj się | Rejestracja | Dodaj konto | Kontynuuj z LinkedIn | Kontynuuj bez konta | Kontynuuj jako gość",
     "confirm or agree: Potwierdź i kontynuuj | Potwierdzam, dalej | Akceptuję i kontynuuj | Zgadzam się, dalej",
     "pay: Zapłać | Przejdź do płatności | Kup | Zamów | Dodaj do koszyka",
     "a file: Dodaj plik | Dodaj pliki | Dodaj dokument | Dodaj załącznik | Załącz | Dodaj zdjęcie | Dodaj zdjęcia | Dodaj CV | Dodaj życiorys",
     "keep the posting: Dodaj do ulubionych",
+    "go on with the application: Dalej do wysłania | Kontynuuj aplikację | Kontynuuj zgłoszenie | Przejdź dalej do formularza | Dalej do wysyłki | Kontynuuj podanie",
   ],
 });

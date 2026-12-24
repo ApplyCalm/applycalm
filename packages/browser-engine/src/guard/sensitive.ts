@@ -5,9 +5,10 @@
 
 import { lessEmptyBrackets } from "./brackets.ts";
 import { asksByKind } from "./field-kind.ts";
+import { lessOthers } from "./other-meanings.ts";
 import { asksInTables, holdsADocument, isBrief, saysANumber } from "./private-words.ts";
 import { waysOf, waysOfField } from "./readings.ts";
-import { ARABIC, ARABIC_PATTERNS, ownForm } from "./sensitive-arabic.ts";
+import { ARABIC, ARABIC_PATTERNS, ownForms } from "./sensitive-arabic.ts";
 import { CAPITALS, CARD_NAME, ENGLISH, SHORT_OR_BESIDE } from "./sensitive-english.ts";
 import { lessClitics, partsOf, POSSESSIVE } from "./sensitive-glued.ts";
 
@@ -27,6 +28,8 @@ export interface FieldWords {
   readonly type?: string;
   /** The `autocomplete` attribute, when the field has one. */
   readonly autocomplete?: string;
+  /** Whether the other fields of its page are named in English, which a name like "BI" hangs on. */
+  readonly inEnglish?: boolean;
 }
 
 // A short name has three words at most, leaving out what is in brackets and words of asking.
@@ -265,11 +268,11 @@ function wholeNames(plain: string): string[] {
 
 const HAS_ARABIC = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
-/** `plain` as it is and in its own form, with Arabic's "your" read as "the". */
+/** `plain` as it is and in its own forms, with Arabic's "your" read as "the". */
 const bothForms = (plain: string): string[] =>
-  HAS_ARABIC.test(plain) ? [plain, ownForm(plain)] : [plain];
+  HAS_ARABIC.test(plain) ? [plain, ...ownForms(plain)] : [plain];
 
-/** Whether `plain`, in either form, names the thing in Arabic. */
+/** Whether `plain`, in any form, names the thing in Arabic. */
 const namesIt = (plain: string): boolean =>
   HAS_ARABIC.test(plain) &&
   bothForms(plain).some(
@@ -560,12 +563,21 @@ function asksInALanguage({ name, placeholder = "", groups = [], ...field }: Fiel
   const names = field.tag?.toLowerCase() === "textarea" && !isBrief(placeholder);
   const own = names ? [name] : [name, placeholder];
   const option = OPTION_ROLES.has(field.role ?? "");
+  const all = [...own, ...groups];
+  const inEnglish = field.inEnglish === true;
+  // No English word holds an odd mark, and a pile of them takes long to read.
+  const odd = all.some((text) => ODD_MARKS.test(text));
+  const asks = (text: string, answers: boolean): boolean => {
+    const words = all.filter((other) => other !== text);
+    const said = odd ? text : lessOthers(text, { option: answers, words, inEnglish });
+    return asksInTables(said, !answers);
+  };
   return (
-    own.some((text) => asksInTables(text, !option)) ||
-    groups.some((text) => asksInTables(text, true)) ||
+    own.some((text) => asks(text, option)) ||
+    groups.some((text) => asks(text, false)) ||
     // A choice named "No." is an answer.
-    (!option && own.some(saysANumber) && [...groups, ...own].some(documents)) ||
-    (!option && [...groups, ...own].some(holdsADocument) && own.some(numbers))
+    (!option && own.some(saysANumber) && all.some(documents)) ||
+    (!option && all.some(holdsADocument) && own.some(numbers))
   );
 }
 

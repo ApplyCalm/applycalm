@@ -14,6 +14,7 @@ testLanguage(KOREAN, {
     "passport number: 여권번호 | 여권 번호 | 번호 < 여권 | 여권 넘버",
     "driving licence number: 운전면허번호 | 운전면허증 번호",
     "ID card or residence number: 신분증 번호 | 외국인등록증 번호 | 영주증 번호",
+    "password with a particle: 암호를 | 암호는 | 암호가",
   ],
   ordinary: [
     "name: 이름 | 성명 | 성",
@@ -26,17 +27,25 @@ testLanguage(KOREAN, {
     "next: 다음 | 다음 단계 | 계속 | 계속하기",
     "save and go on: 저장 후 계속 | 저장하고 계속 | 저장 및 계속",
     "add: 경력 추가 | 학력 추가하기",
+    "to a step or a page: 다음 페이지로 | 계속하기",
+    "add a part: 언어 추가 | 기술 추가 | 새 경험 추가",
   ],
   sends: [
     "send or apply, in other words: 입사지원 | 바로지원",
     "send the application: 제출 | 제출하기 | 지원하기 | 전송 | 보내기",
     "finish: 지원 완료 | 완료",
   ],
+  uploads: [
+    "send a file: 파일 보내기 | 이력서 보내기 | 자기소개서 보내기",
+    "hand in a file: 이력서 제출 | 이력서를 제출해 주세요 | 이력서를 제출하세요",
+  ],
   persons: [
     "sign in or register: 로그인 | 회원가입 | 계정 추가 | 로그인 없이 계속 | 게스트로 계속",
     "confirm or agree: 확인 | 동의하고 계속 | 수락하고 계속",
+    "save: 저장하기",
     "pay: 결제 | 구매 | 주문 | 장바구니에 추가",
     "a file: 파일 추가 | 서류 추가 | 문서 추가 | 첨부 | 사진 추가 | 이미지 추가 | 이력서 추가 | 업로드",
     "keep the posting: 즐겨찾기에 추가",
+    "go on with the application: 지원 계속하기 | 양식 계속하기 | 신청서 계속",
   ],
 });

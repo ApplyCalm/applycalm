@@ -18,6 +18,12 @@ void test("a country's short name for its number counts in capitals, alone or am
     assert.equal(asksInTables(name, true), false, name);
 });
 
+void test("a country's short name beside English's word for a number asks for it", () => {
+  for (const name of ["NID", "DNI", "NIF", "NIK", "RUT"])
+    for (const number of ["No", "no", "Number", "number", "Num", "ID"])
+      assert.equal(isSensitive({ name: `${name} ${number}` }), true, `${name} ${number}`);
+});
+
 void test("a sentence that holds such a name is read past its first words at no cost", () => {
   assert.equal(asksInTables("DNI ".repeat(40), true), false);
 });

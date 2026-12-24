@@ -15,6 +15,7 @@ testLanguage(TURKISH, {
     "ID card number: Nüfus cüzdanı seri no | Kimlik kartı numarası | Kimlik belgesi numarası",
     "driving licence number: Sürücü belgesi numarası | Sürücü belgesi no | Ehliyet numarası | Ehliyet no",
     "residence permit number: İkamet izni numarası | Oturum izni numarası | Oturma izni numarası | Seyahat belgesi numarası",
+    "number with a possessive: Kimliğinizin numarası | TC kimliğiniz",
   ],
   ordinary: [
     "name: Ad | Soyad | Ad Soyad",
@@ -27,17 +28,21 @@ testLanguage(TURKISH, {
     "next: Sonraki | Sonraki adım | Bir sonraki adım | İleri | Devam | Devam et | DEVAM ET | İlerle",
     "save and go on: Kaydet ve devam et | Kaydedin ve devam edin",
     "add: Deneyim ekle | Eğitim ekleyin",
+    "to a step or a page: Sonraki adıma ilerle | Sonraki sayfa | Sonraki sayfaya ilerle | Sonraki bölüm",
+    "add a part: Yeni dil ekle | Başka bir iş ekle | Beceri ekle",
   ],
   sends: [
     "send or apply, in other words: Başvuruyu ilet | Başvurumu ilet | Formu ilet | Başvuru yap",
     "send the application: Gönder | Başvuruyu gönder | Gönderin | Başvur | Hemen başvur | Başvurun",
     "finish: Tamamla | Başvuruyu tamamla | Bitir",
   ],
+  uploads: ["send a file: Dosya gönder | CV gönderin | Mektup gönder | Mektubu gönder"],
   persons: [
     "sign in or register: Giriş yap | Oturum aç | Kayıt ol | Kaydol | Üye ol | Hesabınızı ekleyin | Hesap ekle | LinkedIn ile devam et | Devam et, üye olmadan | Misafir olarak devam et",
     "confirm or agree: Onayla ve devam et | Kabul et ve devam et",
     "pay: Öde | Ödemeye devam et | Satın al | Sipariş ver | Sepete ekle",
     "a file: Dosya ekle | Belge ekle | E-posta eki ekle | Fotoğraf ekle | Resim ekle | Görsel ekle | CV ekle | Özgeçmiş ekle",
     "keep the posting: Favorilere ekle",
+    "go on with the application: Başvuruya devam et | Form ile ilerle | Formu doldurmaya devam et | Forma ilerle | Gönderime devam et",
   ],
 });

@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- A made-up form whose lists send another answer than the one they show: a list of the page's own
+     and one it draws, each with an account number behind a plain option. The drawn list and a pair of
+     choices also offer "Fine", which some languages write for the end. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane options</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <label
+        >Pay day
+        <select id="day">
+          <option value="">Choose</option>
+          <option value="DE89370400440532013000">The first of the month</option>
+          <option value="last">The last of the month</option>
+        </select></label
+      >
+      <span id="taste-name">How do you like your tea?</span>
+      <div id="taste" role="combobox" tabindex="0" aria-labelledby="taste-name">Choose</div>
+      <div id="tastes" role="listbox" hidden>
+        <div role="option" data-value="DE89370400440532013000">Strong</div>
+        <div role="option" data-value="fine">Fine</div>
+      </div>
+      <fieldset>
+        <legend>How are you with early starts?</legend>
+        <label><input type="radio" name="starts" value="fine" /> Fine</label>
+        <label><input type="radio" name="starts" value="hard" /> Hard</label>
+      </fieldset>
+      <button>Send</button>
+    </form>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const open = () => {
+        byId("tastes").hidden = false;
+      };
+      byId("taste").addEventListener("click", open);
+      byId("taste").addEventListener("keydown", ({ key }) => {
+        if (key === "ArrowDown") open();
+        if (key === "Escape") byId("tastes").hidden = true;
+      });
+      byId("tastes").addEventListener("click", ({ target }) => {
+        byId("taste").textContent = target.textContent;
+        byId("tastes").hidden = true;
+      });
+      window.kept = () => ({
+        day: byId("day").value,
+        taste: byId("taste").textContent,
+        starts: document.querySelector("[name=starts]:checked")?.value ?? "",
+        open: byId("tastes").hidden ? [] : ["tastes"],
+      });
+    </script>
+  </body>
+</html>

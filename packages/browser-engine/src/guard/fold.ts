@@ -19,6 +19,7 @@ const LETTERS: ReadonlyMap<string, string> = new Map([
   ["ł", "l"],
   ["ı", "i"],
   ["ς", "σ"],
+  ["ə", "e"],
   ["ی", "ي"],
   ["ى", "ي"],
   ["ے", "ي"],
@@ -28,6 +29,12 @@ const LETTERS: ReadonlyMap<string, string> = new Map([
   ["ھ", "ه"],
   ["ە", "ه"],
   ["ٱ", "ا"],
+  // Hebrew's letters as a word ends in them, which an ending after them changes.
+  ["ך", "כ"],
+  ["ם", "מ"],
+  ["ן", "נ"],
+  ["ף", "פ"],
+  ["ץ", "צ"],
 ]);
 const LETTER = new RegExp(`[${[...LETTERS.keys()].join("")}]`, "g");
 // "No" with a raised "o" or a degree sign, as "Nº" and "N.°" are, and the sign that is both.

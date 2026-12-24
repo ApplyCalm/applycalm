@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Act, type ActContext, decideAct, type Element } from "../../src/guard/act.ts";
+import {
+  type Act,
+  type ActContext,
+  decideAct,
+  type Element,
+  optionRefused,
+} from "../../src/guard/act.ts";
 
 // Made-up sites and data only (AGENTS.md, rule 8).
 const PAGE = "https://ajira.orchard-lane.example/ombi";
@@ -61,7 +67,8 @@ void test("what the agent says of a field counts in English too, and names it wi
   assert.equal(verdictOf(typed("passport number"), field("Reference")), "refuse:sensitive_field");
   const part = field("Namba", { groups: ["Pasipoti"] });
   assert.equal(verdictOf(typed("passport"), field("Number")), "refuse:sensitive_field");
-  assert.equal(verdictOf(typed("number"), part), "allow");
+  assert.equal(verdictOf(typed("number"), part), "refuse:needs_meaning");
+  assert.equal(verdictOf(typed("value"), field("Kennitala")), "refuse:needs_meaning");
 });
 
 void test("a choice, a tick and a moving key wait for the field's meaning as typing does", () => {
@@ -106,4 +113,16 @@ void test("an IBAN or a card number goes in no field, whatever the field asks", 
   }
   for (const text of ["+34 600 123 456", "45000 - 50000 EUR", "2019-2023"])
     assert.equal(verdictOf(typed(undefined, text), notes), "allow", text);
+});
+
+void test("an option of a list is judged by every word it goes by, its label and its value", () => {
+  const iban = "DE89 3704 0044 0532 0130 00";
+  for (const words of [
+    ["Main account", iban],
+    [iban, "1"],
+    ["Main", "4111111111111111"],
+    ["", "", "4111 1111 1111 1111"],
+  ])
+    assert.equal(optionRefused(words), "bank_number", words.join());
+  assert.equal(optionRefused(["Berlin", "city-10115", "10115"]), undefined);
 });

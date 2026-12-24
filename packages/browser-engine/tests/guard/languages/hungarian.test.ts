@@ -15,6 +15,7 @@ testLanguage(HUNGARIAN, {
     "ID card number: Személyi igazolvány száma | Személyazonosító igazolvány szám",
     "driving licence number: Jogosítvány száma | Vezetői engedély száma",
     "residence permit number: Tartózkodási engedély száma | Úti okmány száma",
+    "forms with an ending: Születési idejét | Számlájának a száma | Kártyájának a száma",
   ],
   ordinary: [
     "name: Keresztnév | Vezetéknév | Teljes név",
@@ -27,11 +28,17 @@ testLanguage(HUNGARIAN, {
     "next: Következő | Következő lépés | Tovább | Tovább a következő lépésre | Folytatás | Folytatom | Folytasd | A következő lépés | Az következő",
     "save and go on: Mentés és tovább",
     "add: Tapasztalat hozzáadása | Nyelv hozzáadás",
+    "to a step or a page: Következő oldal | Tovább a következő oldalra | Következő szakasz",
+    "add a part: Végzettség hozzáadása | Készség hozzáadása | Új nyelv hozzáadása | További munkahely hozzáadása",
   ],
   sends: [
     "send or apply, in other words: Megpályázom",
     "send the application: Küldés | Jelentkezés elküldése | Beküldés | Küldöm | Jelentkezem | Jelentkezés | Benyújtás",
     "finish: Befejezés | Befejez | Kész",
+  ],
+  uploads: [
+    "send a file: Fájl küldése | CV elküldése | Levél küldése",
+    "hand in a file: Önéletrajz beküldése | Önéletrajz benyújtása",
   ],
   persons: [
     "sign in or register: Bejelentkezés | Belépés | Regisztráció | Tovább a regisztrációhoz | Fiók hozzáadása | Tovább LinkedIn fiókkal | Tovább fiók nélkül | Tovább vendégként",
@@ -39,5 +46,6 @@ testLanguage(HUNGARIAN, {
     "pay: Tovább a fizetéshez | Vásárlás | Megrendelés | Kosárhoz hozzáadás",
     "a file: Fájl hozzáadása | Dokumentum hozzáadása | Csatolás | Melléklet hozzáadása | Fénykép hozzáadása | Kép hozzáadása | Képek hozzáadása | Önéletrajz hozzáadása",
     "keep the posting: Kedvencekhez hozzáadás",
+    "go on with the application: Tovább a jelentkezéshez | Pályázat folytatása, tovább | Tovább az űrlapra | Tovább a beküldéshez | Tovább a benyújtáshoz",
   ],
 });

@@ -27,17 +27,21 @@ testLanguage(NORWEGIAN, {
     "next: Neste | Neste steg | Fortsett | Videre | Gå videre | Gå til neste side | Til neste steg",
     "save and go on: Lagre og fortsett",
     "add: Legg til arbeidserfaring",
+    "to a step or a page: Fortsett til steg 2 av 3 | Neste del",
+    "add a part: Legg til en utdanning | Legg til nytt språk | Legg til ny jobb | Legg til erfaring | Legg til ferdighet",
   ],
   sends: [
     "send or apply, in other words: Lever søknad | Søk på jobben",
     "send the application: Send | Send inn | Send søknad | Send søknaden | Søk på stillingen | Søk nå",
     "finish: Fullfør | Avslutt | Ferdig",
   ],
+  uploads: ["send a file: Send fil | Send brev", "hand in a file: Send inn CV"],
   persons: [
     "sign in or register: Logg inn og fortsett | Logg på | Registrer deg | Legg til konto | Fortsett med LinkedIn | Fortsett uten konto | Fortsett som gjest",
     "confirm or agree: Bekreft og fortsett | Godta og fortsett | Godkjenn | Aksepter og fortsett | Samtykk og fortsett",
     "pay: Fortsett til betaling | Kjøp | Bestill | Legg til i handlekurven",
     "a file: Legg til fil | Legg til filer | Legg til dokument | Legg til vedlegg | Legg til foto | Legg til bilde | Legg til CV",
     "keep the posting: Legg til i favoritter",
+    "go on with the application: Fortsett søknaden | Fortsett til skjemaet | Fortsett til innsending | Fortsett til sending",
   ],
 });

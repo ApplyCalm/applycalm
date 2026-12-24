@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type AskedWords, isEnglish, isRead, needsMeaning } from "../../src/guard/meaning.ts";
+import { isEnglish, isRead } from "../../src/guard/english.ts";
+import { type AskedWords, needsMeaning } from "../../src/guard/meaning.ts";
 import { fewestMs, shown, speedTest, within } from "./speed.ts";
 
 /** Whether the agent has to say what a text field of these words asks, with no word of its own. */
@@ -122,6 +123,74 @@ void test("a choice is read by the question around it, and by its own words with
   assert.equal(needsMeaning({ ...box, beside: "Una visa?" }, undefined), true);
   assert.equal(needsMeaning(box, undefined), true);
   assert.equal(needsMeaning({ role: "checkbox", name: "English (ENG)" }, undefined), false);
+});
+
+/** Whether a field in Icelandic, which has no list, is still asked about once `means` is given. */
+const needsBeyond = (means: string) => needsMeaning({ role: "textbox", name: "Kennitala" }, means);
+
+void test("a meaning that says nothing of what is asked is asked for again", () => {
+  for (const means of [
+    "value",
+    "the value",
+    "answer",
+    "field",
+    "text field",
+    "your information",
+    "some details",
+    "personal data",
+    "personal details of the applicant",
+    "number",
+    "a number",
+    "code",
+    "the ID",
+    "document number",
+    "official number",
+    "what the form asks",
+    "the text to enter here",
+    "something about the person",
+    "date",
+    "day",
+    "unknown",
+    "not sure",
+    "yes",
+  ])
+    assert.equal(needsBeyond(means), true, means);
+  for (const means of [
+    "first name",
+    "name",
+    "town",
+    "start date",
+    "number of children",
+    "phone number",
+    "the country they live in",
+    "reason for leaving",
+  ])
+    assert.equal(needsBeyond(means), false, means);
+});
+
+/** Whether the choice `name` in `group` needs its meaning. */
+const choiceNeeds = (name: string, group: string, role = "checkbox") =>
+  needsMeaning({ role, name, groups: [group] }, undefined);
+
+void test("a choice that asks a question of its own is read for its language, whatever group it is in", () => {
+  for (const name of [
+    "Avez-vous une carte vitale ?",
+    "Acceptez-vous de travailler le samedi et le dimanche",
+    "Je confirme que mes informations sont exactes",
+    "Nakubali masharti?",
+    "同意しますか？",
+    "この応募に関する個人情報の取り扱いに同意します",
+  ])
+    for (const group of ["Additional questions", "Do you agree?", "Your skills"])
+      assert.equal(choiceNeeds(name, group), true, `${group}: ${name}`);
+  for (const group of ["Additional questions", "Personal information", "Consent", "Section 2"])
+    assert.equal(choiceNeeds("Nakubali", group), true, group);
+  // An answer to the group's own question needs none, in whatever words.
+  for (const name of ["Ndiyo", "Deutsch", "Kubernetes", "São Paulo"])
+    for (const role of ["checkbox", "radio"])
+      assert.equal(choiceNeeds(name, "Which of these do you know?", role), false, name);
+  assert.equal(choiceNeeds("I have used Kubernetes in my last job", "Your skills"), false);
+  assert.equal(choiceNeeds("Do you agree to the terms?", "Additional questions"), false);
 });
 
 void test("a field with no words around it is read by those the page wrote for it", () => {

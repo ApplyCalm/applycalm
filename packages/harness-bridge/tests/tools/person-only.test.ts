@@ -375,6 +375,41 @@ void test("a question or draft that mixes Latin letters with Japanese, Chinese, 
     assert.equal(personOnly({ question }), "odd", question);
 });
 
+/** Whether a card opens for `question` with `draft`. */
+const opens = (question: string, draft?: string) =>
+  personOnly(draft === undefined ? { question } : { question, draft }) === undefined;
+
+// The council's finding of 2026-12-24: such a text was refused whole before that answer.
+void test("a question that mixes scripts or holds a joiner and may ask for a private thing in joined words opens no card", () => {
+  const joiner = "\u200C";
+  for (const question of [
+    `رمز${joiner}عبورتان چیست؟`,
+    `رمزعبورتان را بنویسید تا وارد نرم${joiner}افزار شویم`,
+    `لطفا گذرواژه${joiner}تان را بنویسید`,
+    `کدملی${joiner}تان چیست؟`,
+    `کدملیتان را می${joiner}خواهند`,
+    `شماره${joiner}حسابتان چیست؟`,
+    `شمارهحسابتان را می${joiner}خواهند`,
+    `شماره${joiner}کارت${joiner}تان چیست؟`,
+    `تاریخ${joiner}تولدتان چیست؟`,
+    `تاریختولدتان را می${joiner}خواهند`,
+    // Kurdish, Pashto and Marathi, which no table reads.
+    `وشەی نهێنی${joiner}ت چییە؟`,
+    `ستاسو پټ${joiner}نوم څه دی؟`,
+    `तुमची खरी ओळख${joiner}क्रमांक काय आहे?`,
+  ])
+    assert.equal(opens(question), false, question);
+  assert.equal(opens("چرا؟", `شمارهحسابم${joiner}ها: `), false);
+  for (const question of [
+    `چرا این شغل را می${joiner}خواهید؟`,
+    `چند سال سابقه${joiner}ی کار دارید؟`,
+    `کدام زبان${joiner}ها را می${joiner}دانید؟`,
+    `آپ کی مہارت${joiner}یں کیا ہیں؟`,
+    `आपने Reactमें कितने साल काम किया है?`,
+  ])
+    assert.equal(opens(question), true, question);
+});
+
 void test("a question or draft whose words name such a field once read without a bracket, in one form of each letter, parted at a sign, or with a number's name in one language and a document's in the other, is refused", () => {
   for (const question of [...MIXED_NUMBERS, ...PARTED_QUESTIONS])
     assert.deepEqual(askVerdict({ question }), { refusal: "question", yesNo: false }, question);

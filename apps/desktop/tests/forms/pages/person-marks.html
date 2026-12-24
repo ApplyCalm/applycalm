@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- A made-up form that changes fields only the person fills between the agent's reads (README):
+     "Next" renames each, then draws the first again as another element, then moves it to a frame.
+     The page holds what the person gave: an ID number whose name the guard has no words of, a
+     passport number and a password it then shows. One input is empty when it goes on to ask for a
+     town. A city is the agent's. "?framed" is the frame. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orchard Lane marks</title>
+  </head>
+  <body>
+    <form method="post" action="/applications">
+      <div id="own">
+        <label>Kennitala <input value="120190-7749" /></label>
+      </div>
+      <label><span id="passport">Passport number</span> <input value="PX-5520-17" /></label>
+      <label><span id="word">Lykill</span> <input type="password" value="harbor-22-quill" /></label>
+      <label><span id="reused">Date of birth</span> <input name="reused" /></label>
+      <label>City <input name="city" /></label>
+      <button type="button">Next</button>
+    </form>
+    <script>
+      const own = document.getElementById("own");
+      const say = (id, words) => {
+        document.getElementById(id).textContent = words;
+      };
+      const draw = (words) => {
+        own.innerHTML = `<label>${words} <input value="120190-7749" /></label>`;
+      };
+      const steps = [
+        () => {
+          own.querySelector("label").firstChild.data = "Vottað auðkenni ";
+          say("passport", "Vottað skjal");
+          say("word", "Lykill sýndur");
+          document.querySelector("[type=password]").type = "text";
+          say("reused", "Town");
+        },
+        () => draw("Vottað auðkenni"),
+        () => {
+          own.innerHTML = '<iframe title="Auðkenni" src="?framed"></iframe>';
+        },
+      ];
+      if (location.search === "?framed") {
+        draw("Vottað auðkenni");
+        document.querySelector("form").replaceChildren(own);
+      } else
+        document.querySelector("button").addEventListener("click", () => {
+          steps.shift()();
+        });
+    </script>
+  </body>
+</html>

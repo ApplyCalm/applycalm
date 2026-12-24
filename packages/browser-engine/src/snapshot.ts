@@ -14,11 +14,12 @@ import { type FrameWatch, frameWatchOf } from "./frames.ts";
 import { FAILED_PAGE, lookupFailure, onPublicWeb, type Resolve } from "./guard/public.ts";
 import { readLabelled } from "./labelled.ts";
 import { linksOf } from "./links.ts";
+import { type Found, forgetFound, noneFound } from "./marks.ts";
 import { connectionTo } from "./connection.ts";
 import { readableFor } from "./page-owners.ts";
 import { resolverOf } from "./resolver.ts";
 import { onLoadWithoutDocument } from "./stopped.ts";
-import { type Found, hideValues } from "./values-page.ts";
+import { hideValues } from "./values-page.ts";
 
 export interface Snapshot {
   readonly address: string;
@@ -410,16 +411,9 @@ interface ReaderState {
   readonly found: Found;
 }
 
-/** Forgets what was found the person's, as a new document comes. */
-function forgetFound(found: Found): void {
-  found.theirs.clear();
-  found.guarded.clear();
-}
-
 /** A reader's state before its first read. */
 function newState(): ReaderState {
-  const found: Found = { theirs: new Map(), guarded: new Map() };
-  return { links: new Map(), seen: undefined, documents: 0, commits: 0, found };
+  return { links: new Map(), seen: undefined, documents: 0, commits: 0, found: noneFound() };
 }
 
 function resetSnapshot(state: ReaderState): void {

@@ -17,10 +17,16 @@ export const VIETNAMESE: LanguageWords = {
   asking: "vui, lòng, nhập, của, bạn, điền, anh, chị",
   next: "tiếp theo, tiếp tục, tiếp",
   add: "thêm",
-  before: "lưu, và, đến, bước, trang",
+  saves: "lưu",
+  before: "và, đến, bước, trang",
+  parts: "phần, sang, của",
+  things: "kinh nghiệm, làm việc, học vấn, ngôn ngữ, kỹ năng, công việc, mới, một",
   sends:
     "=gửi, gửi đơn, gửi hồ sơ, nộp, ứng tuyển, hoàn tất, hoàn thành, kết thúc, gửi cv, gửi biểu mẫu, gửi đi",
   refuses:
-    "xác nhận, đăng nhập, đăng ký, tài khoản, đồng ý, chấp nhận, thanh toán, mua, đặt hàng, tệp, tài liệu, đính kèm, ảnh, cv, sơ yếu lý lịch, với, bằng, không cần, tư cách khách, yêu thích, giỏ hàng",
+    "xác nhận, đăng nhập, đăng ký, tài khoản, đồng ý, chấp nhận, thanh toán, mua, đặt hàng, đính kèm, với, bằng, không cần, tư cách khách, yêu thích, giỏ hàng",
+  files: "tệp, tài liệu, ảnh, cv, sơ yếu lý lịch, thư",
+  gives: "gửi, nộp",
+  applications: "đơn, hồ sơ, biểu mẫu, việc gửi",
   and: "và",
 };

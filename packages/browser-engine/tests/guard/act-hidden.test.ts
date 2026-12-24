@@ -173,3 +173,51 @@ void test("a file field the page shows takes no file when what is drawn there se
       "refuse:not_a_file_field",
     );
 });
+
+void test("a school named by a word another language sends with is ticked once its meaning is told", () => {
+  const school = { ...RADIO, name: "Lamar University", drawn: ["Lamar University"] };
+  assert.equal(verdictOf({ ...CHECK, means: "The school" }, school), "allow");
+  const send = { ...RADIO, name: "Lamar sekarang", drawn: ["Lamar sekarang"] };
+  assert.equal(verdictOf({ ...CHECK, means: "The school" }, send), "refuse:not_a_choice");
+});
+
+void test("a short answer that another language sends with is ticked, hidden, drawn over or on a button", () => {
+  for (const name of ["Fine", "Fine Arts", "No", "Yes", "Do", "IN", "OR", "ME", "N/A"]) {
+    for (const element of [RADIO, BOX]) {
+      const styled = { ...element, name, drawn: [name] };
+      assert.equal(verdictOf(CHECK, styled), "allow", name);
+      assert.equal(verdictOf(CHECK, { ...styled, hidden: false }), "allow", name);
+    }
+    const answer: Element = {
+      role: "button",
+      name,
+      tag: "button",
+      type: "button",
+      inForm: true,
+      showsAnswer: true,
+      groups: ["How are you with early starts?"],
+    };
+    assert.equal(verdictOf(CHECK, answer), "allow", name);
+  }
+  for (const name of [
+    "Fine e invia",
+    "Salva e invia",
+    "Weiter und absenden",
+    "Continuar y aplicar",
+    "Submit",
+    "Absenden",
+    "Invia",
+  ])
+    assert.equal(verdictOf(CHECK, { ...RADIO, name, drawn: [name] }), "refuse:not_a_choice", name);
+});
+
+void test("a choice that holds a bank number in its name takes no tick", () => {
+  for (const element of [RADIO, BOX]) {
+    const name = "Pay to DE89 3704 0044 0532 0130 00";
+    assert.equal(verdictOf(CHECK, { ...element, name }), "refuse:bank_number");
+    assert.equal(
+      verdictOf({ ...CHECK, checked: false }, { ...element, name }),
+      "refuse:needs_meaning",
+    );
+  }
+});

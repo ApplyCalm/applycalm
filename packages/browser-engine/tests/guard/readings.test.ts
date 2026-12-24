@@ -6,11 +6,14 @@ import { test } from "node:test";
 import { decideAct } from "../../src/guard/act.ts";
 import { namesSending } from "../../src/guard/sends.ts";
 import { alsoSends } from "../../src/guard/files.ts";
+import { LANGUAGES } from "../../src/guard/languages/all.ts";
+import { phrasesOf } from "../../src/guard/languages/shape.ts";
 import { holdsOdd, isPersonsField } from "../../src/guard/odd.ts";
 import { waysOf } from "../../src/guard/readings.ts";
 import { isNumberName, isShortName, namesADocument } from "../../src/guard/sensitive.ts";
 import { fewestMs, speedTest, within } from "./speed.ts";
 
+const MIXED = ["Japanese", "Chinese", "Korean", "Hindi"];
 /** The labels of `labels` the guard leaves to the agent. */
 const agents = (labels: readonly string[]) => labels.filter((name) => !isPersonsField({ name }));
 
@@ -339,6 +342,34 @@ speedTest("a very long word or a name of many joiners and scripts is read in tim
     "Ticketकी रिपोर्ट ".repeat(50),
   ];
   assert.deepEqual(agents(names), names);
+});
+
+void test("every word for a number in these languages asks for one beside Passport, Card or Account", () => {
+  const numbers = LANGUAGES.filter(({ language }) => MIXED.includes(language)).flatMap(
+    ({ numbers: words }) => phrasesOf(words).filter((word) => word !== "nr"),
+  );
+  assert.ok(numbers.length > 10);
+  const names = [...numbers, "编码", "編碼", "番", "호", "क्र"].flatMap((number) =>
+    ["Passport", "Card", "Account"].flatMap((of) => [`${of}${number}`, `${of} ${number}`]),
+  );
+  assert.deepEqual(agents(names), []);
+  ordinary({ Card선호: "card preference", Accountनंदन: "a made-up name", Card番組: "card show" });
+});
+
+void test("two words with joiners are each read both ways, whichever way the other needs", () => {
+  theirs({
+    "شماره\u200Cسریال گذر\u200Cنامه": "passport's serial number",
+    "گذر\u200Cنامه شماره\u200Cسریال": "passport's serial number",
+    "شماره\u200Cسریال جدید\u200Cترین گذر\u200Cنامه": "the newest passport's serial number",
+    "نام\u200Cخانوادگی و شماره\u200Cسریال گذر\u200Cنامه": "surname, passport's serial number",
+  });
+});
+
+const pair = (name: string, placeholder: string) => isPersonsField({ name, placeholder });
+void test("a name and a placeholder that each read two ways are read in every pair", () => {
+  assert.equal(pair("گذر\u200Cنامه", "شماره\u200Cسریال"), true);
+  assert.equal(pair("شماره\u200Cسریال", "گذر\u200Cنامه"), true);
+  assert.equal(pair("نام\u200Cخانوادگی", "نام\u200Cشما"), false);
 });
 
 void test("words with no joiner that stay in one script are read once, as the page wrote them", () => {

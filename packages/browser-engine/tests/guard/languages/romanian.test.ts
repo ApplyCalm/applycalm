@@ -27,11 +27,17 @@ testLanguage(ROMANIAN, {
     "next: Următorul | Următoarea | Următorul pas | Pasul următor | Pagina următoare | Înainte | Continuă | Continuați | Mai departe | Mergi la pasul următor",
     "save and go on: Salvează și continuă | Salvați și continuați",
     "add: Adaugă experiență | Adăugați studii",
+    "to a step or a page: Continuă la pasul 2 din 3 | Mergi la secțiunea următoare",
+    "add a part: Adaugă educație | Adaugă o limbă | Adaugă altă competență | Adaugă experiență nouă",
   ],
   sends: [
     "send or apply, in other words: Aplicați",
     "send the application: Trimite | Trimiteți | Aplică | Aplică acum | Aplică la acest job | Depune candidatura",
     "finish: Finalizează | Finalizați | Încheie | Gata",
+  ],
+  uploads: [
+    "send a file: Trimite fișier | Trimiteți CV | Trimite scrisoarea",
+    "hand in a file: Depune CV",
   ],
   persons: [
     "sign in or register: Autentificare | Conectare | Conectează-te | Înregistrare | Înregistrează-te | Adaugă cont | Adaugă contul | Continuă cu LinkedIn | Continuă fără înregistrare | Continuă ca invitat",
@@ -39,5 +45,6 @@ testLanguage(ROMANIAN, {
     "pay: Continuă la plată | Plătește | Cumpără | Comandă | Adaugă în coș",
     "a file: Adaugă fișier | Adaugă document | Adaugă atașament | Atașează | Adaugă poză | Adaugă poze | Adaugă foto | Adaugă imagine | Adaugă imagini | Adaugă CV",
     "keep the posting: Adaugă la favorite",
+    "go on with the application: Continuă candidatura | Continuă aplicația | Continuă la formular | Continuă cererea | Continuă la trimitere",
   ],
 });

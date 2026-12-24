@@ -16,14 +16,23 @@ export const ITALIAN: LanguageWords = {
     "passaporto*, carta d'identità, carta di identità, documento d'identità, documento di identità, =patente, patente di guida, permesso di soggiorno, carta di soggiorno, documento di viaggio",
   accounts: "conto, carta",
   numbers: "numero, num, nro, nr",
+  endings: ["i, e, a, o, he, hi"],
+  drops: "aeio",
   asking:
     "il, tuo, la, tua, suo, sua, del, della, di, inserisci, inserire, inserisca, indicare, indica, per, favore",
-  next: "avanti, prossimo, prossima pagina, successivo, pagina successiva, passaggio successivo, continua, continuare, prosegui, procedi",
+  next: "avanti, prossimo, prossima pagina, successivo, pagina successiva, passaggio successivo, continua, continuare, prosegui, procedi, successiva",
   add: "aggiungi, aggiungere",
-  before: "salva, salvare, e, vai, al, alla",
+  saves: "salva, salvare",
+  before: "e, vai, al, alla",
+  parts: "passaggio, pagina, sezione, a, di",
+  things: "esperienza, formazione, lingua, competenza, lavoro, un, una, altra, nuova",
   sends:
     "invia, inviare, invio candidatura, candidati, candidarsi, presenta, concludi, termina, completa, fine, invio la mia candidatura, mi candido",
   refuses:
-    "conferma, confermare, accedi, accesso, registrati, registrazione, iscriviti, account, accetto, accetta, acconsento, autorizzo, paga, pagamento, acquista, ordina, file, documento, documenti, allegato, allegati, allega, foto*, immagine, immagini, cv, curriculum*, con, senza, come ospite, preferiti, carrello",
+    "conferma, confermare, accedi, accesso, registrati, registrazione, iscriviti, account, accetto, accetta, acconsento, autorizzo, paga, pagamento, acquista, ordina, allega, con, senza, come ospite, preferiti, carrello",
+  files:
+    "file, documento, documenti, allegato, allegati, foto*, immagine, immagini, cv, curriculum*, lettera*",
+  gives: "invia, inviare, presenta, presentare",
+  applications: "candidatura*, domanda*, modulo*, invio*, conclusione",
   and: "e",
 };
