@@ -76,7 +76,7 @@ import { stoppedEnd, type TurnEnd, turnEnd } from "./job-turn-end.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { latestRequest } from "./current-request.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { ownSetupAsks } from "./own-setup.ts";
+import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
 import type { UnderWay } from "./under-way.ts";
@@ -209,6 +209,7 @@ interface Begun {
 
 export interface JobRuns
   extends Resumed, Endings, TabUsers, HeldTabs, Going, Steering, PersonActs, Moves, Lined {
+  readonly ownSetupWorks: OwnSetups["ownSetupWorks"];
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
   readonly send: (sent: string, search: number | null) => Promise<StartResult>;
@@ -515,6 +516,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     },
     takeControl: (move) => takeControl(runs, move),
     ...steeringOf(runs),
+    ...ownSetupsOf(runs),
     ...tabUsers(readers),
     runForHold: (id) => heldRun(runs, id),
     ...heldTabs(runs, () => readers.currentApplication(), turns.used),

@@ -64,6 +64,8 @@ export interface Runs {
   readonly beside: PersonHelpers;
   /** What the agents of turns with the person's own setup ask them before they act. */
   readonly approvals: Approvals;
+  /** The runs at work whose agent has the person's own tools, a shell among them. */
+  readonly ownSetups: Set<number>;
   /** The question about its provider each application's last turn ended with. */
   readonly asked: Map<number, ProviderQuestion>;
   /** How the person stopped each turn they stopped. Any other turn stopped was for a newer one. */
@@ -99,6 +101,7 @@ export function sharedRuns(options: JobRunOptions, readers: ReaderManager): Runs
     helpers: new Map(),
     beside: personHelpers(options, quitting),
     approvals: approvals(options),
+    ownSetups: new Set(),
     asked: new Map(),
     stoppedBy: new WeakMap(),
     ends: turnEnds(),

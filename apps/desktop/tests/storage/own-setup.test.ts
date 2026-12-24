@@ -12,13 +12,19 @@ import {
   listConfirmedSites,
   proposeRoute,
   revokeConfirmedSite,
+  runsOf,
   startRun,
 } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
+import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect, ManagedRuntime, References } from "effect";
 import { answerCard } from "../../../../packages/core/tests/site-card.ts";
-import { onEmployerSite } from "../../src/main/own-setup.ts";
+import { approvals } from "../../src/main/job-approvals.ts";
+import { lastSteps } from "../../src/main/job-cleanup.ts";
+import { onEmployerSite, ownSetupAsks, ownSetupsOf } from "../../src/main/own-setup.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
+import { emptyServer, setup, words } from "./job-run-setup.ts";
 
 type Route = Parameters<typeof proposeRoute>[1];
 
@@ -168,4 +174,56 @@ void test("a route moved off an unconfirmed employer site while it is read is re
       reads,
       Array.from({ length: 10 }, () => false),
     );
+  }));
+
+void test("a turn counts from before its agent starts until its last step, also once the setting is off", () =>
+  inWorkspace(async (workspace, folder) => {
+    const link = "https://orchard.example/jobs/1";
+    const { application, run } = await workspace(
+      confirmed(folder, link, "https://careers.orchard.example/form"),
+    );
+    const set = { on: false };
+    const made = await setup(workspace, folder, () => fakeHarness([]));
+    const options = { ...made.options, ownSetup: () => set.on, changed: () => undefined };
+    const runs = {
+      ownSetups: new Set<number>(),
+      quitting: {
+        now: false,
+        turns: new Set<Promise<unknown>>(),
+        ofJob: new Map(),
+        deleted: new Set<number>(),
+      },
+      approvals: approvals(options),
+      options,
+    };
+    const { ownSetupWorks } = ownSetupsOf(runs);
+    const scope = { application, link, turn: words(link), tools: emptyServer };
+    const held = {
+      run,
+      agent: runAgent(folder, { language: "en", appearance: "light" }, undefined),
+      ended: new AbortController().signal,
+    };
+    const noted = async () =>
+      (await workspace(runsOf(application))).flatMap(({ events }) =>
+        events.filter(({ kind }) => kind === "ownSetup"),
+      ).length;
+    assert.equal(await ownSetupAsks(runs, scope, held), undefined);
+    assert.deepEqual([ownSetupWorks(), await noted()], [false, 0]);
+    set.on = true;
+    // Seen as the note for the feed is written, so no phone touches the tab as the agent starts.
+    const seen: boolean[] = [];
+    const watched: Workspace = (effect) => {
+      seen.push(ownSetupWorks());
+      return workspace(effect);
+    };
+    const asks = await ownSetupAsks(
+      { ...runs, options: { ...runs.options, workspace: watched } },
+      scope,
+      held,
+    );
+    assert.deepEqual([typeof asks, seen, await noted()], ["function", [false, true], 1]);
+    set.on = false;
+    assert.equal(ownSetupWorks(), true);
+    for (const step of lastSteps(runs, scope, run, {})) await step();
+    assert.equal(ownSetupWorks(), false);
   }));
