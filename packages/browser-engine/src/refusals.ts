@@ -2,7 +2,7 @@
 import type { Element } from "./guard/act.ts";
 import type { OptionAt } from "./options.ts";
 
-/** What an act is about to change: the element as the guard read it, and its frame's address. */
+/** What an act is about to change: the element as the page shows it now, and its frame's address. */
 export interface ActAt {
   readonly address: string;
   readonly control: Element;

@@ -11,34 +11,14 @@ const NAMED_MS = 1000;
 // The roles of the elements an act presses or opens by script, each checked just before.
 const PRESSED_ROLES = ["button", "checkbox", "combobox", "radio", "switch"] as const;
 
-// Every role the guard lets an act change, for one the person said yes to by its name.
-const ACTED_ROLES = [
-  ...PRESSED_ROLES,
-  "link",
-  "listbox",
-  "menuitemcheckbox",
-  "menuitemradio",
-  "option",
-  "searchbox",
-  "slider",
-  "spinbutton",
-  "textbox",
-] as const;
-
 /**
  * Whether the element of `ref` still has the role and name the agent read, so a page that changes
- * it in place gets no press meant for another. `asked` is for an act the person is asked about,
- * whatever it does. It asks Playwright, as a new snapshot of the element would make every other ref
- * of the read name nothing.
+ * it in place gets no press meant for another. It asks Playwright, as a new snapshot of the element
+ * would make every other ref of the read name nothing.
  */
-export async function stillNamed(
-  tab: Page,
-  ref: string,
-  seen: Seen,
-  asked: boolean,
-): Promise<boolean> {
+export async function stillNamed(tab: Page, ref: string, seen: Seen): Promise<boolean> {
   if (isOwnRef(ref)) return stillDrawn(tab, ref);
-  const role = (asked ? ACTED_ROLES : PRESSED_ROLES).find((one) => one === seen.role);
+  const role = PRESSED_ROLES.find((one) => one === seen.role);
   if (role === undefined) return false;
   // A read leaves out a name past 900 characters, so one it shows none of has none or a long one.
   const name = seen.name === "" ? /^$|^.{901}/s : seen.name;

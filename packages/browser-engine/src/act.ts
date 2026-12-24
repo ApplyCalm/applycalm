@@ -273,6 +273,7 @@ interface OnElement {
   readonly stops: AbortSignal;
   readonly playbookFor?: ((url: string) => GuardPlaybook | undefined) | undefined;
   readonly before?: ActScope["before"];
+  readonly shownNow: PageReader["shownNow"];
 }
 
 /** What the guard reads of `element`, with the words beside a button that opens a list. */
@@ -318,6 +319,30 @@ async function notAllowed(
     : undefined;
 }
 
+/**
+ * What stops the act on `element` as its person is asked: the guard, once more, or `before`. Both
+ * judge what the page shows now, as the words around an element can change while its card waits.
+ */
+async function stoppedNow(
+  element: ElementHandle,
+  on: OnElement,
+  at: FrameAt,
+  option: OptionAt | undefined,
+): Promise<ActResult | undefined> {
+  if (on.before === undefined) return undefined;
+  const all = await on.shownNow(on.tab);
+  const seen = all?.get(on.act.ref);
+  if (all === undefined || seen === undefined || keyOf(seen) !== keyOf(on.seen))
+    return { refused: "unknown_element" };
+  const control = await readControl(element, { ...on, seen, all });
+  const refused = await notAllowed(on, control, at);
+  if (refused !== undefined) return refused;
+  stillAtWork(on.ended, on.mayDrive);
+  const { address } = at;
+  const stopped = on.before({ address, control, ...(option === undefined ? {} : { option }) });
+  return stopped === undefined ? undefined : { refused: stopped };
+}
+
 async function actOnElement(
   element: ElementHandle,
   on: OnElement,
@@ -355,18 +380,13 @@ async function actOnElement(
   if (sends !== undefined) return sends;
   // No press can reach a box its page hides or draws over, so the tick goes to the control itself.
   const ticks = checks && (hidden || drawn !== undefined);
-  // The person says yes to an element by its name, so an act that asks them checks it whatever it does.
-  const asked = on.before !== undefined;
-  const named = asked || presses || opens || hidden || ticks;
-  if (named && !(await stillNamed(on.tab, on.act.ref, on.seen, asked)))
+  if ((presses || opens || hidden || ticks) && !(await stillNamed(on.tab, on.act.ref, on.seen)))
     return { refused: "unknown_element" };
   const chosen = await chosenIn(element, control, on.act);
   if ("refused" in chosen) return chosen;
+  const stopped = await stoppedNow(element, on, at, chosen.option);
+  if (stopped !== undefined) return stopped;
   stillAtWork(on.ended, on.mayDrive);
-  const { option } = chosen;
-  const given = option === undefined ? {} : { option };
-  const stopped = on.before?.({ address: at.address, control, ...given });
-  if (stopped !== undefined) return { refused: stopped };
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
   return perform(element, control, on.act, { ...on, ...chosen });
@@ -467,6 +487,7 @@ export async function actTab(reader: PageReader, scope: ActScope, asked: Act): P
       stops: AbortSignal.any([scope.ended, ...(scope.taken === undefined ? [] : [scope.taken])]),
       playbookFor: scope.playbookFor,
       before: scope.before,
+      shownNow: reader.shownNow,
     };
     const lookup = await agentMoves(() =>
       withElement(tab, act.ref, (element) =>

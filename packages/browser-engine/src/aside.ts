@@ -93,6 +93,19 @@ export function timedReads(connection: Connection, { isOld, forget }: LastRead, 
   return { agents: (stops?: AbortSignal) => read(false, drop, stops), aside };
 }
 
+/** What `read` gives of the tab within `limit` milliseconds, in a turn that already acts on it. */
+export const nowOf =
+  <A>({ isOld, forget }: LastRead, limit: number, read: (tab: Page) => Promise<A>) =>
+  async (tab: Page): Promise<A | undefined> => {
+    try {
+      const now = await within(limit, () => read(tab), undefined);
+      return "value" in now ? now.value : undefined;
+    } finally {
+      // As after a read aside, a frame's old refs could name the fields of its new document.
+      if (isOld()) forget();
+    }
+  };
+
 /** How a read for the person reaches the tab. */
 export interface AsideReads {
   readonly inTurn: InTurn;

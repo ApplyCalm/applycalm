@@ -8,6 +8,7 @@ import type { ActAt } from "@applycalm/browser-engine/refusals";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
 
 type Asked = (ref: string) => Act;
+const typed: Asked = (ref) => ({ kind: "type", ref, text: "Mira" });
 const chosen =
   (option: string, means?: string): Asked =>
   (ref) => ({ kind: "select", ref, option, ...(means === undefined ? {} : { means }) });
@@ -39,6 +40,18 @@ async function readOnce(tab: Tab, found: (seen: Seen) => boolean) {
 
 const named = (name: string) => (seen: Seen) => seen.name === name;
 
+/** The words beside a field with no name of its own, before and after the page changes them. */
+async function besideIn(tab: Tab) {
+  const { look } = await readOnce(tab, ({ beside }) => beside === "Work email");
+  const before = await look(typed);
+  await inPage(tab.page, 'document.getElementById("about").textContent = "Referee email"; null');
+  const after = await look(typed);
+  return [before, after].map(({ answer, seen }) => ({
+    answer,
+    beside: seen.map(({ control }) => control.beside),
+  }));
+}
+
 const optionsOf = ({ seen }: { readonly seen: readonly ActAt[] }) =>
   seen.map(({ option }) => option);
 
@@ -62,6 +75,8 @@ async function pageIn(tab: Tab) {
   const account = await plots.look(ofPlots("Most of them"));
   const languages = await readOnce(tab, named("Languages"));
   const standing = await languages.look(chosen("Arabic"));
+  const nickname = await readOnce(tab, ({ beside }) => beside === "Nickname");
+  const quiet = await nickname.act(typed, () => undefined);
   const tools = await readOnce(tab, named("Own tools"));
   await tools.act(chosen("No"), () => undefined);
   const beds = await readOnce(tab, named("Beds you dug"));
@@ -74,8 +89,10 @@ async function pageIn(tab: Tab) {
     noOption,
     account,
     standing,
+    quiet: { answer: quiet, value: await value("nickname") },
     alike: await inPage(tab.page, 'document.getElementById("tools").selectedIndex'),
     drawn: { answers: [drawnByValue, drawnByWords], values: drawn },
+    beside: await besideIn(tab),
     moved: await movedIn(tab),
   };
 }

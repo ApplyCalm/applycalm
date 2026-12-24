@@ -57,6 +57,7 @@ void test(
       noOption: { answer: { refused: "no_such_option" }, seen: [] },
       account: { answer: { refused: "bank_number" }, seen: [] },
       standing: { answer: { refused: "drawn_list" }, seen: [] },
+      quiet: { answer: { acted: true }, value: "Mira" },
       // Two options of one value are told apart by their words and their place.
       alike: 1,
       // A drawn list's options are known once it opens, so the words asked about must be its own.
@@ -64,6 +65,10 @@ void test(
         answers: [{ refused: "no_such_option", options: ["0", "1"], more: false }, { acted: true }],
         values: ["", "1"],
       },
+      beside: [
+        { answer: WAITS, beside: ["Work email"] },
+        { answer: WAITS, beside: ["Referee email"] },
+      ],
       moved: [
         [{ label: "Morning", value: "early", place: 1 }],
         [{ label: "Evening", value: "Morning", place: 2 }],
