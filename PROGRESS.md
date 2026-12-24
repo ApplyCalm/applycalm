@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
 - 2026-12-25 Taking a site back in Settings stops an agent that is still starting for it, so your profile and CV don't go to your AI provider. An agent that already has its task goes on, and may no longer act on that site.
 - 2026-12-25 Undo on a deleted draft waits while the drafts are read, so a press is never lost. A chip over the message box loses the name of what you deleted, and says why it sends nothing once you took the site back.
 - 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A Stop from a phone after Force stop no longer hides that force was used. The feed still says it.
 - 2026-12-24 Force stop first makes the agent's programs stand still, so none starts another as it ends. It never ends a program that got the number of one that ended, and on Windows it waits until the agent has ended.
 - 2026-12-24 An AI tool killed for a tool outside the lockdown leaves no program of its group running either.
-- 2026-12-24 Force stop takes the place of Stop when an agent has not answered for 9.5 seconds. The feed says it was used, and a new agent can start at once.
