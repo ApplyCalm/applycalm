@@ -1,5 +1,5 @@
 // A phone with one application open, against the real connection. The test plays the computer.
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
+import type { CvApproved, PhoneJob } from "@applycalm/core/phone-link/job";
 import type { FromPhone } from "@applycalm/core/phone-link/messages";
 import { JobDesk } from "../../src/jobs/desk.ts";
 import type { JobShown, OpenJob } from "../../src/jobs/open-job.ts";
@@ -52,7 +52,7 @@ export const callsOf = ({ heard }: Guest, name: Call["name"]): Call[] =>
 export const callTo = (guest: Guest, name: Call["name"], count = 1): Promise<Call> =>
   until(() => callsOf(guest, name)[count - 1]);
 
-export const give = (guest: Guest, { id }: Call, value?: PhoneJob | boolean) =>
+export const give = (guest: Guest, { id }: Call, value?: PhoneJob | CvApproved | false) =>
   guest.end.send({ type: "answer", id, done: true, ...(value === undefined ? {} : { value }) });
 
 export const refuse = (guest: Guest, { id }: Call) =>

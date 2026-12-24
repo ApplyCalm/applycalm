@@ -16,9 +16,17 @@ export type Ask = (name: CallName, input: Schema.Json) => Promise<CallEnd>;
  * - `answered`: it asks that no more, so it took this answer or one given to it.
  * - `changed`: something else waits by now, or the computer was answered first.
  * - `cvChanged`: the CV is no longer the one they read.
+ * - `cvAtWork`: the agent works on their comments on the CV.
  * - `notTaken`: the computer refused, and still asks the same.
  */
-export type Told = "lost" | "notArrived" | "answered" | "changed" | "cvChanged" | "notTaken";
+export type Told =
+  | "lost"
+  | "notArrived"
+  | "answered"
+  | "changed"
+  | "cvChanged"
+  | "cvAtWork"
+  | "notTaken";
 
 export interface JobShown {
   /** Undefined until the computer gave it, since the app started. */
@@ -51,10 +59,19 @@ const NOTHING: JobShown = {
   told: undefined,
 };
 
+/** Why the computer did not take a press on the CV, which it says in its answer. */
+function cvTold(value: unknown, waits: boolean): Told | undefined {
+  if (value === "agentAtWork") return "cvAtWork";
+  if (value === "notWaiting") return "changed";
+  if (value === "changed") return "cvChanged";
+  // Comments get false for both reasons. The CV they read is still there while the agent works.
+  if (value === false) return waits ? "cvAtWork" : "cvChanged";
+  return undefined;
+}
+
 function toldOf({ press, end }: Pressed, job: PhoneJob): Told | undefined {
-  // The computer answers false alone where the CV changed since the person read it.
-  if (end.state === "done") return end.value === false ? "cvChanged" : undefined;
   const waits = stillWaits(press, job);
+  if (end.state === "done") return cvTold(end.value, waits);
   if (end.state === "refused") return waits ? "notTaken" : "changed";
   return waits ? "notArrived" : "answered";
 }

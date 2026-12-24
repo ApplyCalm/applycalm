@@ -29,7 +29,12 @@ export type Press =
   | { readonly name: "skipJob"; readonly input: string }
   | {
       readonly name: "approveCv";
-      readonly input: On & { readonly revision: string; readonly kept: readonly number[] };
+      /** `own` sends the person's own file, and else ApplyCalm's PDF goes. */
+      readonly input: On & {
+        readonly revision: string;
+        readonly kept: readonly number[];
+        readonly own: boolean;
+      };
     }
   | {
       readonly name: "askCvChanges";
