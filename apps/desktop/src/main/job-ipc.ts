@@ -73,6 +73,7 @@ import { yesTo } from "./provider-answer.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { serveSearches } from "./searches-ipc.ts";
+import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -461,5 +462,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveMessages(window, services, ordered);
   serveRecord(window, services);
   serveSearches(window, services);
+  serveStash(window, services);
   if (runs.line !== undefined) serveLine(window, reported(runs.line, services.actionFailed));
 }

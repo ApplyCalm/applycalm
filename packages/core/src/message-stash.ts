@@ -1,0 +1,63 @@
+// The messages the person put aside in an application, in a file beside its pictures. It goes with
+// the application when it is deleted, and with the workspace when it is copied. No turn reads it.
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { Schema } from "effect";
+import { folderOf } from "./attachments.ts";
+import { isMissing, writePrivateFile } from "./private-file.ts";
+import { Stash, STASH_MOST, type StashedDraft } from "./stashed-message.ts";
+
+const parse = Schema.decodeUnknownSync(Schema.fromJsonString(Stash));
+
+const fileOf = (workspace: string, application: number) =>
+  join(folderOf(workspace, application), "stash.json");
+
+/** Swaps the whole file in, so a crash leaves the old one or the new one and no half. */
+async function write(file: string, stash: Stash): Promise<Stash> {
+  if (stash.length === 0) {
+    await rm(file, { force: true });
+    return stash;
+  }
+  await mkdir(dirname(file), { recursive: true });
+  await writePrivateFile(`${file}.part`, JSON.stringify(stash), { flush: true });
+  await rename(`${file}.part`, file);
+  return stash;
+}
+
+/** What is put aside in `application`, the newest first. It fails on a file it cannot read. */
+export async function readStash(workspace: string, application: number): Promise<Stash> {
+  let text: string;
+  try {
+    text = await readFile(fileOf(workspace, application), "utf8");
+  } catch (error) {
+    if (isMissing(error)) return [];
+    throw error;
+  }
+  return parse(text);
+}
+
+/** Puts `draft` aside and answers with the stash, which holds it once this is over. */
+export async function putAside(
+  workspace: string,
+  application: number,
+  draft: StashedDraft,
+): Promise<Stash> {
+  const stash = await readStash(workspace, application);
+  if (stash.length >= STASH_MOST) throw new Error("The stash is full");
+  const added = { id: randomUUID(), at: new Date().toISOString(), ...draft };
+  return write(fileOf(workspace, application), [added, ...stash]);
+}
+
+/** Takes the message `id` out, if it is still there, and answers with the others. */
+export async function dropStashed(
+  workspace: string,
+  application: number,
+  id: string,
+): Promise<Stash> {
+  const stash = await readStash(workspace, application);
+  return write(
+    fileOf(workspace, application),
+    stash.filter((message) => message.id !== id),
+  );
+}

@@ -2,6 +2,7 @@
 // turn and the next, and what the page asked the app to keep, also when it asks as the app waits.
 import { CHANNELS } from "../shared/bridge.ts";
 import { FOLLOW_UP_CHANNELS } from "../shared/follow-ups.ts";
+import { STASH_CHANNELS } from "../shared/message-stash.ts";
 import { SCOUT_CHANNELS } from "../shared/scout.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
@@ -36,6 +37,8 @@ const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.removeJobMessage,
   CHANNELS.steerJobMessage,
   CHANNELS.clearJobMessages,
+  STASH_CHANNELS.put,
+  STASH_CHANNELS.drop,
   CHANNELS.answerSite,
   CHANNELS.answerQuestion,
   CHANNELS.answerQuestionPictures,

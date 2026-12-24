@@ -31,6 +31,7 @@ import { hasDropped, onDropped } from "./dropped-pictures.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
+import { StashControl } from "./StashControl.tsx";
 import { fillsAgain } from "./live-fill.ts";
 import { helperWorks } from "./live-helpers.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
@@ -246,8 +247,8 @@ const sendable = (text: string): boolean => {
   return length > 0 && length <= MESSAGE_MAX;
 };
 
-/** The agent that runs application `id`'s next turn, which the main process keeps. */
-function LiveAgentPicker({
+/** The messages put aside in application `id`, and the agent that runs its next turn. */
+function LiveTools({
   id,
   view,
   state,
@@ -257,12 +258,19 @@ function LiveAgentPicker({
   readonly state: SettingsState;
 }) {
   useShownAgent(view.agent);
+  // The Arabic picker keeps its place by the paperclip, so the bookmark comes after it there.
+  const after = useLanguage() === "ar";
+  const stash = <StashControl application={id} />;
   return (
-    <SettingsAgentPicker
-      agent={view.agent}
-      settings={state.settings}
-      onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
-    />
+    <>
+      {after ? null : stash}
+      <SettingsAgentPicker
+        agent={view.agent}
+        settings={state.settings}
+        onPick={(change) => window.applycalm.pickJobAgent({ application: id, ...change })}
+      />
+      {after ? stash : null}
+    </>
   );
 }
 
@@ -382,7 +390,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   onStop={() => window.applycalm.stopJob(id, turn?.turnId)}
                   tools={
                     view === undefined || off ? null : (
-                      <LiveAgentPicker id={id} view={view} state={state} />
+                      <LiveTools id={id} view={view} state={state} />
                     )
                   }
                 />

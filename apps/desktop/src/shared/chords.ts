@@ -45,6 +45,9 @@ export const ADDRESS: Chord = { letter: "l", shift: false };
 /** T3 Code's `mod+shift+v`, which pastes as plain text and keeps a long paste in the message. */
 export const PASTE_INLINE: Chord = { letter: "v", shift: true };
 
+/** T3 Code's `mod+s`, which puts the message in the box aside, or takes one back into an empty box. */
+export const STASH: Chord = { letter: "s", shift: false };
+
 /** Whether `mod` alone is held: Cmd on a Mac, and Ctrl elsewhere. */
 export function modHeld(
   press: Pick<KeyPress, "metaKey" | "ctrlKey" | "altKey">,

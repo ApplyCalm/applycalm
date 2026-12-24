@@ -16,6 +16,7 @@ import {
   PREVIOUS_APPLICATION,
   SETTINGS,
   SIDEBAR_TOGGLE,
+  STASH,
   UNDO,
 } from "../../shared/chords.ts";
 import { chordLabel, heldLabel, onMac } from "../shortcuts.ts";
@@ -163,6 +164,11 @@ export function ShortcutsSettings({ state }: { readonly state: SettingsState }) 
         <Keys action={t("settings.shortcuts.sendAndNext")} {...queue[sendKey]} />
         <Keys action={t("settings.shortcuts.line")} keys={held(enter, false, true)} />
         <Keys action={t("settings.shortcuts.paste")} keys={chord(PASTE_INLINE)} />
+        <Keys
+          action={t("settings.shortcuts.stash")}
+          keys={chord(STASH)}
+          note={t("settings.shortcuts.stashNote")}
+        />
         <Keys
           action={t("settings.shortcuts.recall")}
           keys={held("↑", false, false)}

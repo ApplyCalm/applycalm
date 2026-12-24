@@ -1,11 +1,12 @@
 import type { ApplyCalmBridge } from "../shared/bridge.ts";
 import type { FollowUpBridge } from "../shared/follow-ups.ts";
+import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
 import type { LineBridge } from "../shared/waiting-line.ts";
 
 declare global {
   interface Window {
     /** Set by the preload script. */
-    readonly applycalm: ApplyCalmBridge & FollowUpBridge & ScoutBridge & LineBridge;
+    readonly applycalm: ApplyCalmBridge & FollowUpBridge & ScoutBridge & LineBridge & StashCalls;
   }
 }
