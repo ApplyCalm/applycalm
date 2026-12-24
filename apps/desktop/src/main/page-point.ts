@@ -15,6 +15,8 @@ export type { PersonReads } from "./page-pointing.ts";
 export interface ServedPointing extends Required<KeyOptions> {
   /** Hears the page on show at each change of the tabs. */
   readonly shows: (page: WebContents) => void;
+  /** Hears which application the person opens. */
+  readonly opens: (application?: number) => void;
 }
 
 /** Answers the page's calls to point at the fields of the tab on show. */
@@ -27,7 +29,7 @@ export function servePointing(window: BrowserWindow, reads: PersonReads): Served
     onEscape: () => takeKeys(window),
     now: Date.now,
   });
-  const { begin, stop, pointer, shows, check, moved, takesKey, takesMouse } = pointing;
+  const { begin, stop, pointer, shows, opens, check, moved, takesKey, takesMouse } = pointing;
   const followed = new WeakSet<WebContents>();
   handle(window, CHANNELS.pointAtPage, PageAskToPointSchema, begin);
   handle(window, CHANNELS.stopPointing, PointingNameSchema, stop);
@@ -46,6 +48,7 @@ export function servePointing(window: BrowserWindow, reads: PersonReads): Served
       }
       shows(page);
     },
+    opens,
     takesKey,
     takesMouse,
   };

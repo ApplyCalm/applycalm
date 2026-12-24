@@ -11,6 +11,7 @@ import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { BrowserWindow, nativeImage, type WebContents } from "electron";
 import { Schema } from "effect";
+import { pointApartOnTab } from "./tab-point-apart.ts";
 import { pointBusyOnTab } from "./tab-point-busy.ts";
 import { pointEndsOnTab } from "./tab-point-ends.ts";
 import { pointNamesOnTab } from "./tab-point-names.ts";
@@ -171,7 +172,12 @@ async function pointsOn(tab: BrowserTab, takes: { mouse?: Takes }) {
 
 type Takes = (type: string, at: { x: number; y: number }) => void;
 
-const OTHERS = { "#busy": pointBusyOnTab, "#ends": pointEndsOnTab, "#names": pointNamesOnTab };
+const OTHERS = {
+  "#apart": pointApartOnTab,
+  "#busy": pointBusyOnTab,
+  "#ends": pointEndsOnTab,
+  "#names": pointNamesOnTab,
+};
 
 /** What the end of its address names, as point-busy.e2e.ts asks, or the run of point.e2e.ts. */
 export async function pointOnTab(run: { readonly page: string; readonly result: string }) {

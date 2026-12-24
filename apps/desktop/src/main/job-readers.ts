@@ -1,4 +1,4 @@
-// Per-application page reader lifecycle: keeps one active reader while preserving each
+// Per-application page reader lifecycle: keeps the agent's one active reader while preserving each
 // application's named hosts across application switches (ARCHITECTURE §4.4, Next 42).
 import { dropForms } from "@applycalm/browser-engine/held";
 import { type PageReader, pageReaderFor, READ_LIMIT_MS } from "@applycalm/browser-engine/snapshot";
@@ -37,37 +37,56 @@ export interface ReaderManager {
   readonly startEnded: (application: number, takes: boolean) => void;
 }
 
-// One reader at a time, each application's named hosts kept across switches.
-function oneReader() {
-  const hostsByApp = new Map<number, Set<string>>();
-  let reading:
-    | { readonly application: number; readonly page: WebContents; readonly reader: PageReader }
-    | undefined;
-  // A turn that starts as the person's reader opens waits, or it would get the one closing.
-  const { inTurn } = oneAtATime();
-  const open = async (page: WebContents, application: number) => {
-    if (reading?.application === application && reading.page === page) return reading.reader;
-    // A form held for another application stays on its line until this turn's harness hands the
-    // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
-    if (reading !== undefined) {
-      hostsByApp.set(reading.application, new Set(reading.reader.namedHosts()));
-      await reading.reader.close();
-    }
-    reading = {
-      application,
-      page,
-      reader: pageReaderFor(page, READ_LIMIT_MS, hostsByApp.get(application) ?? [], application),
-    };
-    return reading.reader;
-  };
-  return (page: WebContents, application: number) => inTurn(() => open(page, application));
+/** A reader, with the page it reads and the application it reads for. */
+interface Reading {
+  readonly application: number;
+  readonly page: WebContents;
+  readonly reader: PageReader;
 }
 
-/** Reads the tab for the person of an application that has it. */
-function forPerson(tab: () => WebContents, open: ReturnType<typeof oneReader>): PersonReads {
-  return async (application) => {
-    const page = tab();
-    return tabOwners.ownerOf(page.id) === application ? open(page, application) : undefined;
+/**
+ * The agent's reader, and the person's while they point at a page kept beside the agent's. A page
+ * has one reader at most, so both use it where the page is the same. Each application's named
+ * hosts are kept across switches.
+ */
+function tabReaders() {
+  const hostsByApp = new Map<number, Set<string>>();
+  const now: Record<"agents" | "persons", Reading | undefined> = {
+    agents: undefined,
+    persons: undefined,
+  };
+  // A turn that starts as the person's reader opens waits, or it would get the one closing.
+  const { inTurn } = oneAtATime();
+  const open = async (whose: keyof typeof now, page: WebContents, application: number) => {
+    const before = [now.agents, now.persons];
+    const fits = before.find((one) => one?.page === page && one.application === application);
+    // Another application's reader of the page goes, whoever asked for it.
+    if (now.agents !== fits && now.agents?.page === page) now.agents = undefined;
+    if (now.persons !== fits && now.persons?.page === page) now.persons = undefined;
+    now[whose] = fits;
+    // A form held for another application stays on its line until this turn's harness hands the
+    // agent the task, which drops it, so a harness that fails before then leaves it (§4.4).
+    for (const one of new Set(before)) {
+      if (one === undefined) continue;
+      const named = hostsByApp.get(one.application) ?? [];
+      hostsByApp.set(one.application, new Set([...named, ...one.reader.namedHosts()]));
+      if (one !== now.agents && one !== now.persons) await one.reader.close();
+    }
+    if (fits !== undefined) return fits.reader;
+    const hosts = hostsByApp.get(application) ?? [];
+    const reader = pageReaderFor(page, READ_LIMIT_MS, hosts, application);
+    now[whose] = { application, page, reader };
+    return reader;
+  };
+  /** The reader of the page on show for a person who points at it, only while it is their form's. */
+  const personReads: PersonReads = async (application, page) =>
+    tabOwners.ownerOf(page.id) === application
+      ? inTurn(() => open("persons", page, application))
+      : undefined;
+  return {
+    agents: (page: WebContents, application: number) =>
+      inTurn(() => open("agents", page, application)),
+    personReads,
   };
 }
 
@@ -112,7 +131,7 @@ const usersOf = (kept: KeptForms["kept"], user: () => number | undefined) => (ta
 };
 
 /**
- * Keeps one reader at a time while preserving named hosts per application across switches, and
+ * Keeps the agent's reader while preserving named hosts per application across switches, and
  * tells `changed` of each application the tab passes from or to, as its held forms' Send it waits
  * while another application's turn has the tab (Next 340). The tabs `beside` keeps apart from the
  * agent's stay with their application, whoever works on the agent's.
@@ -123,7 +142,7 @@ export function readerManager(
   beside: Partial<KeptForms> = {},
 ): ReaderManager {
   const { kept } = beside;
-  const open = oneReader();
+  const readers = tabReaders();
   const user = tabUser(tab, changed);
   const { bind } = user;
   let lent: { readonly tab: number; readonly from: number; readonly to: number } | undefined;
@@ -151,9 +170,9 @@ export function readerManager(
       const page = tab();
       // Lent before the reader it had closes, so a Send it pressed meanwhile finds the tab lent.
       lend(application);
-      return open(page, application);
+      return readers.agents(page, application);
     },
-    personReads: forPerson(tab, open),
+    personReads: readers.personReads,
     // The reader stays until the next turn asks for one, as no tool of a turn over reads with it.
     giveBack: (application) => {
       if (lent?.to !== application) return;

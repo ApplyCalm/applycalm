@@ -151,6 +151,10 @@ export const pointInHost = (folder: string, address: string) => runHost(folder, 
 export const pointBusyInHost = (folder: string, address: string) =>
   runHost(folder, `${address}#busy`, "point");
 
+/** Runs tab-host.ts's pointing in one application's form while the agent works in another's. */
+export const pointApartInHost = (folder: string, address: string) =>
+  runHost(folder, `${address}#apart`, "point");
+
 /** Runs tab-host.ts's look at what the fields of the page at `address` are named by. */
 export const pointNamesInHost = (folder: string, address: string) =>
   runHost(folder, `${address}#names`, "point");

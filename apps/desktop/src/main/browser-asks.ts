@@ -22,7 +22,7 @@ export const askedByBrowser = (
   keptTabMoved: (application: number) => runs()?.keptTabMoved(application),
   onSwitch: (application: number) => runs()?.tabsSwitched(application),
   onCrash: (tabId: number) => runs()?.pageCrashed(tabId),
-  personReads: ((application) =>
-    runs()?.personReads(application) ?? Promise.resolve(undefined)) satisfies PersonReads,
+  personReads: ((application, page) =>
+    runs()?.personReads(application, page) ?? Promise.resolve(undefined)) satisfies PersonReads,
   personMoves: async (move?: "reload") => runs()?.takeControl(move).catch(takeFailed),
 });
