@@ -32,9 +32,10 @@ export function onComputerOnly(job: PhoneJob): boolean {
   return questions.length === 0 && site === null && fit === null && cvChanges === null;
 }
 
-/** What the card of the agent at work says: what it does, or that it waits for the computer. */
+/** What the card of the agent at work says: what it does, or that it waits for the computer. It
+ * works on while a helper asks. */
 export function workOf(job: PhoneJob): "onComputer" | "revising" | "starting" | "working" {
-  if (onComputerOnly(job)) return "onComputer";
+  if (onComputerOnly(job) && job.waits !== "helper") return "onComputer";
   if (revising(job)) return "revising";
   return job.turn === null ? "starting" : "working";
 }
