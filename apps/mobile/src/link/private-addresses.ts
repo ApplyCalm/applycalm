@@ -2,13 +2,20 @@
 // React Native's WebSocket goes past iOS's rule against plain connections and Android has none for
 // a range. On Android the build also keeps a connection from being sent on (native-code.ts).
 
-/** The private networks the computer listens on, and the phone itself, where a simulator finds it. */
+/** The private networks the computer listens on, the phone itself, where a simulator finds it, and
+ * the two ranges of Tailscale. No address on the internet is in any of them. */
 export const PRIVATE_RANGES = [
   "10.0.0.0/8",
   "172.16.0.0/12",
   "192.168.0.0/16",
   "127.0.0.0/8",
+  "100.64.0.0/10",
+  "fd7a:115c:a1e0::/48",
 ] as const;
+
+/** The first three groups of each IPv6 address Tailscale gives out. */
+const TAILSCALE = "fd7a:115c:a1e0";
+const GROUP = /^[\da-f]{1,4}$/i;
 
 // No zero in front, since some programs read such a number in base 8.
 const PART = /^(?:0|[1-9]\d{0,2})$/;
@@ -27,7 +34,18 @@ function isIn(range: string, address: number): boolean {
   return Math.floor(address / size) === Math.floor((numberOf(start) ?? 0) / size);
 }
 
+/** Whether `address` is a whole IPv6 address of Tailscale's, whose first groups stand in full. */
+function isTailscale6(address: string): boolean {
+  const halves = address.split("::").map((half) => (half === "" ? [] : half.split(":")));
+  const groups = halves.flat();
+  const whole =
+    halves.length === 1 ? groups.length === 8 : halves.length === 2 && groups.length < 8;
+  const start = halves[0]?.slice(0, 3).join(":").toLowerCase();
+  return whole && start === TAILSCALE && groups.every((group) => GROUP.test(group));
+}
+
 export function isPrivateAddress(address: string): boolean {
   const number = numberOf(address);
-  return number !== undefined && PRIVATE_RANGES.some((range) => isIn(range, number));
+  if (number === undefined) return isTailscale6(address);
+  return PRIVATE_RANGES.some((range) => !range.includes(":") && isIn(range, number));
 }

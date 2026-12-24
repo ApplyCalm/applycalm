@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Redacted } from "effect";
+import { KeptComputer } from "../../src/link/kept.ts";
 import { HERE, until } from "./test-computer.ts";
 import { testCrypto } from "./test-crypto.ts";
 import {
@@ -187,6 +188,26 @@ void test("a lost connection comes back by itself, and the list stays until then
     const view = link.view();
     assert(view.state === "paired" && view.waiting?.length === 1);
     await back.end.allow(computer.place);
+    await connection(link, "open");
+  }),
+);
+
+void test("a phone learns the computer's new addresses over the open connection", LIMIT, () =>
+  here(async (at) => {
+    const { link, computer, box, clock } = at;
+    const guest = await paired(at);
+    // The person turned Tailscale on at the computer, which says where it is once more.
+    const before = box.text;
+    const hosts = ["100.64.0.9", ...computer.place.hosts, "fd7a:115c:a1e0::9"];
+    await guest.end.allow({ ...computer.place, hosts });
+    await until(() => box.text !== before);
+    assert.deepEqual((await new KeptComputer(box).read())?.hosts, hosts);
+    await connection(link, "open");
+    // The next call goes first to where the computer answered last.
+    computer.close();
+    await computer.open();
+    await nextCall(clock);
+    await (await computer.guest(2)).end.allow(computer.place);
     await connection(link, "open");
   }),
 );

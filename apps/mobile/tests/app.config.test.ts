@@ -16,6 +16,8 @@ void test("iOS allows a plain connection to private addresses only", () => {
       "172.16.0.0/12": { NSExceptionAllowsInsecureHTTPLoads: true },
       "192.168.0.0/16": { NSExceptionAllowsInsecureHTTPLoads: true },
       "127.0.0.0/8": { NSExceptionAllowsInsecureHTTPLoads: true },
+      "100.64.0.0/10": { NSExceptionAllowsInsecureHTTPLoads: true },
+      "fd7a:115c:a1e0::/48": { NSExceptionAllowsInsecureHTTPLoads: true },
     },
   });
 });
