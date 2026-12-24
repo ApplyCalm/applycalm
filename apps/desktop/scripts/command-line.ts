@@ -14,6 +14,8 @@ self=$(readlink -f -- "$0") || exit 4
 exec "$(dirname -- "$self")/${program}" ${MARK.join(" ")} "$@"
 `;
 
+// The command prompt reads the words of a `.cmd` once more, also for PowerShell, so an `&` in them
+// can end the command. A link and a text go on standard input there (DEVELOPERS.md).
 const batch = ["@echo off", `"%~dp0..\\..\\ApplyCalm.exe" ${MARK.join(" ")} %*`, ""].join("\r\n");
 
 /** Writes the script for the system of `target` into the new folder `folder`. */

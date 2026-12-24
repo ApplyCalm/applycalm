@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
@@ -163,7 +164,7 @@ void test("the help names every command and every exit code", soon, async () => 
   const commands = desk.printed.match(/^applycalm-cli \w+/gm);
   assert.deepEqual(
     commands,
-    ["list", "show", "start", "send", "send"].map((name) => `applycalm-cli ${name}`),
+    ["list", "show", "start", "start", "send", "send"].map((name) => `applycalm-cli ${name}`),
   );
   assert.deepEqual(desk.printed.match(/^\d(?= )/gm), ["0", "1", "2", "3", "4"]);
   const help = desk.printed;
@@ -207,6 +208,47 @@ void test("start hands the app a job link and nothing else", soon, async () => {
     assert.equal(await desk.run("start", wrong), 4, wrong);
   assert.match(desk.said, /not a link to a job's page/);
   assert.equal(desk.opened.length, 1);
+});
+
+void test(
+  "start says what it knows: the app was given the link, and may hold another",
+  soon,
+  async () => {
+    const desk = new Desk("start-says");
+    assert.equal(await desk.run("start", LINK), 0);
+    assert.equal(
+      desk.said,
+      "You gave the link to ApplyCalm. Press Send there to start the application. If another link already waits there, it keeps its place and this one is not used.\n",
+    );
+  },
+);
+
+void test("start reads a link from another program, with every character of it", soon, async () => {
+  const desk = new Desk("start-input");
+  desk.given = `${LINK}?id=1&src=2\r\n`;
+  desk.meanwhile = [
+    adding("Baker", `${LINK}?id=1&src=2`),
+    Effect.flatMap(startRun(1, "codex"), ready),
+  ].map((step) => () => desk.store(step));
+  assert.equal(await desk.run("start", "-", "--wait"), 0, desk.said);
+  assert.deepEqual(desk.opened.map(readJobLink), [
+    { kind: "address", address: `${LINK}?id=1&src=2` },
+  ]);
+  desk.given = "no link";
+  assert.equal(await desk.run("start", "-"), 4);
+  assert.match(desk.said, /not a link to a job's page/);
+  assert.equal(desk.opened.length, 1);
+});
+
+void test("start opens no app that cannot read the workspace of a newer one", soon, async () => {
+  const desk = new Desk("start-newer");
+  await desk.store(adding("Baker"));
+  const database = new DatabaseSync(join(desk.data, "workspace", "applycalm.db"));
+  database.exec("INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')");
+  database.close();
+  assert.equal(await desk.run("start", LINK), 4);
+  assert.match(desk.said, /A newer version of ApplyCalm saved your applications/);
+  assert.deepEqual(desk.opened, []);
 });
 
 void test("start --wait ends with a code for how the application came out", soon, async () => {

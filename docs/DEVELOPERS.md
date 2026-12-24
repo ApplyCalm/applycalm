@@ -35,12 +35,12 @@ ln -s /opt/ApplyCalm/resources/bin/applycalm-cli ~/.local/bin/
 
 On Windows, add `%LOCALAPPDATA%\Programs\applycalm\resources\bin` to your Path. With the AppImage there is no folder to link to, so put `-- command` after the file's name instead, as in `./ApplyCalm.AppImage -- command list`.
 
-| Command                              | What it does                                                                                                                                      |
-| :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `applycalm-cli list [--json]`        | Lists your applications with their number, status and what each needs from you                                                                    |
-| `applycalm-cli show NUMBER [--json]` | Shows one application and what happened on it last                                                                                                |
-| `applycalm-cli start LINK [--wait]`  | Puts a job link in the box of a new application, and opens the app if it is closed. You press Send there                                          |
-| `applycalm-cli send NUMBER TEXT`     | Sends a message to an application's agent, as the message box does. The app has to be open. With `-` in place of the text it reads standard input |
+| Command                              | What it does                                                                                                                                                    |
+| :----------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `applycalm-cli list [--json]`        | Lists your applications with their number, status and what each needs from you                                                                                  |
+| `applycalm-cli show NUMBER [--json]` | Shows one application and what happened on it last                                                                                                              |
+| `applycalm-cli start LINK [--wait]`  | Puts a job link in the box of a new application, and opens the app if it is closed. You press Send there. With `-` in place of the link it reads standard input |
+| `applycalm-cli send NUMBER TEXT`     | Sends a message to an application's agent, as the message box does. The app has to be open. With `-` in place of the text it reads standard input               |
 
 `start --wait` ends when the application needs you, is ready, failed or was stopped. The exit code says which. The wait goes on while the application stands in the waiting line, and after a quit when the app takes the work up again by itself. When the agent stops and nothing says what comes next, the wait ends after ten quiet seconds with code 2.
 
@@ -52,7 +52,20 @@ On Windows, add `%LOCALAPPDATA%\Programs\applycalm\resources\bin` to your Path. 
 | 3    | The work on the application was stopped                                          |
 | 4    | The command could not be carried out                                             |
 
-The tool cannot submit, confirm a site, answer a question or change a setting. It speaks the app's language. `--json` gives `{"version": 1, "applications": […]}` or `{"version": 1, "application": {…}}`, and the version changes when a field changes its name or meaning. Put quotes around a link, since a shell reads `&` and `?` itself. In a script, pass text from another program on standard input and never as an argument, above all on Windows, where the command prompt acts on some of its characters.
+The tool cannot submit, confirm a site, answer a question or change a setting. It speaks the app's language. `--json` gives `{"version": 1, "applications": […]}` or `{"version": 1, "application": {…}}`, and the version changes when a field changes its name or meaning.
+
+On macOS and Linux, put quotes around a link, since the shell reads `&` and `?` itself. In a script, pass text from another program on standard input and never as an argument.
+
+On Windows, always give a link or a text on standard input. The command prompt and PowerShell both act on `&`, `|`, `<`, `>`, `^`, `%` and `"` in an argument of `applycalm-cli`, and quotes or a `^` before the character do not always stop them. A link with `&` in it can then be cut there, and what follows runs as a command of its own. In PowerShell, put the link in single quotes and pass it on:
+
+```powershell
+'https://jobs.example.com/12?id=1&src=2' | applycalm-cli start -
+'Lead with the map work.' | applycalm-cli send 1 -
+```
+
+In the command prompt, save it in a file and use `applycalm-cli start - < link.txt`. Windows PowerShell 5.1 passes letters outside English on as `?`, so use PowerShell 7 or a file in UTF-8 for a message in another language.
+
+`start` tells you that it gave the link to the app. If another link already waits there, that one keeps its place and the app does not use yours. When a newer version of ApplyCalm saved your applications, `start` refuses and opens nothing, as this version could not open them.
 
 ## Going back to a build without OpenCode
 

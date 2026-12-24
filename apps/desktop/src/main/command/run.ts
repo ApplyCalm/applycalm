@@ -87,15 +87,25 @@ async function show(run: Run, id: number, json: boolean): Promise<number> {
   return CODES.ready;
 }
 
+/**
+ * Reads the workspace, or nothing while the app has yet to make it or to bring it up to date, which
+ * it does as it opens. One of a newer build it cannot open, so that is refused.
+ */
+async function readOnceOpen<A, E>(
+  run: Run,
+  reading: Effect.Effect<A, E, SqlClient.SqlClient>,
+): Promise<A | undefined> {
+  try {
+    return await read(run, reading);
+  } catch (error) {
+    if (error instanceof WorkspaceUnread && error.why !== "newer") return undefined;
+    throw error;
+  }
+}
+
 /** Waits until the person started `link` in the app, and gives the application's number. */
 async function started(run: Run, link: string, since: string): Promise<number> {
-  // The app makes a new workspace, or brings an older one up to date, as it opens.
-  const looking = readWorkspace(join(run.data, "workspace"), startedFrom(link, since)).pipe(
-    Effect.catchTag("WorkspaceUnread", ({ why }) =>
-      why === "newer" ? Effect.fail(new WorkspaceUnread({ why })) : Effect.succeed(undefined),
-    ),
-  );
-  const id = await Effect.runPromise(looking);
+  const id = await readOnceOpen(run, startedFrom(link, since));
   if (id !== undefined) return id;
   await run.pause(POLL_MS);
   return started(run, link, since);
@@ -132,10 +142,12 @@ async function ended(run: Run, id: number, before?: Seen): Promise<number> {
 
 async function start(run: Run, words: string, wait: boolean): Promise<number> {
   const { t } = run.speech;
-  const job = sentJob(words);
+  const given = words === "-" ? await run.input() : { text: words };
+  const job = sentJob("text" in given ? given.text : "");
   const link = job.kind === "link" ? linkTo(job.link) : undefined;
   if (job.kind !== "link" || link === undefined || readJobLink(link).kind !== "address")
     throw new NotDone(t("commandLine.notLink"));
+  await readOnceOpen(run, Effect.void);
   const since = new Date(run.now()).toISOString();
   await run.open(link);
   await say(run, t("commandLine.opened", { product: t("product") }));

@@ -143,6 +143,7 @@ export function helpLines({ t }: Speech): string[] {
     ...command(USAGE.list, t("commandLine.list"), t("commandLine.json")),
     ...command(USAGE.show, t("commandLine.show"), t("commandLine.json")),
     ...command(USAGE.start, t("commandLine.start"), t("commandLine.wait")),
+    ...command(USAGE.startInput, t("commandLine.startInput")),
     ...command(USAGE.send, t("commandLine.send")),
     ...command(USAGE.sendInput, t("commandLine.sendInput")),
     "",
