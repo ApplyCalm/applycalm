@@ -1,5 +1,14 @@
 // A turn on a stand-in for a provider's command line tool, in a temporary folder removed after.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,17 +17,32 @@ import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider } from "../../src/cli/provider.ts";
 import type { Steer } from "../../src/steer.ts";
 
+// macOS checks a new program file the first time it starts, for seconds when many are new at once.
+// Every stand-in is therefore a link to one script, which has started before the first test.
+const shared = mkdtempSync(join(tmpdir(), "cli-tool-script-"));
+process.once("exit", () => rmSync(shared, { recursive: true, force: true }));
+const script = join(shared, "script");
+const replay = [process.execPath, join(import.meta.dirname, "replay.ts")];
+// A test's install script can put a link of its own in front of the planted one.
+writeFileSync(
+  script,
+  `#!/bin/sh
+[ -L "$0" ] || exit 0
+planted=$0
+while to=$(/usr/bin/readlink "$planted") && [ "\${to%/*}" != ${JSON.stringify(shared)} ]; do planted=$to; done
+ELECTRON_RUN_AS_NODE=1 exec ${replay.map((word) => JSON.stringify(word)).join(" ")} "\${planted%/*}" "\${to##*/}" "$@"
+`,
+  { mode: 0o755 },
+);
+if (spawnSync(script).status !== 0) throw new Error("The stand-in script did not start");
+
 /** Puts a stand-in for `tool` in `folder`, under the name its vendor gives the command. */
 export function plantCli(folder: string, tool: CliProvider, command: string = tool) {
   const program = join(folder, command);
-  const words = [process.execPath, join(import.meta.dirname, "replay.ts"), folder, tool];
-  writeFileSync(
-    program,
-    `#!/bin/sh
-ELECTRON_RUN_AS_NODE=1 exec ${words.map((word) => JSON.stringify(word)).join(" ")} "$@"
-`,
-    { mode: 0o755 },
-  );
+  // The script reads the tool from the name of the file the link leads to.
+  const named = join(shared, tool);
+  if (!existsSync(named)) linkSync(script, named);
+  symlinkSync(named, program);
   return program;
 }
 

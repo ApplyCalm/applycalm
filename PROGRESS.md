@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The tests' stand-ins for a provider's tool are links to one script that macOS has checked already. A new script for each test could wait seconds for that check, which stopped commits at random.
 - 2026-12-24 The made-up form page of the tests also checks who says that a press was counted, the last message it took from anyone.
 - 2026-12-24 The test of pointing in one application while the agent works on another waits for that agent's task before it counts the tasks.
 - 2026-12-24 Fixed: the agent's first look at a page could miss a form that sits in a frame of another site's frame. It now waits until each frame of the page is known, for three seconds at most.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A phone can ask for one page of the PDF that Approve CV would send. The computer draws it in a hidden window and sends a picture with the page's words, for as long as that approval waits.
 - 2026-12-24 The phone's list and the desktop's notification say Confirm the site when the site is a job board's or a frame's (Next 561).
 - 2026-12-24 The made-up form page of the tests checks who sends each message it takes, as CodeQL asked.
-- 2026-12-24 The tests of held forms wait for the agent's words in the feed alone, as the announcer for screen readers reads some of them out too.
