@@ -108,8 +108,8 @@
           parent.postMessage("saved", "*");
         });
       }
-      addEventListener("message", async ({ data }) => {
-        if (data !== "saved") return;
+      addEventListener("message", async ({ data, origin }) => {
+        if (origin !== "{{board}}" || data !== "saved") return;
         await post("/sent/json");
         said.textContent = "Thank you! Your application has been submitted.";
       });
@@ -125,7 +125,8 @@
         form.hidden = false;
         form.action = "/sent/thanks";
         const button = form.querySelector("button");
-        addEventListener("message", () => {
+        addEventListener("message", ({ origin }) => {
+          if (origin !== "{{employer}}") return;
           for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
             button.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true }));
           button.click();
@@ -149,13 +150,14 @@
         framed(`/person-sends#orders=${action}`);
       }
       if (kind === "orders")
-        addEventListener("message", () =>
+        addEventListener("message", ({ origin }) => {
+          if (origin !== location.origin) return;
           setTimeout(async () => {
             await post("/sent/json");
             document.forms.orders.remove();
             said.textContent = "Your application has been submitted.";
-          }, Number(action)),
-        );
+          }, Number(action));
+        });
       // The page around the form counts the press before the form in the frame leaves.
       addEventListener("message", async ({ data, origin, source }) => {
         if (origin !== location.origin || data !== "pressed") return;
