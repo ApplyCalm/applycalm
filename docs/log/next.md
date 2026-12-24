@@ -487,6 +487,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 551. Read "Expected monthly salary in NIS (numbers only)" as money. `OF_A_NUMBER` in `guard/other-meanings.ts` sees "numbers" and takes NIS for an identity number, so the field goes to the person (council of `any-language-guard`).
 552. Let the agent fill a bare "Pincode" on an Indian form that asks for City and State in fields of their own. The guard sees no word of an address with it and leaves it to the person (council of `any-language-guard`).
 553. Give back an input whose page renamed it while it held a private value, once it is emptied and asks for something else, such as "City". `followElement` in `marks.ts` sets `told` to false at that first rename, so the input stays the person's (council of `any-language-guard`).
+554. Keep the mark on a page-built text box that holds text when its page renames it. `compare` in `marks.ts` reads only `value`, so such a box counts as empty, and the agent can type over what the person wrote in it.
+555. Check the value of a radio button or a box before a tick, as an option's value is checked (`guard/act.ts`). One whose hidden value is an IBAN is ticked today.
 
 ## Job searches
 
