@@ -15,8 +15,9 @@ import { answerHandshake, NOTHING, startHandshake } from "../../src/phone-link/n
 import { join, opened, PLACE, side } from "./joined.ts";
 import { utf8 } from "./two-sides.ts";
 
-const TAP: FromPhone = { type: "tap", tab: 3, picture: 1, x: 10, y: 20 };
-const typed = (text: string): FromPhone => ({ type: "text", tab: 3, picture: 1, text });
+const SHOWN = { width: 390, height: 700, tab: 3, document: 1 };
+const TAP: FromPhone = { type: "tap", id: 1, tab: 3, picture: 1, x: 10, y: 20 };
+const typed = (text: string): FromPhone => ({ type: "text", id: 1, tab: 3, picture: 1, text });
 const CODE = Redacted.make("AbCdEfGhIjKlMnOpQr_-12");
 const taken = (frames: Uint8Array[]): Uint8Array => {
   const frame = frames.shift();
@@ -51,8 +52,7 @@ void test("a phone meets the computer, sends its code, waits for Allow and then 
       const picture: FromComputer = {
         type: "picture",
         number: 1,
-        width: 390,
-        height: 700,
+        ...SHOWN,
         jpeg: Uint8Array.from({ length: 200_000 }, (_, at) => at % 256),
       };
       yield* Effect.promise(() => computer.send({ type: "needsYou", waiting: [] }));
@@ -334,7 +334,7 @@ void test("a fault of the app's own ends the connection and reaches the caller",
 void test("a message longer than the other side takes is never sent", async () => {
   const { computer, atComputer } = await opened();
   const jpeg = new Uint8Array(4 * 1024 * 1024);
-  const picture: FromComputer = { type: "picture", number: 1, width: 1, height: 1, jpeg };
+  const picture: FromComputer = { type: "picture", number: 1, ...SHOWN, jpeg };
   assert.throws(() => computer.send(picture), /longer than/);
   assert.deepEqual([atComputer.sent, atComputer.closed], [[], 0]);
 });
