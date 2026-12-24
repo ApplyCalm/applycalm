@@ -52,6 +52,9 @@ function addressIn(link: string): string | undefined {
   return Option.getOrUndefined(parts)?.query[0][1];
 }
 
+/** The link that carries `address` to the box of a new application. */
+export const linkTo = (address: string): string => `${START}${encodeURIComponent(address)}`;
+
 /** The job's address in `link`, as the box takes one, or that the link is refused. */
 export function readJobLink(link: string): JobLink {
   const address = addressIn(link);

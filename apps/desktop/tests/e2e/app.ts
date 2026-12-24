@@ -85,7 +85,7 @@ export interface RunningApp {
   readonly quits: () => Promise<void>;
 }
 
-function appExecutable(): string {
+export function appExecutable(): string {
   const pack = join(desktop, "dist", "pack-test");
   const arch = existsSync(pack)
     ? readdirSync(pack).find((name) => existsSync(join(pack, name, "ApplyCalm.app")))
@@ -350,7 +350,7 @@ export const fakeRepliesFile = (userData: string): string => join(userData, "fak
  */
 export const providerRootOf = (userData: string): string => join(userData, "providers");
 
-function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
+export function backgroundEnv(userData: string, cues: Cues): NodeJS.ProcessEnv {
   // A fake that makes no call, unless the test gave it calls of its own.
   if (!existsSync(fakeHarnessFile(userData))) writeFileSync(fakeHarnessFile(userData), "[]\n");
   // Only what the app needs: no ELECTRON_RUN_AS_NODE from a runner that is Electron itself.

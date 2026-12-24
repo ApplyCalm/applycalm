@@ -22,6 +22,31 @@ function jsonOf(text: string): unknown {
   }
 }
 
+/** What the settings file holds: the settings, or why it holds none the app can use. */
+async function savedIn(file: string): Promise<Settings | "missing" | "damaged"> {
+  try {
+    const value = jsonOf(await readFile(file, "utf8"));
+    return isSettings(value) ? parseSettings(value) : "damaged";
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+    return "missing";
+  }
+}
+
+const firstSettings = (systemLanguages: readonly string[]): Settings => ({
+  language: firstSupportedLanguage(systemLanguages),
+  appearance: "system",
+});
+
+/** The saved settings, or those of a first start, for a reader that leaves a damaged file alone. */
+export async function peekSettings(
+  file: string,
+  systemLanguages: readonly string[],
+): Promise<Settings> {
+  const saved = await savedIn(file);
+  return typeof saved === "string" ? firstSettings(systemLanguages) : saved;
+}
+
 /**
  * The saved settings. Before the first save, the language follows the system and the appearance
  * follows the system's. A file the app cannot read is renamed, kept for the person, and the app
@@ -31,22 +56,13 @@ export async function readSettings(
   file: string,
   systemLanguages: readonly string[],
 ): Promise<LoadedSettings> {
-  const defaults: Settings = {
-    language: firstSupportedLanguage(systemLanguages),
-    appearance: "system",
-  };
-  let text: string;
-  try {
-    text = await readFile(file, "utf8");
-  } catch (error) {
-    if (!isMissing(error)) throw error;
-    return { settings: defaults };
-  }
-  const value = jsonOf(text);
-  if (isSettings(value)) return { settings: parseSettings(value) };
+  const saved = await savedIn(file);
+  if (typeof saved !== "string") return { settings: saved };
+  const settings = firstSettings(systemLanguages);
+  if (saved === "missing") return { settings };
   const setAside = file.replace(/\.json$/, ".damaged.json");
   await rename(file, setAside);
-  return { settings: defaults, setAside };
+  return { settings, setAside };
 }
 
 /**

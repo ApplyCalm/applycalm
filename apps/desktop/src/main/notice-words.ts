@@ -8,11 +8,18 @@ interface Named {
   readonly company: string | null;
 }
 
+/** An application by its role and its company, or as a new one while it has no role. */
+export function aboutWords(t: TFunction, { role, company }: Named): string {
+  const named = role?.trim() || t("start.newApplication");
+  const at = company?.trim();
+  return at ? t("notice.about", { role: named, company: at }) : named;
+}
+
 /** The title and the words of a notification about an application that waits on `waits`. */
 export function noticeWords(
   t: TFunction,
   { kind, otherSite }: Pick<Attention, "kind" | "otherSite">,
-  { role, company }: Named,
+  named: Named,
 ) {
   const titles: Record<AttentionKind, string> = {
     approval: t("notice.approval"),
@@ -26,12 +33,7 @@ export function noticeWords(
     agent: t("notice.agent"),
     failed: t("notice.failed"),
   };
-  const named = role?.trim() || t("start.newApplication");
-  const at = company?.trim();
-  return {
-    title: titles[kind],
-    body: at ? t("notice.about", { role: named, company: at }) : named,
-  };
+  return { title: titles[kind], body: aboutWords(t, named) };
 }
 
 /**

@@ -48,6 +48,7 @@ import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
 import { recordOf } from "./applications-view.ts";
+import { hearHandovers } from "./command/handover.ts";
 import type { TailoredFiles } from "./cv-approve.ts";
 import { savedPdf, savedPrint, showCvFile } from "./cv-saved.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -71,6 +72,7 @@ import { phoneCalls } from "./phone-calls.ts";
 import { phoneTries, tabNow } from "./phone-retry.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
+import { untilOver, workOf } from "./under-way.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { serveSearches } from "./searches-ipc.ts";
@@ -206,9 +208,15 @@ async function messaged(
 }
 
 function serveMessages(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
-  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, (message) =>
-    ordered(message.application, (current) => messaged(services, message, current)),
-  );
+  const said = (message: AgentMessage) =>
+    ordered(message.application, (current) => messaged(services, message, current));
+  handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, said);
+  // A message from the command line tool goes the same way, and a failure of it shows here.
+  hearHandovers(({ application, text }) => {
+    untilOver(workOf(CHANNELS.sendJobMessage), said({ application, text })).catch(
+      services.actionFailed,
+    );
+  });
   // A message whose pictures are refused is no message at all, and nothing follows it.
   handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>
     ordered(message.application, (current) =>

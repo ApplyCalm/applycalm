@@ -13,6 +13,7 @@ import {
   LINK_SCHEME,
   readJobLink,
 } from "../shared/job-link.ts";
+import { handoverIn } from "./command/words.ts";
 import { handle } from "./ipc.ts";
 import { copied } from "./open-link.ts";
 
@@ -101,15 +102,17 @@ export function hearJobLinks(words: readonly string[]): JobLinks {
     event.preventDefault();
     heard(readJobLink(link));
   });
-  app.on("second-instance", (_event, started) => {
-    const link = jobLinkIn(started);
+  app.on("second-instance", (_event, started, _folder, data) => {
+    // The words of a message from the command line tool may name a link themselves.
+    const link = handoverIn(data) === undefined ? jobLinkIn(started) : undefined;
     if (link !== undefined) heard(link);
   });
   return {
     serve: (window, { toFront, failed }) => {
       // A second start brings the first one forward, and one with a link does so in its own time.
-      app.on("second-instance", (_event, started) => {
-        if (jobLinkIn(started) === undefined) toFront();
+      // One with a message from the command line tool leaves the window where it is.
+      app.on("second-instance", (_event, started, _folder, data) => {
+        if (handoverIn(data) === undefined && jobLinkIn(started) === undefined) toFront();
       });
       tell = () => {
         if (window.isDestroyed()) return;

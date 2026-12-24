@@ -1,8 +1,7 @@
 // The desktop app's main process: one window that shows the interface from the app's own files.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   app,
   BrowserWindow,
@@ -27,6 +26,7 @@ import { serveFilesOf } from "./app-files.ts";
 import { serveAnswers } from "./answers-ipc.ts";
 import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
+import { runIfCommand } from "./command/program.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
 import { askedByBrowser } from "./browser-asks.ts";
 import { homeHolds, runAccount } from "./codex-accounts.ts";
@@ -91,9 +91,8 @@ import { openWorkspace, type Workspace } from "./workspace.ts";
 import { refuseNewer, workspaceFolder } from "./workspace-restore.ts";
 
 const keys = takePiKeys(process.env);
-const here = dirname(fileURLToPath(import.meta.url));
-const RENDERER = join(here, "renderer");
-const pressReader = join(here, "press-reader.cjs");
+const here = import.meta.dirname;
+const [RENDERER, pressReader] = [join(here, "renderer"), join(here, "press-reader.cjs")];
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -127,6 +126,8 @@ if (devPage !== undefined) {
   app.setPath("userData", `${app.getPath("userData")} Dev`);
   trustDevOrigin(devPage);
 }
+// The command line tool runs this program for one command, which ends it here (ARCHITECTURE §9).
+await runIfCommand(process.argv, { ...process.env, ...keys });
 // An error nothing catches goes to a log file in the app's data folder (ARCHITECTURE §9).
 const errors = errorLog(join(app.getPath("userData"), "logs", "errors.log"));
 const caught = catchUncaught(errors);
