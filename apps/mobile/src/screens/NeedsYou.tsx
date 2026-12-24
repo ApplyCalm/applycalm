@@ -1,27 +1,16 @@
 import type { NeedsYou as Needs } from "@applycalm/core/phone-link/messages";
 import CircleCheck from "lucide-react-native/icons/circle-check";
-import Download from "lucide-react-native/icons/download";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import Unplug from "lucide-react-native/icons/unplug";
 import { useTranslation } from "react-i18next";
-import { Linking, useWindowDimensions, View } from "react-native";
-import type { Connection } from "../link/phone-link.ts";
-import { Button } from "../parts/Button.tsx";
+import { useWindowDimensions, View } from "react-native";
 import { Card } from "../parts/Card.tsx";
-import { Icon } from "../parts/Icon.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
-import { Said } from "../parts/Said.tsx";
-import { Spinner } from "../parts/Spinner.tsx";
-import { Words } from "../parts/Words.tsx";
-import { link } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
-import { CORNER, HAIRLINE, LINE_HEIGHT, MOST, SIZE, SPACE } from "../theme/tokens.ts";
-import { useHeld, useLink } from "../use.ts";
+import { CORNER, LINE_HEIGHT, MOST, SIZE, SPACE } from "../theme/tokens.ts";
+import { QUIET_MS, useHeld, useLink } from "../use.ts";
 import { NeedRow } from "./NeedRow.tsx";
+import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
-/** A connection that is back sooner than this is never said to be lost, as in T3 Code. */
-const QUIET_MS = 800;
 const WAITING_ROWS = ["first", "second", "third"] as const;
 /** The company, the role and what waits: how wide each bar is, and the text it stands for. */
 const BARS = [
@@ -61,55 +50,6 @@ function Loading() {
   );
 }
 
-/** Over a list from before the connection was lost: that it may be old, and what the phone does. */
-function OldList({ connection }: { readonly connection: Connection }) {
-  const { t } = useTranslation();
-  const colours = useColours();
-  const beside = useBeside();
-  const away = connection === "away";
-  return (
-    <View
-      style={{
-        gap: SPACE.m,
-        padding: SPACE.l,
-        borderRadius: CORNER.card,
-        borderWidth: HAIRLINE,
-        borderColor: colours.line,
-        backgroundColor: colours.sunken,
-      }}
-    >
-      <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.m }}>
-        {away ? <Icon icon={Unplug} tone="attention" before="body" /> : <Spinner />}
-        <Said fills={beside === "row"}>{away ? t("needs.awayShort") : t("needs.calling")}</Said>
-      </View>
-      {away ? <Button label={t("action.again")} onPress={() => link.front()} /> : null}
-    </View>
-  );
-}
-
-function Away() {
-  const { t } = useTranslation();
-  return (
-    <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={t("needs.awayHelp")}>
-      <Button kind="main" icon={RotateCw} label={t("action.again")} onPress={() => link.front()} />
-      <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
-    </Notice>
-  );
-}
-
-function Outdated({ app }: { readonly app: "updatePhone" | "updateComputer" }) {
-  const { t } = useTranslation();
-  const [title, help] =
-    app === "updatePhone"
-      ? [t("failed.updatePhone"), t("failed.updatePhoneHelp")]
-      : [t("failed.updateComputer"), t("failed.updateComputerHelp")];
-  return (
-    <Notice icon={Download} tone="attention" title={title} help={help}>
-      <Button label={t("action.again")} onPress={() => link.front()} />
-    </Notice>
-  );
-}
-
 function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
   const { t } = useTranslation();
   if (waiting.length === 0)
@@ -122,21 +62,17 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
       />
     );
   return (
-    <View style={{ gap: SPACE.m }}>
-      <Card>
-        {waiting.map((need) => (
-          <NeedRow key={`${need.application} ${need.key}`} need={need} />
-        ))}
-      </Card>
-      <Words size="small" tone="inkMuted">
-        {t("needs.answerThere")}
-      </Words>
-    </View>
+    <Card>
+      {waiting.map((need) => (
+        <NeedRow key={`${need.application} ${need.key}`} need={need} />
+      ))}
+    </Card>
   );
 }
 
 /** Every application that waits for the person, or why the phone cannot say. */
 export function NeedsYou() {
+  const { t } = useTranslation();
   const view = useLink();
   const paired = view.state === "paired" ? view : undefined;
   const closed = useHeld(
@@ -145,16 +81,16 @@ export function NeedsYou() {
   );
   if (paired === undefined) return <Page>{null}</Page>;
   const { connection, waiting } = paired;
-  if (connection === "updatePhone" || connection === "updateComputer")
+  if (isOutdated(connection))
     return (
       <Page>
-        <Outdated app={connection} />
+        <OutdatedNotice app={connection} />
       </Page>
     );
   if (waiting === undefined) return <Page>{connection === "away" ? <Away /> : <Loading />}</Page>;
+  const old = <OldBanner away={connection === "away"} text={t("needs.awayShort")} />;
   return (
-    <Page>
-      {closed ? <OldList connection={connection} /> : null}
+    <Page pinned={closed ? old : null}>
       <List waiting={waiting} />
     </Page>
   );

@@ -69,6 +69,8 @@ export const CAMERA_HEIGHT = 280;
 /** Wide enough to read, on a tablet too. */
 export const WIDEST = 560;
 export const HAIRLINE = 1;
+/** How much is left of a part that takes no press now, as in T3 Code. */
+export const OFF = 0.45;
 
 /** The desktop's five sizes, each one step larger, as the phone's own apps have them. */
 export const SIZE = { meta: 13, small: 14, body: 16, heading: 17, title: 22, digits: 36 } as const;

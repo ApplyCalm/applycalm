@@ -474,12 +474,12 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 538. Measure the box of a long command again after **Show more**. `ApprovalText.tsx` keeps its line about more text above when new text also lies below (council on `own-setup-approvals`).
 539. Give no card to a file change that moves a link, or whose folder is a link that leads nowhere yet, so the card always names the real place. `at-work.ts` names the link in both cases (review of `own-setup-approvals`).
 540. Done. On Android the phone app ends a connection that sends a frame over 65,535 bytes or a message in several frames.
-541. Polish the phone app's small flaws: the connection notice scrolls away with the list, the title bar has a hard edge when scrolled, Settings names the computer by its address alone, the first screen does not say where to get the desktop app, and on Android a row can keep its focus shade with a keyboard (designers on `phone-app`).
-542. Keep a pairing the person allowed while the phone app was suspended. An iPhone stops the app soon after another app comes in front. After 35 seconds the phone gives the call up and throws its new key away, while the computer keeps the phone it allowed (`call.ts`, `phone-link.ts`, council of `phone-app`).
-543. Tell a connected phone when the computer's addresses change. It hears them only as it connects, so a computer that moves to another address leaves it calling the old one until the person pairs again (`phone-access.ts`, `phone-guests.ts`, council of `phone-app`).
-544. Keep a list from before a lost connection marked as old until the new one arrives. The phone drops that mark as soon as the computer knows it, and can say for a moment that nothing needs the person (`phone-link.ts`, council of `phone-app`).
-545. Cover the phone app as it leaves the front, so the picture the system keeps for its app switcher shows no company or role (council of `phone-app`).
-546. Remove the phone on the computer too when the person presses Cancel on the phone just after Allow. The computer keeps it in its list until the person removes it there (`phone-link.ts`, council of `phone-app`).
+541. Done. The notice of a lost connection stays while the list scrolls, the title bar has no hard edge, Settings names the computer, the first screen says where to get the desktop app, and a keyboard’s focus shade leaves a row with the focus.
+542. Done. A phone whose app was stopped as it waited for Allow calls again with the same key, and is let in.
+543. Done. The computer tells every connected phone its new addresses as they change.
+544. Done. A list from before a lost connection stays marked as old until the new one arrives.
+545. Done. The app switcher shows ApplyCalm's mark on an iPhone, and no picture of the app on Android. Android 12 and older then take no screenshot of the app either.
+546. Done. Cancel on the phone just after Allow takes the phone off the computer's list too.
 547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
 548. Hold the removal and the change of a CV's own file back while an export copies the workspace, as a restore already waits for it. A CV removed in those seconds leaves the copy with its row and without its file, and a restore then counts one file as missing (council of `original-cv`).
 549. Look up only the file inputs' own buttons when the browser reads which file types a form takes. A page with hundreds of buttons that change while it is read can use up the ten seconds of a reading (`file-types.ts` in `packages/browser-engine/src`, council of `original-cv`).
@@ -494,14 +494,10 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 558. Remove the feed's text for a Send it that waits for the agent at work (`feed.heldWaits`). A held form has a tab of its own now, so nothing shows it (builder of `waiting-line`).
 559. Give the first tab a size when an agent begins before the browser pane was ever on show, as after a start of the app with only a phone in use. The page is then 0 wide, and a read finds no label by where it's drawn (`onPage` in `packages/browser-engine/src/labelled-look.ts`). Each later tab gets the pane's last size (`startsTab` in `apps/desktop/src/main/browser.ts`), and there is none yet then (builder of `waiting-line`).
 560. Scroll to a field the person steps to while the agent acts in another application's tab. `stepBy` in `packages/browser-engine/src/point.ts` asks `agentActing`, which counts the acts in every tab, so a field out of sight is named and not shown until the next step. The count per page (`agentActsOn` in `presses.ts`) leaves out the page loads, so it can't take its place as it is (builder of `waiting-line`).
-542. Done. A phone whose app was stopped as it waited for Allow calls again with the same key, and is let in.
-543. Done. The computer tells every connected phone its new addresses as they change.
-544. Done. A list from before a lost connection stays marked as old until the new one arrives.
-545. Done. The app switcher shows ApplyCalm's mark on an iPhone, and no picture of the app on Android. Android 12 and older then take no screenshot of the app either.
-546. Done. Cancel on the phone just after Allow takes the phone off the computer's list too.
-547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
-548. Hold the removal and the change of a CV's own file back while an export copies the workspace, as a restore already waits for it. A CV removed in those seconds leaves the copy with its row and without its file, and a restore then counts one file as missing (council of `original-cv`).
-549. Look up only the file inputs' own buttons when the browser reads which file types a form takes. A page with hundreds of buttons that change while it is read can use up the ten seconds of a reading (`file-types.ts` in `packages/browser-engine/src`, council of `original-cv`).
+561. Say "Confirm the site" in the phone's list and in the desktop's notice when the form is on a job board or in a frame. Both say "Confirm the employer's site" today, though the card itself says it right (builder of `phone-answers`).
+562. Tell the person when a turn ended and its next step has not started. The phone offers **Continue** on the application, but neither its list nor the desktop's notices say that anything waits (builder of `phone-answers`).
+563. Check the keyboard focus of grouped rows in the phone app on Android (builder of `phone-answers`).
+564. Remove the extra space above the button of a site card on Android when the warning over it is long (builder of `phone-answers`).
 
 ## Job searches
 

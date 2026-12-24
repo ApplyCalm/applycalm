@@ -83,6 +83,21 @@ void test("an answer the computer refused and still waits for can be sent again"
   }),
 );
 
+void test(
+  "a press to send again is not asked for once the computer waits for it no more",
+  LIMIT,
+  () =>
+    opened(async ({ guest, job, shown }) => {
+      void job.press(ANSWER);
+      await refuse(guest, await callTo(guest, "answerQuestion"));
+      await give(guest, await callTo(guest, "getJob", 2), JOB);
+      await shown((one) => one.told === "notTaken");
+      await guest.end.send({ type: "jobChanged", application: "7" });
+      await give(guest, await callTo(guest, "getJob", 3), ANSWERED);
+      assert.equal((await shown((one) => one.job?.busy === true)).told, "answered");
+    }),
+);
+
 const APPROVAL = {
   name: "approveCv",
   input: { application: "7", revision: "a", kept: [], own: true },
@@ -173,6 +188,28 @@ void test("nothing can be pressed on an application from an earlier connection",
     await give(back, read, JOB);
     await shown((one) => !one.old);
     assert.deepEqual([...callsOf(guest, "answerQuestion"), ...callsOf(back, "answerQuestion")], []);
+  }),
+);
+
+void test("what was said about a press goes away with the connection", LIMIT, () =>
+  opened(async ({ at, guest, job, shown }) => {
+    void job.press(ANSWER);
+    await refuse(guest, await callTo(guest, "answerQuestion"));
+    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    await shown((one) => one.told === "notTaken");
+    at.link.back();
+    assert.equal((await shown((one) => one.old)).told, undefined);
+  }),
+);
+
+void test("what was said about a press goes once the person closes it", LIMIT, () =>
+  opened(async ({ guest, job, shown }) => {
+    void job.press(APPROVAL);
+    await give(guest, await callTo(guest, "approveCv"), "changed");
+    await give(guest, await callTo(guest, "getJob", 2), JOB);
+    await shown((one) => one.told === "cvChanged");
+    job.heard();
+    assert.equal(job.shown().told, undefined);
   }),
 );
 

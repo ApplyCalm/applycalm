@@ -48,7 +48,11 @@ export type Press =
       readonly name: "tryJobAgain";
       readonly input: On & { readonly searchModel: string | null };
     }
-  | { readonly name: "stopJob"; readonly input: On & { readonly turnId: number } };
+  | {
+      readonly name: "stopJob";
+      /** The turn at work, or the next one while it waits in the line. */
+      readonly input: On & ({ readonly turnId: number } | { readonly inLine: true });
+    };
 
 /** Whether what `press` answered waits in `job`, so that the press can be made again. */
 export function stillWaits(press: Press, job: PhoneJob): boolean {
@@ -57,6 +61,7 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "answerSite") return job.site?.asked === input.asked;
   if (name === "chooseCv" || name === "skipJob") return job.fit !== null;
   if (name === "tryJobAgain") return job.retry !== null;
-  if (name === "stopJob") return job.turn === input.turnId;
+  if (name === "stopJob")
+    return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
   return job.cvChanges?.revision === input.revision;
 }

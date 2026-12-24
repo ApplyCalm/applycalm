@@ -6,13 +6,16 @@
   "action": {
     "cancel": "Cancel",
     "again": "Try again",
-    "phoneSettings": "Open phone settings"
+    "phoneSettings": "Open phone settings",
+    "connectAgain": "Connect again",
+    "close": "Close this message"
   },
   "welcome": {
     "title": "Connect to your computer",
-    "what": "ApplyCalm works on your computer. This app shows which of your applications wait for you there.",
+    "what": "ApplyCalm works on your computer. This app shows which of your applications wait for you, and you can answer from here.",
     "needs": "What you need",
     "desktop": "ApplyCalm open on your computer",
+    "desktopFrom": "Get it at github.com/ApplyCalm/applycalm, under Releases.",
     "network": "This phone on the same Wi-Fi or office network as the computer",
     "access": "Phone access turned on, in ApplyCalm’s Settings on the computer, under Phones",
     "connect": "Connect",
@@ -79,7 +82,7 @@
     "onComputer": "Only on your computer",
     "newApplication": "New application",
     "question": "The agent has a question for you",
-    "site": "Confirm the employer’s site",
+    "site": "Confirm the employer's site",
     "fit": "Review your fit and choose a CV",
     "cvChanges": "Review the changes to your CV",
     "helper": "A helper needs your OK",
@@ -87,12 +90,143 @@
     "approval": "The agent needs your permission to go on",
     "ready": "Ready for you to review and submit",
     "agent": "The agent needs you to continue",
-    "failed": "The agent stopped before it finished",
-    "answerThere": "For now, you answer all of these in ApplyCalm on your computer."
+    "failed": "The agent stopped before it finished"
+  },
+  "question": {
+    "original": "Your saved answer in {{language}}",
+    "originalUnknown": "Your saved answer",
+    "maybeTranslated": "ApplyCalm does not know which language you saved this in. Check the draft before you send it.",
+    "translated": "The draft is the agent's translation. Check it before you send it.",
+    "answer": "Your answer",
+    "other": "Or type your own answer",
+    "send": "Send answer",
+    "save": "Save for later applications",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "site": {
+    "question": "Is this the employer's site?",
+    "address": "The whole address",
+    "ashby": "Ashby, a service employers use for job forms, saves each answer on its server as it is filled in, before you press Submit.",
+    "confirm": "This is the employer's site",
+    "reject": "Not this site",
+    "boardQuestion": "Let the agent fill this job board's form?",
+    "board": "Check that this is the address of the job board you know. If you don't know it, choose “I'll apply myself”. The agent prepares your CV and answers either way.",
+    "boardRisk": "Some job boards, LinkedIn and Indeed among them, do not allow automated tools and may limit your account.",
+    "boardConfirm": "Fill it for me",
+    "boardReject": "I'll apply myself",
+    "framedQuestion": "Let the agent fill the form from this site?",
+    "framed": "The page you confirmed takes some or all of its form from this other site. Many employers use an outside service for job forms. If you agree, the agent types your details there. If the address looks wrong to you, choose “I'll fill it myself”. ApplyCalm asks about this site only once for this application.",
+    "framedConfirm": "Fill it for me",
+    "framedReject": "I'll fill it myself"
+  },
+  "feed": {
+    "foundJob": "Found the job's page",
+    "openedJob": "Opened the job page",
+    "readJob": "Read the job description",
+    "foundApplyPage": "Found the employer's application page",
+    "foundBoardForm": "Found the job board's own form",
+    "wroteCv": "Wrote a CV for this role",
+    "filledFields": "Filled the form's fields",
+    "attachedCv": "Attached the CV",
+    "stoppedBeforeSubmit": "Stopped before Submit",
+    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent."
+  },
+  "run": {
+    "searchRetry": "If you retry, {{model}} and TinyFish receive the company and role. To skip the search, start a new application with a job link.",
+    "tryAgain": "Try again",
+    "continue": "Continue",
+    "ended": {
+      "agentSaid": "The agent said"
+    },
+    "endedWhy": {
+      "notStarted": "The agent’s next step hasn’t started yet.",
+      "codexVersion": "An older version check stopped this run.",
+      "signedOut": "Codex was not signed in.",
+      "signInLocked": "Codex couldn’t open the file that keeps its sign-in.",
+      "serverName": "Codex couldn’t start. It had a tool named applycalm in its settings, and ApplyCalm needs that name.",
+      "folderUnusable": "Codex couldn’t start. ApplyCalm couldn’t open your Codex folder or save files in it.",
+      "accountFolderChanged": "Codex couldn’t start. The folder ApplyCalm keeps for this account had been moved, changed or deleted.",
+      "modelNotListed": "ApplyCalm couldn’t work with the model this Codex was set to.",
+      "codexError": "Codex stopped with an error. What the agent saved is kept.",
+      "tookControl": "You took control, so the agent stopped.",
+      "excludedCv": "This CV still included an entry you had excluded.",
+      "noPage": "The search found no posting for this job.",
+      "openCodeSearch": "OpenCode’s search gave no results.",
+      "openCodeFailed": "OpenCode couldn’t finish this step.",
+      "piFailed": "Pi couldn’t finish this step.",
+      "picturesUnsupported": "The model couldn’t read the pictures in this application."
+    }
+  },
+  "errors": {
+    "openCodeCleanup": "OpenCode couldn’t confirm deletion. Your CV or application details may still be in its local database."
+  },
+  "announce": {
+    "working": "The agent is working"
+  },
+  "composer": {
+    "stop": "Stop"
+  },
+  "line": {
+    "remove": "Remove from the line"
+  },
+  "job": {
+    "title": "Application",
+    "loading": "Opening the application",
+    "history": "What happened so far",
+    "old": "Not connected. This may be out of date, and nothing can be sent.",
+    "missing": "This application did not open",
+    "missingHelp": "It may have been deleted on your computer.",
+    "starting": "The agent is about to start",
+    "ready": "The form is ready. Read it on your computer, then send it there.",
+    "onComputer": "This phone cannot answer this. Go on in ApplyCalm on your computer.",
+    "quiet": "Nothing here needs you",
+    "quietHelp": "When the agent needs you, it shows here.",
+    "sending": "Sending to your computer",
+    "told": {
+      "changed": "This changed before your answer arrived. Below is what waits now.",
+      "notTaken": "Your computer did not take this. Try again, or do it there.",
+      "lost": "Your last press may not have arrived. This phone asks your computer as soon as it is connected again.",
+      "notArrived": "Your computer has not taken this. Send it again.",
+      "answered": "Your computer no longer waits for what you sent. Below is where the application stands now.",
+      "cvChanged": "This CV changed. Review the changes again before you approve it.",
+      "cvAtWork": "The agent is working on your comments. Its new changes will replace these."
+    },
+    "past": {
+      "choseCv": "You chose a CV",
+      "askedCvChanges": "You asked for changes to the CV",
+      "savedCv": "You approved the CV",
+      "answered": "You answered",
+      "siteConfirmed": "You confirmed the employer's site",
+      "siteRefused": "You said this is not the employer's site",
+      "boardConfirmed": "You let the agent fill the job board's form",
+      "boardRefused": "You chose to apply yourself",
+      "framedConfirmed": "You let the agent fill the form",
+      "framedRefused": "You chose to fill the form yourself"
+    },
+    "why": {
+      "stopped": "The agent stopped before it finished. What it saved is kept.",
+      "failed": "The agent couldn’t finish this step.",
+      "effort": "The agent couldn’t use the reasoning level chosen for this run.",
+      "missing": "ApplyCalm couldn’t find the agent on your computer.",
+      "signedOut": "The agent wasn’t signed in on your computer.",
+      "needsLink": "The agent can’t search for a job by company and role. It needs the job’s link.",
+      "unknown": "The agent stopped. ApplyCalm on your computer says why.",
+      "codexMissing": "ApplyCalm could not find Codex on your computer.",
+      "homeChanged": "Codex couldn’t start. This account’s Codex folder had been moved or changed, or other users of your computer could change it.",
+      "tinyfishKey": "OpenCode searched through a TinyFish account that may charge for it, so ApplyCalm stopped the search.",
+      "byPerson": "You stopped the agent. Your saved work is still on your computer.",
+      "otherApplication": "You set the agent to work on another application, so it stopped work on this one. What it saved is kept.",
+      "tabCrashed": "The page in the browser stopped working, so the agent stopped. Your saved work is still on your computer.",
+      "notPublic": "ApplyCalm stopped the agent because the page is on your computer or private network, or ApplyCalm couldn't check the site. Your saved work is still on your computer."
+    },
+    "site": "Confirm the site",
+    "questions": "The agent has questions for you ({{number}})"
   },
   "settings": {
     "title": "Settings",
     "computer": "Your computer",
+    "name": "Name",
     "address": "Address",
     "connection": "Connection",
     "open": "Connected",
@@ -115,7 +249,7 @@
     "notSaved": "This phone could not keep that choice. Try again.",
     "unread": "Your earlier choices could not be read. Choose them again.",
     "keeps": "What this phone keeps",
-    "keepsHere": "The keys that let this phone connect, your computer’s address and the choices on this page.",
+    "keepsHere": "The keys that let this phone connect, your computer’s name and address, and the choices on this page.",
     "keepsNot": "Your applications, CVs and answers stay on your computer. The list of what needs you is gone when you close the app.",
     "keepsAfter": "An iPhone can keep the keys after you delete the app. Use Forget this computer first.",
     "toRightToLeft": "This language is read from right to left, so the app restarts to turn its screens around. This takes a moment.",
