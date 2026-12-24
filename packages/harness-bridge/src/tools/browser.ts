@@ -188,7 +188,7 @@ const ACT_REFUSALS = {
     "Keys go only to a field the form holds itself, an input, a select list or a text area, while it holds the focus. A key on any other element, even one the read shows as a field or a choice, can pass to a field it does not show. Use type, select or check on it instead, or leave it.",
   persons_tab: PERSONS_TAB,
   waits_for_yes:
-    "ApplyCalm asked the person whether you may do this, and they have not answered yet. The question still waits on their screen. Call ac_browser_act again now with exactly the same action to go on waiting. If you sent several actions at the same time, send each of them again as it was. Do nothing else until they answer.",
+    "ApplyCalm did not do this yet. The person has a question on their screen about this step, or about one you sent before it, and has not answered. Call ac_browser_act again now with exactly the same action to go on waiting. If you sent several actions at the same time, send each of them again as it was. Do nothing else until they answer.",
   not_allowed:
     "The person did not allow this step, so ApplyCalm did not do it. Do not try the same step again. If you sent it at the same time as others, their no was to all of them together: send each one the form still needs once more by itself. Otherwise go on with the other fields, and name this one to the person when you hand over or end your turn.",
   no_yes_came:
