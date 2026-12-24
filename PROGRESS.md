@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A person with a screen reader reads on the phone that it cannot read the page, and a double tap on the picture presses nothing.
 - 2026-12-25 A button beside Reload shows the page on the phone at twice its size and back, also at the place the person types in.
 - 2026-12-25 A phone's card sends the person to the computer for a ready form too, while the agent runs with their own setup.
 - 2026-12-25 On an iPhone, the keyboard stays closed once a list or a message of the page closes.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An agent that looks at your other applications gets your own words whole or not at all, searches only what a read would give it, and is told nothing of one you delete meanwhile.
 - 2026-12-25 Row 31 of the checks takes a corrected document as an answer to a finding, and the phone's Start now holds while a tab is free, as on the desktop.
 - 2026-12-25 The roadmap says that SAP forms are copied only where one opens without an account, as the known ones stand behind one.
-- 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.

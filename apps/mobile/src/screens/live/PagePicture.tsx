@@ -59,6 +59,8 @@ function fingersOf({ nativeEvent }: GestureResponderEvent, lifted: boolean): Fin
 /** A screen reader's double tap. Unanswered, it would press the middle of the page. */
 const pressesNothing = () => undefined;
 
+const OVER = { position: "absolute", top: 0, bottom: 0, start: 0, end: 0 } as const;
+
 interface PagePictureProps {
   readonly page: LivePage;
   readonly shown: PageShown;
@@ -66,7 +68,7 @@ interface PagePictureProps {
   readonly typing: boolean;
 }
 
-/** The page as the computer shows it. Every finger on it goes to `live/fingers.ts`. */
+/** The page as the computer shows it. */
 export function PagePicture({ page, shown, typing }: PagePictureProps) {
   const { t } = useTranslation();
   const colours = useColours();
@@ -74,24 +76,9 @@ export function PagePicture({ page, shown, typing }: PagePictureProps) {
   const { zoom, x, y } = useSyncExternalStore(fingers.listen, fingers.lie, () => WHOLE);
   const { drawn, coming, old } = shown;
   const frames = [drawn, coming].filter((frame) => frame !== undefined);
-  const goes = (lifted: boolean) => (event: GestureResponderEvent) =>
-    fingers.touches(fingersOf(event, lifted), event.nativeEvent.timestamp);
   return (
     <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={drawn === undefined ? t("live.loading") : t("live.picture")}
-      accessibilityActions={[{ name: "activate" }]}
-      onAccessibilityAction={pressesNothing}
-      onAccessibilityTap={pressesNothing}
       onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => page.sized(layout, typing)}
-      onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponder={() => true}
-      onResponderTerminationRequest={() => false}
-      onResponderStart={goes(false)}
-      onResponderMove={goes(false)}
-      onResponderEnd={goes(true)}
-      onResponderTerminate={() => fingers.cancel()}
       // A page has its own direction, so its picture does not turn round with the app.
       style={{ flex: 1, direction: "ltr", overflow: "hidden", backgroundColor: colours.sunken }}
     >
@@ -112,18 +99,49 @@ export function PagePicture({ page, shown, typing }: PagePictureProps) {
       {drawn === undefined ? (
         <View
           pointerEvents="none"
-          style={{
-            position: "absolute",
-            top: 0,
-            bottom: 0,
-            start: 0,
-            end: 0,
-            justifyContent: "center",
-          }}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ ...OVER, justifyContent: "center" }}
         >
           <Spinner />
         </View>
       ) : null}
+      <Fingertips
+        {...{ fingers }}
+        label={drawn === undefined ? t("live.loading") : t("live.picture")}
+      />
     </View>
+  );
+}
+
+interface FingertipsProps {
+  readonly fingers: LivePage["fingers"];
+  readonly label: string;
+}
+
+/**
+ * Takes every finger on the picture, for `live/fingers.ts`, and gives the picture its name. It lies
+ * on top, as Android tells a view nothing of a TalkBack finger that is on a child of it.
+ */
+function Fingertips({ fingers, label }: FingertipsProps) {
+  const goes = (lifted: boolean) => (event: GestureResponderEvent) =>
+    fingers.touches(fingersOf(event, lifted), event.nativeEvent.timestamp);
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+      accessibilityActions={[{ name: "activate" }]}
+      onAccessibilityAction={pressesNothing}
+      onAccessibilityTap={pressesNothing}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderStart={goes(false)}
+      onResponderMove={goes(false)}
+      onResponderEnd={goes(true)}
+      onResponderTerminate={() => fingers.cancel()}
+      style={OVER}
+    />
   );
 }
