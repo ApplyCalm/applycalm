@@ -10,11 +10,12 @@ const ROOT = join(import.meta.dirname, "../../..");
 const WAY_IN =
   /["/]remote-(press|frames|scrolls|fields)(\.ts)?"|countsOnceHeard|remotePress|phoneAnswersBox/;
 
-void test("only the browser engine's own files name the phone's way in to a tab", () => {
+void test("only the browser engine and the phone's seat name the phone's way in to a tab", () => {
   const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT });
   assert.ok(sources.some((file) => file.startsWith("packages/harness-bridge/src/tools/")));
   const naming = sources.filter((file) => WAY_IN.test(readFileSync(join(ROOT, file), "utf8")));
   assert.deepEqual(naming.toSorted(), [
+    "apps/desktop/src/main/phone-seat.ts",
     "packages/browser-engine/src/boxes.ts",
     "packages/browser-engine/src/presses.ts",
     "packages/browser-engine/src/remote-fields.ts",

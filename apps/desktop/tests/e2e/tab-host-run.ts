@@ -36,7 +36,8 @@ type PhoneRun =
   | "phone-stream-taps"
   | "phone-lists"
   | "phone-boxes"
-  | "phone-width";
+  | "phone-width"
+  | "phone-seat";
 
 /** The runs tab-host.ts knows. */
 export type HostRun =

@@ -1,0 +1,164 @@
+// A phone at the live tab of a real page (ARCHITECTURE §8), for the runs of tab-host.ts: the app's
+// own seat and rule of control, with what the app says of its turns and settings set by the test.
+import { watchTab } from "@applycalm/browser-engine/pictures";
+import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import { FromWatcher } from "@applycalm/core/phone-link/live-tab";
+import type { FromComputer } from "@applycalm/core/phone-link/messages";
+import { Schema } from "effect";
+import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
+import type { PhoneSeat, SeatOptions } from "../../src/main/phone-seat.ts";
+import type { BrowserActivity } from "../../src/shared/job.ts";
+import { middleOf, type PhoneTab, type Point } from "./tab-phone.ts";
+
+export const JOB = 7;
+export const PHONE = { width: 390, height: 400 };
+
+type Told = Parameters<SeatOptions["tell"]>[0];
+type Of<K extends FromComputer["type"]> = Extract<Told, { readonly type: K }>;
+/** An input as a test names it. The phone adds its number, the tab and the last picture. */
+type Input = Exclude<FromWatcher, { readonly type: "watch" | "unwatch" | "seen" }>;
+type Bare<I> = I extends unknown ? Omit<I, "id" | "tab" | "picture"> : never;
+type Named = { readonly id: number; readonly tab: number; readonly picture: number };
+
+const isInput = Schema.is(Schema.Union(FromWatcher));
+/** `input` as the phone sends it, which its own schema takes. */
+function whole(input: Bare<Input>, named: Named): FromWatcher {
+  const { id, tab } = named;
+  const onPicture = input.type === "choose" || input.type === "answerBox" ? { id, tab } : named;
+  const message: unknown = { ...input, ...onPicture };
+  if (!isInput(message)) throw new Error(`The phone cannot send ${JSON.stringify(input)}`);
+  return message;
+}
+
+/** The app around the tab, as the test sets it. */
+export interface Around {
+  activity: BrowserActivity;
+  ownSetup: boolean;
+  points: boolean;
+  /** How often the phone took the tab from the agent. */
+  taken: number;
+  /** Each Back, Forward and Reload, and whether it was the phone's tab that moved. */
+  readonly moved: (readonly [string, boolean])[];
+}
+
+export function liveOn({ page, controls }: PhoneTab) {
+  const around: Around = {
+    activity: "idle",
+    ownSetup: false,
+    points: false,
+    taken: 0,
+    moved: [],
+  };
+  tabOwners.bindPrimary(page.id, JOB);
+  const named = { id: page.id, title: "", address: "" };
+  const state = { title: "", address: "", canGoBack: false, canGoForward: false, loading: false };
+  const app: LiveApp = {
+    tabs: () => [
+      {
+        application: tabOwners.ownerOf(page.id) ?? 0,
+        state: { ...state, look: "system", shown: 0, tabs: [named] },
+      },
+    ],
+    pageOf: (id) => (id === page.id && !page.isDestroyed() ? page : undefined),
+    show: () => controls.show(0),
+    move: async (id, how) => void around.moved.push([how, id === page.id]),
+    sizeFor: controls.sizeFor,
+    points: () => around.points,
+    activity: () => around.activity,
+    takeControl: async () => {
+      around.taken += 1;
+      around.activity = "person";
+    },
+    ownSetup: () => around.ownSetup,
+    watchTab,
+  };
+  return { live: new PhoneLive(app), around };
+}
+
+export interface Watcher {
+  readonly seat: PhoneSeat;
+  /** The number of the last picture that came. */
+  readonly picture: () => number;
+  /** The next message of this kind that was not taken yet, once it comes. */
+  readonly next: <K extends Told["type"]>(type: K) => Promise<Of<K>>;
+  /** What became of `input` on the picture `on`, or on the last one. */
+  readonly makes: (input: Bare<Input>, on?: number) => Promise<string>;
+  /** Taps the middle of what `script` gives, again on the next picture while one is old. */
+  readonly taps: (script: string) => Promise<string>;
+}
+
+/** What the phone heard, and what waits for the next of it. */
+function heardBy() {
+  const told: Told[] = [];
+  let news = Promise.withResolvers<void>();
+  const isOf =
+    <K extends Told["type"]>(type: K) =>
+    (message: Told): message is Of<K> =>
+      message.type === type;
+  return {
+    adds: (message: Told) => {
+      told.push(message);
+      news.resolve();
+      news = Promise.withResolvers();
+    },
+    more: () => news.promise,
+    next: async <K extends Told["type"]>(type: K): Promise<Of<K>> => {
+      for (;;) {
+        const found = told.find(isOf(type));
+        if (found !== undefined) {
+          told.splice(told.indexOf(found), 1);
+          return found;
+        }
+        await news.promise;
+      }
+    },
+  };
+}
+
+/** A phone that watches the tab, and says of each picture at once that it arrived. */
+export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => true): Watcher {
+  const { adds, more, next } = heardBy();
+  let last = 0;
+  let id = 0;
+  const seat = live.sit({
+    tell: (message) => {
+      if (message.type === "picture") {
+        last = message.number;
+        seat.hear({ type: "seen", picture: last });
+      }
+      adds(message);
+    },
+    still,
+    failed: (error) => {
+      throw error;
+    },
+  });
+  const makes = async (input: Bare<Input>, on = last) => {
+    id += 1;
+    seat.hear(whole(input, { id, tab: page.id, picture: on }));
+    for (;;) {
+      const answer = await next("input");
+      if (answer.id === id) return answer.became;
+    }
+  };
+  const after = async (number: number): Promise<void> => {
+    if (last > number) return;
+    await more();
+    await after(number);
+  };
+  const tapsAt = async (at: Point): Promise<string> => {
+    const on = last;
+    const became = await makes({ type: "tap", ...at }, on);
+    if (became !== "oldPicture") return became;
+    await after(on);
+    return tapsAt(at);
+  };
+  seat.hear({ type: "watch", tab: page.id, ...PHONE });
+  return {
+    seat,
+    picture: () => last,
+    next,
+    makes,
+    taps: async (script) => tapsAt(await middleOf(page, script)),
+  };
+}

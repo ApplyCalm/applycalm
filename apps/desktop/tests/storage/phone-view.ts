@@ -10,6 +10,15 @@ import type { JobView } from "../../src/shared/job.ts";
 
 const IDLE = { working: false, drives: false, personsTab: false, goingOn: false };
 
+/** What the tabs say while they hold no form and nobody has one. */
+export const NO_TAB = {
+  user: undefined,
+  formHeld: false,
+  persons: () => false,
+  tabOf: () => undefined,
+  locked: false,
+} as const;
+
 /** What the page shows of the application, as jobView in job-view.ts reads it with no window. */
 export async function viewOf(
   workspace: Workspace,

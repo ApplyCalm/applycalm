@@ -1,7 +1,7 @@
 // What a phone and the computer say of the one tab the phone watches (ARCHITECTURE §8). A phone names
 // a picture by its number alone, and the computer looks up what it made that picture on.
 import { Option, Schema } from "effect";
-import { Between, Id } from "./fields.ts";
+import { Application, Between, Id } from "./fields.ts";
 import { join } from "./noise.ts";
 
 const Pixels = Between(0, 100_000);
@@ -78,6 +78,12 @@ export const FromWatcher = [
   Choose,
   AnswerBox,
 ] as const;
+export type FromWatcher = (typeof FromWatcher)[number]["Type"];
+
+/** The input of the calls `takeControl`, `goBack`, `goForward` and `reload`. */
+export const OnTab = Schema.Struct({ tab: Id });
+/** The input of `handBack`: the application the person gives back, and the tab they hold of it. */
+export const OnTabOfJob = Schema.Struct({ tab: Id, application: Application });
 
 /** Why no phone may touch the tab now: the agent's own setup, or the person points at a field. */
 const Locked = Schema.Literals(["ownSetup", "pointing"]);
@@ -119,6 +125,7 @@ export const Became = Schema.Literals([
   /** The list or the message is closed, or that option cannot be chosen. */
   "gone",
 ]);
+export type Became = typeof Became.Type;
 const InputAnswer = Schema.Struct({ type: Schema.Literal("input"), id: Id, became: Became });
 
 /** Whether the place last tapped takes text, so the phone's keyboard opens or closes. */

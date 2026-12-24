@@ -34,6 +34,8 @@ interface Host {
   readonly pointing: PagePointing;
   readonly told: PagePointEvent[];
   readonly held: HeldForm[];
+  /** What the pointing said of itself each time it told that it turned. */
+  readonly turned: boolean[];
   /** Ends once the tab holds its first form. */
   readonly firstHeld: Promise<void>;
   /** The reader the pointing asks for, once it is given one. */
@@ -141,7 +143,7 @@ async function otherButtons({ page, open, pointing, told }: Host) {
 
 /** Presses while the pointing waits for its reader, and once it ended by itself. */
 async function whileWaiting(host: Host) {
-  const { page, open, pointing, told } = host;
+  const { page, open, pointing, told, turned } = host;
   await open();
   await inPage(page, COUNTS_ENTER);
   const submit = await middleOf(page, "send");
@@ -157,8 +159,8 @@ async function whileWaiting(host: Host) {
   reader.resolve(undefined);
   const began = await begins;
   const free = pointing.takesMouse(page, { type: "mouseDown", at: submit, clicks: true });
+  const [before, turnsBefore] = [told.length, turned.length];
   const again = pointing.begin(ask(4));
-  const before = told.length;
   pointing.moved(page);
   const takes = (on = page) =>
     pointing.takesMouse(on, { type: "mouseDown", at: submit, clicks: true });
@@ -166,9 +168,12 @@ async function whileWaiting(host: Host) {
   const rests = [takes(), takes(host.other)];
   host.now += 499;
   rests.push(takes());
+  const points = [pointing.points()];
   host.now += 1;
   rests.push(takes());
-  return { waiting, began, free, again: await again, told: told.slice(before), rests };
+  points.push(pointing.points());
+  const said = { told: told.slice(before), turned: turned.slice(turnsBefore) };
+  return { waiting, began, free, again: await again, ...said, rests, points };
 }
 
 /** The agent clicks "No" while the person points and the app hides the page, as Settings does. */
@@ -269,13 +274,14 @@ async function reaches(host: Host) {
 const noReader = () => Promise.resolve(undefined);
 
 function hostOn(window: BrowserWindow, address: string): Host {
-  const [told, held]: [PagePointEvent[], HeldForm[]] = [[], []];
+  const [told, held, turned]: [PagePointEvent[], HeldForm[], boolean[]] = [[], [], []];
   const first = Promise.withResolvers<void>();
   const pointing = pagePointing({
     reads: () => host.reads(),
     tell: (event) => void told.push(event),
     onEscape: () => undefined,
     now: () => host.now,
+    turned: () => void turned.push(pointing.points()),
   });
   const tab = openTab(window, {
     takesMouse: pointing.takesMouse,
@@ -305,7 +311,7 @@ function hostOn(window: BrowserWindow, address: string): Host {
   };
   const other = window.webContents;
   const firstHeld = first.promise;
-  const parts = { tab, page, other, open, pointing, told, held, firstHeld };
+  const parts = { tab, page, other, open, pointing, told, held, turned, firstHeld };
   const host: Host = { ...parts, reads: noReader, now: 1_000 };
   return host;
 }

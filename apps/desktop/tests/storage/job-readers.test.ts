@@ -78,3 +78,17 @@ void test("a turn that opens no page leaves the form in the agent's last tab to 
       await Effect.runPromise(Fiber.interrupt(fiber));
     }
   }));
+
+void test("a page that waits is the person's on their phone, whoever works beside it", () =>
+  inTabs(9700, async ({ runs, turn, tabActivity, browserActivity }) => {
+    const [filled, later] = [turn(FILLED), turn(LATER)];
+    const fiber = Effect.runFork(Effect.never);
+    runs.working.set(LATER, fiber);
+    try {
+      // The pane shows the page the next one's turn reads.
+      assert.equal(browserActivity(), "reading");
+      assert.deepEqual([tabActivity(filled), tabActivity(later)], ["person", "reading"]);
+    } finally {
+      await Effect.runPromise(Fiber.interrupt(fiber));
+    }
+  }));

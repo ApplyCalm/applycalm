@@ -35,7 +35,10 @@ void test("a press meant to point never sends the form, whenever it comes", LIMI
       free: true,
       again: false,
       told: [moved],
+      // Whoever hears of each begin and end, as the person's phone does, finds that they point.
+      turned: [true, true],
       rests: [true, true, true, false],
+      points: [true, false],
     },
     // The key goes on, goes up and is pressed anew, half a second after the pointing ended.
     keys: {

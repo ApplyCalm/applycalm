@@ -11,13 +11,15 @@ const OWN = "packages/browser-engine/src/pictures.ts";
 const PICTURES = /browser-engine\/(src\/)?pictures\b|\bwatchTab\b|\bTabPicture\b/;
 const textOf = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-void test("no other file of the app, a tool of the agent's least of all, names the pictures of a tab", () => {
+void test("the phone's live tab alone names the pictures of a tab, and no tool of the agent's does", () => {
   const sources = globSync("{apps,packages}/*/src/**/*.{ts,tsx}", { cwd: ROOT });
   assert.ok(sources.some((file) => file.startsWith("packages/harness-bridge/src/tools/")));
-  assert.deepEqual(
-    sources.filter((file) => PICTURES.test(textOf(file))),
-    [OWN],
-  );
+  assert.deepEqual(sources.filter((file) => PICTURES.test(textOf(file))).toSorted(), [
+    "apps/desktop/src/main/phone-live.ts",
+    "apps/desktop/src/main/phone-seat.ts",
+    "apps/desktop/src/main/phones-ipc.ts",
+    OWN,
+  ]);
 });
 
 void test("the pictures' file reaches no disk and no log", () => {

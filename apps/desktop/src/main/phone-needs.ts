@@ -7,8 +7,7 @@ import { waitingLine } from "@applycalm/core/waiting-line";
 import type { Workspace } from "./workspace.ts";
 
 // What no call of a phone answers, by its kind: what the agent wants to do with the person's own
-// setup, the provider to use, the first CV, a helper's question where it may send, and a form in the
-// tab, for Send it or Hand back.
+// setup, the provider to use, the first CV and a helper's question where it may send.
 const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
   approval: true,
   question: false,
@@ -16,15 +15,23 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
   fit: false,
   cvChanges: false,
   helper: true,
-  form: true,
+  form: false,
   ready: false,
   agent: true,
   failed: false,
 };
 
-/** Whether only the computer answers what waits. A question of the agent's own setup is one too. */
-export const onComputer = ({ kind, request }: Attention): { readonly onComputer?: true } =>
-  request === true || ON_COMPUTER[kind] ? { onComputer: true } : {};
+/**
+ * Whether only the computer answers what waits. A question of the agent's own setup is one too, and
+ * so is a form in the tab while `tabLocked` says that no phone may touch it.
+ */
+export function onComputer(
+  { kind, request }: Attention,
+  tabLocked: boolean,
+): { readonly onComputer?: true } {
+  const locked = kind === "form" && tabLocked;
+  return request === true || locked || ON_COMPUTER[kind] ? { onComputer: true } : {};
+}
 
 /**
  * Keeps what each application at work waits on. A turn at work changes its application many times a
@@ -32,10 +39,13 @@ export const onComputer = ({ kind, request }: Attention): { readonly onComputer?
  */
 export class PhoneNeeds {
   readonly #workspace: Workspace;
+  readonly #tabLocked: () => boolean;
   #known = new Map<number, Attention | undefined>();
 
-  constructor(workspace: Workspace) {
+  /** `tabLocked` says whether the person's own setup keeps every phone off the live tab. */
+  constructor(workspace: Workspace, tabLocked: () => boolean) {
     this.#workspace = workspace;
+    this.#tabLocked = tabLocked;
   }
 
   /** `application` is read again at the next look. */
@@ -53,6 +63,7 @@ export class PhoneNeeds {
     const waiting: NeedsYou["waiting"][number][] = [];
     const line = await this.#workspace(waitingLine);
     const inLine = new Set(line.map(({ application }) => application));
+    const tabLocked = this.#tabLocked();
     for (const { id, company, roleTitle, status } of await this.#workspace(listApplications)) {
       if (!AT_WORK.includes(status)) continue;
       const waits = await this.#waitsOf(id);
@@ -61,7 +72,7 @@ export class PhoneNeeds {
       const lined = inLine.has(id) ? ({ inLine: true } as const) : {};
       const { kind, key, otherSite } = waits;
       const site = otherSite === true ? { otherSite } : {};
-      waiting.push({ ...named, kind, key, ...lined, ...onComputer(waits), ...site });
+      waiting.push({ ...named, kind, key, ...lined, ...onComputer(waits, tabLocked), ...site });
     }
     return { type: "needsYou", waiting };
   }

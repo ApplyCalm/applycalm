@@ -137,6 +137,7 @@ const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 let finishForms: HeldLines["quit"] | undefined;
 let phones: PhonesAway | undefined;
+const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
@@ -402,7 +403,7 @@ async function start(): Promise<void> {
   const told = { ...last, changed, settings: settings.current };
   const { held, watches } = formWatches(told, () => runs);
   const asks = askedByBrowser(settings, text, () => runs, caught.takeFailed);
-  const browser = serveBrowser(window, workspace, { pressReader, downloads, ...watches, ...asks });
+  const browser = serveBrowser(window, workspace, { ...forTabs, downloads, ...watches, ...asks });
   serveSettings(window, loaded, settings, { text, browser, tell });
   serveProfile(window, workspace);
   const setup = { ...(await runSetup(playbooks, settings)), ...browser, held, changed };
@@ -426,7 +427,7 @@ async function start(): Promise<void> {
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
-  phones = phonesIn(window, { ...last, settings, text, turned: tell.phonesTurned });
+  phones = phonesIn(window, { ...last, settings, text, browser, runs, turned: tell.phonesTurned });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);

@@ -418,7 +418,10 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const { runs } = services;
   const [answering, savingTab] = [oneAtATime(), oneAtATime()];
   const { ordered, stop } = requestOrder(runs, runs.moves);
-  phoneCalls.serveTab((application) => tabNow(services, application));
+  phoneCalls.serveTab((application) => ({
+    ...tabNow(services, application),
+    tabOf: services.held.tabOf,
+  }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
     savingTab.inTurn(() =>

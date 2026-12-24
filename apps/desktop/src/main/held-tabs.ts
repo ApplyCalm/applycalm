@@ -63,6 +63,8 @@ interface PagesKept {
   readonly personDrives: () => boolean;
   /** Who drives the tabs on show. */
   readonly browserActivity: () => ReturnType<typeof browserActivityOf>;
+  /** Who drives the tab `tabId`, whichever tabs are on show, for the person's phone. */
+  readonly tabActivity: (tabId: number) => BrowserActivity;
   /** Whether the page of `application` waits for the person, so its tabs are no other's to use. */
   readonly holdsPage: (application: number) => boolean;
   /** The person moved the first tab of `application` from the bar, where no agent works. */
@@ -95,6 +97,7 @@ export const pagesKept = (runs: Runs): PagesKept => ({
     if (runs.options.kept?.showsAgents() !== false) return agentsActivity(runs);
     return browserActivityOf(runs) === "idle" ? "idle" : "person";
   },
+  tabActivity: (tabId) => (waitsApart(runs.options.kept, tabId) ? "person" : agentsActivity(runs)),
   holdsPage: (application) => holdsPage(runs, application),
   keptTabMoved: (application) => barMoved(runs, application),
   tabsSwitched: (application) => refresh(runs.options, application),

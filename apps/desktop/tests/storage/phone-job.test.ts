@@ -9,6 +9,7 @@ import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { handOff } from "@applycalm/core/fill";
 import { proposeCv } from "@applycalm/core/fit";
+import { noteHeld, noteLetGo } from "@applycalm/core/held-forms";
 import { keepMessage } from "@applycalm/core/messages";
 import { askQuestion } from "@applycalm/core/questions";
 import {
@@ -39,7 +40,8 @@ import { viewOf } from "./phone-view.ts";
 
 /** The phone's view, which its own schema takes as it is. `user` had the tab last. */
 async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
-  const now = { user, formHeld: false, persons: () => false, ...tab };
+  const free = { formHeld: false, persons: () => false, tabOf: () => undefined, locked: false };
+  const now = { user, ...free, ...tab };
   const job = await phoneJob(workspace, view, now);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   return job;
@@ -50,6 +52,7 @@ const NOTHING = {
   site: null,
   fit: null,
   cvChanges: null,
+  forms: [],
   ended: null,
   cvSaved: false,
 };
@@ -301,6 +304,32 @@ void test("a job named in words is tried again with the model the page would nam
     // These work from a job link alone.
     assert.equal(await retryWith({ pi: true, model: "openai/gpt" }), null);
     assert.equal(await retryWith({ cli: "grok", model: "grok/build" }), null);
+  }));
+
+void test("a phone sees the forms that wait for Send it, with the tab of each", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const site = "apply.orchard-lane.example";
+    for (const form of ["open", "waits", "gone", "noTab"])
+      await workspace(noteHeld(application, { form, site }));
+    const parts = { heldOpen: ["open", "noTab"], heldWaiting: ["waits"] };
+    const tabs = new Map([
+      ["open", 3],
+      ["waits", 4],
+      ["gone", 3],
+    ]);
+    const seen = async () =>
+      (
+        await phoneViewOf(workspace, await viewOf(workspace, application, parts), undefined, {
+          tabOf: (form: string) => tabs.get(form),
+        })
+      ).forms;
+    const waits = { form: "waits", site, tab: 4, ready: false };
+    assert.deepEqual(await seen(), [{ form: "open", site, tab: 3, ready: true }, waits]);
+    // Send it let it go, and the site has not answered yet.
+    await workspace(noteLetGo(application, "open"));
+    assert.deepEqual(await seen(), [{ form: "open", site, tab: 3, ready: false }, waits]);
   }));
 
 const READY = { reason: "ready_to_submit", message: "Read the form and press Submit." } as const;

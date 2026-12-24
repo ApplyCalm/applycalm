@@ -21,7 +21,7 @@ import { LOOK_MS } from "../../src/main/phone-access.ts";
 import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
 import { setup } from "./job-run-setup.ts";
-import { type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
+import { asking, type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
 
@@ -116,11 +116,11 @@ const WAITS = [
     true,
     (_: number, run: number) => endRun(run, "failed", PROVIDER),
   ],
-  ["a sign-in and Hand back", "form", true, handsOver("login_required")],
+  ["a sign-in and Hand back", "form", undefined, handsOver("login_required")],
   [
     "a form held for Send it",
     "form",
-    true,
+    undefined,
     (application: number, run: number) =>
       Effect.andThen(endRun(run, "ended"), noteHeld(application, { form: "4f0c", site: SITE })),
   ],
@@ -220,6 +220,37 @@ void test("the list says when the site to confirm is a frame's inside the form's
     const heard = await phone.next();
     assert.ok(heard.type === "needsYou");
     assert.deepEqual([heard.waiting[0]?.kind, heard.waiting[0]?.otherSite], ["site", true]);
+  }));
+
+/** Whether only the computer answers each thing of the next list `phone` hears. */
+async function answeredAt(phone: ScriptedPhone) {
+  for (;;) {
+    const heard = await phone.next();
+    assert.notEqual(heard.type, "closed");
+    if (heard.type === "needsYou") return heard.waiting.map(({ onComputer }) => onComputer);
+  }
+}
+
+void test("a form is answered on the computer alone while the person's own setup is on", () =>
+  withPhones(async (desk) => {
+    const { workspace, data, live, access } = desk;
+    const application = await approvedFill(workspace, data, [ORCHARD]);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(handsOver("login_required")(application, run));
+    const invite = await newInvite(desk);
+    const phone = scriptedPhone(invite);
+    assert.deepEqual(await phone.next(), { type: "opened" });
+    await phone.ask("Rana’s phone");
+    const { ask } = await asking(desk);
+    live.ownSetup = true;
+    await access.answer(ask, true);
+    assert.deepEqual(await answeredAt(phone), [true]);
+    live.ownSetup = false;
+    access.tabsChanged();
+    assert.deepEqual(await answeredAt(phone), [undefined]);
+    live.ownSetup = true;
+    access.tabsChanged();
+    assert.deepEqual(await answeredAt(phone), [true]);
   }));
 
 void test("a phone that connects hears what waits, also what changed while no phone was here", () =>
