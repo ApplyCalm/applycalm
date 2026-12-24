@@ -11,9 +11,13 @@ import { phoneCalls } from "./phone-calls.ts";
 interface PhonesOptions extends Pick<PhoneAccessOptions, "workspace" | "settings" | "failed"> {
   /** The addresses a test gives in place of this computer's own. */
   readonly addresses: readonly string[] | undefined;
+  /** Hears that Phone access may be on or off now. */
+  readonly turned: () => void;
 }
 
 export interface ServedPhones extends Pick<PhoneAccess, "jobChanged" | "allowed"> {
+  /** Whether Phone access is on now. */
+  readonly on: () => boolean;
   /** Sends every phone away as the app quits. */
   readonly quit: () => Promise<void>;
 }
@@ -21,7 +25,7 @@ export interface ServedPhones extends Pick<PhoneAccess, "jobChanged" | "allowed"
 /** Listens for phones when the person had Phone access on. Every call it lists is served by then. */
 export function servePhones(
   window: BrowserWindow,
-  { workspace, settings, failed, addresses }: PhonesOptions,
+  { workspace, settings, failed, addresses, turned }: PhonesOptions,
 ): ServedPhones {
   const access = new PhoneAccess({
     data: app.getPath("userData"),
@@ -31,6 +35,7 @@ export function servePhones(
     makeCall: (call, asker) => phoneCalls.make(call, asker, workspace),
     addresses: () => addresses ?? phoneAddresses(),
     changed: () => {
+      turned();
       if (!window.isDestroyed()) window.webContents.send(PHONE_CHANNELS.phonesChanged);
     },
   });
@@ -47,6 +52,7 @@ export function servePhones(
   );
   void access.start().catch(failed);
   return {
+    on: () => access.on,
     jobChanged: (application) => access.jobChanged(application),
     allowed: (phone) => access.allowed(phone),
     quit: () => access.quit(),

@@ -5,18 +5,21 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "./until.ts";
 
-/** What the open box of the app on `userData` says, or undefined while none is open. */
-export function boxSays(userData: string): string | undefined {
-  const asked = join(userData, "box-asked");
-  if (!existsSync(asked)) return undefined;
+/** What the file `name` of the app on `userData` holds, or undefined while there is none. */
+export function heldIn(userData: string, name: string): string | undefined {
+  const file = join(userData, name);
+  if (!existsSync(file)) return undefined;
   try {
-    return readFileSync(asked, "utf8") || undefined;
+    return readFileSync(file, "utf8") || undefined;
   } catch (error) {
-    // The app closed the box between the two looks.
+    // The app took the file away between the two looks.
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
     throw error;
   }
 }
+
+/** What the open box of the app on `userData` says, or undefined while none is open. */
+export const boxSays = (userData: string) => heldIn(userData, "box-asked");
 
 /** Waits for the box that says `message`, and presses its button at `place`, or the Return key. */
 export async function pressInBox(

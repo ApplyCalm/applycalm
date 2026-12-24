@@ -230,6 +230,8 @@ export const SettingsSchema = Schema.Struct({
   browserLook: Schema.optionalKey(LookSchema),
   /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
   phones: Schema.optionalKey(PhonesSettingSchema),
+  /** The person read once that the app goes on with its window closed (window-close.ts). */
+  toldItStays: Schema.optionalKey(Schema.Boolean),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */
   ownSetup: Schema.optionalKey(Schema.Boolean),
   /** Optional custom path to the Codex CLI executable. Empty/omitted uses `codex` on PATH. */

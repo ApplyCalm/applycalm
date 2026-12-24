@@ -58,6 +58,11 @@ export class PhoneAccess {
     this.#listener = this.#newListener();
   }
 
+  /** Whether Phone access is on, also while no network lets a phone in. */
+  get on(): boolean {
+    return this.#looking !== undefined;
+  }
+
   /** Listens again as the app starts, when the person had Phone access on. */
   async start(): Promise<void> {
     if (this.#saved()?.on === true) await this.#turns.inTurn(() => this.#begin());

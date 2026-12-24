@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 With Phone access on, closing the window leaves ApplyCalm running behind an icon that opens it or quits, and the computer stays awake.
 - 2026-12-24 The phone app also calls the computer at its Tailscale address, and says what to check when it cannot reach it.
 - 2026-12-24 With Phone access on, the computer also listens on its own Tailscale addresses, and Settings says whether Tailscale is on.
 - 2026-12-24 Notice an application the person sent on a page that takes its form away as they press, and read the button they pressed out of reach of the page's scripts.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The phone app says in Needs you that an application waits its turn, once the person has asked the agent to go on with it.
 - 2026-12-24 The end-to-end tests of find on page, drafts and a closed posting expect the waiting line too.
 - 2026-12-24 The agent hears that ApplyCalm could not look for a pointed field when the form is with the person as the turn begins.
-- 2026-12-24 A person can point at a field of the form they have open while the agent works on another application. Each one reads its own tab.

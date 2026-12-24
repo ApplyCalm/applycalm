@@ -7,7 +7,7 @@
 //                                              and a bundle ID of its own, in apps/desktop/dist/pack-test,
 //                                              and the dev build's main process in apps/desktop/dist/dev-test
 // Bun bundles the main process and the preload script, Vite builds the page, electron-builder packs.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,6 +67,10 @@ const src = (file: string) => join(desktop, "src", file);
 const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
 const PRESS_READER = join(desktop, "../../packages/browser-engine/src/press-reader.ts");
 
+/** The pictures of the icon that stands for the app with its window closed (app-icon.ts). */
+const copyTrayPictures = (outdir: string) =>
+  cpSync(join(desktop, "packaging", "tray"), join(outdir, "tray"), { recursive: true });
+
 async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   const results = await Promise.all([
     Bun.build({
@@ -120,8 +124,7 @@ async function bundleMain(outdir: string, devBuild: boolean): Promise<void> {
   for (const result of results) {
     if (!result.success) throw new AggregateError(result.logs, "Bun.build failed");
   }
-  copyCvFonts(outdir);
-  writePlaybooks(outdir);
+  for (const copy of [copyCvFonts, copyTrayPictures, writePlaybooks]) copy(outdir);
 }
 
 const legal = `${stage}-legal`;

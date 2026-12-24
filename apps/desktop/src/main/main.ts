@@ -63,7 +63,6 @@ import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
-import { type ServedPhones, servePhones } from "./phones-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { cliCatalog, cliSetup } from "./cli-catalog.ts";
@@ -78,9 +77,10 @@ import { settingsKeeper } from "./settings-store.ts";
 import { startSettings } from "./setup-due.ts";
 import { takeOnShow } from "./take-control.ts";
 import { type Telling, telling, type TellingOptions } from "./telling.ts";
-import { activityCheck, hideSystem, noticesByFile, testRun } from "./test-run.ts";
+import { activityCheck, hideSystem, iconByFile, noticesByFile, testRun } from "./test-run.ts";
 import { catchUncaught, failOnMoves } from "./uncaught.ts";
 import { pageWork } from "./under-way.ts";
+import { type AwayOptions, type PhonesAway, servePhonesAway } from "./window-close.ts";
 import { windowPlace } from "./window-keep.ts";
 import { recoverWindow } from "./window-recovery.ts";
 import { SMALLEST } from "./window-place.ts";
@@ -136,7 +136,7 @@ const signIns = codexSignIns();
 const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 let finishForms: HeldLines["quit"] | undefined;
-let phones: ServedPhones | undefined;
+let phones: PhonesAway | undefined;
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
 let startLanguage: Language | undefined;
@@ -175,6 +175,7 @@ function reveal(window: BrowserWindow, maximized = false): void {
 
 /** Brings the window to the front, out of the Dock too, as the person asked for it. */
 function toFront(window: BrowserWindow): void {
+  phones?.opened();
   if (window.isMinimized()) window.restore();
   reveal(window);
 }
@@ -337,8 +338,22 @@ const tellingIn = (
     ...of,
     toFront: () => toFront(window),
     failed: caught.actionFailed,
+    phonesOn: () => phones?.on() ?? false,
     phones: (application) => phones?.jobChanged(application),
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
+  });
+
+/** Phone access, with the window that can close while it is on. */
+const phonesIn = (
+  window: BrowserWindow,
+  of: Omit<AwayOptions, "addresses" | "files" | "icon" | "toFront">,
+) =>
+  servePhonesAway(window, {
+    ...of,
+    addresses,
+    files: here,
+    icon: inBackground ? iconByFile(app.getPath("userData")) : undefined,
+    toFront: () => toFront(window),
   });
 
 /** The saved settings, once this system and this build may open the data folder. */
@@ -411,7 +426,7 @@ async function start(): Promise<void> {
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
-  phones = servePhones(window, { ...last, settings, addresses });
+  phones = phonesIn(window, { ...last, settings, text, turned: tell.phonesTurned });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
