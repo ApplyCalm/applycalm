@@ -1,10 +1,13 @@
 // Why an act (act.ts) stopped, for reasons past the guard's own (ARCHITECTURE §4.4).
 import type { Element } from "./guard/act.ts";
+import type { OptionAt } from "./options.ts";
 
 /** What an act is about to change: the element as the guard read it, and its frame's address. */
 export interface ActAt {
   readonly address: string;
   readonly control: Element;
+  /** The option it chooses in a page's own <select>. */
+  readonly option?: OptionAt;
 }
 
 /**

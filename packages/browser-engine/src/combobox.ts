@@ -393,16 +393,16 @@ async function takeBack(
 }
 
 /** What stands on the page now, with the reader of its lists. */
-async function listsBefore(element: ElementHandle): Promise<JSHandle<Before>> {
+async function listsBefore(element: ElementHandle, byWords: boolean): Promise<JSHandle<Before>> {
   const lists = await listsFor(element);
   try {
-    return await element.evaluateHandle(collectShown, { lists, selector: STANDING });
+    return await element.evaluateHandle(collectShown, { lists, selector: STANDING, byWords });
   } finally {
     await lists.dispose();
   }
 }
 
-interface ChooseOptions extends WaitState {
+interface ChooseOptions extends WaitState, Pick<Before, "byWords"> {
   readonly timeout: number;
 }
 
@@ -464,7 +464,7 @@ export async function chooseCombobox(
 ): Promise<ComboboxOutcome> {
   options.stillAtWork();
   // What stands on the page is read BEFORE focus so a list that focus opens is recognized.
-  const before = await listsBefore(element);
+  const before = await listsBefore(element, options.byWords);
   try {
     return await chooseFrom(element, option, { ...options, control, before });
   } finally {

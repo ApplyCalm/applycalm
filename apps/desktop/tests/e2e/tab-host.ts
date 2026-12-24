@@ -131,6 +131,8 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-file-covers.ts")).fileCoversOfTab({ page, result });
       if (run === "acts") return (await import("./tab-acts.ts")).actsOfTab({ page, result });
       if (run === "takes") return (await import("./tab-takes.ts")).takesOfTab({ page, result });
+      if (run === "yes-page")
+        return (await import("./tab-yes-page.ts")).yesOnPage({ page, result });
       if (run === "yes") return (await import("./tab-yes.ts")).yesOfTab({ page, result });
       if (run === "picks") return (await import("./tab-picks.ts")).picksOfTab({ page, result });
       if (run === "boxes") return (await import("./tab-boxes.ts")).boxesOfTab({ page, result });

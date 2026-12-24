@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT } from "./app.ts";
-import { yesInHost } from "./tab-host-run.ts";
+import { yesInHost, yesPageInHost } from "./tab-host-run.ts";
 
 const forms = await startFormServer();
 after(() => forms.close());
@@ -42,5 +42,32 @@ void test(
       forms.requests.filter(({ submit }) => submit),
       [],
     );
+  },
+);
+
+void test(
+  "the person is asked about what the page shows as they are asked, and about what the act does",
+  LIMIT,
+  async () => {
+    const seen = await yesPageInHost(freshFolder("act-yes-page"), forms.pageUrl("asked-steps"));
+    assert.deepEqual(seen, {
+      // The agent names an option by its value, and the person reads the words they will see chosen.
+      byValue: [{ label: "0", value: "1", place: 1 }],
+      // An act that cannot be done asks nothing.
+      noOption: { answer: { refused: "no_such_option" }, seen: [] },
+      account: { answer: { refused: "bank_number" }, seen: [] },
+      standing: { answer: { refused: "drawn_list" }, seen: [] },
+      // Two options of one value are told apart by their words and their place.
+      alike: 1,
+      // A drawn list's options are known once it opens, so the words asked about must be its own.
+      drawn: {
+        answers: [{ refused: "no_such_option", options: ["0", "1"], more: false }, { acted: true }],
+        values: ["", "1"],
+      },
+      moved: [
+        [{ label: "Morning", value: "early", place: 1 }],
+        [{ label: "Evening", value: "Morning", place: 2 }],
+      ],
+    });
   },
 );

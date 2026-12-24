@@ -74,6 +74,7 @@ export type HostRun =
   | "takes"
   | "picks"
   | "yes"
+  | "yes-page"
   | "boxes"
   | "box-owners"
   | "box-words"
@@ -271,6 +272,10 @@ export const boxesInHost = (
 
 /** Runs tab-host.ts's acts that stop for the person's yes, on `address`. */
 export const yesInHost = (folder: string, address: string) => runHost(folder, address, "yes");
+
+/** Runs tab-host.ts's acts on a page that changes while the person is asked, on `address`. */
+export const yesPageInHost = (folder: string, address: string) =>
+  runHost(folder, address, "yes-page");
 
 /** Runs tab-host.ts's crashes just before a tab's first page shows, and gives what the tab said. */
 export const crashesInHost = (folder: string) => runHost(folder, "http://127.0.0.1:9/", "crashes");
