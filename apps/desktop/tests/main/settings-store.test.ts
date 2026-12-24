@@ -394,10 +394,10 @@ void test("the look of the person's own Codex stays through a change of somethin
 void test("Phone access and its port stay through a change of something else, and no page sets them", async () => {
   const file = freshFile();
   const phones = { on: true, port: 24_680 };
-  const keeper = settingsKeeper(file, { language: "en", appearance: "system", phones });
-  await keeper.change({ appearance: "dark" });
-  assert.deepEqual((await readSettings(file, ["en"])).settings.phones, phones);
-  const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ phones: { on: false } });
+  const start = { language: "en", appearance: "system", phones, toldItStays: true } as const;
+  await settingsKeeper(file, start).change({ appearance: "dark" });
+  assert.deepEqual((await readSettings(file, ["en"])).settings, { ...start, appearance: "dark" });
+  const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ phones, toldItStays: false });
   assert.deepEqual(change, {});
 });
 

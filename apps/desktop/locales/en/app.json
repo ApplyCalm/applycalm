@@ -31,7 +31,7 @@
     },
     "keepAwake": {
       "label": "Keep the computer awake",
-      "description": "Your computer stays awake until the agent finishes. The screen can still turn off.",
+      "description": "Your computer stays awake until the agent finishes, and for as long as Phone access is on. The screen can still turn off.",
       "on": "On",
       "off": "Off"
     },
@@ -434,7 +434,8 @@
       "section": "Connect your phone",
       "sectionDescription": "The ApplyCalm phone app is not out yet. It will connect straight to this computer, over your home Wi-Fi or your own Tailscale.",
       "access": "Phone access",
-      "accessDescription": "Lets your phones connect while ApplyCalm is open. The connection is encrypted and uses no ApplyCalm server.",
+      "accessDescription": "Lets your phones connect while ApplyCalm is running. The connection is encrypted and uses no ApplyCalm server.",
+      "awake": "While it is on, closing the window leaves ApplyCalm running, and this computer does not go to sleep by itself. That uses more power. The screen can still turn off, and a laptop with its lid closed still sleeps.",
       "on": "On",
       "off": "Off",
       "offNotSaved": "Off could not be saved. No phone can connect now, but Phone access starts again the next time you open ApplyCalm. Choose Off again to save it, or On to let your phones connect.",
@@ -590,6 +591,14 @@
       "description": "An application with no activity for this long moves to Settled in the sidebar. One that waits for you stays where it is.",
       "never": "Never"
     }
+  },
+  "closing": {
+    "title": "{{product}} keeps running for your phones",
+    "detailMac": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon in the menu bar at the top of the screen.",
+    "detailWindows": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon beside the clock in the taskbar. If you don’t see it there, press the arrow for hidden icons.",
+    "detailLinux": "Phone access is on, so your phones can reach ApplyCalm while its window is closed. To open the window again or quit, use the ApplyCalm icon in the system tray.",
+    "close": "Close the window",
+    "open": "Open {{product}}"
   },
   "menu": {
     "about": "About {{product}}",

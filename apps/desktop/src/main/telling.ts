@@ -48,6 +48,8 @@ export interface TellingOptions {
   readonly text: i18n;
   /** Whether any application's turn works now. */
   readonly working: () => boolean;
+  /** Whether a phone may call at any time, which it cannot do to a computer that sleeps. */
+  readonly phonesOn: () => boolean;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
   readonly toFront: () => void;
   readonly failed: (error: unknown) => void;
@@ -66,6 +68,8 @@ export interface Telling {
   readonly started: () => Promise<void>;
   /** Follows a choice the person changed in Settings. */
   readonly settingsChanged: () => void;
+  /** Keeps the computer awake for the phones from now on, or no more. */
+  readonly phonesTurned: () => void;
 }
 
 const later = (then: () => unknown, ms: number) => {
@@ -109,8 +113,8 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       start: () => powerSaveBlocker.start("prevent-app-suspension"),
       stop: (id) => powerSaveBlocker.stop(id),
     },
-    wanted: () => keepsAwake(settings()),
-    working: options.working,
+    wanted: () => options.phonesOn() || keepsAwake(settings()),
+    working: () => options.phonesOn() || options.working(),
     later,
   });
   const banner: NoticeOptions["banner"] = (
@@ -120,7 +124,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   const told = notices({
     workspace,
     mode: () => noticesOf(settings()),
-    inFront: () => !window.isDestroyed() && window.isFocused(),
+    inFront: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
     banner,
     beep: () => shell.beep(),
     open: (application) => {
@@ -151,6 +155,7 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
       powerMonitor.on("resume", () => void followUps.look());
       return followUps.start();
     },
+    phonesTurned: awake,
     settingsChanged: () => {
       awake();
       void followUps.look();

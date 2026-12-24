@@ -186,7 +186,9 @@ void test("an allowed phone that reads a new code is not asked about again", () 
 void test("turning Phone access off ends the connections and keeps the phones and the port", async () => {
   const desk = await deskOn();
   assert.deepEqual((await desk.access.view()).access, { state: "off" });
+  assert.equal(desk.access.on, false);
   await desk.access.turn(true);
+  assert.equal(desk.access.on, true);
   const { phone, invite } = await paired(desk, "Rana’s phone");
   await desk.access.showCode();
   await desk.access.turn(false);

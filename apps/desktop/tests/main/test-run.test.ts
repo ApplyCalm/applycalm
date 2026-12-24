@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,7 @@ import {
   boxesByFile,
   folderByFile,
   hideSystem,
+  iconByFile,
   noticesByFile,
   signInLimit,
   systemsStandIn,
@@ -142,6 +143,25 @@ void test("a hidden run writes what a box says, and answers it as the test does"
       writeFileSync(join(data, "box-answer"), "return");
       assert.equal((await byReturn).response, defaultId ?? 0);
     }
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+  }
+});
+
+void test("a hidden run writes what the icon offers while it shows, and presses what the test names", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-icon-"));
+  const shown = join(data, "app-icon");
+  const words = { name: "ApplyCalm", open: "Open ApplyCalm", quit: "Quit ApplyCalm" };
+  const pressed = Promise.withResolvers<string>();
+  const presses = { open: () => pressed.resolve("open"), quit: () => pressed.resolve("quit") };
+  try {
+    const icon = iconByFile(data)(words, presses);
+    assert.equal(readFileSync(shown, "utf8"), "Open ApplyCalm\nQuit ApplyCalm");
+    writeFileSync(join(data, "icon-press"), "quit");
+    assert.equal(await pressed.promise, "quit");
+    assert.equal(existsSync(join(data, "icon-press")), false);
+    icon.remove();
+    assert.equal(existsSync(shown), false);
   } finally {
     rmSync(data, { recursive: true, force: true });
   }

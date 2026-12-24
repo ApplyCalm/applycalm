@@ -10,6 +10,7 @@ import type {
   OpenDialogReturnValue,
   Shell,
 } from "electron";
+import type { ShowIcon } from "./app-icon.ts";
 import type { DrawBanner } from "./telling.ts";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
@@ -108,6 +109,32 @@ export function noticesByFile(folder: string): DrawBanner {
       press();
     }, ANSWER_LOOK_MS);
     return { close: () => clearInterval(look) };
+  };
+}
+
+/**
+ * Stands in for the icon of an app with its window closed in a hidden run, which puts none in the
+ * owner's menu bar. `folder` gets app-icon, the words of its two items, for as long as it shows.
+ * The test writes icon-press, "open" or "quit".
+ */
+export function iconByFile(folder: string): ShowIcon {
+  const shown = join(folder, "app-icon");
+  const pressed = join(folder, "icon-press");
+  return ({ open, quit }, presses) => {
+    writeFileSync(shown, `${open}\n${quit}`);
+    const look = setInterval(() => {
+      if (!existsSync(pressed)) return;
+      const item = readFileSync(pressed, "utf8");
+      if (item !== "open" && item !== "quit") return;
+      rmSync(pressed);
+      presses[item]();
+    }, ANSWER_LOOK_MS);
+    return {
+      remove: () => {
+        clearInterval(look);
+        rmSync(shown);
+      },
+    };
   };
 }
 
