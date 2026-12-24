@@ -2,7 +2,7 @@
 // frame from another site, for each way the app's window can be while the person is away. Each goes
 // in bare, to tell what Chromium does with it, and through the engine's one way in.
 import { writeFileSync } from "node:fs";
-import { mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
+import { mayPost, personPoints } from "@applycalm/browser-engine/presses";
 import type { RemoteInput } from "@applycalm/browser-engine/remote-press";
 import type { WebFrameMain } from "electron";
 import {
@@ -126,7 +126,8 @@ async function byPhone({ page }: PhoneTab, framed: boolean) {
   await scrollsTo(within, FIRST);
   const at = await middleOf(within, FIRST);
   const sends = async (input: RemoteInput) => {
-    personHandsBack(page);
+    // Ends the press before and leaves the tab in the phone's hands, unlike Hand back.
+    personPoints(page)();
     const answer = await phones(page, input);
     return { answer, counted: mayPost(page, Date.now()) };
   };

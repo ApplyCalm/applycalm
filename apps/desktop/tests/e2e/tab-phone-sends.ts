@@ -3,7 +3,7 @@
 import { dropForms } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import { agentDrives } from "@applycalm/browser-engine/owner";
-import { asAgent, personHandsBack } from "@applycalm/browser-engine/presses";
+import { asAgent, personHandsBack, personPoints } from "@applycalm/browser-engine/presses";
 import type { RemoteInput } from "@applycalm/browser-engine/remote-press";
 import type { WebContents, WebFrameMain } from "electron";
 import {
@@ -165,8 +165,9 @@ async function inTheFrame(tab: Tab) {
   /** Sends `input` in the frame's field, which a tap put the focus in, then lets its page send. */
   const keyed = (input: RemoteInput, sends: boolean) => async (frame: WebFrameMain) => {
     await tapIn(frame, EMAIL);
-    // That tap would count for the form too, and this asks what the input after it does.
-    personHandsBack(page);
+    // That tap would count for the form too, and this asks what the input after it does. Unlike
+    // Hand back, this leaves the tab in the phone's hands, so its next key may go to the frame.
+    personPoints(page)();
     const gave = await phones(page, input);
     if (sends) await frame.executeJavaScript(PAGE_SENDS);
     return gave;
