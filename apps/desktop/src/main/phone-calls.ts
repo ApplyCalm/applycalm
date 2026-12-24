@@ -7,7 +7,8 @@ import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { parseSavedPdf } from "../shared/cv-sheet.ts";
-import { ApplicationIdSchema, parseJobView } from "../shared/job.ts";
+import { CvSwitchesSchema } from "../shared/cv-ask.ts";
+import { ApplicationIdSchema, CvRevision, parseJobView } from "../shared/job.ts";
 import type { Asker } from "./asker.ts";
 import { phoneJob } from "./phone-job.ts";
 import type { TabNow } from "./phone-retry.ts";
@@ -38,6 +39,9 @@ const MarkApplied = Schema.Struct({
   status: Schema.Literal("applied"),
 });
 
+/** The switches a phone moves. It names their changes, as others can wait once its call comes. */
+const PhoneSwitches = Schema.Struct({ ...CvSwitchesSchema.fields, revision: CvRevision });
+
 const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   [
     "getJob",
@@ -53,7 +57,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["answerSite", { channel: CHANNELS.answerSite }],
   ["chooseCv", { channel: CHANNELS.chooseCv }],
   ["skipJob", { channel: CHANNELS.skipJob }],
-  ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches }],
+  ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches, only: PhoneSwitches }],
   ["approveCv", { channel: CHANNELS.approveCv, only: ApproveCv }],
   ["askCvChanges", { channel: CHANNELS.askCvChanges }],
   ["cvPage", { channel: CV_PAGE }],

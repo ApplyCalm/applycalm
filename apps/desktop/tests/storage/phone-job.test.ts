@@ -195,9 +195,12 @@ void test("a phone sees the changes to approve, those the person turned off, and
     proposal: 2,
     pictured: true,
   });
-  await workspace(askForChanges(application, { comments: [], dropped: [0] }));
+  const comment = { index: 0, line: text, text: "Shorter." };
+  await workspace(askForChanges(application, { comments: [comment], dropped: [0] }));
   const asked = (await seen()).cvChanges;
   assert.deepEqual([asked?.off, asked?.asked, asked?.proposal], [[0], true, 2]);
+  // The line of the CV a comment is on stays on the computer.
+  assert.deepEqual(asked?.comments, [{ index: 0, text: "Shorter." }]);
   assert.equal(first.cvSaved, false);
   await workspace(approveTailoring(application, [], "resume.pdf"));
   const last = await seen();

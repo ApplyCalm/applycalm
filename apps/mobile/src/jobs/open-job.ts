@@ -6,7 +6,7 @@ import { Option, Schema } from "effect";
 import type { CallEnd } from "../link/calls.ts";
 import { NEW_REVIEW, type Review, sameProposal, switchesPress } from "./cv-review.ts";
 import { type Picked, sameFit } from "./fit-choice.ts";
-import { type Press, stillWaits } from "./press.ts";
+import { holds, isRead, type Press, stillWaits } from "./press.ts";
 
 /** How the application asks the computer. */
 export type Ask = (name: CallName, input: Schema.Json) => Promise<CallEnd>;
@@ -70,18 +70,20 @@ const NOTHING: JobShown = {
 };
 
 /** Why the computer did not take a press on the CV, which it says in its answer. */
-function cvTold(value: unknown, waits: boolean): Told | undefined {
+function cvTold(value: unknown, press: Press, job: PhoneJob): Told | undefined {
   if (value === "agentAtWork") return "cvAtWork";
   if (value === "notWaiting") return "changed";
   if (value === "changed") return "cvChanged";
   // Comments get false for both reasons. The CV they read is still there while the agent works.
-  if (value === false) return waits ? "cvAtWork" : "cvChanged";
+  if (value === false && press.name === "askCvChanges")
+    return isRead(job, press.input.revision) ? "cvAtWork" : "cvChanged";
   return undefined;
 }
 
 function toldOf({ press, end }: Pressed, job: PhoneJob): Told | undefined {
   const waits = stillWaits(press, job);
-  if (end.state === "done") return press.name === "skipJob" ? "skipped" : cvTold(end.value, waits);
+  if (end.state === "done")
+    return press.name === "skipJob" ? "skipped" : cvTold(end.value, press, job);
   // The switches show where they stand.
   if (press.name === "keepCvSwitches" && !waits) return undefined;
   if (end.state === "refused") return waits ? "notTaken" : "changed";
@@ -225,7 +227,9 @@ export class OpenJob {
       old: !this.#connected,
       missing: false,
       picked: sameFit(before?.fit, job.fit) ? picked : {},
-      review: sameProposal(before?.cvChanges, job.cvChanges) ? this.#unsent(pressed) : NEW_REVIEW,
+      review: sameProposal(before?.cvChanges, job.cvChanges)
+        ? this.#unsent(pressed, job)
+        : NEW_REVIEW,
       ...this.#settled(pressed, job),
     });
   }
@@ -238,14 +242,18 @@ export class OpenJob {
   }
 
   /** What the person set on the CV's changes that the computer does not hold now. */
-  #unsent(pressed: Pressed | undefined): Review {
+  #unsent(pressed: Pressed | undefined, job: PhoneJob): Review {
     const { review } = this.#shown;
     if (pressed === undefined) return review;
     const { press, end } = pressed;
     if (press.name === "keepCvSwitches") return { ...review, moved: NEW_REVIEW.moved };
+    if (press.name !== "askCvChanges") return review;
+    const { comments } = press.input;
     const took = end.state === "done" && end.value === true;
-    if (press.name !== "askCvChanges" || !took) return review;
-    return { ...NEW_REVIEW, own: review.own, sent: [...review.sent, ...press.input.comments] };
+    if (!took && !holds(job, comments)) return review;
+    // The file they picked stays, with the way back from it.
+    const { own, before, sent } = review;
+    return { ...NEW_REVIEW, own, before, sent: [...sent, ...comments] };
   }
 
   /** Nobody is told to send again what someone else has answered since. */

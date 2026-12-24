@@ -66,7 +66,11 @@ void test("the way back holds after the computer took the switches as they were 
   const own = sending(asked, NEW_REVIEW, true);
   const later = { ...asked, off: [0, 1, 2] };
   const back = sending(later, { ...own, moved: new Map() }, false);
-  assert.deepEqual(switchesPress("7", later, back).input.dropped, [1]);
+  assert.deepEqual(switchesPress("7", later, back).input, {
+    application: "7",
+    revision: "a",
+    dropped: [1],
+  });
 });
 
 void test("a change the computer keeps as off stays off until the person moves its switch", () => {

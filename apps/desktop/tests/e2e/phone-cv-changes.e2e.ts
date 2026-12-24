@@ -50,6 +50,17 @@ async function changesOf(job: Person["job"], application: string) {
   return cvChanges;
 }
 
+/** Turns every change on. Switches of other changes than the ones that wait move nothing. */
+async function turnsAllOn({ call, job }: Person, application: string) {
+  const { revision } = await changesOf(job, application);
+  const other = { application, revision: "0".repeat(64), dropped: [0, 1] };
+  const late = await call("keepCvSwitches", other);
+  assert.equal(late.done && late.value, "changed");
+  assert.deepEqual((await changesOf(job, application)).off, [1]);
+  assert.equal((await call("keepCvSwitches", { application, revision, dropped: [] })).done, true);
+  assert.deepEqual((await changesOf(job, application)).off, []);
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, a phone's comments bring new changes, and a late approval approves nothing`,
@@ -88,8 +99,8 @@ for (const language of ["en", "ar"] as const) {
         // Stopped, the changes wait again and the person turns the dropped one on.
         await call("stopJob", { application, turnId: working.turn });
         await waitsFor("cvChanges");
-        assert.equal((await call("keepCvSwitches", { application, dropped: [] })).done, true);
-        assert.deepEqual((await changesOf(job, application)).off, []);
+        assert.deepEqual((await changesOf(job, application)).comments, comments);
+        await turnsAllOn(person, application);
         const again = {
           application,
           searchModel: (await job(application)).retry?.searchModel ?? null,

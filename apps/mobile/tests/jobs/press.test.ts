@@ -46,7 +46,7 @@ const PRESSES: readonly (readonly [Press, typeof JOB, typeof JOB])[] = [
     JOB,
   ],
   [
-    { name: "keepCvSwitches", input: { application, dropped: [1, 0] } },
+    { name: "keepCvSwitches", input: { application, revision: REVISION, dropped: [1, 0] } },
     { ...JOB, cvChanges: { ...CHANGES, off: [1] } },
     { ...JOB, cvChanges: { ...CHANGES, off: [0, 1] } },
   ],
@@ -63,3 +63,21 @@ for (const [press, before, after] of PRESSES)
   void test(`${press.name} waits only as long as the computer asks for it`, () => {
     assert.deepEqual([stillWaits(press, before), stillWaits(press, after)], [true, false]);
   });
+
+void test("comments wait until the computer holds each of them, on the same CV", () => {
+  const comments = [
+    { index: 0, text: "Shorter." },
+    { index: 2, text: "Name the city." },
+  ];
+  const press = { name: "askCvChanges", input: { ...ask, comments } } as const;
+  const waits = (held?: typeof comments) => {
+    const cvChanges = { ...CHANGES, asked: true, ...(held ? { comments: held } : {}) } as const;
+    return stillWaits(press, { ...JOB, cvChanges });
+  };
+  assert.equal(waits(comments.toReversed()), false);
+  // Comments sent earlier were waiting there already.
+  assert.equal(waits(comments.slice(1)), true);
+  assert.equal(waits(comments.map((one) => ({ ...one, text: "Longer." }))), true);
+  // A computer from before this does not say which it holds.
+  assert.equal(waits(), true);
+});

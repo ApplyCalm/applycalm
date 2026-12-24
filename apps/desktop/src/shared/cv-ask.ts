@@ -26,6 +26,8 @@ export type CvAsk = typeof CvAskSchema.Type;
 /** The switches as they stand, once the person moved one after Send comments. */
 export const CvSwitchesSchema = Schema.Struct({
   application: ApplicationIdSchema,
+  /** The changes they are of. A phone names it, as its call can come after others were proposed. */
+  revision: Schema.optionalKey(CvRevision),
   dropped: Dropped,
 });
 export type CvSwitches = typeof CvSwitchesSchema.Type;

@@ -1,12 +1,13 @@
 // Send comments on the CV changes card (docs/T3_FEATURES.md §6): each of the person's comments is
 // kept with the line it is about, and they ask the agent for its changes again.
+import type { CvApproved } from "@applycalm/core/phone-link/job";
 import { NoSuchChange } from "@applycalm/core/tailor";
 import { askForChanges, keepSwitches, NoTailoringNow } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
 import type { CvAsk, CvSwitches } from "../shared/cv-ask.ts";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
 import { CvChanged, toApprove } from "./cv-approval.ts";
-import type { TailoredFiles } from "./cv-approve.ts";
+import { refusalOf, type TailoredFiles } from "./cv-approve.ts";
 import type { JobServices } from "./job-ipc.ts";
 
 /** Each comment with the card's line it is about, which the page shows but does not send. */
@@ -39,11 +40,24 @@ export async function askCvChanges(files: TailoredFiles, ask: CvAsk): Promise<bo
   }
 }
 
-/** Keeps the switches moved since the comments, and tells the page, as they can move on a phone. */
+/**
+ * Keeps the switches moved since the comments, and tells the page, as they can move on a phone. It
+ * keeps none of changes other than those `revision` names, and says why.
+ */
 export async function keepCvSwitches(
-  { workspace, changed }: Pick<JobServices, "workspace" | "changed">,
-  { application, dropped }: CvSwitches,
-): Promise<void> {
-  await workspace(keepSwitches(Number(application), dropped));
-  changed(Number(application));
+  { files, changed }: { readonly files: TailoredFiles } & Pick<JobServices, "changed">,
+  { application, revision, dropped }: CvSwitches,
+): Promise<Exclude<CvApproved, true> | undefined> {
+  const id = Number(application);
+  const keeping = Effect.gen(function* () {
+    if (revision !== undefined) yield* toApprove(id, [], files.messages, revision);
+    yield* keepSwitches(id, dropped);
+  });
+  try {
+    await files.workspace(keeping);
+  } catch (error) {
+    return refusalOf(error);
+  }
+  changed(id);
+  return undefined;
 }
