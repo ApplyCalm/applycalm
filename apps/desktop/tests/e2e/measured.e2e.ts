@@ -27,6 +27,19 @@ const kept: Kept = { folder: freshFolder("shots"), taken: [] };
 /** How many pictures a whole pass takes: each screen at each size, in two languages, light and dark. */
 const PICTURES = SCREENS.length * SIZES.length * LANGUAGES.length * 2;
 
+/** The pages in four parts, each a test of its own, as a pass over all of them outgrew one. */
+const QUARTER = Math.ceil(SCREENS.length / 4);
+const PARTS = [1, 2, 3, 4].map((part) => ({
+  part,
+  screens: SCREENS.slice((part - 1) * QUARTER, part * QUARTER),
+}));
+
+interface Pass {
+  readonly appearance: Appearance;
+  readonly part: number;
+  readonly screens: readonly string[];
+}
+
 interface Measured {
   readonly faults: readonly string[];
   readonly places: ReadonlyMap<string, readonly Part[]>;
@@ -42,13 +55,13 @@ async function allSettledValues<T>(promises: readonly Promise<T>[]): Promise<T[]
 
 async function measureLanguage(
   language: Language,
-  appearance: Appearance,
+  { appearance, part, screens }: Pass,
   signal: AbortSignal,
 ): Promise<Measured> {
   signal.throwIfAborted();
   const faults: string[] = [];
   const places = new Map<string, readonly Part[]>();
-  const app = await startApp(freshFolder(`measured-${appearance}-${language}`), {
+  const app = await startApp(freshFolder(`measured-${appearance}-${part}-${language}`), {
     language,
     appearance,
   });
@@ -64,7 +77,7 @@ async function measureLanguage(
   if (signal.aborted) onAbort();
   try {
     const problems = watchProblems(app.page);
-    for (const screen of SCREENS) {
+    for (const screen of screens) {
       for (const size of SIZES) {
         signal.throwIfAborted();
         await setPageSize(app.page, size);
@@ -87,16 +100,20 @@ async function measureLanguage(
 }
 
 // Keep peak apps at 2 on <6-core machines and 4 on 6+ cores, matching scripts/e2e.ts.
-void describe("measured appearances", { concurrency: availableParallelism() >= 6 }, () => {
+void describe("measured appearances", { concurrency: availableParallelism() >= 6 ? 2 : 1 }, () => {
   // Also after a pass that failed: the page is how the owner reads what it found.
   after(() => void writeReview(kept, PICTURES));
-  for (const appearance of ["light", "dark"] as const) {
-    void test(`every preview page passes the measured pass in ${appearance}`, LIMIT, async (t) => {
+  const passes = (["light", "dark"] as const).flatMap((appearance) =>
+    PARTS.map((each) => ({ ...each, appearance })),
+  );
+  for (const pass of passes) {
+    const name = `every preview page passes the measured pass in ${pass.appearance}, part ${pass.part} of ${PARTS.length}`;
+    void test(name, LIMIT, async (t) => {
       const stop = new AbortController();
       const signal = AbortSignal.any([t.signal, stop.signal]);
       const runOne = async (language: Language): Promise<Measured> => {
         try {
-          return await measureLanguage(language, appearance, signal);
+          return await measureLanguage(language, pass, signal);
         } catch (error) {
           stop.abort();
           throw error;
