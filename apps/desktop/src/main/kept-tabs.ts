@@ -14,8 +14,11 @@ export interface KeptPages {
   readonly room: (application: number) => boolean;
   /** How many tabs hold a page that waits for the person, besides that of the one `running`. */
   readonly waiting: (running: number | undefined) => number;
-  /** The first page of the tabs that are `application`'s, if it has some. */
-  readonly pageOf: (application: number) => WebContents | undefined;
+  /**
+   * The page the person gives back with Hand back of `application`: the first one of the tabs the
+   * pane shows with it open, which its turn then works in. None while the pane shows no tab.
+   */
+  readonly given: (application: number) => WebContents | undefined;
   /** The tabs beside each other that the agent works in now. None before the first is made. */
   readonly agentTabs: () => readonly number[];
   /** Whether the pane shows the agent's tabs, and not those of an application that waits. */
@@ -55,9 +58,9 @@ interface Tabs {
   readonly page: Page;
 }
 
-export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "pageOf"> {
-  /** The first page of the tabs that are `application`'s, if it has some. */
-  readonly pageOf: (application: number) => T["page"] | undefined;
+export interface KeptTabs<T extends Tabs> extends Omit<KeptPages, "showsAgents" | "given"> {
+  /** The page Hand back of `application` gives, where the pane `shows` those tabs with it open. */
+  readonly given: (application: number, shows?: T) => T["page"] | undefined;
   /** The agent's tabs, made when first asked for. */
   readonly agents: () => T;
   /** The agent's tabs, once there are some. */
@@ -132,9 +135,12 @@ export function keptTabs<T extends Tabs>(
   return {
     onShow,
     persons,
-    pageOf: (application) => {
-      const page = of(application)?.page;
-      return page?.isDestroyed() === true ? undefined : page;
+    given: (application, shows) => {
+      const page = onShow(application, shows)?.page;
+      if (page === undefined || page.isDestroyed()) return undefined;
+      // A tab of nobody's becomes its own, or its turn could take another that is free.
+      if (tabOwners.ownerOf(page.id) === undefined) tabOwners.bindPersons(page.id, application);
+      return page;
     },
     agents: () => (agents ??= add()),
     made: () => agents,

@@ -386,7 +386,7 @@ export function serveBrowser(
         tabs.take(application);
         onShow.follow();
       },
-      pageOf: tabs.pageOf,
+      given: (id) => tabs.given(id, id === onShow.open() ? now() : undefined),
       agentTabs: tabs.agentTabs,
       showsAgents,
     },

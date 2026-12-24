@@ -173,3 +173,27 @@ void test("a turn that takes a tab of nobody has it at once", () => {
     end();
   }
 });
+
+void test("Hand back gives only the page the pane shows with its application open", () => {
+  const { tabs, shows, turn, end } = browser(9800);
+  const given = (application: number, shown?: ReturnType<typeof tabs.agents>) =>
+    tabs.given(application, shown)?.id;
+  try {
+    tabs.persons(1);
+    shows.set(9800, 1);
+    assert.equal(given(1), 9800, "the page the person opened there");
+    assert.equal(given(2), undefined, "which is in sight in no other application");
+    assert.equal(turn(2), 9800, "also where the next turn takes that tab");
+    assert.equal(given(2), undefined, "and still shows the page of the one before");
+    const nobodys = tabs.persons(undefined);
+    assert.equal(given(3), undefined);
+    assert.equal(tabOwners.ownerOf(nobodys.page.id), undefined, "a page not given stays nobody's");
+    // The pane keeps a page of nobody's on show, as once its application left work.
+    assert.equal(given(3, nobodys), 9801);
+    assert.equal(tabOwners.turnOf(9801), undefined, "the person alone used it so far");
+    assert.equal(turn(3), 9801, "and the turn works in the tab it was given");
+    assert.equal(given(4, nobodys), undefined);
+  } finally {
+    end();
+  }
+});

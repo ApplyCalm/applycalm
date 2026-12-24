@@ -33,7 +33,7 @@ async function tabsOf(first: number, { options }: Awaited<ReturnType<typeof setu
     () => [],
     () => undefined,
   );
-  const kept: KeptPages = { ...tabs, pageOf: () => undefined, showsAgents: () => true };
+  const kept: KeptPages = { ...tabs, given: () => undefined, showsAgents: () => true };
   const asked = { ...options, changed: () => undefined, kept };
   const readers = readerManager(() => assert.fail("No turn opens the page"), asked.changed, asked);
   const runs = sharedRuns(asked, readers);

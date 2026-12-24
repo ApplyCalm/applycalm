@@ -26,16 +26,25 @@ const pageOf = (title: string) => `data:text/html,<title>${title}</title>`;
 
 /**
  * Runs with a line on the host's tab, where `application` is due its fill. `asked` hears each time
- * a start reads which agent to use.
+ * a start reads which agent to use. With `unseen`, the pane shows the application no page until a
+ * turn of it took the tab.
  */
-async function lined(page: WebContents, folder: string, asked: () => void = () => undefined) {
+async function lined(
+  page: WebContents,
+  folder: string,
+  asked: () => void = () => undefined,
+  unseen = false,
+) {
   const workspace = openWorkspace(folder);
   const application = await approvedFill(workspace, folder, [ORCHARD]);
+  let taken = !unseen;
   const kept: KeptPages = {
-    take: () => undefined,
+    take: () => {
+      taken = true;
+    },
     room: () => true,
     waiting: () => 0,
-    pageOf: () => page,
+    given: () => (taken ? page : undefined),
     agentTabs: () => [page.id],
     showsAgents: () => true,
   };
@@ -84,6 +93,25 @@ async function handedBackThenMoved(page: WebContents, folder: string) {
     await held.over();
     assert.equal(await held.ran(), 1);
     assert.equal(readableFor(page, application), !moved, moved ? "after a move" : "as given");
+  }
+}
+
+/**
+ * A turn gets no page the pane did not show as the person pressed Hand back, though it works in
+ * that tab, whether it starts at once or waits.
+ */
+async function handedBackUnseen(page: WebContents, folder: string) {
+  for (const waits of [false, true]) {
+    const at = join(folder, waits ? "waits" : "now");
+    const { application, jobs, line, current, ...held } = await lined(page, at, undefined, true);
+    pageEmptied(page);
+    await page.loadURL(pageOf("Another application"));
+    const release = waits ? line.holds(application + 1) : () => undefined;
+    await jobs.handBack(application, async () => ({ link: LINK, current }));
+    release();
+    await held.over();
+    assert.equal(await held.ran(), 1);
+    assert.equal(readableFor(page, application), false, at);
   }
 }
 
@@ -152,6 +180,7 @@ async function handedBackBefore(page: WebContents, folder: string) {
 export async function handedBackInLine(page: WebContents, folder: string) {
   await handedBackBefore(page, join(folder, "before"));
   await handedBackThenMoved(page, join(folder, "moves"));
+  await handedBackUnseen(page, join(folder, "unseen"));
   await usedAsItStarts(page, join(folder, "used"));
   await freeAsItSaves(page, join(folder, "free"));
   await askedDuringHandBack(page, join(folder, "asked"));
