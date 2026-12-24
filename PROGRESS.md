@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The agent also reads that its step may wait behind a card about a step it sent before, not only behind its own.
 - 2026-12-24 Say in the specs how Ask before each step works and what it keeps, with pictures of its card, its picker and its setting.
 - 2026-12-24 Add the picker of Ask before each step and Fill and ask when unsure, in the message box for one application and in Settings for the rest.
 - 2026-12-24 Ask the person on a card before each step of the agent in the page, when they chose that, and check the page again after their yes.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Test the live tab from a scripted phone in the real app, from the list of what waits to Submit.
 - 2026-12-24 Let a phone the person allowed watch the live tab of any application, take control of it, fill it and press Submit there. The phone app cannot show it yet.
 - 2026-12-24 Let a person's Send it from their phone go only while that phone holds the tab of the form, asked again just before it goes. The live tab on a phone will use it.
-- 2026-12-24 Keep which turns run with the person's own tools, as no phone may touch a tab beside one.

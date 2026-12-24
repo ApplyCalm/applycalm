@@ -33,6 +33,8 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
 // would try the same step in a loop or go round it (ARCHITECTURE §4.4).
 void test("a step the person was asked about tells the agent what to do next", () => {
   assert.match(actRefusal("waits_for_yes", true), /again now with exactly the same action/);
+  // A step sent while another one's card is open waits for that card, so the words fit both.
+  assert.match(actRefusal("waits_for_yes", true), /this step, or about one you sent before it/);
   assert.match(actRefusal("not_allowed", true), /Do not try the same step again\./);
   assert.match(actRefusal("no_yes_came", true), /End your turn now/);
   assert.match(actRefusal("changed_since_yes", true), /Read the page again\./);
