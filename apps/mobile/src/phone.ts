@@ -1,0 +1,16 @@
+// The one connection and the one set of choices of this app, on the phone's own safe.
+import type { Clock } from "./link/clock.ts";
+import { PhoneLink } from "./link/phone-link.ts";
+import { phoneCrypto } from "./native/phone-crypto.ts";
+import { safeBox } from "./native/safe-box.ts";
+import { AppSettings } from "./settings/app-settings.ts";
+
+const clock: Clock = {
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+};
+
+export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
+export const settings = new AppSettings(safeBox("settings"));

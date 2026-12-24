@@ -140,9 +140,9 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 **Goal:** Review, answer, take control and submit from a phone.
 
 - [ ] Decide the transport (see [ARCHITECTURE §8](./ARCHITECTURE.md)). Waits for the owner's decision.
-- [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Not on `main` yet.
-- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. Still missing: the phone app that shows it.
-- [ ] Live tab view with touch, keyboard and **Take control**. Tests show what a tab does with a phone's taps, text and pictures. Still missing: the view itself and the phone app.
+- [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Both sides are built. Still missing: a scan with the camera of a real phone, since a simulator has none.
+- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it. Still missing: answering from the phone app.
+- [ ] Live tab view with touch, keyboard and **Take control**. Tests show what a tab does with a phone's taps, text and pictures. Still missing: the view itself in the phone app.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Not started.
 
 ### Exit test
