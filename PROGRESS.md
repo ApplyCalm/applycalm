@@ -24,6 +24,11 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
+- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
+- 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
+- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
+- 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
 - 2026-12-24 Take the picture of a yes that came too late again, with its new words.
 - 2026-12-24 Name on the card of a file change the place each path leads to, and refuse the yes when a link leads elsewhere by then.
 - 2026-12-24 Refuse a yes to a file change when a file it deletes changed while the card waited.
@@ -49,38 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Say in the specs and in PRIVACY.md how a permission card works, what gets none and what the history keeps.
 - 2026-12-24 Show what the agent asks before it acts as a card with Allow once and Don't allow, in a run with the person's own setup. The feed keeps to its end when an answered card folds as the next one comes.
 - 2026-12-24 Show what a yes sends a person's own tool server, also when the server's request names what its tool gets.
-- 2026-12-24 Name the agent's request for permission among the needs a phone can hear of.
-- 2026-12-24 Keep what the agent asks before it acts, in a run with the person's own setup, waiting on their answer. Every end of the run, the site or the window but their yes is a no.
-- 2026-12-24 Hand what Codex asks before it acts to the person, in a run with their own setup. A locked run still refuses.
-- 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
-- 2026-12-24 Keep one saved answer to a question however its accents are written.
-- 2026-12-24 Split the measured pass over the preview pages into four tests for each look, as one no longer fits a test's time on a busy Mac.
-- 2026-12-24 Fixed: the test of an employer's page in a dark app expected the paper colour from before the new colours.
-- 2026-12-24 Fixed: the second line of the log file's path in the error notice stood at the far edge in Arabic.
-- 2026-12-24 Fixed: the measured pass read a message's copy button as a part that must stand in the same place in English and Arabic.
-- 2026-12-24 Fixed: a long list of applications and the page that edits an imported CV made the whole window scroll, which moved the Arabic frame 6 px from its edge.
-- 2026-12-24 Read a hint with tens of thousands of marks at its end at once, where a page could hold the app for seconds.
-- 2026-12-24 Keep one saved answer to a question however its accents are written.
-- 2026-12-24 Keep a picked option when the page writes its accents as marks of their own.
-- 2026-12-24 Ask the person when a page of thanks has a button that goes on to a test, a questionnaire or the documents, in all 36 languages, and read a date on it as no step.
-- 2026-12-24 Move an application to Applied in the 34 languages only when the page says the application itself arrived. Thanks alone, a received CV and an unfinished step ask the person.
-- 2026-12-24 Print a CV whose language is written with an underscore, such as ar_EG, in its own language and direction, with its Word copy.
-- 2026-12-24 Count a short form such as "+1" as the picked country only when it fits no other choice of the list.
-- 2026-12-24 Keep two saved answers apart when their questions differ only in a raised or lowered digit, and never save a Japanese draft as Russian.
-- 2026-12-24 Keep a field with an odd character the person's, and find a private question past the marks between a date's parts.
-- 2026-12-24 Keep a pick with its own application, leave the outline out of the kept picture, and tell fields of one name apart in the row and the chips.
-- 2026-12-24 Name a field a person points at by its question and heading, never by its value, and say it is gone when the match isn't certain.
-- 2026-12-24 While a person points at a field, no press of theirs reaches the page or releases a form, even while the agent types.
-- 2026-12-24 The layout check lets the exact text `button: "left"` pass, the debugger protocol's name for the main mouse button (the owner).
-- 2026-12-23 Fill forms in ten languages from end to end on made-up sites, with the lists, phone codes and dates of those countries. A search also matches words in Chinese, Japanese and Thai.
-- 2026-12-23 Tell the agent that a form and a job search may be in any language and from any country.
-- 2026-12-23 Print a CV's headings in its own language, in 34 more. Save a Word copy of every CV whose PDF loses letters, as in Hebrew, Hindi, Japanese and simplified Chinese.
-- 2026-12-23 See in 34 more languages that a page says an application arrived. Any doubt in the page's words still leaves it to the person.
-- 2026-12-23 Find a question's words on a form in 34 more languages, past marks, "Choose" lines and the names of a date's parts.
-- 2026-12-23 Save an answer the agent drafted in the language the draft is in. An English draft on a German form was saved as German.
-- 2026-12-23 Press the pointing button in the browser bar, pick fields and send them as chips with a message.
-- 2026-12-23 Find the fields a person pointed at again when the turn starts.
-- 2026-12-23 Keep the fields a message points at, and tell the agent which they are or that one is gone.
-- 2026-12-23 Point at a field of any page by mouse or keys, and the page hears nothing of it.
-- 2026-12-23 A last read of the phone's calls found two small gaps, items 513 and 515 of next.md. Neither can submit anything.
-- 2026-12-23 Tell a phone which waiting things only the computer answers: a form in the tab, a helper's question, the AI provider and the first CV.
