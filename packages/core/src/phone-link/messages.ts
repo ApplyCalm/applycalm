@@ -139,6 +139,7 @@ export const CallName = Schema.Literals([
   "chooseCv",
   "skipJob",
   "keepCvSwitches",
+  "cvPage",
   "approveCv",
   "askCvChanges",
   "savedCvPdf",

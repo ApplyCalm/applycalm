@@ -1,7 +1,7 @@
 // The one list of what a phone the person allowed may ask of this computer (ARCHITECTURE §8). Each
-// call runs what the app's own page runs, with the same schema on its input. None of them submits
-// an application, sends a form a page held back, presses in the tab, deletes one or changes
-// the profile, the providers or the settings.
+// call but `cvPage` runs what the app's own page runs, with the same schema on its input. None of
+// them submits an application, sends a form a page held back, presses in the tab, deletes one or
+// changes the profile, the providers or the settings.
 import { ApproveCv } from "@applycalm/core/phone-link/job";
 import type { CallName } from "@applycalm/core/phone-link/messages";
 import { Schema } from "effect";
@@ -29,6 +29,9 @@ interface Listed {
   readonly told?: (answer: unknown, seen: Seen) => Promise<Schema.Json>;
 }
 
+/** The channel of the one call that only a phone makes. The app's page shows the PDF itself. */
+export const CV_PAGE = "phone:cvPage";
+
 /** The phone's Mark as applied. It moves an application nowhere else, so it archives none. */
 const MarkApplied = Schema.Struct({
   application: ApplicationIdSchema,
@@ -53,6 +56,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
   ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches }],
   ["approveCv", { channel: CHANNELS.approveCv, only: ApproveCv }],
   ["askCvChanges", { channel: CHANNELS.askCvChanges }],
+  ["cvPage", { channel: CV_PAGE }],
   [
     "savedCvPdf",
     {

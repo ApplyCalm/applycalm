@@ -303,7 +303,7 @@ function serveJobRuns(
     takeFailed: caught.takeFailed,
     underWay: pageWork,
   });
-  const files = { workspace, folder, ...print };
+  const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
   const { agentOf, settings, tab, pages, currentTab, held, playbooks } = setup;
   const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
   const served = { runs, watch, workspace, agentOf, settings, files, changed, tab, currentTab };

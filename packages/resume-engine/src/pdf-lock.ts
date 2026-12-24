@@ -7,8 +7,8 @@ import { getDocument, OPENING } from "./pdf-view.ts";
 // This runs in a worker already, so PDF.js needs no other one.
 Object.assign(globalThis, { pdfjsWorker: { WorkerMessageHandler } });
 
-// PDF.js takes the bytes it is given, so it gets a copy.
-const opening = (bytes: Uint8Array, password?: string) =>
+/** Opens `bytes` in this very thread. PDF.js takes the bytes it is given, so it gets a copy. */
+export const opening = (bytes: Uint8Array, password?: string) =>
   getDocument({
     ...OPENING,
     data: bytes.slice(),

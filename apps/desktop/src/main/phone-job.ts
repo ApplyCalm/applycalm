@@ -23,7 +23,7 @@ const NO_CARDS = {
   site: undefined,
   fit: false,
   tailoring: false,
-  off: [],
+  asked: undefined,
 } as const;
 
 /** The cards of `application` that wait on the person now. One out of work has none. */
@@ -38,7 +38,7 @@ const cardsOf = (application: number) =>
       site: (yield* waitingAsk(application))?.ask,
       fit: (yield* waitingFit(application)) !== undefined,
       tailoring: (yield* waitingTailoring(application)) !== undefined,
-      off: (yield* askedTailoring(application))?.dropped ?? [],
+      asked: yield* askedTailoring(application),
     };
   });
 type Cards = Effect.Success<ReturnType<typeof cardsOf>>;
@@ -68,8 +68,11 @@ function siteCard(events: readonly FeedEvent[], waiting: Cards["site"]): PhoneJo
 function fitCard(view: JobView, events: readonly FeedEvent[]): PhoneJob["fit"] {
   const proposal = events.findLast(isOf("fit"));
   if (proposal === undefined) return null;
+  const proposed = String(proposal.cv);
+  const gone = view.cvs.find(({ id, removed }) => removed && id === proposed);
   return {
-    proposed: String(proposal.cv),
+    proposed,
+    ...(gone === undefined ? {} : { removed: gone.name }),
     reasons: proposal.reasons,
     strengths: view.fit?.strengths ?? [],
     gaps: view.fit?.gaps ?? [],
@@ -82,16 +85,29 @@ function fitCard(view: JobView, events: readonly FeedEvent[]): PhoneJob["fit"] {
 }
 
 /** Each change before and after. The lines that stay as they were are left out. */
-function changesCard({ tailored }: JobView, off: readonly number[]): PhoneJob["cvChanges"] {
+function changesCard(
+  { tailored }: JobView,
+  events: readonly FeedEvent[],
+  asked: Cards["asked"],
+): PhoneJob["cvChanges"] {
   if (tailored?.revision === undefined) return null;
   const { revision, language } = tailored;
   const sections = tailored.sections.flatMap(({ heading, lines }) => {
     const changed = lines.flatMap(({ change, ...line }) => (change ? [{ ...line, change }] : []));
     return changed.length === 0 ? [] : [{ heading, lines: changed }];
   });
-  if (tailored.original === undefined) return { revision, language, sections, off };
+  const card = {
+    revision,
+    language,
+    sections,
+    off: asked?.dropped ?? [],
+    proposal: events.filter(isOf("tailor")).length,
+    ...(asked === undefined ? {} : { asked: true as const }),
+    pictured: true as const,
+  };
+  if (tailored.original === undefined) return card;
   const { name, goes, hasText } = tailored.original;
-  return { revision, language, sections, off, original: { name, goes, hasText } };
+  return { ...card, original: { name, goes, hasText } };
 }
 
 /**
@@ -145,7 +161,7 @@ export async function phoneJob(
     ),
     site: siteCard(events, cards.site),
     fit: cards.fit ? fitCard(view, events) : null,
-    cvChanges: cards.tailoring ? changesCard(view, cards.off) : null,
+    cvChanges: cards.tailoring ? changesCard(view, events, cards.asked) : null,
     ended: endedOf(runs.at(-1)?.events.at(-1)),
     ...approvedCv(events),
     history: phoneHistory(view),

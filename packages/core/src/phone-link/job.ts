@@ -44,6 +44,8 @@ const Cv = Schema.Struct({
 const Fit = Schema.Struct({
   /** The CV the agent proposes, by its id. */
   proposed: Schema.String,
+  /** Its name, once the person removed it and has to choose another. */
+  removed: Schema.optionalKey(Schema.String),
   reasons: Texts,
   strengths: Texts,
   gaps: Texts,
@@ -76,6 +78,15 @@ const CvChanges = Schema.Struct({
   ),
   /** The places of the changes that are off. */
   off: Schema.Array(Schema.Int),
+  /**
+   * How many times the agent proposed changes. The switches and the comments of one proposal stay
+   * when the CV changes under them, and start over with the next. An older computer sends none.
+   */
+  proposal: Schema.optionalKey(Schema.Int),
+  /** The person sent comments that the agent has not answered. */
+  asked: Schema.optionalKey(Schema.Literal(true)),
+  /** The computer draws the pages of the PDF for `cvPage`. */
+  pictured: Schema.optionalKey(Schema.Literal(true)),
   /** The file the person gave for this CV, while the app has it. ApplyCalm's PDF goes without one. */
   original: Schema.optionalKey(
     Schema.Struct({
@@ -113,6 +124,43 @@ export const CvApproved = Schema.Union([
   ]),
 ]);
 export type CvApproved = typeof CvApproved.Type;
+
+/** The last page of a PDF a phone sees. The person reads any after it on the computer. */
+export const CV_PAGES_MAX = 20;
+
+/** What `cvPage` takes: the approval the person could give, and which page of its PDF to show. */
+export const CvPageAsked = Schema.Struct({
+  ...ApproveCv.fields,
+  /** The first page is 1. */
+  page: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: CV_PAGES_MAX })),
+});
+export type CvPageAsked = typeof CvPageAsked.Type;
+
+const PagePicture = Schema.Struct({
+  /** How many pages the PDF has, which can be more than a phone sees. */
+  pages: Schema.Int,
+  /** The picture's size in its own pixels. */
+  width: Schema.Int,
+  height: Schema.Int,
+  /** The JPEG in base64, as a phone shows a picture from memory by such an address alone. */
+  jpeg: Schema.String,
+  /** The page's words for a screen reader. Empty when the computer cannot read them right. */
+  text: Schema.String,
+});
+export type PagePicture = typeof PagePicture.Type;
+
+/** The answer to it: the page, or why there is none. */
+export const CvPage = Schema.Union([
+  PagePicture,
+  Schema.Literals([
+    "changed",
+    "notWaiting",
+    "agentAtWork",
+    /** The person's own file is no PDF, or one that does not open, so it shows on the computer. */
+    "noPicture",
+  ]),
+]);
+export type CvPage = typeof CvPage.Type;
 
 /** The steps the computer names in the history, and the phone has words for. */
 export type PastStep =

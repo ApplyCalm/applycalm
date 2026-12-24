@@ -18,6 +18,16 @@ function senderOf(window: BrowserWindow, event: IpcMainInvokeEvent): Sender {
   };
 }
 
+/** Serves a call that a phone alone makes, so the app's page has no channel for it. */
+export function handlePhone<T, R>(
+  channel: string,
+  input: Schema.ConstraintDecoder<T>,
+  run: (value: T, asker: Asker) => R | Promise<R>,
+): void {
+  const handler = checkedHandler(input, run);
+  phoneCalls.serve(channel, (raw, phone) => handler(true, raw, phone));
+}
+
 export function handle<T, R>(
   window: BrowserWindow,
   channel: string,

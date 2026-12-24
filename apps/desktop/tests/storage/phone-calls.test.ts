@@ -10,7 +10,7 @@ import { type Asker, queueOf, THE_PAGE } from "../../src/main/asker.ts";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { PhoneCalls } from "../../src/main/phone-calls.ts";
+import { CV_PAGE, PhoneCalls } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { ApplicationIdSchema, StopJobSchema, WrittenAnswerSchema } from "../../src/shared/job.ts";
@@ -30,6 +30,7 @@ const ALLOWED = [
   "approveCv",
   "askCvChanges",
   "chooseCv",
+  "cvPage",
   "getJob",
   "keepCvSwitches",
   "moveApplication",
@@ -64,7 +65,7 @@ void test("a phone reaches the calls of the list and no other, though the page h
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    for (const channel of Object.values(CHANNELS))
+    for (const channel of [...Object.values(CHANNELS), CV_PAGE])
       calls.serve(channel, async () => {
         reached.add(channel);
         return channel === CHANNELS.getJob ? seen : undefined;
@@ -88,7 +89,7 @@ void test("a phone reaches the calls of the list and no other, though the page h
       "showTab",
     ]);
     const names: ReadonlyMap<string, string> = new Map(
-      Object.entries(CHANNELS).map(([name, channel]) => [channel, name]),
+      Object.entries({ ...CHANNELS, cvPage: CV_PAGE }).map(([name, channel]) => [channel, name]),
     );
     assert.deepEqual(
       [...reached]

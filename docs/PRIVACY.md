@@ -91,7 +91,8 @@ A phone needs the code you show in Settings and your **Allow**. ApplyCalm then s
 - the address of the site you are asked to confirm
 - while you choose a CV, the name, title and language of each of your CVs, why the agent proposes one of them, how you fit the job and what is missing
 - each change to the CV that waits, before and after, with the profile entries it draws on
-- the name of the file you added that CV from, and whether text can be read from it, but never the file itself
+- the name of the file you added that CV from, and whether text can be read from it
+- while that CV waits for your approval, a picture of each page you open of the PDF that would go to the employer, whether ApplyCalm made it or it is the file you added. You can't open a Word file on the phone
 - the approved CV as the PDF that ApplyCalm makes of it
 - the last few steps on it, such as which site you confirmed, which CV you chose and which question you answered, without your answers
 
@@ -99,7 +100,7 @@ The phone can answer the agent, confirm or refuse a site, choose a CV, approve o
 
 You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
-The phone app keeps its own key, your computer's key, its name and addresses, and the language and appearance you chose. They are in the phone's keychain, or its keystore on Android, and stay out of the phone's backups to other devices. The app keeps no application, CV or picture. The list of what waits for you, what you opened from it and what you typed are gone when you close it. The picture your phone keeps for its app switcher shows nothing of your applications. On Android 12 and older, this also stops you from taking a screenshot of the app. **Forget this computer** in the app's Settings deletes the keys and the addresses. An iPhone can keep them after you delete the app, so press it first. Remove the phone on your computer too.
+The phone app keeps its own key, your computer's key, its name and addresses, and the language and appearance you chose. They are in the phone's keychain, or its keystore on Android, and stay out of the phone's backups to other devices. The app keeps no application, CV or picture. It holds the pages of a CV only while you look at them, and drops them when you close them, leave the app or forget the computer. The list of what waits for you, what you opened from it and what you typed are gone when you close it. The picture your phone keeps for its app switcher shows nothing of your applications. On Android 12 and older, this also stops you from taking a screenshot of the app. **Forget this computer** in the app's Settings deletes the keys and the addresses. An iPhone can keep them after you delete the app, so press it first. Remove the phone on your computer too.
 
 A copy you made with **Export workspace** names your phones, without this computer's key. When you restore a copy, no phone is allowed any more, and you add each one again.
 
