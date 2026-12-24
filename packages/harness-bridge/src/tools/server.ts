@@ -26,6 +26,7 @@ import { questionHandlers, QuestionToolkit } from "./questions.ts";
 import { resumeHandlers, ResumeToolkit } from "./resume.ts";
 import { routeHandlers, RouteToolkit } from "./route.ts";
 import { type TailorRun, tailorHandlers, TailorToolkit } from "./tailor.ts";
+import { type ThreadCalls, threadHandlers, ThreadToolkit } from "./threads.ts";
 
 type Registrations = Layer.Layer<never, never, McpServer.McpServer>;
 
@@ -159,6 +160,27 @@ export interface RunScope {
   readonly run: number;
 }
 
+/** A turn that may look at the person's other applications, once the person switched that on. */
+type Looks = { readonly threads?: ThreadCalls | undefined };
+
+/** What a turn without the tab works on. */
+type TurnScope = Pick<RunScope, "folder" | "run"> & Looks;
+
+/**
+ * `core` with the tools on the person's other applications, when the turn has them. A turn that
+ * opens a page the person has not confirmed, a helper and an import never do.
+ */
+const withThreads = <Out, Needs>(
+  core: Layer.Layer<Out, never, Needs>,
+  { folder, run, threads }: TurnScope,
+) =>
+  threads === undefined
+    ? core
+    : Layer.mergeAll(
+        core,
+        McpServer.toolkit(ThreadToolkit).pipe(Layer.provide(threadHandlers(folder, run, threads))),
+      );
+
 /**
  * The first turn's tools that work on the workspace: the job, the route, the site, a note to the
  * person, which calls `notified`, and the handoff, which `handoff` hears of. The turn opens
@@ -189,22 +211,20 @@ export const browserTools = (run: BrowserRun) =>
  * the first turn of a run that reads the profile, and it writes the job's fit. With `helpers` it
  * may start a helper too: it opens no page, so what a helper reads of the profile reaches none.
  */
-export const fitTools = (
-  { folder, run }: Pick<RunScope, "folder" | "run">,
-  helpers?: HelperRunner,
-) => {
+export const fitTools = (scope: TurnScope, helpers?: HelperRunner) => {
+  const { folder, run } = scope;
   const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(ResumeToolkit).pipe(Layer.provide(resumeHandlers(run))),
   );
   const merged =
     helpers === undefined ? core : Layer.mergeAll(core, delegateRegistration(run, helpers));
-  return merged.pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  return withThreads(merged, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
 };
 
 /** Every tool of one fit turn, on one server, with no browser, job or route tools. */
 export function startFitTools(
-  scope: Pick<RunScope, "folder" | "run">,
+  scope: TurnScope,
   answered?: () => void,
   helpers?: HelperRunner,
 ): Promise<ToolServer> {
@@ -242,20 +262,23 @@ export interface FillCalls {
  * `playbooks`, those the app ships (Questions 26).
  */
 export const fillTools = (
-  { folder, run }: RunScope,
+  scope: RunScope & Looks,
   calls: FillCalls,
   playbooks: readonly Playbook[],
-) =>
-  Layer.mergeAll(
+) => {
+  const { folder, run } = scope;
+  const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(HandoffToolkit).pipe(Layer.provide(handoffHandlers(run, calls.handedOver))),
     McpServer.toolkit(QuestionToolkit).pipe(Layer.provide(questionHandlers(run, calls.asked))),
     McpServer.toolkit(PlaybookToolkit).pipe(Layer.provide(playbookHandlers(playbooks))),
-  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  );
+  return withThreads(core, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+};
 
 /** Every tool of one fill turn, on one server: `fillTools`, and the browser tools on its tab. */
 export function startFillTools(
-  scope: RunScope,
+  scope: RunScope & Looks,
   browser: BrowserRun,
   calls: FillCalls,
   playbooks: readonly Playbook[],
@@ -264,31 +287,31 @@ export function startFillTools(
 }
 
 /** The prepared-pack turn's tools: profile and `ac_pack_prepare`, with no browser tools (Journey C1). */
-export const packTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
-  Layer.mergeAll(
+export const packTools = (scope: TurnScope) => {
+  const { folder, run } = scope;
+  const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(PackToolkit).pipe(Layer.provide(packHandlers(folder, run))),
-  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  );
+  return withThreads(core, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+};
 
 /** Every tool of one prepared-pack turn, with no browser access. */
-export function startPackTools(
-  scope: Pick<RunScope, "folder" | "run">,
-  answered?: () => void,
-): Promise<ToolServer> {
+export function startPackTools(scope: TurnScope, answered?: () => void): Promise<ToolServer> {
   return serveTools(packTools(scope), answered);
 }
 
 /** The email-draft turn's tools: profile and `ac_email_draft`, with no browser tools (Journey C2). */
-export const emailTools = ({ folder, run }: Pick<RunScope, "folder" | "run">) =>
-  Layer.mergeAll(
+export const emailTools = (scope: TurnScope) => {
+  const { folder, run } = scope;
+  const core = Layer.mergeAll(
     McpServer.toolkit(ProfileToolkit).pipe(Layer.provide(profileHandlers)),
     McpServer.toolkit(EmailToolkit).pipe(Layer.provide(emailHandlers(folder, run))),
-  ).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+  );
+  return withThreads(core, scope).pipe(Layer.provide(Layer.orDie(storageLayer(folder))));
+};
 
 /** Every tool of one email-draft turn, with no browser access. */
-export function startEmailTools(
-  scope: Pick<RunScope, "folder" | "run">,
-  answered?: () => void,
-): Promise<ToolServer> {
+export function startEmailTools(scope: TurnScope, answered?: () => void): Promise<ToolServer> {
   return serveTools(emailTools(scope), answered);
 }
