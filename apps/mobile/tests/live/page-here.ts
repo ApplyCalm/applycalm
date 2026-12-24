@@ -1,9 +1,10 @@
 // A phone with an application's page before it, against the real connection. The test plays the
 // computer, and draws each picture when it says so.
 import type { FromPhone } from "@applycalm/core/phone-link/messages";
-import type { Picture } from "@applycalm/core/phone-link/live-tab";
+import type { Became, Picture } from "@applycalm/core/phone-link/live-tab";
 import type { Finger } from "../../src/live/fingers.ts";
-import { LivePage, type PageShown } from "../../src/live/live-page.ts";
+import { LivePage } from "../../src/live/live-page.ts";
+import type { PageShown } from "../../src/live/page-shown.ts";
 import { LiveTabs } from "../../src/live/tabs.ts";
 import { type Here, here, paired } from "../link/phone-here.ts";
 import { type Guest, until } from "../link/test-computer.ts";
@@ -46,6 +47,10 @@ export const hears = <Type extends Told["type"]>(guest: Guest, type: Type, count
 export const holds = (guest: Guest, yours: boolean, tab = 5) =>
   guest.end.send({ type: "control", tab, yours, locked: null });
 
+/** The computer says what became of what the phone sent as `id`. */
+export const says = (guest: Guest, { id }: { readonly id: number }, became: Became = "sent") =>
+  guest.end.send({ type: "input", id, became });
+
 /** The computer sends picture `number`, and the phone draws it. */
 export async function pictures(
   { page, shown }: Watching,
@@ -69,6 +74,20 @@ export function drags({ page: { fingers } }: Watching, far: number): void {
   fingers.touches([finger(100, 300)], 0);
   fingers.touches([finger(100, 300 - far)], 10);
 }
+
+/** The person holds the tab and tapped a field of it at 100 across and 500 down. */
+export const onField = (body: (now: Watching) => Promise<void>): Promise<void> =>
+  watching(async (now) => {
+    const { guest, shown } = now;
+    await holds(guest, true);
+    await pictures(now, guest);
+    await shown(({ yours }) => yours);
+    taps(now, 100, 500);
+    await says(guest, await hears(guest, "tap"));
+    await guest.end.send({ type: "field", tab: 5, takesText: true });
+    await shown(({ typing }) => typing !== undefined);
+    await body(now);
+  });
 
 /** The page of application 7 with one tab, before its first picture. */
 export const watching = (body: (now: Watching) => Promise<void>): Promise<void> =>

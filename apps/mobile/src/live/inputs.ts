@@ -4,6 +4,14 @@ import type { Became, FromWatcher } from "@applycalm/core/phone-link/live-tab";
 import type { Shows } from "./fingers.ts";
 import type { Point } from "./lie.ts";
 
+type Input = Exclude<FromWatcher, { readonly type: "watch" | "unwatch" | "seen" }>;
+/** An input without its number. */
+type Bare<Kind extends Input["type"]> = Kind extends unknown
+  ? Omit<Extract<Input, { readonly type: Kind }>, "id">
+  : never;
+/** What has an answer of its own: a letter, a key, a choice, or OK on a page's message. */
+export type Asks = Bare<"text" | "key" | "choose" | "answerBox">;
+
 /** The furthest one message scrolls. */
 const FURTHEST = 100_000;
 
@@ -30,6 +38,7 @@ export class Inputs {
   #tap: number | undefined;
   #scroll: number | undefined;
   #waiting: Scrolling | undefined;
+  readonly #asked = new Map<number, (became: Became) => void>();
 
   constructor(tools: Tools) {
     this.#tools = tools;
@@ -47,11 +56,21 @@ export class Inputs {
     if (this.#scroll === undefined) this.#scrolls(this.#waiting);
   }
 
+  /** Sends `input` once, whatever waits before it. */
+  asks(input: Asks, answered: (became: Became) => void): void {
+    const id = Inputs.#next();
+    this.#asked.set(id, answered);
+    this.#tools.tell({ ...input, id });
+  }
+
   answered({ id, became }: { readonly id: number; readonly became: Became }): void {
     if (id === this.#tap) {
       this.#tap = undefined;
       this.#tools.tapped(became);
     }
+    const asked = this.#asked.get(id);
+    this.#asked.delete(id);
+    asked?.(became);
     if (id !== this.#scroll) return;
     this.#scroll = undefined;
     if (became === "sent" && this.#waiting !== undefined) this.#scrolls(this.#waiting);
@@ -61,13 +80,14 @@ export class Inputs {
     }
   }
 
-  /** No answer comes any more. Says whether the person's last tap had none. */
+  /** No answer comes any more. Says whether something the person pressed or typed had none. */
   forget(): boolean {
-    const tapped = this.#tap !== undefined;
+    const pressed = this.#tap !== undefined || this.#asked.size > 0;
+    this.#asked.clear();
     this.#tap = undefined;
     this.#scroll = undefined;
     this.#waiting = undefined;
-    return tapped;
+    return pressed;
   }
 
   static #next(): number {

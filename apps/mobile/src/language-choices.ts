@@ -38,7 +38,8 @@ export function languageChoices(first: readonly string[], language: Language): L
 
 const MARKS = /[\u0300-\u036f\u064b-\u065f\u0670]/g;
 /** Letters without their case and marks, as people type them in a search. */
-const plain = (text: string) => text.normalize("NFD").replace(MARKS, "").toLowerCase().trim();
+export const plain = (text: string) =>
+  text.normalize("NFD").replace(MARKS, "").toLowerCase().trim();
 
 /** The languages whose name holds what the person typed. */
 export const languagesWith = (choices: readonly LanguageChoice[], typed: string) =>

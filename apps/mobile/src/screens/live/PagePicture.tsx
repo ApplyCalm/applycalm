@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { type GestureResponderEvent, Image, type LayoutChangeEvent, View } from "react-native";
 import type { Finger } from "../../live/fingers.ts";
 import { WHOLE } from "../../live/lie.ts";
-import type { Frame, LivePage, PageShown } from "../../live/live-page.ts";
+import type { LivePage } from "../../live/live-page.ts";
+import type { Frame, PageShown } from "../../live/page-shown.ts";
 import { Spinner } from "../../parts/Spinner.tsx";
 import { useColours } from "../../theme/look.tsx";
 import { OFF } from "../../theme/tokens.ts";
@@ -61,10 +62,12 @@ const pressesNothing = () => undefined;
 interface PagePictureProps {
   readonly page: LivePage;
   readonly shown: PageShown;
+  /** Whether the keyboard takes part of the picture's room, or is about to. */
+  readonly typing: boolean;
 }
 
 /** The page as the computer shows it. Every finger on it goes to `live/fingers.ts`. */
-export function PagePicture({ page, shown }: PagePictureProps) {
+export function PagePicture({ page, shown, typing }: PagePictureProps) {
   const { t } = useTranslation();
   const colours = useColours();
   const { fingers } = page;
@@ -81,7 +84,7 @@ export function PagePicture({ page, shown }: PagePictureProps) {
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={pressesNothing}
       onAccessibilityTap={pressesNothing}
-      onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => page.sized(layout)}
+      onLayout={({ nativeEvent: { layout } }: LayoutChangeEvent) => page.sized(layout, typing)}
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
       onResponderTerminationRequest={() => false}

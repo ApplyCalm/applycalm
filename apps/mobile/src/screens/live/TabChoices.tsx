@@ -4,12 +4,11 @@ import { splitAddress } from "../../live/address.ts";
 import type { LiveTab } from "../../live/tabs.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Rows } from "../../parts/Rows.tsx";
-import { Sheet } from "../../parts/Sheet.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
 import { Choice } from "../Choice.tsx";
 
-interface TabsSheetProps {
+interface TabChoicesProps {
   readonly tabs: readonly LiveTab[];
   readonly shown: number | undefined;
   readonly onChoose: (tab: number) => void;
@@ -17,10 +16,10 @@ interface TabsSheetProps {
 }
 
 /** The tabs this application has open on the computer, each by its title and its site. */
-export function TabsSheet({ tabs, shown, onChoose, onClose }: TabsSheetProps) {
+export function TabChoices({ tabs, shown, onChoose, onClose }: TabChoicesProps) {
   const { t } = useTranslation();
   return (
-    <Sheet onClose={onClose}>
+    <>
       <View style={{ padding: SPACE.l }}>
         <Words size="heading" weight="medium" heading>
           {t("browser.tabs")}
@@ -50,6 +49,6 @@ export function TabsSheet({ tabs, shown, onChoose, onClose }: TabsSheetProps) {
       <View style={{ padding: SPACE.l }}>
         <Button label={t("action.cancel")} onPress={onClose} />
       </View>
-    </Sheet>
+    </>
   );
 }

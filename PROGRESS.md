@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Type, choose from a list and answer a page's message on the phone. The keyboard opens when you tap a field, a list and a message come up as sheets, and only Send it is still at the computer.
 - 2026-12-25 The phone app can turn what a person types into the text and the Backspaces a page's field needs, for any language. No screen uses it yet.
 - 2026-12-25 A recording reads nothing of the page itself, drops a picture whose page changed at any time as it was made, and ends when you press Send it or turn recordings off. Delete recording also takes a picture on its way to the disk, a quit waits for one, and an open record shows what came and went since.
 - 2026-12-25 The small view of the agent's tab comes with its first picture, takes the tab's shape and says that the agent is working and for which company. The page under it leaves room, so its last lines come clear of it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
 - 2026-12-25 The owner chose that the council reads every pull request, refused the Ember look for one with more colour, and put job boards' terms off so that work goes to sites of every country.
 - 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
-- 2026-12-25 The test of a change of browser profile clears the owners of its tabs first, as another test file in the same process can leave some on them.

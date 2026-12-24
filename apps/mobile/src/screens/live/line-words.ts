@@ -3,7 +3,7 @@ import CircleAlert from "lucide-react-native/icons/circle-alert";
 import Clock from "lucide-react-native/icons/clock";
 import Hand from "lucide-react-native/icons/hand";
 import Lock from "lucide-react-native/icons/lock";
-import Monitor from "lucide-react-native/icons/monitor";
+import MessageSquare from "lucide-react-native/icons/message-square";
 import PenLine from "lucide-react-native/icons/pen-line";
 import type { Line } from "../../live/line.ts";
 import type { Mark } from "../../parts/Marked.tsx";
@@ -15,6 +15,7 @@ export const lineLooks = (
   t: TFunction,
 ): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
   asks: { icon: Clock, tone: "inkMuted", text: t("job.sending") },
+  message: { icon: MessageSquare, tone: "attention", text: t("live.takeToAnswer") },
   held: { ...looksAgain, text: t("live.held") },
   notOpened: { ...looksAgain, text: t("browser.notOpened") },
   crashed: { ...looksAgain, text: t("browser.crashed") },
@@ -31,5 +32,7 @@ export const lineLooks = (
   unsure: { ...looksAgain, text: t("live.told.unsure") },
   lost: { ...looksAgain, text: t("live.told.lost") },
   refused: { icon: CircleAlert, tone: "danger", text: t("live.told.refused") },
-  onComputer: { icon: Monitor, tone: "attention", text: t("live.told.onComputer") },
+  cut: { ...looksAgain, text: t("live.told.cut") },
+  tapFirst: { ...looksAgain, text: t("live.told.tapFirst") },
+  listGone: { ...looksAgain, text: t("live.told.listGone") },
 });

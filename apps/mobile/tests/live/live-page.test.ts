@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Became } from "@applycalm/core/phone-link/live-tab";
-import type { Told } from "../../src/live/live-page.ts";
+import type { Told } from "../../src/live/page-shown.ts";
 import { connection, LIMIT, nextCall } from "../link/phone-here.ts";
 import { until } from "../link/test-computer.ts";
 import {
@@ -266,28 +266,5 @@ void test("leaving the page ends the watching at once and forgets what it showed
     assert.equal(watches(), before);
     page.watched(true);
     await until(() => watches() === before + 1);
-  }),
-);
-
-void test("a page that waits for typing, a list or a message says where that goes on", LIMIT, () =>
-  watching(async (now) => {
-    const { guest, page, shown } = now;
-    await holds(guest, true);
-    await pictures(now, guest);
-    await guest.end.send({ type: "field", tab: 5, takesText: true });
-    await shown(({ told }) => told === "onComputer");
-    taps(now, 1, 1);
-    const first = await hears(guest, "tap");
-    await guest.end.send({ type: "input", id: first.id, became: "sent" });
-    await shown(({ told }) => told === undefined);
-    // The tap that opened a page's message has its answer after it.
-    taps(now, 1, 1);
-    const { id } = await hears(guest, "tap", 2);
-    const box = { id: 2, kind: "alert", message: "Saved" } as const;
-    await guest.end.send({ type: "box", tab: 5, box });
-    await guest.end.send({ type: "input", id, became: "sent" });
-    await guest.end.send({ type: "control", tab: 5, yours: true, locked: "pointing" });
-    await shown(({ locked }) => locked === "pointing");
-    assert.equal(page.shown().told, "onComputer");
   }),
 );
