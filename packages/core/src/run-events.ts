@@ -230,9 +230,14 @@ export const ApprovalKind = Schema.Literals([
 ]);
 export type ApprovalKind = typeof ApprovalKind.Type;
 
+/** The job of a new application the agent suggested. */
+export const SuggestedJob = Schema.Struct({ company: Schema.String, role: Schema.String });
+export type SuggestedJob = typeof SuggestedJob.Type;
+
 /**
  * The person's yes or no to a request, or that its turn ended or took it back before either. A yes
- * is `overtaken` when the files or the page had changed since, and the agent heard no.
+ * is `overtaken` when the files or the page had changed since, or when the application it was to
+ * add could not be kept, and the agent heard no.
  */
 export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered", "overtaken"]);
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;
@@ -371,13 +376,15 @@ export const NewRunEvent = Schema.Union([
   }),
   /**
    * The `number`th time the run asked the person before it acted, and the name of the MCP server
-   * that asked. What it wanted to do is kept nowhere (approvals.ts).
+   * that asked. What it wanted to do is kept nowhere (approvals.ts), but for the company and role of
+   * a new application it suggested. Once the person added that, its id in the answer names it.
    */
   Schema.Struct({
     kind: Schema.Literal("approval"),
     number: Schema.Int,
     asks: ApprovalKind,
     server: Schema.optionalKey(Schema.String),
+    job: Schema.optionalKey(SuggestedJob),
     ...at,
   }),
   /** How request `number` of the run ended. */
@@ -385,6 +392,8 @@ export const NewRunEvent = Schema.Union([
     kind: Schema.Literal("approvalAnswer"),
     number: Schema.Int,
     answer: ApprovalAnswer,
+    /** The application a yes added. */
+    added: Schema.optionalKey(Schema.Int),
     ...at,
   }),
   Schema.Struct({ ...Ended.fields, ...at }),

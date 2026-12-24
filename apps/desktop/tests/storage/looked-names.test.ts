@@ -1,4 +1,4 @@
-// The names the feed gives to the applications an agent looked at (ARCHITECTURE §3.6).
+// The names the feed gives to the applications an agent looked at or suggested (ARCHITECTURE §3.6).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
@@ -20,8 +20,14 @@ void test("a look names each application as it is now, and one deleted since lea
     const at = "2026-12-24T09:00:00.000Z";
     const look = { kind: "lookedAt", how: "found", applications: [gone, kept], at } as const;
     const other = { kind: "agent", text: "Lumen Press", at } as const;
-    assert.deepEqual(withLookedNames([other, look], await workspace(listApplications)), [
+    const yes = (added: number) =>
+      ({ kind: "approvalAnswer", number: 1, answer: "allowed", added, at }) as const;
+    const grid = { id: kept, company: "Harbor Grid", role: "Designer" };
+    const all = await workspace(listApplications);
+    assert.deepEqual(withLookedNames([other, look, yes(kept), yes(gone)], all), [
       other,
-      { ...look, named: [{ id: kept, company: "Harbor Grid", role: "Designer" }] },
+      { ...look, named: [grid] },
+      { ...yes(kept), named: grid },
+      yes(gone),
     ]);
   }));

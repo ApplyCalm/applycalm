@@ -1,9 +1,10 @@
 // What the agent asks before it acts, in a run with the person's own setup, as the page shows it
 // while it waits, and what its feed keeps (ARCHITECTURE §3.3).
-import { ApprovalAnswer, ApprovalKind } from "@applycalm/core/run-events";
+import { ApprovalAnswer, ApprovalKind, SuggestedJob } from "@applycalm/core/run-events";
 import { HarnessAsk } from "@applycalm/harness-bridge/asks";
 import { StepMode } from "@applycalm/core/step-mode";
 import { Schema } from "effect";
+import { LookedApplication } from "./looked-at.ts";
 
 export { StepMode };
 
@@ -24,9 +25,22 @@ export const askFields = {
   approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
   /** Whether its agent waits for a yes before each step, where the person picked that here. */
   stepMode: Schema.optionalKey(StepMode),
+  /** When the person added it, where the agent of another application suggested it. */
+  suggestedAt: Schema.optionalKey(Schema.String),
 };
 
 const at = { at: Schema.String };
+
+const ApprovalEndSchema = Schema.Struct({
+  kind: Schema.Literal("approvalAnswer"),
+  number: Schema.Int,
+  answer: ApprovalAnswer,
+  /** The application a yes added, and its names while the person still has it. */
+  added: Schema.optionalKey(Schema.Int),
+  named: Schema.optionalKey(LookedApplication),
+  ...at,
+});
+export type ApprovalEnd = typeof ApprovalEndSchema.Type;
 
 /** The run asked the person before it acted, and how that ended (core's approvals.ts). */
 export const ApprovalEventSchema = Schema.Union([
@@ -35,12 +49,9 @@ export const ApprovalEventSchema = Schema.Union([
     number: Schema.Int,
     asks: ApprovalKind,
     server: Schema.optionalKey(Schema.String),
+    /** The job it suggested, until the person added it. */
+    job: Schema.optionalKey(SuggestedJob),
     ...at,
   }),
-  Schema.Struct({
-    kind: Schema.Literal("approvalAnswer"),
-    number: Schema.Int,
-    answer: ApprovalAnswer,
-    ...at,
-  }),
+  ApprovalEndSchema,
 ]);

@@ -24,7 +24,7 @@ import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
 import { fromColumn, type Written } from "./message-fields.ts";
-import { MessageRead, readColumns } from "./message-reads.ts";
+import { isPersons, MessageRead, readColumns } from "./message-reads.ts";
 import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
@@ -399,7 +399,7 @@ export const shownMessages = (application: number) =>
       Result: Sent,
       execute: (key) => sql`
         SELECT id, text, sent_at AS sentAt, fields, ${readColumns(sql)}
-        FROM messages WHERE application_id = ${key} ORDER BY id
+        FROM messages WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });
     const named = SqlSchema.findAll({

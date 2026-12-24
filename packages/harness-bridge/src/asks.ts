@@ -92,7 +92,12 @@ export const HarnessAsk = Schema.Union([
     toolGets: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
-  Schema.Struct({ kind: Schema.Literal("steps"), steps: Schema.Array(AskStep) }),
+  Schema.Struct({
+    kind: Schema.Literal("steps"),
+    steps: Schema.Array(AskStep),
+    /** It asks because the agent looked at another application, and not by the person's mode. */
+    afterLook: Schema.optionalKey(Schema.Literal(true)),
+  }),
   /** A job the agent proposes to add as an application of its own (tools/threads.ts). */
   Schema.Struct({
     kind: Schema.Literal("application"),

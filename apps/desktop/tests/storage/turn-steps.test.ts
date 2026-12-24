@@ -129,10 +129,19 @@ void test(
       await pick("fill");
       assert.deepEqual(await act(), { acted: true });
       settings.looked = true;
-      const { heard, answer } = await asked();
-      answer(false);
-      assert.deepEqual(await heard, { refused: "not_allowed" });
-      assert.equal(typed.length, 1);
+      // The card says why it asks, but where the person's own mode asks before each step anyway.
+      for (const [mode, why, allowed, came] of [
+        ["fill", true, true, { acted: true }],
+        ["ask", undefined, false, { refused: "not_allowed" }],
+      ] as const) {
+        await pick(mode);
+        const { card, heard, answer } = await asked();
+        assert.ok(card.ask.kind === "steps");
+        assert.equal(card.ask.afterLook, why);
+        answer(allowed);
+        assert.deepEqual(await heard, came);
+      }
+      assert.equal(typed.length, 2);
     }),
 );
 

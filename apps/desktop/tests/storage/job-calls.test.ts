@@ -170,3 +170,10 @@ void test("a call that ends after its run did leaves the run as it ended", async
   await toolCalls(kept, { application, run })("ac_profile_get", true);
   assert.deepEqual(await calls(), []);
 });
+
+void test("a look at another application keeps no call, and the open page hears of it at once", async () => {
+  const { application, run, kept, calls, changed } = await setup();
+  await toolCalls(kept, { application, run })("ac_thread_list", true);
+  assert.deepEqual(await calls(), []);
+  assert.deepEqual(changed, [application]);
+});

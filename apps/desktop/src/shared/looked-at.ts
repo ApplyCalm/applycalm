@@ -2,7 +2,7 @@
 import { Schema } from "effect";
 
 /** One it found or read, by the company and role its job names, or null where none was read yet. */
-const LookedApplication = Schema.Struct({
+export const LookedApplication = Schema.Struct({
   id: Schema.Int,
   company: Schema.NullOr(Schema.String),
   role: Schema.NullOr(Schema.String),

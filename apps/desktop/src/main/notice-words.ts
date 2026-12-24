@@ -18,11 +18,11 @@ export function aboutWords(t: TFunction, { role, company }: Named): string {
 /** The title and the words of a notification about an application that waits on `waits`. */
 export function noticeWords(
   t: TFunction,
-  { kind, otherSite }: Pick<Attention, "kind" | "otherSite">,
+  { kind, otherSite, suggestion }: Pick<Attention, "kind" | "otherSite" | "suggestion">,
   named: Named,
 ) {
   const titles: Record<AttentionKind, string> = {
-    approval: t("notice.approval"),
+    approval: suggestion === true ? t("notice.suggestion") : t("notice.approval"),
     question: t("notice.question"),
     site: otherSite === true ? t("notice.otherSite") : t("notice.site"),
     fit: t("notice.fit"),

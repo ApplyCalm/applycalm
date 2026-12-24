@@ -133,6 +133,26 @@ void test("a site to confirm that is a job board's is told of as no employer's",
     );
   }));
 
+void test("an application the agent suggests is told of as a suggestion, and a command is not", () =>
+  desk("suggestion", async (at) => {
+    for (const [slug, ask] of [
+      ["one", { asks: "application", job: { company: "Harbor Grid", role: "Designer" } }],
+      ["two", { asks: "command" }],
+    ] as const) {
+      const application = await at.workspace(job(slug));
+      const run = await at.workspace(startRun(application, "codex"));
+      await at.workspace(askApproval(run, ask));
+      await at.kept.changed(application);
+    }
+    assert.deepEqual(
+      at.state.told.map(({ kind, suggestion }) => [kind, suggestion]),
+      [
+        ["approval", true],
+        ["approval", undefined],
+      ],
+    );
+  }));
+
 void test("a helper that waits for a yes is told of once, and the yes closes it", () =>
   desk("helper", async (at) => {
     const application = await at.workspace(job("one"));

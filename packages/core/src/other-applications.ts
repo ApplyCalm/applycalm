@@ -8,7 +8,8 @@ import {
   listApplications,
   type StoredApplication,
 } from "./applications.ts";
-import { startFromWords } from "./messages.ts";
+import { markSuggested } from "./message-reads.ts";
+import { keepMessage, whole } from "./messages.ts";
 import { givenAnswers } from "./questions.ts";
 
 /** One of the person's applications, as another one's agent is told of it. */
@@ -68,11 +69,15 @@ export interface ProposedJob {
 
 /**
  * Keeps `job` as an application of its own, which the person said yes to. It has no run, so nothing
- * starts before their Continue (resume.ts). One with no link starts with the search for it.
+ * starts before their Continue (resume.ts). Its words are the agent's, so they count as no message
+ * of the person's, and one with no link starts with the search for them.
  */
-export const addProposed = ({ company, role, link }: ProposedJob) => {
-  const named = { company, roleTitle: role, location: null, status: "needs_you" as const };
-  return link === undefined
-    ? startFromWords(`${company}, ${role}`, named)
-    : addApplication({ ...named, sourceUrl: link });
-};
+export const addProposed = ({ company, role, link }: ProposedJob) =>
+  whole(
+    Effect.gen(function* () {
+      const named = { company, roleTitle: role, location: null, sourceUrl: link ?? null };
+      const id = yield* addApplication({ ...named, status: "needs_you" });
+      yield* markSuggested(yield* keepMessage(id, `${company}, ${role}`));
+      return id;
+    }),
+  );

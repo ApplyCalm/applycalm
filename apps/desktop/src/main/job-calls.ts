@@ -133,6 +133,8 @@ export function toolCalls(kept: Kept, scope: CallScope): CallHeard {
   return async (tool, done) => {
     const did = TOOLS.get(tool);
     if (did !== undefined) await keep(did, done ? "done" : "failed");
+    // The run keeps a look at another application itself, and the open page shows it at once.
+    else kept.changed(scope.application);
   };
 }
 

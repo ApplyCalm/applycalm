@@ -39,6 +39,8 @@ export function turnSteps(
 ): (work: StepWork) => AskedSteps {
   const { workspace } = options;
   const { application, run, ended } = scope;
+  const byMode = async () =>
+    ((await workspace(stepModeOf(application))) ?? options.stepMode?.()) === "ask";
   const ask: StepAsking["ask"] = async (steps, gone, stands) => {
     // A site the person took back, or a job they skipped, takes the yes of its cards with it.
     const onSite = async () => {
@@ -50,10 +52,10 @@ export function turnSteps(
     const over = theirs === undefined ? gone : AbortSignal.any([gone, theirs]);
     const asking = approvals.askingHow({ application, run, ended, onSite });
     const shown = steps.map(({ step, at }) => askedStep(step, at));
-    return (await asking({ kind: "steps", steps: shown }, over, stands)).ended;
+    const why = looked() && !(await byMode()) ? ({ afterLook: true } as const) : {};
+    return (await asking({ kind: "steps", steps: shown, ...why }, over, stands)).ended;
   };
-  const asks = async () =>
-    looked() || ((await workspace(stepModeOf(application))) ?? options.stepMode?.()) === "ask";
+  const asks = async () => looked() || (await byMode());
   const words = () => workspace(steeredInto(run));
   const unheard = actUnheard(options, scope);
   const waits = { gatherMs: GATHER_MS, holdMs: holdOf(scope.agent), awayMs: AWAY_MS };

@@ -1,6 +1,7 @@
 // What an application waits on the person for, which a desktop notification names (T3_FEATURES).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { askApproval } from "../src/approvals.ts";
 import { attentionOf } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
@@ -53,6 +54,16 @@ void test("a run's questions are one thing to answer, and the next run's are ano
     for (const number of [first, second])
       await inStore(folder, answerQuestion(application, { number, text: "Leeds", save: false }));
     assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a new application the agent suggests waits as a request about no permission", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await inStore(folder, startRun(application, "codex"));
+    const job = { company: "Harbor Grid", role: "Designer" };
+    await inStore(folder, askApproval(run, { asks: "application", job }));
+    const waiting = { kind: "approval", key: `approval:${run}:1`, request: true };
+    assert.deepEqual(await waits(folder, application), { ...waiting, suggestion: true });
   }));
 
 void test("a helper that waits for a yes waits on the person until the answer, after a question", () =>

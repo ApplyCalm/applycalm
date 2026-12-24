@@ -4,17 +4,19 @@
 import { Clock, Data, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { waitsFor } from "./attention.ts";
+import { whole } from "./messages.ts";
 import { waitingApprovals } from "./page-waits.ts";
 import { applicationOf } from "./questions.ts";
-import type { ApprovalAnswer, ApprovalKind, RunEndNote } from "./run-events.ts";
+import type { ApprovalAnswer, ApprovalKind, RunEndNote, SuggestedJob } from "./run-events.ts";
 import { append, atWork, changeStatus, endRun, rewriteEvents, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
-/** What a request asks for, and the MCP server it came from when one asked. */
+/** What a request asks for, the MCP server it came from when one asked, and the job it suggests. */
 export interface ApprovalAsk {
   readonly asks: ApprovalKind;
   readonly server?: string;
+  readonly job?: SuggestedJob;
 }
 
 /** The run has no request `number` that waits, as when the person answered it already. */
@@ -27,7 +29,7 @@ const runOf = (application: number, id: number) =>
   Effect.map(runsOf(application), (runs) => runs.find((run) => run.id === id));
 
 /** Keeps that run `id` asks the person before it acts, and answers with the request's number there. */
-export const askApproval = (id: number, { asks, server }: ApprovalAsk) =>
+export const askApproval = (id: number, { asks, ...about }: ApprovalAsk) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
@@ -37,8 +39,7 @@ export const askApproval = (id: number, { asks, server }: ApprovalAsk) =>
       const run = yield* runOf(application, id);
       const before = (run?.events ?? []).filter((event) => event.kind === "approval").length;
       const number = before + (run?.hidden ?? 0) + 1;
-      const from = server === undefined ? {} : { server };
-      yield* append(id, [{ kind: "approval", number, asks, ...from, at }]);
+      yield* append(id, [{ kind: "approval", number, asks, ...about, at }]);
       yield* changeStatus(application, "needs_you", ["in_progress"]);
       return number;
     });
@@ -52,8 +53,13 @@ const goesOn = (application: number) =>
     if (waits === undefined) yield* changeStatus(application, "in_progress", ["needs_you"]);
   });
 
-/** Keeps how request `number` of run `id` ended. It takes one answer, while its run is at work. */
-export const answerApproval = (id: number, number: number, answer: ApprovalAnswer) =>
+type Ended = ApprovalAnswer | { readonly added: number };
+
+/**
+ * Keeps how request `number` of run `id` ended, with the application a yes `added` when it did. It
+ * takes one answer, while its run is at work.
+ */
+export const answerApproval = (id: number, number: number, ended: Ended) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
@@ -62,11 +68,35 @@ export const answerApproval = (id: number, number: number, answer: ApprovalAnswe
       const application = yield* applicationOf(id);
       const waiting = waitingApprovals(yield* runOf(application, id));
       if (!waiting.includes(number)) yield* new NoSuchApproval({ number });
-      yield* append(id, [{ kind: "approvalAnswer", number, answer, at }]);
+      const answer =
+        typeof ended === "string" ? { answer: ended } : ({ answer: "allowed", ...ended } as const);
+      yield* append(id, [{ kind: "approvalAnswer", number, ...answer, at }]);
       yield* goesOn(application);
     });
     yield* sql.withTransaction(answering);
   });
+
+/**
+ * Keeps the yes to request `number` of run `id`, which suggested an application, with what `add`
+ * made, both or neither. The run then names it by its id alone, so its delete takes the name along.
+ */
+export const answerAdding = <E, R>(
+  id: number,
+  number: number,
+  add: Effect.Effect<number, E, R>,
+) => {
+  const adding = Effect.gen(function* () {
+    const added = yield* add;
+    yield* answerApproval(id, number, { added });
+    yield* rewriteEvents(id, (event) => {
+      if (event.kind !== "approval" || event.number !== number) return event;
+      const { job: _, ...asked } = event;
+      return asked;
+    });
+    return added;
+  });
+  return whole(adding);
+};
 
 /** Corrects the yes kept for request `number` of run `id`, when its agent was gone before it came. */
 export const yesNotHeard = (id: number, number: number) =>

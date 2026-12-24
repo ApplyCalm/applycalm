@@ -31,6 +31,8 @@ export interface Attention {
   readonly request?: true;
   /** The site to confirm is a job board's or a frame's, so no card calls it the employer's own. */
   readonly otherSite?: true;
+  /** The request is about a new application the agent suggested, so its words ask for no permission. */
+  readonly suggestion?: true;
 }
 
 // The person's own ends, a closed posting, which the feed says, and the app's closing are no news.
@@ -104,9 +106,14 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
   if (run === undefined) return undefined;
   const first = waitingApprovals(run)[0];
   const asked = run.events.find((event) => event.kind === "approval" && event.number === first);
-  const isQuestion = asked?.kind === "approval" && asked.asks === "questions";
+  const asks = asked?.kind === "approval" ? asked.asks : undefined;
   const key = `approval:${run.id}:${String(first)}`;
-  return { kind: isQuestion ? "question" : "approval", key, request: true };
+  const waits = {
+    kind: asks === "questions" ? "question" : "approval",
+    key,
+    request: true,
+  } as const;
+  return asks === "application" ? { ...waits, suggestion: true } : waits;
 }
 
 /**

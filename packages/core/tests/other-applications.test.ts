@@ -4,7 +4,9 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { addApplication, recordJob } from "../src/applications.ts";
 import { dueTurn } from "../src/fit.ts";
-import { keepMessage, messagesOf } from "../src/messages.ts";
+import { shownMessages } from "../src/attachments.ts";
+import { searchWords, suggestedAt } from "../src/message-reads.ts";
+import { keepMessage, messagesOf, startFromWords, toldMessages } from "../src/messages.ts";
 import {
   addProposed,
   otherApplication,
@@ -101,7 +103,27 @@ void test("a proposed application the person said yes to waits for their Continu
       assert.equal(kept?.application.status, "needs_you");
       assert.equal(kept?.application.company, "Orchard Lane");
     }
-    const [words] = await inStore(folder, messagesOf(worded));
-    assert.equal(words?.text, "Orchard Lane, Systems designer");
     assert.deepEqual(await inStore(folder, goesOn), []);
+  }));
+
+void test("the agent's words for a job it suggested count as no message of the person's, and the search reads them", () =>
+  inFolder(async (folder) => {
+    const job = { company: "Orchard Lane https://orchard-lane.example/a", role: "Designer" };
+    const said = "Look at the Leipzig office";
+    for (const link of [undefined, "https://orchard-lane.example/jobs/7"]) {
+      const id = await inStore(folder, addProposed({ ...job, link }));
+      assert.notEqual(await inStore(folder, suggestedAt(id)), undefined);
+      for (const sent of [messagesOf(id), shownMessages(id)])
+        assert.deepEqual(await inStore(folder, sent), []);
+      assert.equal(
+        await inStore(folder, searchWords(id)),
+        "Orchard Lane https://orchard-lane.example/a, Designer",
+      );
+      await inStore(folder, keepMessage(id, said));
+      const told = await inStore(folder, toldMessages(id));
+      assert.deepEqual([told.messages, told.newMessages], [[said], [said]]);
+    }
+    const own = await inStore(folder, startFromWords("Lumen Atlas, Map designer"));
+    assert.equal(await inStore(folder, suggestedAt(own)), undefined);
+    assert.equal((await inStore(folder, messagesOf(own))).length, 1);
   }));

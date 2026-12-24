@@ -27,7 +27,7 @@ export interface NoticeOptions {
 }
 
 /** What a banner says: about which application, what it waits on, and whether it makes a sound. */
-export interface Told extends Pick<Attention, "kind" | "otherSite"> {
+export interface Told extends Pick<Attention, "kind" | "otherSite" | "suggestion"> {
   readonly application: number;
   readonly sound: boolean;
   readonly role: string | null;
@@ -60,6 +60,12 @@ function twice({ later, failed }: NoticeOptions, check: Check): Notices["changed
     });
 }
 
+/** What the words of a banner need beside the kind of a wait. */
+const besideKind = ({ otherSite, suggestion }: Attention) => ({
+  ...(otherSite === true ? { otherSite } : {}),
+  ...(suggestion === true ? { suggestion } : {}),
+});
+
 export function notices(options: NoticeOptions): Notices {
   const { workspace } = options;
   const told = new Map<number, Set<string>>();
@@ -73,7 +79,8 @@ export function notices(options: NoticeOptions): Notices {
   };
   const count = (application: number, key: string) =>
     told.set(application, (told.get(application) ?? new Set<string>()).add(key));
-  const tell = async (application: number, { kind, key, otherSite }: Attention) => {
+  const tell = async (application: number, waits: Attention) => {
+    const { kind, key } = waits;
     const mode = options.mode();
     const sound = mode === "sound" || mode === "both";
     close(application);
@@ -88,7 +95,7 @@ export function notices(options: NoticeOptions): Notices {
     };
     const named = (await workspace(listApplications)).find(({ id }) => id === application);
     const { roleTitle: role = null, company = null } = named ?? {};
-    const about = { role, company, ...(otherSite === true ? { otherSite } : {}) };
+    const about = { role, company, ...besideKind(waits) };
     const { close: shut } = options.banner({ application, kind, sound, ...about }, press);
     banners.set(application, { key, close: shut });
   };

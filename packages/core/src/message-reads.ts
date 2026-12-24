@@ -13,6 +13,33 @@ export const MessageRead = Schema.Struct({
 });
 export type MessageRead = typeof MessageRead.Type;
 
+/**
+ * The reader of the words an application starts from that the agent suggested and the person added.
+ * They are no message of the person's, so only the search for its job reads them.
+ */
+const SUGGESTED = -1;
+
+/** Keeps `message` as such words. */
+export const markSuggested = (message: number) =>
+  Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`UPDATE messages SET read_run = ${SUGGESTED} WHERE id = ${message}`,
+  );
+
+/** Whether a row of `messages` is the person's own, as SQL. */
+export const isPersons = (sql: SqlClient.SqlClient) => sql`read_run IS NOT ${SUGGESTED}`;
+
+/** When the person added `application`, which the agent of another one suggested, or undefined. */
+export const suggestedAt = (application: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ at: string }>`
+      SELECT sent_at AS at FROM messages
+      WHERE application_id = ${application} AND read_run = ${SUGGESTED}
+    `;
+    return rows[0]?.at;
+  });
+
 /** The columns of `messages` a `MessageRead` comes from. */
 export const readColumns = (sql: SqlClient.SqlClient) =>
   sql`read_run AS run, steered_at AS steeredAt, clear_id AS clear`;
@@ -35,7 +62,7 @@ export const clearOf = (application: number, run: number, steeredAt?: string) =>
     )`;
   });
 
-/** How each message of `application` was read, the first first. */
+/** How each message the person sent about `application` was read, the first first. */
 export const readsOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -43,7 +70,8 @@ export const readsOf = (application: number) =>
       Request: Schema.Int,
       Result: MessageRead,
       execute: (key) => sql`
-        SELECT ${readColumns(sql)} FROM messages WHERE application_id = ${key} ORDER BY id
+        SELECT ${readColumns(sql)} FROM messages WHERE application_id = ${key} AND ${isPersons(sql)}
+        ORDER BY id
       `,
     });
     return yield* findAll(application);
@@ -52,7 +80,8 @@ export const readsOf = (application: number) =>
 const Words = Schema.Struct({ id: Schema.Int, text: Schema.String });
 
 /**
- * The message a search for the job of `application` is told: the words it started from or, once
+ * The message a search for the job of `application` is told: the words it started from, the agent's
+ * own too when it suggested the job, or, once
  * the person cleared them, their first message since. Every other message waits for the turn that reads
  * the posting (the owner, 2026-12-08), as one queued before the clear does. Undefined when there is
  * none. `run`, the search at work, still gets the words of a clear made after it began.
