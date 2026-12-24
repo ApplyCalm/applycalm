@@ -1,6 +1,9 @@
 // What tab-host.ts runs for phone-windows.e2e.ts: the phone's tap, text and key in a page, and in its
-// frame from another site, for each way the app's window can be while the person is away.
+// frame from another site, for each way the app's window can be while the person is away. Each goes
+// in bare, to tell what Chromium does with it, and through the engine's one way in.
 import { writeFileSync } from "node:fs";
+import { mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
+import type { RemoteInput } from "@applycalm/browser-engine/remote-press";
 import type { WebFrameMain } from "electron";
 import {
   BACKSPACE,
@@ -11,6 +14,7 @@ import {
   keys,
   middleOf,
   otherSitesFrame,
+  phones,
   type PhoneTab,
   type Place,
   placeIn,
@@ -116,6 +120,24 @@ async function inFrame(tab: PhoneTab) {
   };
 }
 
+/** The same input through the engine's one way in, which tells the page of the focus itself. */
+async function byPhone({ page }: PhoneTab, framed: boolean) {
+  const within: Within = framed ? otherSitesFrame(page) : page;
+  await scrollsTo(within, FIRST);
+  const at = await middleOf(within, FIRST);
+  const sends = async (input: RemoteInput) => {
+    personHandsBack(page);
+    const answer = await phones(page, input);
+    return { answer, counted: mayPost(page, Date.now()) };
+  };
+  return {
+    tap: await sends({ kind: "tap", ...(framed ? await placeInPage(page, at) : at) }),
+    text: await sends({ kind: "text", text: "Miraa" }),
+    key: await sends({ kind: "key", key: "Backspace" }),
+    value: await run(within, VALUE),
+  };
+}
+
 /** Every case of the window's `place`, which the address names after the "#". */
 export async function phoneInputOfTab({ page: address, result }: Run): Promise<void> {
   const place = placeIn(address);
@@ -131,6 +153,12 @@ export async function phoneInputOfTab({ page: address, result }: Run): Promise<v
     untoldFrame: await inPhoneTab(at("/employer", "nobody"), (tab) => untoldFrame(tab, place)),
     frame: await inPhoneTab(at("/employer", "nobody"), inFrame),
     agentsFrame: await inPhoneTab(at("/employer", "agent"), inFrame),
+    byPhone: {
+      page: await inPhoneTab(at("/greenhouse", "nobody"), (tab) => byPhone(tab, false)),
+      agentsPage: await inPhoneTab(at("/greenhouse", "agent"), (tab) => byPhone(tab, false)),
+      frame: await inPhoneTab(at("/employer", "nobody"), (tab) => byPhone(tab, true)),
+      agentsFrame: await inPhoneTab(at("/employer", "agent"), (tab) => byPhone(tab, true)),
+    },
   };
   writeFileSync(result, JSON.stringify(seen));
 }

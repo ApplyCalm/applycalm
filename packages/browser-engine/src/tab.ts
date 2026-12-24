@@ -44,6 +44,7 @@ import { refusePost } from "./posts.ts";
 import { mayPost, watchPresses } from "./presses.ts";
 import { giveKeys, keepKeys, keepMouse, type KeyOptions, type KeyTab } from "./tab-keys.ts";
 import { watchKeys } from "./keys.ts";
+import { followForPhone } from "./remote-frames.ts";
 import { carrySend, type SendWatch } from "./send-watch.ts";
 import { sendersOf, unhashed } from "./senders.ts";
 import { holdsOnFailure, letFormGo, refuse, watchedBy, watchSent, weighOther } from "./sent.ts";
@@ -392,6 +393,7 @@ function lockPage(tabs: Tabs, page: WebContents): void {
   keepMouse(page, tabs);
   watchSent(page, tabs.options.forms, tabs.options.sends);
   watchPresses(page, Date.now);
+  followForPhone(page);
   followHands(page);
   // The agent uses the first tab alone, so another one on show is where the person looks.
   const first = () => tabs.views[0]?.webContents;

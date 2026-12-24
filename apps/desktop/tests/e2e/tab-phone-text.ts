@@ -3,7 +3,7 @@
 // the tab, so a window that never shows takes the text as phone-windows.e2e.ts says.
 import { navigateTab } from "@applycalm/browser-engine/navigate";
 import type { WebContents } from "electron";
-import { debuggerKeys, DRAWN, middleOf, scrollsTo, taps, types } from "./tab-phone.ts";
+import { debuggerKeys, DRAWN, middleOf, phones, scrollsTo, types } from "./tab-phone.ts";
 import { inPage, pressesOf, type Run, type Tab } from "./tab-press.ts";
 
 /** Ends once `script` gives something in the page, and gives it. */
@@ -16,7 +16,7 @@ const until = (page: WebContents, script: string) =>
 async function tapOn(page: WebContents, script: string): Promise<void> {
   await scrollsTo(page, script);
   await inPage(page, DRAWN);
-  await taps(page, await middleOf(page, script));
+  await phones(page, { kind: "tap", ...(await middleOf(page, script)) });
 }
 
 const one = (selector: string) => `document.querySelector(${JSON.stringify(selector)})`;
@@ -28,10 +28,10 @@ interface Search {
   readonly options: string;
 }
 
-/** A tap on the search, its text all at once, and a tap on the first option it then shows. */
+/** A tap on the search, its text, and a tap on the first option it then shows, as the phone's. */
 async function picks(page: WebContents, { field, text, options }: Search) {
   await tapOn(page, field);
-  await types(page, text);
+  await phones(page, { kind: "text", text });
   const shown = `(${options}).filter((each) => each.checkVisibility())`;
   const words = await until(
     page,
@@ -89,6 +89,8 @@ const asKeys: Sends = async (page, text) => {
   }
 };
 
+const byPhone: Sends = (page, text) => phones(page, { kind: "text", text });
+
 const HELD =
   '({ whole: document.querySelector("#whole").value, byInput: [...document.querySelectorAll("#by-input input")].map((box) => box.value).join("-"), byKey: [...document.querySelectorAll("#by-key input")].map((box) => box.value).join("-"), branches: document.querySelector("#branch-list").childElementCount })';
 
@@ -116,6 +118,7 @@ async function textIn(tab: Tab) {
     atOnce: await codesBy(tab, atOnce),
     oneByOne: await codesBy(tab, oneByOne),
     asKeys: await codesBy(tab, asKeys),
+    byPhone: await codesBy(tab, byPhone),
     searches: await searchesOf(tab),
   };
 }

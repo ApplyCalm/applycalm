@@ -1,0 +1,325 @@
+// The one way in for the input of the person's phone (ARCHITECTURE §8): a tap, a scroll, text or a
+// key, each with the tab and the picture it was made on. A form may leave on a tap or a key only
+// once the page heard it (presses.ts). Nothing the harness can call reaches this file. A change here
+// is the owner's to read line by line (rule 28). Tested on real tabs in
+// apps/desktop/tests/e2e/phone-press.e2e.ts, phone-forms.e2e.ts and phone-windows.e2e.ts.
+import type { WebContents } from "electron";
+import { agentDrivesTab, countsOnceHeard, textEndsPresses, turnsOf } from "./presses.ts";
+import {
+  type Command,
+  documentIn,
+  drawn,
+  fieldIn,
+  focusedFrame,
+  followedOf,
+  type Frame,
+  frameAt,
+  listens,
+  mainFrameOf,
+  NotReady,
+  type Point,
+  send,
+  starts,
+  viewOf,
+} from "./remote-frames.ts";
+import { framesNow, type FrameView, scrolledUnder } from "./remote-scrolls.ts";
+import { tabOwners } from "./tab-owners.ts";
+
+/** What the tab showed when a picture of it was made. */
+export interface Picture {
+  readonly tab: number;
+  /** The application the tab was open for. */
+  readonly application: number | undefined;
+  /** How often the tab had changed hands. */
+  readonly turns: number;
+  readonly loads: number;
+  readonly moves: number;
+  readonly changes: number;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly frames: ReadonlyMap<string, FrameView>;
+}
+
+export type RemoteKey = keyof typeof KEYS;
+
+/** Places and lengths are in CSS pixels of the picture's page. */
+export type RemoteInput =
+  | { readonly kind: "tap"; readonly x: number; readonly y: number }
+  | {
+      readonly kind: "scroll";
+      readonly x: number;
+      readonly y: number;
+      readonly right: number;
+      readonly down: number;
+    }
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "key"; readonly key: RemoteKey };
+
+type InputOf<K extends RemoteInput["kind"]> = Extract<RemoteInput, { kind: K }>;
+
+/**
+ * What became of an input. "unheard" went to the page, which did not show in time that it heard
+ * it, so it counts for nothing, and the page may have taken it. The others were not sent, but for
+ * what of a text went before: "not-ready" is a page that does not draw or answer, "old-picture" and
+ * "other-tab" ask for a new picture, and the last two ask for a tap first. "agents-tab" is a tab the
+ * agent drives, and "tap-first" one whose focus is in another site's frame that no tap put it in.
+ */
+export type RemoteAnswer =
+  | "sent"
+  | "unheard"
+  | "not-ready"
+  | "old-picture"
+  | "other-tab"
+  | "agents-tab"
+  | "tap-first";
+
+// Each key's name for Electron, its number for a page that reads one, and the character it types.
+const KEYS = {
+  Enter: { electron: "Enter", number: 13, text: "\r" },
+  Tab: { electron: "Tab", number: 9 },
+  Backspace: { electron: "Backspace", number: 8 },
+  ArrowUp: { electron: "Up", number: 38 },
+  ArrowDown: { electron: "Down", number: 40 },
+  ArrowLeft: { electron: "Left", number: 37 },
+  ArrowRight: { electron: "Right", number: 39 },
+} as const;
+
+/**
+ * What the tab shows now, for the picture about to be made of it, or nothing when it cannot tell.
+ * Taken before the picture, so a page that moves on in between makes the picture an old one.
+ */
+export async function markPicture(page: WebContents): Promise<Picture | undefined> {
+  if (page.isDestroyed()) return undefined;
+  try {
+    const { loads, moves, changes } = followedOf(page);
+    const at = { tab: page.id, application: tabOwners.ownerOf(page.id), turns: turnsOf(page) };
+    const [view, frames] = await Promise.all([viewOf(page), framesNow(page)]);
+    return { ...at, loads, moves, changes, ...view, frames };
+  } catch (cause) {
+    if (cause instanceof NotReady) return undefined;
+    throw cause;
+  }
+}
+
+/**
+ * Why an input made on `made` may not go to `page` now. A tap needs a page with no change since,
+ * Enter one that moved on nowhere, and the rest only the same document.
+ */
+function refusal(page: WebContents, made: Picture, needs: "loads" | "moves" | "changes") {
+  if (page.isDestroyed()) return "not-ready";
+  if (made.tab !== page.id || made.application !== tabOwners.ownerOf(page.id)) return "other-tab";
+  // What the person sent before Hand back or the agent's turn is no answer to what came of it.
+  if (made.turns !== turnsOf(page)) return "old-picture";
+  return made[needs] === followedOf(page)[needs] ? undefined : "old-picture";
+}
+
+/** Whether the page has the size and the scroll of `made`. */
+async function looksAs(page: WebContents, made: Picture): Promise<boolean> {
+  const { left, top, width, height } = await viewOf(page);
+  const sized = width === made.width && height === made.height;
+  return sized && left === made.left && top === made.top;
+}
+
+/**
+ * Tells the page it has the focus and waits until it drew, as a page out of sight hears nothing
+ * before, and Chromium finds a tap's frame by what the page drew last.
+ */
+async function readies(page: WebContents): Promise<void> {
+  const params = { enabled: true };
+  await send(page, { method: "Emulation.setFocusEmulationEnabled", params });
+  await drawn(page, await mainFrameOf(page));
+}
+
+/** What a picture made before an input of the phone's shows may be elsewhere now, or gone. */
+const changes = (page: WebContents) => void (followedOf(page).changes += 1);
+
+/** Sends each of `commands` in its order, and says whether the page answered them all in time. */
+async function goes(page: WebContents, ...commands: Command[]) {
+  const answers = await Promise.allSettled(commands.map((command) => send(page, command)));
+  changes(page);
+  return answers.every(({ status }) => status === "fulfilled") ? "sent" : "unheard";
+}
+
+const OUTSIDE: Point = { x: -1, y: -1 };
+
+async function tap(page: WebContents, made: Picture, { x, y }: InputOf<"tap">) {
+  const onPicture = x >= 0 && y >= 0 && x < made.width && y < made.height;
+  if (!onPicture || !(await looksAs(page, made))) return "old-picture";
+  const { frame, place, passes } = await frameAt(page, { x, y });
+  await drawn(page, frame);
+  const tapped = frame.session === undefined ? undefined : await documentIn(page, frame);
+  const heard = await listens(page, frame, ["pointerdown", "mousedown"]);
+  const moved = await scrolledUnder(page, made.frames, passes);
+  if (moved || !(await looksAs(page, made))) return "old-picture";
+  const refused = refusal(page, made, "changes");
+  if (refused !== undefined) return refused;
+  const mouse = (type: string, where: Point) => {
+    const params = { type, ...where, button: "left", clickCount: 1 };
+    return { method: "Input.dispatchMouseEvent", params, session: frame.session };
+  };
+  let waits = true;
+  const answer = await countsOnceHeard(page, "mouseDown", () => {
+    const done = starts(page, mouse("mousePressed", place));
+    void Promise.allSettled([done]).then(() => (waits = false));
+    return { heard: heard(), done };
+  });
+  // What the page does on the click comes after the release, so the press counts by then. A page
+  // that has yet to hear an unheard press would click late, on whatever is there by then.
+  const release = answer === "unheard" && waits ? OUTSIDE : place;
+  await Promise.allSettled([send(page, mouse("mouseReleased", release))]);
+  followedOf(page).tapped = answer === "sent" ? tapped : undefined;
+  changes(page);
+  return answer;
+}
+
+async function scroll(page: WebContents, made: Picture, input: InputOf<"scroll">) {
+  const { x, y, right: deltaX, down: deltaY } = input;
+  const refused = refusal(page, made, "loads");
+  if (refused !== undefined) return refused;
+  const params = { type: "mouseWheel", x, y, deltaX, deltaY };
+  return goes(page, { method: "Input.dispatchMouseEvent", params });
+}
+
+interface Stroke {
+  readonly key: string;
+  readonly code?: string;
+  readonly number?: number | undefined;
+  readonly text?: string;
+}
+
+/** Presses and releases a key in `frame` through its own session, which counts as no press. */
+function strikes(page: WebContents, { session }: Frame, stroke: Stroke) {
+  const { text, number: windowsVirtualKeyCode, ...rest } = stroke;
+  const key = { ...rest, windowsVirtualKeyCode };
+  const method = "Input.dispatchKeyEvent";
+  return goes(
+    page,
+    { method, params: { type: "keyDown", text, ...key }, session },
+    { method, params: { type: "keyUp", ...key }, session },
+  );
+}
+
+async function press(page: WebContents, made: Picture, { key }: InputOf<"key">) {
+  const needs = key === "Enter" ? "moves" : "loads";
+  const frame = await focusedFrame(page);
+  await drawn(page, frame);
+  const { electron: keyCode, ...stroke } = KEYS[key];
+  if (frame.session !== undefined) {
+    // Electron's key never reaches this frame, and it would count.
+    const untapped = await tapFirst(page, frame);
+    const refused = refusal(page, made, needs) ?? agentsTab(page) ?? untapped;
+    if (refused !== undefined) return refused;
+    return strikes(page, frame, { key, code: key, ...stroke });
+  }
+  const heard = await listens(page, frame, ["keydown"]);
+  const refused = refusal(page, made, needs);
+  if (refused !== undefined) return refused;
+  const answer = await countsOnceHeard(page, "keyDown", () => {
+    // Electron tells of this one before the call ends.
+    page.sendInputEvent({ type: "keyDown", keyCode });
+    return { heard: heard(), done: Promise.resolve() };
+  });
+  changes(page);
+  if (page.isDestroyed()) return answer;
+  // A field sends its form on the character of Enter, so none follows a key nobody heard.
+  const typed = answer === "sent" && key === "Enter";
+  if (typed && refusal(page, made, "loads") === undefined)
+    page.sendInputEvent({ type: "char", keyCode });
+  page.sendInputEvent({ type: "keyUp", keyCode });
+  return answer;
+}
+
+/** Text raises no press that could take the tab from the agent, so it waits for a tap that does. */
+const agentsTab = (page: WebContents) => (agentDrivesTab(page) ? "agents-tab" : undefined);
+
+/** What a person types for one site must not go to a frame of another's that took the focus itself. */
+async function tapFirst(page: WebContents, frame: Frame) {
+  if (frame.session === undefined) return undefined;
+  return (await documentIn(page, frame)) === followedOf(page).tapped ? undefined : "tap-first";
+}
+
+// A longer text goes in at once, as a page takes some milliseconds for each key.
+const MOST_KEYS = 40;
+const LINE_ENDS = /[\r\n\u2028\u2029]+/u;
+// A space presses the button that has the focus and a tab leaves the field, so none goes as a key.
+const NO_KEY = /[\s\p{C}]/u;
+
+/** The key that types `character`, with its number where a keyboard has one for it. */
+function strokeOf(character: string): Stroke {
+  const plain = /^[a-z0-9]$/iu.test(character);
+  const number = plain ? character.toUpperCase().charCodeAt(0) : undefined;
+  return { key: character, text: character, number };
+}
+
+/** Puts `text` in the field with the focus, with no key. */
+const inserts = (page: WebContents, { session }: Frame, text: string) =>
+  goes(page, { method: "Input.insertText", params: { text }, session });
+
+async function types(page: WebContents, made: Picture, input: InputOf<"text">) {
+  const frame = await focusedFrame(page);
+  await drawn(page, frame);
+  const field = await fieldIn(page, frame);
+  // The end of a line typed into a field of one line sends its form.
+  const lines = input.text.split(LINE_ENDS).filter((line) => line !== "");
+  const text = field === "lines" ? input.text : lines.join(" ");
+  const keyed = field !== "none" && text.length <= MOST_KEYS && !LINE_ENDS.test(text);
+  if (text === "") return "sent";
+  for (const part of keyed ? text : [text]) {
+    // What a letter does may put the focus elsewhere, and the page's own session types there too.
+    const focused = await focusedFrame(page);
+    const untapped = await tapFirst(page, focused);
+    const refused = refusal(page, made, "loads") ?? agentsTab(page) ?? untapped;
+    if (refused !== undefined) return refused;
+    textEndsPresses(page);
+    const answer =
+      keyed && !NO_KEY.test(part)
+        ? await strikes(page, focused, strokeOf(part))
+        : await inserts(page, focused, part);
+    if (answer !== "sent") return answer;
+  }
+  return "sent";
+}
+
+/** Sends `input` once the page is ready for it, or says why not. */
+async function answerTo(
+  page: WebContents,
+  made: Picture,
+  input: RemoteInput,
+): Promise<RemoteAnswer> {
+  const enters = input.kind === "key" && input.key === "Enter";
+  const refused = refusal(
+    page,
+    made,
+    input.kind === "tap" ? "changes" : enters ? "moves" : "loads",
+  );
+  if (refused !== undefined) return refused;
+  try {
+    await readies(page);
+    if (input.kind === "tap") return await tap(page, made, input);
+    if (input.kind === "scroll") return await scroll(page, made, input);
+    if (input.kind === "key") return await press(page, made, input);
+    return await types(page, made, input);
+  } catch (cause) {
+    if (cause instanceof NotReady) return "not-ready";
+    throw cause;
+  }
+}
+
+const last = new WeakMap<WebContents, Promise<unknown>>();
+
+/**
+ * Sends the phone's `input`, made on the picture `made`, to `page`, after every one before it, and
+ * says what became of it.
+ */
+export async function remotePress(
+  page: WebContents,
+  made: Picture,
+  input: RemoteInput,
+): Promise<RemoteAnswer> {
+  const before = last.get(page);
+  const answer = Promise.allSettled([before]).then(() => answerTo(page, made, input));
+  last.set(page, answer);
+  return answer;
+}

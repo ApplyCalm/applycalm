@@ -3,6 +3,13 @@
 // inactive, on top in a corner of the screen, and takes no press of the mouse (AGENTS.md, rule 1).
 import { once } from "node:events";
 import { mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
+import {
+  markPicture,
+  type Picture,
+  type RemoteAnswer,
+  type RemoteInput,
+  remotePress,
+} from "@applycalm/browser-engine/remote-press";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { type BrowserTab, openTab } from "@applycalm/browser-engine/tab";
 import { Option, Schema } from "effect";
@@ -42,6 +49,7 @@ export interface Opening {
 
 export interface PhoneTab {
   readonly page: WebContents;
+  readonly controls: BrowserTab;
   readonly reader: PageReader;
   /** The debugger's session of the frame from another site, once the page has one. */
   readonly frameSession: () => string;
@@ -148,7 +156,7 @@ async function openPhoneTab({ address, place, reader: readBy }: Opening): Promis
     cover?.destroy();
     window.destroy();
   };
-  return { page, reader, frameSession, waiting, close };
+  return { page, controls, reader, frameSession, waiting, close };
 }
 
 /**
@@ -218,6 +226,26 @@ export async function debuggerKeys(page: WebContents, key: Key, session?: string
   await page.debugger.sendCommand("Input.dispatchKeyEvent", { type: "keyUp", ...up }, session);
 }
 
+/** Sends `input` through the engine's one way in, on a picture made just now. */
+export async function phones(page: WebContents, input: RemoteInput): Promise<RemoteAnswer> {
+  const picture = await markPicture(page);
+  return picture === undefined ? "not-ready" : remotePress(page, picture, input);
+}
+
+/** The picture of `page` as it is now. */
+export async function pictured(page: WebContents): Promise<Picture> {
+  const picture = await markPicture(page);
+  if (picture === undefined) throw new Error("The page gave no picture");
+  return picture;
+}
+
+/** The title of a page, where a tap does nothing, and the first field of the form copies. */
+export const HEADING = 'document.querySelector("h1")';
+export const FIRST = 'document.querySelector("#first_name")';
+/** Counts the person's own input that the page or the frame hears from now on. */
+export const LISTENS =
+  'window.heard = 0; for (const type of ["mousedown", "keydown", "input", "wheel"]) addEventListener(type, ({ isTrusted }) => (heard += isTrusted ? 1 : 0), true); null';
+
 /** Runs `send`, and says whether the browser engine counts it as the person's press. */
 export async function counts(page: WebContents, send: () => Promise<unknown>): Promise<boolean> {
   personHandsBack(page);
@@ -231,18 +259,22 @@ const readFrom = Schema.decodeUnknownSync(
 const FRAME_AT =
   '(() => { const one = document.querySelector("iframe"); const { x, y } = one.getBoundingClientRect(); return { left: Math.round(x + one.clientLeft), top: Math.round(y + one.clientTop) }; })()';
 
-/** Where in `page` the place `at` of its frame is. */
-export async function placeInPage(page: WebContents, at: Point): Promise<Point> {
-  const { left, top } = readFrom(await inPage(page, FRAME_AT));
+/** Where in `within`, a page or a frame, the place `at` of its first frame is. */
+export async function placeInPage(within: Pick<WebContents, "executeJavaScript">, at: Point) {
+  const { left, top } = readFrom(await within.executeJavaScript(FRAME_AT));
   return { x: at.x + left, y: at.y + top };
 }
 
-/** The page's frame from another site. The form server serves both sites. */
-export function otherSitesFrame(page: WebContents): WebFrameMain {
-  const frame = page.mainFrame.frames.find(({ url }) => new URL(url).hostname === "localhost");
-  if (frame === undefined) throw new Error("The page holds no frame from another site");
+/** The first frame within the page that `is` picks. */
+export function frameAs(page: WebContents, is: (frame: WebFrameMain) => boolean): WebFrameMain {
+  const frame = page.mainFrame.framesInSubtree.find((one) => one !== page.mainFrame && is(one));
+  if (frame === undefined) throw new Error("The page holds no such frame");
   return frame;
 }
+
+/** The page's frame from another site. The form server serves both sites. */
+export const otherSitesFrame = (page: WebContents): WebFrameMain =>
+  frameAs(page, ({ url }) => URL.canParse(url) && new URL(url).hostname === "localhost");
 
 // Electron quits once its last window closes, and a run opens one window after another.
 app.on("window-all-closed", () => undefined);
