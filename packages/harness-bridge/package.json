@@ -28,6 +28,7 @@
     "./pi/harness": "./src/pi/harness.ts",
     "./playbooks": "./src/playbooks.ts",
     "./steer": "./src/steer.ts",
+    "./turn-programs": "./src/turn-programs.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",
     "./tools/job-pointed": "./src/tools/job-pointed.ts",

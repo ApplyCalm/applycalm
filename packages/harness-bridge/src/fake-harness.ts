@@ -1,12 +1,14 @@
 // The fake harness of ENGINEERING §2.2: it replays a fixed list of tool calls on the run's tool
 // server, over HTTP as Codex does, so end-to-end tests give the same result every run.
 import { elementsOf } from "@applycalm/browser-engine/elements";
+import { dirname } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { PicturesUnsupported } from "./codex/traits.ts";
 import { byTime, type FakeAsk, makeAsks } from "./fake-asks.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 import { steersOf } from "./steer.ts";
+import { spawnTold, TurnPrograms } from "./turn-programs.ts";
 
 const OneCall = Schema.Struct({ name: Schema.String, arguments: Schema.Unknown });
 type OneCall = typeof OneCall.Type;
@@ -33,7 +35,8 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * waits for it before it starts, as a harness still starting. One with `reads` takes words while it
  * works, and its agent has them once `reads` resolves, unless the turn ended first. `cued` resolves
  * once the file a call or a request waits for exists. A turn makes the requests of `asks` before its
- * calls, or after them where one says `afterCalls`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
+ * calls, or after them where one says `afterCalls`. A turn with a `program` runs it beside its calls,
+ * as a harness runs its agent, and once stopped ends only when that program has. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
   readonly asks?: readonly FakeAsk[];
@@ -50,6 +53,7 @@ export interface FakeEnd {
   readonly halted?: () => Promise<void>;
   readonly starts?: (signal: AbortSignal) => Promise<void>;
   readonly reads?: (signal: AbortSignal) => Promise<void>;
+  readonly program?: string;
 }
 
 // An act whose element, or a move whose link, the script names by role and name, since a ref is
@@ -172,6 +176,25 @@ function takesOf(
   return { open: steers.open, end };
 }
 
+/** The turn that ends as `made` does, or waits to be stopped, beside its `program`, if it has one. */
+function atWork<E>({ waits, program }: FakeEnd, made: Effect.Effect<string, E>) {
+  const turned = waits ? Effect.andThen(made, Effect.never) : made;
+  if (program === undefined) return turned;
+  return Effect.acquireUseRelease(
+    Effect.map(TurnPrograms, (told) => {
+      const env = { PATH: "/usr/bin:/bin" };
+      const child = spawnTold({ program, args: [], cwd: dirname(program), env }, told);
+      return { child, gone: new Promise<void>((done) => child.once("exit", () => done())) };
+    }),
+    () => turned,
+    ({ child, gone }) =>
+      Effect.promise(() => {
+        child.kill();
+        return gone;
+      }),
+  );
+}
+
 /**
  * A harness whose every turn makes `calls`, in order, then ends as `end` says. Each turn first
  * hands its task to `told`, and each call's reply to `heard`, when given, so an end-to-end test
@@ -183,7 +206,7 @@ export function fakeHarness(
   told?: (task: string) => Promise<void>,
   heard?: (reply: FakeReply) => Promise<void>,
 ): Harness<Error> {
-  const { says, finds = [], ended = "completed", fails, stops, waits, released, halted } = end;
+  const { says, finds = [], ended = "completed", fails, stops, released, halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
   const scripted = (
     turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords">,
@@ -208,9 +231,7 @@ export function fakeHarness(
       },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     });
-    const turned = (waits ? Effect.andThen(made, Effect.never) : made).pipe(
-      Effect.ensuring(Effect.sync(steers.end)),
-    );
+    const turned = Effect.ensuring(atWork(end, made), Effect.sync(steers.end));
     return halted === undefined ? turned : Effect.onInterrupt(turned, () => Effect.promise(halted));
   };
   return {

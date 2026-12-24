@@ -1,8 +1,9 @@
 // Starts Codex's app server as a child process and speaks to it over its standard input and output.
-import { type ChildProcess, type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { ChildProcess, ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { Effect, Option, type Scope, Stream } from "effect";
+import { spawnTold, TurnPrograms } from "../turn-programs.ts";
 import { CodexGone, type Transport } from "./client.ts";
 
 export interface CodexCommand {
@@ -95,19 +96,11 @@ export const linesOf = (output: Readable, why: () => CodexGone) => {
 export const startCodex = (command: CodexCommand): Effect.Effect<Transport, never, Scope.Scope> =>
   Effect.gen(function* () {
     const heard: Heard = { said: "", ended: RUNNING };
+    const told = yield* TurnPrograms;
     // A stop during the spawn ends the run before the next line, so the listeners go on with it:
     // a failed spawn tells so on the next tick, and with no listener that is an uncaught error.
     const child = yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        listenedTo(
-          spawn(command.program, command.args, {
-            cwd: command.cwd,
-            env: command.env,
-            stdio: ["pipe", "pipe", "pipe"],
-          }),
-          heard,
-        ),
-      ),
+      Effect.sync(() => listenedTo(spawnTold(command, told), heard)),
       stop,
     );
     const why = () =>

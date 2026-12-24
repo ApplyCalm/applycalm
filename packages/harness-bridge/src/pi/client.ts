@@ -1,8 +1,9 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { unlink } from "node:fs/promises";
 import { Data, Effect, Schema } from "effect";
 import type { HarnessTurn } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
+import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 import type { PiModel } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
@@ -98,13 +99,8 @@ function steering(child: ChildProcessWithoutNullStreams) {
   };
 }
 
-function launch(command: Command) {
-  const child = spawn(command.program, command.args, {
-    env: command.env,
-    cwd: command.cwd,
-    windowsHide: true,
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+function launch(command: Command, told: ToldPrograms | undefined) {
+  const child = spawnTold({ ...command, windowsHide: true }, told);
   child.stderr.resume();
   child.on("error", () => child.stdout.destroy());
   child.stdin.on("error", () => child.stdout.destroy());
@@ -170,7 +166,12 @@ const call = <A>(step: string, action: (signal: AbortSignal) => Promise<A>) =>
 function session<A>(command: Command, work: (rpc: Rpc) => Effect.Effect<A, PiFailure>) {
   return Effect.scoped(
     Effect.acquireRelease(
-      Effect.try({ try: () => launch(command), catch: () => new PiFailure({ step: "launch" }) }),
+      Effect.flatMap(TurnPrograms, (told) =>
+        Effect.try({
+          try: () => launch(command, told),
+          catch: () => new PiFailure({ step: "launch" }),
+        }),
+      ),
       (rpc) => Effect.promise(() => rpc.close()),
     ).pipe(Effect.flatMap(work)),
   );
