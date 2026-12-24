@@ -10,11 +10,18 @@ import { deleteApplication } from "../src/delete.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { leaveLine } from "../src/leave-line.ts";
 import { endRun, startRun } from "../src/runs.ts";
+import { readWorkspace } from "../src/read-only.ts";
 import { setSettled } from "../src/settle.ts";
 import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { listThreadStates, setSnoozed } from "../src/threads.ts";
 import { moveApplication, placeOf, undoArchive } from "../src/tracking.ts";
-import { joinLine, moveInLine, startWaiting, waitingLine } from "../src/waiting-line.ts";
+import {
+  joinLine,
+  moveInLine,
+  startWaiting,
+  waitingLine,
+  waitsInLine,
+} from "../src/waiting-line.ts";
 import { inFolder, run } from "./folder.ts";
 
 const job = (company: string, status: ApplicationStatus = "in_progress") =>
@@ -67,6 +74,20 @@ void test("the line is read while another connection holds a write", () =>
         assert.deepEqual(yield* order.pipe(Effect.ensuring(done)), ids);
       }),
     );
+  }));
+
+void test("a workspace opened to be read alone says who waits, past an entry that is over", () =>
+  inFolder(async (folder) => {
+    const [begun, waits] = await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const ids = yield* three;
+        yield* startRun(ids[0], "codex");
+        return ids;
+      }),
+    );
+    const asked = Effect.all([waitsInLine(begun), waitsInLine(waits)]);
+    assert.deepEqual(await Effect.runPromise(readWorkspace(folder, asked)), [false, true]);
   }));
 
 void test("an application that joins is awake, and waits on the person no more", () =>

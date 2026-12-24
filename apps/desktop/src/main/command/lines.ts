@@ -63,7 +63,7 @@ const under = (number: number, first: string, lines: readonly string[]): string[
 };
 
 /** An application by its name, with its status and what it needs from the person, a line each. */
-export function entryLines({ t, language }: Speech, entry: Entry, more: readonly string[] = []) {
+function entryLines({ t, language }: Speech, entry: Entry, more: readonly string[] = []) {
   const named = {
     role: inLine(entry.role ?? "", language),
     company: inLine(entry.company ?? "", language),
@@ -81,6 +81,18 @@ export const listLines = (speech: Speech, entries: readonly Entry[]): string[] =
     ? [speech.t("commandLine.empty")]
     : entries.flatMap((entry, at) => [...(at === 0 ? [] : [""]), ...entryLines(speech, entry)]);
 
+/** How far `entry` has come, where neither its status nor what it needs says so. */
+function stageWords({ t }: Speech, { stage, status, needs }: ShownEntry): string[] {
+  if (stage === "goingOn" && status === "inProgress") return [t("commandLine.working")];
+  if (stage === "stopped") return [t("commandLine.stopped")];
+  if (stage !== "needsYou" || needs !== null) return [];
+  return [t("commandLine.standsStill", { product: t("product") })];
+}
+
+/** What a wait ends with: the application, and how far it came. */
+export const stageLines = (speech: Speech, entry: ShownEntry): string[] =>
+  entryLines(speech, entry, stageWords(speech, entry));
+
 /** The line for a fact of the record, or none when the record does not have it. */
 const fact = (value: string | null, line: (value: string) => string) =>
   value === null ? [] : [line(value)];
@@ -94,10 +106,7 @@ export function showLines(speech: Speech, entry: ShownEntry): string[] {
   });
   const when = (at: string) => dates.format(new Date(at));
   const about = [
-    ...(entry.stage === "goingOn" && entry.status === "inProgress"
-      ? [t("commandLine.working")]
-      : []),
-    ...(entry.stage === "stopped" ? [t("commandLine.stopped")] : []),
+    ...stageWords(speech, entry),
     ...fact(entry.location, (place) => t("commandLine.place", { place: inLine(place, language) })),
     ...fact(entry.link, (link) =>
       t("commandLine.link", { link: inLine(link, language, SENT_MAX) }),

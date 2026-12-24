@@ -2278,6 +2278,7 @@
     "started": "Application {{number}} started.",
     "stopped": "The work on this application was stopped",
     "working": "The agent is working",
+    "standsStill": "The agent does no more until you go on with it in {{product}}",
     "link": "Link: {{link}}",
     "place": "Location: {{place}}",
     "saved": "Saved: {{when}}",
