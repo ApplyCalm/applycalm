@@ -30,6 +30,7 @@ testLanguage(FRENCH, {
     "add: Ajouter une expérience | Ajoutez une formation",
   ],
   sends: [
+    "send or apply, in other words: J'envoie ma candidature | Envoyez votre candidature | Déposer la candidature | Déposer votre candidature | Je postule",
     "send the application: Envoyer | Envoyer ma candidature | Soumettre | Postuler | Postulez maintenant | Candidater | Déposer ma candidature | Transmettre",
     "finish: Terminer | Finaliser ma candidature | Valider",
   ],

@@ -28,6 +28,7 @@ testLanguage(CHINESE, {
     "add: 添加工作经历 | 新增學歷 | 增加语言",
   ],
   sends: [
+    "send or apply, in other words: 确认递交申请 | 遞交申請 | 立即應聘 | 马上申请 | 馬上申請 | 我要申请 | 我要申請",
     "send the application: 提交 | 提交申请 | 投递 | 投遞 | 立即申请 | 立即申請 | 申请职位 | 申請職位 | 申请 | 申請 | 送出 | 发送 | 發送 | 应聘 | 應徵",
     "finish: 完成",
   ],

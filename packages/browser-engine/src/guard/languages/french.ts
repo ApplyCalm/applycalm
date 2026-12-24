@@ -16,16 +16,13 @@ export const FRENCH: LanguageWords = {
     "passeport*, carte d'identité, carte nationale d'identité, pièce d'identité, document d'identité, permis de conduire, titre de séjour, carte de séjour, carte de résident, document de voyage",
   accounts: "compte, carte",
   numbers: "numéro, nr, num",
-  parts: "jour, mois, année, date, numéro, nr, jj, mm, aaaa, date d'expiration",
   asking:
     "votre, vos, veuillez, saisir, saisissez, indiquer, entrez, le, la, les, l, de, du, d, des, ou",
-  answering:
-    "sélectionner, sélectionnez, choisir, choisissez, votre réponse, obligatoire, facultatif",
   next: "suivant, étape suivante, page suivante, continuer, poursuivre, prochaine étape",
   add: "ajouter, ajoutez",
   before: "enregistrer, sauvegarder, et, passer, à, l, la",
   sends:
-    "envoyer, soumettre, postuler, postulez, candidater, déposer ma candidature, transmettre, terminer, finaliser, valider",
+    "envoyer, soumettre, postuler, postulez, candidater, déposer ma candidature, transmettre, terminer, finaliser, valider, envoie, envoyez, déposer la candidature, déposer votre candidature, je postule",
   refuses:
     "confirmer, se connecter, me connecter, connexion, connectant, s'inscrire, inscription, compte, accepter, accepte, autoriser, consentir, payer, paiement, acheter, commander, fichier*, document*, pièce jointe, pièces jointes, photo*, image*, cv, joindre, télécharger, avec, sans, en tant qu'invité, favoris, panier",
   and: "et, puis",

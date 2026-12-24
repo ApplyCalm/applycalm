@@ -30,6 +30,7 @@ testLanguage(ITALIAN, {
     "add: Aggiungi esperienza | Aggiungere formazione",
   ],
   sends: [
+    "send or apply, in other words: Invio la mia candidatura | Mi candido",
     "send the application: Invia | Invia candidatura | Inviare | Invio candidatura | Candidati ora | Candidarsi | Presenta domanda",
     "finish: Concludi | Termina | Completa | Fine",
   ],

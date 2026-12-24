@@ -29,6 +29,7 @@ testLanguage(CZECH, {
     "add: Přidat praxi | Přidejte vzdělání",
   ],
   sends: [
+    "send or apply, in other words: Odpovědět na inzerát | Přihlásit se na pozici",
     "send the application: Odeslat | Odešlete žádost | Poslat životopis | Podat žádost | Ucházet se",
     "finish: Dokončit | Hotovo",
   ],

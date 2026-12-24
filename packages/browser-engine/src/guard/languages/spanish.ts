@@ -16,16 +16,13 @@ export const SPANISH: LanguageWords = {
     "pasaporte*, carnet de conducir, carné de conducir, permiso de conducir, licencia de conducir, carnet de identidad, permiso de residencia, tarjeta de residencia, documento de viaje",
   accounts: "cuenta, cta, tarjeta",
   numbers: "número, núm, nro, nr",
-  parts: "día, mes, año, fecha, número, nr, aaaa, fecha de caducidad, fecha de vencimiento",
   asking:
     "su, tu, el, la, de, del, o, y, introduzca, introduce, ingrese, ingresa, indique, escriba, por, favor",
-  answering:
-    "seleccionar, seleccione, selecciona, elegir, elija, elige, su respuesta, tu respuesta, obligatorio, opcional",
   next: "siguiente, próximo paso, paso siguiente, página siguiente, continuar, continúa, avanzar",
   add: "añadir, añade, agregar, agrega",
   before: "guardar, y, ir, al, a, la",
   sends:
-    "enviar, envía, enviar solicitud, postular, postularme, postúlate, presentar, solicitar, inscribirme, aplicar ahora, finalizar, terminar",
+    "enviar, envía, enviar solicitud, postular, postularme, postúlate, presentar, solicitar, inscribirme, aplicar ahora, finalizar, terminar, inscribirse, postularse, =aplicar",
   refuses:
     "confirmar, iniciar sesión, registrarse, registrarme, regístrate, cuenta, acepto, aceptar, autorizo, consiento, pagar, pago, comprar, pedido, archivo*, documento*, adjunt*, foto*, imagen*, cv, currículum*, con, sin, como invitado, favoritos, carrito",
   and: "y, e",

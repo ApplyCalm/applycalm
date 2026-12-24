@@ -14,14 +14,12 @@ export const VIETNAMESE: LanguageWords = {
   capitals: "STK, MST",
   accounts: "tài khoản, tk",
   numbers: "số",
-  parts: "ngày, tháng, năm, số, ngày hết hạn",
   asking: "vui, lòng, nhập, của, bạn, điền, anh, chị",
-  answering:
-    "chọn, chọn một, vui lòng chọn, câu trả lời của bạn, trả lời, bắt buộc, không bắt buộc",
   next: "tiếp theo, tiếp tục, tiếp",
   add: "thêm",
   before: "lưu, và, đến, bước, trang",
-  sends: "=gửi, gửi đơn, gửi hồ sơ, nộp, ứng tuyển, hoàn tất, hoàn thành, kết thúc",
+  sends:
+    "=gửi, gửi đơn, gửi hồ sơ, nộp, ứng tuyển, hoàn tất, hoàn thành, kết thúc, gửi cv, gửi biểu mẫu, gửi đi",
   refuses:
     "xác nhận, đăng nhập, đăng ký, tài khoản, đồng ý, chấp nhận, thanh toán, mua, đặt hàng, tệp, tài liệu, đính kèm, ảnh, cv, sơ yếu lý lịch, với, bằng, không cần, tư cách khách, yêu thích, giỏ hàng",
   and: "và",

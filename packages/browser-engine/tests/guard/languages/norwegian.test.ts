@@ -29,6 +29,7 @@ testLanguage(NORWEGIAN, {
     "add: Legg til arbeidserfaring",
   ],
   sends: [
+    "send or apply, in other words: Lever søknad | Søk på jobben",
     "send the application: Send | Send inn | Send søknad | Send søknaden | Søk på stillingen | Søk nå",
     "finish: Fullfør | Avslutt | Ferdig",
   ],

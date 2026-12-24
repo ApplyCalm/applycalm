@@ -18,12 +18,8 @@ export interface LanguageWords {
   readonly accounts: string;
   /** Words for a number, as they stand beside a document or an account. */
   readonly numbers: string;
-  /** Words that name one part of an answer, as "day" and "year" do. */
-  readonly parts: string;
   /** Words of asking around a name, as "please enter your" is. */
   readonly asking: string;
-  /** What says only how to answer, as "select" and "your answer" do. */
-  readonly answering: string;
   /** The first words of a button that goes to a form's next step. */
   readonly next: string;
   /** The first words of a button that adds a part to a form. */

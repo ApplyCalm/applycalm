@@ -18,12 +18,6 @@ const isPersonal = onlyOf(PERSONAL.filter(isWhole), ASKING);
 const holdsDocument = finderOf(DOCUMENTS.filter((phrase) => !isWhole(phrase)));
 const isDocument = onlyOf([...DOCUMENTS.filter(isWhole), ...ACCOUNTS], ASKING);
 const isNumber = onlyOf(NUMBERS, ASKING);
-const ANSWERING = inTables(LANGUAGES, ({ answering }) => answering);
-const isHow = onlyOf(ANSWERING, ASKING);
-const isPart = onlyOf(
-  [...NUMBERS, ...inTables(LANGUAGES, ({ parts }) => parts), ...ANSWERING],
-  ASKING,
-);
 
 /** What finds the number of a document in one language, on either side of the document's name. */
 const NUMBERED = LANGUAGES.flatMap((words) => {
@@ -71,12 +65,6 @@ export const holdsADocument = (text: string): boolean => {
 
 /** Whether `text` says a number and nothing more, as "Nummer" does. */
 export const saysANumber = (text: string): boolean => isNumber(fold(text));
-
-/** Whether `text` says only how to answer, as "Bitte auswählen" does. */
-export const saysHow = (text: string): boolean => isHow(fold(text));
-
-/** Whether `text` says only a part of an answer or how to answer, as "Monat" and "Auswählen" do. */
-export const saysOnlyAPart = (text: string): boolean => isPart(fold(text));
 
 const numbersADocument = (text: Folded): boolean =>
   (holdsDocument(text) && NUMBERED.some((found) => found(text))) ||

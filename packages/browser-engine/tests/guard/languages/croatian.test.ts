@@ -29,6 +29,7 @@ testLanguage(CROATIAN, {
     "add: Dodaj iskustvo | Dodajte obrazovanje",
   ],
   sends: [
+    "send or apply, in other words: Predaj prijavu | Predaj životopis | Predaj molbu",
     "send the application: Pošalji | Pošaljite prijavu | Prijavi se | Prijavite se | Podnesi prijavu | Podnesite",
     "finish: Dovrši | Završi | Gotovo",
   ],

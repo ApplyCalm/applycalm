@@ -31,6 +31,7 @@ testLanguage(GERMAN, {
     "add: Berufserfahrung hinzufügen | Weitere Ausbildung hinzufuegen",
   ],
   sends: [
+    "send or apply, in other words: Bewerbung versenden",
     "send the application: Bewerbung absenden | Senden | Abschicken | Bewerbung einreichen | Jetzt bewerben | Bewerbung übermitteln | Weiter und absenden",
     "finish: Bewerbung abschließen | Fertigstellen | Beenden | Fertig",
   ],

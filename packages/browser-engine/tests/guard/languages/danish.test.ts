@@ -29,6 +29,7 @@ testLanguage(DANISH, {
     "add: Tilføj erhvervserfaring",
   ],
   sends: [
+    "send or apply, in other words: Søg jobbet",
     "send the application: Send | Send ansøgning | Indsend ansøgning | Ansøg nu | Søg stillingen | Søg nu",
     "finish: Fuldfør | Afslut | Færdig",
   ],

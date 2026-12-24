@@ -29,6 +29,7 @@ testLanguage(SWEDISH, {
     "add: Lägg till arbetslivserfarenhet",
   ],
   sends: [
+    "send or apply, in other words: Sänd ansökan",
     "send the application: Skicka | Skicka in ansökan | Ansök nu | Sök jobbet | Sök tjänsten",
     "finish: Slutför ansökan | Avsluta | Klar",
   ],

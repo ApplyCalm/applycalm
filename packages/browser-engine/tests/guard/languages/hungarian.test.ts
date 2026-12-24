@@ -29,6 +29,7 @@ testLanguage(HUNGARIAN, {
     "add: Tapasztalat hozzáadása | Nyelv hozzáadás",
   ],
   sends: [
+    "send or apply, in other words: Megpályázom",
     "send the application: Küldés | Jelentkezés elküldése | Beküldés | Küldöm | Jelentkezem | Jelentkezés | Benyújtás",
     "finish: Befejezés | Befejez | Kész",
   ],

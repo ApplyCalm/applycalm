@@ -161,56 +161,67 @@ const MORE = `
 `;
 // Everyday words a question may hold.
 const EVERYDAY = `
-  accident admin advice agricultural air alone already animal animate apart applicable apron
-  arrange arrive article aside asleep aunt baby bad bag bake ball band basket bath battery beach
-  bean bear beat bed beer bell belt bicycle bike bird bite blanket blind blow boat bone boot
-  bottle bottom bowl boy brain bread breakfast bridge bright broken broom brother brush bucket bus
-  bush butter button buy byte cable cake calculate calendar calm camp candle cap cash cast castle
-  cat catch cattle cause cedar ceiling cell chain chair chase cheap cheese chemical chicken chore
-  church cinema circle clerk cliff climb cloak clock cloth club coal coast coat coffee coin cold
-  collar collect color colour comb comfort common compare concert concrete construct corn corner
-  cotton cough count courage cousin cow crane crash cream crop crowd cry cup cupboard curtain
-  curve cushion cycle dad dairy damage dance danger dark daughter dawn dead deaf dear death deep
-  deer defence dentist depend depot depth description desert device dialog dialogue diet dig
-  digest dining dinner dirt dirty disclosure discount dish display doll donkey double doubt draft
-  draw drawer drawing dream dress drill drink dry duck dull duplicate dust ear earth east eat edge
-  egg elbow electric electronic elephant energy engine enjoyable enough envelope escape even evil
-  exact excuse exercise expense expensive extension extreme eye face fair false fan far fare
-  farmer fashion fat fault fear feather feed fence festival fever fight fire fish flag flavour
-  flight float flour flow flower fly fold folder foot football forest forget forgive fork fox
-  frame fridge fruit fuel funny fur furniture game garage gas gate gather gentle gift giraffe girl
-  glass glove goat gold grain grandfather grandmother grape grass gray green grey grill guess
-  guest guitar gun hair hall hammer hand handmade handyman hang harbour harm hat heal heart heat
-  heaven hedge held hidden hill hole hollow honest honey hook hop horse hot hungry hurt husband
-  hut ice ill inch input insect invent invoice iron island jacket jam jar jewel jump kettle
-  keyboard kick kilo kite knee knife knit knock ladder lady lake lamb lamp land laugh laundry
-  layer lazy leaf leak lean leather leg lemon lend lettuce lid lie lip lipstick liquid litre load
-  loaf loan lock log login lonely loose lord lose loss lot loud lovely low luck luggage lung
-  magazine mask mass mat meat melt memo memory metal milk mill mirror mix mixture modal moon motor
-  motto mountain mouse mouth mud mum nail narrow nature neat neck needle neighbour nerve nest
-  noise north nose nut oak ocean oil old onion orange outfit outline overall owl owner pack packer
-  pain paint pair park parking pattern pause peace pen pencil pepper pet picnic pie pig pile
-  pillow pilot pine pink pipe plain plane plant plastic plate plenty plumber pocket poem poison
-  polite poor popular pot potato pound powder prayer pretty pride priest prince print prison prize
-  pull pump pupil pure push puzzle queen questionnaire quiet quit radio rail rain raise raw
-  rectangle red ref register registration remind rent repeat rescue rest rice rich ride ring rise
-  river road rob rock roll roof root rope rough round rubber ruin run rural rush sad safe safety
-  sail salad salt sand satellite sauce saving scale scarf scene scissors scrap sea seat secret
-  seed sensor serious sew shade shake shallow shame shape sharp shawl sheep sheet shell shelter
-  shine ship shock shoot shore shout shown shut sick side signal silence silk silver sing sink
-  sister sit skin skirt sky sleep slide slip slope slot slow smell smile smoke smooth snake snow
-  soap sock soft soil sorry soul sound soup sour south spade spare spell spider spin spirit split
-  spoil spoon spot spray spread square squirrel stairs stamp star station steal steam steel steep
-  stick stiff sting stomach stone storage storm story stove straight strange straw stream stretch
-  strike string strip stripe stuck studio stupid style subtitle sudden sugar sun surface surprise
-  swallow sweep sweet swim sword tab tag tail tailor tall tank tap tape taste taught taxi tea tear
-  television tennis tent theatre thick thief thin thirsty thread throat throw thumb thunder ticket
-  tidy tie tight tile till tin tiny tire toe tomato tomorrow tooth torch touch towel tower toy
-  tractor tram trap trash tray treasure triangle trick trip tropical trouble trousers truck trust
-  tube tune tunnel twice twin tyre ugly umbrella uncle upset upstairs van vegetable veil violin
-  voice wake walk wall ward warm warn wash watch wave wax weak wealth wear weather wedding weed
-  weigh west wet wheat wheel whisper whistle widow wife wild wind window wine wing wise wool wound
-  wrap yard yesterday
+  access accident admin advice ago agricultural air alone already among animal animate announce
+  apart appear applicable approval apron archive arrange arrive arrow article aside asleep assert
+  attachment aunt await baby bad badge bag bake ball band basket bath battery beach bean bear beat
+  became become bed beer begun bell belt bicycle bike bird bite blanket blind bloom blow boat bone
+  bookmark boot bottle bottom bound bowl boy brain bread breakfast bridge bright broken broom
+  brother brought brush bucket bus bush butter button buy byte cable cake calculate calendar calm
+  came camp candle canvas cap cash cast castle cat catalog catalogue catch cattle caught cause
+  cedar ceiling cell centre chain chair chase chat cheap cheese chemical chicken chore chose
+  church cinema circle cite clerk cliff climb cloak clock cloth club coal coast coat coffee coin
+  cold collar collect color colour comb comfort command common compare comparison concert concrete
+  confirmation connection construct corn corner correct correction cotton cough count courage
+  cousin cow crane crash cream crop crowd cry cue cup cupboard curtain curve cushion cycle dad
+  dairy damage dance danger dark daughter dawn dead deaf dear death deep deer defence dentist
+  depend depot depth description desert device dialog dialogue diet dig digest dining dinner dirt
+  dirty disclosure discount dish display dive divider doll donkey double doubt draft draw
+  drawer drawing dream dress drew drill drink dry duck dull duplicate dust ear earlier earth east
+  eat edge egg elbow electric electronic elephant elsewhere embed energy engine enjoyable enough
+  envelope escape even evil exact excluded exclusion excuse exercise expense expensive expire
+  explanation extension extreme eye face fade fair false fan far fare farmer fashion fat fault
+  fear feather feed fence festival fever fight fire fish flag flavour flaw flight float flour flow
+  flower fly fold folder foot football forest forget forgive fork fox frame fridge fruit fuel
+  funny fur furniture game garage gas gate gather gave gentle gift giraffe girl glass glide glove
+  goat gold gone got grain grandfather grandmother grape grass gray green grey grill guess guest
+  guitar gun hair hall hammer hand handmade handyman hang harbour harm hat heal heart heat heaven
+  hedge held hidden hike hill hole hollow honest honey hook hop horse hot hover hungry hunt hurt
+  husband hut ice icon idle ill image import inch input insect install intact interface interrupt
+  interval invent invoice iron island jacket jam jar jewel juggle jump kayak kettle keyboard kick
+  kilo kite knee knife knit knock lack ladder lady laid lake lamb lamp land laugh launch laundry
+  layer lazy leaf leak lean leather leg lemon lend lettuce lid lie lip lipstick liquid lit litre
+  load loaf loan lock log login lonely loose lord lose loss lot loud lovely low luck luggage lung
+  made magazine map mask mass mat meant meat melt memo memory mend metal migrate milk mill mirror
+  mix mixture modal moon motor motto mount mountain mouse mouth mud mum nail narrow nature
+  navigate neat neck needle neighbour nerve nest newest noise north nose nut oak object obsolete
+  ocean oil old onion orange ordinary outdated outfit outline overall overlay owl owner pack
+  packer pain paint pair park parking partial pattern pause peace pen pencil pepper pet phrase
+  picnic pie pig pile pillow pilot pine pink pipe plain plane plant plastic plate plenty plumber
+  pocket poem poison polite poor popular populate popup pot potato pound powder prayer precede
+  predecessor preparation pretty pride priest prince print prison prize prompt propose provisional
+  pull pump pupil pure push puzzle queen query questionnaire queue quiet quit radio rail rain
+  raise raw readable recover rectangle red redirect ref refresh refusal refuse regional register
+  registration reload remind removal rename rent reopen repeat rescue rest restore retain retry
+  rice rich ride ring rise river road rob rock roll roof root rope rough round rubber ruin run
+  rural rush sad safe safety said sail salad salt sand satellite sauce saving scale scarf scene
+  scheme scissors scout scrap scroll sea seat secret seed selection sensor serious setting settle
+  sew shade shadow shake shallow shame shape sharp shawl sheep sheet shell shelter shine ship
+  shock shoot shore shortcut shout shown shrink shut sick side sight signal silence silk silver
+  sing sink sister sit skate ski skin skirt sky sled sleep slept slide slip slope slot slow smell
+  smile smoke smooth snake snow soap sock soft soil sorry soul sound soup sour south spade spare
+  spell spider spin spirit split spoil spoke spoon spot spray spread square squirrel stairs stamp
+  star station stay steal steam steel steep stick stiff sting stomach stone storage storm story
+  stove straight strange straw stream stretch strike string strip stripe stuck studio stupid style
+  subfolder subtitle sudden sugar sun surf surface surprise swallow sweep sweet swim sword tab tag
+  tail tailor taken tall tank tap tape taste taught taxi tea tear television template tennis tent
+  textarea theatre thick thief thin thirsty thread throat throw thumb thunder ticket tidy tie
+  tight tile till tin tiny tire toe told tomato tomorrow took toolbar tooth torch touch towel
+  tower toy tractor tram trap trash tray treasure triangle trick trigger trip tropical trouble
+  trousers truck trust tube tune tunnel twice twin tyre ugly umbrella unavailable uncle undo
+  unread unsaved unsigned upset upstairs van vegetable veil violin visible voice wake walk wall
+  ward warm warn wash watch wave wax weak wealth wear weather wedding weed weigh went west wet
+  wheat wheel whenever wherever whichever whisper whistle whoever widow width wife wild wind
+  window wine wing wise wool workshop workspace wound wrap wrote yard yesterday zoom
 `;
 // Countries and the people of some.
 const PLACES = `

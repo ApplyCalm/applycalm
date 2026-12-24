@@ -18,16 +18,12 @@ export const SERBIAN: LanguageWords = {
     "пасош*, личне карте, лична карта, возачке дозволе, возачка дозвола, боравишне дозволе, боравишна дозвола, путне исправе, pasoš*, lične karte, lična karta, vozačke dozvole, vozačka dozvola, boravišne dozvole, boravišna dozvola, putne isprave",
   accounts: "рачун, рачуна, картица, картице, račun, računa, kartica, kartice",
   numbers: "број, бр, broj, br",
-  parts:
-    "дан, месец, година, датум, број, бр, дд, гггг, важи до, dan, mesec, godina, datum, broj, br, važi do",
   asking: "ваш, ваша, ваше, унесите, упишите, молимо, vaš, vaša, vaše, unesite, upišite, molimo",
-  answering:
-    "изаберите, одаберите, ваш одговор, одговор, обавезно, izaberite, odaberite, vaš odgovor, odgovor, obavezno",
   next: "даље, следећи, следећа, следећу, следеће, настави, наставите, напред, dalje, sledeći, sledeća, sledeću, sledeće, nastavi, nastavite, napred",
   add: "додај, додајте, dodaj, dodajte",
   before: "сачувај, сачувајте, и, иди, на, sačuvaj, sačuvajte, i, idi, na",
   sends:
-    "пошаљи, пошаљите, пријави се, пријавите се, поднеси, заврши, готово, pošalji, pošaljite, prijavi se, prijavite se, podnesi, završi, gotovo",
+    "пошаљи, пошаљите, пријави се, пријавите се, поднеси, заврши, готово, pošalji, pošaljite, prijavi se, prijavite se, podnesi, završi, gotovo, konkuriši, konkurišite",
   refuses:
     "потврди, потврдите, пријава, регистрација, налог, прихватам, прихвати, сагласан, плати, плаћање, купи, наручи, датотек*, фајл*, документ*, прилог*, приложи, фотографиј*, слик*, биографиј*, преко, без, као гост, омиљен*, корпу, potvrdi, potvrdite, prijava, registracija, nalog, prihvatam, prihvati, saglasan, plati, plaćanje, kupi, naruči, datotek*, fajl*, dokument*, prilog*, priloži, fotografij*, slik*, biografij*, cv, preko, bez, kao gost, omiljen*, korpu",
   and: "и, i",

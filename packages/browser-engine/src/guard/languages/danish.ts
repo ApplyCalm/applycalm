@@ -15,13 +15,12 @@ export const DANISH: LanguageWords = {
     "=pas, passet, id kort*, identitetskort*, legitimation*, kørekort*, opholdstilladelse*, opholdskort*, rejsedokument*",
   accounts: "konto, kontoen, kortet",
   numbers: "nummer*, nr",
-  parts: "dag, måned, år, dato, nummer, nr, dd, åååå, udløbsdato, gyldig til",
   asking: "dit, din, dine, angiv, indtast, skriv, venligst, på, for",
-  answering: "vælg, vælg en mulighed, dit svar, obligatorisk, påkrævet, valgfrit",
   next: "næste, fortsæt, videre, gå videre, gå til næste",
   add: "tilføj",
   before: "gem, og, til",
-  sends: "=send, send ansøgning*, indsend, ansøg, søg stillingen, søg nu, fuldfør, afslut, færdig",
+  sends:
+    "=send, send ansøgning*, indsend, ansøg, søg stillingen, søg nu, fuldfør, afslut, færdig, søg jobbet",
   refuses:
     "bekræft*, log ind, log på, registrer*, tilmeld*, konto, accepter*, godkend*, samtykk*, betal*, køb*, bestil*, fil, filer, dokument*, bilag*, vedhæft*, foto*, billede*, cv, med, uden, som gæst, favoritter, kurv*",
   and: "og",

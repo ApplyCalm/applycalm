@@ -15,13 +15,12 @@ export const TURKISH: LanguageWords = {
     "pasaport*, nüfus cüzdan*, kimlik kart*, kimlik belge*, sürücü belge*, ehliyet*, ikamet izni*, oturum izni*, oturma izni*, seyahat belge*",
   accounts: "hesap, hesab*, kart, kartın*",
   numbers: "numara*, seri no",
-  parts: "gün, ay, yıl, tarih, numara, gg, aa, yyyy, geçerlilik tarihi",
   asking: "lütfen, giriniz, girin, yazınız, yazın, sizin, bir",
-  answering: "seçiniz, seçin, seç, yanıtınız, cevabınız, zorunlu, isteğe bağlı",
   next: "sonraki, ileri, devam, ilerle",
   addLast: "ekle, ekleyin",
   before: "kaydet, kaydedin, ve, bir",
-  sends: "gönder, gönderin, başvur, başvurun, tamamla, bitir",
+  sends:
+    "gönder, gönderin, başvur, başvurun, tamamla, bitir, başvuruyu ilet, başvurumu ilet, formu ilet, başvuru yap",
   refuses:
     "onayla*, giriş, oturum aç*, kayıt ol*, kaydol*, üye ol*, hesab*, hesap*, kabul, öde, ödeme*, satın al*, sipariş*, dosya*, belge*, eki, fotoğraf*, resim*, görsel*, cv, özgeçmiş*, ile, olmadan, misafir*, favori*, sepet*",
   and: "ve",

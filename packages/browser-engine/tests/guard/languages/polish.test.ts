@@ -29,6 +29,7 @@ testLanguage(POLISH, {
     "add: Dodaj doświadczenie",
   ],
   sends: [
+    "send or apply, in other words: Aplikuję",
     "send the application: Wyślij | Wyślij aplikację | Aplikuj | Aplikuj teraz | Złóż aplikację | Prześlij zgłoszenie",
     "finish: Zakończ | Gotowe",
   ],

@@ -29,6 +29,7 @@ testLanguage(INDONESIAN, {
     "add: Tambah pengalaman | Tambahkan bahasa",
   ],
   sends: [
+    "send or apply, in other words: Daftar lowongan",
     "send the application: Kirim | Kirim lamaran | Kirimkan | Lamar sekarang | Ajukan lamaran",
     "finish: Selesai | Selesaikan",
   ],

@@ -17,16 +17,13 @@ export const GERMAN: LanguageWords = {
     "=pass, zum pass, passes, reisepass*, personalausweis*, ausweis*, führerschein*, fuehrerschein*, aufenthaltstitel*, aufenthaltserlaubnis*, aufenthaltsgenehmigung*, reisedokument*",
   accounts: "konto, kontos, karte",
   numbers: "nummer*, nr",
-  parts: "tag, monat, jahr, datum, nummer, nr, tt, jjjj, ablaufdatum, gültig bis",
   asking:
     "bitte, ihr, ihre, ihren, ihrer, ihres, dein, deine, der, die, das, des, eingeben, geben, sie, ein, an, angeben",
-  answering:
-    "auswählen, bitte auswählen, bitte wählen, wählen, ihre antwort, antwort, pflichtfeld, optional, erforderlich",
   next: "weiter, nächster, nächste, nächsten, fortfahren, fortsetzen",
   addLast: "hinzufügen, hinzufuegen",
   before: "speichern, und, zum, zur, sichern",
   sends:
-    "absenden, senden, abschicken, einreichen, bewerben, bewerbung abschließen, abschließen, fertigstellen, beenden, jetzt bewerben, übermitteln, fertig",
+    "absenden, senden, abschicken, einreichen, bewerben, bewerbung abschließen, abschließen, fertigstellen, beenden, jetzt bewerben, übermitteln, fertig, versenden",
   refuses:
     "bestätigen, anmelden, anmeldung, einloggen, login, registrieren, registrierung, konto, benutzerkonto, zustimmen, akzeptieren, einverstanden, bezahlen, zahlung, kaufen, kostenpflichtig, bestellen, datei*, dokument*, anhang, anhänge, foto*, bild*, lebenslauf*, zeugnis*, hochladen, mit, ohne, als gast, favoriten, merkliste, warenkorb",
   and: "und",

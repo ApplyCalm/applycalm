@@ -8,8 +8,6 @@ import {
   holdsADocument,
   isBrief,
   saysANumber,
-  saysHow,
-  saysOnlyAPart,
 } from "../../src/guard/private-words.ts";
 import { isSensitive } from "../../src/guard/sensitive.ts";
 
@@ -53,15 +51,6 @@ void test("a text area's placeholder names it only when it is short", () => {
   assert.equal(area("Parlez de vous, sans indiquer votre mot de passe ici."), false);
   assert.equal(isBrief("生年月日"), true);
   assert.equal(isBrief("自己紹介をご記入ください。生年月日は不要です。"), false);
-});
-
-void test("words that name a part of an answer, or how to answer, are told from a question", () => {
-  for (const part of ["Monat", "Año", "JJ/MM/AAAA", "Gün", "年", "일", "Auswählen", "必須"])
-    assert.equal(saysOnlyAPart(part), true, part);
-  for (const asks of ["Vorname", "¿Cuándo puede empezar?", "志望動機"])
-    assert.equal(saysOnlyAPart(asks), false, asks);
-  assert.equal(saysHow("Bitte auswählen"), true);
-  assert.equal(saysHow("Monat"), false);
 });
 
 void test("words of the page alone decide, so a page's own language says nothing here", () => {

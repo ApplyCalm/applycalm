@@ -23,6 +23,7 @@ import { attachmentShot, FIT_TURN, importTurn } from "./fit-steps.ts";
 import { handoff, read, TAILOR_TURN, tabPage, toFill, untilEnded, upload } from "./fill-steps.ts";
 import { firstTurnCalls, untilKind } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
+import type { Steps } from "./tab-acts-file.ts";
 import { WORLD_FORMS } from "./world-answers.ts";
 
 const neverInFront = watchFront();
@@ -103,38 +104,36 @@ const keptIn = (name: WorldPage) => ({
 });
 const languageOf = (name: WorldPage) => (name === "pt-br" ? "pt-BR" : name);
 
+/** The call that takes `step`, with what `more` puts in place of its own. */
+const act = ({ role, name, ...action }: Steps[number], more: object = {}) => ({
+  name: "ac_browser_act",
+  arguments: { action: { ...action, ref: { refOf: { role, name } }, ...more } },
+});
+
 /** The turns of the scripted agent, from the CV import to the form that waits for the person. */
 function turnsOf({ name, job, asks }: Journey, form: string) {
   const [field, question, draft] = asks;
   const language = languageOf(name);
-  const steps = WORLD_FORMS[name].steps.filter((step) => step.name !== field);
+  const { steps } = WORLD_FORMS[name];
   const first = firstTurnCalls(form).map((call) =>
     call.name === "ac_job_record" ? { ...call, arguments: { ...job, language } } : call,
   );
   const attach = name === "de" ? [UPLOAD] : [];
-  const acted = steps.flatMap(({ role, name: label, ...action }) => [
-    read,
-    {
-      name: "ac_browser_act",
-      arguments: { action: { ...action, ref: { refOf: { role, name: label } } } },
-    },
-  ]);
+  const acted = steps.filter((step) => step.name !== field).flatMap((step) => [read, act(step)]);
   const ask = {
     name: "ac_ask_user",
     arguments: { question, draft, draftLanguage: language },
   };
-  const typed = { kind: "type", ref: { refOf: { role: "textbox", name: field } } };
-  const answer = {
-    name: "ac_browser_act",
-    arguments: { action: { ...typed, text: { answerOf: question } } },
-  };
+  const answers = steps
+    .filter((step) => step.name === field)
+    .map((step) => act(step, { text: { answerOf: question } }));
   return [
     importTurn("en"),
     { calls: first },
     FIT_TURN,
     TAILOR_TURN,
     { calls: [read, { name: "ac_profile_get", arguments: {} }, ...attach, ...acted, ask] },
-    { calls: [read, answer, handoff("ready_to_submit", "The form is filled.")] },
+    { calls: [read, ...answers, handoff("ready_to_submit", "The form is filled.")] },
   ];
 }
 
