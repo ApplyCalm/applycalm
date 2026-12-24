@@ -19,11 +19,16 @@ const NAMES_SECRET = new RegExp(`(?:${SECRET})(?![\\p{L}\\p{N}])`, "iu");
 const IS_SECRET = new RegExp(`(?:${SECRET})$`, "iu");
 // "Implemented password resets" and "Reset the password" say what was done, and give none away.
 const WORK_AFTER =
-  "resets?|resetting|recovery|rotation|polic(?:y|ies)|rules?|managers?|management|security|hashing|storage|flows?|forms?|pages?|emails?|tools?";
+  "resets?|resetting|recovery|rotation|polic(?:y|ies)|rules?|managers?|management|security|hashing|encryption|authentication|auditing|audits?|cracking|hygiene|vaults?|storage|flows?|forms?|pages?|emails?|tools?";
 const WORK_BEFORE =
   "resets?|resetting|forgotten|إعادة تعيين|استعادة|تغيير|restablecimiento de|recuperación de|redefinição de|recuperação de";
 const NAMES_WORK = new RegExp(
   `(?:${SECRET})(?:[\\s-]+(?:${WORK_AFTER}))+[.!]?$|(?<!\\p{L})(?:${WORK_BEFORE})(?:\\s+(?:the|la))?\\s+(?:${SECRET})[.!]?$`,
+  "iu",
+);
+// "The password for the portal is lavender" gives one away at any length.
+const TELLS_SECRET = new RegExp(
+  `(?:${SECRET})(?![\\p{L}\\p{N}])(?![\\s-]+(?:${WORK_AFTER})(?!\\p{L})).*\\s(?:is|was|are|were|es|era|est|était|ist|war|é|هي|هو|كانت)\\s+\\S`,
   "iu",
 );
 const SHORT = 4;
@@ -36,7 +41,8 @@ const mayHoldValue = (line: string) =>
   SIGN_OR_NUMBER.test(line) || CODE.test(line) || OWN.test(line);
 
 const saysSecret = (line: string) =>
-  wordsIn(line) <= SHORT && NAMES_SECRET.test(line) && !NAMES_WORK.test(line);
+  TELLS_SECRET.test(line) ||
+  (wordsIn(line) <= SHORT && NAMES_SECRET.test(line) && !NAMES_WORK.test(line));
 
 const CENTURY = "(?:19|20|١٩|٢٠|۱۹|۲۰)";
 const YEAR = `${CENTURY}\\p{Nd}{2}`;
@@ -104,9 +110,7 @@ function toRead(heading: string, lines: readonly string[], skills: readonly stri
   const dated = [heading, ...lines.flatMap(linesOf), ...skills].some(holdsDate);
   return [
     ...lines.flatMap(wholeOf),
-    // A skill such as "Password management" names work.
-    ...said.filter(saysSecret),
-    ...parts.filter(mayHoldValue),
+    ...parts.filter((part) => saysSecret(part) || mayHoldValue(part)),
     ...(numbers.length > 0 ? [...names, ...numbers].map((name) => `number ${name}`) : []),
     ...(dated ? names.map((name) => `date ${name}`) : []),
   ];
