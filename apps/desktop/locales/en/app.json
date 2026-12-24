@@ -1526,6 +1526,7 @@
     "page": "The employer's page",
     "typeAddress": "Type an address",
     "noPage": "No page open",
+    "opensOnTurn": "The page opens when this application's turn comes.",
     "trouble": "The browser did not answer",
     "notOpened": "This page did not open",
     "crashed": "This page stopped working",

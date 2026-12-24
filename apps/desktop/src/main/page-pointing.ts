@@ -39,8 +39,8 @@ export interface PagePointing extends Required<KeyOptions> {
   /** Ends it, or only the one named. */
   readonly stop: (which?: PointingName) => void;
   readonly pointer: () => FieldPointer | undefined;
-  /** Hears the page on show. */
-  readonly shows: (page: WebContents) => void;
+  /** Hears the page on show, or that there is none. */
+  readonly shows: (page?: WebContents) => void;
   /** Hears which application is open, and ends the pointing in another one. */
   readonly opens: (application?: number) => void;
   /** Ends a pointing whose page is no longer on show, or no longer its application's. */

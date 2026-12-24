@@ -5,6 +5,7 @@ import { childPagesOf } from "@applycalm/browser-engine/child-tabs";
 import type { PlaceDownload } from "@applycalm/browser-engine/downloads";
 import type { FormWatch } from "@applycalm/browser-engine/held";
 import type { SendWatch } from "@applycalm/browser-engine/send-watch";
+import { pageUser } from "@applycalm/browser-engine/page-owners";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import { setLook } from "@applycalm/browser-engine/look";
 import { type BrowserTab, openTab, type TabState } from "@applycalm/browser-engine/tab";
@@ -37,13 +38,14 @@ import { watchUses } from "./page-uses.ts";
 function serveNavigation(
   window: BrowserWindow,
   workspace: Workspace,
-  onShow: () => BrowserTab,
+  { persons }: OnShow,
   byPerson: ByPerson,
 ) {
   handle(window, CHANNELS.openPage, AddressTextSchema, async (typed) => {
     const address = addressToOpen(typed);
     if (address === undefined) return false;
-    await byPerson(() => onShow().open(address));
+    const tab = persons();
+    await byPerson(() => tab.open(address), { tab });
     return true;
   });
   handle(window, CHANNELS.openSearchLink, SearchLinkSchema, async ({ application, link }) => {
@@ -59,18 +61,22 @@ function serveNavigation(
     // The person may have left this application or quit while the search history loaded.
     if (!found || window.isDestroyed()) return false;
     if (new URL(window.webContents.getURL()).hash !== `#workspace/${application}`) return false;
-    return onShow().openSource(address, Number(application));
+    return persons().openSource(address, Number(application));
   });
 }
 
-type ByPerson = (move: () => void | Promise<void>, named?: "reload") => Promise<void>;
+/** A move of the person's in `tab`, or else in the tabs on show. */
+type ByPerson = (
+  move: () => void | Promise<void>,
+  how?: { readonly named?: "reload"; readonly tab?: BrowserTab },
+) => Promise<void>;
 
 /** The browser bar's buttons, on the tabs on show. */
 function serveBar(window: BrowserWindow, now: () => BrowserTab | undefined, byPerson: ByPerson) {
   handle(window, CHANNELS.goBack, Schema.Undefined, () => byPerson(() => now()?.back()));
   handle(window, CHANNELS.goForward, Schema.Undefined, () => byPerson(() => now()?.forward()));
   handle(window, CHANNELS.reload, Schema.Undefined, () =>
-    byPerson(() => now()?.reload(), "reload"),
+    byPerson(() => now()?.reload(), { named: "reload" }),
   );
   handle(window, CHANNELS.showTab, TabIndexSchema, (index) => now()?.show(index));
   handle(window, CHANNELS.closeTab, TabIdSchema, (id) => now()?.close(id));
@@ -143,7 +149,7 @@ export interface BrowserOptions {
   readonly holdsPage: (application: number) => boolean;
   /** The person pressed in a page of `application`, or moved it from the browser bar. */
   readonly personUses: (application: number) => void;
-  /** Called as the pane shows the tabs of another application, with the one that is open. */
+  /** Called as the pane shows other tabs or none, with the application that is open. */
   readonly onSwitch: (application: number) => void;
   readonly forms: FormWatch;
   /** Called once the page of tab `tabId` crashed. */
@@ -163,8 +169,10 @@ export interface ServedBrowser {
   /** The first page of each set of tabs. */
   readonly pages: () => readonly WebContents[];
   readonly kept: KeptPages;
-  /** The shown tab's latest state, or null before any page opened. */
+  /** The shown tab's latest state, or null while the open application has no page. */
   readonly currentTab: () => TabState | null;
+  /** The application whose Workspace is open. */
+  readonly openJob: () => number | undefined;
   /** Gives every open tab the look Settings changed to. Before a page opened there is none. */
   readonly lookAll: (look: Look) => void;
 }
@@ -176,21 +184,36 @@ function servePlace(window: BrowserWindow, placeAt: (place: Bounds | undefined) 
   window.webContents.on("render-process-gone", () => placeAt(undefined));
 }
 
-type Shows = (state: TabState, page: WebContents) => void;
+/** Hears the state of the tabs on show, or that there are none. */
+type Shows = (now?: { readonly state: TabState; readonly page: WebContents }) => void;
 
-/** The tabs on show: those of the open application, or else the agent's. */
+/** The tabs on show: those of the open application alone (docs/DESIGN.md, the browser pane). */
 interface OnShow {
   readonly tabs: KeptTabs<BrowserTab>;
-  /** The tabs on show, made when there are none. */
-  readonly made: () => BrowserTab;
+  /** The tabs for what the person opens now, made when the open application has none. */
+  readonly persons: () => BrowserTab;
   readonly now: () => BrowserTab | undefined;
+  readonly open: () => number | undefined;
+  /** Whether `tab` shows its first page, the only one the agent drives. */
+  readonly onFirst: (tab: BrowserTab) => boolean;
   readonly place: (place: Bounds | undefined) => void;
   /** Shows the tabs the open application has now. */
   readonly follow: () => void;
 }
 
+interface Start {
+  readonly look: Look;
+  /** Where the pane was last. */
+  readonly place: Bounds | undefined;
+  /** Called as its first page came to another address, failed to or crashed. */
+  readonly moved: () => void;
+}
+
 /** Gives a new tab its look, and the size of the pane at `place`, hidden until it comes on show. */
-function startsTab(tab: BrowserTab, look: Parameters<typeof setLook>[1], place?: Bounds) {
+function startsTab(tab: BrowserTab, { look, place, moved }: Start) {
+  tab.page.on("did-navigate", () => moved());
+  tab.page.on("did-fail-load", () => moved());
+  tab.page.on("render-process-gone", () => moved());
   // The tab starts in the look Settings gives, as a tab of T3 Code's starts in its default. The
   // tabs report nothing for it: no page has opened, and the pane says so until one does.
   void setLook(tab.page, look);
@@ -201,67 +224,89 @@ function startsTab(tab: BrowserTab, look: Parameters<typeof setLook>[1], place?:
   return tab;
 }
 
+/** Where the pane is in the window's own pixels, and where it was last. */
+function panePlace(window: BrowserWindow) {
+  let bounds: Bounds | undefined;
+  // The pane gives no place while the person is on another screen.
+  let last: Bounds | undefined;
+  // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
+  const inPixels = (at: Bounds | undefined) =>
+    at === undefined ? undefined : toWindowPixels(at, window.webContents.getZoomFactor());
+  return {
+    now: () => inPixels(bounds),
+    last: () => inPixels(last),
+    /** Takes the pane's new place, and gives it as `now` does. */
+    move: (place: Bounds | undefined) => {
+      bounds = place;
+      last = place ?? last;
+      return inPixels(bounds);
+    },
+  };
+}
+
+type ShowOptions = Omit<BrowserOptions, "personReads"> & Omit<ServedPointing, "shows">;
+
 /** The tabs of the window, one set on show at a time, whose state goes to `send`. */
 function tabsOnShow(
   window: BrowserWindow,
-  { look, holdsPage, onSwitch, ...options }: Omit<BrowserOptions, "personReads">,
-  { opens, ...takes }: Omit<ServedPointing, "shows">,
+  { look, holdsPage, onSwitch, opens, ...options }: ShowOptions,
   send: Shows,
 ): OnShow {
-  let bounds: Bounds | undefined;
-  // Where the pane was last, as it gives no place while the person is on another screen.
-  let last: Bounds | undefined;
+  const pane = panePlace(window);
   let open: number | undefined;
   let shown: BrowserTab | undefined;
   const states = new Map<BrowserTab, TabState>();
-  // The page sends its own pixels. The window's zoom is read each time, as the person may change it.
-  const placed = (at = bounds) =>
-    at === undefined ? undefined : toWindowPixels(at, window.webContents.getZoomFactor());
   const make = () => {
     const tab: BrowserTab = openTab(window, {
       ...options,
-      ...takes,
       agentHas,
       // The agent works in its own tabs alone, so a tab a page opens in others is the person's.
       personDrives: () => tab !== tabs.made() || options.personDrives(),
       onState: (state, page) => {
         states.set(tab, state);
-        if (tab === shown) send(state, page);
+        if (tab === shown) send({ state, page });
       },
     });
-    return startsTab(tab, look(), placed(last));
+    // The tab passed to an application shows once the page there is that application's.
+    return startsTab(tab, { look: look(), place: pane.last(), moved: () => follow() });
   };
-  const tabs = keptTabs(make, holdsPage, (page) => childPagesOf(page));
-  const follow = () => {
-    const next = tabs.of(open) ?? tabs.made();
-    if (next === undefined || next === shown) return;
-    const before = shown;
+  const tabs = keptTabs(make, holdsPage, (page) => childPagesOf(page), pageUser);
+  /** Shows the tabs the open application has now. Those that `stay` were on show for it already. */
+  const follow = (stay = shown) => {
+    if (window.isDestroyed()) return;
+    const next = tabs.onShow(open, stay);
+    if (next === shown) return;
+    shown?.place(undefined);
     shown = next;
-    before?.place(undefined);
-    next.place(placed());
-    if (before === undefined) return;
-    // Tells the pane the state of the tabs it shows now.
-    next.show(states.get(next)?.shown ?? 0);
+    next?.place(pane.now());
+    // Tells the pane the state of the tabs it shows now. One that opened no page yet has none.
+    const state = next && states.get(next);
+    if (state === undefined) send();
+    else next?.show(state.shown);
     if (open !== undefined) onSwitch(open);
   };
   followApplication(window, (application) => {
+    const stay = application === open ? shown : undefined;
     open = application;
     opens(application);
     for (const tab of tabs.all()) tab.closeOtherSources(application);
-    follow();
+    follow(stay);
   });
+  const stop = tabOwners.onBind(() => follow());
+  window.once("closed", stop);
   return {
     tabs,
-    made: () => {
-      tabs.agents();
+    persons: () => {
+      const tab = tabs.persons(open);
       follow();
-      return shown ?? tabs.agents();
+      return tab;
     },
     now: () => shown,
+    open: () => open,
+    onFirst: (tab) => (states.get(tab)?.shown ?? 0) === 0,
     place: (place) => {
-      bounds = place;
-      last = place ?? last;
-      shown?.place(placed());
+      const at = pane.move(place);
+      shown?.place(at);
     },
     follow,
   };
@@ -296,27 +341,29 @@ export function serveBrowser(
   // How often the tab on show or its address changed, by every report of the tabs.
   let moves = 0;
   const { shows, ...takes } = serveKeys(window, personReads);
-  const onShow = tabsOnShow(window, options, takes, (state, page) => {
-    if (latest === null || pageOnShow(latest) !== pageOnShow(state)) moves += 1;
+  const onShow = tabsOnShow(window, { ...options, ...takes }, (on) => {
+    const state = on?.state ?? null;
+    if (latest === null || state === null || pageOnShow(latest) !== pageOnShow(state)) moves += 1;
     latest = state;
-    shows(page);
+    shows(on?.page);
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.tabState, state);
   });
   const { tabs, now } = onShow;
-  const showsAgents = () => now() === tabs.made();
+  const showsAgents = () => now() !== undefined && now() === tabs.made();
   // The bar moves the tab on show. The agent drives only its first one, where a move takes the tab
   // from it before the page moves, as a click in the page does.
-  const byPerson: ByPerson = async (move, named) => {
-    const first = latest === null || latest.shown === 0;
-    const agents = first && showsAgents();
-    const owner = tabOwners.ownerOf(now()?.page.id ?? -1);
+  const byPerson: ByPerson = async (move, { named, tab = now() } = {}) => {
+    if (tab === undefined) return;
+    const first = onShow.onFirst(tab);
+    const agents = first && tab === tabs.made();
+    const owner = tabOwners.ownerOf(tab.page.id);
     if (owner !== undefined) options.personUses(owner);
     // A fill about to start would take this tab too.
     if (first && !agents && owner !== undefined) options.keptTabMoved(owner);
     await Promise.all([agents ? options.personMoves(named) : undefined, move()]);
   };
   watchUses(options.personUses);
-  serveNavigation(window, workspace, onShow.made, byPerson);
+  serveNavigation(window, workspace, onShow, byPerson);
   servePlace(window, onShow.place);
   serveBar(window, now, byPerson);
   // The picture goes to the app's own page alone, and is written nowhere. One taken as the tab
@@ -329,10 +376,7 @@ export function serveBrowser(
   serveKeysTo(window, onShow);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
-    tab: () => {
-      onShow.made();
-      return tabs.agents().page;
-    },
+    tab: () => tabs.agents().page,
     pages: () => tabs.all().map((one) => one.page),
     kept: {
       room: tabs.room,
@@ -345,6 +389,7 @@ export function serveBrowser(
       showsAgents,
     },
     currentTab: () => latest,
+    openJob: onShow.open,
     // Nothing waits for the tellings: a tab whose renderer crashed is told when its next one comes.
     lookAll: (chosen) => {
       for (const one of tabs.all()) void one.lookAll(chosen);

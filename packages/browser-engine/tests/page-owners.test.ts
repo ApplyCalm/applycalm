@@ -13,6 +13,7 @@ import {
   opensPage,
   ownPage,
   pageEmptied,
+  pageUser,
   readableFor,
 } from "../src/page-owners.ts";
 import { tabOwners } from "../src/tab-owners.ts";
@@ -275,4 +276,23 @@ void test("a crash stops the job whose page it ends, or whose opening it cuts of
   assert.equal(crashStops(next, 2), true);
   next.goes(REVIEW);
   assert.deepEqual([crashStops(next, 1), crashStops(next, 2)], [true, false]);
+});
+
+void test("a tab shows its last application's page until the next one's shows or crashes", () => {
+  const tab = filling(1);
+  let crashed = false;
+  const user = () => pageUser(Object.assign(tab, { isCrashed: () => crashed }));
+  assert.equal(user(), 1);
+  tabOwners.bindPrimary(tab.id, 2);
+  opensPage(tab, OTHER, "agent");
+  tab.starts(OTHER);
+  assert.equal(user(), 1, "the page before stands until the load shows");
+  tab.goes(OTHER);
+  assert.equal(user(), 2);
+  tabOwners.bindPrimary(tab.id, 3);
+  opensPage(tab, APPLY, "agent");
+  tab.starts(APPLY).emit("did-stop-loading");
+  assert.equal(user(), 2, "a load that came to nothing leaves it too");
+  crashed = true;
+  assert.equal(user(), 3, "the crash of the load is the next one's to see");
 });

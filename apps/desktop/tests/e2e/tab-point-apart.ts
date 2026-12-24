@@ -177,6 +177,7 @@ function hostOn(window: BrowserWindow): Host {
     },
     (application) => application === FILLED,
     () => [],
+    () => undefined,
   );
   const kept = { kept: tabs, heldForms: () => new Set<string>() };
   const readers = readerManager(

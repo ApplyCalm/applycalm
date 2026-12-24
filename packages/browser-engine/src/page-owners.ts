@@ -218,6 +218,18 @@ export function crashStops(page: object, application: number): boolean {
 }
 
 /**
+ * The application whose page a tab shows, or whose opening page its crash cut off. A tab that
+ * passed to another application still shows the page of the one before.
+ */
+export function pageUser(
+  page: PageOfTab & { readonly isCrashed: () => boolean },
+): number | undefined {
+  const { whose, opening, last } = shownIn(page);
+  const cutOff = page.isCrashed() && opening === undefined ? last?.whose.application : undefined;
+  return cutOff ?? whose.application;
+}
+
+/**
  * Whether a delete of `application` closes the page a tab shows or opens now: one of its own the
  * person did not take the tab to, or any but another application's at one of `addresses`, its job
  * link and its form, in full. A host and a path can be shared by many jobs.

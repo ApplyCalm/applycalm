@@ -302,7 +302,7 @@ export interface ApplyCalmBridge
   /** Calls `listener` with each shortcut of the app's pressed in the page, until stopped. */
   readonly onPageKey: (listener: (press: KeyPress) => void) => () => void;
   /** Calls `listener` with each change of the tab, and returns the way to stop. */
-  readonly onTabState: (listener: (state: TabState) => void) => () => void;
+  readonly onTabState: (listener: (state: TabState | undefined) => void) => () => void;
   /** The tab's state now, or undefined before its first page. */
   readonly getTabState: () => Promise<TabState | undefined>;
   /** My profile as saved, empty before the person saves anything. */

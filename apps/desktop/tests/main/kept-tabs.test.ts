@@ -15,11 +15,14 @@ const heldForms = (application: number, tabId = 0): ReadonlySet<string> =>
 function browser(first: number) {
   const waiting = new Set<number>();
   const popups = new Map<number, number[]>();
+  /** The application whose page each tab shows. */
+  const shows = new Map<number, number>();
   let made = 0;
   const tabs = keptTabs(
     () => ({ page: pageOf(first + (made += 1) - 1) }),
     (application) => waiting.has(application),
     ({ id }) => (popups.get(id) ?? []).map(pageOf),
+    ({ id }) => shows.get(id),
   );
   /** A turn of `application` starts and binds its page, as its reader does. */
   const turn = (application: number) => {
@@ -31,7 +34,7 @@ function browser(first: number) {
   const end = () => {
     for (const { page } of tabs.all()) tabOwners.forget(page.id);
   };
-  return { tabs, waiting, popups, turn, end };
+  return { tabs, waiting, popups, shows, turn, end };
 }
 
 void test("the next application works in the same tab until a page waits for the person there", () => {
@@ -62,6 +65,7 @@ void test("there is room for a turn until every kept tab holds a page that waits
       turn(application);
     }
     assert.equal(tabs.room(99), false);
+    // While one of them works, one page less waits for the person.
     assert.equal(tabs.room(1), true, "an application with tabs of its own has them");
     waiting.delete(3);
     assert.equal(tabs.room(99), true);
@@ -89,6 +93,79 @@ void test("the agent's tabs are its own and those opened from it, and only their
     assert.equal(formsBeside({ heldForms }, [1, 2]), undefined);
     const dropped = ["2 on 9301", "1 on 9350", "2 on 9350"];
     assert.deepEqual(formsBeside({ kept, heldForms }, [1, 2]), new Set(dropped));
+  } finally {
+    end();
+  }
+});
+
+void test("the pane shows an application its own tabs, and nothing where it has none", () => {
+  const { tabs, waiting, shows, turn, end } = browser(9400);
+  const shown = (application?: number) => tabs.onShow(application)?.page.id;
+  try {
+    assert.equal(shown(1), undefined, "no tab is made to be shown");
+    turn(1);
+    assert.equal(shown(1), 9400, "its first turn's tab shows before its page opens");
+    shows.set(9400, 1);
+    assert.deepEqual([shown(1), shown(2), shown()], [9400, undefined, undefined]);
+    waiting.add(1);
+    turn(2);
+    shows.set(9401, 2);
+    assert.deepEqual([shown(1), shown(2)], [9400, 9401]);
+    // The next turn has the tab, but its page is still the one before's until it opens its own.
+    turn(3);
+    assert.deepEqual([shown(2), shown(3)], [undefined, undefined]);
+    shows.set(9401, 3);
+    assert.equal(shown(3), 9401);
+  } finally {
+    end();
+  }
+});
+
+void test("an application that left work keeps its page on show until another has the tab", () => {
+  const { tabs, shows, turn, end } = browser(9500);
+  const shown = (application?: number) => tabs.onShow(application)?.page.id;
+  try {
+    turn(1);
+    shows.set(9500, 1);
+    tabOwners.leaveOwner(1);
+    assert.deepEqual([shown(1), shown(2), shown()], [9500, undefined, undefined]);
+    // The person goes on from there to a page of their own, which is no application's.
+    shows.delete(9500);
+    assert.equal(tabs.onShow(1, tabs.all()[0])?.page.id, 9500);
+    turn(2);
+    assert.equal(tabs.onShow(1, tabs.all()[0]), undefined);
+  } finally {
+    end();
+  }
+});
+
+void test("a page the person opens takes no tab the agent or another application has", () => {
+  const { tabs, shows, turn, end } = browser(9600);
+  const opens = (application?: number) => tabs.persons(application).page.id;
+  try {
+    assert.equal(opens(), 9600);
+    assert.equal(opens(), 9600, "a new application's page stays in its tab");
+    assert.equal(turn(1), 9600, "which the first turn then takes, as it did before");
+    shows.set(9600, 1);
+    assert.deepEqual([opens(1), opens(2), opens()], [9600, 9601, 9602]);
+    assert.equal(tabOwners.ownerOf(9601), 2, "so a form there is on its own line");
+    assert.equal(tabs.agents().page.id, 9600);
+    for (let id = 3; tabs.all().length <= MOST_KEPT; id += 1) opens(id);
+    // At the most the app keeps, it takes a tab no page needs, but never the agent's.
+    assert.equal(opens(99), 9601);
+    assert.equal(tabs.all().length, MOST_KEPT + 1);
+  } finally {
+    end();
+  }
+});
+
+void test("a turn that takes a tab of nobody has it at once", () => {
+  const { tabs, end } = browser(9700);
+  try {
+    tabs.persons(undefined);
+    tabs.take(1);
+    assert.equal(tabOwners.ownerOf(9700), 1);
+    assert.equal(tabs.onShow(undefined), undefined, "so no move of the person's there reaches it");
   } finally {
     end();
   }

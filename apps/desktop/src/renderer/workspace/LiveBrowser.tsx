@@ -7,9 +7,11 @@ import { AddressTextSchema, pageOnShow, type TabState } from "../../shared/brows
 import { searchOfNew } from "../applications/search-route.ts";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { CoveredContext } from "../frame/covered.ts";
+import { useFrameData } from "../frame/frame-data.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
+import type { Control } from "./browser-control.ts";
 import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
@@ -18,7 +20,7 @@ import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { PointButton, PointRow } from "./PointBar.tsx";
 import { canSavePage } from "./save-page.ts";
 import { tabWithPage } from "./tab-with-page.ts";
-import { type Control, useBrowserControl } from "./use-browser-control.ts";
+import { useBrowserControl } from "./use-browser-control.ts";
 import { usePointing } from "./use-pointing.ts";
 
 /**
@@ -28,9 +30,15 @@ import { usePointing } from "./use-pointing.ts";
 function useTabState(onTrouble: () => void): TabState | undefined {
   const [state, setState] = useState<TabState>();
   useEffect(() => {
-    const stop = window.applycalm.onTabState(setState);
+    let heard = false;
+    const stop = window.applycalm.onTabState((now) => {
+      heard = true;
+      setState(now);
+    });
     // A change that arrives before the answer is newer than the answer.
-    window.applycalm.getTabState().then((now) => setState((seen) => seen ?? now), onTrouble);
+    window.applycalm
+      .getTabState()
+      .then((now) => setState((seen) => (heard ? seen : now)), onTrouble);
     return stop;
   }, [onTrouble]);
   return state;
@@ -145,18 +153,37 @@ function LiveAddress({ shown, onTrouble, onAnswer }: AddressProps) {
 const hasPlace = (state: TabState | undefined, trouble: boolean): boolean =>
   !trouble && state !== undefined && state.failed === undefined && state.crashed !== true;
 
+/** Whether the open application waits in the line, whose turn is what opens its page. */
+function useWaits(application: string | undefined): boolean {
+  const { line } = useFrameData();
+  return line?.entries.some((one) => one.application === application) ?? false;
+}
+
+/** What the pane says while the open application has no page. */
+function Empty({ waits }: { readonly waits: boolean }) {
+  const { t } = useTranslation();
+  if (!waits) return <NoPage />;
+  return (
+    <NoPage text={t("browser.noPage")}>
+      <p className={LINE}>{t("browser.opensOnTurn")}</p>
+    </NoPage>
+  );
+}
+
 interface PageAreaProps extends PlacedProps {
   readonly state: TabState | undefined;
   readonly trouble: boolean;
   /** Whether the Hand back on show has the agent fill the page again. */
   readonly refills: boolean;
+  /** Whether the application waits in the line. */
+  readonly waits: boolean;
 }
 
 /** The page area: the native view's place once a page is open, or what the app says instead. */
-function PageArea({ state, trouble, refills, ...placed }: PageAreaProps) {
+function PageArea({ state, trouble, refills, waits, ...placed }: PageAreaProps) {
   const { t } = useTranslation();
   if (trouble) return <NoPage text={t("browser.trouble")} />;
-  if (state === undefined) return <NoPage />;
+  if (state === undefined) return <Empty waits={waits} />;
   if (state.failed !== undefined) return <NoPage text={t("browser.notOpened")} />;
   // The agent fills on the first tab alone.
   if (state.crashed === true)
@@ -164,14 +191,16 @@ function PageArea({ state, trouble, refills, ...placed }: PageAreaProps) {
   return <Placed {...placed} />;
 }
 
+/** A line under what the pane says in the page's place. */
+const LINE = "max-w-80 px-4 text-center text-small text-balance";
+
 /** What the pane says of a page that crashed, and the Reload that opens it again. */
 function Crashed({ refills, onTrouble }: Pick<PageAreaProps, "refills" | "onTrouble">) {
   const { t } = useTranslation();
-  const line = "max-w-80 px-4 text-center text-small text-balance";
   return (
     <NoPage text={t("browser.crashed")}>
-      <p className={line}>{t("browser.crashedDetail")}</p>
-      {refills ? <p className={line}>{t("browser.crashedRefill")}</p> : null}
+      <p className={LINE}>{t("browser.crashedDetail")}</p>
+      {refills ? <p className={LINE}>{t("browser.crashedRefill")}</p> : null}
       <Button
         icon={RotateCw}
         className="mt-2"
@@ -387,21 +416,24 @@ function ActivityNotice() {
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
 export function LiveBrowserPane({ application, handBack = false, refills = false }: PaneProps) {
-  const { agent, reads, busy, control, outage } = useBrowserControl(
-    handBack ? application : undefined,
-  );
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
   const onAnswer = useCallback(() => setTrouble(false), []);
   const tabs = useTabState(onTrouble);
   const state = tabWithPage(tabs);
+  const { agent, reads, busy, control, outage } = useBrowserControl(
+    application,
+    handBack ? application : undefined,
+    state !== undefined,
+  );
   const tab = state === undefined ? "" : pageOnShow(state);
   const placed = hasPlace(state, trouble);
   const more = useMore(placed, tab, onTrouble);
   const find = usePageFind(placed);
   const pointing = usePointing(application, placed, onTrouble);
-  const area = { more, tab, onTrouble, refills: refills && offersBack(control) };
+  const waits = useWaits(application);
+  const area = { more, tab, onTrouble, waits, refills: refills && offersBack(control) };
   return (
     <section
       data-part="browser"
