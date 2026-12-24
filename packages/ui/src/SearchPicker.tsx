@@ -121,7 +121,7 @@ function Trigger({ props, onLetter, onEscape, button }: TriggerProps) {
       render={props.render}
       data-part={props.part}
       aria-label={props.label}
-      title={props.hint}
+      {...(props.hint === undefined ? {} : { title: props.hint })}
       aria-disabled={props.readOnly || undefined}
       className={`${props.triggerClass} ${FOCUS}`}
       // Base UI would pick the first choice the letter starts, unseen, so the letter searches.
