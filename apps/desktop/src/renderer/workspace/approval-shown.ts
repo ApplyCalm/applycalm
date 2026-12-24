@@ -1,6 +1,6 @@
 // How much of a request its card shows, and whether that is all of it. A person cannot judge what
 // they cannot see, so Allow once waits until nothing is left out (ARCHITECTURE §3.3).
-import type { AskAccess, HarnessAsk } from "@applycalm/harness-bridge/asks";
+import type { AskAccess, AskStep, HarnessAsk } from "@applycalm/harness-bridge/asks";
 import { createContext } from "react";
 import { changedText } from "./approval-changes.ts";
 import { LONG, PATH, shownText, type TextLimit } from "./approval-text.ts";
@@ -34,6 +34,20 @@ export function roomAt(presses: number): Room {
 /** The room the parts of a card have. */
 export const ShownRoom = createContext<Room>(roomAt(0));
 
+/** The most characters of a value that stand in the line of its step. */
+const IN_LINE = 80;
+
+/** Whether the text a step types has a box of its own under the step, so its lines stay lines. */
+export const standsAlone = ({ does, value = "" }: AskStep): boolean =>
+  does === "type" && (value.length > IN_LINE || value.includes("\n"));
+
+/** The texts of a step that stand in lines of their own words. */
+const linesOf = (step: AskStep) => [
+  step.field,
+  ...step.about,
+  standsAlone(step) ? undefined : step.value,
+];
+
 interface Held {
   readonly long: readonly (string | undefined)[];
   readonly paths: readonly (string | undefined)[];
@@ -47,6 +61,11 @@ const placesOf = (access: readonly AskAccess[]) =>
 function heldBy(ask: Judged): Held {
   if (ask.kind === "server")
     return { long: [ask.message, ask.toolGets, ask.sends], paths: [ask.server], rows: 0 };
+  if (ask.kind === "steps") {
+    const { steps } = ask;
+    const long = steps.map((step) => (standsAlone(step) ? step.value : undefined));
+    return { long, paths: steps.flatMap(linesOf), rows: steps.length };
+  }
   if (ask.kind === "files") {
     const paths = ask.changes.flatMap(({ path, movedTo }) => [path, movedTo]);
     return { long: [changedText(ask.changes), ask.reason], paths, rows: ask.changes.length };

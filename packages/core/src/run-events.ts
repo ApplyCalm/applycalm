@@ -209,12 +209,14 @@ export const ApprovalKind = Schema.Literals([
   "permissions",
   "server",
   "questions",
+  // Steps in the page, which ApplyCalm asks about itself, with any agent (step-modes.ts).
+  "steps",
 ]);
 export type ApprovalKind = typeof ApprovalKind.Type;
 
 /**
  * The person's yes or no to a request, or that its turn ended or took it back before either. A yes
- * to a file change is `overtaken` when the files had changed since, and the agent heard no.
+ * is `overtaken` when the files or the page had changed since, and the agent heard no.
  */
 export const ApprovalAnswer = Schema.Literals(["allowed", "refused", "unanswered", "overtaken"]);
 export type ApprovalAnswer = typeof ApprovalAnswer.Type;

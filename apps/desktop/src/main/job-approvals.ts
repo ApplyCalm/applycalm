@@ -1,6 +1,6 @@
 // What the agent asks the person before it acts, in a run with their own setup (ARCHITECTURE
-// §3.3). What it wants to do lives here alone while it waits: the workspace keeps that it asked and
-// how that ended (core's approvals.ts). Every way out but the person's yes is a no.
+// §3.3) or in the mode that asks before each step (step-asks.ts). What it wants to do lives here alone
+// while it waits: the workspace keeps that it asked and how that ended (core's approvals.ts).
 import { answerApproval, askApproval, yesNotHeard } from "@applycalm/core/approvals";
 import type { ApprovalAnswer } from "@applycalm/core/run-events";
 import type { AskAnswer, AskPerson, AskQuestion, HarnessAsk } from "@applycalm/harness-bridge/asks";
@@ -21,6 +21,17 @@ export interface AskingTurn {
   readonly onSite: () => Promise<boolean>;
 }
 
+/** The answer the agent gets, and how the request ended in the run. */
+export interface AskEnded {
+  readonly answer: AskAnswer;
+  readonly ended: ApprovalAnswer;
+}
+
+/** Shows the person a request as `AskPerson` does, and tells how it ended. */
+export type AskHow = (...ask: Parameters<AskPerson>) => Promise<AskEnded>;
+
+const UNANSWERED: AskEnded = { answer: NO, ended: "unanswered" };
+
 /** The person's answer, or none when the request went before they gave one. */
 type Given = AskAnswer | undefined;
 
@@ -32,6 +43,8 @@ interface Held extends WaitingApproval {
 export interface Approvals {
   /** Shows the person what the agent of `turn` asks, and answers it as they do. */
   readonly asking: (turn: AskingTurn) => AskPerson;
+  /** As `asking`, for a caller that tells a no from a request that went unanswered. */
+  readonly askingHow: (turn: AskingTurn) => AskHow;
   /** The requests of `application` that wait on the person now, the first first. */
   readonly waitingApprovals: (application: number) => readonly WaitingApproval[];
   /** The person's answer to one request of one live run. An answer to any other does nothing. */
@@ -43,7 +56,7 @@ export interface Approvals {
 }
 
 /** What the person does with what can wait for their yes: helpers, and requests of the agent. */
-export type PersonActs = HelperActs & Omit<Approvals, "asking">;
+export type PersonActs = HelperActs & Omit<Approvals, "asking" | "askingHow">;
 
 const wordOf = (given: Given): ApprovalAnswer => {
   if (given === undefined) return "unanswered";
@@ -94,6 +107,29 @@ async function answered(held: Set<Held>, shown: Omit<Held, "settle">, over: Abor
   return { promise };
 }
 
+/** How a request ended, whose yes counts only while `stands`. `close` ends it when that fails. */
+async function endingOf(
+  given: Given,
+  stands: Parameters<AskPerson>[2],
+  close: () => Promise<void>,
+): Promise<ApprovalAnswer> {
+  const word = wordOf(given);
+  if (word !== "allowed") return word;
+  try {
+    return (await stands()) ? word : "overtaken";
+  } catch (error) {
+    // No card is left to answer it, so it would stay open until the turn ends.
+    await close();
+    throw error;
+  }
+}
+
+const requestOf = (held: Set<Held>, application: number, given: ApprovalGiven) =>
+  [...held].find(
+    ({ turn, run, number }) =>
+      turn.application === application && run === given.run && number === given.number,
+  );
+
 export function approvals(options: JobRunOptions): Approvals {
   const { workspace } = options;
   const held = new Set<Held>();
@@ -101,48 +137,52 @@ export function approvals(options: JobRunOptions): Approvals {
     turn: AskingTurn,
     wanted: HarnessAsk,
     over: AbortSignal,
-    stands: () => boolean,
-  ) => {
+    stands: Parameters<AskPerson>[2],
+  ): Promise<AskEnded> => {
     const { application, run, ended, onSite } = turn;
-    if (over.aborted || !(await onSite())) return NO;
+    if (over.aborted || !(await onSite())) return UNANSWERED;
     const server = wanted.kind === "server" ? { server: wanted.server } : {};
     const number = await workspace(askApproval(run, { asks: wanted.kind, ...server }));
     const { promise } = await answered(held, { turn, run, number, ask: wanted }, over);
     refresh(options, application);
     const given = await promise;
     // The turn's own end keeps it as unanswered, with why the turn ended (core's endTurn).
-    if (ended.aborted) return NO;
+    if (ended.aborted) return UNANSWERED;
     // The person can take the site back between the page's last look and their press.
     const onIt = given?.allowed === true ? await onSite() : true;
     const kept = onIt && !over.aborted ? given : undefined;
-    const overtaken = kept?.allowed === true && !stands();
-    await workspace(answerApproval(run, number, overtaken ? "overtaken" : wordOf(kept)));
-    if (!over.aborted) return overtaken || kept === undefined ? NO : kept;
+    const keep = (how: ApprovalAnswer) => workspace(answerApproval(run, number, how));
+    const how = await endingOf(kept, stands, () => keep("unanswered"));
+    await keep(how);
+    const answer = how === "overtaken" || kept === undefined ? NO : kept;
+    if (!over.aborted) return { answer, ended: how };
     // The agent went while the yes was being kept, so it never heard it.
-    if (kept?.allowed === true && !overtaken) await workspace(yesNotHeard(run, number));
-    return NO;
+    if (how === "allowed") await workspace(yesNotHeard(run, number));
+    return UNANSWERED;
+  };
+  const askingHow: Approvals["askingHow"] = (turn) => async (wanted, gone, stands) => {
+    try {
+      return await ask(turn, wanted, AbortSignal.any([turn.ended, gone]), stands);
+    } catch (error) {
+      // A turn that ended as this was kept has nothing to say of it.
+      if (!turn.ended.aborted) options.takeFailed(error);
+      return UNANSWERED;
+    } finally {
+      refresh(options, turn.application);
+    }
   };
   return {
-    asking: (turn) => async (wanted, gone, stands) => {
-      try {
-        return await ask(turn, wanted, AbortSignal.any([turn.ended, gone]), stands);
-      } catch (error) {
-        // A turn that ended as this was kept has nothing to say of it.
-        if (!turn.ended.aborted) options.takeFailed(error);
-        return NO;
-      } finally {
-        refresh(options, turn.application);
-      }
+    askingHow,
+    asking: (turn) => {
+      const how = askingHow(turn);
+      return async (...asked) => (await how(...asked)).answer;
     },
     waitingApprovals: (application) =>
       [...held]
         .filter(({ turn }) => turn.application === application)
         .map(({ run, number, ask: wanted }) => ({ run, number, ask: wanted })),
     answerApproval: (application, given) => {
-      const found = [...held].find(
-        ({ turn, run, number }) =>
-          turn.application === application && run === given.run && number === given.number,
-      );
+      const found = requestOf(held, application, given);
       if (found === undefined) return;
       found.settle(given.allowed ? yesTo(found.ask, given) : NO);
     },

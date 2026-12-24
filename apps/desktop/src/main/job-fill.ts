@@ -15,6 +15,7 @@ import { askFrame } from "@applycalm/core/frame-ask";
 import { type FormPictureKey, keepFormPicture } from "@applycalm/core/form-pictures";
 import { toldAnswers } from "@applycalm/core/questions";
 import { confirmedSite, runsOf } from "@applycalm/core/runs";
+import type { ActResult } from "@applycalm/browser-engine/act";
 import type { BrowserRun } from "@applycalm/harness-bridge/tools/browser";
 import { fillTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { startFillTools } from "@applycalm/harness-bridge/tools/server";
@@ -24,10 +25,11 @@ import { Effect } from "effect";
 import { fileWriters } from "./file-writers.ts";
 import { type Place, placeOf } from "./filled-place.ts";
 import { browserCalls } from "./job-calls.ts";
+import type { TabRun } from "./job-browser.ts";
 import type { NextTurns } from "./job-next.ts";
 import { type FieldReads, pointedOn, whileAgents } from "./job-pointed.ts";
 import { toldAfterSiteTo } from "./job-told.ts";
-import type { TurnScope } from "./job-run.ts";
+import type { TurnScope, TurnTools } from "./job-run.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 
 /**
@@ -117,16 +119,25 @@ interface FillIds {
  * the person types there (owner, after Claude's review of #115). Each act that filled a field is
  * kept, under the name and the place the agent's latest read gave the field.
  */
-function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwner): BrowserRun {
-  const { application, run } = ids;
+function filling(
+  next: NextTurns,
+  { application, run, asksFor }: FillIds & { readonly asksFor: TurnTools["steps"] },
+  base: TabRun,
+  owner: FillOwner,
+): BrowserRun {
   let tree = "";
   // An agent may call two tools at once. Each waits for the one before to end, so a step after a
   // refused button finds the tab the person's (council on #115).
-  const steps = oneAtATime();
+  const { inTurn } = oneAtATime();
+  const steps = asksFor({
+    act: (action, before) => owner.agentActs(() => base.act(action, before)).catch(personsTab),
+    after: acted,
+    inTurn,
+  });
   return {
     handsOver: true,
     snapshot: () =>
-      steps.inTurn(async () => {
+      steps.read(async () => {
         const refused = personsNow(owner);
         if (refused !== undefined) return refused;
         const read = await base.snapshot();
@@ -138,7 +149,7 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
         return read;
       }),
     navigate: (target) =>
-      steps.inTurn(async () => {
+      steps.move(async () => {
         const refused = personsNow(owner);
         if (refused !== undefined) return refused;
         // The move asks again as it loads, and the tab may be the person's by then. Send it can
@@ -146,11 +157,10 @@ function filling(next: NextTurns, ids: FillIds, base: BrowserRun, owner: FillOwn
         const moved = await base.navigate(target).catch(personsTab);
         return personsNow(owner) ?? moved;
       }),
-    act: (action) => steps.inTurn(() => actFor(action)),
+    act: (action) => steps.act(action),
   };
 
-  async function actFor(action: Act) {
-    const result = await owner.agentActs(() => base.act(action)).catch(personsTab);
+  async function acted(action: Act, result: ActResult): Promise<ActResult> {
     // Only the engine tells of a frame's address, so the agent can have no site asked about.
     if ("frame" in result && (await next.workspace(frameAsked(run, result.frame)))) {
       next.changed(application);
@@ -223,7 +233,7 @@ export async function fillingTurn(
     // The sites are read afresh for each move, the form is the one the turn was given: a form whose
     // host the person takes back is refused as taken back, not swapped for an older card's (§4.4).
     fillSite: async () => ({ ...(await next.workspace(fillSite(application))), form: data.form }),
-    tools: async ({ run, browser, drive, page, fields: shown }) => {
+    tools: async ({ run, browser, drive, page, steps, fields: shown }) => {
       const owner = drive();
       fields = shown;
       persons = () => personsNow(owner) !== undefined;
@@ -240,7 +250,8 @@ export async function fillingTurn(
       };
       // A question's card shows at once, as the agent ends its turn.
       const asked = () => next.changed(application);
-      const browsing = browserCalls(next, scope, filling(next, scope, await browser(), owner));
+      const reach = { application, run, asksFor: steps };
+      const browsing = browserCalls(next, scope, filling(next, reach, await browser(), owner));
       return startFillTools(scope, browsing, { handedOver, asked }, next.playbooks);
     },
   };

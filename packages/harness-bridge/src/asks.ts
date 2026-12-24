@@ -1,5 +1,6 @@
 // What an agent that runs with the person's own setup asks them before it acts (ARCHITECTURE §3.3,
-// "User override"), in the words of no one harness. A locked run asks nothing.
+// "User override"), in the words of no one harness. A locked run asks only about its steps in the
+// page, which ApplyCalm asks itself where the person chose so (§4.4).
 import { Schema } from "effect";
 
 /** The longest answer the person may write to a question, and the longest option they can pick. */
@@ -44,6 +45,19 @@ export const AskQuestion = Schema.Struct({
 });
 export type AskQuestion = typeof AskQuestion.Type;
 
+/**
+ * One step the agent wants to take in the page. `field` is the name the page gives it, left out
+ * where it gives none, and `about` the words around it, as the question of a Yes button.
+ */
+export const AskStep = Schema.Struct({
+  does: Schema.Literals(["type", "choose", "tick", "untick", "attach", "pressButton", "pressKey"]),
+  field: Schema.optionalKey(Schema.String),
+  about: Schema.Array(Schema.String),
+  /** The text it types, the option it chooses, the file it attaches or the key it presses. */
+  value: Schema.optionalKey(Schema.String),
+});
+export type AskStep = typeof AskStep.Type;
+
 export const HarnessAsk = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("command"),
@@ -78,6 +92,7 @@ export const HarnessAsk = Schema.Union([
     toolGets: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({ kind: Schema.Literal("questions"), questions: Schema.Array(AskQuestion) }),
+  Schema.Struct({ kind: Schema.Literal("steps"), steps: Schema.Array(AskStep) }),
 ]);
 export type HarnessAsk = typeof HarnessAsk.Type;
 
@@ -94,5 +109,5 @@ export type AskAnswer =
 export type AskPerson = (
   ask: HarnessAsk,
   gone: AbortSignal,
-  stands: () => boolean,
+  stands: () => boolean | Promise<boolean>,
 ) => Promise<AskAnswer>;

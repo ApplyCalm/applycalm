@@ -27,6 +27,8 @@ interface BoxProps {
   readonly dir?: "ltr" | "auto";
   /** Opens on its last line, as the end is what the box is for. */
   readonly fromEnd?: boolean;
+  /** Twice as tall, for the list that is the whole of a card. */
+  readonly tall?: boolean;
   readonly children: ReactNode;
 }
 
@@ -42,7 +44,7 @@ function beyondIn({ scrollTop, scrollHeight, clientHeight }: HTMLElement): Beyon
 }
 
 /** A box that scrolls past some lines, so the buttons stay close, and says where the rest is. */
-export function ScrollBox({ label, dir, fromEnd = false, children }: BoxProps) {
+export function ScrollBox({ label, dir, fromEnd = false, tall = false, children }: BoxProps) {
   const { t } = useTranslation();
   const area = useRef<HTMLDivElement>(null);
   const [beyond, setBeyond] = useState<Beyond>();
@@ -82,7 +84,7 @@ export function ScrollBox({ label, dir, fromEnd = false, children }: BoxProps) {
         aria-label={label}
         tabIndex={0}
         dir={dir}
-        className={`mt-1 max-h-40 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small whitespace-pre-wrap wrap-anywhere ${dir === "auto" ? "[text-align:-webkit-match-parent]" : ""} ${FOCUS}`}
+        className={`mt-1 ${tall ? "max-h-80" : "max-h-40"} overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small whitespace-pre-wrap wrap-anywhere ${dir === "auto" ? "[text-align:-webkit-match-parent]" : ""} ${FOCUS}`}
       >
         {children}
       </div>
@@ -98,10 +100,12 @@ interface TextProps {
   readonly label: string;
   /** A command and its like run left to right. Words run in their own direction. */
   readonly words?: boolean;
+  /** Without a box of its own, as inside a list that scrolls. */
+  readonly bare?: boolean;
 }
 
 /** A command or words of any length, in a box of its own. */
-export function LongText({ text, label, words = false }: TextProps) {
+export function LongText({ text, label, words = false, bare = false }: TextProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { long } = use(ShownRoom);
@@ -109,6 +113,21 @@ export function LongText({ text, label, words = false }: TextProps) {
   const dir = words ? "auto" : "ltr";
   // Show more put the rest there. It opens on its end, which can do more than its start says.
   const opened = useMemo(() => hidden === 0 && shownText(text, LONG).hidden > 0, [text, hidden]);
+  if (bare)
+    return (
+      <div
+        dir={dir}
+        className="border-s-2 border-line-strong ps-3 whitespace-pre-wrap wrap-anywhere"
+      >
+        <Parts parts={parts} />
+        {hidden === 0 ? null : (
+          <>
+            <p className="text-attention">{t("approval.cut", { number: count(hidden, locale) })}</p>
+            <Parts parts={tail} />
+          </>
+        )}
+      </div>
+    );
   return (
     <>
       <ScrollBox label={label} dir={dir} fromEnd={opened}>
@@ -128,14 +147,20 @@ export function LongText({ text, label, words = false }: TextProps) {
   );
 }
 
-/** A path, a site or a name on one line of its own, which wraps. */
-export function LineText({ text }: { readonly text: string }) {
+interface LineProps {
+  readonly text: string;
+  /** Words run in their own direction. A path, a site or a name of a tool runs left to right. */
+  readonly words?: boolean;
+}
+
+/** A path, a site, a name or a few words in one line, which wraps. */
+export function LineText({ text, words = false }: LineProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const { path } = use(ShownRoom);
   const { parts, tail, hidden } = useMemo(() => shownText(text, path, true), [text, path]);
   return (
-    <bdi dir="ltr" className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+    <bdi dir={words ? "auto" : "ltr"} className="min-w-0 whitespace-pre-wrap wrap-anywhere">
       <Parts parts={parts} />
       {hidden === 0 ? null : (
         <>

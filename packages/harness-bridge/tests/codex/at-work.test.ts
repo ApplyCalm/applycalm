@@ -83,12 +83,12 @@ void test("a change and a command stay from their start to their end", () => {
 async function cards(change: unknown, meanwhile?: () => void) {
   const asked: HarnessAsk[] = [];
   const stood: boolean[] = [];
-  const { answer, heard } = ownSetupAnswers((ask, _gone, stands) => {
+  const { answer, heard } = ownSetupAnswers(async (ask, _gone, stands) => {
     asked.push(ask);
-    stood.push(stands());
+    stood.push(await stands());
     meanwhile?.();
-    if (meanwhile !== undefined) stood.push(stands());
-    return Promise.resolve({ allowed: true });
+    if (meanwhile !== undefined) stood.push(await stands());
+    return { allowed: true };
   });
   await Effect.runPromise(heard(started(changing(change))));
   const method = "item/fileChange/requestApproval";

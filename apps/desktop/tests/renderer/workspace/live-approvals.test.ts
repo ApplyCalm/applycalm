@@ -88,6 +88,22 @@ void test("each answer ends its own request, in the run that asked", () => {
   );
 });
 
+void test("a step in the page the person allowed leaves no line, and any other end leaves one", () => {
+  const ends = ["allowed", "refused", "unanswered", "overtaken"] as const;
+  const events = ends.flatMap((answer, index) => [
+    { ...asked(index + 1, 10 + index * 2), asks: "steps" } as const,
+    ended(index + 1, answer, 11 + index * 2),
+  ]);
+  assert.deepEqual(
+    cards(shown([events], [])).map(({ number, answer }) => [number, answer]),
+    [
+      [2, "refused"],
+      [3, "unanswered"],
+      [4, "overtaken"],
+    ],
+  );
+});
+
 void test("a request no longer waiting, with no end kept, asks for nothing", () => {
   const application = shown([[asked(1, 12)]], []);
   assert.notEqual(application.waiting, "approval");

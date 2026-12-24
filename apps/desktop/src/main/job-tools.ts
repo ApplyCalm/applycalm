@@ -33,6 +33,7 @@ import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
 import { hostOf, pageOfTurn } from "./turn-page.ts";
 import { oneReach } from "./turn-reach.ts";
+import { askedTab, turnSteps } from "./turn-steps.ts";
 import { barMoved, type FillControl, fillOwner, formHeld, keepPersonsTab } from "./fill-control.ts";
 
 // How long the harness waits for one of ApplyCalm's tools. Reading a slow page takes the longest.
@@ -382,15 +383,20 @@ async function toolsOf(
     helpers: () => turnHelpers(runs, scope, made),
     page,
   });
+  const steps = turnSteps(runs, scope, () => owner()?.taken);
   if (scope.tools === undefined) {
-    const browsing = browserCalls(options, scope, await reach.browser());
+    const tab = askedTab(await reach.browser(), steps);
+    const browsing = browserCalls(options, scope, tab.asked);
     return startRunTools({ folder: options.folder, application, run }, browsing, {
       answered: () => options.changed(application),
-      handedOver: () => firstHandedOver(runs, scope, made),
+      handedOver: () => {
+        firstHandedOver(runs, scope, made);
+        tab.withdraw();
+      },
       site: () => hostOf(page().getURL()),
     });
   }
-  return scope.tools({ run, ...reach, fields: (stops) => fieldsNow(reader, stops) });
+  return scope.tools({ run, ...reach, steps, fields: (stops) => fieldsNow(reader, stops) });
 }
 
 /**

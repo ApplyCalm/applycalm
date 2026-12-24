@@ -1,5 +1,6 @@
 // What the agent asks before it acts, in a run with the person's own setup (ARCHITECTURE §3.3), as
-// T3 Code's TimelinePendingApprovalRow.tsx shows it. A yes holds for this one request.
+// T3 Code's TimelinePendingApprovalRow.tsx shows it, and in the mode that asks before each step
+// (§4.4). A yes holds for this one request.
 import type { AskAccess, AskChange } from "@applycalm/harness-bridge/asks";
 import { Button, Icon } from "@applycalm/ui";
 import { Check, Shield, ShieldQuestionMark, X } from "lucide-react";
@@ -10,6 +11,7 @@ import { changedText } from "./approval-changes.ts";
 import type { ApprovalItem } from "./approval-item.ts";
 import { ApprovalQuestions } from "./ApprovalQuestions.tsx";
 import { Line, type Row, Rows, Text } from "./ApprovalParts.tsx";
+import { ApprovalSteps } from "./ApprovalSteps.tsx";
 import { type Judged, leavesOut, roomAt, ShownRoom } from "./approval-shown.ts";
 import { approvalLine, approvalTitle } from "./approval-words.ts";
 import { CARD, HEADING } from "./Cards.tsx";
@@ -85,6 +87,7 @@ function Server({ ask }: { readonly ask: Ask<"server"> }) {
 function Asked({ ask }: { readonly ask: Judged }) {
   const { t } = useTranslation();
   if (ask.kind === "server") return <Server ask={ask} />;
+  if (ask.kind === "steps") return <ApprovalSteps steps={ask.steps} />;
   return (
     <>
       {ask.kind === "command" ? <Command ask={ask} /> : null}
@@ -135,6 +138,10 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
   const [presses, setPresses] = useState(0);
   const room = useMemo(() => roomAt(presses), [presses]);
   const partly = useMemo(() => leavesOut(ask, room), [ask, room]);
+  const allows: Partial<Record<Judged["kind"], string>> = {
+    permissions: t("approval.allowWork"),
+    steps: t("approval.allowSteps"),
+  };
   return (
     <ShownRoom value={room}>
       <Asked ask={ask} />
@@ -148,7 +155,7 @@ function YesOrNo({ waiting, ask }: YesOrNoProps) {
           disabled={noYes || partly}
           onClick={() => answer({ allowed: true })}
         >
-          {ask.kind === "permissions" ? t("approval.allowWork") : t("approval.allow")}
+          {allows[ask.kind] ?? t("approval.allow")}
         </Button>
         <Button disabled={off} onClick={() => answer({ allowed: false })}>
           {t("approval.refuse")}

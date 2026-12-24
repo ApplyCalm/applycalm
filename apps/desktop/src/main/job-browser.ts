@@ -2,8 +2,9 @@
 // the run's feed. A call still in flight when its turn ends, as at the person's Stop, acts and
 // records nothing after the end.
 import { join } from "node:path";
-import { actTab } from "@applycalm/browser-engine/act";
+import { type ActResult, type ActScope, actTab } from "@applycalm/browser-engine/act";
 import { forgetBoxes } from "@applycalm/browser-engine/boxes";
+import type { Act } from "@applycalm/browser-engine/guard/act";
 import {
   LOAD_LIMIT_MS,
   type NavigateResult,
@@ -99,6 +100,11 @@ function theirsChecked(reader: PageReader, theirs: () => boolean): PageReader {
   };
 }
 
+/** The tab's tools, whose acts can stop just before they change the page (step-asks.ts). */
+export interface TabRun extends BrowserRun {
+  readonly act: (action: Act, before?: ActScope["before"]) => Promise<ActResult>;
+}
+
 type ActArgs = Parameters<typeof actTab>;
 
 /** Takes `action` on the tab `reader` reads, refused once `theirs` says the tab is the person's. */
@@ -124,9 +130,9 @@ function actHandler(
   reader: PageReader,
   scope: TurnRun,
   turn: TurnOfTab,
-): BrowserRun["act"] {
+): TabRun["act"] {
   const matchPlaybook = playbookMatcher(options.playbooks);
-  return async (action) => {
+  return async (action, before) => {
     if (turn.theirs()) return PERSONS_TAB;
     const dir = await options.workspace(applicationFolder(scope.application));
     const { sites } = await options.workspace(confirmedSite(scope.application));
@@ -140,6 +146,7 @@ function actHandler(
       },
       taken: turn.owner()?.taken,
       playbookFor: matchPlaybook,
+      before,
     };
     if (scope.ended.aborted) throw new Error("The turn has ended.");
     return actUnlessTheirs(reader, scopeOfAct, action, turn.theirs);
@@ -152,7 +159,7 @@ export function browserRun(
   reader: PageReader,
   scope: TurnRun,
   turn: TurnOfTab,
-): BrowserRun {
+): TabRun {
   const { workspace, changed } = options;
   const { application, link, run, ended } = scope;
   // What the agent began stops as the turn ends or the person takes the tab the turn drives.
