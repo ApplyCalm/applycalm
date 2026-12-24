@@ -33,6 +33,24 @@ export interface StayOpen {
   readonly quitting: () => void;
 }
 
+/**
+ * Asks at each close until the person has once agreed. Their answer counts at once and until the
+ * app quits. Keeping it for the next start goes on meanwhile, as the window can be asked for then.
+ */
+export function untilAgreed(
+  kept: () => boolean,
+  ask: () => Promise<boolean>,
+  keep: () => Promise<unknown>,
+): () => Promise<boolean> {
+  let agreed = false;
+  return async () => {
+    if (agreed || kept()) return true;
+    agreed = await ask();
+    if (agreed) void keep();
+    return agreed;
+  };
+}
+
 export function stayOpen(options: StayOptions): StayOpen {
   let state: "open" | "closing" | "asking" | "closed" | "quitting" = "open";
   /** Takes the icon away and calls off a hiding still to come. */

@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { stayOpen } from "../../src/main/stay-open.ts";
+import { stayOpen, untilAgreed } from "../../src/main/stay-open.ts";
 
 /** An app with one window, whose answers the test sets, and what was done to it, in order. */
 function appWith(answers: { iconShows?: boolean; agreed?: boolean } = {}) {
   const did: string[] = [];
   const box = Promise.resolve(answers.agreed ?? true);
-  const state = { phones: true, held: Promise.withResolvers<void>(), shown: 0, box };
+  const agreed = (): Promise<boolean> => {
+    did.push("ask");
+    return state.box;
+  };
+  const state = { phones: true, held: Promise.withResolvers<void>(), shown: 0, box, agreed };
   state.held.resolve();
   const stays = stayOpen({
     needed: () => state.phones,
@@ -14,10 +18,7 @@ function appWith(answers: { iconShows?: boolean; agreed?: boolean } = {}) {
       await state.held.promise;
       return answers.iconShows ?? true;
     },
-    agreed: () => {
-      did.push("ask");
-      return state.box;
-    },
+    agreed: () => state.agreed(),
     showIcon: () => {
       state.shown += 1;
       return { remove: () => (state.shown -= 1) };
@@ -137,6 +138,23 @@ void test("the answer in the box counts, also when something brought the window 
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual([did, state.shown, stays.closed()], [["ask", does], icons, agreed]);
   }
+});
+
+void test("a window asked for while the answer is still being kept stays, and nothing asks again", async () => {
+  const { stays, state, did, close } = appWith();
+  const writing = Promise.withResolvers<void>();
+  const keep = () => writing.promise.catch((error: unknown) => did.push(String(error)));
+  state.agreed = untilAgreed(() => false, state.agreed, keep);
+  await close();
+  stays.opened();
+  assert.deepEqual([did, state.shown, stays.closed()], [["ask", "hide", "hide no more"], 0, false]);
+  await close();
+  assert.deepEqual([did.splice(0).slice(3), stays.closed()], [["hide"], true]);
+  // An answer that cannot be kept is told of, and still counts until the app quits.
+  writing.reject(new Error("The disk is full"));
+  stays.opened();
+  await close();
+  assert.deepEqual(did, ["hide no more", "Error: The disk is full", "hide"]);
 });
 
 void test("a quit while the box is open does nothing more once it is answered", async () => {
