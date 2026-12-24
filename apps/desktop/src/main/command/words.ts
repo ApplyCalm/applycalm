@@ -24,6 +24,7 @@ export const USAGE = {
   list: "list [--json]",
   show: "show NUMBER [--json]",
   start: "start LINK [--wait]",
+  startInput: "start - [--wait]",
   send: "send NUMBER TEXT",
   sendInput: "send NUMBER -",
 } as const;
