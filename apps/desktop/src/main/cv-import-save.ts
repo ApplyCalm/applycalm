@@ -187,16 +187,20 @@ function saidAsFound(found: ProposedEntry, input: ImportSave, { offered, held }:
 }
 
 /**
+ * The entries the file of `read` holds. An entry names its files and a CV its entries, and the
+ * agent may have written only one of the two.
+ */
+const heldBy = (read: ProposedCv, { entries }: ImportProposal) =>
+  entries.filter((entry) => read.entryIds.includes(entry.id) || entry.files.includes(read.file));
+
+/**
  * Whether what is saved says all that the file of `read` says, in its words: its contact facts,
- * its title and each entry it shows. Then the file goes to employers. An entry names its files and
- * a CV its entries, and the agent may have written only one of the two.
+ * its title and each entry it holds. Then the file goes to employers.
  */
 function leftAsRead(read: ProposedCv, input: ImportSave, found: ImportProposal, saving: Saving) {
   const kept = input.cvs.find((cv) => cv.file === read.file);
   if (kept?.title.trim() !== read.title.trim() || !saysHeld(read, saving.profile)) return false;
-  return found.entries
-    .filter((entry) => read.entryIds.includes(entry.id) || entry.files.includes(read.file))
-    .every((entry) => saidAsFound(entry, input, saving));
+  return heldBy(read, found).every((entry) => saidAsFound(entry, input, saving));
 }
 
 /** Saves one CV of `proposal` with the entries it shows, and the file it came from. */
@@ -204,7 +208,12 @@ const saveCv = (
   read: ProposedCv,
   kept: ImportSave["cvs"][number],
   rows: { readonly ids: ReadonlyMap<string, number>; readonly keptOut: ReadonlySet<number> },
-  original: { readonly folder: string; readonly file?: GivenCvFile; readonly goes: boolean },
+  original: {
+    readonly folder: string;
+    readonly file?: GivenCvFile;
+    readonly holds: readonly ProposedEntry[];
+    readonly goes: boolean;
+  },
 ) =>
   Effect.gen(function* () {
     // A CV shows no entry My profile keeps out of CVs, and shows one the files name twice
@@ -214,7 +223,8 @@ const saveCv = (
     const { language, summary } = read;
     const id = yield* addCv({ ...kept, language, summary, entryIds, template: TEMPLATE });
     if (original.file === undefined) return;
-    yield* keepOriginal(original.folder, id, original.file);
+    const inFile = original.holds.flatMap((entry) => rows.ids.get(entry.id) ?? []);
+    yield* keepOriginal(original.folder, id, original.file, [...new Set(inFile)]);
     if (!original.goes) yield* sendOriginal(id, false);
   });
 
@@ -236,7 +246,8 @@ export const saveImport = (proposal: ImportProposal, input: ImportSave, original
         if (read === undefined) continue;
         const file = originals.files.find((one) => one.name === kept.file);
         const goes = leftAsRead(read, input, proposal, { offered, held, profile });
-        const own = { folder: originals.folder, goes, ...(file && { file }) };
+        const holds = heldBy(read, proposal);
+        const own = { folder: originals.folder, goes, holds, ...(file && { file }) };
         yield* saveCv(read, kept, { ids, keptOut }, own);
       }
     }),

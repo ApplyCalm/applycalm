@@ -3,8 +3,10 @@ import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { listOriginals } from "@applycalm/core/cv-originals";
-import { addEntry, type Entry } from "@applycalm/core/profile";
+import { listOriginals, sendOriginal } from "@applycalm/core/cv-originals";
+import { listCvs } from "@applycalm/core/cvs";
+import { changeEntry } from "@applycalm/core/keep-out";
+import { addEntry, type Entry, listEntries } from "@applycalm/core/profile";
 import { storageLayer } from "@applycalm/core/storage";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
 import { Effect } from "effect";
@@ -108,6 +110,33 @@ void test("a file goes out with no entry the person unticked, also when the CV's
   const one = { ...INPUT, cvs: [english] };
   assert.deepEqual(await going({ ...one, keep: ["zines"] }, unlisted), { [EN]: false });
   assert.deepEqual(await going(one, unlisted), { [EN]: true }, "every entry was kept");
+});
+
+void test("a file stops when an entry it holds is kept out of CVs later, though its CV lists it not", async () => {
+  const [design] = PROPOSAL.cvs;
+  const [english] = INPUT.cvs;
+  assert.ok(design && english);
+  const unlisted = { ...PROPOSAL, cvs: [{ ...design, entryIds: ["zines"] }] };
+  const folder = fresh();
+  const input = { ...INPUT, cvs: [english] };
+  await run(folder, saveImport(unlisted, input, { folder, files: GIVEN }));
+  const [saved] = await run(folder, listCvs);
+  const rows = await run(folder, listEntries);
+  const handoff = rows.find((row) => row.title === "Design handoff kit");
+  const zines = rows.find((row) => row.title === "Zine archive");
+  assert.ok(saved && handoff && zines);
+  const { id, ...entry } = handoff;
+  assert.deepEqual(saved.entryIds, [zines.id], "the CV shows the entries of its own list");
+  const goes = async () => (await run(folder, listOriginals(folder))).get(saved.id)?.goes;
+  assert.equal(await goes(), true);
+  // No CV of ApplyCalm shows the entry, so none is named to the person.
+  await run(folder, changeEntry(id, { ...entry, useInCvs: false }, []));
+  assert.equal(await goes(), false);
+  // The person may still choose the file, and another change stops it again.
+  await run(folder, sendOriginal(saved.id, true));
+  assert.equal(await goes(), true);
+  await run(folder, changeEntry(id, { ...entry, useInCvs: false, title: "Another kit" }, []));
+  assert.equal(await goes(), false);
 });
 
 void test("a file that says other words than My profile holds of an entry does not go by itself", async () => {

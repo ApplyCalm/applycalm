@@ -26,21 +26,24 @@ export const factsOf = (profile: Profile | undefined) => [
 
 /**
  * The mark of CV `id` as it is now: its own words and template, the person's contact facts, and each
- * entry it shows with the job that entry is under. Its name is the person's label.
+ * entry it shows with the job that entry is under. Its name is the person's label. `held` are the
+ * entries its own file holds, which count too: the file may hold one the CV does not show.
  */
-export const cvMark = (id: number) =>
+export const cvMark = (id: number, held: readonly number[]) =>
   Effect.gen(function* () {
     const cv = (yield* everyCv).find((one) => one.id === id);
     if (cv === undefined) return yield* new CvNotFound({ id });
     const profile = yield* loadProfile;
     const entries = new Map((yield* listEntries).map((entry) => [entry.id, entry]));
-    const shown = cv.entryIds.map((entryId) => {
+    const wordsOf = (entryId: number) => {
       const entry = entries.get(entryId);
       const job = entry?.roleId ? entries.get(entry.roleId) : undefined;
       return [entry && said(entry), job && said(job)];
-    });
+    };
+    const shown = cv.entryIds.map(wordsOf);
+    const inFile = held.map((entryId) => [entries.get(entryId)?.useInCvs, ...wordsOf(entryId)]);
     const { language, title, summary, template, skillOrder } = cv;
     const contact = [...factsOf(profile), profile?.links];
-    const content = [language, title, summary, template, skillOrder, contact, shown];
+    const content = [language, title, summary, template, skillOrder, contact, shown, inFile];
     return createHash("sha256").update(JSON.stringify(content)).digest("hex");
   });

@@ -13,6 +13,7 @@ import { keepMessage } from "@applycalm/core/messages";
 import { askQuestion } from "@applycalm/core/questions";
 import {
   addRunEvent,
+  append,
   askSite,
   endRun,
   proposeRoute,
@@ -204,6 +205,11 @@ void test("a phone hears the person's own CV file by its name, before they appro
   await workspace(saveApproval(folder, messages, own, bytes));
   const last = await seen();
   assert.deepEqual([last.cvChanges, last.cvSaved, last.ownSent], [null, true, given.name]);
+  // The form took no PDF, so it holds ApplyCalm's Word file of the same CV.
+  const run = await workspace(startRun(application, "codex"));
+  const at = new Date().toISOString();
+  await workspace(append(run, [{ kind: "attached", field: "CV", file: "resume.docx", at }]));
+  assert.equal((await seen()).ownSent, undefined);
 });
 
 void test("Stop names the turn at work, and Try again waits until it is over", () =>

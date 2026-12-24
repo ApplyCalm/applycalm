@@ -41,11 +41,13 @@ const Row = Schema.Struct({
   size: Schema.Int,
   digest: Schema.String,
   hasText: Schema.BooleanFromBit,
+  /** The profile entries an import found in it. */
+  entryIds: Schema.fromJsonString(Schema.Array(Schema.Int)),
   sentFor: Schema.NullOr(Schema.String),
 });
 
 /** The file kept for a CV, with whether it goes to employers as the CV stands now. */
-export interface CvOriginal extends Omit<typeof Row.Type, "sentFor"> {
+export interface CvOriginal extends Omit<typeof Row.Type, "sentFor" | "entryIds"> {
   readonly goes: boolean;
 }
 
@@ -101,8 +103,16 @@ function replaceFile(workspace: string, cv: number, file: string, bytes: Uint8Ar
   for (const folder of [cvs, workspace]) syncFolder(folder);
 }
 
-/** Keeps `given` as CV `cv`'s own file, which goes to employers. Run it in `withOriginals`. */
-export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) =>
+/**
+ * Keeps `given` as CV `cv`'s own file, which goes to employers. `entryIds` are the profile entries
+ * found in it, none when nothing read it. Run it in `withOriginals`.
+ */
+export const keepOriginal = (
+  workspace: string,
+  cv: number,
+  given: GivenCvFile,
+  entryIds: readonly number[] = [],
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const file = cvFileName(given.name, given.kind);
@@ -114,7 +124,8 @@ export const keepOriginal = (workspace: string, cv: number, given: GivenCvFile) 
       bytes: given.bytes.length,
       digest: digestOf(given.bytes),
       has_text: given.hasText ? 1 : 0,
-      sent_for: yield* cvMark(cv),
+      entry_ids_json: JSON.stringify(entryIds),
+      sent_for: yield* cvMark(cv, entryIds),
     };
     yield* sql`INSERT OR REPLACE INTO cv_originals ${sql.insert(row)}`;
     yield* Effect.sync(() => replaceFile(workspace, cv, file, given.bytes));
@@ -126,7 +137,8 @@ const readRows = Effect.gen(function* () {
     Request: Schema.Void,
     Result: Row,
     execute: () => sql`
-      SELECT cv_id AS cv, name, file, kind, bytes AS size, digest, has_text AS hasText, sent_for AS sentFor
+      SELECT cv_id AS cv, name, file, kind, bytes AS size, digest, has_text AS hasText,
+        entry_ids_json AS entryIds, sent_for AS sentFor
       FROM cv_originals ORDER BY cv_id
     `,
   });
@@ -176,8 +188,11 @@ export const originalBytes = (workspace: string, original: Kept) =>
     }),
   );
 
-const standing = ({ sentFor, ...original }: typeof Row.Type) =>
-  Effect.map(cvMark(original.cv), (mark): CvOriginal => ({ ...original, goes: sentFor === mark }));
+const standing = ({ sentFor, entryIds, ...original }: typeof Row.Type) =>
+  Effect.map(cvMark(original.cv, entryIds), (mark): CvOriginal => ({
+    ...original,
+    goes: sentFor === mark,
+  }));
 
 /** The file kept for CV `cv`, by its record alone, so it takes no time in a transaction. */
 export const originalOf = (cv: number) =>
@@ -226,11 +241,12 @@ export const sendOriginal = (cv: number, goes: boolean) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const choosing = Effect.gen(function* () {
-      const mark = goes ? yield* cvMark(cv) : null;
-      const changed = yield* sql<{ cv: number }>`
-        UPDATE cv_originals SET sent_for = ${mark} WHERE cv_id = ${cv} RETURNING cv_id AS cv
-      `;
-      if (changed.length === 0) yield* new CvNotFound({ id: cv });
+      const row = (yield* readRows).find((one) => one.cv === cv);
+      if (row === undefined) return yield* new CvNotFound({ id: cv });
+      const mark = goes ? yield* cvMark(cv, row.entryIds) : null;
+      return yield* Effect.asVoid(
+        sql`UPDATE cv_originals SET sent_for = ${mark} WHERE cv_id = ${cv}`,
+      );
     });
     yield* sql.withTransaction(choosing);
   });

@@ -79,6 +79,14 @@ for (const [language, appearance] of LOOKS) {
         await shown(swaps);
         await attachmentShot(page, join(shots, `template-${language}-${appearance}.png`));
 
+        // Another template sends ApplyCalm's PDF, and the page says so with no visit in between.
+        const templates = page.getByRole("radiogroup", { name: say("cvs.template"), exact: true });
+        await templates
+          .getByRole("radio", { name: new RegExp(`^${say("cvs.modern")}`, "u") })
+          .click();
+        await shown(choice(page, say, "sentFile.made").and(chosen), { timeout: STEP_MS });
+        assert.deepEqual([await preview.count(), await swaps.count()], [0, 0]);
+
         rmSync(folder, { recursive: true });
         await openSupport(page, say);
         await shown(page.getByText(say("cvs.noOwn"), { exact: true }), { timeout: STEP_MS });

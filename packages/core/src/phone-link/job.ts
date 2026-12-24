@@ -143,7 +143,7 @@ export const PhoneJob = Schema.Struct({
   ),
   /** Whether the approved CV's PDF can be asked for, which is always ApplyCalm's. */
   cvSaved: Schema.Boolean,
-  /** The name of the person's own file, when they approved that in place of the PDF. */
+  /** The name of the person's own file, when they approved it and the form took no other. */
   ownSent: Schema.optionalKey(Schema.String),
 });
 export type PhoneJob = typeof PhoneJob.Type;
