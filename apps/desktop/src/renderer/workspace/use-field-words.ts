@@ -1,7 +1,7 @@
 import type { FieldKind, PointedField } from "@applycalm/core/message-fields";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { count, isolated } from "../format.ts";
+import { count, isolated, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 
 /** What the app calls each kind of field. */
@@ -32,20 +32,33 @@ export interface FieldWords {
   readonly kind: string;
 }
 
-export function useFieldWords(): (field: PointedField) => FieldWords {
-  const { t } = useTranslation();
-  const locale = useLocale();
+type WordsOf = (field: PointedField, among?: readonly PointedField[]) => FieldWords;
+
+/** Names a field by its question and group, and by what is over it when another `among` reads the same. */
+export function fieldWordsIn(t: TFunction, locale: Locale): WordsOf {
   const asked = ({ question, group = "" }: PointedField) => {
     if (question === "") return group === "" ? t("point.unnamed") : group;
     return group === ""
       ? question
       : t("point.inGroup", { group: isolated(group), question: isolated(question) });
   };
-  return (field) => {
-    const [name, { nth, of }] = [asked(field), field];
+  const alike = (one: PointedField, other: PointedField) =>
+    asked(one) === asked(other) && one.nth === other.nth && one.of === other.of;
+  return (field, among = []) => {
+    const { nth, of, over = "" } = field;
+    const twin = among.some((other) => alike(field, other) && (other.over ?? "") !== over);
+    const name =
+      twin && over !== ""
+        ? t("point.inGroup", { group: isolated(over), question: isolated(asked(field)) })
+        : asked(field);
     const kind = kindsIn(t)[field.kind];
     if (of === 1) return { name, place: "", whole: name, kind };
     const place = t("point.place", { nth: count(nth, locale), of: count(of, locale) });
     return { name, place, whole: t("point.numbered", { name: isolated(name), place }), kind };
   };
+}
+
+export function useFieldWords(): WordsOf {
+  const { t } = useTranslation();
+  return fieldWordsIn(t, useLocale());
 }
