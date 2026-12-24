@@ -120,14 +120,13 @@ export function keptTabs<T extends Tabs>(
   };
   const next = (application: number) =>
     of(application) ?? (agents !== undefined && free(agents) ? agents : tabs.find(free));
-  const bind = ({ page }: T, application: number) => tabOwners.bindPrimary(page.id, application);
   const persons = (application: number | undefined) => {
     const has = of(application) ?? nobodys(application);
     if (has !== undefined) return has;
     const spare =
       tabs.length <= MOST_KEPT ? undefined : tabs.find((one) => one !== agents && free(one));
     const made = spare ?? add();
-    if (application !== undefined) bind(made, application);
+    if (application !== undefined) tabOwners.bindPersons(made.page.id, application);
     return made;
   };
   return {
@@ -156,7 +155,7 @@ export function keptTabs<T extends Tabs>(
     take: (application) => {
       agents = next(application) ?? add();
       // Its own at once, so nothing the person does on a page of nobody's reaches the turn.
-      if (ownerOf(agents) === undefined) bind(agents, application);
+      if (ownerOf(agents) === undefined) tabOwners.bindPrimary(agents.page.id, application);
     },
   };
 }

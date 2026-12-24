@@ -10,12 +10,12 @@ import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { FIELDS_MOST } from "../../../../packages/core/src/message-fields.ts";
 import { startFormServer } from "../forms/server.ts";
-import { LIMIT, setPageSize, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
+import { LIMIT, setPageSize, shown, shownWhen, startApp, STEP_MS, watchFront } from "./app.ts";
 import { browserBar, handoff, read, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
 import { appWith, attachmentShot, IMPORT_TURN, importCvs } from "./fit-steps.ts";
 import { agentEdge, boxOf, drag, middle, wide } from "./frame-steps.ts";
 import { connected } from "./helper-steps.ts";
-import { send } from "./job-steps.ts";
+import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -164,24 +164,31 @@ for (const [language, appearance] of [
 
 void test("the row says when the page is not the application's to read yet", LIMIT, async () => {
   const say = messagesOf("en");
-  const app = await appWith("point-row-early", "en", [IMPORT_TURN, { calls: [] }, { calls: [] }]);
+  const first = await appWith("point-row-early", "en", [IMPORT_TURN, { calls: [] }]);
+  let id = "";
+  try {
+    await importCvs(first.page);
+    await send(first.page, say, FORM);
+    await untilEnded(first.page, "ended");
+    id = shownId(first.page);
+  } finally {
+    await first.close();
+  }
+  // Since the app started again no turn of the application had a tab, so the page the person opens
+  // there is theirs alone.
+  const app = await startApp(first.userData, { language: "en", appearance: "light" });
   const { page } = app;
   try {
-    await importCvs(page);
-    await send(page, say, FORM);
-    await untilEnded(page, "ended");
+    await shown(page.locator("[data-part=sidebar]"));
+    await page.evaluate((application) => {
+      location.hash = `#workspace/${application}`;
+    }, id);
     const field = page.getByRole("textbox", { name: say("browser.address") });
     await field.fill(FORM);
     await field.press("Enter");
     await shown(browserBar(page).getByText("Apply to Orchard Bakery").first(), {
       timeout: STEP_MS,
     });
-    // The next application's turn takes the tab, which still shows the page of the first.
-    await page.getByRole("button", { name: say("start.newApplication"), exact: true }).click();
-    await shownWhen(page, () => location.hash.endsWith("workspace/new"));
-    await send(page, say, `${FORM}?job=2`);
-    await shownWhen(page, () => /workspace\/\d+$/u.test(location.hash));
-    await untilEnded(page, "ended");
     await pointButton(page).click();
     await shown(page.getByText(say("point.notYet"), { exact: true }));
     assert.equal(await pointButton(page).getAttribute("aria-pressed"), "false");

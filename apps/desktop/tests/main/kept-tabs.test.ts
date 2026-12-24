@@ -151,6 +151,7 @@ void test("a page the person opens takes no tab the agent or another application
     shows.set(9600, 1);
     assert.deepEqual([opens(1), opens(2), opens()], [9600, 9601, 9602]);
     assert.equal(tabOwners.ownerOf(9601), 2, "so a form there is on its own line");
+    assert.equal(tabOwners.turnOf(9601), undefined, "though no turn of it had the tab");
     assert.equal(tabs.agents().page.id, 9600);
     for (let id = 3; tabs.all().length <= MOST_KEPT; id += 1) opens(id);
     // At the most the app keeps, it takes a tab no page needs, but never the agent's.
