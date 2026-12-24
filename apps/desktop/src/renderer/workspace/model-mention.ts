@@ -70,11 +70,7 @@ const squashed = (text: string): string => plain(text).replaceAll(/[^\p{L}\p{M}\
  * Those of `options` that `query` finds: the ones with a word that begins with each of its words, or
  * else, as "gpt55" for GPT-5.5, those that hold it once both lose their marks and spaces.
  */
-export function named<O>(
-  options: readonly O[],
-  nameOf: (option: O) => string,
-  query: string,
-): readonly O[] {
+function search<O>(options: readonly O[], nameOf: (option: O) => string, query: string) {
   const words = plain(query)
     .split(/[^\p{L}\p{M}\p{N}.]+/u)
     .filter(Boolean);
@@ -84,8 +80,26 @@ export function named<O>(
   });
   const whole = squashed(query);
   return begins.length > 0
-    ? begins
-    : options.filter((option) => squashed(nameOf(option)).includes(whole));
+    ? { begins: true, options: begins }
+    : {
+        begins: false,
+        options: options.filter((option) => squashed(nameOf(option)).includes(whole)),
+      };
+}
+
+/**
+ * What `query` finds in each of `groups`, searched by itself so that a find in one hides none of
+ * another. The groups where it begins a word stand first.
+ */
+export function named<O>(
+  groups: readonly (readonly O[])[],
+  nameOf: (option: O) => string,
+  query: string,
+): readonly O[] {
+  const found = groups.map((options) => search(options, nameOf, query));
+  return [true, false].flatMap((first) =>
+    found.filter(({ begins }) => begins === first).flatMap(({ options }) => options),
+  );
 }
 
 /** What a search looks in to find a model. */

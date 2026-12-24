@@ -1,5 +1,5 @@
 // The state of the message box's "@" menu, one list with one search, as T3 Code's: the other
-// applications, the agent menu's models and the profile's entries, and the pick of one.
+// applications, the profile's entries and the agent menu's models, and the pick of one.
 import { type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { Agent } from "../../shared/job.ts";
@@ -32,14 +32,14 @@ const keyOf = ({ key }: MenuOption): string => key;
 const nameOf = (option: MenuOption): string =>
   option.kind === "model" ? modelName(option.model) : mentionName(option.mention);
 
-/** Every row there is, in T3 Code's order: applications, then models, then the profile. */
-function optionsOf(models: readonly AskedModel[], mentions: readonly Mention[]): MenuOption[] {
+/** Every row there is, by its group: what a message mentions, then the models, as T3 Code's. */
+function groupsOf(models: readonly AskedModel[], mentions: readonly Mention[]): MenuOption[][] {
   const rowsOf = (wanted: Mention["kind"]) =>
     mentions
       .filter(({ kind }) => kind === wanted)
       .map((mention) => ({ kind: wanted, key: mentionKey(mention), mention }));
   const asked = models.map((model) => ({ kind: "model" as const, key: model.key, model }));
-  return [...rowsOf("application"), ...asked, ...rowsOf("entry")];
+  return [rowsOf("application"), rowsOf("entry"), asked];
 }
 
 interface Box {
@@ -71,8 +71,10 @@ export function useModelMenu({ box, change, asking, mentioning, field }: Box, pl
   // A helper is told of no mention, so a message that asks one is offered none.
   const offers = box.asks === undefined ? mentioning : undefined;
   const { offered, failed } = useOfferedMentions(offers, place.focused, reads);
-  const models = asking ? askable(searchGroups, starredGroups(searchGroups, favorites)) : [];
-  const reading = cliReading || searchStatus === "loading";
+  // Nor is a message that mentions something offered a helper's model.
+  const asks = asking !== undefined && box.mentions.length === 0;
+  const models = asks ? askable(searchGroups, starredGroups(searchGroups, favorites)) : [];
+  const reading = asks && (cliReading || searchStatus === "loading");
   // A field whose words the page changes gets the caret at its end, so it is put back.
   const caret = useRef<number>(undefined);
   useLayoutEffect(() => {
@@ -87,7 +89,7 @@ export function useModelMenu({ box, change, asking, mentioning, field }: Box, pl
     options:
       at === undefined
         ? []
-        : named(optionsOf(models, mentionsLeft(offered, box.mentions)), nameOf, at.query),
+        : named(groupsOf(models, mentionsLeft(offered, box.mentions)), nameOf, at.query),
     keyOf,
     holds: true,
     onPick: (option, word) => {
@@ -102,6 +104,14 @@ export function useModelMenu({ box, change, asking, mentioning, field }: Box, pl
       });
     },
   });
-  const full = offered.length > 0 && box.mentions.length >= MENTIONS_MOST;
-  return { ...menu, reading, offers: offered.length > 0, full, failed };
+  const full = box.mentions.length >= MENTIONS_MOST;
+  const modelsLeftOut = asking !== undefined && !asks;
+  return {
+    ...menu,
+    reading,
+    offers: offered.length > 0 || modelsLeftOut,
+    full,
+    modelsLeftOut,
+    failed,
+  };
 }

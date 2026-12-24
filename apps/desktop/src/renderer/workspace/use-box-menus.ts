@@ -1,7 +1,8 @@
 // The menus a word of the message box opens: "/" for a command, and "@" for a model to ask or for
 // what the message mentions.
-import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
-import { type BoxDraft, takesModel } from "./box-draft.ts";
+import type { Mention } from "@applycalm/core/mentions";
+import { type ChangeEvent, type KeyboardEvent, type RefObject, useState } from "react";
+import { type BoxDraft, boxes, takesModel } from "./box-draft.ts";
 import { withoutMentionOf } from "./mention-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
@@ -16,6 +17,19 @@ interface Box extends RecallOf {
   /** The application whose messages may mention others and the profile. */
   readonly mentioning?: string | undefined;
   readonly field: RefObject<HTMLTextAreaElement | null>;
+}
+
+/** Takes out what the message mentions, and says which one went until its mentions change again. */
+function useRemoval({ draftKey, box: { mentions }, change }: Box) {
+  const [last, setLast] = useState<{ mention: Mention; left: BoxDraft["mentions"] }>();
+  if (last !== undefined && last.left !== mentions) setLast(undefined);
+  return {
+    removed: last?.mention,
+    removeMention: (mention: Mention) => {
+      change((now) => withoutMentionOf(now, mention));
+      setLast({ mention, left: boxes.get(draftKey).mentions });
+    },
+  };
 }
 
 const NOTHING = { asking: undefined, mentioning: undefined };
@@ -39,6 +53,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
   const commands = useSlashMenu({ text, change, clearing }, place);
   const models = useModelMenu({ box, change, field, asking, mentioning }, place);
   const recalls = useRecall({ box, change, ...offered });
+  const removal = useRemoval({ box, change, field, ...offered });
   const removeModel = () => {
     change((now) => ({ ...now, asks: undefined }));
     field.current?.focus();
@@ -48,6 +63,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
     commands,
     models,
     removeModel,
+    removal,
     onChange: (event: ChangeEvent<HTMLTextAreaElement>) => {
       recalls.onChange();
       place.onChange(event);
@@ -61,7 +77,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
       event.preventDefault();
       if (asks !== undefined) removeModel();
       // A key held to erase the words stops at what the message mentions.
-      else if (last !== undefined && !event.repeat) change((now) => withoutMentionOf(now, last));
+      else if (last !== undefined && !event.repeat) removal.removeMention(last);
       return true;
     },
     field: {

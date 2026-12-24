@@ -2,7 +2,7 @@
 // Over the box, a press on one shows all the agent is given of it (docs/T3_FEATURES.md §3).
 import { Popover } from "@base-ui/react/popover";
 import type { Mention } from "@applycalm/core/mentions";
-import { BriefcaseBusiness, UserRound, X } from "lucide-react";
+import { BriefcaseBusiness, TriangleAlert, UserRound, X } from "lucide-react";
 import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, IconButton, useInertBehind } from "@applycalm/ui";
@@ -11,14 +11,17 @@ import { useLanguage } from "../i18n.ts";
 import { boxes } from "./box-draft.ts";
 import { draftField } from "./draft-field.ts";
 import { useKept } from "./kept.ts";
-import { mentionKey, withoutMentionOf } from "./mention-draft.ts";
-import { nameIn, titleOf } from "./mention-words.ts";
+import { mentionKey } from "./mention-draft.ts";
+import { nameIn, titleOf, whyNothing } from "./mention-words.ts";
 import { MentionFacts } from "./MentionFacts.tsx";
+import { useMentionFacts } from "./use-mention-facts.ts";
 
 const ICONS = { application: BriefcaseBusiness, entry: UserRound } as const;
 const LIST = "flex max-w-full flex-wrap gap-1";
 const CHIP =
-  "flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-chip border border-line bg-surface text-small text-ink";
+  "flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-chip border bg-surface text-small text-ink";
+// The list cuts what is drawn outside its edges.
+const INSIDE = "focus-visible:-outline-offset-2!";
 
 interface NameProps {
   readonly mention: Mention;
@@ -62,7 +65,7 @@ export function MentionChips({ mentions }: { readonly mentions: readonly Mention
       className={`${LIST} justify-end`}
     >
       {mentions.map((mention) => (
-        <li key={mentionKey(mention)} className={`${CHIP} px-2`}>
+        <li key={mentionKey(mention)} className={`${CHIP} border-line px-2`}>
           <MentionIcon mention={mention} />
           <MentionName mention={mention} />
         </li>
@@ -77,8 +80,12 @@ interface ChipProps extends NameProps {
   readonly onRemove: () => void;
 }
 
+interface PopupProps extends Pick<ChipProps, "list"> {
+  readonly facts: ReturnType<typeof useMentionFacts>["facts"];
+}
+
 /** The chip's popover, as wide as the box, since the browser's view covers what lies under it. */
-function FactsPopup({ application, mention, list }: Omit<ChipProps, "onRemove">) {
+function FactsPopup({ facts, list }: PopupProps) {
   const { t } = useTranslation();
   const { hold, release } = useInertBehind();
   const attach = useCallback((shown: HTMLDivElement | null) => hold(shown), [hold]);
@@ -103,7 +110,7 @@ function FactsPopup({ application, mention, list }: Omit<ChipProps, "onRemove">)
           <Popover.Title className="text-body font-medium">
             {t("composer.mention.gets")}
           </Popover.Title>
-          <MentionFacts application={application} mention={mention} />
+          <MentionFacts facts={facts} />
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
@@ -112,24 +119,35 @@ function FactsPopup({ application, mention, list }: Omit<ChipProps, "onRemove">)
 
 function DraftChip({ application, mention, list, onRemove }: ChipProps) {
   const { t } = useTranslation();
+  const { facts, read } = useMentionFacts({ application, mention });
   const name = nameIn(t, mention);
+  const why = typeof facts === "object" && "gone" in facts ? whyNothing(t, facts) : undefined;
+  const says =
+    why === undefined
+      ? t("composer.mention.open", { name })
+      : t("composer.mention.openNothing", { name, why });
   return (
-    <li className={`${CHIP} pe-1`}>
-      <Popover.Root>
+    <li className={`${CHIP} border-line-strong pe-1`}>
+      <Popover.Root onOpenChange={() => void read()}>
         <Popover.Trigger
           data-part="mention"
-          aria-label={t("composer.mention.open", { name })}
-          title={t("composer.mention.open", { name })}
-          className={`flex h-full min-w-0 items-center gap-1.5 rounded-chip ps-2 pe-1 hover:bg-lit data-popup-open:bg-lit ${FOCUS}`}
+          aria-label={says}
+          title={says}
+          className={`flex h-full min-w-0 items-center gap-1.5 rounded-chip ps-2 pe-1 hover:bg-lit data-popup-open:bg-lit ${FOCUS} ${INSIDE}`}
         >
-          <MentionIcon mention={mention} />
+          {why === undefined ? (
+            <MentionIcon mention={mention} />
+          ) : (
+            <Icon icon={TriangleAlert} className="text-attention" />
+          )}
           <MentionName mention={mention} />
         </Popover.Trigger>
-        <FactsPopup application={application} mention={mention} list={list} />
+        <FactsPopup facts={facts} list={list} />
       </Popover.Root>
       <IconButton
         icon={X}
         size="small"
+        className={INSIDE}
         name={t("composer.mention.remove", { name })}
         onClick={(event) => {
           // The next chip moves under the pointer, so a double press takes out one.
@@ -140,11 +158,18 @@ function DraftChip({ application, mention, list, onRemove }: ChipProps) {
   );
 }
 
+export interface DraftMentionsProps {
+  readonly draftKey: string;
+  /** The one the person took out last, until the message mentions anything else. */
+  readonly removed: Mention | undefined;
+  readonly onRemove: (mention: Mention) => void;
+}
+
 /** What the message being written mentions, over its box as its files and fields are. */
-export function DraftMentions({ draftKey }: { readonly draftKey: string }) {
+export function DraftMentions({ draftKey, removed, onRemove }: DraftMentionsProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const [{ mentions }, change] = useKept(boxes, draftKey);
+  const [{ mentions }] = useKept(boxes, draftKey);
   const list = useRef<HTMLUListElement>(null);
   const names = listed(
     mentions.map((mention) => nameIn(t, mention)),
@@ -156,11 +181,15 @@ export function DraftMentions({ draftKey }: { readonly draftKey: string }) {
     if (mentions.length > last.current) list.current?.scrollTo({ top: list.current.scrollHeight });
     last.current = mentions.length;
   }, [mentions.length]);
+  const says = () => {
+    if (removed) return t("composer.mention.removed", { name: nameIn(t, removed) });
+    return mentions.length === 0 ? null : t("composer.mention.said", { names });
+  };
   return (
     <>
       {/* The region is there before its words, so a screen reader says them when they come. */}
       <p aria-live="polite" className="sr-only">
-        {mentions.length === 0 ? null : t("composer.mention.said", { names })}
+        {says()}
       </p>
       {mentions.length === 0 ? null : (
         <ul
@@ -176,7 +205,7 @@ export function DraftMentions({ draftKey }: { readonly draftKey: string }) {
               mention={mention}
               list={list}
               onRemove={() => {
-                change((now) => withoutMentionOf(now, mention));
+                onRemove(mention);
                 draftField(draftKey)?.focus();
               }}
             />

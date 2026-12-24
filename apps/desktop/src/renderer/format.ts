@@ -91,8 +91,9 @@ export function dayMonth(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date);
 }
 
-/** A month as the store keeps it, such as 2021-03, in words. */
+/** A month as the store keeps it, such as 2021-03, in words, or a year it keeps alone. */
 export function monthYear(month: string, locale: Locale): string {
+  if (!month.includes("-")) return year(Number(month), locale);
   const style = { month: "short", year: "numeric", timeZone: "UTC" } as const;
   return new Intl.DateTimeFormat(locale, style).format(new Date(`${month}-01T00:00:00Z`));
 }

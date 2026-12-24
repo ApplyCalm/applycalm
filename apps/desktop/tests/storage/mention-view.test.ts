@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { addEntry, type Entry } from "@applycalm/core/profile";
+import { addEntry, type Entry, updateEntry } from "@applycalm/core/profile";
+import { removeEntry } from "@applycalm/core/remove";
 import { mentionView } from "../../src/main/mention-view.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { parseMentions, parseShownFacts } from "../../src/shared/mentions.ts";
@@ -39,7 +40,7 @@ async function opened(name: string) {
   await applicationTo(null, null);
   const entry = await workspace(addEntry(ROLE));
   await workspace(addEntry(SECRET));
-  return { here, other, entry, view: mentionView(workspace) };
+  return { here, other, entry, workspace, view: mentionView(workspace) };
 }
 
 void test("the box is offered the other applications, then the entries it may name", async () => {
@@ -68,8 +69,20 @@ void test("the box shows of a mention what the agent would be given", async () =
     source: "profile",
     entry: { title, org, startDate, endDate, bullets, skills, useInCvs },
   });
-  assert.deepEqual(await facts({ ...entry, title: "Backend Engineer" }), {
-    source: "profile",
-    gone: true,
-  });
+});
+
+void test("the box is told why the agent gets nothing of a mention", async () => {
+  const { here, workspace, view } = await opened("mention-view-why");
+  const [other, entry] = await view.offered(here);
+  assert.ok(other && entry);
+  const why = async (mention: typeof other) => {
+    const facts = parseShownFacts(await view.facts({ application: here, mention }));
+    return "gone" in facts ? [facts.source, facts.why] : undefined;
+  };
+  assert.deepEqual(await why({ ...entry, title: "Backend Engineer" }), ["profile", "renamed"]);
+  assert.deepEqual(await why({ ...other, id: 99 }), ["application", "deleted"]);
+  await workspace(updateEntry(entry.id, { ...ROLE, bullets: SECRET.bullets }));
+  assert.deepEqual(await why(entry), ["profile", "private"]);
+  await workspace(removeEntry(entry.id));
+  assert.deepEqual(await why(entry), ["profile", "deleted"]);
 });

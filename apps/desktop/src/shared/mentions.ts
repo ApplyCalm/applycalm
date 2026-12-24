@@ -14,7 +14,7 @@ export const MentionAskSchema = Schema.Struct({
 });
 export type MentionAsk = typeof MentionAskSchema.Type;
 
-/** What the agent is given of a mention, or that it gets nothing, as the person removed it. */
+/** What the agent is given of a mention, or that it gets nothing, and why. */
 const ShownFactsSchema = Schema.Union([
   Schema.Struct({
     source: Schema.Literal("application"),
@@ -39,6 +39,7 @@ const ShownFactsSchema = Schema.Union([
   Schema.Struct({
     source: Schema.Literals(["profile", "application"]),
     gone: Schema.Literal(true),
+    why: Schema.Literals(["deleted", "renamed", "private"]),
   }),
 ]);
 export type ShownFacts = typeof ShownFactsSchema.Type;

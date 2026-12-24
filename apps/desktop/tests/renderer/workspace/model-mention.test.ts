@@ -46,7 +46,7 @@ const GROUPS: readonly ItemGroup[] = [
   { id: "openCode", label: "OpenCode", items: [item(OPENCODE, "openai/one", "openai/one")] },
 ];
 const MODELS = askable(GROUPS);
-const found = (query: string) => named(MODELS, modelName, query).map(({ key }) => key);
+const found = (query: string) => named([MODELS], modelName, query).map(({ key }) => key);
 
 void test("an @ names a model at the start of any word, up to the caret", () => {
   assert.deepEqual(mentionAt("@", 1), { query: "", start: 0, end: 1 });
@@ -122,7 +122,7 @@ void test("the models the person starred come first, and each model stands once"
     keys.slice(1),
     found("").filter((key) => key !== "claude:claude/opus"),
   );
-  assert.equal(named(models, modelName, "o")[0]?.key, "claude:claude/opus");
+  assert.equal(named([models], modelName, "o")[0]?.key, "claude:claude/opus");
 });
 
 void test("a name finds a model by the start of its words or of its provider's", () => {
@@ -135,4 +135,23 @@ void test("a name finds a model by the start of its words or of its provider's",
   assert.deepEqual(found("pus"), ["claude:claude/opus"]);
   assert.deepEqual(found("gpt55"), ["codex:", "codex:gpt-5.5", "codex-1:gpt-5.5"]);
   assert.deepEqual(found("nobody"), []);
+});
+
+/** The names a search finds among an application, an entry and two models. */
+const findAll = (query: string, ...names: [string, string]) =>
+  named([...names.map((name) => [name]), ["Opus 4.6", "GPT-5.5"]], (name) => name, query);
+
+void test("each group of the menu is searched by itself, and one where a word begins stands first", () => {
+  assert.deepEqual(findAll("pus", "Pusher", "Map renderer"), ["Pusher", "Opus 4.6"]);
+  assert.deepEqual(findAll("gpt55", "Tern Labs", "GPT55 migration"), [
+    "GPT55 migration",
+    "GPT-5.5",
+  ]);
+  assert.deepEqual(findAll("opus", "Magnopus", "Map renderer"), ["Opus 4.6", "Magnopus"]);
+  assert.deepEqual(findAll("", "Tern Labs", "Map renderer"), [
+    "Tern Labs",
+    "Map renderer",
+    "Opus 4.6",
+    "GPT-5.5",
+  ]);
 });
