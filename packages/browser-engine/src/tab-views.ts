@@ -1,6 +1,6 @@
 // How the views of the tabs lie in the window: the one on show in the browser pane, or at the size
 // of the person's phone while it holds that tab (ARCHITECTURE §8).
-import type { Rectangle, WebContents, WebContentsView } from "electron";
+import type { BrowserWindow, Rectangle, WebContents, WebContentsView } from "electron";
 import { markSized } from "./find.ts";
 import { phoneBounds, type PhoneSize } from "./tab-size.ts";
 
@@ -57,4 +57,12 @@ export function sizeFor(tabs: TabViews, id: number, phone: PhoneSize | undefined
   if (phone !== undefined && view !== undefined)
     tabs.sized = { page: id, phone, before: view.getBounds() };
   arrange(tabs);
+}
+
+/** Takes each of `views` out of `window` and closes its page, whatever that page asks. */
+export function closeAll(window: BrowserWindow, views: WebContentsView[]): void {
+  for (const view of views.splice(0)) {
+    if (!window.isDestroyed()) window.contentView.removeChildView(view);
+    pageOf(view)?.close();
+  }
 }

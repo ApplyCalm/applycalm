@@ -1,9 +1,6 @@
 // Makes the view of each tab of a site and what a tab gives a page it opens. No other window or view
 // of the app runs a script in a page's frames, as `electron-security.test.ts` checks.
-import { WebContentsView } from "electron";
-
-/** The saved profile's session, so sign-ins survive a restart (ARCHITECTURE §4.1). */
-export const PROFILE_PARTITION = "persist:applycalm-profile-1";
+import { type Session, WebContentsView } from "electron";
 
 export interface SiteTabOptions {
   /**
@@ -29,11 +26,12 @@ const everyTab = ({ noMoreBoxes, pressReader }: SiteTabOptions) => ({
   nodeIntegration: false,
 });
 
-export const isolatedView = (options: SiteTabOptions) =>
+/** A tab in the `session` of a browser profile, which the pages it opens share. */
+export const isolatedView = (options: SiteTabOptions, session: Session) =>
   new WebContentsView({
     webPreferences: {
       ...everyTab(options),
-      partition: PROFILE_PARTITION,
+      session,
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,

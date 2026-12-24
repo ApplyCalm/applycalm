@@ -116,6 +116,8 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
       if (run === "labelled-cases")
         return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
+      if (run === "profiles")
+        return (await import("./tab-profiles.ts")).profilesOfTab({ page, result });
       if (run?.startsWith("phone-")) return phoneRun(run, { page, result });
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
