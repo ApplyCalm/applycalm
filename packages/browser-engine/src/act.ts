@@ -8,7 +8,7 @@ import { talksBySocket } from "./agent-press.ts";
 import { listOpens } from "./agent-press.ts";
 import { agentUses } from "./box-owner.ts";
 import { boxCame } from "./boxes.ts";
-import { chooseCombobox, type FocusNode } from "./combobox.ts";
+import { chooseCombobox } from "./combobox.ts";
 import type { Offered } from "./combobox-probe.ts";
 import { pressAnswer } from "./answer.ts";
 import { drawnOver } from "./covered.ts";
@@ -25,13 +25,13 @@ import {
   type Element as Control,
   type GuardPlaybook,
   listButton,
-  optionRefused,
   pressedByBrowser,
 } from "./guard/act.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { withElement } from "./links.ts";
 import { mark } from "./marks.ts";
 import { besideButton } from "./opens-list.ts";
+import { chosenIn, type OptionAt, opensDrawnList } from "./options.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
 import { agentMoves, asAgent } from "./presses.ts";
@@ -112,16 +112,6 @@ const ACT_MS = 5000;
 // A scroll moves the page this far, most of a screen of the tab.
 const SCROLL_PX = 600;
 
-interface PageNode extends FocusNode {
-  /** The page the node is in, whose focus the engine follows down through open shadow roots. */
-  readonly ownerDocument: { readonly activeElement: FocusNode | null } | null;
-  readonly options?: ArrayLike<{
-    readonly value: string;
-    readonly label: string;
-    readonly text: string;
-  }>;
-}
-
 type ElementAct = Exclude<Act, { kind: "scroll" }>;
 
 interface PerformState {
@@ -130,6 +120,9 @@ interface PerformState {
   readonly mayDrive?: (() => void) | undefined;
   /** Aborted once the turn ends or the person takes the tab. */
   readonly stops: AbortSignal;
+  /** The option to choose in a <select>. A list the page draws has none before it opens. */
+  readonly option?: OptionAt | undefined;
+  readonly before?: ActScope["before"];
 }
 
 /** How long Playwright waits for an element, and what stops it before it changes the page. */
@@ -143,45 +136,29 @@ const workingOf = ({ page, ended, mayDrive, stops }: PerformState) => ({
 
 /**
  * Chooses the option of a <select>, or of a guarded ARIA combobox or button that opens a list box
- * on any site, whose value or label the agent named. Any other drawn list stays refused as
- * `drawn_list`, so the tab stays the agent's. The turn may end while options are read, so it is
- * checked again before acting.
+ * on any site, whose value or label the agent named. A <select> takes the very option found, so one
+ * the page changed since is not chosen. Of a list the page draws the person said yes to the words
+ * the agent named, so with `before` only an option that shows those words is chosen.
  */
 async function choose(
   element: ElementHandle,
   control: Control,
-  option: string,
+  named: string,
   state: PerformState,
 ): Promise<ActResult> {
-  if (control.tag.toLowerCase() !== "select") {
-    if (!opensDrawnList(control)) return { refused: "drawn_list" };
+  if (state.option === undefined) {
     const working = workingOf(state);
     await leaveLast(working, element);
-    return chooseCombobox(element, control, option, { ...working, timeout: ACT_MS });
+    const byWords = state.before !== undefined;
+    return chooseCombobox(element, control, named, { ...working, timeout: ACT_MS, byWords });
   }
-  const options = await element.evaluate((node: PageNode) =>
-    Array.from(node.options ?? [], ({ value, label, text }) => ({
-      value,
-      label: label.trim(),
-      text,
-    })),
-  );
-  const match =
-    options.find(({ value }) => value === option) ??
-    options.find(({ label }) => label === option.trim());
-  if (match === undefined) return { refused: "no_such_option" };
-  const refused = optionRefused([match.value, match.label, match.text]);
-  if (refused !== undefined) return { refused };
+  const { value, label, place: index } = state.option;
   await heldChange(element, workingOf(state), async () => {
-    await element.selectOption({ value: match.value }, waitOf(state));
+    await element.selectOption({ value, label, index }, waitOf(state));
     agentUses(state.page);
   });
   return ACTED;
 }
-
-/** Whether the agent may choose in the list the page draws for `control`. */
-const opensDrawnList = (control: Control): boolean =>
-  control.tag.toLowerCase() !== "select" && (control.role === "combobox" || listButton(control));
 
 // The refusals of an act that picked nothing, though its page may have sent something meanwhile.
 const UNPICKED = new Set("sensitive_field bank_number no_such_option focus_taken".split(" "));
@@ -383,12 +360,16 @@ async function actOnElement(
   const named = asked || presses || opens || hidden || ticks;
   if (named && !(await stillNamed(on.tab, on.act.ref, on.seen, asked)))
     return { refused: "unknown_element" };
+  const chosen = await chosenIn(element, control, on.act);
+  if ("refused" in chosen) return chosen;
   stillAtWork(on.ended, on.mayDrive);
-  const stopped = on.before?.({ address: at.address, control });
+  const { option } = chosen;
+  const given = option === undefined ? {} : { option };
+  const stopped = on.before?.({ address: at.address, control, ...given });
   if (stopped !== undefined) return { refused: stopped };
   // The person may take the tab while a press or a tick waits for its page.
   if (on.act.kind === "check" && ticks) return tick(element, on.act.checked, workingOf(on));
-  return perform(element, control, on.act, on);
+  return perform(element, control, on.act, { ...on, ...chosen });
 }
 
 async function scroll(

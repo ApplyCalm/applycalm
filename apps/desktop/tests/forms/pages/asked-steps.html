@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Gardener</h1>
+      <form method="post" action="/applications">
+        <div>
+          <p id="about">Work email</p>
+          <input id="loose" />
+        </div>
+        <div>
+          <label for="plots">Plots you kept</label>
+          <select id="plots">
+            <option value="">Choose</option>
+            <option value="1">0</option>
+            <option value="0">1</option>
+            <option value="DE89370400440532013000">Most of them</option>
+          </select>
+        </div>
+        <div>
+          <label for="shift">Shift</label>
+          <select id="shift">
+            <option value="none">Choose</option>
+            <option value="early">Morning</option>
+            <option value="late">Evening</option>
+          </select>
+        </div>
+        <div>
+          <label for="tools">Own tools</label>
+          <select id="tools">
+            <option value="">Choose</option>
+            <option value="">No</option>
+          </select>
+        </div>
+        <div>
+          <label for="nickname">Nickname</label>
+          <input id="nickname" aria-hidden="true" />
+        </div>
+        <div>
+          <span id="languages-name">Languages</span>
+          <div role="listbox" tabindex="0" aria-labelledby="languages-name">
+            <div role="option" aria-selected="false">Arabic</div>
+            <div role="option" aria-selected="false">French</div>
+          </div>
+        </div>
+        <div>
+          <label for="beds">Beds you dug</label>
+          <input id="beds" role="combobox" aria-expanded="false" aria-controls="beds-list" />
+          <div id="beds-list" role="listbox" hidden>
+            <div role="option" data-value="1">0</div>
+            <div role="option" data-value="2">1</div>
+          </div>
+        </div>
+        <button type="submit">Submit application</button>
+      </form>
+    </main>
+    <script>
+      const beds = document.getElementById("beds");
+      const list = document.getElementById("beds-list");
+      const show = (open) => {
+        list.hidden = !open;
+        beds.setAttribute("aria-expanded", String(open));
+      };
+      beds.addEventListener("focus", () => show(true));
+      beds.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") show(false);
+        if (event.key === "ArrowDown") show(true);
+      });
+      for (const option of list.children) {
+        option.addEventListener("mousedown", (event) => event.preventDefault());
+        option.addEventListener("click", () => {
+          beds.value = option.textContent;
+          show(false);
+        });
+      }
+    </script>
+  </body>
+</html>

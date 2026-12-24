@@ -82,12 +82,18 @@ export function parentOfOption(node: unknown): unknown {
 export interface Before {
   readonly lists: Lists;
   readonly shown: readonly unknown[];
+  /** Whether only the words an option shows pick it, as the person said yes to those. */
+  readonly byWords: boolean;
 }
 
 /** Collects every visible element of `selector` in each root around `node` (fails closed). */
 export function collectShown(
   node: unknown,
-  { lists, selector }: { readonly lists: Lists; readonly selector: string },
+  {
+    lists,
+    selector,
+    byWords = false,
+  }: { readonly lists: Lists; readonly selector: string; readonly byWords?: boolean },
 ): Before {
   lists.again();
   const { call, listOf, state } = lists.kit;
@@ -96,7 +102,7 @@ export function collectShown(
     return listOf(call(kind, "querySelectorAll", root, selector));
   });
   const shown = [...new Set(all)].filter(lists.visible);
-  return { lists, shown: state.unread ? [] : shown };
+  return { lists, shown: state.unread ? [] : shown, byWords };
 }
 
 /** Reads referenced element IDs from `aria-controls` and `aria-owns` via prototype descriptors. */
@@ -192,7 +198,7 @@ export function focusedWith(
  */
 export function pickOptionElement(
   boxes: unknown,
-  { before: { lists }, option }: { readonly before: Before; readonly option: string },
+  { before: { lists, byWords }, option }: { readonly before: Before; readonly option: string },
 ) {
   if (boxes === "ambiguous") return "ambiguous";
   if (!Array.isArray(boxes) || boxes.length === 0) return "no_listbox";
@@ -205,6 +211,7 @@ export function pickOptionElement(
   const said = (el: unknown) => lists.attribute(el, "aria-label").replace(/\s+/g, " ").trim();
   const matches = () => {
     const options = shown();
+    if (byWords) return options.filter((el) => wanted !== "" && lists.says(el) === wanted);
     // The words come before the page's own value, which no one sees and may be another option's words.
     const texts = options.filter((el) => wanted !== "" && lists.words(el) === wanted);
     if (texts.length) return texts;
