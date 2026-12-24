@@ -1,0 +1,105 @@
+// The workspace opened to be read alone, as the command line tool opens it (ARCHITECTURE §9).
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { inspect } from "node:util";
+import { Effect, ManagedRuntime } from "effect";
+import { addApplication, listApplications } from "../src/applications.ts";
+import { readWorkspace } from "../src/read-only.ts";
+import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
+import { inFolder, run } from "./folder.ts";
+
+// Made-up data only (AGENTS.md, rule 8).
+const JOB = {
+  company: "Orchard Lane",
+  roleTitle: "Baker",
+  location: null,
+  sourceUrl: "https://orchard-lane.example/jobs/1",
+  status: "in_progress",
+} as const;
+
+const companies = Effect.map(listApplications, (all) => all.map(({ company }) => company));
+
+const change = (folder: string, statement: string) => {
+  const database = new DatabaseSync(join(folder, DATABASE_FILE));
+  try {
+    database.exec(statement);
+  } finally {
+    database.close();
+  }
+};
+
+/** Why the workspace in `folder` was not read. */
+const refused = (folder: string) =>
+  Effect.runPromise(
+    readWorkspace(folder, companies).pipe(
+      Effect.map(() => "read"),
+      Effect.catchTag("WorkspaceUnread", ({ why }) => Effect.succeed(why)),
+    ),
+  );
+
+void test("a workspace no app has open is read, and its file stays as it was", () =>
+  inFolder(async (folder) => {
+    await run(storageLayer(folder), addApplication(JOB));
+    const before = readFileSync(join(folder, DATABASE_FILE));
+    assert.deepEqual(await Effect.runPromise(readWorkspace(folder, companies)), ["Orchard Lane"]);
+    assert.deepEqual(readFileSync(join(folder, DATABASE_FILE)), before);
+    // The app opens it as before.
+    assert.deepEqual(await run(storageLayer(folder), companies), ["Orchard Lane"]);
+  }));
+
+void test("a workspace the app has open is read, and the app writes on meanwhile", () =>
+  inFolder(async (folder) => {
+    const app = ManagedRuntime.make(storageLayer(folder));
+    try {
+      await app.runPromise(addApplication(JOB));
+      const reading = Effect.gen(function* () {
+        const first = yield* companies;
+        yield* Effect.promise(() => app.runPromise(addApplication({ ...JOB, company: "Later" })));
+        return [first, yield* companies];
+      });
+      // One read sees one moment, whatever the app writes while it lasts.
+      assert.deepEqual(await Effect.runPromise(readWorkspace(folder, reading)), [
+        ["Orchard Lane"],
+        ["Orchard Lane"],
+      ]);
+      assert.equal((await Effect.runPromise(readWorkspace(folder, companies))).length, 2);
+    } finally {
+      await app.dispose();
+    }
+  }));
+
+void test("nothing can be written through it", () =>
+  inFolder(async (folder) => {
+    await run(storageLayer(folder), addApplication(JOB));
+    const writing = Effect.runPromise(readWorkspace(folder, addApplication(JOB)));
+    await assert.rejects(writing, (error) => inspect(error).includes("readonly database"));
+    assert.equal((await Effect.runPromise(readWorkspace(folder, companies))).length, 1);
+  }));
+
+void test("a folder with no workspace is left without one", () =>
+  inFolder(async (folder) => {
+    assert.equal(await refused(folder), "none");
+    assert.equal(await refused(join(folder, "gone")), "none");
+    assert.equal(existsSync(join(folder, DATABASE_FILE)), false);
+    mkdirSync(join(folder, "empty"));
+    change(join(folder, "empty"), "CREATE TABLE other (id INTEGER)");
+    assert.equal(await refused(join(folder, "empty")), "none");
+  }));
+
+void test("a workspace of an older or a newer build is refused, and stays at its version", () =>
+  inFolder(async (folder) => {
+    await run(storageLayer(folder), addApplication(JOB));
+    change(folder, "INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9999, 'later')");
+    assert.equal(await refused(folder), "newer");
+    change(folder, "DELETE FROM effect_sql_migrations WHERE migration_id > 20");
+    assert.equal(await refused(folder), "older");
+    const seen = new DatabaseSync(join(folder, DATABASE_FILE), { readOnly: true });
+    try {
+      assert.equal(seen.prepare("SELECT 1 FROM effect_sql_migrations").all().length, 20);
+    } finally {
+      seen.close();
+    }
+  }));

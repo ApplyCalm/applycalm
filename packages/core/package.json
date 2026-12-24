@@ -11,6 +11,7 @@
     "./cv-skills": "./src/cv-skills.ts",
     "./form-pictures": "./src/form-pictures.ts",
     "./storage": "./src/storage.ts",
+    "./read-only": "./src/read-only.ts",
     "./profile": "./src/profile.ts",
     "./preferences": "./src/preferences.ts",
     "./remove": "./src/remove.ts",
