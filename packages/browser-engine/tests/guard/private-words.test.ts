@@ -68,9 +68,14 @@ void test("words of the page alone decide, so a page's own language says nothing
 
 void test("every table is read in little time", () => {
   const names = ["Phone number", "Wie haben Sie von uns erfahren?", "希望年収", "Cover letter"];
-  const start = performance.now();
-  for (let turn = 0; turn < 5000; turn += 1)
-    for (const name of names) assert.equal(asksInTables(name, true), false);
-  // 20,000 reads. One takes about 3 microseconds here.
-  assert.ok(performance.now() - start < 1000);
+  // A busy computer slows some rounds and never all of them, so the quickest one tells.
+  let quickest = Number.POSITIVE_INFINITY;
+  for (let round = 0; round < 100; round += 1) {
+    const start = performance.now();
+    for (let turn = 0; turn < 50; turn += 1)
+      for (const name of names) assert.equal(asksInTables(name, true), false);
+    quickest = Math.min(quickest, performance.now() - start);
+  }
+  // 200 reads at 50 microseconds each. One takes about 3 here.
+  assert.ok(quickest < 10, `200 reads took ${quickest} ms`);
 });

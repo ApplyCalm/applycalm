@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 The test that times the guard's word lists takes the quickest of 100 rounds, so a busy computer no longer fails it.
 - 2026-12-24 A tab only the person used stays theirs alone after a turn fails to start there, and after its application was archived and brought back.
 - 2026-12-24 Hand back gives the agent only the page the browser pane shows with that application open. A page the person opened in another application stays unread, also when the turn takes its tab.
 - 2026-12-24 A page the person opens in an application before a turn has a tab there stays theirs until Hand back.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Keep a filled form in a tab of its own while the next application runs.
 - 2026-12-24 Keep the line of applications that wait for their turn in the workspace.
 - 2026-12-24 Made the guard's word lists of 38 languages quick to load and to read. A text is compared only with the phrases whose first letters it holds, and each of a field's words is read once. No answer of the guard changed.
-- 2026-12-24 Stop sending a CV's own file once an entry it holds is changed or kept out of CVs, also when the CV of ApplyCalm does not show that entry. The CV's page names the file that goes as soon as another template is chosen. A phone no longer names the person's file when the form took ApplyCalm's Word file. The memory a chosen CV file takes is now the size of the file.
