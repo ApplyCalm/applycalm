@@ -74,6 +74,7 @@ import { yesTo } from "./provider-answer.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { serveSearches } from "./searches-ipc.ts";
+import { serveMentions } from "./mention-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
@@ -192,11 +193,11 @@ function afterMessage(services: JobServices, id: number, current: Current): Prom
  */
 async function messaged(
   services: JobServices,
-  { application, text, steer, fields }: AgentMessage,
+  { application, text, steer, fields, mentions }: AgentMessage,
   current: Current,
 ) {
   const id = Number(application);
-  const starts = await services.workspace(keepMessageStarts(id, { text, fields }));
+  const starts = await services.workspace(keepMessageStarts(id, { text, fields, mentions }));
   services.changed(id);
   if (starts && current() && !services.runs.working(id)) againUnlessAtWork(services, id, current);
   if (steer !== true) return;
@@ -467,5 +468,6 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   serveRecord(window, services);
   serveSearches(window, services);
   serveStash(window, services);
+  serveMentions(window, services);
   if (runs.line !== undefined) serveLine(window, reported(runs.line, services.actionFailed));
 }

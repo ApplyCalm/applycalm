@@ -1,13 +1,17 @@
-// The state of the message box's "@" menu: the agent menu's models, and the pick of one.
+// The state of the message box's "@" menu, one list with one search, as T3 Code's: the other
+// applications, the agent menu's models and the profile's entries, and the pick of one.
+import { type Mention, MENTIONS_MOST } from "@applycalm/core/mentions";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import type { Agent } from "../../shared/job.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import type { Ask } from "./ask-send.ts";
 import type { BoxDraft } from "./box-draft.ts";
-import { type AskedModel, askable, namedBy, withoutMention } from "./model-mention.ts";
+import { mentionKey, mentionName, mentionsLeft, withMention } from "./mention-draft.ts";
+import { type AskedModel, askable, modelName, named, withoutMention } from "./model-mention.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
 import { starredGroups } from "./starred-models.ts";
 import { type MenuField, useComposerMenu } from "./use-composer-menu.ts";
+import { useOfferedMentions } from "./use-offered-mentions.ts";
 
 /** What a box needs for the person to ask a helper on a model they name. */
 export interface Asking {
@@ -18,19 +22,40 @@ export interface Asking {
 
 const NO_AGENT: Agent = { account: null, model: null, effort: null, serviceTier: null };
 const NO_MODELS: ModelProps = { agent: NO_AGENT, accounts: [], settingsOpen: true };
-const keyOf = ({ key }: AskedModel): string => key;
+
+/** A row of the menu. */
+export type MenuOption =
+  | { readonly kind: "model"; readonly key: string; readonly model: AskedModel }
+  | { readonly kind: Mention["kind"]; readonly key: string; readonly mention: Mention };
+
+const keyOf = ({ key }: MenuOption): string => key;
+const nameOf = (option: MenuOption): string =>
+  option.kind === "model" ? modelName(option.model) : mentionName(option.mention);
+
+/** Every row there is, in T3 Code's order: applications, then models, then the profile. */
+function optionsOf(models: readonly AskedModel[], mentions: readonly Mention[]): MenuOption[] {
+  const rowsOf = (wanted: Mention["kind"]) =>
+    mentions
+      .filter(({ kind }) => kind === wanted)
+      .map((mention) => ({ kind: wanted, key: mentionKey(mention), mention }));
+  const asked = models.map((model) => ({ kind: "model" as const, key: model.key, model }));
+  return [...rowsOf("application"), ...asked, ...rowsOf("entry")];
+}
 
 interface Box {
-  readonly text: string;
+  readonly box: BoxDraft;
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
   readonly asking: Asking | undefined;
+  /** The application whose messages may mention things, in a box that takes mentions. */
+  readonly mentioning: string | undefined;
   readonly field: RefObject<HTMLTextAreaElement | null>;
 }
 
 export type ModelMenu = ReturnType<typeof useModelMenu>;
 
-export function useModelMenu({ text, change, asking, field }: Box, place: MenuField) {
-  const at = asking && place.mention;
+export function useModelMenu({ box, change, asking, mentioning, field }: Box, place: MenuField) {
+  const { text } = box;
+  const at = asking || mentioning ? place.mention : undefined;
   const reads = at !== undefined && place.focused;
   const { searchGroups, searchStatus, cliReading, favorites } = useModelBrowser(
     asking?.models ?? NO_MODELS,
@@ -43,6 +68,10 @@ export function useModelMenu({ text, change, asking, field }: Box, place: MenuFi
   useEffect(() => {
     if (reads) retry();
   }, [reads, retry]);
+  // A helper is told of no mention, so a message that asks one is offered none.
+  const offers = box.asks === undefined ? mentioning : undefined;
+  const { offered, failed } = useOfferedMentions(offers, place.focused, reads);
+  const models = asking ? askable(searchGroups, starredGroups(searchGroups, favorites)) : [];
   const reading = cliReading || searchStatus === "loading";
   // A field whose words the page changes gets the caret at its end, so it is put back.
   const caret = useRef<number>(undefined);
@@ -58,15 +87,21 @@ export function useModelMenu({ text, change, asking, field }: Box, place: MenuFi
     options:
       at === undefined
         ? []
-        : namedBy(askable(searchGroups, starredGroups(searchGroups, favorites)), at.query),
+        : named(optionsOf(models, mentionsLeft(offered, box.mentions)), nameOf, at.query),
     keyOf,
     holds: true,
-    onPick: (model, named) => {
-      const left = withoutMention(text, named);
+    onPick: (option, word) => {
+      const left = withoutMention(text, word);
       caret.current = left.caret;
       place.setCaret(left.caret);
-      change((now) => ({ ...now, text: left.text, asks: model, unsent: false }));
+      change((now) => {
+        const next = { ...now, text: left.text, unsent: false };
+        return option.kind === "model"
+          ? { ...next, asks: option.model }
+          : withMention(next, option.mention);
+      });
     },
   });
-  return { ...menu, reading };
+  const full = offered.length > 0 && box.mentions.length >= MENTIONS_MOST;
+  return { ...menu, reading, offers: offered.length > 0, full, failed };
 }

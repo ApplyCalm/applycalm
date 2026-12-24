@@ -67,7 +67,9 @@ function StashRow({ message, now, stash }: RowProps) {
   const language = useLanguage();
   const fieldWords = useFieldWords();
   const named = message.fields.map((field) => fieldWords(field, message.fields).whole);
-  const words = snippetOf(message, listed(named, language));
+  const mentions = message.mentions ?? [];
+  const all = [...named, ...mentions.map(({ title }) => title)];
+  const words = snippetOf(message, listed(all, language));
   const fields = named.length;
   return (
     <li className="flex items-center gap-1 focus-within:rounded-control focus-within:bg-lit">
@@ -87,6 +89,9 @@ function StashRow({ message, now, stash }: RowProps) {
           <span>{clockOrDay(new Date(message.at), now, locale)}</span>
           {fields === 0 ? null : (
             <span>{t("composer.stash.fields", { total: count(fields, locale) })}</span>
+          )}
+          {mentions.length === 0 ? null : (
+            <span>{t("composer.stash.mentions", { total: count(mentions.length, locale) })}</span>
           )}
         </span>
       </button>

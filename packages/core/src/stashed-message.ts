@@ -1,5 +1,6 @@
 // A message the person wrote and put aside, as T3 Code's stash holds one (promptStashStore.ts).
 import { Schema } from "effect";
+import { Mentions } from "./mentions.ts";
 import { FIELDS_MOST, PointedField } from "./message-fields.ts";
 
 /** T3 Code's bound on a stash. Each application has its own. */
@@ -7,10 +8,12 @@ export const STASH_MOST = 100;
 // A draft may be longer than a message can be sent, and is still the person's to keep.
 export const STASHED_TEXT_MAX = 100_000;
 
-/** What the box held: its words, and the fields of the page the person pointed at. */
+/** What the box held: its words, the fields the person pointed at and what they mentioned. */
 export const StashedDraft = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(STASHED_TEXT_MAX)),
   fields: Schema.Array(PointedField).check(Schema.isMaxLength(FIELDS_MOST)),
+  /** Left out with none, as in a draft of an earlier build. */
+  mentions: Schema.optionalKey(Mentions),
 });
 export type StashedDraft = typeof StashedDraft.Type;
 

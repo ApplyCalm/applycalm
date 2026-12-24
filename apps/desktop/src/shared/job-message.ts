@@ -1,4 +1,5 @@
 // A message of the person's as the feed shows it: its words, its files, and what became of it.
+import { Mentions } from "@applycalm/core/mentions";
 import { PointedFields } from "@applycalm/core/message-fields";
 import { Schema } from "effect";
 
@@ -12,13 +13,19 @@ export const ShownFilesSchema = Schema.Struct({
 });
 export type ShownFiles = typeof ShownFilesSchema.Type;
 export type ShownFields = typeof PointedFields.Type;
+export type ShownMentions = typeof Mentions.Type;
+
+/** What a message names: the fields of the page they pointed at for it, and what it mentions. */
+export const MessageNames = {
+  fields: Schema.optionalKey(PointedFields),
+  mentions: Schema.optionalKey(Mentions),
+};
 
 export const ShownMessageSchema = Schema.Struct({
   text: Schema.String,
   sentAt: Schema.String,
   ...ShownFilesSchema.fields,
-  /** The fields of the page they pointed at for it. */
-  fields: Schema.optionalKey(PointedFields),
+  ...MessageNames,
   /** The number a queued one is changed or taken back by, while no turn has read it. */
   queued: Schema.optionalKey(Schema.Int),
   /** The run that read it, and when, if it was sent into that run. */

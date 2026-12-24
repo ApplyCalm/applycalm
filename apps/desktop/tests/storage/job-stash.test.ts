@@ -49,6 +49,15 @@ void test("messages put aside at the same moment are all kept, and one is taken 
   );
 });
 
+void test("what a message mentions is put aside with it", async () => {
+  const { id, stash } = await opened("job-stash-mentions");
+  const application = String(id);
+  const mentions = [{ kind: "entry" as const, id: 2, title: "Map renderer", org: "Lumen Atlas" }];
+  await stash.put({ application, ...words("One."), mentions });
+  const [held] = parseStash(await stash.read(application));
+  assert.deepEqual(held?.mentions, mentions);
+});
+
 void test("no message is put aside for an application that is not there or is being deleted", async () => {
   const { id, folder, writers, stash } = await opened("job-stash-gone");
   await assert.rejects(stash.put({ application: String(id + 1), ...words("One.") }));

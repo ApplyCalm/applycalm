@@ -14,6 +14,7 @@ import {
   megabytes,
   money,
   moneyRange,
+  monthYear,
   nextElapsedRead,
   offersDigits,
   percent,
@@ -176,4 +177,9 @@ void test("the time is read again within a minute, so a computer that slept is n
   assert.equal(nextElapsedRead(earlier(90), now), 60_000);
   assert.equal(nextElapsedRead(earlier(25 * 60), now), 60_000);
   assert.equal(nextElapsedRead(earlier(-5.5), now), 60_000);
+});
+
+void test("a month of the profile reads as a month and a year, whatever the clock's zone", () => {
+  assert.equal(monthYear("2021-03", "en"), "Mar 2021");
+  assert.equal(monthYear("2020-01", "en"), "Jan 2020");
 });

@@ -173,6 +173,12 @@ void test("a message to a helper says that it is told of no field", () => {
   assert.equal(offReasonOf({ ...pointed, askFiles: true }, LINE), "askFiles");
 });
 
+void test("a message to a helper says that it is told of nothing the message mentions", () => {
+  const named = { ...BOX, askMentions: true, pointed: true };
+  assert.equal(offReasonOf(named, LINE), "askMentions");
+  assert.equal(offReasonOf({ ...named, askFields: true }, LINE), "askFields");
+});
+
 void test("a message about a field asks what is wrong, before what its files are for", () => {
   const pointed = { ...BOX, pointed: true };
   assert.equal(offReasonOf(pointed, " "), "wrong");

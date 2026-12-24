@@ -34,6 +34,7 @@ export type OffReason =
   | "sending"
   | "askFiles"
   | "askFields"
+  | "askMentions"
   | "reading"
   | "interrupted"
   | "locked"
@@ -50,6 +51,8 @@ export interface OffWith {
   readonly askFiles?: boolean;
   /** The box names fields of the page and a model, whose helper is told of no field. */
   readonly askFields?: boolean;
+  /** The box mentions something and names a model, whose helper is told of no mention. */
+  readonly askMentions?: boolean;
   /** A picture is still being read. */
   readonly reading: boolean;
   readonly interrupted?: boolean;
@@ -58,7 +61,7 @@ export interface OffWith {
   /** The draft holds more files than an application takes. */
   readonly pastRoom?: boolean;
   readonly pictured: boolean;
-  /** The message names fields of the page. */
+  /** The message names fields of the page, or mentions something. */
   readonly pointed?: boolean;
   /** The most characters a message holds, when the box has a limit. */
   readonly max: number | undefined;
@@ -70,6 +73,7 @@ export function offReasonOf(box: OffWith, text: string): OffReason | undefined {
   if (box.busy) return "sending";
   if (box.askFiles) return "askFiles";
   if (box.askFields) return "askFields";
+  if (box.askMentions) return "askMentions";
   if (box.reading) return "reading";
   if (box.interrupted) return "interrupted";
   if (box.locked) return "locked";

@@ -10,6 +10,7 @@ import { KeepPlace } from "./feed-follow.ts";
 import { FieldChips } from "./FieldChips.tsx";
 import { hasFiles, type Join } from "./feed-parts.ts";
 import { FIND_FOLD, FIND_OPENS } from "./find-marks.ts";
+import { MentionChips } from "./MentionChips.tsx";
 import { QueuedRow, useIsEdited } from "./QueuedRow.tsx";
 import { partsOf } from "./quote.ts";
 import { SentFiles } from "./SentFiles.tsx";
@@ -170,6 +171,7 @@ export function PersonText({ item, join }: PersonTextProps) {
       <div className="flex min-w-0 flex-col items-end gap-2">
         <SentFiles {...item} />
         <FieldChips fields={item.fields ?? []} className="justify-end" />
+        <MentionChips mentions={item.mentions ?? []} />
         <div className="group/message relative max-w-full">
           <div data-from="person" className={`rounded-card ${ground} ${before} ${after}`}>
             <span className="sr-only">{t("feed.yourMessage")}</span>

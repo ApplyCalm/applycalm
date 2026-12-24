@@ -4,7 +4,7 @@ import type { DownloadWhy } from "@applycalm/core/run-events";
 import { type Language, SOURCE_LANGUAGE } from "../../shared/languages.ts";
 import type { HelperRow } from "./helper-row.ts";
 import type { CardFile } from "../../shared/job.ts";
-import type { ShownFields, ShownFiles } from "../../shared/job-message.ts";
+import type { ShownFields, ShownFiles, ShownMentions } from "../../shared/job-message.ts";
 import type { Money } from "../format.ts";
 import type { ApprovalItem } from "../workspace/approval-item.ts";
 import type { CallRow } from "../workspace/call-row.ts";
@@ -145,6 +145,8 @@ export type FeedItem =
       }[];
       /** The fields of the page the message is about. */
       readonly fields?: ShownFields;
+      /** What the message mentions. */
+      readonly mentions?: ShownMentions;
       /** No turn has read it, and the person may change it or take it back, named so. */
       readonly queued?: {
         readonly message: number;

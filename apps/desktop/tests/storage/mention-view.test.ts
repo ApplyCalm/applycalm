@@ -1,0 +1,75 @@
+// What the message box is told of what a message may mention, and of what goes with a mention
+// (docs/T3_FEATURES.md §3). Made-up data only (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addApplication } from "@applycalm/core/applications";
+import { addEntry, type Entry } from "@applycalm/core/profile";
+import { mentionView } from "../../src/main/mention-view.ts";
+import { openWorkspace } from "../../src/main/workspace.ts";
+import { parseMentions, parseShownFacts } from "../../src/shared/mentions.ts";
+import { testFolder } from "./folder.ts";
+
+const ROLE: Entry = {
+  type: "role",
+  org: "Lumen Atlas",
+  title: "Frontend Engineer",
+  startDate: "2021-03",
+  endDate: null,
+  bullets: ["Built the map renderer couriers use in 12 cities"],
+  skills: ["TypeScript"],
+  useInCvs: false,
+  roleId: null,
+};
+const SECRET: Entry = { ...ROLE, title: "Clerk", bullets: ["Passport number: X1234567"] };
+
+async function opened(name: string) {
+  const workspace = openWorkspace(testFolder(name));
+  const applicationTo = (company: string | null, roleTitle: string | null) =>
+    workspace(
+      addApplication({
+        company,
+        roleTitle,
+        location: null,
+        sourceUrl: "https://jobs.example.com/maps",
+        status: "in_progress",
+      }),
+    );
+  const here = String(await applicationTo("Kestrel Maps", "Maps Engineer"));
+  const other = await applicationTo("Tern Labs", "Mobile Engineer");
+  await applicationTo(null, null);
+  const entry = await workspace(addEntry(ROLE));
+  await workspace(addEntry(SECRET));
+  return { here, other, entry, view: mentionView(workspace) };
+}
+
+void test("the box is offered the other applications, then the entries it may name", async () => {
+  const { here, other, entry, view } = await opened("mention-view");
+  assert.deepEqual(parseMentions(await view.offered(here)), [
+    { kind: "application", id: other, title: "Mobile Engineer", org: "Tern Labs" },
+    { kind: "entry", id: entry, title: "Frontend Engineer", org: "Lumen Atlas" },
+  ]);
+});
+
+void test("the box shows of a mention what the agent would be given", async () => {
+  const { here, view } = await opened("mention-view-facts");
+  const [other, entry] = await view.offered(here);
+  assert.ok(other && entry);
+  const facts = async (mention: typeof other) =>
+    parseShownFacts(await view.facts({ application: here, mention }));
+  assert.deepEqual(await facts(other), {
+    source: "application",
+    company: "Tern Labs",
+    role: "Mobile Engineer",
+    status: "inProgress",
+    savedAnswers: [],
+  });
+  const { title, org, startDate, endDate, bullets, skills, useInCvs } = ROLE;
+  assert.deepEqual(await facts(entry), {
+    source: "profile",
+    entry: { title, org, startDate, endDate, bullets, skills, useInCvs },
+  });
+  assert.deepEqual(await facts({ ...entry, title: "Backend Engineer" }), {
+    source: "profile",
+    gone: true,
+  });
+});

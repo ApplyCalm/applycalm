@@ -1,11 +1,15 @@
 // The message box's "@" menu, and the model it named, which stands over the box with who gets
-// the application's details until the message goes.
+// the application's details until the message goes. What else it names is in MentionChips.tsx.
+import { MENTIONS_MOST } from "@applycalm/core/mentions";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@applycalm/ui";
+import { count } from "../format.ts";
+import { useLocale } from "../i18n.ts";
 import { sharingWords } from "../settings/providers/provider-words.ts";
 import { MARKS } from "./AgentPicker.tsx";
 import { MenuPopup } from "./ComposerMenu.tsx";
+import { MentionIcon, MentionName } from "./MentionChips.tsx";
 import type { AskedModel } from "./model-mention.ts";
 import { AccountMark } from "./ProviderRail.tsx";
 import type { ModelMenu as Menu } from "./use-model-menu.ts";
@@ -33,16 +37,35 @@ function ModelName({ model: { source, label } }: NameProps) {
 
 export function ModelMenu({ menu }: { readonly menu: Menu }) {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const titles = {
+    application: t("composer.mention.applications"),
+    model: t("composer.askModels"),
+    entry: t("composer.mention.entries"),
+  };
+  const nothing = menu.offers ? t("composer.mention.none") : t("composer.noModel");
+  const most = t("composer.mention.most", { max: count(MENTIONS_MOST, locale) });
   return (
     <MenuPopup
       menu={menu}
       part="models"
-      label={t("composer.askModels")}
-      titled
-      none={menu.reading ? t("composer.checkingModels") : t("composer.noModel")}
+      titleOf={({ kind }) => titles[kind]}
+      none={menu.reading ? t("composer.checkingModels") : nothing}
+      note={menu.failed ? t("composer.mention.readFailed") : menu.full ? most : undefined}
       align="items-center"
     >
-      {(model) => <ModelName model={model} />}
+      {(option) =>
+        option.kind === "model" ? (
+          <ModelName model={option.model} />
+        ) : (
+          <>
+            <span data-part="lead" className="flex h-6 min-w-6 shrink-0 items-center">
+              <MentionIcon mention={option.mention} />
+            </span>
+            <MentionName mention={option.mention} />
+          </>
+        )
+      }
     </MenuPopup>
   );
 }

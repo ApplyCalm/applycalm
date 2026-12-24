@@ -70,12 +70,12 @@ const keptBy = (
 export async function keptPictures(
   workspace: Workspace,
   folder: string,
-  { application, text, pictures, fields }: PicturedMessage,
+  { application, text, pictures, fields, mentions }: PicturedMessage,
 ): Promise<PicturesAnswer> {
   const id = Number(application);
   const read = await readFiles(workspace, id, pictures);
   if (!("files" in read)) return read;
-  return keptBy(workspace, keepPictures(folder, id, { text, fields }, read.files));
+  return keptBy(workspace, keepPictures(folder, id, { text, fields, mentions }, read.files));
 }
 
 /** Keeps the person's answer on a question card with `files`, or says what refused one. */

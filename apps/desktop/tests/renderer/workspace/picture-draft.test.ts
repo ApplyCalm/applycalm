@@ -296,6 +296,7 @@ const EMPTY = {
   text: "",
   pictures: [],
   fields: [],
+  mentions: [],
   interrupted: [],
   refused: undefined,
   unsent: false,

@@ -1,6 +1,8 @@
-// The menus a word of the message box opens: "/" for a command and "@" for a model to ask.
+// The menus a word of the message box opens: "/" for a command, and "@" for a model to ask or for
+// what the message mentions.
 import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import { type BoxDraft, takesModel } from "./box-draft.ts";
+import { withoutMentionOf } from "./mention-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
 import { type RecallOf, useRecall } from "./use-recall.ts";
@@ -11,12 +13,16 @@ interface Box extends RecallOf {
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
   readonly clearing?: Clearing | undefined;
   readonly asking?: Asking | undefined;
+  /** The application whose messages may mention others and the profile. */
+  readonly mentioning?: string | undefined;
   readonly field: RefObject<HTMLTextAreaElement | null>;
 }
 
+const NOTHING = { asking: undefined, mentioning: undefined };
+
 export type BoxMenus = ReturnType<typeof useBoxMenus>;
 
-/** Whether the key takes away the model that stands before the words, as it would a word there. */
+/** Whether the key takes away what stands before the words, as it would a word there. */
 function erases({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLTextAreaElement>): boolean {
   const { selectionStart, selectionEnd } = currentTarget;
   return (
@@ -25,13 +31,13 @@ function erases({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLTextAreaE
 }
 
 export function useBoxMenus({ box, change, field, ...offered }: Box) {
-  const { text, asks, held = false } = box;
+  const { text, asks, mentions, held = false } = box;
   // Words on their way to a helper take no change, so no menu opens and their model stays.
   const clearing = held ? undefined : offered.clearing;
-  const asking = takesModel(box) ? offered.asking : undefined;
+  const { asking, mentioning } = takesModel(box) ? offered : NOTHING;
   const place = useMenuField(text);
   const commands = useSlashMenu({ text, change, clearing }, place);
-  const models = useModelMenu({ text, change, field, asking }, place);
+  const models = useModelMenu({ box, change, field, asking, mentioning }, place);
   const recalls = useRecall({ box, change, ...offered });
   const removeModel = () => {
     change((now) => ({ ...now, asks: undefined }));
@@ -46,13 +52,16 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
       recalls.onChange();
       place.onChange(event);
     },
-    /** Whether a menu, a message sent before or the model before the words took the key. */
+    /** Whether a menu, a message sent before or what stands before the words took the key. */
     takesKey: (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
       if (commands.takesKey(event) || models.takesKey(event)) return true;
       if (recalls.takesKey(event)) return true;
-      if (asks === undefined || held || !erases(event)) return false;
+      const last = mentions.at(-1);
+      if (held || !erases(event) || (asks ?? last) === undefined) return false;
       event.preventDefault();
-      removeModel();
+      if (asks !== undefined) removeModel();
+      // A key held to erase the words stops at what the message mentions.
+      else if (last !== undefined && !event.repeat) change((now) => withoutMentionOf(now, last));
       return true;
     },
     field: {

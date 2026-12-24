@@ -1,7 +1,6 @@
 // The files the person attaches to a message or to an answer on a question card: what the page
 // sends, and what it is given back. The main process checks each input with these schemas (rule
 // 26), and reads each file's kind from its bytes, never from what the page says of it.
-import { PointedFields } from "@applycalm/core/message-fields";
 import {
   DOCUMENT_TEXT_MAX,
   PICTURE_BYTES_MAX,
@@ -11,6 +10,7 @@ import {
 } from "@applycalm/core/picture-kind";
 import { Schema } from "effect";
 import { ApplicationIdSchema, MESSAGE_MAX, WrittenAnswerSchema } from "./job.ts";
+import { MessageNames } from "./job-message.ts";
 
 const SentPictureSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMaxLength(PICTURE_NAME_MAX)),
@@ -46,7 +46,7 @@ export const PicturedMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MESSAGE_MAX)),
   pictures: SentFilesSchema,
-  fields: Schema.optionalKey(PointedFields),
+  ...MessageNames,
 });
 export type PicturedMessage = typeof PicturedMessageSchema.Type;
 

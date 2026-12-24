@@ -519,6 +519,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 583. Let a linked phone answer the card of Ask before each step. It hears that the application waits, but the yes is given on the computer (builder of `ask-each-step`).
 584. Split `preload.ts`, `main.ts` and `shared/job.ts` before the next call or setting goes in. Each stands at the limit of 400 lines, so `run-settings.ts` and `askFields` hold what did not fit (builder of `ask-each-step`).
 585. Keep the label of the option a list chose as the filled value. `keptOf` in `job-fill.ts` keeps the words the agent sent, which can be the page's own value, such as 1 for "0" (builder of `ask-each-step`).
+586. Bring the chips back when Up brings back a message, and let an edit of a waiting message change its chips. Both change the words alone today.
 
 The numbers from 586 to 589 are left for other branches.
 
