@@ -5,7 +5,7 @@ import type { i18n } from "i18next";
 import { iconShows, type ShowIcon, systemIcon } from "./app-icon.ts";
 import { type ServedPhones, servePhones } from "./phones-ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
-import { stayOpen, type StayOpen } from "./stay-open.ts";
+import { stayOpen, type StayOpen, untilAgreed } from "./stay-open.ts";
 
 interface CloseOptions {
   readonly text: i18n;
@@ -35,10 +35,8 @@ function whereItIs({ t }: i18n): string {
   return process.platform === "win32" ? t("closing.detailWindows") : t("closing.detailLinux");
 }
 
-/** Says, the first time only, that the app goes on. Gives false when the person quits instead. */
-async function agreed(window: BrowserWindow, options: CloseOptions): Promise<boolean> {
-  const { text, settings, failed } = options;
-  if (settings.current().toldItStays === true) return true;
+/** Says that the app goes on, and gives false when the person would rather quit. */
+async function ask(window: BrowserWindow, text: i18n): Promise<boolean> {
   const { response } = await dialog.showMessageBox(window, {
     type: "info",
     message: text.t("closing.title", { product: text.t("product") }),
@@ -48,10 +46,7 @@ async function agreed(window: BrowserWindow, options: CloseOptions): Promise<boo
     cancelId: 0,
     noLink: true,
   });
-  if (response !== 0) return false;
-  // Waited for, so that a close right after this one knows. One that cannot be kept is said again.
-  await settings.edit((current) => ({ ...current, toldItStays: true })).catch(failed);
-  return true;
+  return response === 0;
 }
 
 /**
@@ -69,12 +64,16 @@ function hide(window: BrowserWindow): () => void {
 
 /** From now on closing `window` hides it while the phones can need the app. */
 function staysAfterClose(window: BrowserWindow, options: CloseOptions): StayOpen {
-  const { text, toFront } = options;
+  const { text, settings, toFront } = options;
   const showIcon = options.icon ?? systemIcon(join(options.files, "tray"));
   const stays = stayOpen({
     needed: options.needed,
     iconShows,
-    agreed: () => agreed(window, options),
+    agreed: untilAgreed(
+      () => settings.current().toldItStays === true,
+      () => ask(window, text),
+      () => settings.edit((current) => ({ ...current, toldItStays: true })).catch(options.failed),
+    ),
     showIcon: () => {
       const product = text.t("product");
       const open = text.t("closing.open", { product });
