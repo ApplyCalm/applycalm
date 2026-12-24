@@ -1,14 +1,12 @@
-import { BookmarkPlus, CircleAlert, RotateCw } from "lucide-react";
+import { CircleAlert, RotateCw } from "lucide-react";
 import { type RefObject, use, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon, IconButton } from "@applycalm/ui";
+import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { Schema } from "effect";
 import { AddressTextSchema, pageOnShow, type TabState } from "../../shared/browser.ts";
-import { searchOfNew } from "../applications/search-route.ts";
-import { useKnownSearch } from "../applications/use-known-search.ts";
+import type { Settings } from "../../shared/settings.ts";
 import { CoveredContext } from "../frame/covered.ts";
 import { useFrameData } from "../frame/frame-data.ts";
-import { PageAddressContext } from "../frame/page-address.ts";
 import { PaneDragContext } from "../frame/pane-drag.ts";
 import { NO_DRAFT, opened, tabMoved, typed } from "./address-draft.ts";
 import type { Control } from "./browser-control.ts";
@@ -16,9 +14,10 @@ import { DrivingMark, NoPage, Tabs, TOOLBAR } from "./BrowserPane.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { useDragStill } from "./drag-still.ts";
 import { type More, MoreMenu, useMore } from "./LiveMore.tsx";
+import { ProfileMark, ProfileRow, usePaneProfile, useProfileGroup } from "./PaneProfile.tsx";
 import { PageFindBar, usePageFind } from "./PageFindBar.tsx";
 import { PointButton, PointRow } from "./PointBar.tsx";
-import { canSavePage } from "./save-page.ts";
+import { SaveJobButton } from "./SaveJobButton.tsx";
 import { tabWithPage } from "./tab-with-page.ts";
 import { useBrowserControl } from "./use-browser-control.ts";
 import { usePointing } from "./use-pointing.ts";
@@ -332,71 +331,13 @@ function LiveTabs({ state, onTrouble }: LiveTabsProps) {
 }
 
 interface PaneProps {
+  readonly settings: Settings;
   /** The open application, whose message can name fields of the page. */
   readonly application?: string;
   /** Only a fresh view of the open application can say its fill is due again. */
   readonly handBack?: boolean;
   /** Whether that Hand back fills the form again (live-fill.ts). */
   readonly refills?: boolean;
-}
-
-/** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
-function useSaveJob(onTrouble: () => void): {
-  readonly saving: boolean;
-  readonly save: () => void;
-} {
-  const [saving, setSaving] = useState(false);
-  const address = use(PageAddressContext);
-  const known = useKnownSearch();
-  const inFlight = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const save = useCallback(() => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setSaving(true);
-    const from = address.current();
-    void (async () => {
-      try {
-        const result = await window.applycalm.saveTabJob(known(searchOfNew(from)));
-        if (!mounted.current || address.current() !== from) return;
-        if (result.kind === "started") address.go(`#workspace/${result.application}`);
-      } catch {
-        onTrouble();
-      } finally {
-        inFlight.current = false;
-        if (mounted.current) setSaving(false);
-      }
-    })();
-  }, [address, known, onTrouble]);
-  return { saving, save };
-}
-
-/** Toolbar button that saves the open job page without interrupting a working turn. */
-function SaveJobButton({
-  state,
-  busy,
-  onTrouble,
-}: {
-  readonly state: TabState | undefined;
-  readonly busy: boolean;
-  readonly onTrouble: () => void;
-}) {
-  const { t } = useTranslation();
-  const { saving, save } = useSaveJob(onTrouble);
-  return (
-    <IconButton
-      icon={BookmarkPlus}
-      name={t("browser.saveJob")}
-      disabled={!canSavePage(state, busy) || saving}
-      onClick={save}
-    />
-  );
 }
 
 function ActivityNotice() {
@@ -415,7 +356,8 @@ function ActivityNotice() {
 }
 
 /** The real tab, through the main process, and who drives it: the agent while a run works. */
-export function LiveBrowserPane({ application, handBack = false, refills = false }: PaneProps) {
+export function LiveBrowserPane(props: PaneProps) {
+  const { settings, application, handBack = false, refills = false } = props;
   const { t } = useTranslation();
   const [trouble, setTrouble] = useState(false);
   const onTrouble = useCallback(() => setTrouble(true), []);
@@ -433,6 +375,9 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
   const find = usePageFind(placed);
   const pointing = usePointing(application, placed, onTrouble);
   const waits = useWaits(application);
+  const profile = usePaneProfile(application, settings, state !== undefined);
+  const profiles = useProfileGroup(profile);
+  const covered = use(CoveredContext);
   const area = { more, tab, onTrouble, waits, refills: refills && offersBack(control) };
   return (
     <section
@@ -444,17 +389,27 @@ export function LiveBrowserPane({ application, handBack = false, refills = false
       <LiveTabs state={tabs} onTrouble={onTrouble} />
       <div className={TOOLBAR}>
         <HistoryButtons state={state} onTrouble={onTrouble} />
+        <ProfileMark current={profile.current} />
         <LiveAddress shown={state?.address ?? ""} onTrouble={onTrouble} onAnswer={onAnswer} />
         {outage ? <ActivityNotice /> : null}
         {agent === null ? null : <DrivingMark agent={agent} reads={reads} waits={asks} />}
         {control === undefined ? null : <ControlButton control={control} />}
         <SaveJobButton state={state} busy={busy} onTrouble={onTrouble} />
         {application === undefined ? null : <PointButton pointing={pointing} placed={placed} />}
-        <MoreMenu look={state?.look} more={more} onFind={find.ask} onTrouble={onTrouble} />
+        <MoreMenu
+          look={state?.look}
+          more={more}
+          onFind={find.ask}
+          profiles={profiles}
+          onTrouble={onTrouble}
+        />
       </div>
       {find.asked === 0 ? null : <PageFindBar find={find} onTrouble={onTrouble} />}
       <PointRow pointing={pointing} />
-      <PageArea state={state} trouble={trouble} {...area} />
+      <ProfileRow {...profile} />
+      <CoveredContext value={covered || profile.asked !== undefined}>
+        <PageArea state={state} trouble={trouble} {...area} />
+      </CoveredContext>
     </section>
   );
 }

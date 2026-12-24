@@ -157,7 +157,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
           />
         </DraftOwnerContext>
       </AgentPane>
-      {live ? <LiveBrowserPane /> : <NewBrowserPane />}
+      {live ? <LiveBrowserPane settings={state.settings} /> : <NewBrowserPane />}
     </AppFrame>
   );
 }

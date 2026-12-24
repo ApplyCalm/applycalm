@@ -5,7 +5,7 @@
 import { EllipsisVertical } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton, type PickerChoice, SearchPicker } from "@applycalm/ui";
+import { IconButton, type PickerChoice, type PickerGroup, SearchPicker } from "@applycalm/ui";
 import { Schema } from "effect";
 import { type Look, LookSchema } from "../../shared/browser.ts";
 import { latestMoves } from "../latest.ts";
@@ -92,14 +92,16 @@ interface MoreMenuProps {
   readonly more: More;
   /** Opens find on page, which takes the keys. With no page on show there is nothing to search. */
   readonly onFind: (() => void) | undefined;
+  /** The browser profiles to pick from, once there is more than one. */
+  readonly profiles?: readonly PickerGroup[];
   readonly onTrouble: () => void;
 }
 
 /**
- * The toolbar's last button and its menu: Find on page while a page is on show, then Appearance. A
- * chosen look closes it, so the live page shows the look.
+ * The toolbar's last button and its menu: Find on page while a page is on show, then Appearance and
+ * the browser profile. A chosen look closes it, so the live page shows the look.
  */
-export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
+export function MoreMenu({ look, more, onFind, profiles = [], onTrouble }: MoreMenuProps) {
   const { t } = useTranslation();
   // The page behind the list is inert until the list has closed, so the find bar opens then.
   const finds = useRef(false);
@@ -131,12 +133,15 @@ export function MoreMenu({ look, more, onFind, onTrouble }: MoreMenuProps) {
       label={t("browser.more")}
       triggerClass="data-popup-open:bg-lit data-popup-open:text-ink"
       render={<IconButton icon={EllipsisVertical} name={t("browser.more")} />}
-      disabled={look === undefined}
+      disabled={look === undefined && profiles.length === 0}
       open={more.open}
       onOpenChange={more.setOpen}
       groups={[
         ...(onFind === undefined ? [] : [finding]),
-        { label: t("browser.appearance"), choices: looks, selected: look ?? null, onPick },
+        ...(look === undefined
+          ? []
+          : [{ label: t("browser.appearance"), choices: looks, selected: look, onPick }]),
+        ...profiles,
       ]}
       takesFocus={() => {
         const asked = finds.current;

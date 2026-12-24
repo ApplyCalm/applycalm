@@ -594,6 +594,34 @@
       "label": "Move to Settled after",
       "description": "An application with no activity for this long moves to Settled in the sidebar. One that waits for you stays where it is.",
       "never": "Never"
+    },
+    "profiles": {
+      "title": "Browser profiles",
+      "description": "Each profile keeps its own sign-ins, so one site can stay signed in with your private account in one and your work account in another.",
+      "first": "Main",
+      "isDefault": "New applications open in this profile.",
+      "makeDefault": "Use for new applications",
+      "rename": "Rename",
+      "remove": "Remove",
+      "another": "Another profile",
+      "addHelp": "It starts with no sign-ins.",
+      "full": "You have as many profiles as ApplyCalm keeps. Remove one to add another.",
+      "add": "Add profile",
+      "addTitle": "Add a browser profile",
+      "renameTitle": "Rename this browser profile",
+      "name": "Name",
+      "nameHelp": "Such as Private or Work. The agent never sees it.",
+      "taken": "Another profile has this name.",
+      "save": "Save",
+      "failed": "Could not save this. Try again.",
+      "found": "Recovered profile",
+      "inUse": "This profile stays for now. Applications in progress use it:",
+      "unnamed": "An application with no job yet",
+      "freeFirst": "Pick another profile in the browser's More menu of each, or move it out of progress.",
+      "removeTitle": "Remove the profile “{{name}}”?",
+      "removeWhat": "Every sign-in in it, and everything else the sites keep there, is deleted from your computer.",
+      "removeSites": "Sites you may be signed in to there:",
+      "removeNone": "ApplyCalm found no site you are signed in to there."
     }
   },
   "closing": {
@@ -1664,7 +1692,16 @@
     "crashed": "This page stopped working",
     "crashedDetail": "Reload opens it again and sends nothing. What was filled in on it may be gone.",
     "crashedRefill": "Check the form before you send it. To have the agent fill it again, press Hand back.",
-    "noMoreBoxes": "Stop all further messages from this site"
+    "noMoreBoxes": "Stop all further messages from this site",
+    "profile": "Browser profile",
+    "profileIs": "Browser profile: {{name}}",
+    "profileTitle": "Open this page in “{{name}}”?",
+    "profileReloads": "The page opens again with the sign-ins of that profile. What was typed on it and not sent is lost.",
+    "profileYes": "Change profile",
+    "profileWorking": "The agent is at work on this application. Stop it, then change the profile.",
+    "profileHeld": "A form waits for you to press Send it. Send it or drop it, then change the profile.",
+    "profileFailed": "The profile could not be changed. Try again.",
+    "profileDismiss": "Dismiss"
   },
   "point": {
     "start": "Point at a field",
