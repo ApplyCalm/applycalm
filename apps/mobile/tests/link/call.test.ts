@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import type { Duplex } from "node:stream";
 import { test } from "node:test";
 import type { FromComputer } from "@applycalm/core/phone-link/messages";
-import { type CallOver, ComputerCall, QUIET_MS } from "../../src/link/call.ts";
+import { type CallOver, ComputerCall, QUIET_MS, urlOf } from "../../src/link/call.ts";
 import { TestClock } from "./test-clock.ts";
 import { HERE, TestComputer, until } from "./test-computer.ts";
 import { testCrypto } from "./test-crypto.ts";
@@ -43,6 +43,12 @@ async function withComputer(body: (computer: TestComputer) => Promise<void>): Pr
     computer.close();
   }
 }
+
+void test("an IPv6 address stands in brackets before its port", () => {
+  assert.equal(urlOf("192.168.1.20", 24_000), "ws://192.168.1.20:24000");
+  const { hostname, port } = new URL(urlOf("fd7a:115c:a1e0::7", 24_000));
+  assert.deepEqual([hostname, port], ["[fd7a:115c:a1e0::7]", "24000"]);
+});
 
 void test("a call reaches the computer, and each side hears the other", LIMIT, () =>
   withComputer(async (computer) => {

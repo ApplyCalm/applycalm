@@ -41,6 +41,10 @@ export interface CallTools {
   readonly clock: Clock;
 }
 
+/** Where the computer answers at `host`. An IPv6 address needs brackets before a port. */
+export const urlOf = (host: string, port: number): string =>
+  `ws://${host.includes(":") ? `[${host}]` : host}:${port}`;
+
 export class ComputerCall {
   readonly #tools: CallTools;
   readonly #parties: Parties;
@@ -93,7 +97,7 @@ export class ComputerCall {
       return;
     }
     const { own, computer } = this.#parties;
-    const socket = new WebSocket(`ws://${host}:${computer.port}`);
+    const socket = new WebSocket(urlOf(host, computer.port));
     socket.binaryType = "arraybuffer";
     let [opened, left] = [false, false];
     const leave = (why?: CallOver) => {
