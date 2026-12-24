@@ -23,6 +23,7 @@ import {
   ApplicationIdSchema,
   type CvChoice,
   CvChoiceSchema,
+  type HeldSend,
   HeldSendSchema,
   QuestionAnswerSchema,
   RetrySchema,
@@ -41,7 +42,7 @@ import {
   PicturedMessageSchema,
 } from "../shared/job-pictures.ts";
 import { givenAnswer } from "./answer-words.ts";
-import { type Asker, checkStill, queueOf, THE_PAGE } from "./asker.ts";
+import { type Asker, checkStill, queueOf, Refused, THE_PAGE } from "./asker.ts";
 import { askedBy } from "./fill-control.ts";
 import { MoveSchema } from "../shared/record.ts";
 import type { Settings } from "../shared/settings.ts";
@@ -153,15 +154,16 @@ function againUnlessAtWork(services: JobServices, id: number, current: Current):
 export type Ordered = ReturnType<typeof requestOrder>["ordered"];
 
 /** The person's Hand back. It counts at once, and only the next fill waits for earlier messages. */
-function handedBack(services: JobServices, application: string, ordered: Ordered) {
+function handedBack(services: JobServices, application: string, ordered: Ordered, asker: Asker) {
   const id = Number(application);
   return services.runs.handBack(id, () => {
     const saved = services.workspace(handBack(id)).then(() => services.changed(id));
-    const ready = ordered(application, async (current) => {
+    const next = async (current: Current) => {
       await saved;
       if (!current()) return undefined;
       return { link: (await services.workspace(storedJob(id))).application.sourceUrl, current };
-    });
+    };
+    const ready = ordered(application, next, asker);
     return Promise.all([saved, ready]).then(([, request]) => request);
   });
 }
@@ -352,6 +354,12 @@ function serveRecord(window: BrowserWindow, services: JobServices): void {
   );
 }
 
+/** The person's Send it. The page reads what became of the form, and a phone hears it here. */
+async function sentIt({ held }: JobServices, { application, form }: HeldSend, asker: Asker) {
+  const went = await held.send(Number(application), form, asker.holds);
+  if (!went && asker !== THE_PAGE) throw new Refused("This form cannot go now.");
+}
+
 function serveJobActions(window: BrowserWindow, services: JobServices, ordered: Ordered): void {
   const { runs } = services;
   // A press can reach main after an earlier answer closed or replaced the card.
@@ -369,11 +377,11 @@ function serveJobActions(window: BrowserWindow, services: JobServices, ordered: 
       asker.failed(cardFailed(choice.application)),
     ),
   );
-  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id) =>
-    handedBack(services, id, ordered).catch(services.actionFailed),
+  handle(window, CHANNELS.handBack, ApplicationIdSchema, (id, asker) =>
+    handedBack(services, id, ordered, asker).catch(asker.failed(services.actionFailed)),
   );
-  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, ({ application, form }) =>
-    services.held.send(Number(application), form).catch(services.actionFailed),
+  handle(window, CHANNELS.sendHeldForm, HeldSendSchema, (send, asker) =>
+    sentIt(services, send, asker).catch(asker.failed(services.actionFailed)),
   );
   handle(window, CHANNELS.tryJobAgain, RetrySchema, (retry, asker) =>
     ordered(retry.application, (current) => again(services, retry, current, asker), asker).catch(

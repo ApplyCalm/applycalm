@@ -9,9 +9,15 @@ export interface Asker {
   readonly still: () => boolean;
   /** Takes a failure that `report` shows on the desktop. A phone hears of it as well. */
   readonly failed: (report: (error: unknown) => void) => (error: unknown) => void;
+  /** Whether it may send a form of the tab `tab` now. A phone may of the one it holds alone. */
+  readonly holds: (tab: number) => boolean;
 }
 
-export const THE_PAGE: Asker = { still: () => true, failed: (report) => report };
+export const THE_PAGE: Asker = {
+  still: () => true,
+  failed: (report) => report,
+  holds: () => true,
+};
 
 /** A phone's call that is not carried out. The phone hears why, and the desktop shows no failure. */
 export class Refused extends Error {}
@@ -29,6 +35,7 @@ export const phoneAsker = (still: () => boolean, phone: number): Asker => ({
     if (!(error instanceof Refused)) report(error);
     throw error;
   },
+  holds: () => false,
 });
 
 /** `queue` for the steps of `asker`, none of which begins once it is not allowed any more. */

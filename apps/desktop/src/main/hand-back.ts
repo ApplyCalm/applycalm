@@ -5,7 +5,7 @@ import { handedTo } from "@applycalm/browser-engine/page-owners";
 import { personHandsBack } from "@applycalm/browser-engine/presses";
 import { changeStatus } from "@applycalm/core/runs";
 import type { WebContents } from "electron";
-import { currentWhile } from "./fill-control.ts";
+import { type Asked, currentWhile } from "./fill-control.ts";
 import type { JobLine } from "./job-line.ts";
 import { goOn, type NextTurns } from "./job-next.ts";
 import type { Current, JobRuns } from "./job-run.ts";
@@ -26,9 +26,13 @@ export interface HandsBack {
   readonly line?: Pick<JobLine, "full" | "up" | "unusedSince" | "holds" | "waits">;
   /**
    * Starts the turn of an application whose page the person gave back before, while `unused` says
-   * they left that page alone since.
+   * they left that page alone since. A phone `by` which they did has to be allowed still.
    */
-  readonly start?: (application: number, unused: () => boolean) => Promise<void>;
+  readonly start?: (
+    application: number,
+    unused: () => boolean,
+    by: Pick<Asked, "allowed" | "phone">,
+  ) => Promise<void>;
 }
 
 // The application each page was given back for while its turn waits, as long as it shows. A page
@@ -112,10 +116,11 @@ export async function watchHandBack(
   const before = runs.latestRun.get(application);
   const request = await ready();
   const stands = request && currentWhile(request.current, unused);
-  if (stands?.() === true) {
-    const asks = { front: true, handedBack: true, stands };
+  if (request && stands?.() === true) {
+    const { allowed, phone } = request.current;
+    const asks = { front: true, handedBack: true, stands, allowed, phone };
     await line.up(application, asks, async () => {
-      if (stands()) await start(application, unused);
+      if (stands()) await start(application, unused, { allowed, phone });
     });
   }
   // The line can come free meanwhile, and a turn that ran leaves the application as it ended.

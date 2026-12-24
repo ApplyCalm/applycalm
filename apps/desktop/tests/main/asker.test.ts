@@ -8,6 +8,11 @@ import { ApplicationIdSchema } from "../../src/shared/job.ts";
 
 const GONE = /not allowed any more/;
 
+void test("the page may send a form of any tab, and a phone of none until its seat says so", () => {
+  assert.equal(THE_PAGE.holds(3), true);
+  assert.equal(phoneAsker(() => true, 1).holds(3), false);
+});
+
 void test("a phone's step that waits its turn does not begin once the phone is removed", async () => {
   const queue = oneAtATime();
   const [began, saving] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];

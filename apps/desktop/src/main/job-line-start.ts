@@ -126,8 +126,11 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
       ? {}
       : {
           line,
-          start: (application, unused) =>
-            start({ application, handedBack: true }, {}, unused, (next) => next),
+          start: (application, unused, { allowed, phone }) => {
+            const one = { application, handedBack: true };
+            const given = phone === undefined ? one : { ...one, phone: { id: phone } };
+            return start(given, { allowed }, unused, (next) => next);
+          },
         }),
   };
   /** Keeps `change`, after which a tab may have come free for the next in the line. */

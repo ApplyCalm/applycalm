@@ -404,6 +404,31 @@ void test(
     }),
 );
 
+void test(
+  "a phone's Hand back waits as the phone's, and starts nothing once it is removed",
+  LIMIT,
+  (t) =>
+    withPhone(async (desk, phone) => {
+      const { workspace, access } = desk;
+      const app = await started(desk, t.signal);
+      const filled = await approvedFill(workspace, app.folder, [ORCHARD]);
+      await workspace(endRun(await workspace(startRun(filled, "codex")), "ended"));
+      const still = (await access.allowed(phone)) ?? assert.fail("The phone is allowed");
+      const current = askedBy(phoneAsker(still, phone), app.jobs.stillCurrent(filled));
+      await app.jobs.handBack(filled, () => Promise.resolve({ link: ORCHARD, current }));
+      const entry = { application: filled, handedBack: true, phone: { id: phone } };
+      assert.deepEqual(await workspace(waitingLine), [entry]);
+      const before = await app.count(filled);
+      await access.remove(phone);
+      await app.release();
+      await app.quiet();
+      assert.equal(await app.count(filled), before);
+      // Nothing began on its page, which waits for the person again.
+      assert.equal(await workspace(statusOf(filled)), "needs_you");
+      assert.equal(await app.line.placeOf(filled), "out");
+    }),
+);
+
 void test("the app that quits as a phone's answer joins keeps the whole entry", LIMIT, (t) =>
   withPhone(async (desk, phone) => {
     const app = await started(desk, t.signal);
