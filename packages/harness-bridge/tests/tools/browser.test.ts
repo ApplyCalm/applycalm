@@ -29,6 +29,17 @@ void test("a field only the person fills names ac_handoff only to a turn that ha
   assert.equal(actRefusal("drawn_list", false), actRefusal("drawn_list", true));
 });
 
+// Asked before each step, the person answers when they can, and an agent that hears nothing useful
+// would try the same step in a loop or go round it (ARCHITECTURE §4.4).
+void test("a step the person was asked about tells the agent what to do next", () => {
+  assert.match(actRefusal("waits_for_yes", true), /again now with exactly the same action/);
+  assert.match(actRefusal("not_allowed", true), /Do not try the same step again\./);
+  assert.match(actRefusal("no_yes_came", true), /End your turn now/);
+  assert.match(actRefusal("changed_since_yes", true), /Read the page again\./);
+  const act = BrowserToolkit.tools.ac_browser_act.description;
+  assert.match(act ?? "", /A person can choose to be asked before each step\./);
+});
+
 // A link off the confirmed sites leaves the tab where it was, so the fill goes on there, and hands
 // over only when the form itself goes on at that page (Question 73). Opening the form again loads
 // it afresh, so the words keep the agent on the page it was on, and every step of the hand over
