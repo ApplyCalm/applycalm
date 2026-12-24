@@ -38,6 +38,10 @@ export function PageField({ page, typing }: PageFieldProps) {
       onChangeText={page.types}
       onSubmitEditing={() => page.presses("Enter")}
       onBlur={page.stopsTyping}
+      // An iPhone gives the focus back once a sheet closes, though the page's field is gone by then.
+      onFocus={() => {
+        if (!open) field.current?.blur();
+      }}
       // Of several lines, so that a text someone pastes keeps them. The Return key is the page's.
       multiline
       submitBehavior="submit"
