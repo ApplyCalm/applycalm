@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- A made-up form in the steps a person does on their phone: fields and a list, a message of the
+     page's own, a code from an email, and Submit at the end. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Apply at Orchard Lane</title>
+    <style>
+      body {
+        font: 16px system-ui;
+        margin: 16px;
+      }
+      label,
+      button {
+        display: block;
+        margin-top: 12px;
+      }
+      input,
+      select {
+        display: block;
+        height: 32px;
+        width: 90%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Garden Planner Engineer</h1>
+    <form method="post" action="/applications">
+      <section id="about">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" />
+        <label for="city">City</label>
+        <select id="city" name="city">
+          <option value="">Choose a city</option>
+          <option>القاهرة</option>
+          <option>大阪市</option>
+        </select>
+        <button type="button" id="next">Continue</button>
+      </section>
+      <section id="check" hidden>
+        <label for="code">The code we sent to your email</label>
+        <input id="code" name="code" inputmode="numeric" maxlength="6" />
+        <button type="button" id="verify">Check the code</button>
+      </section>
+      <section id="last" hidden>
+        <p id="shown"></p>
+        <button id="submit">Submit application</button>
+      </section>
+    </form>
+    <script>
+      const at = (id) => document.getElementById(id);
+      const goes = (from, to) => {
+        at(from).hidden = true;
+        at(to).hidden = false;
+      };
+      at("next").onclick = () => {
+        if (confirm("Is your name written as in your passport?")) goes("about", "check");
+      };
+      at("verify").onclick = () => {
+        if (at("code").value !== "482916") return;
+        at("shown").textContent = `${at("full_name").value}, ${at("city").value}`;
+        goes("check", "last");
+      };
+    </script>
+  </body>
+</html>

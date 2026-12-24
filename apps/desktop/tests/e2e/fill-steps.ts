@@ -58,14 +58,15 @@ export const turnsIn = (language: "en" | "ar", form: string, fills: readonly obj
   ...fills,
 ];
 
+/** The tab's own page at `form`, once the DevTools connection sees it there. */
+export function findTab(app: RunningApp, form: string): Page | undefined {
+  const contexts = app.page.context().browser()?.contexts();
+  return contexts?.flatMap((context) => context.pages()).find((page) => page.url() === form);
+}
+
 /** The tab's own page at `form`, as the DevTools connection sees it. */
 export function tabPage(app: RunningApp, form: string): Page {
-  const pages = app.page
-    .context()
-    .browser()
-    ?.contexts()
-    .flatMap((context) => context.pages());
-  const tab = pages?.find((page) => page.url() === form);
+  const tab = findTab(app, form);
   if (tab === undefined) throw new Error("No page of the app shows the form");
   return tab;
 }
