@@ -1,5 +1,6 @@
 // What tab-host.ts runs for boxes.e2e.ts: which of a page's boxes tell the agent their words
 // (ARCHITECTURE §4.3). No box is drawn (page-boxes.ts).
+import { once } from "node:events";
 import { dirname } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
@@ -69,16 +70,16 @@ async function frameMoved(tab: Tab) {
   return reads(tab);
 }
 
-/** A frame that stays tells its words, and one with no site of its own tells none. */
-async function frameStays(tab: Tab) {
-  await opens(tab, "?frame=stays");
+/** The opening ends at the page's document, and the box of its frame comes as the frame loads. */
+async function withFrame(tab: Tab, query: string) {
+  await opens(tab, query);
+  if (tab.page.isLoading()) await once(tab.page, "did-stop-loading");
   return reads(tab);
 }
 
-async function fromNowhere(tab: Tab) {
-  await opens(tab, "?nowhere");
-  return reads(tab);
-}
+/** A frame that stays tells its words, and one with no site of its own tells none. */
+const frameStays = (tab: Tab) => withFrame(tab, "?frame=stays");
+const fromNowhere = (tab: Tab) => withFrame(tab, "?nowhere");
 
 /** The person used the page since the agent's last read, so it may say what they did there. */
 async function usedSince(tab: Tab) {

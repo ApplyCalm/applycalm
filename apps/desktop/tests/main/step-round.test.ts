@@ -41,10 +41,13 @@ void test(
     await card.answer("allowed");
     assert.deepEqual(await steps.act(EMAIL), { acted: true });
     assert.deepEqual([did, cards.length], [["Email"], 1]);
-    const typed = steps.act({ ...PHONE, means: "phone number" });
-    await (await nextCard()).answer("refused");
+    // A turn whose calls wait long, so a slow computer ends none before the no.
+    const patient = turn();
+    const typed = patient.steps.act({ ...PHONE, means: "phone number" });
+    await (await patient.nextCard()).answer("refused");
     assert.deepEqual(await typed, NO);
-    assert.deepEqual(await steps.act({ ...PHONE, means: "mobile number" }), NO);
+    assert.deepEqual(await patient.steps.act({ ...PHONE, means: "mobile number" }), NO);
+    assert.equal(patient.cards.length, 1);
   },
 );
 
@@ -78,7 +81,8 @@ void test(
   "a step that runs with no card of its own is heard by its call, however long it takes",
   LIMIT,
   async () => {
-    const holdMs = 200;
+    // Long enough that a slow computer ends no call before the yes.
+    const holdMs = 1000;
     const { steps, seen, did, during, nextCard } = turn({ holdMs });
     const first = steps.act(EMAIL);
     const card = await nextCard();
