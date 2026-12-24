@@ -278,17 +278,18 @@ void test(
       const first = cardOf(page).filter({ hasText: "Rana" });
       await on(first, say("approval.allowSteps"));
       await stopClock(page);
-      await seesPage(page, "hidden");
       await press(first, say("approval.allowSteps"));
+      await seesPage(page, "hidden");
       const next = cardOf(page).filter({ hasText: "Example" });
       await shown(next, { timeout: STEP_MS });
       await page.clock.runFor(10_000);
       await seesPage(page, "visible");
       await assertOffAtFirst(page, next.getByRole("button", { name: say("approval.refuse") }));
       await on(next, say("approval.allowSteps"));
-      // One the person has read stays on when they look away and back.
+      // A window put away and opened again can put the button under a press meant for another thing.
       await seesPage(page, "hidden");
       await seesPage(page, "visible");
+      await assertOffAtFirst(page, next.getByRole("button", { name: say("approval.refuse") }));
       await press(next, say("approval.allowSteps"));
       await untilHeard(app, 2);
       assert.deepEqual(await keptAnswers(page), ["allowed", "allowed"]);

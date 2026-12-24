@@ -24,24 +24,26 @@ export const waitingNow = (feed: readonly FeedItem[]): string =>
     .join(" ");
 
 /**
- * Whether a card came or went a moment ago, which can put another card's button under the pointer
- * of a person who is about to press again. While the window is out of sight, no moment passes.
+ * Whether a card came or went a moment ago, or the window came back into sight, which can put a
+ * button under the pointer of a person who is about to press something else. While the window is
+ * out of sight, no moment passes.
  */
 function useJustMoved(): boolean {
   const now = use(WaitingNow);
   const [read, setRead] = useState<string>();
   const shown = usePageShown();
-  const [before, setBefore] = useState(now);
+  const inSight = shown ? now : undefined;
+  const [before, setBefore] = useState(inSight);
   // Forgotten at each change, as the same requests can wait again within the second.
-  if (before !== now) {
-    setBefore(now);
+  if (before !== inSight) {
+    setBefore(inSight);
     setRead(undefined);
   }
   useEffect(() => {
-    const wait = shown ? setTimeout(setRead, READ_MS, now) : undefined;
+    const wait = inSight === undefined ? undefined : setTimeout(setRead, READ_MS, inSight);
     return () => clearTimeout(wait);
-  }, [now, shown]);
-  return read !== now;
+  }, [inSight]);
+  return inSight === undefined || read !== inSight;
 }
 
 /** Sends the person's one answer to a request that waits, and says when its buttons are off. */
