@@ -44,6 +44,8 @@ const PhonesSchema = Schema.Struct({
       taken: Schema.optionalKey(Schema.Literal(true)),
     }),
   ]),
+  /** This computer has an address of the person's Tailscale now. */
+  tailscale: Schema.Boolean,
   phones: Schema.Array(PhoneSchema),
   pairing: Schema.NullOr(PairingSchema),
 });

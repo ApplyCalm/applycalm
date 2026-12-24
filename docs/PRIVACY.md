@@ -76,7 +76,11 @@ If you press **Install** for an AI tool in Settings, ApplyCalm runs that vendor'
 
 ## When you connect a phone
 
-Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there. Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
+Phone access is off until you turn it on in **Settings**, under **Phones**. While it is on and the app is open, ApplyCalm listens on the local network your computer has joined, in a café as well as at home. Any device on that network, or on a private network linked to it, can see that something listens. You can turn Phone access off there.
+
+If you use Tailscale, ApplyCalm listens on your Tailscale network too, so that your phone can reach the computer when you are out. The other devices on that network can then see that something listens. ApplyCalm only reads your computer's own network addresses to know that Tailscale is on. It never starts, installs or signs in to it. What Tailscale itself learns about your devices is in its own privacy policy.
+
+Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
 
 A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each and what each one waits for. The phone can ask for any of your applications, and gets:
 

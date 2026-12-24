@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, Unplug } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ChoiceGroup, ConfirmDialog, Icon } from "@applycalm/ui";
@@ -114,6 +114,27 @@ function AccessRow({
   );
 }
 
+/** Whether the phones reach this computer from other networks too, and what that takes. */
+function AwayRow({ tailscale }: Pick<PhonesView, "tailscale">) {
+  const { t } = useTranslation();
+  return (
+    <SettingsRow
+      heading="h3"
+      title={t("settings.phones.away")}
+      description={tailscale ? t("settings.phones.awayOn") : t("settings.phones.awayOff")}
+      control={
+        <span className="flex items-center gap-1 text-small text-ink">
+          <Icon
+            icon={tailscale ? CircleCheck : Unplug}
+            className={tailscale ? "text-success" : "text-ink-muted"}
+          />
+          {tailscale ? t("settings.phones.tailscaleOn") : t("settings.phones.tailscaleOff")}
+        </span>
+      }
+    />
+  );
+}
+
 function PhoneRow({ phone, onRemove }: { readonly phone: Phone; readonly onRemove: () => void }) {
   const { t } = useTranslation();
   const locale = useLocale();
@@ -212,7 +233,7 @@ function YourPhones({
 /** Settings' Phones: Phone access, adding a phone and the phones allowed (ARCHITECTURE §8). */
 export function Phones({ view, codeEnded, actions }: PhonesProps) {
   const { t } = useTranslation();
-  const { access, phones, pairing } = view;
+  const { access, tailscale, phones, pairing } = view;
   const [failed, setFailed] = useState<Failed | undefined>(undefined);
   const add = useRef<HTMLButtonElement>(null);
   const run: Run = (action, what = "other") => {
@@ -247,6 +268,7 @@ export function Phones({ view, codeEnded, actions }: PhonesProps) {
             }
           />
         ) : null}
+        <AwayRow tailscale={tailscale} />
       </SettingsSection>
       {access.state === "off" && phones.length === 0 ? null : (
         <YourPhones

@@ -9,6 +9,7 @@ import type { PairingShown, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
 import { computerName } from "./computer-name.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
+import { isTailscaleAddress } from "./phone-addresses.ts";
 import { PhoneGuests, type GuestsOptions } from "./phone-guests.ts";
 import { computerKey } from "./phone-key.ts";
 import { type Opened, PhoneListener } from "./phone-listener.ts";
@@ -162,6 +163,7 @@ export class PhoneAccess {
     const phones = await this.#options.workspace(listPhones);
     return {
       access: this.#listening,
+      tailscale: this.#options.addresses().some(isTailscaleAddress),
       phones: phones.map((phone) => ({
         ...phone,
         id: String(phone.id),

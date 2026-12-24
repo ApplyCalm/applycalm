@@ -24,12 +24,13 @@ async function listening(
   body: (at: { readonly port: number; readonly listener: PhoneListener }) => Promise<void>,
   meet: (caller: Caller) => Visit,
   failed: (error: unknown) => void = (error) => assert.fail(String(error)),
+  here: string = HERE,
 ) {
   const listener = new PhoneListener({ meet, failed });
   try {
     let port = 0;
     do port = randomInt(20_000, 32_000);
-    while ((await listener.listen([HERE], port)).hosts.length === 0);
+    while ((await listener.listen([here], port)).hosts.length === 0);
     await body({ port, listener });
   } finally {
     listener.close();
@@ -86,6 +87,18 @@ void test("a web page is refused, and a phone is met with no origin or with this
     answer.resume();
     assert.equal(answer.statusCode, 426);
   }, meet);
+});
+
+void test("a phone is met at an IPv6 address, whose origin holds it in brackets", () => {
+  const { meet, next } = noted();
+  const met = async ({ port }: { readonly port: number }) => {
+    const phone = new WebSocket(`ws://[::1]:${port}`, { origin: `http://[::1]:${port}` });
+    await once(phone, "open");
+    assert.equal(await next(), "met");
+    phone.terminate();
+    assert.equal(await next(), "gone");
+  };
+  return listening(met, meet, undefined, "::1");
 });
 
 void test("a caller has five seconds, unless it is known by then", async () => {
