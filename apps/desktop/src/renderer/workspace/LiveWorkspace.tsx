@@ -358,6 +358,23 @@ const stopOf = (turn: Pick<JobActivity, "stopping" | "ignoresStop"> | null | und
   ignoresStop: turn?.ignoresStop === true,
 });
 
+interface JobFeedProps {
+  readonly id: string;
+  readonly application: ReturnType<typeof useLiveApplication>;
+  readonly retry: ReturnType<typeof useJob>["retry"];
+}
+
+/** The application's header and feed, or what stands there before it opened. */
+function JobFeed({ id, application, retry }: JobFeedProps) {
+  if (application === undefined) return <UnopenedJob id={id} retry={retry} />;
+  return (
+    <>
+      <AgentHeader application={application} retry={retry} />
+      <Feed key={id} application={application} />
+    </>
+  );
+}
+
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const job = useJob(id, state.settings);
@@ -378,14 +395,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
           <CoveredContext value={covered || preview.covered}>
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
               <AgentPane>
-                {application === undefined ? (
-                  <UnopenedJob id={id} retry={retry} />
-                ) : (
-                  <>
-                    <AgentHeader application={application} retry={retry} />
-                    <Feed key={id} application={application} />
-                  </>
-                )}
+                <JobFeed id={id} application={application} retry={retry} />
                 <WaitingNotice application={id} />
                 <QueuedComposer
                   application={id}
@@ -410,7 +420,12 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
                   }
                 />
               </AgentPane>
-              <LiveBrowserPane application={id} handBack={handBack} refills={refills} />
+              <LiveBrowserPane
+                settings={state.settings}
+                application={id}
+                handBack={handBack}
+                refills={refills}
+              />
             </AppFrame>
           </CoveredContext>
           <AttachmentPreview preview={preview.shown} onClose={preview.close} />

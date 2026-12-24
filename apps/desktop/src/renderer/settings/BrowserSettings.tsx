@@ -5,6 +5,7 @@ import type { Look } from "../../shared/browser.ts";
 import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { BrowserProfiles } from "./BrowserProfiles.tsx";
 import { SaveFailed } from "./GeneralSettings.tsx";
 import { JobBookmark } from "./JobBookmark.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -114,7 +115,7 @@ interface BrowserSettingsProps {
 }
 
 /**
- * Settings' Browser: the look of the pages in ApplyCalm's browser, the bookmark for the person's
+ * Settings' Browser: the look of the pages in ApplyCalm's browser, its profiles, the bookmark for the person's
  * usual one, and the confirmed sites.
  */
 export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
@@ -141,6 +142,7 @@ export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
           }
         />
       </SettingsSection>
+      <BrowserProfiles state={state} />
       <JobBookmark />
       {sites}
     </>

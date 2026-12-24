@@ -13,7 +13,9 @@ import type { Pointing } from "./use-pointing.ts";
 import { useFieldWords } from "./use-field-words.ts";
 
 // Its end edge stands under the toolbar's last button.
-const ROW = "flex shrink-0 items-center gap-1 border-b border-line ps-4 pe-2 py-2 text-small";
+/** A row that stands under the browser's toolbar. */
+export const ROW =
+  "flex shrink-0 items-center gap-1 border-b border-line ps-4 pe-2 py-2 text-small";
 
 interface PointButtonProps {
   readonly pointing: Pointing;

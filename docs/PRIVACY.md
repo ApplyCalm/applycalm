@@ -27,7 +27,7 @@ The folder holds:
 - when you choose **Ask before each step**, that choice, that the agent asked about steps in the page and how each request ended. The record of the request holds neither the field, the value nor the file. The application's history still keeps the name of each file the agent attached and the field it went in, as in the other mode
 - pictures of forms as the agent handed them to you, which can show what was typed
 - files you downloaded in the built-in browser
-- the built-in browser's own data, such as cookies and sign-ins
+- the built-in browser's own data, such as cookies and sign-ins, in a folder for each browser profile
 - your settings, and the sign-ins of Codex accounts you added beside your main one
 - the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
@@ -38,6 +38,8 @@ Settings can also show the email and plan of your ChatGPT account. ApplyCalm ask
 On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
 
 Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them. Once you have used a signed build on a Mac, an unsigned one refuses to open, because it would delete your sign-ins.
+
+You can add browser profiles under **Settings**, then **Browser**, to stay signed in to one site with two accounts. ApplyCalm keeps the cookies and sign-ins of each apart. A site can still tell that both come from your internet address. Your AI provider is never told which profile an application is in, though the agent reads the pages open in it. **Remove** beside a profile lists the sites you may be signed in to there, then deletes its cookies, its sign-ins and everything else sites kept there. The profile ApplyCalm starts with can't be removed.
 
 ## What goes to your AI provider
 
@@ -142,4 +144,4 @@ To delete an employer you follow, open **Applications**, then **Employers you fo
 
 When you remove a CV, the PDF or Word file it came from goes with it. If an application still uses that CV, both stay until you delete the application. The copy in an application goes with that application.
 
-To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Its role and company also leave each message and draft of another application that mentioned it, which then says “Deleted application”. What you typed yourself stays there as you wrote it. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.
+To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Its role and company also leave each message and draft of another application that mentioned it, which then says “Deleted application”. What you typed yourself stays there as you wrote it. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay in its browser profile until you remove that profile, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.
