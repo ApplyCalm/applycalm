@@ -601,10 +601,11 @@
       "first": "Main",
       "isDefault": "New applications open in this profile.",
       "makeDefault": "Use for new applications",
+      "nowDefault": "New applications now open in “{{name}}”.",
+      "removed": "“{{name}}” was removed.",
       "rename": "Rename",
       "remove": "Remove",
-      "another": "Another profile",
-      "addHelp": "It starts with no sign-ins.",
+      "addHelp": "A new profile starts with no sign-ins.",
       "full": "You have as many profiles as ApplyCalm keeps. Remove one to add another.",
       "add": "Add profile",
       "addTitle": "Add a browser profile",
@@ -615,13 +616,13 @@
       "save": "Save",
       "failed": "Could not save this. Try again.",
       "found": "Recovered profile",
-      "inUse": "This profile stays for now. Applications in progress use it:",
+      "inUse": "These applications still use it:",
       "unnamed": "An application with no job yet",
-      "freeFirst": "Pick another profile in the browser's More menu of each, or move it out of progress.",
-      "removeTitle": "Remove the profile “{{name}}”?",
-      "removeWhat": "Every sign-in in it, and everything else the sites keep there, is deleted from your computer.",
-      "removeSites": "Sites you may be signed in to there:",
-      "removeNone": "ApplyCalm found no site you are signed in to there."
+      "freeFirst": "Open each one. Pick another profile under More in the browser, or change its status to Applied or Archived.",
+      "removeTitle": "Remove the browser profile “{{name}}”?",
+      "removeWhat": "You are signed out of its sites on this computer, and its open pages close. Your accounts on those sites stay. Finished applications move to “{{name}}”.",
+      "removeSites": "Sites that saved something there:",
+      "removeNone": "No site saved a cookie there."
     }
   },
   "closing": {

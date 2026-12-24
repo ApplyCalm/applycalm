@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Page } from "playwright-core";
+import { isolated } from "../../src/renderer/format.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
   LIMIT,
@@ -20,6 +21,16 @@ import {
 import { appWith, FIT_TURN, IMPORT_TURN, importCvs, toFitCard } from "./fit-steps.ts";
 import { firstTurnCalls, JOB, shownId, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import {
+  addDialog,
+  mark,
+  newWorkspace,
+  opens,
+  picks,
+  profileGroup,
+  profileOf,
+  rowOf,
+} from "./profile-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -54,41 +65,6 @@ function sitePage(app: RunningApp, address: string): Page {
   return page;
 }
 
-async function opens(page: Page, say: Say, address: string): Promise<void> {
-  const field = page.getByRole("textbox", { name: say("browser.address") });
-  await field.fill(address);
-  await field.press("Enter");
-}
-
-/** The person's pick of the profile called `name` in the pane's More menu. */
-async function picks(page: Page, say: Say, name: string): Promise<void> {
-  await page.getByRole("combobox", { name: say("browser.more"), exact: true }).click();
-  const group = page.getByRole("group", { name: say("browser.profile"), exact: true });
-  await group.getByRole("option", { name, exact: true }).click();
-}
-
-const mark = (page: Page, name: string) =>
-  page.locator("[data-part=browser-profile]").getByText(name, { exact: true });
-
-const rowOf = (page: Page, name: string) =>
-  page.locator("[data-part=browser-profile]").filter({
-    has: page.getByRole("heading", { name, exact: true }),
-  });
-
-/** Adds a profile called `name` in Settings, which first refuses the name `taken`. */
-async function adds(page: Page, say: Say, { name, taken }: { name: string; taken: string }) {
-  await openSettings(page, "browser");
-  const add = page.getByRole("button", { name: say("settings.profiles.add"), exact: true });
-  await add.click();
-  const dialog = page.getByRole("dialog");
-  const field = dialog.getByRole("textbox", { name: say("settings.profiles.name") });
-  await field.fill(taken);
-  await shown(dialog.getByText(say("settings.profiles.taken")));
-  await field.fill(name);
-  await field.press("Enter");
-  await shown(rowOf(page, name));
-}
-
 interface Run {
   readonly app: RunningApp & { readonly userData: string };
   readonly say: Say;
@@ -97,7 +73,21 @@ interface Run {
   readonly shot: (part: string) => Promise<unknown>;
 }
 
-const newWorkspace = (page: Page) => page.goto("applycalm://app/index.html#workspace/new");
+/** Adds a profile called `name` in Settings, which first refuses the first one's own word. */
+async function adds({ app: { page }, say, name, shot }: Run) {
+  const { dialog, field } = await addDialog(page, say);
+  // In either language, as the person can change the app's.
+  for (const language of ["en", "ar"] as const) {
+    await field.fill(messagesOf(language)("settings.profiles.first"));
+    await shown(dialog.getByText(say("settings.profiles.taken")));
+  }
+  await field.fill(name);
+  await shown(dialog.getByText(say("settings.profiles.taken")), { state: "detached" });
+  await shot("add");
+  await field.press("Enter");
+  await shown(rowOf(page, name));
+}
+
 const signedIn = (app: RunningApp) => sitePage(app, ACCOUNT).locator("#state").textContent();
 
 /** Signs in to the site in the first profile, then adds the second and opens the site there. */
@@ -116,14 +106,18 @@ async function toSecond({ app, say, name, shot }: Run): Promise<void> {
   });
   await site.reload();
   assert.equal(await signedIn(app), "Signed in");
-  await adds(page, say, { name, taken: first });
+  await adds({ app, say, name, shot });
   await shot("settings");
 
   await newWorkspace(page);
   await shown(mark(page, first), { timeout: STEP_MS });
+  await profileGroup(page, say);
+  await shot("more");
+  await page.keyboard.press("Escape");
   await picks(page, say, name);
   const asks = page.getByRole("alertdialog");
   await shown(asks.getByText(say("browser.profileReloads")));
+  assert.equal(await asks.getByText(say("browser.profileOthers")).count(), 0, "no other tab");
   await shot("change");
   // Cancel leaves the page where it is.
   await asks.getByRole("button", { name: say("commands.cancel"), exact: true }).click();
@@ -136,9 +130,6 @@ async function toSecond({ app, say, name, shot }: Run): Promise<void> {
   assert.equal(await signedIn(app), "Signed out");
   await shot("pane");
 }
-
-const profileOf = (page: Page, application: string | null) =>
-  page.evaluate((asked) => window.applycalm.getProfileOf(asked), application);
 
 /** Starts an application, which is in the profile on show, and gives its id and the profile's. */
 async function startsThere({ app, say, name }: Run) {
@@ -175,13 +166,20 @@ async function removes({ app, say, name, shot }: Run, of: { id: string; given: s
   );
   await row.getByRole("button", press).click();
   const sure = page.getByRole("alertdialog");
-  await shown(sure.getByText(say("settings.profiles.removeWhat")));
+  const next = isolated(say("settings.profiles.first"));
+  await shown(sure.getByText(say("settings.profiles.removeWhat", { name: next })));
   await shown(sure.getByText(new URL(ACCOUNT).hostname, { exact: true }));
   await shot("remove");
   const partitions = join(userData, "Partitions");
   assert.equal(existsSync(join(partitions, `applycalm-profile-${of.given}`)), true);
   await sure.getByRole("button", press).click();
   await shown(row, { state: "detached", timeout: STEP_MS });
+  await shown(
+    page.getByRole("status").getByText(say("settings.profiles.removed", { name: isolated(name) })),
+  );
+  // The button pressed is gone, and the focus stays with the profiles.
+  const focused = page.locator("[data-part=browser-profiles] :focus");
+  assert.equal(await focused.count(), 1);
   assert.deepEqual(readdirSync(partitions), ["applycalm-profile-1"]);
   assert.equal(await profileOf(page, of.id), "1");
   // The tabs the agent worked in are gone, so the next application's turn opens others.

@@ -1,11 +1,8 @@
 import { type SubmitEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Dialog, TextField } from "@applycalm/ui";
-import {
-  type BrowserProfile,
-  PROFILE_NAME_MAX,
-  profilesOf,
-} from "../../shared/browser-profiles.ts";
+import { type BrowserProfile, PROFILE_NAME_MAX } from "../../shared/browser-profiles.ts";
+import { nameTaken } from "../../shared/profile-names.ts";
 import { useProfileName } from "../profile-name.ts";
 import type { SettingsState } from "../use-settings.ts";
 
@@ -26,10 +23,7 @@ export function ProfileNameDialog({ profile, state, onClose }: ProfileNameDialog
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const name = draft.trim();
-  // Two of one name could not be told apart, also where a name reads as the first one's own word.
-  const taken = profilesOf(state.settings).some(
-    (one) => one.id !== profile?.id && nameOf(one) === name,
-  );
+  const taken = nameTaken(state.settings, name, profile?.id);
   const ready = name !== "" && !taken && !saving;
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -51,6 +45,7 @@ export function ProfileNameDialog({ profile, state, onClose }: ProfileNameDialog
       open
       narrow
       onClose={onClose}
+      description={profile === undefined ? t("settings.profiles.addHelp") : undefined}
       title={
         profile === undefined ? t("settings.profiles.addTitle") : t("settings.profiles.renameTitle")
       }
