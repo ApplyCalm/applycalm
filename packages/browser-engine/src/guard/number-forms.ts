@@ -18,7 +18,7 @@ export const numbersOf = (words: LanguageWords): Phrase[] =>
 /** `phrase` with the word for a number among its words written each of these ways. */
 const apart = (phrase: string, numbers: readonly string[]): string[] => {
   const words = phrase.split(" ");
-  const at = words.findIndex((word) => numbers.includes(word.replace("*", "")));
+  const at = words.findIndex((word) => numbers.includes(word.replaceAll("*", "")));
   return at === -1 ? [] : numbers.map((number) => words.with(at, number).join(" "));
 };
 
@@ -37,7 +37,7 @@ const glued = (phrase: string, numbers: readonly string[]): string[] => {
 export function withNumberForms(words: LanguageWords): Phrase[] {
   const phrases = inTables([words], ({ personal }) => personal.join(","));
   if (words.unspaced === true) return bent(words, phrases);
-  const numbers = phrasesOf(`${words.numbers}, ${SIGN}`).map((word) => word.replace("*", ""));
+  const numbers = phrasesOf(`${words.numbers}, ${SIGN}`).map((word) => word.replaceAll("*", ""));
   const forms = phrases.flatMap(({ text }) => [
     text,
     ...apart(text, numbers),

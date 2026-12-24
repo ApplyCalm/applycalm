@@ -5,7 +5,16 @@ import { type Folded, fold, numberSigns } from "./fold.ts";
 import { LANGUAGES } from "./languages/all.ts";
 import { type LanguageWords, phrasesOf } from "./languages/shape.ts";
 import { numbersOf, withNumberForms } from "./number-forms.ts";
-import { bent, finderOf, followedOf, inTables, isWhole, onlyOf, type Phrase } from "./phrases.ts";
+import {
+  bent,
+  type Finder,
+  finderOf,
+  followedOf,
+  inTables,
+  isWhole,
+  onlyOf,
+  type Phrase,
+} from "./phrases.ts";
 
 const PERSONAL = LANGUAGES.flatMap(withNumberForms);
 // An English form asks for another country's number too, as "Your DNI" and "Enter PIN" do.
@@ -91,15 +100,18 @@ const runTogether = (of: (words: LanguageWords) => readonly Phrase[]): Phrase[][
       .filter((phrase) => !isWhole(phrase) && !LATIN.test(phrase.text))
       .map((phrase) => ({ ...phrase, text: phrase.text.replaceAll("*", ""), unspaced: true })),
   );
-const holdsRunTogether = finderOf(runTogether(withNumberForms).flat());
-const numbersRunTogether = runTogether((words) => [
-  ...documentsOf(words),
-  ...accountsOf(words),
-]).flatMap((named, at) => {
-  const numbers = runTogether(numbersOf)[at] ?? [];
-  if (named.length === 0 || numbers.length === 0) return [];
-  return [followedOf(named, numbers, 3), followedOf(numbers, named, 3)];
-});
+/** What finds a private phrase in such words, or a document's or an account's with its number. */
+function runTogetherFinders(): readonly Finder[] {
+  const numbers = runTogether(numbersOf);
+  const numbered = runTogether((words) => [...documentsOf(words), ...accountsOf(words)]).flatMap(
+    (named, at) => {
+      const theirs = numbers[at] ?? [];
+      return [followedOf(named, theirs, 3), followedOf(theirs, named, 3)];
+    },
+  );
+  return [finderOf(runTogether(withNumberForms).flat()), ...numbered];
+}
+let inRunTogether: readonly Finder[] | undefined;
 // A letter Arabic's script has for a language with no table, as Kurdish and Pashto are, and
 // Marathi's own letter of Hindi's script.
 const NO_TABLE =
@@ -111,8 +123,10 @@ const NO_TABLE =
  */
 export function mayName(text: string): boolean {
   if (NO_TABLE.test(text.normalize("NFKC"))) return true;
+  // Few texts need them, so they are made at the first that does.
+  inRunTogether ??= runTogetherFinders();
   const folded = fold(text);
-  return holdsRunTogether(folded) || numbersRunTogether.some((found) => found(folded));
+  return inRunTogether.some((found) => found(folded));
 }
 
 const numbersADocument = (text: Folded): boolean =>
