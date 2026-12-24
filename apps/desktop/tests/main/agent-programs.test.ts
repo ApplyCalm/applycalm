@@ -222,7 +222,7 @@ function plantTaskkill(folder: string, does: string): NodeJS.ProcessEnv {
 
 test("on Windows a force stop is over only once the agent has ended", () =>
   inFolder(async (folder) => {
-    const env = plantTaskkill(folder, "sleep 0.2; kill -KILL -- -$2");
+    const env = plantTaskkill(folder, "sleep 0.2; kill -KILL -$2");
     const { child } = await agentIn(join(folder, "mine"));
     const programs = agentPrograms("win32", env);
     programs.started(child);
