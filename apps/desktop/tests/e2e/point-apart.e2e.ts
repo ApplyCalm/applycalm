@@ -86,6 +86,13 @@ const openFrom = (page: Page, say: Say, id: string) =>
 const untilWorking = (page: Page, what: string) =>
   until(what, async () => (await endings(page)).at(-1) === "working" || undefined);
 
+/** The count of told tasks once it is over `before`. A turn is at work a little before its task. */
+const toldPast = (userData: string, before: number) =>
+  until("the next task", () => {
+    const told = toldData(userData).length;
+    return told > before ? told : undefined;
+  });
+
 /** Picks the city in the form on show, with the row's own buttons, and gives its chip. */
 async function picksCity(page: Page, say: Say) {
   await page.locator("[data-part=point]").click();
@@ -126,10 +133,11 @@ for (const [language, appearance] of [
           .first()
           .click();
         await shown(page.getByRole("heading", { name: say("start.newApplication"), exact: true }));
+        const before = toldData(userData).length;
         await send(page, say, `${forms.pageUrl("employer")}?maps`);
         const second = await until("new application", () => shownId(page) || undefined);
         await untilWorking(page, "its turn at work");
-        const tasks = toldData(userData).length;
+        const tasks = await toldPast(userData, before);
         await openFrom(page, say, first);
         await until(
           "its form on show",
