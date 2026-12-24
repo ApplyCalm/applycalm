@@ -2107,6 +2107,7 @@
     "approval": "The agent needs your permission to go on",
     "question": "The agent has a question for you",
     "site": "Confirm the employer's site",
+    "otherSite": "Confirm the site",
     "fit": "Review your fit and choose a CV",
     "cvChanges": "Review the changes to your CV",
     "helper": "A helper needs your OK",

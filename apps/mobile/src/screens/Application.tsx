@@ -32,13 +32,13 @@ import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
-/** What waits, as the list says it, but for a site that is not the employer's own, and how many
- * questions there are when a second one lies below the first. */
+/** What waits, as the list says it, and how many questions there are when a second one lies below
+ * the first. */
 function headWords(t: TFunction, { questions, site }: PhoneJob, waits: Need["kind"]): string {
-  if (waits === "site" && (site?.board === true || site?.framed === true)) return t("job.site");
   if (waits === "question" && questions.length > 1)
     return t("job.questions", { number: questions.length });
-  return needWords(t, waits);
+  const other = waits === "site" && (site?.board === true || site?.framed === true);
+  return needWords(t, other ? "otherSite" : waits);
 }
 
 /** The role, the company and what the application waits for. */

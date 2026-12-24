@@ -29,8 +29,20 @@ void test("a helper that waits for a yes is told of in words of its own", async 
   const named = { role: "Tool Library Coordinator", company: "Lantern Repairs" };
   for (const language of ["en", "ar"] as const) {
     const { t } = await startMainI18n(language);
-    const { title } = noticeWords(t, "helper", named);
+    const { title } = noticeWords(t, { kind: "helper" }, named);
     assert.doesNotMatch(title, /notice\./u);
-    assert.notEqual(title, noticeWords(t, "agent", named).title);
+    assert.notEqual(title, noticeWords(t, { kind: "agent" }, named).title);
+  }
+});
+
+void test("a job board's site or a frame's is not called the employer's", async () => {
+  for (const [language, own, other] of [
+    ["en", "Confirm the employer's site", "Confirm the site"],
+    ["ar", "أكّد موقع جهة العمل", "أكّد الموقع"],
+  ] as const) {
+    const { t } = await startMainI18n(language);
+    const title = (waits: { otherSite?: true }) =>
+      noticeWords(t, { kind: "site", ...waits }, { role: null, company: null }).title;
+    assert.deepEqual([title({}), title({ otherSite: true })], [own, other]);
   }
 });

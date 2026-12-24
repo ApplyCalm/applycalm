@@ -29,6 +29,8 @@ export interface Attention {
   readonly key: string;
   /** What the agent's own setup asks, a question of its own too. Its card alone answers it. */
   readonly request?: true;
+  /** The site to confirm is a job board's or a frame's, so no card calls it the employer's own. */
+  readonly otherSite?: true;
 }
 
 // The person's own ends, a closed posting, which the feed says, and the app's closing are no news.
@@ -85,7 +87,7 @@ const firstWait = (application: number, { helpers }: { readonly helpers: boolean
     const helper = asked.find(({ state }) => state === "asking");
     if (helper !== undefined) return attention("helper", helper.id);
     const site = yield* waitingAsk(application);
-    if (site !== undefined) return attention("site", site.run);
+    if (site !== undefined) return siteAttention(site);
     const fit = yield* waitingFit(application);
     if (fit !== undefined) return attention("fit", fit);
     const tailoring = yield* waitingTailoring(application);
@@ -127,4 +129,10 @@ export const attentionOf = (application: number) =>
 const attention = (kind: AttentionKind, on: number): Attention => ({
   kind,
   key: `${kind}:${String(on)}`,
+});
+
+type SiteWait = NonNullable<Effect.Success<ReturnType<typeof waitingAsk>>>;
+const siteAttention = ({ run, ask }: SiteWait): Attention => ({
+  ...attention("site", run),
+  ...(ask.board === true || ask.framed === true ? { otherSite: true } : {}),
 });

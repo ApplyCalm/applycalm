@@ -118,9 +118,9 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
     later,
   });
   const banner: NoticeOptions["banner"] = (
-    { application, kind, sound, role, company }: Told,
+    { application, sound, role, company, ...waits }: Told,
     press,
-  ) => draw({ application, ...noticeWords(text.t, kind, { role, company }) }, sound, press);
+  ) => draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
   const told = notices({
     workspace,
     mode: () => noticesOf(settings()),

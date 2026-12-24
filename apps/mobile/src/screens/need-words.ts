@@ -13,6 +13,7 @@ export function needWords(t: TFunction, line: NeedLine): string {
   const words: Readonly<Record<NeedLine, string>> = {
     question: t("needs.question"),
     site: t("needs.site"),
+    otherSite: t("job.site"),
     fit: t("needs.fit"),
     cvChanges: t("needs.cvChanges"),
     helper: t("needs.helper"),

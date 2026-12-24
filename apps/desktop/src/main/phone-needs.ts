@@ -59,7 +59,9 @@ export class PhoneNeeds {
       if (waits === undefined) continue;
       const named = { application: String(id), company, role: roleTitle };
       const lined = inLine.has(id) ? ({ inLine: true } as const) : {};
-      waiting.push({ ...named, kind: waits.kind, key: waits.key, ...lined, ...onComputer(waits) });
+      const { kind, key, otherSite } = waits;
+      const site = otherSite === true ? { otherSite } : {};
+      waiting.push({ ...named, kind, key, ...lined, ...onComputer(waits), ...site });
     }
     return { type: "needsYou", waiting };
   }
