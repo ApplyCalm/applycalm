@@ -157,6 +157,8 @@ export interface BrowserOptions {
   readonly personReads: PersonReads;
   /** Hears how each form the person sends ended. */
   readonly sends: SendWatch;
+  /** Where the built reader of the person's presses is, which the page of each tab runs. */
+  readonly pressReader: string;
   /** The words that let the person stop a page that opens box after box. */
   readonly noMoreBoxes: () => string;
   /** The look Settings gives every tab now, which the first tab starts in. */

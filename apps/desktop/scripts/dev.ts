@@ -11,11 +11,13 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { copyCvFonts } from "./cv-fonts.ts";
 import { writePlaybooks } from "./playbooks.ts";
+import { bundlePreload } from "./preload-bundle.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(desktop, "dist", "dev");
 const src = (path: string) => join(desktop, "src", path);
 const PERSON_READ = join(desktop, "../../packages/harness-bridge/src/tools/person-read.ts");
+const PRESS_READER = join(desktop, "../../packages/browser-engine/src/press-reader.ts");
 const electron: unknown = createRequire(join(desktop, "package.json"))("electron");
 if (typeof electron !== "string") throw new Error("electron gave no path to its binary");
 const electronBinary = electron;
@@ -67,15 +69,9 @@ async function bundleMain(): Promise<boolean> {
       target: "node",
       format: "esm",
     }),
-    // A sandboxed preload cannot import, so it is one CommonJS file.
-    Bun.build({
-      entrypoints: [src("preload/preload.ts")],
-      outdir: out,
-      naming: "preload.cjs",
-      target: "node",
-      format: "cjs",
-      external: ["electron"],
-    }),
+    bundlePreload(src("preload/preload.ts"), out, "preload.cjs"),
+    // The one script of the app that a site's page runs, in a world of its own.
+    bundlePreload(PRESS_READER, out, "press-reader.cjs"),
   ]);
   for (const log of results.flatMap((result) => result.logs)) console.error(log);
   return results.every((result) => result.success);

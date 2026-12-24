@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-24 Notice an application the person sent on a page that takes its form away as they press, and read the button they pressed out of reach of the page's scripts.
 - 2026-12-24 On Android the phone app also ends a connection that sends a compressed frame or a header with unusual line ends, which could get past the limit on a message's size.
 - 2026-12-24 The phone app opens an application from a row of Needs you. It shows what waits and what happened before, and answers a question, the employer's site and a turn that stopped. One whose next turn waits in the line says so, and can be taken out of it there.
 - 2026-12-24 The phone app names whose CV file an approval sends, and reads why the computer did not take one.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The waiting line can be read while the store is busy with a write, and a line that can't be read leaves the applications in the sidebar.
 - 2026-12-24 Stop pressed while a Hand back is saved leaves the application as it was, and tests of an approval beside another job expect the line.
 - 2026-12-24 Start now over the message box looks off while no more filled forms can stay open.
-- 2026-12-24 The line says what makes room once too many filled forms are open, and starts the next application only after a deleted one's pages are closed.

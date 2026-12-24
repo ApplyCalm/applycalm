@@ -89,6 +89,21 @@ for (const [name, form, end] of [
     }),
   );
 
+// The page is busy as the person presses, and shows its thanks in place of the form at once.
+for (const [name, to, end] of [
+  ["took", "/sent/json", APPLIED],
+  ["refused", "/sent/broken", ASKED],
+] as const)
+  void test(
+    `a form its page takes away at the press, which the site ${name}, is ${end.status}`,
+    LIMIT,
+    () =>
+      onForm(`busy-${name}`, `busy=${to}`, async ({ page, tab }) => {
+        await tab.getByRole("button", { name: "Submit application" }).click();
+        assert.deepEqual(await ending(page), end);
+      }),
+  );
+
 void test(
   "a step that saves tells of nothing, and the last step moves the application",
   LIMIT,
@@ -122,6 +137,16 @@ void test("a form only saved, on a page of older applications, moves nothing", L
     await tab.getByRole("button", { name: "Save and exit" }).click();
     assert.deepEqual(await ending(page), ASKED);
   }),
+);
+
+void test(
+  "a page that says the person pressed its Submit, as they save, moves nothing",
+  LIMIT,
+  () =>
+    onForm("rigged", "rigged", async ({ page, tab }) => {
+      await tab.getByText("Save and exit").click();
+      assert.deepEqual(await ending(page), ASKED);
+    }),
 );
 
 void test("the thanks of another application the person opens after moves nothing", LIMIT, () =>

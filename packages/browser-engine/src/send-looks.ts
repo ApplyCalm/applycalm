@@ -1,14 +1,12 @@
 // What a tab showed as the person pressed in it, or as the guard held a form of it, which the
 // watch of sent forms (send-watch.ts) compares with what the tab shows once the site answered.
-import { Option, Schema } from "effect";
+import { Option } from "effect";
 import type { WebContents, WebFrameMain } from "electron";
 import { framesOf } from "./frames.ts";
 import type { PageSaid } from "./outcome.ts";
+import { readSaid, type Said } from "./press-said.ts";
 import { finderOnPage, type PressedBy, saidOnPage, SELECTORS } from "./said-page.ts";
 import { kitOnPage } from "./written.ts";
-
-/** What each frame shows, by the frame's id. */
-export type Said = ReadonlyMap<number, PageSaid>;
 
 /** The page as it was when the person pressed. */
 export interface Look {
@@ -16,6 +14,8 @@ export interface Look {
   readonly main: number | undefined;
   readonly addresses: ReadonlyMap<number, string>;
   readonly said: Promise<Said>;
+  /** What the frame the press landed in showed then, once that frame told of it. */
+  readonly landed: Said;
 }
 
 // A page that stands still, or one that goes, gives no answer.
@@ -25,18 +25,6 @@ const looks = new WeakMap<WebContents, Look>();
 // The look of each held form, by its request, which nothing the person does in the tab before Send
 // it changes.
 const heldLooks = new Map<number, Look>();
-
-const readSaid = Schema.decodeUnknownOption(
-  Schema.Struct({
-    text: Schema.String,
-    fields: Schema.Array(Schema.String),
-    password: Schema.Boolean,
-    file: Schema.Boolean,
-    invalid: Schema.Boolean,
-    buttons: Schema.Array(Schema.String),
-    pressed: Schema.String,
-  }),
-);
 
 export const wait = (ms: number) =>
   new Promise<undefined>((done) => setTimeout(done, ms, undefined));
@@ -61,19 +49,32 @@ export async function saidBy(frames: readonly WebFrameMain[], by: PressedBy): Pr
   return new Map((await Promise.all(each)).flat());
 }
 
-function lookNow(page: WebContents, by: PressedBy): Look {
+function lookNow(page: WebContents, by: PressedBy, landed: Said = new Map()): Look {
   const frames = framesOf(page);
   return {
     page,
     main: frames[0]?.frameTreeNodeId,
     addresses: new Map(frames.map((frame) => [frame.frameTreeNodeId, frame.url])),
     said: saidBy(frames, by),
+    landed,
   };
 }
 
-/** Notes what `page` shows now, as the person presses in it. */
-export const lookBefore = (page: WebContents, by: PressedBy): void =>
-  void looks.set(page, lookNow(page, by));
+/**
+ * What the page of `look` showed, once a request came of its press. The frame the press landed in
+ * told it then, out of reach of the page's scripts, so that goes before what the app read of the
+ * frame, and no other frame can name a button the person pressed.
+ */
+export async function saidAt({ said, landed }: Look): Promise<Said> {
+  const read = await said;
+  if (landed.size === 0) return read;
+  const others = [...read].map(([id, one]) => [id, { ...one, pressed: "" }] as const);
+  return new Map([...others, ...landed]);
+}
+
+/** Notes what `page` shows now, as the person presses in it, and what their press lands on. */
+export const lookBefore = (page: WebContents, by: PressedBy, landed: Said): void =>
+  void looks.set(page, lookNow(page, by, landed));
 
 /** The look of `page` as the person last pressed there. */
 export const lastLook = (page: WebContents): Look | undefined => looks.get(page);

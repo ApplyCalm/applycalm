@@ -2,11 +2,17 @@
 // fields it still asks for and its buttons. It runs in the page and reads no value of any field.
 import type { Kit } from "./written.ts";
 
+/** What the reading needs of a kit, which each world the reading runs in gives its own of. */
+export type Reads = Pick<Kit, "call" | "listOf"> & { readonly state: { readonly unread: boolean } };
+
 /**
  * How the person pressed, which tells where to look for the button: under the pointer, or at the
  * focus. The focus of a page whose form the guard held may stand in the field that made it send.
  */
 export type PressedBy = "pointer" | "enter" | "space" | "held";
+
+/** The channel a frame tells the app on what it showed as a press landed in it. */
+export const PRESS_SAID = "press-said";
 
 const CONTROL =
   "button, input[type=submit], input[type=button], input[type=image], input[type=reset], a, summary, [role=button]";
@@ -32,7 +38,7 @@ type Kind = "Document" | "DocumentFragment";
 
 /** Finds and reads what the page shows, in its open shadow roots too. */
 export interface Finder {
-  readonly kit: Kit;
+  readonly kit: Reads;
   readonly roots: readonly { readonly root: unknown; readonly kind: Kind }[];
   readonly found: (selector: string) => unknown[];
   readonly said: (of: unknown, name: string) => string;
@@ -40,7 +46,7 @@ export interface Finder {
   readonly words: (of: unknown) => string;
 }
 
-export function finderOnPage(kit: Kit): Finder {
+export function finderOnPage(kit: Reads): Finder {
   const { call, listOf } = kit;
   const page: unknown = Reflect.get(globalThis, "document");
   const roots: { readonly root: unknown; readonly kind: Kind }[] = [
@@ -71,11 +77,15 @@ export function finderOnPage(kit: Kit): Finder {
   return { kit, roots, found, said, seen, words };
 }
 
-/** Everything the frame shows, as `PageSaid` names it, or nothing when the page hides a part. */
+/**
+ * Everything the frame shows, as `PageSaid` names it, or nothing when the page hides a part. `on` is
+ * the element a press lands on, when the reading is of that press.
+ */
 export function saidOnPage(
   { kit, roots, found, said, seen, words }: Finder,
   by: PressedBy,
   selectors: typeof SELECTORS,
+  on?: unknown,
 ): unknown {
   const { call, listOf, state } = kit;
   const kindOf = (of: unknown) => said(of, "type").toLowerCase();
@@ -108,7 +118,7 @@ export function saidOnPage(
       ? listOf(call(kind, "querySelectorAll", root, ":hover")).slice(-1)
       : (call(kind === "Document" ? "Document" : "ShadowRoot", "activeElement", root) ?? []),
   );
-  const at = under.at(-1);
+  const at = on ?? under.at(-1);
   const near = (of: unknown, selector: string) =>
     of === undefined || of === null ? null : call("Element", "closest", of, selector);
   const control = near(at, selectors.control);

@@ -1,7 +1,7 @@
 // The one place that registers IPC handlers. Each takes a schema for its input (rule 26). Those on
 // the list of phone-calls.ts serve a phone too, through the same schema and function.
-import { type BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
-import type { Schema } from "effect";
+import { type BrowserWindow, ipcMain, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { Option, Schema } from "effect";
 import type { Asker } from "./asker.ts";
 import { checkedHandler, isAppPage, type Sender } from "./checked-handler.ts";
 import { phoneCalls } from "./phone-calls.ts";
@@ -30,4 +30,22 @@ export function handle<T, R>(
     untilOver(work, handler(isAppPage(senderOf(window, event)), raw)),
   );
   phoneCalls.serve(channel, (raw, phone) => untilOver(work, handler(true, raw, phone)));
+}
+
+/**
+ * Hears what the app's reader in a site's page tells on `channel`, with the page and its frame, by
+ * the frame's id. It is told, and answers nothing. What does not parse tells nothing.
+ */
+export function hearPages<T>(
+  channel: string,
+  input: Schema.ConstraintDecoder<T>,
+  told: (page: WebContents, frame: number, value: T) => void,
+): void {
+  const read = Schema.decodeUnknownOption(input);
+  ipcMain.on(channel, ({ sender, senderFrame }, raw: unknown) => {
+    const value = read(raw);
+    // A frame that left as it told of a press has no name any more.
+    if (senderFrame !== null && Option.isSome(value))
+      told(sender, senderFrame.frameTreeNodeId, value.value);
+  });
 }

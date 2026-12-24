@@ -26,6 +26,7 @@
     "./point": "./src/point.ts",
     "./point-fields": "./src/point-fields.ts",
     "./pointed": "./src/pointed.ts",
+    "./press-said": "./src/press-said.ts",
     "./presses": "./src/presses.ts",
     "./reach": "./src/reach.ts",
     "./relay": "./src/relay.ts",
