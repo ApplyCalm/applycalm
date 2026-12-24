@@ -28,8 +28,6 @@ export interface FieldWords {
   readonly type?: string;
   /** The `autocomplete` attribute, when the field has one. */
   readonly autocomplete?: string;
-  /** Whether the other fields of its page are named in English, which a name like "BI" hangs on. */
-  readonly inEnglish?: boolean;
 }
 
 // A short name has three words at most, leaving out what is in brackets and words of asking.
@@ -564,12 +562,11 @@ function asksInALanguage({ name, placeholder = "", groups = [], ...field }: Fiel
   const own = names ? [name] : [name, placeholder];
   const option = OPTION_ROLES.has(field.role ?? "");
   const all = [...own, ...groups];
-  const inEnglish = field.inEnglish === true;
   // No English word holds an odd mark, and a pile of them takes long to read.
   const odd = all.some((text) => ODD_MARKS.test(text));
   const asks = (text: string, answers: boolean): boolean => {
     const words = all.filter((other) => other !== text);
-    const said = odd ? text : lessOthers(text, { option: answers, words, inEnglish });
+    const said = odd ? text : lessOthers(text, { option: answers, words });
     return asksInTables(said, !answers);
   };
   return (

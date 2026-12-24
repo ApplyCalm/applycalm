@@ -483,6 +483,10 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 547. Let a phone open the person's own CV file before they approve it. It hears the file's name, and the PDF it can fetch is ApplyCalm's (`savedCvPdf` in `apps/desktop/src/main/phone-calls.ts`, builder of `original-cv`).
 548. Hold the removal and the change of a CV's own file back while an export copies the workspace, as a restore already waits for it. A CV removed in those seconds leaves the copy with its row and without its file, and a restore then counts one file as missing (council of `original-cv`).
 549. Look up only the file inputs' own buttons when the browser reads which file types a form takes. A page with hundreds of buttons that change while it is read can use up the ten seconds of a reading (`file-types.ts` in `packages/browser-engine/src`, council of `original-cv`).
+550. Keep a private mark from a field that already stood beside the marked one. `followMarks` in `marks.ts` compares names with those fields too, so a postal "Code" becomes the person's once the verification "Code" goes (council of `any-language-guard`).
+551. Read "Expected monthly salary in NIS (numbers only)" as money. `OF_A_NUMBER` in `guard/other-meanings.ts` sees "numbers" and takes NIS for an identity number, so the field goes to the person (council of `any-language-guard`).
+552. Let the agent fill a bare "Pincode" on an Indian form that asks for City and State in fields of their own. The guard sees no word of an address with it and leaves it to the person (council of `any-language-guard`).
+553. Give back an input whose page renamed it while it held a private value, once it is emptied and asks for something else, such as "City". `followElement` in `marks.ts` sets `told` to false at that first rename, so the input stays the person's (council of `any-language-guard`).
 
 ## Job searches
 

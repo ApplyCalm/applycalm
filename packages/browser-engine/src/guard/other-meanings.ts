@@ -66,11 +66,6 @@ const PLACE_AROUND = /\b(?:zip|postal|post ?codes?|address)\b/i;
 const SECRET =
   /\b(?:cards?|bank\w*|atm|security|verif\w*|confirm\w*|sent|send|sms|text|phone|mobile|log ?in|sign ?in|secret|password|e-?mail|account|app|access|personal)\b/i;
 
-// The names a field on a form in English carries alone, as India's postal code and two kinds of work.
-const IN_ENGLISH = /^[\s*✱:.()]*(?:pin-?code|BI|CI)[\s*✱:.()]*$/i;
-/** Whether `name` alone says one thing on a form in English and a private number on others. */
-export const hangsOnTheForm = (name: string): boolean => IN_ENGLISH.test(name);
-
 // Serbia's city, which a list of cities may write without its mark.
 const CITY = /(?<![\p{L}\p{M}\p{N}])Ni[sš](?![\p{L}\p{M}\p{N}])/gu;
 const ALL_CAPITALS = /(?<![\p{L}\p{M}\p{N}])\p{Lu}{2,5}(?![\p{L}\p{M}\p{N}])/gu;
@@ -98,13 +93,10 @@ export interface Around {
   readonly option: boolean;
   /** The field's other names and its groups'. */
   readonly words: readonly string[];
-  /** Whether the field is on a form in English. */
-  readonly inEnglish: boolean;
 }
 
 /** `text` without the short names in it that plainly say something else than a private number. */
-export function lessOthers(text: string, { option, words, inEnglish }: Around): string {
-  if (inEnglish && hangsOnTheForm(text)) return " ";
+export function lessOthers(text: string, { option, words }: Around): string {
   const said = isPostal(text, words) ? text.replaceAll(PINCODE, " ") : text;
   if (OF_A_NUMBER.test(said)) return said;
   const kept = option ? said.replaceAll(CITY, " ") : said;
