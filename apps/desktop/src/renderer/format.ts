@@ -98,6 +98,18 @@ export function monthYear(month: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, style).format(new Date(`${month}-01T00:00:00Z`));
 }
 
+/** A day's name alone, such as Monday. */
+export const weekday = (date: Date, locale: Locale): string =>
+  new Intl.DateTimeFormat(locale, { weekday: "long" }).format(date);
+
+/** A day by its date with the month in full, such as January 4. */
+export const dayMonthLong = (date: Date, locale: Locale): string =>
+  new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(date);
+
+/** When a snooze ends, as short as a list row needs: the time for today, the date for another day. */
+export const snoozeEnd = (until: Date, now: Date, locale: Locale): string =>
+  sameDay(until, now) ? clock(until, locale) : dayMonth(until, locale);
+
 /** A day by its name and date, such as Friday, December 25. */
 export function longDay(date: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, {

@@ -3,17 +3,17 @@ import { useEffect, useState } from "react";
 const MINUTE = 60_000;
 
 /**
- * The time, read again as `at` comes. It is read each minute until then, since a timer's clock
- * stops while the computer sleeps.
+ * The time, read again as the next of `moments` comes. It is read each minute until then, since a
+ * timer's clock stops while the computer sleeps.
  */
-export function useNowUntil(at: Date | undefined): Date {
-  const due = at?.getTime();
+export function useNowUntil(...moments: readonly (Date | undefined)[]): Date {
   const [now, setNow] = useState(() => new Date());
+  const ahead = moments.flatMap((at) => (at !== undefined && at > now ? [at.getTime()] : []));
+  const next = Math.min(...ahead);
   useEffect(() => {
-    const left = due === undefined ? 0 : due - now.getTime();
-    if (left <= 0) return undefined;
-    const timer = setTimeout(() => setNow(new Date()), Math.min(MINUTE, left));
+    if (next === Infinity) return undefined;
+    const timer = setTimeout(() => setNow(new Date()), Math.min(MINUTE, next - now.getTime()));
     return () => clearTimeout(timer);
-  }, [due, now]);
+  }, [next, now]);
   return now;
 }

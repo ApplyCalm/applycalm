@@ -39,10 +39,11 @@ export function viewOf(
     const { provider, eachTime } = result;
     return { step: "provider", files, provider, ...(eachTime ? { eachTime } : {}) };
   }
-  const { reason } = result;
+  const { reason, resetsAt } = result;
   // The main process asks its question about a provider; it never refuses a run over one.
   if (reason === "provider") throw new Error("A run was refused over its provider");
-  return { step: "refused", files, reason };
+  const reset = resetsAt === undefined ? {} : { resetsAt: new Date(resetsAt) };
+  return { step: "refused", files, reason, ...reset };
 }
 
 /** A dropped file whole, or one past the size limit by its size and first bytes. */

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 At a usage limit, continuing at the reset is the main button, with the time in it. The page says when that ended early or can't be done, Settings marks a limit that is reached, and a CV import says when to try again.
 - 2026-12-25 A yes to go on after a usage limit holds only for the agent and account that reached it. It is asked again right before the turn starts, in the waiting line and after a restart too, and a sign-in or sign-out ends it.
 - 2026-12-25 A usage limit a tool wraps in another error keeps its reset time, and one that came without words quotes nothing.
 - 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The wait of `applycalm-cli start --wait` ends when nothing more happens by itself: the person took the application out of the line, its posting closed, or its turn led to no other. It goes on after a quit when the app takes the work up again.
 - 2026-12-25 The tests of a page's boxes wait until an answered box has let go of its page and until a frame has loaded, and two tests of the ask-first cards give a slow computer more time.
 - 2026-12-25 An agent whose site you take back just before it starts gets no profile either.
-- 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.

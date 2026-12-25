@@ -222,9 +222,11 @@ const actionsFor = (
   steerQueued: (of) => window.applycalm.steerJobMessage({ application, ...of }),
   removeQueued: (of) => window.applycalm.removeJobMessage({ application, ...of }),
   limits: {
-    wait: () => window.applycalm.waitForReset(application),
+    application,
+    wait: (run) => window.applycalm.waitForReset({ application, run }),
     callOff: () => window.applycalm.callOffWait(application),
-    snooze: (until) => snooze({ id: application, role }, until.toISOString(), null),
+    snooze: (until, before) =>
+      snooze({ id: application, role }, until?.toISOString() ?? null, before),
   },
   documentText: (id, copy) =>
     window.applycalm.jobDocument({

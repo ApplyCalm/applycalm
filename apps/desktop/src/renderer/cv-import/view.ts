@@ -44,6 +44,8 @@ export type ImportView =
       readonly step: "refused";
       readonly files: readonly ImportFile[];
       readonly reason: Exclude<RefusedReason, "provider">;
+      /** For `usageLimit`: when the limit resets, where the tool said. */
+      readonly resetsAt?: Date;
     }
   | { readonly step: "nothing"; readonly files: readonly ImportFile[] }
   /** A step that failed in the app itself, with nothing saved. */

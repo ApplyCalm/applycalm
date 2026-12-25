@@ -6,9 +6,13 @@ import type { RefusedReason } from "../../shared/import.ts";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { useFrameData } from "../frame/frame-data.ts";
+import { useLocale } from "../i18n.ts";
+import { useNowUntil } from "../use-now-until.ts";
+import { whenWords } from "../when-words.ts";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import { ProviderPlaces } from "../workspace/ProviderPlaces.tsx";
 import { RunFixes } from "../workspace/RunFixes.tsx";
+import type { ImportView } from "./view.ts";
 
 interface NoticeProps {
   readonly icon: LucideIcon;
@@ -62,16 +66,27 @@ export function ProviderQuestion({ provider, eachTime, confirm }: ProviderQuesti
 }
 
 interface RunRefusedProps {
-  readonly reason: Exclude<RefusedReason, "provider">;
+  readonly refused: Extract<ImportView, { step: "refused" }>;
   /** The provider with its own command line tool that Settings names, if it names one. */
   readonly cli: CliProvider | undefined;
   /** The added Codex account Settings names, if it names one. */
   readonly account: string | undefined;
 }
 
-/** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
-export function RunRefused({ reason, cli, account }: RunRefusedProps) {
+/** What to do about a usage limit: wait for its time where that is known and still ahead. */
+function useLimitWords(resetsAt: Date | undefined): string {
   const { t } = useTranslation();
+  const locale = useLocale();
+  const now = useNowUntil(resetsAt);
+  if (resetsAt === undefined || resetsAt <= now) return t("import.refused.usageLimit");
+  return t("import.refused.usageLimitAt", { when: whenWords(t, resetsAt, now, locale).when });
+}
+
+/** The agent would not run, why, and what the person can do before pressing Read my CVs again. */
+export function RunRefused({ refused, cli, account }: RunRefusedProps) {
+  const { t } = useTranslation();
+  const { reason, resetsAt } = refused;
+  const limit = useLimitWords(resetsAt);
   const tool = cliWords(t, cli ?? "claude");
   // Each reason's words by its whole key, so every message is found where it is used.
   const words: Record<Exclude<RefusedReason, "provider">, string> = {
@@ -92,7 +107,7 @@ export function RunRefused({ reason, cli, account }: RunRefusedProps) {
     folderUnusable: t("import.refused.folderUnusable"),
     accountFolderChanged: t("import.refused.accountFolderChanged"),
     stopped: t("import.refused.stopped"),
-    usageLimit: t("import.refused.usageLimit"),
+    usageLimit: limit,
   };
   const title =
     reason === "piFailed" || reason === "piEffort"

@@ -19,6 +19,7 @@ import {
   offersDigits,
   percent,
   sinceShort,
+  snoozeEnd,
   untilElapsedChanges,
   year,
 } from "../../src/renderer/format.ts";
@@ -158,6 +159,13 @@ void test("a time of today shows no day, and one of another day shows its own", 
   assert.equal(clockOrDay(at, now, "en"), clock(at, "en"));
   assert.equal(clockOrDay(before, now, "en"), dayAndClock(before, "en"));
   assert.equal(clockOrDay(before, now, "ar"), dayAndClock(before, "ar"));
+});
+
+void test("a snooze that ends today says its time, and a longer one the day", () => {
+  const tonight = new Date(2026, 11, 1, 18, 30);
+  const later = new Date(2026, 11, 2, 9, 0);
+  assert.equal(snoozeEnd(tonight, now, "en"), clock(tonight, "en"));
+  assert.equal(snoozeEnd(later, now, "en"), dayMonth(later, "en"));
 });
 
 void test("the count is in the language's own digits and unit", () => {

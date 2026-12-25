@@ -55,10 +55,12 @@ export function endOf(event: Extract<FeedEvent, { kind: "ended" }>, run: EndingR
   // OpenCode stops its search again for as long as its TinyFish connection stays.
   if (reason === "tinyfishKey" && run.view.agent.openCode === true)
     return [{ kind: "ended", at, reason, retryOff: true }];
-  const said = event.said === undefined ? {} : { said: event.said };
   const account = run.ranAccount === null ? {} : { account: run.ranAccount };
   const latest = event === run.last && run.workOn;
   const resetsAt = "resetsAt" in event ? event.resetsAt : undefined;
+  // With the time in the app's own words, the tool's words for it say nothing more.
+  const toldAll = reason === "usageLimit" && resetsAt !== undefined;
+  const said = event.said === undefined || toldAll ? {} : { said: event.said };
   const limit =
     reason === "usageLimit" ? { limit: limitEndOf(run.view, run.run, { resetsAt, latest }) } : {};
   return [{ kind: "ended", at, reason, ...said, ...ran, ...account, ...limit }];

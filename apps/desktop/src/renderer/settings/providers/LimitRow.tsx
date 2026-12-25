@@ -1,43 +1,44 @@
 // What a provider told of the account's usage limits, on its page in Settings. ApplyCalm asks no
 // one for them, so a tool that tells nothing is shown as that (T3_FEATURES §3).
+import { CircleAlert } from "lucide-react";
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AccountLimits } from "../../../shared/limits.ts";
 import type { ProviderId } from "../../../shared/providers.ts";
+import { Icon } from "@applycalm/ui";
 import { useLocale } from "../../i18n.ts";
 import { latestReads } from "../../latest.ts";
-import { limitWords } from "./limit-words.ts";
+import { useNowUntil } from "../../use-now-until.ts";
+import { whenWords } from "../../when-words.ts";
+import { limitWords, windowsAt } from "./limit-words.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
-interface Read {
-  readonly heard: readonly AccountLimits[];
-  readonly at: Date;
-}
+type Read = readonly AccountLimits[];
 
 /** What the accounts told, once it is read. The preview has none and shows no row. */
 const LimitsContext = createContext<Read | "failed" | undefined>(undefined);
 
 async function readLimits(): Promise<Read | "failed"> {
   try {
-    return { heard: await window.applycalm.getLimits(), at: new Date() };
+    return await window.applycalm.getLimits();
   } catch (error) {
     console.error(error);
     return "failed";
   }
 }
 
-/** Reads the limits for the rows below it, again whenever an application changed. */
+/** Reads the limits for the rows below it, again as an application or a sign-in changed. */
 export function HeardLimits({ children }: { readonly children: ReactNode }) {
   const [limits, setLimits] = useState<Read | "failed">();
   useEffect(() => {
     const reads = latestReads(setLimits);
     const load = () => void reads.read(readLimits);
     load();
-    const stop = window.applycalm.onJobChanged(load);
+    const stops = [window.applycalm.onJobChanged(load), window.applycalm.onLimitsChanged(load)];
     return () => {
       reads.stop();
-      stop();
+      for (const stop of stops) stop();
     };
   }, []);
   return <LimitsContext value={limits}>{children}</LimitsContext>;
@@ -45,6 +46,36 @@ export function HeardLimits({ children }: { readonly children: ReactNode }) {
 
 /** The providers whose tools tell of the limits as they work (harness-bridge, usage-limits.ts). */
 const TELL: readonly ProviderId[] = ["codex", "claude"];
+
+/** What one account told of its limits, and when, or nothing once each of them has reset. */
+function Heard({ own, none }: { readonly own: AccountLimits; readonly none: string }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const now = useNowUntil(
+    ...own.windows.map(({ resetsAt }) => (resetsAt === undefined ? undefined : new Date(resetsAt))),
+  );
+  const windows = windowsAt(own.windows, now);
+  if (windows.length === 0) return none;
+  const { point } = whenWords(t, new Date(own.heardAt), now, locale);
+  return (
+    <>
+      <ul className="flex flex-col gap-0.5 text-ink">
+        {windows.map((window) => (
+          <li key={window.minutes} className="flex flex-wrap items-center gap-x-2">
+            {window.usedPercent < 100 ? null : (
+              <span className="inline-flex items-center gap-2 font-medium">
+                <Icon icon={CircleAlert} className="text-attention" />
+                {t("limits.reached")}
+              </span>
+            )}
+            <span>{limitWords(t, window, locale, now)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1">{t("limits.asOf", { point })}</p>
+    </>
+  );
+}
 
 interface LimitRowProps {
   readonly provider: ProviderId;
@@ -54,25 +85,18 @@ interface LimitRowProps {
 
 export function LimitRow({ provider, account }: LimitRowProps) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const limits = use(LimitsContext);
   if (limits === undefined) return null;
   const name = providerName(t, provider);
-  const told = TELL.includes(provider)
+  const none = TELL.includes(provider)
     ? t("limits.noneYet", { name })
     : t("limits.untold", { name });
   const words = () => {
     if (limits === "failed") return t("limits.readFailed");
-    const { heard, at } = limits;
-    const own = heard.find((one) => one.provider === provider && one.account === (account ?? null));
-    if (own === undefined) return told;
-    return (
-      <ul className="flex flex-col gap-0.5">
-        {own.windows.map((window) => (
-          <li key={window.minutes}>{limitWords(t, window, locale, at)}</li>
-        ))}
-      </ul>
+    const own = limits.find(
+      (one) => one.provider === provider && one.account === (account ?? null),
     );
+    return own === undefined ? none : <Heard own={own} none={none} />;
   };
   return <SettingsRow title={t("limits.title")} part="usage-limits" description={words()} />;
 }

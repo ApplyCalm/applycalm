@@ -122,8 +122,7 @@ function RunNotice({ view, actions, cli, account }: NoticeProps) {
         confirm={actions?.confirmProvider}
       />
     );
-  if (view.step === "refused")
-    return <RunRefused reason={view.reason} cli={cli} account={account} />;
+  if (view.step === "refused") return <RunRefused refused={view} cli={cli} account={account} />;
   if (view.step === "failed") return <StepFailed />;
   return <NothingFound />;
 }

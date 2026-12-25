@@ -107,6 +107,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   onErrorsChanged: true,
   onJobChanged: true,
   onJobLink: true,
+  onLimitsChanged: true,
   onOpenApplication: true,
   onOpenFollowUps: true,
   onPageFind: true,
