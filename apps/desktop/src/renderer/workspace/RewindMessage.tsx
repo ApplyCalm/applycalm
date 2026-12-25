@@ -5,7 +5,7 @@ import { Pencil } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FeedItem } from "../preview/model.ts";
-import { boxes } from "./box-draft.ts";
+import { boxes, reads } from "./box-draft.ts";
 import { HIDDEN } from "./CopyMessage.tsx";
 import { editFrom } from "./edit-from.ts";
 import { useDraftKey, useKept } from "./kept.ts";
@@ -20,11 +20,13 @@ function useOffWords(application: string, off: NonNullable<RunActions["rewind"]>
   const { t } = useTranslation();
   const [box] = useKept(boxes, application);
   const [edit] = useKept(edits, application);
+  const [reading] = useKept(reads, application);
   const blocked = takeBlock(box);
   if (off === "working" || blocked === "sending") return t("feed.editFromWorking");
   if (off === "asked") return t("feed.editFromAsked");
   if (off === "held") return t("feed.editFromHeld");
   if (edit !== undefined) return t("feed.finishEdit");
+  if (reading > 0) return t("feed.editFromReading");
   return blocked === "model" ? t("composer.stash.model") : undefined;
 }
 

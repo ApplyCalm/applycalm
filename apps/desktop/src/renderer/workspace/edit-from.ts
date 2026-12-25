@@ -1,7 +1,7 @@
 // "Edit from here" on a message of the person's, as T3 Code rewinds a thread to before a message
 // (chatViewSend.ts, `rewindToMessage`): the message comes back into the box, as it was sent.
 import type { FeedItem } from "../preview/model.ts";
-import { type BoxDraft, boxes, setSending } from "./box-draft.ts";
+import { type BoxDraft, boxes, reads, setSending } from "./box-draft.ts";
 import { keptStore } from "./kept.ts";
 import { type DraftAttachment, pictureOf } from "./picture-draft.ts";
 import type { RunActions } from "./run-actions.ts";
@@ -68,7 +68,7 @@ function withMessage(
 /**
  * Sets the message and all after it aside, and puts it in the box with its files, fields and
  * mentions. When the app does not, the box says so and stays as it is. The box is held meanwhile,
- * so nothing is sent from it or joins it.
+ * so nothing is sent from it or joins it, and a file still read into it keeps the message away.
  */
 export async function editFrom(
   application: string,
@@ -76,7 +76,7 @@ export async function editFrom(
   actions: Pick<RunActions, "rewind"> & Readers,
 ): Promise<void> {
   const { rewind } = actions;
-  const blocked = takeBlock(boxes.get(application)) !== undefined;
+  const blocked = takeBlock(boxes.get(application)) !== undefined || reads.get(application) > 0;
   if (item.editFrom === undefined || rewind === undefined || blocked) return;
   boxes.change(application, (now) => ({ ...now, held: true }));
   setSending(application, true);
