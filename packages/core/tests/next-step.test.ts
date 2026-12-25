@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
+import { attentionOf } from "../src/attention.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { leaveLine } from "../src/leave-line.ts";
 import { nextStep, waitsOrNext } from "../src/next-step.ts";
@@ -17,6 +18,7 @@ import { moveApplication } from "../src/tracking.ts";
 import { joinLine } from "../src/waiting-line.ts";
 import { approved, atTime, inStore, iso, KESTREL, MINUTE, NOW } from "./filling.ts";
 import { FIT, REASONS, recorded } from "./fit-job.ts";
+import { readyFork, tailored } from "./family.ts";
 import { inFolder } from "./folder.ts";
 
 const next = (folder: string, application: number, at = NOW + 5 * MINUTE) =>
@@ -50,22 +52,25 @@ void test("the fill of an approved CV waits too", () =>
     assert.deepEqual(await next(folder, application), waits);
   }));
 
-void test("a form whose page the person has waits for their Hand back, and no notification says so", () =>
+void test("a form whose page the person has waits for their Hand back, and says how they got it", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const last = (await inStore(folder, runsOf(application))).at(-1);
     assert.ok(last);
     await inStore(folder, endRun(last.id, "ended"));
-    const waits = { kind: "form", key: `page:${String(last.id)}`, theirs: true };
+    const waits = { kind: "form", key: `page:${String(last.id)}`, page: "taken" };
     // They took it after the turn, which the app alone knows.
-    assert.deepEqual(await atTime(folder, NOW, nextStep(application, true)), waits);
+    assert.deepEqual(await atTime(folder, NOW, nextStep(application, "taken")), waits);
+    // A button the guard refused gave it to them, which they may not have seen.
+    const given = { ...waits, page: "refused" };
+    assert.deepEqual(await atTime(folder, NOW, nextStep(application, "refused")), given);
     const refused = await inStore(folder, startRun(application, "codex"));
     await inStore(folder, tabWithPerson(application));
     await inStore(folder, endRun(refused, "ended"));
     assert.deepEqual(await next(folder, application), { ...waits, key: `page:${refused}` });
     // A step that needs no page takes nothing from them.
     const { application: chooses, waits: step } = await chosen(folder);
-    assert.deepEqual(await atTime(folder, NOW, nextStep(chooses, true)), step);
+    assert.deepEqual(await atTime(folder, NOW, nextStep(chooses, "refused")), step);
   }));
 
 const ENDS: Readonly<Record<string, RunEndNote>> = {
@@ -121,6 +126,18 @@ void test("what the person asked the next turn for waits on them no more while i
     assert.equal(await asks(application), undefined);
     await inStore(folder, leaveLine(application));
     assert.equal((await asks(application))?.kind, "cvChanges");
+  }));
+
+void test("a copy that stands in the line still tells that another one was sent", () =>
+  inFolder(async (folder) => {
+    const first = await tailored(folder);
+    const made = await readyFork(folder, first);
+    await inStore(folder, joinLine(first, {}));
+    assert.equal(await inStore(folder, waitsOrNext(first)), undefined);
+    await inStore(folder, moveApplication(made, "applied"));
+    const held = await inStore(folder, attentionOf(first));
+    assert.equal(held?.kind, "agent");
+    assert.deepEqual(await inStore(folder, waitsOrNext(first)), held);
   }));
 
 void test("no step waits before a first turn, once the job is closed or after the person applied", () =>

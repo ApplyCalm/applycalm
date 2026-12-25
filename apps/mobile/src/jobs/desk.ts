@@ -20,7 +20,7 @@ export class JobDesk {
   job(application: string): OpenJob {
     const known = this.#jobs.get(application);
     if (known !== undefined) return known;
-    const job = new OpenJob(application, this.#link.ask, this.#open);
+    const job = new OpenJob(application, this.#link, this.#open);
     this.#jobs.set(application, job);
     return job;
   }

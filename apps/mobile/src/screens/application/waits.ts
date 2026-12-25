@@ -25,10 +25,15 @@ export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>
 export const sendsAgain = (job: PhoneJob): boolean =>
   stopped(job) && job.retry !== null && job.cvChanges?.asked === true;
 
+/** Whether the person has to say if a form they sent arrived. Nobody can say while the agent works on
+ * the form again. */
+const asksArrived = ({ maybeSent, busy, inLine }: PhoneJob): boolean =>
+  maybeSent !== undefined && !(busy && inLine !== true);
+
 /** Whether to lead on to the next application, as nothing of this one waits for the person. */
 export function leadsOn(job: PhoneJob): boolean {
-  const goesOn = stopped(job) && job.ended === null;
-  return waitsNow(job) === null && !goesOn;
+  const goesOn = job.settling === true || (stopped(job) && job.ended === null);
+  return waitsNow(job) === null && !goesOn && !asksArrived(job);
 }
 
 export type HeldForm = NonNullable<PhoneJob["forms"]>[number];
@@ -69,10 +74,10 @@ export function looksOnly(job: PhoneJob, hasPage: HasPage): boolean {
 
 /**
  * How to say that a form the person sent may have arrived: alone, as it says all that waits, or
- * beside the card of what waits. Nobody can say while the agent works on the form again.
+ * beside the card of what waits.
  */
 export function maySent(job: PhoneJob, hasPage: HasPage): "alone" | "beside" | undefined {
-  if (job.maybeSent === undefined || (job.busy && job.inLine !== true)) return undefined;
+  if (!asksArrived(job)) return undefined;
   const waits = waitsNow(job);
   const other = waits !== "ready" && waits !== "form" && onComputerOnly(job, hasPage);
   return other || (job.forms ?? []).length > 0 ? "beside" : "alone";
@@ -114,6 +119,7 @@ export function workOf(
 export const quiet = (job: PhoneJob): boolean =>
   job.waits === null &&
   !job.busy &&
+  job.settling !== true &&
   !stopped(job) &&
   job.questions.length === 0 &&
   job.maybeSent === undefined;

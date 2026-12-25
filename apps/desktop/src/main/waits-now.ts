@@ -1,6 +1,6 @@
 // What an application waits on the person for, as the notifications and the phones tell it. A next
 // step between two turns starts by itself within a moment, so it counts only once it stood still.
-import type { Attention } from "@applycalm/core/attention";
+import type { Attention, PagesHand } from "@applycalm/core/attention";
 import { waitsOrNext } from "@applycalm/core/next-step";
 import type { Workspace } from "./workspace.ts";
 
@@ -8,18 +8,22 @@ export interface WaitsOptions {
   readonly workspace: Workspace;
   /** Whether a turn of `application` is under way, also while it only starts or ends. */
   readonly busy: (application: number) => boolean;
-  /** Whether the person took the tab of `application` since its last turn, by more than their Stop. */
-  readonly persons: (application: number) => boolean;
+  /** How the person came to the page of `application` they have since its last turn, if they do. */
+  readonly page: (application: number) => PagesHand | undefined;
   /** Runs `then` a moment later. */
   readonly later: (then: () => void) => void;
   /** Has everyone who tells of `application` ask again. */
   readonly changed: (application: number) => void;
 }
 
-export type WaitsNow = (application: number) => Promise<Attention | undefined>;
+export interface WaitsNow {
+  (application: number): Promise<Attention | undefined>;
+  /** Whether a next step of `application` has yet to stand still, so the last answer left it out. */
+  readonly settling: (application: number) => boolean;
+}
 
 export function waitsNow(options: WaitsOptions): WaitsNow {
-  const { workspace, busy, persons, later, changed } = options;
+  const { workspace, busy, page, later, changed } = options;
   // The next step each application stood at for a moment, by its key, and those watched for it.
   const stood = new Map<number, string>();
   const watched = new Map<number, string>();
@@ -34,11 +38,11 @@ export function waitsNow(options: WaitsOptions): WaitsNow {
       changed(application);
     });
   };
-  return async (application) => {
+  const waitsOf = async (application: number) => {
     const waits: Attention | undefined = await workspace(
-      waitsOrNext(application, persons(application)),
+      waitsOrNext(application, page(application)),
     );
-    if (waits === undefined || !(waits.kind === "next" || waits.theirs)) {
+    if (waits === undefined || !(waits.kind === "next" || waits.page !== undefined)) {
       stood.delete(application);
       watched.delete(application);
       return waits;
@@ -47,4 +51,5 @@ export function waitsNow(options: WaitsOptions): WaitsNow {
     watch(application, waits.key);
     return undefined;
   };
+  return Object.assign(waitsOf, { settling: (application: number) => watched.has(application) });
 }

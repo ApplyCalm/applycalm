@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";
+import type { PagesHand } from "@applycalm/core/attention";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
 import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
@@ -29,8 +30,8 @@ interface Tabs {
 interface Turns {
   line: WaitingLine;
   readonly busy: Set<number>;
-  /** The applications whose tab the person took since its last turn. */
-  readonly persons: Set<number>;
+  /** The applications whose tab the person has since its last turn, and how they came to it. */
+  readonly page: Map<number, PagesHand>;
   removed: (phone: number) => Promise<void>;
 }
 
@@ -55,7 +56,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
   const turns: Turns = {
     line: nobody,
     busy: new Set(),
-    persons: new Set(),
+    page: new Map(),
     removed: async () => undefined,
   };
   const moments: (() => void)[] = [];
@@ -63,7 +64,7 @@ function quietTurns(workspace: Workspace, changed: (application: number) => void
     waits: waitsNow({
       workspace,
       busy: (application) => turns.busy.has(application),
-      persons: (application) => turns.persons.has(application),
+      page: (application) => turns.page.get(application),
       later: (then) => moments.push(then),
       changed,
     }),

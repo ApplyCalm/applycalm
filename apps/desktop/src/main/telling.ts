@@ -9,7 +9,7 @@ import { keepsAwake, noticesOf, type Settings } from "../shared/settings.ts";
 import { familyTold } from "./family-told.ts";
 import { followUpWatch } from "./follow-up-watch.ts";
 import { keepAwake } from "./keep-awake.ts";
-import { type Banner, type NoticeOptions, notices, type Told } from "./notices.ts";
+import { type Banner, type NoticeOptions, notices } from "./notices.ts";
 import type { JobRuns } from "./job-run.ts";
 import { followUpWords, noticeWords } from "./notice-words.ts";
 import { type WaitsNow, waitsNow } from "./waits-now.ts";
@@ -52,9 +52,7 @@ export interface TellingOptions {
   readonly settings: () => Settings;
   readonly text: i18n;
   /** The turns, once they are served. */
-  readonly runs: () =>
-    | Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "personHasTab">
-    | undefined;
+  readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "pagesHand"> | undefined;
   /** Whether a phone may call at any time, which it cannot do to a computer that sleeps. */
   readonly phonesOn: () => boolean;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
@@ -139,31 +137,33 @@ const waitsIn = (
       const now = runs();
       return now?.goingOn(application) === true || now?.line?.atWork(application) === true;
     },
-    persons: (application) => runs()?.personHasTab(application) === true,
+    page: (application) => runs()?.pagesHand(application),
     // By then the app may have closed, with the workspace.
     later: (then) => void setTimeout(() => gone() || then(), STANDS_MS),
     changed,
   });
 
+/** The notification of what an application waits for, in the person's words. */
+const bannerOf =
+  ({ text }: TellingOptions, draw: DrawBanner): NoticeOptions["banner"] =>
+  ({ application, sound, role, company, ...waits }, press) =>
+    draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
+
 /** Tells the page in `window`, and the person when it is not in front, what changed. */
 export function telling(window: BrowserWindow, options: TellingOptions): Telling {
-  const { workspace, settings, text, draw = systemBanner } = options;
+  const { workspace, settings, draw = systemBanner } = options;
   const gone = () => window.isDestroyed();
   const send: Page["send"] = (channel, about) => {
     if (!window.isDestroyed()) window.webContents.send(channel, about);
   };
   const awake = awakeFor(options);
-  const banner: NoticeOptions["banner"] = (
-    { application, sound, role, company, ...waits }: Told,
-    press,
-  ) => draw({ application, ...noticeWords(text.t, waits, { role, company }) }, sound, press);
   const waits = waitsIn(options, gone, (application) => changed(application));
   const told = notices({
     workspace,
     waits,
     mode: () => noticesOf(settings()),
     inFront: () => !window.isDestroyed() && window.isVisible() && window.isFocused(),
-    banner,
+    banner: bannerOf(options, draw),
     beep: () => shell.beep(),
     open: (application) => {
       options.toFront();

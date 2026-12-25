@@ -1,7 +1,8 @@
 // The exit test of the phone app (ROADMAP): five forms the agent filled on the computer are finished
 // one after another with the phone app's own code. One asks for a code, and its site and another do
-// not say that the form arrived. The AI is the scripted stand-in. Made-up data only (AGENTS.md,
-// rule 8).
+// not say that the form arrived. This covers the calls of the phone's buttons and its choice of the
+// next application. It draws no screen, so the card with Mark as applied and the row of the next
+// application are looked at in the simulator. The AI is scripted. Made-up data only (AGENTS.md, rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-five
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
@@ -207,7 +208,7 @@ async function finishesAll(mine: OnPhone, formOf: ReadonlyMap<string, string>) {
 }
 
 void test(
-  "five forms prepared on the computer are finished from the phone, one after another",
+  "the phone app's calls and its choice of the next application finish five prepared forms",
   LONG,
   async () => {
     const turns = FILLS.flatMap(([form, calls]) => [

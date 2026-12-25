@@ -106,6 +106,7 @@ export function Live({ route, navigation }: Props) {
   const open = connection === "open";
   const closed = useHeld(!open, QUIET_MS);
   const line = useLine(shown, { ready: open, held: form !== undefined, job, reader });
+  useEffect(() => page.drewLine(line));
   const empty = useHeld(shown.tabs?.length === 0, QUIET_MS);
   if (isOutdated(connection))
     return (

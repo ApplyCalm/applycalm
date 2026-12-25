@@ -11,6 +11,13 @@ import { arrived, isRead, keepsOthers, type Press, stillWaits } from "./press.ts
 /** How the application asks the computer. */
 export type Ask = (name: CallName, input: Schema.Json) => Promise<CallEnd>;
 
+/** The computer, as the application asks it. */
+interface Computer {
+  readonly ask: Ask;
+  /** Says that the computer wrote what this app cannot read. */
+  readonly outdated: () => void;
+}
+
 /**
  * What the person has to know about their last press:
  * - `lost`: the connection ended before the computer said whether it took the press.
@@ -118,7 +125,7 @@ function toldOf(pressed: Pressed, job: PhoneJob): Told | undefined {
 
 export class OpenJob {
   readonly #application: string;
-  readonly #ask: Ask;
+  readonly #computer: Computer;
   readonly #listeners = new Set<() => void>();
   /** What the person wrote and has not sent, by question. It is held in memory alone. */
   readonly #drafts = new Map<number, Draft>();
@@ -132,9 +139,9 @@ export class OpenJob {
   /** The press the person was told to send again, until the computer has it. */
   #toldOf: Pressed | undefined;
 
-  constructor(application: string, ask: Ask, connected: boolean) {
+  constructor(application: string, computer: Computer, connected: boolean) {
     this.#application = application;
-    this.#ask = ask;
+    this.#computer = computer;
     this.#connected = connected;
   }
 
@@ -198,7 +205,7 @@ export class OpenJob {
     const { sending, old } = this.#shown;
     if (old || sending !== undefined) return;
     this.#show({ sending: press, told: undefined });
-    const end = await this.#ask(press.name, press.input);
+    const end = await this.#computer.ask(press.name, press.input);
     this.#pressed = { press, end };
     if (end.state === "unknown") this.#show({ told: "lost" });
     this.#look();
@@ -224,7 +231,7 @@ export class OpenJob {
     while (this.#again && this.#connected && this.#wanted()) {
       this.#again = false;
       const pressed = this.#pressed;
-      const end = await this.#ask("getJob", this.#application);
+      const end = await this.#computer.ask("getJob", this.#application);
       if (end.state === "unknown") {
         this.#again = true;
         break;
@@ -242,6 +249,12 @@ export class OpenJob {
   /** What a read brought. It tells of `pressed`, whose call was over before the read began. */
   #took(end: CallEnd, pressed: Pressed | undefined): void {
     const job = end.state === "done" ? Option.getOrUndefined(decode(end.value)) : undefined;
+    // It refuses to give an application it does not have, so it gave one this app cannot read.
+    if (end.state === "done" && job === undefined) {
+      this.#again = true;
+      this.#computer.outdated();
+      return;
+    }
     if (job === undefined) {
       this.#pressed = undefined;
       this.#show({ job: undefined, old: false, missing: true, sending: undefined });

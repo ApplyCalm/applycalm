@@ -2,7 +2,7 @@
 // minutes old by then, so the turn is the one the application is due now.
 import { type Confirmed, confirmedTurns, goOn, type NextTurns } from "./job-next.ts";
 import { noting } from "./job-going.ts";
-import { currentWhile } from "./fill-control.ts";
+import { currentWhile, pageUsed } from "./fill-control.ts";
 import { noteRefused, stopPrevious } from "./job-handover.ts";
 import { type HandsBack, handedBackTurns } from "./hand-back.ts";
 import { type JobLine, jobLine, type LineOptions } from "./job-line.ts";
@@ -151,6 +151,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
     }
   };
   const used = (application: number, sent?: "sent") => {
+    pageUsed(runs, application);
     options.pageUsed?.(application);
     void line?.used(application, sent).catch(failed);
   };

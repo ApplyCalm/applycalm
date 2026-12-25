@@ -235,6 +235,8 @@ export const PhoneJob = Schema.Struct({
   turn: Schema.NullOr(Schema.Int),
   /** What Try again repeats, or null while nothing is due. */
   retry: Schema.NullOr(Schema.Struct({ searchModel: Schema.NullOr(Schema.String) })),
+  /** The next step may still start by itself, so nobody can say yet whether it waits. */
+  settling: Schema.optionalKey(Schema.Literal(true)),
   /** Each card, for as long as it waits on the person. */
   questions: Schema.Array(Question),
   site: Schema.NullOr(Site),

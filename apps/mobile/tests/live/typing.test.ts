@@ -401,6 +401,8 @@ void test(
       await holds(guest, true);
       await shown(({ yours }) => yours);
       assert.equal(page.shown().told, "cut");
+      // The screen draws the line, so the person reads it.
+      page.drewLine("cut");
       page.watched(false);
       page.watched(true);
       assert.equal(page.shown().told, undefined);

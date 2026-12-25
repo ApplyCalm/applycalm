@@ -71,17 +71,28 @@ export function lineOf(workspace: Workspace, change: Partial<LineOptions> = {}) 
 /** What happens right after the line is read next, before its reader hears of it. */
 export interface Then {
   press?: (() => void | Promise<void>) | undefined;
+  /** What happens as the workspace is asked for the next thing after that read. */
+  save?: (() => void | Promise<void>) | undefined;
 }
+
+/** Those whose line was read, with nothing asked of the workspace since. */
+const reads = new WeakSet<Then>();
 
 /** `workspace`, which runs what `then` holds, once, right after the line is read. */
 export const pressing =
   (workspace: Workspace, then: Then): Workspace =>
   async (effect) => {
+    if (reads.delete(then) && then.save !== undefined) {
+      const { save } = then;
+      then.save = undefined;
+      await save();
+    }
     const read = await workspace(effect);
     if (Object.is(effect, waitingLine)) {
       const { press } = then;
       then.press = undefined;
       await press?.();
+      reads.add(then);
     }
     return read;
   };

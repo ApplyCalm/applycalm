@@ -122,9 +122,9 @@ void test("the list names a copy of an application as the computer does, so the 
     assert.deepEqual(await phone.next(), changed(made));
     const heard = await phone.next();
     assert.ok(heard.type === "needsYou");
-    const named = new Map(heard.waiting.map((one) => [one.application, one.role]));
-    assert.equal(named.get(String(application)), "Support Engineer");
-    assert.equal(named.get(String(made)), "Support Engineer (2)");
+    const roles = new Map(heard.waiting.map((one) => [one.application, one.role]));
+    assert.equal(roles.get(String(application)), "Support Engineer");
+    assert.equal(roles.get(String(made)), "Support Engineer (2)");
   }));
 
 const SITE = "apply.orchard-lane.example";

@@ -282,7 +282,10 @@ const holdsForm = (opening: Opening) =>
   });
 
 const none = () => Promise.reject(new Error("These calls read nothing"));
-const NOTHING_READ = { workspace: none, waits: none };
+const NOTHING_READ = {
+  workspace: none,
+  waits: Object.assign(none, { settling: () => false }),
+};
 
 /** The calls on a tab, as phone-calls.ts lets a phone make them, with what each then ran. */
 const calls = (opening: Opening) =>

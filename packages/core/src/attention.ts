@@ -26,6 +26,12 @@ export type AttentionKind =
   | "failed"
   | "next";
 
+/**
+ * How the person came to a page they have: they took it, or a button the guard refused gave it to
+ * them, which they may not have seen.
+ */
+export type PagesHand = "taken" | "refused";
+
 export interface Attention {
   readonly kind: AttentionKind;
   /** The same for as long as the same thing waits, so it is told of once. */
@@ -38,8 +44,8 @@ export interface Attention {
   readonly pack?: true;
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
-  /** The person has the page already, so no notification tells them of it. */
-  readonly theirs?: true;
+  /** The page to go on in is the person's already. One they took themselves is no news to them. */
+  readonly page?: PagesHand;
 }
 
 // The person's own ends, a closed posting, which the feed says, and the app's closing are no news.
@@ -116,6 +122,11 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }
 
+const HOLD = "hold:";
+
+/** Whether `waits` is on the person to say that they go on beside the other copies of the job. */
+export const isHold = ({ key }: Attention): boolean => key.startsWith(HOLD);
+
 /** What holds a fork, or the one it came from, past its approved CV until the person goes on. */
 const heldBack = (application: number, runs: readonly StoredRun[]) =>
   Effect.gen(function* () {
@@ -125,7 +136,7 @@ const heldBack = (application: number, runs: readonly StoredRun[]) =>
     const hold = holdOf(family, application);
     const notice = noticeOf(family, application, runs, false);
     if (hold === undefined || notice === undefined || !isShown(notice)) return undefined;
-    return { kind: "agent" as const, key: `hold:${hold.key}` };
+    return { kind: "agent" as const, key: `${HOLD}${hold.key}` };
   });
 
 /** Whether the agent works on the person's comments on the waiting CV changes of `application`. */

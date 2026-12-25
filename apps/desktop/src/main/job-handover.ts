@@ -4,6 +4,7 @@
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { leftToPerson } from "@applycalm/core/delivery";
 import { dueTurn } from "@applycalm/core/fit";
+import { waitingLine } from "@applycalm/core/waiting-line";
 import { sentToLink } from "./job-browser.ts";
 import { type NextTurns, noteRefusedTurn } from "./job-next.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
@@ -53,11 +54,14 @@ export const whileAllowed = (
 
 /**
  * Leaves the person Try again on the computer when a turn a phone asked for may not start any more,
- * as what they chose on the phone, or what its turn before found, is kept.
+ * as what they chose on the phone, or what its turn before found, is kept. What they asked for at
+ * the computer themselves still waits in the line, for their Continue.
  */
 export async function noteRefused(runs: Runs, application: number): Promise<void> {
   if (runs.quitting.now || runs.working.has(application)) return;
-  await runs.options.workspace(noteRefusedTurn(application));
+  const entries = await runs.options.workspace(waitingLine);
+  const theirs = entries.some((one) => one.application === application && !one.phone);
+  if (!theirs) await runs.options.workspace(noteRefusedTurn(application));
   runs.options.changed(application);
 }
 

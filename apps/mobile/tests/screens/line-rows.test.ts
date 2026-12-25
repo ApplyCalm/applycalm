@@ -88,6 +88,9 @@ void test("the words over Continue speak of the rows that wait for it, as others
   assert.equal(waitsUntilContinue(line(BOOKS, ...entries)), true);
   for (const { line: words } of [en, ar])
     assert.ok(words.afterRestart.includes(words.notStarted), words.afterRestart);
+  // A row also waits for it when the phone that had started it was removed, with the app open.
+  assert.doesNotMatch(en.line.afterRestart, /closed/u);
+  assert.doesNotMatch(ar.line.afterRestart, /أُغلق/u);
 });
 
 void test("the menu of a row that left the line is closed, and stays closed once it is back", () => {

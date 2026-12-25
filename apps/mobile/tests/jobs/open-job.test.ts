@@ -303,6 +303,26 @@ void test("an application the computer does not give is said to be missing", LIM
   }),
 );
 
+void test(
+  "an application written by a newer computer asks for an update, and is not missing",
+  LIMIT,
+  () =>
+    opened(async ({ at, guest, job }) => {
+      await guest.end.send({ type: "jobChanged", application: "7" });
+      const { id } = await callTo(guest, "getJob", 2);
+      await guest.end.say({ type: "answer", id, done: true, value: { ...JOB, waits: "of later" } });
+      await connection(at.link, "updatePhone");
+      const { missing, old, job: before } = job.shown();
+      assert.deepEqual([missing, old, before?.role], [false, true, JOB.role]);
+      assert.deepEqual(at.clock.waiting, []);
+      assert.equal(at.computer.calls, 1);
+      // Once it is in front again it calls, as the person may have updated the app or the computer.
+      at.link.front();
+      await (await at.computer.guest(2)).end.allow(at.computer.place);
+      await connection(at.link, "open");
+    }),
+);
+
 void test("a read that nobody answered is made again when the computer is heard of", LIMIT, () =>
   opened(async ({ at, guest, shown }) => {
     await guest.end.send({ type: "jobChanged", application: "7" });
