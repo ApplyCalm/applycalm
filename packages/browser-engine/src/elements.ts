@@ -2,7 +2,9 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
-import { holdsOdd } from "./guard/odd.ts";
+import { isPartOfId } from "./guard/id-parts.ts";
+import { holdsOdd, isPersonsField } from "./guard/odd.ts";
+import { type HeadLine, headsIn } from "./heads.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -14,6 +16,8 @@ export interface Seen {
   readonly inList?: boolean;
   /** For a field whose own name the words beside it do not show: those words, as a question's. */
   readonly beside?: string;
+  /** For a field that names only a part, as "Number": the words over its group that name an ID. */
+  readonly under?: string;
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -316,6 +320,64 @@ function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Ask
   return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
 }
 
+// What a page shows beside a field, which heads no group: a sign, a link and what the page answers.
+const BESIDE = new Set("alert img link log option progressbar status tooltip".split(" "));
+const LEVEL = /\[level=([1-6])\]/;
+
+/** What `line` is to the search for a heading (heads.ts). */
+function headLineOf(read: Read, line: string, element: ElementLine | undefined): HeadLine {
+  const depth = depthOf(line);
+  const { role, name } = element?.seen ?? { role: "", name: "" };
+  const words = tellsHow(name) ? "" : name;
+  if (asksIn(read, element)) return { depth, kind: "field", words };
+  if (role === "button") return { depth, kind: "button", words: "" };
+  if (ANSWERS.has(role) && role !== "option") return { depth, kind: "choice", words };
+  const says = wordsIn(line);
+  if (BESIDE.has(role) || tellsHow(says)) return { depth, kind: "none", words: "" };
+  const said = { depth, kind: "words", words: says } as const;
+  if (GROUP_ROLES.has(role) && name !== "")
+    // Any other named part of a page holds groups, as the page's title does.
+    return role.endsWith("group") ? { ...said, words, group: true } : { ...said, words, level: 1 };
+  const level = LEVEL.exec(keyPartsOf(partsOf(line)?.key ?? "")?.attributes ?? "")?.[1];
+  return level === undefined ? said : { ...said, level: Number(level) };
+}
+
+/** The lines of `read` as the search for a heading takes them, those a control holds left out. */
+function headLinesOf(read: Read): HeadLine[] {
+  let control = Number.POSITIVE_INFINITY;
+  return read.lines.map((text, index) => {
+    const line = headLineOf(read, text, read.seenAt.get(index));
+    if (line.depth > control) return { ...line, kind: "none" };
+    if (line.depth !== -1) control = line.kind === "words" ? Number.POSITIVE_INFINITY : line.depth;
+    return line;
+  });
+}
+
+/** `found` with the words over the group of each field that names only a part of an ID. */
+function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
+  const parts = new Map<string, boolean>();
+  const isKnownPart = (name: string): boolean => {
+    const known = parts.get(name) ?? isPartOfId(name);
+    parts.set(name, known);
+    return known;
+  };
+  let headOver: ReturnType<typeof headsIn> | undefined;
+  return found.map((element) => {
+    if (!asksIn(read, element)) return element;
+    const { name } = element.seen;
+    // A field with no name goes by the last words before it.
+    const own = /[\p{L}\p{N}#№]/u.test(name) && !tellsHow(name);
+    const part = own
+      ? name
+      : (saidBefore(read, element).words.findLast((one) => /\p{L}/u.test(one)) ?? "");
+    // One the guard knows by the words around it needs no other.
+    if (!isKnownPart(part) || isPersonsField(element.seen)) return element;
+    headOver ??= headsIn(headLinesOf(read));
+    const under = headOver(element.index);
+    return under === undefined ? element : { ...element, seen: { ...element.seen, under } };
+  });
+}
+
 /** `found` with the words beside each field that its own name does not show. */
 function withBeside(
   lines: readonly string[],
@@ -325,7 +387,7 @@ function withBeside(
   const read = { lines, seenAt: new Map(found.map((element) => [element.index, element])), lists };
   // What each field so far asks, by its place.
   const asked = new Map<number, Asked>();
-  return found.map((element) => {
+  const shown = found.map((element) => {
     if (!asksIn(read, element)) return element;
     const beside = besideOf(read, element, asked);
     const { name, groups = [] } = element.seen;
@@ -334,6 +396,7 @@ function withBeside(
     if (beside === undefined) return element;
     return { ...element, seen: { ...element.seen, beside } };
   });
+  return withUnder(read, shown);
 }
 
 const NO_LISTS: ListButtons = new Map();

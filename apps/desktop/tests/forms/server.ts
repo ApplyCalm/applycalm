@@ -97,6 +97,7 @@ const PAGES = {
   "covered-inside": {},
   "any-lists": { action: "/applications" },
   "field-guard": { action: "/applications" },
+  "id-parts": { action: "/applications" },
   takes: { action: "/applications" },
   "asked-steps": { action: "/applications" },
   "asked-frames": { action: "/applications" },

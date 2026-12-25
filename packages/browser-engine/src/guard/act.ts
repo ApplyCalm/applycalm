@@ -44,6 +44,8 @@ export interface Element {
    * before an answer's button.
    */
   readonly beside?: string;
+  /** The words over the group of a field that names only a part, as "Number", which name an ID. */
+  readonly under?: string;
   /**
    * Whether the page hides it and draws it on a label or an opener (labelled.ts), which gives it
    * its name. Everything else here is read of the hidden control itself.

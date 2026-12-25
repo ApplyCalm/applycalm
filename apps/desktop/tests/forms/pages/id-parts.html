@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Gardener</h1>
+    <form action="/applications" method="post">
+      <h2>Паспорт</h2>
+      <p>
+        <label>Серія <input name="series" /></label>
+      </p>
+      <fieldset>
+        <legend>Kind</legend>
+        <label><input type="radio" name="kind" value="card" />Card</label>
+        <label><input type="radio" name="kind" value="book" />Book</label>
+      </fieldset>
+      <p>
+        <label>Номер <input name="nomer" /></label>
+      </p>
+      <h2>Passport</h2>
+      <p>
+        <label
+          >Colour
+          <select name="colour">
+            <option value="">Select</option>
+            <option>Red</option>
+            <option>Green</option>
+          </select>
+        </label>
+      </p>
+      <p>
+        <label>Number <input name="number" /></label>
+      </p>
+      <p>
+        <label>Issued by <input name="by" /></label>
+      </p>
+      <h2>Your last training</h2>
+      <p>
+        <label>Place <input name="place" /></label>
+      </p>
+      <p>
+        <label>Date of issue <input name="issued" /></label>
+      </p>
+      <p>
+        <label>Year <input name="year" /></label>
+      </p>
+      <button>Submit</button>
+    </form>
+    <script>
+      window.kept = () => Object.fromEntries(new FormData(document.forms[0]));
+    </script>
+  </body>
+</html>

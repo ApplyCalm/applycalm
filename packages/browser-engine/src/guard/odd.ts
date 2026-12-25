@@ -162,6 +162,8 @@ export interface OddWords extends FieldWords {
   readonly written?: readonly string[] | "unread";
   /** The words the read shows beside a field whose own name they do not hold. */
   readonly beside?: string;
+  /** The words over the group of a field that names only a part, as "Number", which name an ID. */
+  readonly under?: string;
 }
 
 /** Whether a name, the placeholder, a group's name or the words the page wrote for `field` hold an odd character, or the page kept those words from the guard. */
@@ -170,10 +172,11 @@ const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): b
 
 /**
  * Whether only the person fills `field`: its words hold an odd character, or the guard reads them,
- * or the words beside it in place of its name, or as a group's around a short one, as such a field's.
+ * or the words beside it in place of its name, or as a group's around a short one, as such a
+ * field's, or it is a part of what the heading over its group names (heads.ts).
  */
 export function isPersonsField(field: OddWords): boolean {
-  if (oddWords(field) || isSensitive(field)) return true;
+  if (field.under !== undefined || oddWords(field) || isSensitive(field)) return true;
   const { beside, groups = [], name } = field;
   if (beside === undefined) return false;
   if (holdsOdd(beside) || isSensitive({ ...field, name: beside })) return true;
