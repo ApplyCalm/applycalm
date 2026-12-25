@@ -115,12 +115,43 @@ interface BrowserSettingsProps {
   readonly sites: ReactNode;
 }
 
+interface OnOffProps {
+  readonly title: string;
+  readonly description: string;
+  readonly on: { readonly label: string; readonly chosen: boolean };
+  readonly off: string;
+  readonly onChange: (on: boolean) => void;
+}
+
+function OnOffRow({ title, description, on, off, onChange }: OnOffProps) {
+  return (
+    <SettingsRow
+      heading="h3"
+      title={title}
+      description={description}
+      control={
+        <ChoiceGroup<"on" | "off">
+          hideLabel
+          label={title}
+          value={on.chosen ? "on" : "off"}
+          choices={[
+            { value: "on", label: on.label },
+            { value: "off", label: off },
+          ]}
+          onChange={(next) => onChange(next === "on")}
+        />
+      }
+    />
+  );
+}
+
 /**
  * Settings' Browser: the look of the pages in ApplyCalm's browser, its profiles, the bookmark for the person's
  * usual one, and the confirmed sites.
  */
 export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
   const { t } = useTranslation();
+  const choices = choicesOf(state.settings);
   return (
     <>
       <SettingsSection title={t("settings.browser.section")} after={<SaveFailed state={state} />}>
@@ -142,22 +173,19 @@ export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
             />
           }
         />
-        <SettingsRow
-          heading="h3"
+        <OnOffRow
           title={t("settings.recordTab.label")}
           description={t("settings.recordTab.description")}
-          control={
-            <ChoiceGroup<"on" | "off">
-              hideLabel
-              label={t("settings.recordTab.label")}
-              value={choicesOf(state.settings).recordTab ? "on" : "off"}
-              choices={[
-                { value: "on", label: t("settings.recordTab.on") },
-                { value: "off", label: t("settings.recordTab.off") },
-              ]}
-              onChange={(next) => state.choose({ recordTab: next === "on" })}
-            />
-          }
+          on={{ label: t("settings.recordTab.on"), chosen: choices.recordTab }}
+          off={t("settings.recordTab.off")}
+          onChange={(recordTab) => state.choose({ recordTab })}
+        />
+        <OnOffRow
+          title={t("settings.floatTab.label")}
+          description={t("settings.floatTab.description")}
+          on={{ label: t("settings.floatTab.on"), chosen: choices.floatTab }}
+          off={t("settings.floatTab.off")}
+          onChange={(floatTab) => state.choose({ floatTab })}
         />
       </SettingsSection>
       <BrowserProfiles state={state} />

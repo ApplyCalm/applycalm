@@ -114,6 +114,12 @@
       "on": "On",
       "off": "Off"
     },
+    "floatTab": {
+      "label": "Small view of the agent's tab",
+      "description": "Shows the tab in a corner while the agent works and you are on a page other than the Workspace. It is a picture, so a click on it does nothing in the page.",
+      "on": "On",
+      "off": "Off"
+    },
     "jobBookmark": {
       "title": "Open in ApplyCalm",
       "label": "Bookmark for your usual browser",
@@ -921,6 +927,13 @@
     "deleteWhat": "Its pictures are removed from your computer. The application stays.",
     "readFailed": "ApplyCalm couldn't read the recording.",
     "deleteFailed": "ApplyCalm couldn't delete the recording. Try again."
+  },
+  "floating": {
+    "label": "The agent's tab for {{role}}",
+    "picture": "What the agent's tab shows for {{role}}",
+    "move": "Move this view with the arrow keys or by dragging",
+    "open": "Open in the workspace",
+    "close": "Close this view"
   },
   "pdf": {
     "about": "The CV saved for this application.",

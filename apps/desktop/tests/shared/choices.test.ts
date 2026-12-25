@@ -16,6 +16,7 @@ void test("with nothing chosen, the app looks and asks as it did before the choi
     stepMode: "fill",
     looksAtOthers: false,
     recordTab: false,
+    floatTab: true,
   });
 });
 

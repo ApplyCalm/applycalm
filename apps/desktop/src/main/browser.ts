@@ -34,6 +34,7 @@ import { searchAddress } from "./job-search.ts";
 import type { ServedProfiles } from "./browser-profiles-ipc.ts";
 import { type KeptPages, type KeptTabs, keptTabs } from "./kept-tabs.ts";
 import { profilePages } from "./profile-pages.ts";
+import { serveFloating } from "./floating-tab.ts";
 import { type LiveTabs, tabsForPhone } from "./live-tabs.ts";
 import { serveFind } from "./page-find.ts";
 import { agentHas } from "./tab-driver.ts";
@@ -417,7 +418,12 @@ export function serveBrowser(
   workspace: Workspace,
   served: BrowserOptions,
 ): ServedBrowser {
-  const { personReads, ...options } = served;
+  let looksSmall: (() => void) | undefined;
+  const turned = () => {
+    served.turned();
+    looksSmall?.();
+  };
+  const { personReads, ...options } = { ...served, turned };
   const states: States = new Map();
   let latest: TabState | null = null;
   // How often the tab on show or its address changed, by every report of the tabs.
@@ -458,6 +464,7 @@ export function serveBrowser(
   options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
   const { turned } = options;
   const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
+  looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);
   return {
     tab: () => tabs.agents().page,

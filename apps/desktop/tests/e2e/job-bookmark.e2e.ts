@@ -46,6 +46,8 @@ async function dragged(page: Page, part: Locator): Promise<readonly string[]> {
         link.addEventListener("dragstart", read, { once: true });
       }),
   );
+  // The mouse goes to a place in the window, so the bookmark has to be in it.
+  await part.scrollIntoViewIfNeeded();
   const box = await part.boundingBox();
   if (box === null) throw new Error("The bookmark is not drawn");
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
