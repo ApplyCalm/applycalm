@@ -33,6 +33,7 @@ The folder holds:
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins, in a folder for each browser profile
 - your settings, and the sign-ins of Codex accounts you added beside your main one
+- what you set for each AI tool under **Settings**, then **Providers**: the path of its program, its folder, its launch arguments and its variables. The value of a locked variable is in a file of its own, `provider-secrets.json`, encrypted with a key your system keeps, and ApplyCalm never shows it again. An unlocked value is plain text. A copy you make with **Export workspace** holds none of these
 - what the last check of each AI tool said, so that Settings and the agent menu show it at once: whether the tool was found, where its program is, its version, whether it was signed in and how, and the models it listed. The file, `provider-status.json`, holds no key, email or plan. A check replaces what it held about that tool
 - the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
@@ -42,9 +43,11 @@ Settings can also show the email and plan of your ChatGPT account. ApplyCalm ask
 
 The usage limits in Settings come from what your AI tool says while the agent works. ApplyCalm asks no one for them, holds them in memory while the app is open and writes them to no file. It forgets an account's limits when you sign in or out there. It keeps the time you last did that, for each tool and each Codex account, in its settings file, so that a limit of an earlier account counts no more. ApplyCalm also checks when Codex's sign-in file last changed, before an application goes on by itself and when it looks for an account at its limit. It does not open the file for this.
 
-On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
+On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. Apart from locked variables, ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
 
 Windows encrypts the browser's cookies with a key tied to your Windows account. A signed Mac build keeps such a key in your keychain. An unsigned Mac build and the Linux build do not encrypt them. Once you have used a signed build on a Mac, an unsigned one refuses to open, because it would delete your sign-ins.
+
+Every Mac build keeps the key for locked variables in your keychain. An unsigned build can make your Mac ask for your password when it needs that key, and again after an update. If you say no, the tool doesn't start, and you can type the value again. A Linux desktop without a key store can't keep a locked variable, and ApplyCalm says so.
 
 You can add browser profiles under **Settings**, then **Browser**, to stay signed in to one site with two accounts. ApplyCalm keeps the cookies and sign-ins of each apart. A site can still tell that both come from your internet address. Your AI provider is never told which profile an application is in, though the agent reads the pages open in it. **Remove** beside a profile lists the sites that saved cookies there, then closes its open pages and deletes its cookies, its sign-ins and everything else sites kept there, such as drafts. Your accounts on those sites stay. The profile ApplyCalm starts with can't be removed.
 
@@ -77,6 +80,8 @@ The agent does not read your profile while it is still looking for the applicati
 Your AI tool has its own folder and may keep a record of its own. ApplyCalm asks Codex, Claude Code and Pi to keep none. OpenCode keeps sessions in its database, which ApplyCalm deletes after use, and one can remain after a crash.
 
 An advanced setting runs Codex with your own setup, tools and skills. Those tools can then read and send whatever you let them. When Codex or one of your tools asks you something first, your answer goes to it, and what Codex learns goes to its AI provider.
+
+Launch arguments and variables you add for an AI tool go to that tool as you typed them, each time it starts. They can give it tools ApplyCalm doesn't control, or send your data to another address than its usual one. Those tools can then read and send whatever they reach, and ApplyCalm's promise about Submit covers its own browser only.
 
 ## What your usual browser can send
 
@@ -130,7 +135,7 @@ A phone needs the code you show in Settings and your **Allow**. ApplyCalm then s
 
 When you open an application's browser tab on the phone, ApplyCalm sends it pictures of the page as they change, with whatever the page shows, such as your name, your answers and an account you are signed in to there. The phone also gets the choices of a list you tap and the words of a message the page opens. The pictures stop when you leave the tab on the phone or the connection ends, and ApplyCalm saves none of them.
 
-After **Take control** on the phone, you tap, scroll and type in that tab, and you can press Submit there, or **Send it** for a form that ApplyCalm held. What you type goes to the page as if you had typed it at the computer. For a password field the app uses a password field of its own, so that your phone's keyboard does not learn from it. One phone at a time can do this. While **Run this AI with my own setup** is on, a phone can look at the tab and touch nothing in it.
+After **Take control** on the phone, you tap, scroll and type in that tab, and you can press Submit there, or **Send it** for a form that ApplyCalm held. What you type goes to the page as if you had typed it at the computer. For a password field the app uses a password field of its own, so that your phone's keyboard does not learn from it. One phone at a time can do this. While **Run this AI with my own setup** is on, or a tool works with launch arguments or variables you added, a phone can look at the tab and touch nothing in it.
 
 All of this is encrypted between the phone and your computer, and goes through no server of ApplyCalm's.
 
@@ -149,7 +154,7 @@ A copy you made with **Export workspace** names your phones, without this comput
 3. Delete the folder above. This removes your applications, your settings and the browser's sign-ins, and cannot be undone.
 4. Remove the app. On a Mac, move it to the Trash. On Windows, uninstall it in Settings. On Linux, run `sudo apt remove applycalm` or delete the AppImage.
 
-Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, which you can delete. On Windows, a registry entry stays that names ApplyCalm as the program for its bookmark. It is the key `applycalm-job` under `HKEY_CURRENT_USER\Software\Classes`, and you can delete it.
+Removing the app alone leaves the folder in place. A signed Mac build also leaves an entry named **ApplyCalm Safe Storage** in Keychain Access, as does any Mac build that kept a locked variable. You can delete it. On Windows, a registry entry stays that names ApplyCalm as the program for its bookmark. It is the key `applycalm-job` under `HKEY_CURRENT_USER\Software\Classes`, and you can delete it.
 
 A copy you made with **Export workspace** stays where you saved it. What reached your AI provider or an employer is theirs to delete, so ask them.
 

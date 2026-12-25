@@ -18,7 +18,7 @@ If a job exists only on a job board, ApplyCalm asks whether to fill the board's 
 
 ## Promises
 
-- You press Submit. The agent has no way to submit an application. ApplyCalm enforces this in code, in layers, and tests it. An advanced setting lets you run your AI with its own tools and skills. It is off by default, and with it on this promise covers ApplyCalm's browser only.
+- You press Submit. The agent has no way to submit an application. ApplyCalm enforces this in code, in layers, and tests it. An advanced setting lets you run your AI with its own tools and skills, and Settings lets you add launch arguments and variables for it. Both are off until you use them, and with either one this promise covers ApplyCalm's browser only.
 - Your data stays on your computer. ApplyCalm stores your profile, CVs, saved answers, logins and history in a folder on your computer. It runs no server and asks for no account. When the agent works on an application, the text it needs goes to the AI provider you chose, and ApplyCalm explains this before the first run.
 - Every tailored line comes from your real experience. Each proposed CV edit points to an entry in your profile, and you review every change. When the agent does not know a fact, it pauses and asks you.
 - ApplyCalm goes easy on the sites it visits. The agent never solves CAPTCHAs, and ApplyCalm uses no stealth plugin and no fingerprint spoofing. It prepares one application at a time and runs no background crawling.
