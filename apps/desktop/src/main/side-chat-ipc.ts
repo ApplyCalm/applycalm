@@ -1,6 +1,5 @@
 // The IPC handlers of the applications' side chats (ARCHITECTURE §3.7). Each parses what the page
 // sends before it is used (rule 26). A phone is served none of them (phone-calls.ts).
-import { wipeDeleted } from "@applycalm/core/delete";
 import { sideChatOf } from "@applycalm/core/side-chat";
 import type { BrowserWindow } from "electron";
 import { ApplicationIdSchema } from "../shared/job.ts";
@@ -27,9 +26,7 @@ export function serveSideChat(window: BrowserWindow, services: JobServices): voi
   handle(window, SIDE_CHANNELS.stop, SideStopSchema, ({ application, question }) =>
     told(runs.sideChats.stopOne(Number(application), question)),
   );
-  handle(window, SIDE_CHANNELS.clear, ApplicationIdSchema, async (id) => {
-    await told(runs.sideChats.clear(Number(id)));
-    // The words are out of the store. What is left of them in its file goes as after a delete.
-    await workspace(wipeDeleted).catch(actionFailed);
-  });
+  handle(window, SIDE_CHANNELS.clear, ApplicationIdSchema, (id) =>
+    told(runs.sideChats.clear(Number(id))),
+  );
 }
