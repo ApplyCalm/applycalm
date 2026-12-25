@@ -6,6 +6,8 @@ import {
   inPage,
   leadsOn,
   mainInPage,
+  marksApplied,
+  maySent,
   looksOnly,
   onComputerOnly,
   quiet,
@@ -199,4 +201,31 @@ void test("a next step that nothing started has its Continue, or waits for the c
   assert.deepEqual([quiet({ ...next, retry }), onComputerOnly({ ...next, retry })], [false, false]);
   assert.equal(stopped({ ...next, retry }), true);
   assert.deepEqual([quiet(next), onComputerOnly(next)], [false, true]);
+});
+
+void test("a form that may have arrived can be marked as applied, whatever it was handed over for", () => {
+  const maybeSent = { site: "jobs.example" };
+  const form = { ...FREE, waits: "form", maybeSent } as const;
+  // The site wanted a code, and the person sent the form after it.
+  for (const hasPage of [true, false]) {
+    assert.deepEqual([marksApplied(form, hasPage), maySent(form, hasPage)], [true, "alone"]);
+    const { maybeSent: _sent, ...before } = form;
+    assert.deepEqual([marksApplied(before, hasPage), maySent(before, hasPage)], [false, undefined]);
+  }
+  assert.equal(quiet({ ...FREE, maybeSent }), false);
+  // What only the computer answers keeps its own card, and so does a form that waits for Send it.
+  assert.equal(maySent({ ...form, waits: "approval", onComputer: true }, true), "beside");
+  const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
+  assert.equal(maySent({ ...form, forms: [held] }, true), "beside");
+  // The agent works on the form again, so nobody knows yet what became of it.
+  assert.equal(marksApplied({ ...form, busy: true, turn: 4 }, true), false);
+  assert.equal(marksApplied({ ...form, busy: true, inLine: true }, true), true);
+});
+
+void test("a form that is ready can be marked as applied, but not while one waits for Send it", () => {
+  const ready = { ...FREE, waits: "ready" } as const;
+  assert.deepEqual([marksApplied(ready, true), marksApplied(ready, false)], [true, true]);
+  const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
+  assert.equal(marksApplied({ ...ready, forms: [held] }, true), false);
+  assert.equal(marksApplied(FREE, true), false);
 });

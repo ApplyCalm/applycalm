@@ -20,7 +20,7 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { formReady, heldOn, leadsOn } from "./application/waits.ts";
+import { formReady, heldOn } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
@@ -36,7 +36,7 @@ interface NoPageProps extends Props {
 }
 
 /** The way back, and on to the next application that waits once this one does not. */
-function NoPage({ gone, job, route, navigation }: NoPageProps) {
+function NoPage({ gone, job, navigation }: NoPageProps) {
   const { t } = useTranslation();
   return (
     <Page>
@@ -48,12 +48,10 @@ function NoPage({ gone, job, route, navigation }: NoPageProps) {
       >
         <Button label={t("live.back")} onPress={() => navigation.goBack()} />
       </Notice>
-      {job !== undefined && !leadsOn(job) ? null : (
-        <NextNeed
-          after={route.params.application}
-          onOpen={(application) => navigation.popTo("application", { application })}
-        />
-      )}
+      <NextNeed
+        after={job}
+        onOpen={(application) => navigation.popTo("application", { application })}
+      />
     </Page>
   );
 }

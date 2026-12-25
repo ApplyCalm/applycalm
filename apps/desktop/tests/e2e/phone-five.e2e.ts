@@ -1,12 +1,14 @@
 // The exit test of the phone app (ROADMAP): five forms the agent filled on the computer are finished
-// one after another with the phone app's own code. One asks for a code, and one site does not say
-// that the form arrived. The AI is the scripted stand-in. Made-up data only (AGENTS.md, rule 8).
+// one after another with the phone app's own code. One asks for a code, and its site and another do
+// not say that the form arrived. The AI is the scripted stand-in. Made-up data only (AGENTS.md,
+// rule 8).
 //   bun apps/desktop/scripts/build.ts --test, then bun apps/desktop/scripts/e2e.ts phone-five
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { JobDesk } from "../../../mobile/src/jobs/desk.ts";
-import { nextNeed } from "../../../mobile/src/screens/next-need.ts";
+import { asApplied, marksApplied } from "../../../mobile/src/screens/application/waits.ts";
+import { needAfter } from "../../../mobile/src/screens/next-need.ts";
 import { startFormServer } from "../forms/server.ts";
 import { type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
 import {
@@ -40,8 +42,8 @@ const CODE = "482916";
 const PDF = "resume.pdf";
 const DONE = "The form is filled. Read it, then press Submit yourself.";
 const ready = handoff("ready_to_submit", DONE);
-const CODED = forms.pageUrl("phone-apply");
-/** Its site saves the form and shows a next step, so nobody but the person knows that it went. */
+/** These sites save the form and show a next step, so nobody but the person knows that it went. */
+const CODED = `${forms.pageUrl("phone-apply")}#/sent/saved`;
 const UNCLEAR = `${forms.pageUrl("person-sends")}#loads=/sent/saved`;
 
 /** Each form, and what the agent does on it before it leaves it to the person. */
@@ -155,7 +157,8 @@ function waiting({ link }: OnPhone) {
   return view.state === "paired" ? view.waiting : undefined;
 }
 
-/** The person opens `application`, sends its form and leaves it with nothing more to do there. */
+/** The person opens `application`, sends its form and leaves it with nothing more to do there. It
+ * gives what the screen has of it then. */
 async function finishes(mine: OnPhone, application: string, form: string) {
   const { app, desk, opensPage } = mine;
   const job = desk.job(application);
@@ -165,16 +168,21 @@ async function finishes(mine: OnPhone, application: string, form: string) {
   assert.equal(waits(), form === CODED ? "form" : "ready");
   const hand = await opensPage(application);
   await sends(app, hand, form);
-  if (form === UNCLEAR) {
-    // Nothing moves it but the person, who saw what the site said.
-    assert.equal(await statusOf(app.page, application), "ready");
-    await job.press({ name: "moveApplication", input: { application, status: "applied" } });
+  if (form === UNCLEAR || form === CODED) {
+    // Nothing moves it but the person, who saw what the site said. Until then no other comes.
+    await until("the form that may have arrived", () => job.shown().job?.maybeSent);
+    const { job: seen } = job.shown();
+    assert.ok(seen !== undefined && marksApplied(seen, true));
+    assert.equal(needAfter(waiting(mine), seen), undefined);
+    assert.equal(await statusOf(app.page, application), form === CODED ? "needsYou" : "ready");
+    await job.press(asApplied(application));
   } else await hand.shown("the page gone", ({ gone }) => gone);
   hand.page.watched(false);
   await until("nothing more to do", () => waits() === null || undefined);
   assert.equal(job.shown().told, undefined);
   assert.equal(await statusOf(app.page, application), "applied");
   close();
+  return job.shown().job;
 }
 
 /** The person takes the first application of the list, and from each one the next that waits. */
@@ -186,13 +194,13 @@ async function finishesAll(mine: OnPhone, formOf: ReadonlyMap<string, string>) {
   let need = list[0];
   while (need !== undefined) {
     const { application } = need;
-    await finishes(mine, application, formOf.get(application) ?? "");
+    const left = await finishes(mine, application, formOf.get(application) ?? "");
     finished.add(application);
     await until(
       "the list without it",
       () => waiting(mine)?.every((one) => one.application !== application) || undefined,
     );
-    need = nextNeed(waiting(mine), application);
+    need = needAfter(waiting(mine), left);
   }
   assert.deepEqual(finished, new Set(formOf.keys()));
   assert.equal(posts(), FILLS.length);

@@ -193,6 +193,7 @@
     "attachedCv": "Attached the CV",
     "stoppedBeforeSubmit": "Stopped before Submit",
     "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
+    "maybeSent": "You sent a form on {{site}}, but ApplyCalm can't tell whether your application arrived. Check the page. If it arrived, mark it as applied.",
     "heldWaits": "Send it waits while another application's agent starts in the browser, as that agent would read the site's reply. If it stops first, Send it works again. If it starts work, this form isn't sent.",
     "sendIt": "Send it"
   },

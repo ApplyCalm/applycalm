@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../parts/Button.tsx";
 import { Question } from "../../parts/Question.tsx";
 import type { CardOf } from "./card.ts";
+import { asApplied } from "./waits.ts";
 
 /** For a form the person sent whose page did not say that it arrived. It asks first, as the
  * application's page closes with it. */
@@ -12,7 +13,7 @@ export function MarkApplied({ job: { application }, open, off }: CardOf) {
   const [asking, setAsking] = useState(false);
   const mark = () => {
     setAsking(false);
-    void open.press({ name: "moveApplication", input: { application, status: "applied" } });
+    void open.press(asApplied(application));
   };
   return (
     <>

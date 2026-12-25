@@ -66,6 +66,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
 - 2026-12-25 A fallback agent can start new applications while the usual one is at its usage limit, and can take over an application that ended at one when the person presses that. Settings has none until the person picks it. The app starts it only when the page named it.
 - 2026-12-25 Install waits for the whole check of the tools, a cancelled install says so until its tool is checked again, and a newer Codex found by one account drops what the older one told the others.
+- 2026-12-25 Mark as applied stands on the phone for each form whose site did not say that it arrived, also one handed over at a code. The exit test goes on through the screens' own rules.
 - 2026-12-25 The phone's list, an application's screen and its Continue say the same of a next step that has not started. One whose page the person has waits there for their Hand back, and the list asks anew after a snooze, a settle and their end.
 - 2026-12-25 A phone the person removes starts nothing that its Continue or Start now still had waiting, and Start now on a phone ends the yes for a usage limit's reset, as at the computer.
 - 2026-12-25 The phone leads from a finished application to the next one that waits, and marks a ready form as applied. Its exit test finishes five local forms with the phone app's own code.
@@ -95,4 +96,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
 - 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
 - 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
-- 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.

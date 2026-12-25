@@ -67,6 +67,26 @@ export function looksOnly(job: PhoneJob, hasPage: HasPage): boolean {
   return waits === "ready" || (waits === "form" && (!job.busy || job.inLine === true));
 }
 
+/**
+ * How to say that a form the person sent may have arrived: alone, as it says all that waits, or
+ * beside the card of what waits. Nobody can say while the agent works on the form again.
+ */
+export function maySent(job: PhoneJob, hasPage: HasPage): "alone" | "beside" | undefined {
+  if (job.maybeSent === undefined || (job.busy && job.inLine !== true)) return undefined;
+  const waits = waitsNow(job);
+  const other = waits !== "ready" && waits !== "form" && onComputerOnly(job, hasPage);
+  return other || (job.forms ?? []).length > 0 ? "beside" : "alone";
+}
+
+/** Whether the person can mark the application as applied here: a form that is ready, or one they
+ * sent whose site did not say that it arrived. */
+export const marksApplied = (job: PhoneJob, hasPage: HasPage): boolean =>
+  maySent(job, hasPage) !== undefined || (job.waits === "ready" && inPage(job, hasPage) !== "held");
+
+/** What Mark as applied asks of the computer. */
+export const asApplied = (application: string) =>
+  ({ name: "moveApplication", input: { application, status: "applied" } }) as const;
+
 /** Whether something waits that has no card here, so the person goes on at the computer. */
 export function onComputerOnly(job: PhoneJob, hasPage: HasPage = false): boolean {
   const { questions, site, fit, cvChanges, retry, onComputer } = job;
@@ -92,4 +112,8 @@ export function workOf(
 
 /** Whether the application neither waits for the person nor has anything to tell them. */
 export const quiet = (job: PhoneJob): boolean =>
-  job.waits === null && !job.busy && !stopped(job) && job.questions.length === 0;
+  job.waits === null &&
+  !job.busy &&
+  !stopped(job) &&
+  job.questions.length === 0 &&
+  job.maybeSent === undefined;
