@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <h1>Gardener</h1>
+    <form action="/applications" method="post">
+      <h2>Passport</h2>
+      <div>
+        <span>Issued by</span>
+        <button type="button" aria-haspopup="listbox">Orchard Lane</button>
+      </div>
+      <div>
+        <span id="place">Place of issue</span>
+        <button id="town" type="button" aria-haspopup="listbox" aria-labelledby="place town">
+          Town Hall
+        </button>
+      </div>
+      <div>
+        <button type="button" aria-haspopup="listbox" aria-label="Authority Mill Office">
+          Mill Office
+        </button>
+      </div>
+      <div>
+        <span>Series</span>
+        <button type="button" aria-haspopup="listbox">Select</button>
+      </div>
+      <h2>Your last training</h2>
+      <div>
+        <span>Issued by</span>
+        <button type="button" aria-haspopup="listbox">Open School</button>
+      </div>
+      <div>
+        <span id="colour">Colour</span>
+        <button id="red" type="button" aria-haspopup="listbox" aria-labelledby="colour red">
+          Red
+        </button>
+      </div>
+      <button type="button">Add another</button>
+      <button>Submit</button>
+    </form>
+    <script>
+      // A page whose own code leaves the guard no way to ask a button for its labels.
+      if (location.hash === "#broken") delete HTMLButtonElement.prototype.labels;
+      window.kept = () => ({});
+    </script>
+  </body>
+</html>

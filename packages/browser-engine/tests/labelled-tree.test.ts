@@ -193,6 +193,17 @@ void test("a hidden choice between a question and its field leaves the field its
   }
 });
 
+void test("a hidden choice between a label and its field leaves it a part of the ID over it", () => {
+  const tree = `- heading "Passport" [level=2] [ref=e1]
+- generic [ref=e2]: Issued by
+- generic [ref=e3]:
+  - textbox [ref=e4]`;
+  const none = { ...FEMALE, role: "checkbox", name: "I have no number" };
+  const read = withControls(tree, [{ control: none, place: { line: 2, how: "first" } }]);
+  assert.equal(seenWith(tree, tree).get("e4")?.under, "Passport");
+  assert.equal(seenWith(read, tree).get("e4")?.under, "Passport");
+});
+
 void test("a frame's own lines are not looked through from the page around it", () => {
   const lines = linesOf(`- generic [ref=e1]:
   - iframe:

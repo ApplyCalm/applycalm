@@ -237,14 +237,24 @@ export function withControls(tree: string, placed: readonly Placed[]): string {
 /**
  * Each element of `tree` with a ref, as `elementsOf` gives them. The words beside a field are those
  * of `before`, the read without the controls its page hides, as one of these between a question and
- * its field would part the two, and the guard would not know the field for the person's.
+ * its field would part the two, and the guard would not know the field for the person's. So are the
+ * words over its group.
  */
 export function seenWith(tree: string, before: string): ReadonlyMap<string, Seen> {
   const asked = elementsOf(before);
   const elements = new Map(
-    [...elementsOf(tree)].map(([ref, { beside: _parted, ...seen }]): [string, Seen] => {
-      const beside = asked.get(ref)?.beside;
-      return [ref, beside === undefined ? seen : { ...seen, beside }];
+    [...elementsOf(tree)].map(([ref, { beside: _parted, under: own, ...seen }]): [string, Seen] => {
+      const shown = asked.get(ref);
+      const beside = shown?.beside;
+      const under = shown === undefined ? own : shown.under;
+      return [
+        ref,
+        {
+          ...seen,
+          ...(beside === undefined ? {} : { beside }),
+          ...(under === undefined ? {} : { under }),
+        },
+      ];
     }),
   );
   return readFrom(elements, before);

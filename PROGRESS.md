@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The agent no longer reads the answer a person picked for an ID in a list that a button opens. A job's title, a note that only mentions an ID and a Yes or No keep fewer of the fields after them, and all the word lists ask for an ID's parts as English does.
 - 2026-12-25 The agent also leaves an ID's parts to the person where no label is linked to their fields, in a named section, in a frame and on a button that opens a list. A question about an ID, a list of steps or a tab no longer keeps the dates of later groups from the agent.
 - 2026-12-25 The agent leaves the series, the number, the dates and the issuer of an ID to the person wherever a heading over their group names the ID, in every language of the word lists.
 - 2026-12-25 An application whose Codex account was removed starts on no other one, also from the waiting line, and its page says so. Before OpenCode takes over a search, the page names TinyFish. The fallback agent also counts a Codex sign-out, paid usage and a change made in Settings meanwhile.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A field takes one direction from its first letter, so in Arabic the caret stands at the right on the empty line after a quote.
 - 2026-12-25 A handover brief follows the stage of its application by one rule, which helpers and the side chat share.
 - 2026-12-25 The person opens an application's side chat with "/side", "/btw" or the button in its header, asks beside the agent's work, and brings an answer back to the message box as a quote. End-to-end tests in English and Arabic pass; the visual pass fails on its old approved pictures alone, as on `main`.
-- 2026-12-25 A question in the side chat gets its answer from a session of its own, which reads the job, the CV and the saved answers and changes nothing. No screen asks one yet.

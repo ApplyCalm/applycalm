@@ -2,9 +2,9 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
-import { isBareDate, isPartOfId } from "./guard/id-parts.ts";
+import { isBareDate, isBareNumber, isPartOfId } from "./guard/id-parts.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
-import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
+import { type HeadLine, headsIn, type PartKind, wordsBeforeEach } from "./heads.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -211,9 +211,10 @@ const depthOf = (line: string | undefined) => (line ?? "").search(/\S/);
 
 /**
  * The refs of the buttons that open a list, which no line of a read shows, each with whether the
- * page names it by more than what it holds, as that may be the answer it shows.
+ * page names it by more than what it holds, as that may be the answer it shows, or with the words of
+ * its name that are not the answer.
  */
-export type ListButtons = ReadonlyMap<string, boolean>;
+export type ListButtons = ReadonlyMap<string, boolean | string>;
 
 /** The lines of a read, the element each shows, by its place, and its buttons that open a list. */
 interface Read {
@@ -386,11 +387,9 @@ function headLinesOf(read: Read): HeadLine[] {
   });
 }
 
-/** What a field names of an ID: nothing, no more than a day, a month, a year or a date, or more. */
-type PartKind = "none" | "bare" | "part";
-
 function partKindOf(name: string): PartKind {
   if (isBareDate(name)) return "bare";
+  if (isBareNumber(name)) return "number";
   return isPartOfId(name) ? "part" : "none";
 }
 
@@ -420,22 +419,28 @@ function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
   const drawn = headLinesOf(read);
   const before = wordsBeforeEach(drawn);
   let headOver: ReturnType<typeof headsIn> | undefined;
-  // The last named group, whose name is the question of the choices in it.
-  let group: ElementLine | undefined;
+  // The named groups around the element, whose names are the questions of the choices in them.
+  let open: readonly ElementLine[] = [];
   return found.map((element) => {
-    const { role, name, groups = [] } = element.seen;
-    if (GROUP_ROLES.has(role) && name !== "" && !ASKS.has(role)) group = element;
-    const chooses = ANSWERS.has(role) && role !== "option" && groups.at(-1) === group?.seen.name;
-    const asker = chooses ? group : element;
-    if (asker === undefined || (!chooses && !asksIn(read, element))) return element;
-    const names = chooses
-      ? [asker.seen.name]
-      : namesOf(read, element, before.get(element.index) ?? []);
-    const kinds = names.map(partOf);
+    const { role, name } = element.seen;
+    open = open.filter((group) => group.depth < element.depth);
+    const around = open;
+    if (GROUP_ROLES.has(role) && name !== "" && !ASKS.has(role)) open = [...open, element];
+    const chooses = ANSWERS.has(role) && role !== "option";
+    if (!chooses && !asksIn(read, element)) return element;
+    const askers = chooses
+      ? around.map(({ index, seen }) => ({ index, names: [seen.name] }))
+      : [{ index: element.index, names: namesOf(read, element, before.get(element.index) ?? []) }];
+    const parts = askers.flatMap(({ index, names }) =>
+      names.flatMap((each) => {
+        const kind = partOf(each);
+        return kind === "none" ? [] : [{ index, kind }];
+      }),
+    );
     // One the guard knows by the words around it needs no other.
-    if (kinds.every((kind) => kind === "none") || isPersonsField(element.seen)) return element;
-    headOver ??= headsIn(drawn);
-    const under = headOver(asker.index, !kinds.includes("part"));
+    if (parts.length === 0 || isPersonsField(element.seen)) return element;
+    const heads = (headOver ??= headsIn(drawn));
+    const under = parts.flatMap(({ index, kind }) => heads(index, kind) ?? []).at(0);
     return under === undefined ? element : { ...element, seen: { ...element.seen, under } };
   });
 }
@@ -479,7 +484,9 @@ export function elementLinesOf(tree: string, lists: ListButtons = NO_LISTS): Ele
     inside = inside.filter((at) => at < depth);
     const element = elementOf(line);
     if (element === undefined) continue;
-    const { ref, seen } = element;
+    const { ref } = element;
+    const label = lists.get(ref ?? "");
+    const seen = typeof label === "string" ? { ...element.seen, name: label } : element.seen;
     const groups = open.map((group) => group.name);
     const shown = {
       ...seen,
