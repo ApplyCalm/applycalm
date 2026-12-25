@@ -137,6 +137,12 @@ const command = (usage: string, ...says: readonly string[]) => [
 ];
 const code = (number: number, says: string) => `${number}  ${says}`;
 
+/** Commands that read a file as it is, in the command prompt of Windows and in PowerShell alike. */
+export const BY_FILE = {
+  start: `cmd /c "${TOOL} start - < link.txt"`,
+  send: (application: string) => `cmd /c "${TOOL} send ${application} - < message.txt"`,
+} as const;
+
 /**
  * What the tool can do, with each command on a line of its own, which reads left to right. A
  * terminal that `rereads` words gives a link and a text on standard input alone.

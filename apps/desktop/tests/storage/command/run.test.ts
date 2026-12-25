@@ -268,13 +268,14 @@ void test("on Windows a link or a text is taken from standard input alone", soon
   desk.app = ({ application, text }) => {
     desk.meanwhile = [() => desk.store(keepMessage(Number(application), text))];
   };
-  for (const words of [
-    ["start", LINK],
-    ["start", LINK, "--wait"],
-    ["send", "1", "Lead with the map work."],
-  ]) {
+  // The command prompt and PowerShell both run an example of this shape.
+  for (const [words, example] of [
+    [["start", LINK], 'cmd /c "applycalm-cli start - < link.txt"'],
+    [["start", LINK, "--wait"], 'cmd /c "applycalm-cli start - < link.txt"'],
+    [["send", "1", "Lead with the map work."], 'cmd /c "applycalm-cli send 1 - < message.txt"'],
+  ] as const) {
     assert.equal(await desk.run(...words), 4, words.join(" "));
-    assert.match(desk.said, /applycalm-cli start - < link\.txt/);
+    assert.ok(desk.said.includes(example), desk.said);
   }
   assert.deepEqual([desk.opened, desk.handed], [[], []]);
   desk.given = LINK;
@@ -284,4 +285,33 @@ void test("on Windows a link or a text is taken from standard input alone", soon
   assert.deepEqual([desk.opened.length, desk.handed.length], [1, 1]);
   await desk.run("help");
   assert.doesNotMatch(desk.printed, /start LINK|NUMBER TEXT/);
+});
+
+/** Sends `given` from standard input to an open app, on a workspace of its own. */
+const sentAs = async (name: string, given: string, rereads = true) => {
+  const desk = new Desk(`letters-${name}`);
+  desk.rereads = rereads;
+  desk.given = given;
+  await desk.store(adding("Cartographer"));
+  desk.app = ({ application, text }) => {
+    desk.meanwhile = [() => desk.store(keepMessage(Number(application), text))];
+  };
+  return { code: await desk.run("send", "1", "-"), said: desk.said, handed: desk.handed.length };
+};
+
+void test("on Windows send refuses letters that arrived as question marks", soon, async () => {
+  // What Windows PowerShell 5.1 passes on of words in Arabic, alone and beside English ones.
+  const lost = ["??? ??? ???????\r\n", "Lead with (???????)", "????"];
+  for (const [at, words] of lost.entries()) {
+    const { code, said, handed } = await sentAs(`lost-${at}`, words);
+    assert.deepEqual([code, handed], [4, 0], words);
+    assert.match(said, /arrived as question marks/);
+    assert.ok(said.includes('cmd /c "applycalm-cli send 1 - < message.txt"'), said);
+  }
+  const whole = ["Why the map work??", "ركز على الخرائط؟", "Is 5 enough?"];
+  for (const [at, words] of whole.entries()) {
+    const { code, said, handed } = await sentAs(`whole-${at}`, words);
+    assert.deepEqual([code, handed], [0, 1], said);
+  }
+  assert.equal((await sentAs("elsewhere", "??", false)).code, 0);
 });

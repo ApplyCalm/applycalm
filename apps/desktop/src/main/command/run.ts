@@ -15,6 +15,7 @@ import { peekSettings } from "../settings-store.ts";
 import { listEntries, showEntry, VERSION } from "./entries.ts";
 import { TAKEN_MS } from "./handover.ts";
 import {
+  BY_FILE,
   CODES,
   helpLines,
   listLines,
@@ -54,6 +55,12 @@ class NotDone extends Error {}
 interface Run extends Outside {
   readonly speech: Speech;
 }
+
+/**
+ * A word of question marks alone. Windows PowerShell 5.1 passes each letter outside English on as
+ * one, and what the letters were is gone by then.
+ */
+const LOST_LETTERS = /(?<![\p{L}\p{N}?])\?{2,}/u;
 
 const POLL_MS = 1000;
 /**
@@ -144,17 +151,20 @@ async function ended(run: Run, id: number, before?: Seen): Promise<number> {
   return CODES[stage];
 }
 
-/** The link or the text of a command: `words` themselves, or what is on standard input for `-`. */
-function givenBy(run: Run, words: string): ReturnType<Outside["input"]> {
+/**
+ * The link or the text of a command: `words` themselves, or what is on standard input for `-`.
+ * `byFile` is the command that takes them from a file.
+ */
+function givenBy(run: Run, words: string, byFile: string): ReturnType<Outside["input"]> {
   if (words === "-") return run.input();
   // What the terminal ran is done. Refusing always keeps anyone from building on this form.
-  if (run.rereads) throw new NotDone(run.speech.t("commandLine.byInput"));
+  if (run.rereads) throw new NotDone(run.speech.t("commandLine.byInput", { command: byFile }));
   return Promise.resolve({ text: words });
 }
 
 async function start(run: Run, words: string, wait: boolean): Promise<number> {
   const { t } = run.speech;
-  const given = await givenBy(run, words);
+  const given = await givenBy(run, words, BY_FILE.start);
   // Another program may put blank lines around it, which are no part of its length.
   const job = sentJob("text" in given ? given.text.trim() : "");
   const link = job.kind === "link" ? linkTo(job.link) : undefined;
@@ -199,9 +209,12 @@ async function isKept(run: Run, message: Handover): Promise<boolean> {
 
 async function send(run: Run, application: string, words: string): Promise<number> {
   const { t } = run.speech;
-  const given = await givenBy(run, words);
+  const command = BY_FILE.send(application);
+  const given = await givenBy(run, words, command);
   const message = "wrong" in given ? given : readMessage(application, given.text, run.now());
   if ("wrong" in message) throw wrongText(run.speech, message.wrong);
+  if (run.rereads && LOST_LETTERS.test(message.kept.text))
+    throw new NotDone(t("commandLine.lostLetters", { command }));
   await read(run, statusOf(Number(application)));
   const product = t("product");
   if (!run.handOver(message.kept)) throw new NotDone(t("commandLine.closed", { product }));

@@ -65,7 +65,14 @@ On Windows, `start` and `send` take a link or a text on standard input only, and
 'Lead with the map work.' | applycalm-cli send 1 -
 ```
 
-In the command prompt, save it in a file and use `applycalm-cli start - < link.txt`. Windows PowerShell 5.1 passes letters outside English on as `?`, so use PowerShell 7 or a file in UTF-8 for a message in another language.
+To give a file instead, save it as UTF-8 text. This works in the command prompt and in PowerShell:
+
+```bat
+cmd /c "applycalm-cli start - < link.txt"
+cmd /c "applycalm-cli send 1 - < message.txt"
+```
+
+Use a file or PowerShell 7 for a message in another language. Windows PowerShell 5.1 passes letters outside English on as `?`, and `send` refuses a message with a word of question marks alone.
 
 `start` tells you that it gave the link to the app. If another link already waits there, that one keeps its place and the app does not use yours. When a newer version of ApplyCalm saved your applications, `start` refuses and opens nothing, as this version could not open them.
 
