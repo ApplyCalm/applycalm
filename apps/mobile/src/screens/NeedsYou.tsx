@@ -15,6 +15,7 @@ import { ToldBanner } from "./application/Told.tsx";
 import { atWorkBeside } from "./line-rows.ts";
 import { LineCard } from "./LineCard.tsx";
 import { NeedRow } from "./NeedRow.tsx";
+import { overLists } from "./pinned.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
 
@@ -115,12 +116,17 @@ function Pinned({ closed, away }: { readonly closed: boolean; readonly away: boo
   const { t } = useTranslation();
   const { sending, told } = useLinePresses();
   const slow = useHeld(sending, QUIET_MS);
-  // A press the lost connection took with it tells of both, so one banner says so.
-  if (closed)
-    return <OldBanner away={away} text={told ? t("job.told.lost") : t("needs.awayShort")} />;
-  if (told !== undefined)
-    return <ToldBanner told={told} onClose={told === "lost" ? undefined : linePresses.heard} />;
-  return slow ? <Banner text={t("job.sending")} /> : null;
+  const over = overLists({ closed, slow, told });
+  return (
+    <>
+      {over.includes("lost") ? <OldBanner away={away} text={t("job.told.lost")} /> : null}
+      {over.includes("old") ? <OldBanner away={away} text={t("needs.awayShort")} /> : null}
+      {over.includes("slow") ? <Banner text={t("job.sending")} /> : null}
+      {told !== undefined && over.includes("told") ? (
+        <ToldBanner told={told} onClose={told === "lost" ? undefined : linePresses.heard} />
+      ) : null}
+    </>
+  );
 }
 
 /** Every application at work and what it waits for, or why the phone cannot say. */

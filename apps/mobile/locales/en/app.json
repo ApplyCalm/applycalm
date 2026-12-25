@@ -240,7 +240,7 @@
     "placeOf": "Place {{place}} of {{total}} in the line",
     "waitsForRoom": "Waits for room",
     "notStarted": "Not started yet",
-    "afterRestart": "These waited when ApplyCalm closed. None of them starts until you press Continue.",
+    "afterRestart": "ApplyCalm closed before the applications marked “Not started yet” could start. They wait until you press Continue.",
     "goOn": "Continue",
     "start": "Start now",
     "stopsNamed": "Start now stops the agent's work on {{name}}.",

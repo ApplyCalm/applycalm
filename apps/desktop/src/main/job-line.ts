@@ -12,7 +12,7 @@ import {
   waitingLine,
 } from "@applycalm/core/waiting-line";
 import type { WaitingLine } from "../shared/waiting-line.ts";
-import { type Asker, checkStill, THE_PAGE } from "./asker.ts";
+import { type Asker, checkStill, Refused, THE_PAGE } from "./asker.ts";
 import type { Asks, LineUp } from "./job-next.ts";
 import type { KeptPages } from "./kept-tabs.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
@@ -394,8 +394,10 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
     },
     move: async (application, before, asker = THE_PAGE) => {
       checkStill(asker);
-      await workspace(moveInLine(application, before));
+      const moved = await workspace(moveInLine(application, before));
       changed(application);
+      // The page shows the line as it is now. The person at a phone is told that nothing moved.
+      if (!moved && asker.phone !== undefined) throw new Refused("The line has changed since.");
     },
     remove: (application, still) =>
       steps.inTurn(async () => {

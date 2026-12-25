@@ -283,6 +283,10 @@ void test("a phone moves the line and starts an entry, which stays whose it was"
     await ask(third, { phone: 7, allowed: () => true });
     await line.move(third, second, phone(9));
     assert.deepEqual(await order(line), [third, second]);
+    // The one it goes before started or left meanwhile. The page shows the line as it is now.
+    await assert.rejects(line.move(second, first, phone(9)), Refused);
+    await line.move(second, first);
+    assert.deepEqual(await order(line), [third, second]);
     assert.equal(line.atWork(first), true);
     assert.equal(line.atWork(third), false);
     assert.equal(await line.startNow(third, phone(9)), true);

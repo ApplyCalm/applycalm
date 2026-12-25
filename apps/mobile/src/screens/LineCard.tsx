@@ -11,7 +11,7 @@ import { Marked } from "../parts/Marked.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { ApplicationRow } from "./ApplicationRow.tsx";
-import { type Line, lineRows, waitsUntilContinue } from "./line-rows.ts";
+import { type Line, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
@@ -23,7 +23,7 @@ interface LineCardProps {
   readonly onPress: (press: LinePress) => void;
 }
 
-/** Why nothing of the line starts after a restart, with the way on. */
+/** Why entries from before a restart do not start, with the way on. */
 function AfterRestart({ off, onPress }: Pick<LineCardProps, "off" | "onPress">) {
   const { t } = useTranslation();
   return (
@@ -45,7 +45,9 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
   const [open, setOpen] = useState<string>();
   const rows = lineRows(line);
   // The one the sheet is about can start or leave meanwhile.
-  const shown = rows.find(({ application }) => application === open);
+  const still = stillOpen(line, open);
+  if (still !== open) setOpen(still);
+  const shown = rows.find(({ application }) => application === still);
   return (
     <>
       <Card title={t("line.title")}>
