@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The store keeps the questions of a side chat, each with its agent and its end. No screen shows them yet.
 - 2026-12-25 Clearing text on the phone takes back only what the page's field took of it, and a lost connection or lost control says when typed letters are missing.
 - 2026-12-25 The design and privacy documents and the pictures match the phone's live page after its review.
 - 2026-12-25 The phone sends the person to the computer for a page's message it has no picture of.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The end-to-end test of the phone app also types, chooses from a list, answers a page's messages and sends the form.
 - 2026-12-25 Type, choose from a list and answer a page's message on the phone. The keyboard opens when you tap a field, a list and a message come up as sheets, and only Send it is still at the computer.
 - 2026-12-25 The phone app can turn what a person types into the text and the Backspaces a page's field needs, for any language. No screen uses it yet.
-- 2026-12-25 A recording reads nothing of the page itself, drops a picture whose page changed at any time as it was made, and ends when you press Send it or turn recordings off. Delete recording also takes a picture on its way to the disk, a quit waits for one, and an open record shows what came and went since.

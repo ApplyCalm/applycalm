@@ -31,12 +31,7 @@ const Step = Schema.Struct({
 const Said = Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String });
 /** The run was started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
 const OwnSetup = Schema.Struct({ kind: Schema.Literal("ownSetup") });
-/**
- * The Codex a run started (T3_FEATURES row 68): its account, null for the person's own, with the
- * name it had, and the model, effort and speed asked for, null for Codex's own.
- */
-const AgentUsed = Schema.Struct({
-  kind: Schema.Literal("agentUsed"),
+const agentFields = {
   pi: Schema.optionalKey(Schema.Literal(true)),
   openCode: Schema.optionalKey(Schema.Literal(true)),
   /** The provider whose own command line tool ran, such as `claude`. */
@@ -46,7 +41,19 @@ const AgentUsed = Schema.Struct({
   model: Schema.NullOr(Schema.String),
   effort: Schema.NullOr(Schema.String),
   serviceTier: Schema.NullOr(Schema.String),
+};
+
+/**
+ * The Codex a run started (T3_FEATURES row 68): its account, null for the person's own, with the
+ * name it had, and the model, effort and speed asked for, null for Codex's own.
+ */
+const AgentUsed = Schema.Struct({
+  kind: Schema.Literal("agentUsed"),
+  ...agentFields,
 });
+
+/** An agent as a run names it, where it is kept by itself. */
+export const AgentKept = Schema.Struct(agentFields);
 
 /** An agent as a run names it. */
 export type AgentUsed = Omit<typeof AgentUsed.Type, "kind">;
