@@ -24,7 +24,6 @@ import type { Language } from "../shared/settings.ts";
 import { APP_ADDRESS, isAppAddress, SCHEME, trustDevOrigin } from "./app-address.ts";
 import { serveFilesOf } from "./app-files.ts";
 import { serveAnswers } from "./answers-ipc.ts";
-import { piCatalog } from "./pi-catalog.ts";
 import { serveApplications } from "./applications-ipc.ts";
 import { runIfCommand } from "./command/program.ts";
 import { serveBrowser, type ServedBrowser } from "./browser.ts";
@@ -56,6 +55,7 @@ import {
 import { handle } from "./ipc.ts";
 import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
+import { providerAnswers } from "./provider-answers.ts";
 import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
 import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
@@ -70,7 +70,7 @@ import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { cliCatalog, cliSetup } from "./cli-catalog.ts";
+import { cliSetup } from "./cli-catalog.ts";
 import { openCodeInstallation } from "./opencode.ts";
 import { environmentRoots, piInstallation } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
@@ -227,6 +227,7 @@ async function runSetup(
   const roots = environmentRoots(env, process.platform, userHome, providerRoot);
   const { sessions } = signIns;
   const turns = await fakeTurns(process.env, APPLYCALM_TEST_BUILD);
+  const place = { data, searchRoots: roots, codexEnv: env, settings: currentSettings };
   return {
     harness: importHarness(turns, env, {
       sessions,
@@ -243,15 +244,14 @@ async function runSetup(
     runs,
     providers: {
       quitting: quitting.signal,
-      data,
-      codexEnv: env,
+      ...place,
       piKeys: keys,
       directModels: {},
-      piCatalog: piCatalog(),
-      cliCatalog: cliCatalog(),
-      searchRoots: roots,
-      signInChanged: async (...of: Parameters<ServedLimits["signInChanged"]>) =>
-        limits?.signInChanged(...of),
+      ...providerAnswers(place, {
+        failed: caught.actionFailed,
+        quitting: quitting.signal,
+        signInChanged: async (...of) => limits?.signInChanged(...of),
+      }),
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     signedInSince: signedInSince(env),

@@ -26,7 +26,26 @@ import {
 import { defaultHolderOf, forgetDetails } from "./codex-sessions.ts";
 import type { CodexSignIns } from "./codex-sign-ins.ts";
 import { handle } from "./ipc.ts";
+import type { KnownStore } from "./known-providers.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
+
+interface AccountsPlace {
+  readonly data: string;
+  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly known: Pick<KnownStore, "accountGone">;
+}
+
+/** Removes an account, with what the last check said of it. */
+async function accountRemoved(
+  { data, known }: AccountsPlace,
+  keeper: SettingsKeeper,
+  signIns: CodexSignIns,
+  id: string,
+) {
+  const removed = await removeAccount(data, keeper, signIns, id);
+  if (removed !== "busy") known.accountGone(id);
+  return removed;
+}
 
 /**
  * Serves the account actions. `data` is ApplyCalm's data folder, where account folders go, and
@@ -34,7 +53,7 @@ import type { SettingsKeeper } from "./settings-store.ts";
  */
 export function serveCodexAccounts(
   window: BrowserWindow,
-  place: { readonly data: string; readonly codexEnv: Readonly<Record<string, string>> },
+  place: AccountsPlace,
   keeper: SettingsKeeper,
   signIns: CodexSignIns,
 ): void {
@@ -72,7 +91,7 @@ export function serveCodexAccounts(
     });
   });
   handle(window, CHANNELS.removeCodexAccount, CodexAccountIdSchema, (id) =>
-    removeAccount(data, keeper, signIns, id),
+    accountRemoved(place, keeper, signIns, id),
   );
   handle(window, CHANNELS.chooseCodexAccount, CodexAccountRefSchema, (account) =>
     keeper.edit((current) => chooseAccount(current, account)),

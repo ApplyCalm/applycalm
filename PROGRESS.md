@@ -25,6 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. A program the tool leaves behind can't keep the turn waiting.
+- 2026-12-25 The app keeps the last answer of each provider's check in `provider-status.json`, each for one program file, version and home. The file holds no key, email or plan.
 - 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
 - 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
 - 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
 - 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
-- 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.

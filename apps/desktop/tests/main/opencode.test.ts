@@ -9,6 +9,7 @@ import {
   waitForCue,
 } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import { importHarness } from "../../src/main/import-harness.ts";
+import { knownProviders } from "../../src/main/known-providers.ts";
 import { openCodeReads } from "../../src/main/opencode.ts";
 const TURN = {
   cwd: tmpdir(),
@@ -64,16 +65,23 @@ function setupChecks() {
   plantOpenCode(home);
   const directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> } = {};
   const stop = new AbortController();
+  const known = knownProviders({
+    file: join(home, "provider-status.json"),
+    stampOf: () => ({ tool: null, changed: 0, size: 0, home }),
+    failed: (error) => assert.fail(String(error)),
+    quitting: stop.signal,
+  });
   const checks = openCodeReads(
     {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
       runsDir: home,
       directModels,
       deletionFailed: () => assert.fail("unexpected session deletion failure"),
+      known,
     },
     stop.signal,
   );
-  return { home, directModels, checks, stop };
+  return { home, directModels, checks, stop, known };
 }
 
 const discovery = { timeout: 30_000 };
@@ -161,3 +169,23 @@ void test("closing during discovery cannot restore the old list", discovery, asy
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+void test(
+  "the last direct list is kept until a check fails, and the free one is not",
+  discovery,
+  async () => {
+    const { home, checks, known } = setupChecks();
+    try {
+      writeFileSync(join(home, "connected"), "");
+      await checks.read("free");
+      assert.deepEqual(known.now(), []);
+      const models = await checks.read("direct");
+      assert.deepEqual(known.now(), [{ kind: "openCode", models }]);
+      renameSync(join(home, "opencode"), join(home, "removed"));
+      await assert.rejects(checks.read("refreshDirect"));
+      assert.deepEqual(known.now(), []);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);

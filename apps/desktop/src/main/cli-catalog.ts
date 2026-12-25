@@ -8,6 +8,7 @@ import {
 } from "@applycalm/harness-bridge/cli/provider";
 import { Effect, Result } from "effect";
 import { type CliCatalog, type CliRead, cliOf, isCliModel } from "../shared/settings.ts";
+import type { KnownStore } from "./known-providers.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
@@ -39,17 +40,23 @@ const aborted = (signal: AbortSignal) =>
     signal.addEventListener("abort", () => resolve(), { once: true });
   });
 
-export function cliCatalog(now: () => number = Date.now) {
+export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
   const kept = new Map<CliProvider, { readonly at: number; readonly catalog: CliCatalog }>();
+  // The page lists these from its first frame, so a pick from them holds. The next read asks anew.
+  for (const entry of known?.now() ?? [])
+    if (entry.kind === "cli")
+      kept.set(entry.provider, { at: Number.NEGATIVE_INFINITY, catalog: entry.catalog });
   const pending = new Map<CliProvider, Promise<CliCatalog>>();
 
   const ask = async (provider: CliProvider, services: CliServices, signal: AbortSignal) => {
+    const told = known?.asking(provider);
     const check = inspectCli(provider, cliSetup(provider, services), services.runsDir);
     const answer = await Effect.runPromise(Effect.result(check), { signal });
     const failed = Result.isFailure(answer) ? stateOf(answer.failure.step) : "failed";
     const models = Result.isSuccess(answer) ? answer.success.filter(isCliModel) : [];
     const catalog: CliCatalog = { state: models.length > 0 ? "models" : failed, models };
     kept.set(provider, { at: now(), catalog });
+    told?.({ kind: "cli", provider, catalog });
     return catalog;
   };
 

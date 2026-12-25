@@ -1,0 +1,159 @@
+// Keeps the last answer of each provider's check in one small file, so the list is there on the
+// first frame, as T3 Code's providerStatusCache.ts does. An answer about another tool, version or
+// home than the one there now is dropped.
+import { readFileSync, renameSync } from "node:fs";
+import { isMissing, writePrivateFileSync } from "@applycalm/core/private-file";
+import { Option, Schema } from "effect";
+import {
+  type KnownEntry,
+  KnownEntrySchema,
+  type KnownProviders,
+} from "../shared/known-providers.ts";
+import type { ProviderId } from "../shared/providers.ts";
+import type { CodexAccountRef } from "../shared/settings.ts";
+
+/** Which tool in which home an answer is about. Another one there now makes the answer stale. */
+export const StampSchema = Schema.Struct({
+  /** The tool's file, past every link, or null when none was found. */
+  tool: Schema.NullOr(Schema.String),
+  changed: Schema.Number,
+  size: Schema.Number,
+  home: Schema.String,
+});
+export type Stamp = typeof StampSchema.Type;
+
+const Kept = Schema.Struct({ stamp: StampSchema, entry: KnownEntrySchema });
+type Kept = typeof Kept.Type;
+const FileSchema = Schema.Struct({ version: Schema.Literal(1), kept: Schema.Array(Kept) });
+const readFileJson = Schema.decodeUnknownOption(Schema.fromJsonString(FileSchema));
+
+interface KnownOptions {
+  readonly file: string;
+  /** What is there now for a provider, in a Codex account's home, or undefined for no such account. */
+  readonly stampOf: (provider: ProviderId, account: CodexAccountRef) => Stamp | undefined;
+  /** Reports a file that could not be read or written. The app goes on without it. */
+  readonly failed: (error: unknown) => void;
+  /** Aborted as the app quits, when a check it cut short says nothing about the tool. */
+  readonly quitting: AbortSignal;
+}
+
+const MODEL_PROVIDERS = { codex: "codex", pi: "pi", openCode: "opencode" } as const;
+
+function providerOf(entry: KnownEntry): ProviderId {
+  if (entry.kind === "tool") return entry.overview.id;
+  return entry.kind === "cli" ? entry.provider : MODEL_PROVIDERS[entry.kind];
+}
+
+const accountIn = (entry: KnownEntry): CodexAccountRef =>
+  entry.kind === "codex" ? entry.account : null;
+
+const keyOf = (entry: KnownEntry) =>
+  [entry.kind, providerOf(entry), accountIn(entry) ?? ""].join("\n");
+
+const same = (one: Stamp | undefined, other: Stamp | undefined) =>
+  one !== undefined &&
+  other !== undefined &&
+  one.tool === other.tool &&
+  one.changed === other.changed &&
+  one.size === other.size &&
+  one.home === other.home;
+
+function saved({ file, failed }: KnownOptions): readonly Kept[] {
+  try {
+    // A file this version cannot read holds nothing the next check does not say again.
+    return Option.getOrUndefined(readFileJson(readFileSync(file, "utf8")))?.kept ?? [];
+  } catch (error) {
+    if (!isMissing(error)) failed(error);
+    return [];
+  }
+}
+
+function save({ file, failed }: KnownOptions, kept: readonly Kept[]): void {
+  try {
+    const next = `${file}.next`;
+    writePrivateFileSync(next, Buffer.from(`${JSON.stringify({ version: 1, kept })}\n`));
+    renameSync(next, file);
+  } catch (error) {
+    failed(error);
+  }
+}
+
+/** Takes the answer of a check that began when it was made, or nothing when the check gave none. */
+export type Told = (entry: KnownEntry | undefined) => void;
+
+export function knownProviders(options: KnownOptions) {
+  const { stampOf, quitting } = options;
+  const all = new Map(saved(options).map((kept) => [keyOf(kept.entry), kept]));
+  const listeners = new Set<(known: KnownProviders) => void>();
+
+  /** The answers that still hold. The others leave the memory, and the file with its next write. */
+  const now = (): KnownProviders => {
+    for (const [key, { stamp, entry }] of all)
+      if (!same(stamp, stampOf(providerOf(entry), accountIn(entry)))) all.delete(key);
+    return [...all.values()].map(({ entry }) => entry);
+  };
+
+  const changed = () => {
+    const known = now();
+    save(options, [...all.values()]);
+    for (const listener of listeners) listener(known);
+  };
+
+  /** Drops what `which` holds, and answers whether there was any. */
+  const drop = (which: (kept: Kept) => boolean) => {
+    const gone = [...all].filter(([, kept]) => which(kept));
+    for (const [key] of gone) all.delete(key);
+    return gone.length > 0;
+  };
+
+  /** A tool behind an unchanged file, such as a version manager's, can still be another version. */
+  const dropOlder = (entry: KnownEntry) => {
+    const last = all.get(keyOf(entry))?.entry;
+    if (entry.kind !== "tool" || last?.kind !== "tool") return;
+    const { id, version } = entry.overview;
+    if (last.overview.version !== version)
+      drop(({ entry: other }) => other.kind !== "tool" && providerOf(other) === id);
+  };
+
+  return {
+    now,
+    /** Notes which tool and home a check asks, for what it answers. */
+    asking: (provider: ProviderId, account: CodexAccountRef = null): Told => {
+      const stamp = stampOf(provider, account);
+      return (entry) => {
+        if (quitting.aborted) return;
+        if (entry === undefined || stamp === undefined) return;
+        // The tool or the account changed while the check ran, so its answer is about neither, and
+        // what was known of the old one goes.
+        if (!same(stamp, stampOf(provider, account))) return changed();
+        dropOlder(entry);
+        all.set(keyOf(entry), { stamp, entry });
+        changed();
+      };
+    },
+    /** Drops the answers about `provider`, or only those of one `kind`. */
+    forget: (provider: ProviderId, kind?: KnownEntry["kind"]) => {
+      const about = ({ entry }: Kept) =>
+        providerOf(entry) === provider && (kind === undefined || entry.kind === kind);
+      if (drop(about)) changed();
+    },
+    /** Drops what was read of the sign-in someone changed, in every Codex account on its home. */
+    signInChanged: (provider: ProviderId, account: CodexAccountRef = null) => {
+      const home = stampOf(provider, account)?.home;
+      const about = ({ entry, stamp }: Kept) =>
+        entry.kind !== "tool" && providerOf(entry) === provider && stamp.home === home;
+      if (drop(about)) changed();
+    },
+    /** Drops the answers of a Codex account that is no longer in Settings. */
+    accountGone: (account: string) => {
+      if (drop(({ entry }) => accountIn(entry) === account)) changed();
+    },
+    /** Calls `listener` with all that is known after each change. Answers how to stop. */
+    hear: (listener: (known: KnownProviders) => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+export type KnownStore = ReturnType<typeof knownProviders>;
