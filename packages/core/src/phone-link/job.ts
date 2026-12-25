@@ -28,6 +28,8 @@ const Site = Schema.Struct({
   asked: Schema.String,
   /** The form is a job board's own. */
   board: Schema.optionalKey(Schema.Literal(true)),
+  /** It is a government job portal, which an older app asks about as a board. */
+  portal: Schema.optionalKey(Schema.Literal(true)),
   /** The address is a frame's inside the form's page, on another site. */
   framed: Schema.optionalKey(Schema.Literal(true)),
   /** The form is on Ashby, which saves each answer before Submit. */
@@ -177,6 +179,7 @@ export type PastStep =
   | "siteRefused"
   | "boardConfirmed"
   | "boardRefused"
+  | "portalConfirmed"
   | "framedConfirmed"
   | "framedRefused"
   | "choseCv"

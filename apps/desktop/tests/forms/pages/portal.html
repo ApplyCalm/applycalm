@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>State jobs</title>
+  </head>
+  <body>
+    <!-- A made-up state's job portal, in the language ?lang= names. It shows a job to anyone. With
+         ?apply it wants a national sign-in, or a national number where ?number is given too,
+         before it shows the form. -->
+    <header><p id="portal"></p></header>
+    <main id="job" hidden>
+      <h1>Garden Planner Engineer</h1>
+      <p>Orchard Lane</p>
+      <p id="only"></p>
+    </main>
+    <main id="wall" hidden>
+      <h1 id="only-again"></h1>
+      <p id="number" hidden>
+        <label><span id="number-name"></span> <input id="number-field" name="number" /></label>
+      </p>
+      <p><button type="button" id="enter"></button></p>
+    </main>
+    <main id="application" hidden>
+      <form method="post" action="/applications">
+        <p>
+          <label><span id="name-name"></span> <input name="name" required /></label>
+        </p>
+        <p><button type="submit" id="send"></button></p>
+      </form>
+    </main>
+    <script>
+      const WORDS = {
+        en: {
+          portal: "The state's job portal",
+          only: "You can apply only with your national digital identity.",
+          enter: "Sign in with your national digital identity",
+          number: "National identity number",
+          name: "Full name",
+          send: "Submit application",
+        },
+        ar: {
+          portal: "بوابة وظائف الدولة",
+          only: "لا يمكن التقديم إلا بالهوية الرقمية الوطنية.",
+          enter: "الدخول بالهوية الرقمية الوطنية",
+          number: "رقم الهوية الوطنية",
+          name: "الاسم الكامل",
+          send: "إرسال الطلب",
+        },
+        es: {
+          portal: "Portal de empleo del Estado",
+          only: "Solo puede presentar su solicitud con su identidad digital nacional.",
+          enter: "Entrar con la identidad digital nacional",
+          number: "Número nacional de identidad",
+          name: "Nombre completo",
+          send: "Enviar solicitud",
+        },
+        hi: {
+          portal: "राज्य का रोज़गार पोर्टल",
+          only: "आवेदन करने से पहले अपनी राष्ट्रीय पहचान संख्या दर्ज करें।",
+          enter: "आगे बढ़ें",
+          number: "राष्ट्रीय पहचान संख्या",
+          name: "पूरा नाम",
+          send: "आवेदन भेजें",
+        },
+        ja: {
+          portal: "国の求人ポータル",
+          only: "応募には国民デジタルIDでのログインが必要です。",
+          enter: "国民デジタルIDでログイン",
+          number: "国民識別番号",
+          name: "氏名",
+          send: "応募を送信",
+        },
+      };
+      const asked = new URLSearchParams(location.search);
+      const lang = asked.get("lang") ?? "en";
+      const words = WORDS[lang];
+      const say = (id, text) => (document.getElementById(id).textContent = text);
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      say("portal", words.portal);
+      say("only", words.only);
+      say("only-again", words.only);
+      say("number-name", words.number);
+      say("enter", words.enter);
+      say("name-name", words.name);
+      say("send", words.send);
+      document.getElementById("number").hidden = !asked.has("number");
+      const show = (shown) => {
+        for (const id of ["job", "wall", "application"])
+          document.getElementById(id).hidden = id !== shown;
+      };
+      const signedIn = () => document.cookie.split("; ").includes("portal=signed-in");
+      show(!asked.has("apply") ? "job" : signedIn() ? "application" : "wall");
+      document.getElementById("enter").addEventListener("click", () => {
+        document.cookie = "portal=signed-in; max-age=3600; path=/portal";
+        show("application");
+      });
+    </script>
+  </body>
+</html>

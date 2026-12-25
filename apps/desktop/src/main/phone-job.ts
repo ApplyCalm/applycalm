@@ -54,12 +54,13 @@ function siteCard(events: readonly FeedEvent[], waiting: Cards["site"]): PhoneJo
   // The page's view says which form is on Ashby, which the stored question does not.
   const ask = events.findLast(isOf("site"));
   if (waiting === undefined || ask?.at !== waiting.at) return null;
-  const { address, domain, at, board, framed, ashby } = ask;
+  const { address, domain, at, board, portal, framed, ashby } = ask;
   return {
     address,
     domain,
     asked: at,
     ...(board ? { board } : {}),
+    ...(portal ? { portal } : {}),
     ...(framed ? { framed } : {}),
     ...(ashby ? { ashby } : {}),
   };

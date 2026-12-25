@@ -122,3 +122,9 @@ export const changePortalAnswer = (
     });
     yield* sql.withTransaction(changing);
   });
+
+/** Keeps the person's answer on a site card, or the `change` of one they gave about a portal. */
+export const keepSiteAnswer = (
+  application: number,
+  { change, ...given }: Parameters<typeof changePortalAnswer>[1] & { readonly change?: true },
+) => (change ? changePortalAnswer(application, given) : answerSite(application, given));

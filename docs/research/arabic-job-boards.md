@@ -256,7 +256,7 @@ The roadmap line also asks for a test of how application systems read an Arabic 
 
 **2. Should government portals always be applied to by hand?**
 
-**Answered on 2026-12-25:** yes, by hand for now.
+**Answered on 2026-12-25:** yes, by hand for now. Built the same day: the agent names the signs of such a portal, with no list of names, and the person can still choose to have it filled ([PRD](../PRD.md), Journey C1).
 
 - **Recommended: yes for now.** ApplyCalm prepares the CV and answers, and the person fills the portal.
 - **Reason:** Most of these portals use a national digital identity and ask for an ID number. ApplyCalm already hands sign-ins and ID numbers to the person. I could read the terms of only one portal.

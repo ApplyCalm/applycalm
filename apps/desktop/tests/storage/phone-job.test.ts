@@ -22,6 +22,7 @@ import {
   startRun,
   waitingAsk,
 } from "@applycalm/core/runs";
+import { askSiteSeen } from "@applycalm/core/portal";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { askForChanges } from "@applycalm/core/tailor-ask";
@@ -140,6 +141,17 @@ void test("a phone sees the employer's address that waits, and when the agent as
     const job = await phoneViewOf(workspace, await viewOf(workspace, application));
     assert.equal(job.waits, "site");
     assert.deepEqual(job.site, { address: ORCHARD, domain, asked: waits?.ask.at });
+  }));
+
+void test("a phone sees that the site is a government portal, and an older phone that it is a board", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => fakeHarness([]));
+    const run = await workspace(startRun(application, "codex"));
+    const route = { kind: "employer_site", url: ORCHARD, evidence: "The state's page." } as const;
+    await workspace(proposeRoute(run, route));
+    await workspace(askSiteSeen(run, new URL(ORCHARD).hostname, ["national_sign_in"]));
+    const { site } = await phoneViewOf(workspace, await viewOf(workspace, application));
+    assert.deepEqual([site?.portal, site?.board], [true, true]);
   }));
 
 void test("a phone sees the CV the agent proposes with the person's others, and the job's language", () =>

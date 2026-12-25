@@ -34,12 +34,19 @@ void test("each step is named with the site, the CV or the question it is about"
   ]);
 });
 
-const answered = (site: { board?: true; framed?: true }, confirmed: boolean) =>
-  pastOf({ ...SITE, ...site }, { kind: "siteAnswer", confirmed, at }).map(({ what }) => what);
+const PORTAL = { board: true, portal: true } as const;
+
+const answered = (
+  site: Partial<Pick<typeof PORTAL, "board" | "portal">> & { framed?: true },
+  confirmed: boolean,
+) => pastOf({ ...SITE, ...site }, { kind: "siteAnswer", confirmed, at }).map(({ what }) => what);
 
 void test("an answer on a job board or a frame is named as such", () => {
   assert.deepEqual(answered({ board: true }, true), ["boardConfirmed"]);
   assert.deepEqual(answered({ board: true }, false), ["boardRefused"]);
+  assert.deepEqual(answered(PORTAL, true), ["portalConfirmed"]);
+  // The words of the other two hold for a portal too, and an older phone knows them.
+  assert.deepEqual(answered(PORTAL, false), ["boardRefused"]);
   assert.deepEqual(answered({ framed: true }, true), ["framedConfirmed"]);
   assert.deepEqual(answered({ framed: true }, false), ["framedRefused"]);
   assert.deepEqual(answered({}, false), ["siteRefused"]);

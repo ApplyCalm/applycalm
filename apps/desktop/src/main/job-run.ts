@@ -17,7 +17,8 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import { addRunEvent, answerSite } from "@applycalm/core/runs";
+import { keepSiteAnswer } from "@applycalm/core/portal";
+import { addRunEvent } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
@@ -518,7 +519,7 @@ export function jobRuns(options: JobRunOptions): JobRuns {
     answeredAtWork: (id, current) => answeredAtWork(runs, id, current),
     anyWorking,
     answerProvider: (application, ready) => answerProvider(runs, application, ready, retry),
-    answerSite: (application, answer) => kept(application, answerSite(application, answer)),
+    answerSite: (application, answer) => kept(application, keepSiteAnswer(application, answer)),
     chooseCv: (application, cv, language) => kept(application, chooseCv(application, cv, language)),
     skip: async (application) => {
       await kept(application, skipFit(application));

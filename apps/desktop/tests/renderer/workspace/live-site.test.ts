@@ -56,6 +56,52 @@ void test("a job board's ask is marked as a board's, waiting and answered", () =
   assert.equal(card?.kind === "site" && card.board, true);
 });
 
+const PORTAL = {
+  kind: "site",
+  address: FORM,
+  domain: "apply.workable.example",
+  board: true,
+  portal: true,
+} as const;
+const byHand: FeedEvent = { kind: "siteAnswer", confirmed: false, at: at(22) };
+
+/** Each site card of `events`' feed: whether it is a portal's, and whether its answer can change. */
+const portals = (events: readonly FeedEvent[], shape: Parameters<typeof view>[1] = {}) =>
+  applicationOf(view([run(events)], shape), WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "site" ? [[item.portal, item.change]] : [],
+  );
+
+void test("a government portal's card is marked as one, and its answer can change once given", () => {
+  const asked = { ...PORTAL, at: at(20) };
+  assert.deepEqual(portals([asked]), [[true, undefined]]);
+  assert.deepEqual(portals([asked, byHand]), [[true, true]]);
+  const yes: FeedEvent = { ...byHand, confirmed: true };
+  assert.deepEqual(portals([asked, yes], { status: "ready" }), [[true, true]]);
+});
+
+void test("only the last answer about a portal can change", () => {
+  const changed: FeedEvent[] = [
+    { ...PORTAL, at: at(24) },
+    { kind: "siteAnswer", confirmed: true, at: at(24) },
+  ];
+  assert.deepEqual(portals([{ ...PORTAL, at: at(20) }, byHand, ...changed]), [
+    [true, undefined],
+    [true, true],
+  ]);
+});
+
+void test("the answer about a portal cannot change while the agent works, nor once applied", () => {
+  const answered = [{ ...PORTAL, at: at(20) }, byHand];
+  assert.deepEqual(portals(answered, { working: true }), [[true, undefined]]);
+  assert.deepEqual(portals(answered, { goingOn: true }), [[true, undefined]]);
+  assert.deepEqual(portals(answered, { status: "applied" }), [[true, undefined]]);
+});
+
+void test("an answer about a job board offers no change", () => {
+  const { portal: _portal, ...board } = PORTAL;
+  assert.deepEqual(portals([{ ...board, at: at(20) }, byHand]), [[undefined, undefined]]);
+});
+
 void test("a frame's card waits first after the rest of the form was handed over as ready", () => {
   const card = { kind: "site", address: FORM, domain: "forms.example" } as const;
   const message = "The rest is filled.";

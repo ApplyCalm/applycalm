@@ -10,7 +10,13 @@ import { Schema } from "effect";
 import { CHANNELS } from "../shared/bridge.ts";
 import { parseSavedPdf } from "../shared/cv-sheet.ts";
 import { CvSwitchesSchema } from "../shared/cv-ask.ts";
-import { ApplicationIdSchema, CvRevision, HeldSendSchema, parseJobView } from "../shared/job.ts";
+import {
+  ApplicationIdSchema,
+  CvRevision,
+  HeldSendSchema,
+  parseJobView,
+  SiteAnswerSchema,
+} from "../shared/job.ts";
 import { type Asker, Refused } from "./asker.ts";
 import { phoneJob, type TabsNow } from "./phone-job.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
@@ -56,6 +62,15 @@ export const CV_PAGE = "phone:cvPage";
 const MarkApplied = Schema.Struct({
   application: ApplicationIdSchema,
   status: Schema.Literal("applied"),
+});
+
+const onCard = SiteAnswerSchema.fields;
+/** An answer to a card that waits. A change of one can start a fill in a tab the computer holds. */
+const FirstSiteAnswer = Schema.Struct({
+  application: onCard.application,
+  domain: onCard.domain,
+  asked: onCard.asked,
+  confirmed: onCard.confirmed,
 });
 
 /** The switches a phone moves. It names their changes, as others can wait once its call comes. */
@@ -110,7 +125,7 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
     },
   ],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
-  ["answerSite", { channel: CHANNELS.answerSite }],
+  ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
   ["chooseCv", { channel: CHANNELS.chooseCv }],
   ["skipJob", { channel: CHANNELS.skipJob }],
   ["keepCvSwitches", { channel: CHANNELS.keepCvSwitches, only: PhoneSwitches }],

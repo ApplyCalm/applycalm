@@ -170,6 +170,10 @@ export type FeedItem =
       readonly domain?: string;
       /** The form is a job board's own, so the card asks whether to fill it there. */
       readonly board?: true;
+      /** It is a government job portal, so the card puts applying by hand first. */
+      readonly portal?: true;
+      /** The person can change the answer they gave about a portal. */
+      readonly change?: true;
       /** The address is a frame's inside the form's page, on another site. */
       readonly framed?: true;
       /** The form is on Ashby, which saves each answer before Submit, so the card says so. */
