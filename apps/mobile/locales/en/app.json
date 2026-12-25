@@ -370,12 +370,14 @@
       "cut": "This list is longer. The rest is on your computer."
     },
     "keys": {
-      "tab": "Next field",
+      "next": "Next",
+      "nextHint": "Goes to the next field",
       "arrowLeft": "Left arrow",
       "arrowUp": "Up arrow",
       "arrowDown": "Down arrow",
       "arrowRight": "Right arrow",
-      "close": "Close the keyboard"
+      "done": "Done",
+      "doneHint": "Closes the keyboard"
     }
   },
   "settings": {

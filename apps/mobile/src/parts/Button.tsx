@@ -20,6 +20,8 @@ interface ButtonProps {
   readonly disabled?: boolean;
   /** What it is about, for a screen reader, where the label alone does not say. */
   readonly hint?: string;
+  /** How far its label grows, in a bar that must leave room. Its icon then stays beside it. */
+  readonly maxFontSizeMultiplier?: number;
 }
 
 const TEXT: Readonly<Record<Kind, keyof Colours>> = {
@@ -40,11 +42,14 @@ export function Button(props: ButtonProps) {
     full = false,
     disabled = false,
     hint,
+    maxFontSizeMultiplier,
   } = props;
-  const beside = useBeside();
+  const most = maxFontSizeMultiplier === undefined ? {} : { maxFontSizeMultiplier };
+  const roomy = useBeside();
   const colours = useColours();
   const main = kind === "main";
   const quiet = kind === "quiet";
+  const ground = main ? colours.accent : quiet ? "transparent" : colours.raised;
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,7 +59,7 @@ export function Button(props: ButtonProps) {
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: TOUCH,
-        flexDirection: beside,
+        flexDirection: maxFontSizeMultiplier === undefined ? roomy : "row",
         gap: SPACE.s,
         alignItems: "center",
         justifyContent: "center",
@@ -62,14 +67,18 @@ export function Button(props: ButtonProps) {
         paddingVertical: SPACE.s,
         borderRadius: CORNER.control,
         borderWidth: HAIRLINE,
-        borderColor: main ? colours.accent : quiet ? "transparent" : colours.lineStrong,
+        // Android draws the edge over the ground, which shows once both are half seen through.
+        borderColor:
+          main && !disabled ? colours.accent : main || quiet ? "transparent" : colours.lineStrong,
         ...(quiet ? { alignSelf: "flex-start" as const, marginStart: -SPACE.s } : {}),
-        backgroundColor: main ? colours.accent : pressed ? colours.lit : colours.raised,
+        backgroundColor: pressed && !main ? colours.lit : ground,
         opacity: disabled ? OFF : main && pressed ? 0.8 : 1,
       })}
     >
-      {icon === undefined ? null : <Icon icon={icon} tone={TEXT[kind]} {...{ pointing, full }} />}
-      <Words weight="medium" tone={TEXT[kind]} centred>
+      {icon === undefined ? null : (
+        <Icon icon={icon} tone={TEXT[kind]} {...{ pointing, full }} {...most} />
+      )}
+      <Words weight="medium" tone={TEXT[kind]} centred {...most}>
         {label}
       </Words>
     </Pressable>
