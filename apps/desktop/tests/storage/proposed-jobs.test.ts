@@ -63,6 +63,20 @@ void test("a yes adds the job once, however often the agent proposes it", LIMIT,
   assert.deepEqual(shown, [{ ...GRID, link }]);
 });
 
+void test("a no to another link of an added job leaves it added once", LIMIT, async () => {
+  const { propose, shown } = turn([{ added: 4 }, NO]);
+  const [first, second] = [
+    { ...GRID, link: "https://harbor-grid.example/jobs/9" },
+    { ...GRID, link: "https://harbor-grid.example/jobs/10" },
+  ];
+  const added = { status: "added", threadId: 4 };
+  assert.deepEqual(await propose(first), added);
+  assert.equal((await propose(second)).status, "no");
+  for (const job of [GRID, first]) assert.deepEqual(await propose(job), added);
+  assert.equal((await propose(second)).status, "no");
+  assert.deepEqual(shown, [first, second]);
+});
+
 void test(
   "a card still open takes the same job again after a look, with its link or without",
   LIMIT,

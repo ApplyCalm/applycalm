@@ -117,7 +117,9 @@ export function proposals(proposing: Proposing): ThreadCalls["propose"] {
     if (typeof job === "string") return no(job);
     const [words, isTheirs] = [await proposing.words(), await theirs(job)];
     // Nothing is waited for from here on, so no other call's card comes between.
-    const before = settled.findLast((one) => same(one.job, job));
+    // An added job stays added, whatever the person said since to another link of it.
+    const known = settled.filter((one) => same(one.job, job));
+    const before = known.find(({ came }) => came.status === "added") ?? known.at(-1);
     if (before !== undefined && before.words >= words) return before.came;
     if (open === undefined) {
       if (!isTheirs) return no(NOT_THEIRS);

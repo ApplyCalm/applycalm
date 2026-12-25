@@ -152,7 +152,7 @@ void test("a browser call that breaks is kept as failed, and the agent still hea
 });
 
 void test("another tool's call is kept once, and the browser's own is left to its result", async () => {
-  const { application, run, kept, calls } = await setup();
+  const { application, run, kept, calls, changed } = await setup();
   const heard = toolCalls(kept, { application, run });
   await heard("ac_profile_get", true);
   await heard("ac_resume_propose", false);
@@ -162,6 +162,7 @@ void test("another tool's call is kept once, and the browser's own is left to it
     ["readProfile", "done"],
     ["suggestCv", "failed"],
   ]);
+  assert.deepEqual(changed, [application, application], "one change for each call the run keeps");
 });
 
 void test("a call that ends after its run did leaves the run as it ended", async () => {

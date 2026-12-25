@@ -9,6 +9,8 @@ import { askRead } from "./person-reader.ts";
 import { holdsFilePath, toldText } from "./thread-texts.ts";
 
 const ANSWERS_MOST = 30;
+/** The answers after which one search opens no further application, as each read takes time. */
+const SEARCH_READS = 100;
 /** The characters of questions and answers one read gives. */
 const READ_MOST = 12_000;
 /** The longest company or role an agent is told, and may propose. */
@@ -127,7 +129,10 @@ export interface WithAnswers {
   readonly answers: readonly Given[];
 }
 
-/** The applications of `all` that hold every word of `words` in what a read of them gives. */
+/**
+ * The applications of `all` that hold every word of `words` in what a read of them gives, and how
+ * many it did not get to, as one search reads a limited number of answers.
+ */
 export async function matching(all: readonly WithAnswers[], words: string, signal: AbortSignal) {
   const looked = searchedWords(words);
   const holds = ({ application }: WithAnswers, questions: readonly { question: string }[]) => {
@@ -137,12 +142,28 @@ export async function matching(all: readonly WithAnswers[], words: string, signa
     return looked.length > 0 && looked.every((word) => searched.includes(word));
   };
   const found: OtherApplication[] = [];
+  let reads = 0;
+  let unsearched = 0;
   for (const one of all) {
-    // Only an application whose stored questions match has its answers read, as a read takes time.
+    if (holds(one, [])) {
+      found.push(one.application);
+      continue;
+    }
+    // Only an application whose stored questions match has its answers read.
     const asked = one.answers.map(({ question }) => toldText(question, QUESTION_MOST));
-    const stored = asked.map(({ text }) => ({ question: text }));
-    if (!holds(one, stored)) continue;
+    if (
+      !holds(
+        one,
+        asked.map(({ text }) => ({ question: text })),
+      )
+    )
+      continue;
+    if (reads >= SEARCH_READS) {
+      unsearched += 1;
+      continue;
+    }
+    reads += one.answers.length;
     if (holds(one, (await answersFor(one.answers, signal)).answers)) found.push(one.application);
   }
-  return found;
+  return { found, unsearched };
 }
