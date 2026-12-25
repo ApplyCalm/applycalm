@@ -25,14 +25,13 @@ import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
+import { NextNeed } from "./NextNeed.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
-interface NoPageProps {
-  readonly gone: boolean;
-  readonly onBack: () => void;
-}
+type Props = NativeStackScreenProps<Screens, "live">;
 
-function NoPage({ gone, onBack }: NoPageProps) {
+/** The way back, and on to the next application that waits. */
+function NoPage({ gone, route, navigation }: Props & { readonly gone: boolean }) {
   const { t } = useTranslation();
   return (
     <Page>
@@ -42,8 +41,12 @@ function NoPage({ gone, onBack }: NoPageProps) {
         title={gone ? t("live.gone") : t("browser.noPage")}
         help={gone ? t("live.goneHelp") : t("live.noneHelp")}
       >
-        <Button label={t("live.back")} onPress={onBack} />
+        <Button label={t("live.back")} onPress={() => navigation.goBack()} />
       </Notice>
+      <NextNeed
+        after={route.params.application}
+        onOpen={(application) => navigation.popTo("application", { application })}
+      />
     </Page>
   );
 }
@@ -81,7 +84,7 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
 }
 
 /** One application's page, live from the computer, which the person can take and use. */
-export function Live({ route, navigation }: NativeStackScreenProps<Screens, "live">) {
+export function Live({ route, navigation }: Props) {
   const { t } = useTranslation();
   const colours = useColours();
   const view = useLink();
@@ -111,7 +114,7 @@ export function Live({ route, navigation }: NativeStackScreenProps<Screens, "liv
         <Away />
       </Page>
     );
-  if (empty) return <NoPage gone={shown.gone} onBack={() => navigation.goBack()} />;
+  if (empty) return <NoPage gone={shown.gone} {...{ route, navigation }} />;
   const ready = open && shown.asking === undefined;
   return (
     <View

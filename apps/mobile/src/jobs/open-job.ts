@@ -106,7 +106,8 @@ function toldOf(pressed: Pressed, job: PhoneJob): Told | undefined {
   const refused = waits ? "notTaken" : "changed";
   if (end.state === "done") {
     if (press.name === "skipJob") return "skipped";
-    if (press.name === "startWaiting") return end.value === false ? refused : undefined;
+    if (press.name === "startWaiting" || press.name === "moveApplication")
+      return end.value === false ? refused : undefined;
     return cvTold(end.value, press, job);
   }
   // The switches show where they stand.

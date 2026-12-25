@@ -114,7 +114,12 @@ void test(
 );
 
 const TURN: PhoneJob = { ...ANSWERED, turn: null, inLine: true };
+const READY: PhoneJob = { ...JOB, questions: [], waits: "ready" };
 const START = { name: "startWaiting", input: "7" } as const satisfies Press;
+const APPLIED = {
+  name: "moveApplication",
+  input: { application: "7", status: "applied" },
+} as const satisfies Press;
 const APPROVAL = {
   name: "approveCv",
   input: { application: "7", revision: "a", kept: [], own: true },
@@ -138,6 +143,9 @@ for (const [press, answer, now, told] of [
   // No page is free for it, so it waits on.
   [START, false, TURN, "notTaken"],
   [START, false, ANSWERED, "changed"],
+  [APPLIED, true, { ...READY, waits: null }, undefined],
+  [APPLIED, false, READY, "notTaken"],
+  [APPLIED, false, ANSWERED, "changed"],
 ] as const)
   void test(`${press.name} answered ${String(answer)} is told as ${told}`, LIMIT, () =>
     opened(async ({ guest, job, shown }) => {

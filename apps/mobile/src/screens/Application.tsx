@@ -30,6 +30,7 @@ import { CvCard } from "./application/CvCard.tsx";
 import { FitCard } from "./application/FitCard.tsx";
 import { History } from "./application/History.tsx";
 import { InLineCard } from "./application/InLineCard.tsx";
+import { MarkApplied } from "./application/MarkApplied.tsx";
 import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
@@ -47,6 +48,7 @@ import {
 } from "./application/waits.ts";
 import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
+import { NextNeed } from "./NextNeed.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
 type JobNow = ReturnType<typeof useJob>;
@@ -175,25 +177,30 @@ function GoOn({
 }
 
 /** What waits for the form in the page: the person goes on there, or at the computer. */
-function FormCard({ job, hasPage, onOpen }: Pick<CardsProps, "job" | "hasPage" | "onOpen">) {
+function FormCard({ hasPage, onOpen, ...props }: CardOf & Pick<CardsProps, "hasPage" | "onOpen">) {
+  const { job } = props;
   const { t } = useTranslation();
   const here = inPage(job, hasPage);
   if (here !== undefined)
     return (
       <GoOn mark={onPage} text={pageWords(t, here)}>
         <OpenPage main={mainInPage(job)} onOpen={onOpen} />
+        {here === "ready" ? <MarkApplied {...props} /> : null}
       </GoOn>
     );
   const ready = job.waits === "ready";
   const atPack = ready && job.pack === true ? t("job.packReady") : undefined;
+  const applied = ready ? <MarkApplied {...props} /> : null;
   if (looksOnly(job, hasPage))
     return (
       <>
-        <GoOn text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))} />
+        <GoOn text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))}>
+          {applied}
+        </GoOn>
         <OpenPage onOpen={onOpen} />
       </>
     );
-  if (ready) return <GoOn text={atPack ?? t("job.ready")} />;
+  if (ready) return <GoOn text={atPack ?? t("job.ready")}>{applied}</GoOn>;
   const atWork = job.busy && job.inLine !== true;
   if (!onComputerOnly(job, hasPage) || (atWork && workOf(job, hasPage) === "onComputer"))
     return null;
@@ -238,7 +245,7 @@ function Cards({ picked, review, told, hasPage, onOpen, ...props }: CardsProps) 
       {job.cvChanges === null ? null : (
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
-      <FormCard {...{ job, hasPage, onOpen }} />
+      <FormCard {...props} {...{ hasPage, onOpen }} />
       {quiet(job) ? <Quiet skipped={told === "skipped"} /> : null}
     </>
   );
@@ -285,8 +292,9 @@ function Pinned({ now, connection }: { readonly now: JobNow; readonly connection
   );
 }
 
-/** One application: what waits for the person in it, their answer, and what happened before. */
-export function Application({ route, navigation }: NativeStackScreenProps<Screens, "application">) {
+type Props = NativeStackScreenProps<Screens, "application">;
+
+function Opened({ route, navigation }: Props) {
   const view = useLink();
   const tabs = useJobTabs(route.params.application)?.tabs;
   const hasPage = tabs === undefined ? "unknown" : tabs.length > 0;
@@ -302,6 +310,8 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
   if (job === undefined)
     return <Page>{missing ? <Missing /> : connection === "away" ? <Away /> : <Opening />}</Page>;
   const opens = () => navigation.navigate("live", route.params);
+  // Back leads to the list, and not through every application before it.
+  const onNext = (application: string) => navigation.replace("application", { application });
   // A card that is about the page has the button itself.
   const inCard = inPage(job, hasPage) !== undefined || looksOnly(job, hasPage);
   return (
@@ -314,7 +324,14 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />
+      {waitsNow(job) === null ? <NextNeed after={job.application} onOpen={onNext} /> : null}
       {job.history === undefined ? null : <History past={job.history} />}
     </Page>
   );
+}
+
+/** One application: what waits for the person in it, their answer, and what happened before. */
+export function Application(props: Props) {
+  // The live page of one leads on to the next in this same screen, which starts anew for it.
+  return <Opened key={props.route.params.application} {...props} />;
 }
