@@ -8,6 +8,7 @@ import type { Act } from "@applycalm/browser-engine/guard/act";
 import { takenOf, writtenFor } from "./any-answers.ts";
 import { attachAnyCv } from "./any-cv.ts";
 import { type AnyQuestion, anyQuestionsIn } from "./any-questions.ts";
+import { NEXT_ABROAD } from "./any-words.ts";
 import { actOf, type FieldScore, type FillScope, treeOf } from "./fill.ts";
 import type { Person, PersonPress } from "./person.ts";
 import { shownBy } from "./questions.ts";
@@ -121,15 +122,19 @@ const digits = (words: string) => words.replaceAll(/\D/g, "");
 function holdsAny(question: AnyQuestion, asked: string, shows: string): boolean {
   if (asked === "") return question.shows.includes("[checked]");
   if (/^0\d{8,}$/.test(asked)) return digits(shows).endsWith(asked.slice(1));
-  return shows.includes(asked) || question.shows.includes(asked);
+  // A page can part the thousands of an amount.
+  const plain = /^\d+$/.test(asked) ? shows.replaceAll(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "") : shows;
+  return plain.includes(asked) || question.shows.includes(asked);
 }
 
 /** Fills one step of the form, and gives what each of its questions shows at the end. */
-async function fillStep(scope: FillScope): Promise<FieldScore[]> {
+async function fillStep(scope: AnyScope): Promise<FieldScore[]> {
   const done = new Map<string, Done>();
   let next: readonly [string, AnyQuestion] | undefined;
+  const { unmarked, theirs } = scope.person;
+  const asks = (one: AnyQuestion) => (one.required || unmarked) && !theirs.includes(one.label);
   const find = async () =>
-    [...keyed(await treeOf(scope.reader))].find(([key, one]) => one.required && !done.has(key));
+    [...keyed(await treeOf(scope.reader))].find(([key, one]) => asks(one) && !done.has(key));
   while (done.size < MOST_QUESTIONS && (next = await find()) !== undefined)
     done.set(next[0], await answered(scope, next[1]));
   const last = keyed(await treeOf(scope.reader));
@@ -165,15 +170,19 @@ async function addEach(scope: FillScope): Promise<FieldScore[]> {
   return refused;
 }
 
+/** Whether `after` asks what `before` asked, with no more than an error put behind a label. */
+const asksTheSame = (before: readonly string[], after: readonly string[]) =>
+  before.length === after.length && before.every((label, at) => after[at]?.startsWith(label));
+
 /** Presses the button to the next step as the agent does, or says why the form ends here. */
 async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
   const tree = await treeOf(scope.reader);
-  const [next] = buttonsIn(tree, NEXT);
+  const [next] = [...buttonsIn(tree, NEXT), ...buttonsIn(tree, NEXT_ABROAD)];
   if (next === undefined) return "no_button";
   const answer = await actOf(scope, { kind: "click", ref: next.ref });
-  const before = [...keyed(tree).keys()].join("\n");
-  const after = [...keyed(await treeOf(scope.reader)).keys()].join("\n");
-  return "acted" in answer && before !== after ? "went" : { label: next.name, answer };
+  const before = anyQuestionsIn(tree).map(({ label }) => label);
+  const after = anyQuestionsIn(await treeOf(scope.reader)).map(({ label }) => label);
+  return "acted" in answer && !asksTheSame(before, after) ? "went" : { label: next.name, answer };
 }
 
 /** Fills the form step by step, until it has no next one or the next one is the person's. */

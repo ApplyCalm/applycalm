@@ -12,6 +12,10 @@ const Person = Schema.Struct({
   presses: Schema.Array(Schema.String),
   /** Whether one entry is added to each part of the form with an Add button. */
   adds: Schema.Boolean,
+  /** Whether the form marks nothing it requires, so every question of it is answered. */
+  unmarked: Schema.Boolean,
+  /** The labels of the questions the run leaves to the person. */
+  theirs: Schema.Array(Schema.String),
 });
 export type Person = typeof Person.Type;
 

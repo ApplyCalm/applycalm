@@ -16,6 +16,16 @@ export interface OwnForm extends SavedForm {
   readonly presses?: readonly string[];
   /** Whether the run adds an entry to each part with an Add button, and counts its questions. */
   readonly adds?: boolean;
+  /**
+   * Whether the page marks none of what it requires. An agent then answers all it is asked, so the
+   * run does too, and every question that is the agent's counts.
+   */
+  readonly unmarked?: boolean;
+  /**
+   * The labels of questions only the person may answer, such as a passport's. The run leaves them,
+   * and they are out of the count.
+   */
+  readonly theirs?: readonly string[];
 }
 
 /** Where sites load public libraries from, whose scripts draw their lists and dates. */
@@ -27,7 +37,8 @@ const LIBRARIES = [
   "unpkg.com",
 ];
 
-const form = (
+/** A form whose page needs scripts from its own site, the common libraries and `hosts`. */
+export const form = (
   name: string,
   asks: number,
   address: string,

@@ -3,6 +3,7 @@
 import type { ActResult } from "@applycalm/browser-engine/act";
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";
+import { CV_ABROAD, TAKES_ABROAD } from "./any-words.ts";
 import { type Question, shownBy } from "./questions.ts";
 
 const CV = /\b(cv|resume)\b|résumé|السيرة|سيرت/i;
@@ -13,24 +14,54 @@ const READS_IN =
 // A site can draw the control as a link, which opens or covers the field that takes the file.
 const TAKES = /attach|upload|choose|browse|select|[أإا]رف[اق]|تحميل|رفع/i;
 
+// What a field that takes files says of them in the tree.
+const FILES = /^\s*- \/accept:/;
+
+const isCv = (words: string) => CV.test(words) || CV_ABROAD.test(words);
+
 type CvControl = Question["controls"][number] & { readonly label: string };
 
 /** The words that say what `one` takes: its own, its group's, or else the ones just before it. */
 function saidBy({ seen }: ElementLine, heading: string): string {
   const own = [seen.name, seen.groups?.at(-1) ?? ""].join(" ").trim();
-  if (CV.test(own) || seen.groups !== undefined) return own;
+  if (isCv(own) || seen.groups !== undefined) return own;
   return [seen.name, seen.beside ?? "", heading].join(" ").trim();
 }
 
-/** The buttons and links of the page that take a CV as a file, in its order. */
+// How many lines before a field that takes files can hold the words that ask for them.
+const WORDS_BEFORE = 8;
+
+/** The fields that take files, and what the few lines before each say, where that names the CV. */
+function fileFieldsIn(tree: string): readonly CvControl[] {
+  const lines = tree.split("\n");
+  return elementLinesOf(tree).flatMap((one) => {
+    const { ref, seen, index } = one;
+    const takes =
+      FILES.test(lines[index + 1] ?? "") ||
+      [TAKES, TAKES_ABROAD].some((each) => each.test(seen.name));
+    if (ref === undefined || seen.role !== "button" || !takes) return [];
+    // What a list between them offers is no word of the page's.
+    const before = lines.slice(0, index).filter((line) => !/^\s*- option\b/.test(line));
+    const said = before.slice(-WORDS_BEFORE).findLast(isCv);
+    return said === undefined ? [] : [{ ...one, ref, label: `${said.trim()} ${seen.name}` }];
+  });
+}
+
+/** The buttons and links of the page that take a CV as a file: the ones named so come first. */
 export function cvControlsIn(tree: string): readonly CvControl[] {
+  const named = namedForCv(tree);
+  const refs = new Set(named.map(({ ref }) => ref));
+  return [...named, ...fileFieldsIn(tree).filter(({ ref }) => !refs.has(ref))];
+}
+
+function namedForCv(tree: string): readonly CvControl[] {
   const found = elementLinesOf(tree);
   return found.flatMap((one, at) => {
     const { ref, seen } = one;
     const heading = found.slice(0, at).findLast((each) => each.seen.role === "heading");
     const label = saidBy(one, heading?.seen.name ?? "");
     const takes = seen.role === "button" || (seen.role === "link" && TAKES.test(seen.name));
-    return ref !== undefined && takes && CV.test(label) && !READS_IN.test(label)
+    return ref !== undefined && takes && isCv(label) && !READS_IN.test(label)
       ? [{ ...one, ref, label }]
       : [];
   });
