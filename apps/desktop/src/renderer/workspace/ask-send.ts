@@ -1,21 +1,30 @@
 import type { HelperAsk, HelperAsked } from "../../shared/helper-calls.ts";
 import { recipientUsed } from "../../shared/helper-recipient.ts";
+import type { SideAsked } from "../../shared/side-chat.ts";
 import { type BoxDraft, boxes, setSending } from "./box-draft.ts";
 import type { AskedModel } from "./model-mention.ts";
 
-/** Asks a helper on the model the person named. It fails when the app could not keep the ask. */
-export type Ask = (asked: Omit<HelperAsk, "application">) => Promise<HelperAsked>;
+/**
+ * Asks a helper on the model the person named, or in the side chat. It fails when the app could not
+ * keep the ask.
+ */
+export type Ask = (asked: Omit<HelperAsk, "application">) => Promise<HelperAsked | SideAsked>;
 
 interface Asked {
   readonly text: string;
-  readonly model: AskedModel;
+  readonly model: Pick<AskedModel, "agent">;
 }
 
-const WHY = { limit: "helperLimit", noRun: "helperNoRun", changed: "helperChanged" } as const;
+const WHY = {
+  limit: "helperLimit",
+  noRun: "helperNoRun",
+  changed: "helperChanged",
+  busy: "sideBusy",
+} as const;
 
 /**
- * Asks a helper on `model` from the box `key`. The box holds its words and their model until the
- * helper started and only then empties, so words for one provider never join a draft for another.
+ * Asks `model` from the box `key`. The box holds its words and their model until the ask was kept
+ * and only then empties, so words for one provider never join a draft for another.
  */
 export async function sendAsk(key: string, { text, model }: Asked, ask: Ask): Promise<void> {
   if (boxes.get(key).sending) return;

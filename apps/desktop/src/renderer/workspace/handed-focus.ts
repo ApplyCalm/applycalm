@@ -5,10 +5,10 @@ import { LANDED_MS } from "./stop-phase.ts";
 
 let handedAt = Number.NEGATIVE_INFINITY;
 
-/** Moves the focus from a stop button to the box's field. */
-export function handFocus(): void {
+/** Moves the focus from a stop button to its box's `field`. */
+export function handFocus(field = COMPOSER_FIELD): void {
   handedAt = performance.now();
-  document.getElementById(COMPOSER_FIELD)?.focus({ preventScroll: true });
+  document.getElementById(field)?.focus({ preventScroll: true });
 }
 
 /** Whether a stop button gave the field the focus a moment ago, so an Enter may be meant for it. */

@@ -46,6 +46,7 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { FeedPosition, followNewest, KeepPlace, type Followed, type Keep } from "./feed-follow.ts";
 import { foldsOf, foldStates, joinsOf, keysOf, type Join, type Press } from "./feed-parts.ts";
 import { marksOf, type RailMark } from "./rail.ts";
+import { closeSide } from "./side-box.ts";
 import { WaitingNow, waitingNow } from "./use-approval-answer.ts";
 
 function AgentText({ item }: { readonly item: Extract<FeedItem, { kind: "agent" }> }) {
@@ -301,10 +302,14 @@ function useFind(
   const [asked, setAsked] = useState(0);
   const find = use(FindRequest);
   const newest = useRef(false);
-  const open = useCallback((fresh = false) => {
-    newest.current = fresh;
-    setAsked((turn) => turn + 1);
-  }, []);
+  const open = useCallback(
+    (fresh = false) => {
+      newest.current = fresh;
+      closeSide(id);
+      setAsked((turn) => turn + 1);
+    },
+    [id],
+  );
   useEffect(() => find?.listen(id, open), [id, find, open]);
   // A newly opened feed has not reached its first resize observation yet.
   // Place it once the space for the Find bar has been added.

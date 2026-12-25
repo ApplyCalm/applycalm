@@ -134,5 +134,6 @@ export function Announcer({ feed, waiting, scroller }: AnnouncerProps) {
     if (everything && news.step !== undefined) voice.current?.step(rowText(t, news.step));
   });
   // No role="status": T3 Code found that Orca drops the updates of one.
-  return <div ref={region} data-part="announcer" aria-live="polite" className="sr-only" />;
+  // It speaks on while the side chat hides the feed it stands in (SideRoom.tsx).
+  return <div ref={region} data-part="announcer" aria-live="polite" className="visible sr-only" />;
 }

@@ -14,6 +14,7 @@ import { onMac } from "../shortcuts.ts";
 import { sendAsk } from "./ask-send.ts";
 import { type BoxDraft, boxes } from "./box-draft.ts";
 import { ComposerButtons } from "./ComposerButtons.tsx";
+import { BOX, BOX_AT_REST, BOX_UNDER_FILES, FIELD } from "./composer-look.ts";
 import { AttachButton, DraftFilesNote } from "./ComposerPictures.tsx";
 import type { Preview } from "./attachment-preview.ts";
 import { DraftFiles } from "./DraftFiles.tsx";
@@ -41,7 +42,7 @@ import { useSavedLine } from "./use-saved-line.ts";
 import { type BoxMenus, useBoxMenus } from "./use-box-menus.ts";
 import type { Asking } from "./use-model-menu.ts";
 import type { RecallOf } from "./use-recall.ts";
-import type { Clearing } from "./use-slash-menu.ts";
+import type { Aside, Clearing } from "./use-slash-menu.ts";
 
 /**
  * Where the person writes to the agent, built as T3 Code's composer is: a card whose field grows
@@ -80,6 +81,8 @@ interface ComposerProps {
   readonly takesWords?: boolean;
   /** The box takes /clear, by its "/" menu or written as the whole message. */
   readonly clearing?: Clearing | undefined;
+  /** The box takes /side and /btw, which open the side chat (side-box.ts). */
+  readonly aside?: Aside | undefined;
   /** Where "Send and go to next" goes on to, read as the message goes (next-waiting.ts). */
   readonly goOn?: (() => (() => void) | undefined) | undefined;
   /** The box takes "@" with a model's name, which asks a helper on it. */
@@ -91,15 +94,6 @@ interface ComposerProps {
   /** Controls of the box's foot before its button, such as the agent picker. */
   readonly tools?: ReactNode;
 }
-
-// Its edge and ground are named once each: of two colours for one property, the stylesheet's
-// order picks, not the order written here.
-const BOX = "flex flex-col rounded-sheet border focus-within:border-accent";
-const BOX_AT_REST = "border-line-strong bg-raised";
-const BOX_UNDER_FILES = "border-accent bg-sunken";
-// Two lines when empty, then a line for each line written, up to the height T3 Code's field takes.
-const FIELD =
-  "field-sizing-content min-h-16 min-w-0 resize-none bg-transparent px-4 pt-3 pb-2 text-body outline-none placeholder:text-ink-muted";
 
 // Leave space for a whole action or a match below Find in a short window.
 function fieldHeight(documents: number, pictures: number, warning: boolean) {

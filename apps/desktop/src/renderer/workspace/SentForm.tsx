@@ -57,7 +57,7 @@ export function SentSaid({ feed }: { readonly feed: readonly FeedItem[] }) {
   const at = newest?.at.getTime();
   const [old] = useState(at);
   return (
-    <span data-part="sent-said" aria-live="polite" className="sr-only">
+    <span data-part="sent-said" aria-live="polite" className="visible sr-only">
       {newest === undefined || at === old ? null : (
         <span key={at} className="block">
           {wordsOf(t, newest)}

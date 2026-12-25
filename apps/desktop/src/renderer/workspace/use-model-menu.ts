@@ -45,7 +45,7 @@ function groupsOf(models: readonly AskedModel[], mentions: readonly Mention[]): 
 interface Box {
   readonly box: BoxDraft;
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
-  readonly asking: Asking | undefined;
+  readonly asking: Pick<Asking, "models"> | undefined;
   /** The application whose messages may mention things, in a box that takes mentions. */
   readonly mentioning: string | undefined;
   readonly field: RefObject<HTMLTextAreaElement | null>;
