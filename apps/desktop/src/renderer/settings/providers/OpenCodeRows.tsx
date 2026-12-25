@@ -129,11 +129,13 @@ function ListedModels(
   const active = openCode?.source === source && openCode.model === model;
   const [draft, setDraft] = useState<{ model: string; effort: string | undefined }>();
   const effort = active ? openCode.effort : draft?.model === model ? draft?.effort : undefined;
-  const modelId = model ? (
+  const modelId = !model ? undefined : checking ? (
+    t("settings.providers.checking")
+  ) : (
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
     </bdi>
-  ) : undefined;
+  );
   const picker = (
     <ChoicePicker
       part="opencode-model"
@@ -143,10 +145,10 @@ function ListedModels(
       onPick={select}
       disabled={checking}
       keepFocus
-      {...(checking
-        ? { shown: { value: "", label: t("settings.providers.checking") } }
-        : model
-          ? {}
+      {...(model
+        ? {}
+        : checking
+          ? { shown: { value: "", label: t("settings.providers.checking") } }
           : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
     />
   );

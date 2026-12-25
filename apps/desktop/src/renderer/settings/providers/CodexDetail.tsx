@@ -127,6 +127,8 @@ export interface AccountPlace {
 export interface CodexDetailProps extends PickerAccess {
   readonly provider: ProviderOverview;
   readonly codex: CodexView;
+  /** Whether `codex` is the last check's answer, with a new one on its way. */
+  readonly checking?: boolean | undefined;
   readonly savedPath: string;
   readonly savedModel: string;
   readonly savedEffort: string;
@@ -196,14 +198,14 @@ function statusControl(
   }
   // As T3 Code's: the same sign-in, and Codex keeps the account until a new one has signed in.
   // A Codex that needs no OpenAI sign-in is ready with no account, and T3 Code offers no change.
-  if (!offersSignIn(codex)) return undefined;
+  if (!offersSignIn({ codex })) return undefined;
   // Starting a second sign-in would cancel the first one.
   const signedIn = codex.signedIn;
   return (
     <SignInButtons
       state={keySignIn}
       signedIn={signedIn}
-      disabled={busy !== "none"}
+      disabled={busy !== "none" || props.checking === true}
       onSignIn={actions.onSignIn}
     />
   );
@@ -295,7 +297,7 @@ export function StatusRow({ props }: { readonly props: CodexDetailProps }) {
   const { t } = useTranslation();
   const statusRef = useRef<HTMLParagraphElement>(null);
   const words = useCodexWords(props);
-  const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props.codex));
+  const keySignIn = useKeySignIn(props.busy !== "signingIn" && offersSignIn(props));
   const control = statusControl(t, props, keySignIn);
   const canSignOut = !keySignIn.keyOpen && offersSignOut(props);
   const message = currentNotice(props);

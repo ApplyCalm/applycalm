@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { ProviderId, ReturnScan } from "../../../shared/providers.ts";
+import { PROVIDER_IDS, type ProviderId, type ReturnScan } from "../../../shared/providers.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
+import { type LastAnswers, toolRead } from "./last-answers.ts";
 import type { ProvidersRead } from "./provider-status.ts";
 
 export function useWindowReturn(watching: boolean) {
@@ -33,7 +34,16 @@ function useScan(read: ProvidersRead, visible: boolean, active: number, scope: R
   return { read: returned?.read ?? read, refreshing: pending, returned: !!returned };
 }
 
-export function useInstallations(read: ProvidersRead, visible: boolean, generation: number) {
+export interface InstallationChecks {
+  readonly read: ProvidersRead;
+  readonly generation: number;
+}
+
+export function useInstallations(
+  { read, generation }: InstallationChecks,
+  visible: boolean,
+  toolOf: LastAnswers["toolOf"],
+) {
   const visit = useWindowReturn(true);
   // An install can start another full check while the first still says "checking".
   const [scan, mark] = useState({ generation, visit });
@@ -41,19 +51,41 @@ export function useInstallations(read: ProvidersRead, visible: boolean, generati
   const active = generation === scan.generation && visit > scan.visit ? visit : 0;
   const pi = useScan(read, visible, active, "pi");
   const others = useScan(read, visible, active, "others");
-  const installations = (id: ProviderId) =>
-    id === "codex" ? undefined : id === "pi" ? pi : others;
-  return { installations, others };
+  // When each tool had answered as this return began. A tool with a newer answer waits for no other.
+  const [begun, begin] = useState({ active, at: new Map<ProviderId, string>() });
+  if (begun.active !== active)
+    begin({ active, at: new Map(PROVIDER_IDS.map((id) => [id, toolOf(id)?.checkedAt ?? ""])) });
+  return (id: ProviderId) => {
+    if (id === "codex") return undefined;
+    const latest = id === "pi" ? pi : others;
+    const last = toolOf(id);
+    const answered = latest.refreshing && !!last && last.checkedAt !== begun.at.get(id);
+    return {
+      read: latest.read,
+      refreshing: latest.refreshing && !answered,
+      /** Whether any of the tools asked with this one has yet to answer. */
+      scanning: latest.refreshing,
+      returned: latest.returned || answered,
+    };
+  };
 }
+
+export type Installations = ReturnType<typeof useInstallations>;
 
 export function currentNotices(
   notices: Partial<Record<string, ProviderNotice>>,
-  { read, refreshing, returned }: ReturnType<typeof useScan>,
+  installations: Installations,
+  toolOf: LastAnswers["toolOf"],
 ) {
-  if (typeof read === "string" || refreshing) return notices;
   let current = notices;
-  for (const { id, state } of read.providers) {
-    if (id === "codex" || id === "pi") continue;
+  for (const id of PROVIDER_IDS) {
+    const scan = id === "pi" ? undefined : installations(id);
+    if (scan === undefined || scan.refreshing) continue;
+    const read = toolRead(scan.read, toolOf(id));
+    const state =
+      typeof read === "string" ? undefined : read.providers.find((tool) => tool.id === id)?.state;
+    if (state === undefined) continue;
+    const { returned } = scan;
     const notice = notices[id];
     // A cancelled installer can leave a working tool. Announce Cancel until the next visit.
     const obsolete =

@@ -226,6 +226,8 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly provider: ProviderOverview;
   readonly phase: CheckPhase;
   readonly refreshing?: boolean;
+  /** Whether a scan runs that any tool has yet to answer. No install starts meanwhile. */
+  readonly scanning?: boolean;
   readonly installing: boolean;
   readonly notice: ProviderNotice | undefined;
   readonly onInstall: () => void;
@@ -233,11 +235,16 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly onGuide: () => void;
 }
 
+/** A tool that was missing may be there now, as people come back from installing one. */
+const phaseShown = (provider: ProviderOverview, phase: CheckPhase, refreshing?: boolean) =>
+  refreshing && provider.state === "missing" ? "checking" : phase;
+
 function statusWords(
   t: TFunction,
   { provider, phase, piModel, openCode, cliModel, refreshing }: ProviderDetailProps,
 ) {
-  if (refreshing || phase === "checking") return t("settings.providers.checking");
+  if (phaseShown(provider, phase, refreshing) === "checking")
+    return t("settings.providers.checking");
   if (provider.id === "pi" && piModel && provider.state === "found")
     return t("settings.providers.pi.saved", { model: piModel });
   const model =
@@ -318,7 +325,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
     props.installing || (phase === "answered" && (missing || provider.state === "error")) ? (
       <InstallButtons
         installable={props.installing || (missing && provider.installable)}
-        checking={!!refreshing}
+        checking={!!refreshing || !!props.scanning}
         installing={props.installing}
         onInstall={props.onInstall}
         onCancel={props.onCancelInstall}
@@ -330,7 +337,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
       <DetailHeader
         id={provider.id}
         version={provider.version}
-        status={providerStatus(provider, refreshing ? "checking" : phase)}
+        status={providerStatus(provider, phaseShown(provider, phase, refreshing))}
         headingRef={props.pickerState?.headingRef}
       />
       <div className="flex flex-col divide-y divide-line">

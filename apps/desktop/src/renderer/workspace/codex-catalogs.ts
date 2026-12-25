@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { knownCodex, useKnownProviders } from "../known-providers.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { listsModels, modelsStatus } from "./agent-pick.ts";
 import type { Source } from "./picker-models.ts";
@@ -10,12 +11,30 @@ export type Catalogs = Readonly<Record<string, CodexView>>;
 export interface AccountStatus {
   readonly codex: CodexView | undefined;
   readonly firstRead: boolean;
+  /** Whether any of the models shown are the last check's, while a new one runs. */
+  readonly checking: boolean;
   readonly homeChanged: boolean;
   readonly accountFolderChanged: boolean;
   readonly folderUnusable: boolean;
   /** Whether a check failed for a reason Codex's own folder doesn't explain. */
   readonly failed: boolean;
   readonly retry: (() => void) | undefined;
+}
+
+/** A list from the last check stands until this visit's own answers. */
+function useViews(catalogs: Catalogs, sources: readonly Source[]) {
+  const known = useKnownProviders();
+  const viewOf = (id: string): CodexView | undefined => {
+    const view = catalogs[id];
+    if (view !== undefined && view !== "loading") return view;
+    const last = knownCodex(known, accountOf(id));
+    return last !== undefined && listsModels(last) ? last : view;
+  };
+  const shown = sources.flatMap(({ id }) => {
+    const view = viewOf(id);
+    return view === undefined ? [] : [[id, view] as const];
+  });
+  return { viewOf, shown: { ...catalogs, ...Object.fromEntries(shown) } };
 }
 
 /** Read only accounts the person uses, browses or has starred. Retry empty checks on reopening. */
@@ -25,6 +44,7 @@ export function useCatalogs(
   open: boolean,
 ) {
   const [catalogs, setCatalogs] = useState<Catalogs>({});
+  const { viewOf, shown } = useViews(catalogs, sources);
   const asked = useRef(new Set<string>());
   const ids = sources
     .filter((source) => source.kind === "model")
@@ -52,10 +72,10 @@ export function useCatalogs(
   }, [ids, open, read, catalogs]);
   const statusOf = (visible: readonly Source[]): AccountStatus => {
     const accounts = visible.filter(({ kind }) => kind === "model");
-    const readings = accounts.map(({ id }) => catalogs[id] ?? "loading");
+    const readings = accounts.map(({ id }) => viewOf(id) ?? "loading");
     // Try again reads a folder the person may since have mended, as well as a failed check.
     const failed = accounts.filter(({ id }) =>
-      ["failed", "folderUnusable"].includes(modelsStatus(catalogs[id] ?? "loading") ?? ""),
+      ["failed", "folderUnusable"].includes(modelsStatus(viewOf(id) ?? "loading") ?? ""),
     );
     const codex = readings.includes("loading")
       ? ("loading" as const)
@@ -69,7 +89,8 @@ export function useCatalogs(
     };
     return {
       codex,
-      firstRead: accounts.some(({ id }) => catalogs[id] === undefined),
+      firstRead: accounts.some(({ id }) => viewOf(id) === undefined),
+      checking: accounts.some(({ id }) => (catalogs[id] ?? "loading") === "loading"),
       homeChanged: readings.some((view) => modelsStatus(view) === "homeChanged"),
       accountFolderChanged: readings.some((view) => modelsStatus(view) === "accountFolderChanged"),
       folderUnusable: readings.some((view) => modelsStatus(view) === "folderUnusable"),
@@ -77,5 +98,5 @@ export function useCatalogs(
       retry: failed.length ? retry : undefined,
     };
   };
-  return { catalogs, statusOf };
+  return { catalogs: shown, statusOf };
 }

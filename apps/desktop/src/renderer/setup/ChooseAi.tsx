@@ -31,12 +31,14 @@ const isCli = (tool: AiTool): tool is CliProvider => tool !== "codex";
 
 /** Each AI program's state and install, and the model each would run. */
 function useTools(state: SettingsState) {
-  const live = useLiveProviders({
+  const checks = useLiveProviders({
     state,
     visible: true,
     selected: "codex",
     selectedAccount: undefined,
   });
+  // The first program found opens by itself, so this step waits for a check made now.
+  const live = { ...checks, last: undefined };
   const readOf = (tool: AiTool) => live.installations?.(tool)?.read ?? live.read;
   const codex = codexInUse(live);
   const here = toolsHere(readOf, codex.view);

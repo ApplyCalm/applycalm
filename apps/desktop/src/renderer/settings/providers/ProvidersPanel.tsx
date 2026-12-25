@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { ProviderId } from "../../../shared/providers.ts";
@@ -95,6 +95,13 @@ interface ProvidersPanelProps {
 export function ProvidersPanel(props: ProvidersPanelProps) {
   const { t } = useTranslation();
   const heading = useId();
+  // The button is off while its check runs, which takes the keyboard's place away. It comes back.
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (props.checking || pressed.current === null) return;
+    if (document.activeElement === document.body) pressed.current.focus({ preventScroll: true });
+    pressed.current = null;
+  }, [props.checking]);
   const checked = props.checking ? t("settings.providers.checking") : props.checked;
   return (
     <section
@@ -113,7 +120,10 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
             icon={RefreshCw}
             className="disabled:text-line-strong disabled:hover:bg-raised"
             disabled={props.checking}
-            onClick={props.onRefresh}
+            onClick={(event) => {
+              pressed.current = event.currentTarget;
+              props.onRefresh();
+            }}
           >
             {t("settings.providers.refresh")}
           </Button>

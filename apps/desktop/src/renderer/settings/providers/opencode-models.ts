@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
+import { knownOpenCode, useKnownProviders } from "../../known-providers.ts";
 
 type Catalog = OpenCodeModels | "failed" | "checking";
 
@@ -35,6 +36,7 @@ export function useOpenCodeModels(source: ModelSource | undefined) {
   const request = useMemo(() => ({ source, attempt }), [source, attempt]);
   const [answer, setAnswer] = useState<{ request: typeof request; catalog: Catalog }>();
   const [direct, keep] = useState<OpenCodeModels>();
+  const last = knownOpenCode(useKnownProviders());
   const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
   useEffect(() => {
     if (!request.source) return undefined;
@@ -55,7 +57,7 @@ export function useOpenCodeModels(source: ModelSource | undefined) {
     };
   }, [request, retry]);
   return {
-    direct,
+    direct: direct ?? (source === "direct" ? last : undefined),
     catalog: answer?.request === request ? answer.catalog : ("checking" as const),
     retry,
   };

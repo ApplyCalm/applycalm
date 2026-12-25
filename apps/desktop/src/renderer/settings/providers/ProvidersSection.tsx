@@ -33,6 +33,7 @@ import {
   providerStatus,
   type ProvidersRead,
 } from "./provider-status.ts";
+import { type LastAnswers, toolRead } from "./last-answers.ts";
 import { useOtherAgent } from "./other-agent.ts";
 import { providerName } from "./provider-words.ts";
 import { type ProviderRow, ProvidersPanel } from "./ProvidersPanel.tsx";
@@ -90,8 +91,12 @@ export interface ProvidersActions extends Omit<
 export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly installations?: (
     id: ProviderId,
-  ) => { readonly read: ProvidersRead; readonly refreshing: boolean } | undefined;
+  ) =>
+    | { readonly read: ProvidersRead; readonly refreshing: boolean; readonly scanning: boolean }
+    | undefined;
   readonly read: ProvidersRead;
+  /** What the last checks said, which each part of the page shows until its own check answers. */
+  readonly last?: LastAnswers | undefined;
   /** The time the words for the last check count from. */
   readonly now: Date;
   readonly selected: ProviderId;
@@ -143,15 +148,32 @@ function checkedWords(t: TFunction, at: Date | undefined, now: Date, locale: Loc
 
 const loadedOf = (view: CodexView) => (view === "loading" || view === "failed" ? undefined : view);
 
+/** One provider's check: this visit's answer, or the last one until it comes. */
+const readOf = ({ installations, last, read }: ProvidersSectionProps, id: ProviderId) =>
+  toolRead(installations?.(id)?.read ?? read, last?.toolOf(id));
+
+/**
+ * A Codex row's check, by the row's key. A sign-in or sign-out under way makes the last one old,
+ * and only a new check settles which account a key without an answer left there.
+ */
+function viewOf(props: ProvidersSectionProps, key: string): CodexView {
+  const { accounts, codex, last, notices } = props;
+  const view = key === "codex" ? codex : (accounts.views[key] ?? "loading");
+  const changing = props.signingIn === key || props.signingOut === key;
+  if (view !== "loading" || changing || notices[key] === "keyUnconfirmed") return view;
+  return last?.codexOf(key) ?? view;
+}
+
 /** Each provider's row, with the Codex accounts after Codex's own. */
 function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
-  const { read, codex, accounts } = props;
+  const { accounts } = props;
+  const codex = viewOf(props, "codex");
   return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
-    const installation = props.installations?.(id);
-    const result = installation?.read ?? read;
+    const result = readOf(props, id);
     const provider = overviewOf(result, id);
     if (id !== "codex") {
-      const phase = installation?.refreshing ? "checking" : phaseOf(result);
+      const waits = props.last === undefined && props.installations?.(id)?.refreshing;
+      const phase = waits ? "checking" : phaseOf(result);
       return [{ id, version: provider.version, status: providerStatus(provider, phase) }];
     }
     const own = {
@@ -161,7 +183,7 @@ function rowsOf(props: ProvidersSectionProps): ProviderRow[] {
       colour: accounts.list.length === 0 ? undefined : colourOf(accounts.own),
     };
     const added = accounts.list.map((account): ProviderRow => {
-      const view = accounts.views[account.id] ?? "loading";
+      const view = viewOf(props, account.id);
       return {
         id,
         account: { id: account.id, name: account.name },
@@ -249,7 +271,8 @@ export function codexPageProps(
   const { accounts, actions } = props;
   const key = account?.id ?? "codex";
   const ref = account?.id ?? null;
-  const view = account === undefined ? props.codex : (accounts.views[account.id] ?? "loading");
+  const view = viewOf(props, key);
+  const checked = account === undefined ? props.codex : accounts.views[account.id];
   const sharing = sharingHome(accounts, account, view, t);
   const inUse = accounts.list.find((candidate) => candidate.id === accounts.inUse);
   const provider = otherInUse(props);
@@ -258,8 +281,9 @@ export function codexPageProps(
       ? "otherSignIn"
       : codexBusy(props.signingIn, key, props.installing.has("codex"));
   return {
-    provider: overviewOf(props.read, "codex"),
+    provider: overviewOf(readOf(props, "codex"), "codex"),
     codex: view,
+    checking: checked === undefined || checked === "loading",
     savedPath: props.savedPath,
     savedModel: props.savedModel,
     savedEffort: props.savedEffort,
@@ -355,7 +379,7 @@ interface ToolDetailProps {
 function ToolDetail({ section, headingRef }: ToolDetailProps) {
   const { selected, actions, pickerState } = section;
   const installation = section.installations?.(selected);
-  const read = installation?.read ?? section.read;
+  const read = readOf(section, selected);
   return (
     <ProviderDetail
       pickerState={pickerState && { ...pickerState, headingRef }}
@@ -363,6 +387,7 @@ function ToolDetail({ section, headingRef }: ToolDetailProps) {
       provider={overviewOf(read, selected)}
       phase={phaseOf(read)}
       refreshing={!!installation?.refreshing}
+      scanning={!!installation?.scanning}
       installing={section.installing.has(selected)}
       notice={section.notices[selected]}
       onInstall={() => actions.onInstall(selected)}
@@ -388,7 +413,8 @@ export function ProvidersSection(props: ProvidersSectionProps) {
   const onStartAdd = () => setStage(opened);
   const { read, codex, actions, failed } = props;
   const rows = rowsOf(props);
-  useOtherAgent(rows, failed);
+  // Only this visit's checks choose the agent that opens.
+  useOtherAgent(rowsOf({ ...props, last: undefined }), failed);
   const checking = read === "checking" || codex === "loading";
   const account =
     props.selected === "codex"
