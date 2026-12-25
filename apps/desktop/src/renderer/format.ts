@@ -176,6 +176,23 @@ export function count(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale).format(value);
 }
 
+/** A large count as short as a column needs, such as 1.2M. */
+export function compact(value: number, locale: Locale): string {
+  const style = { notation: "compact", maximumSignificantDigits: 3 } as const;
+  return new Intl.NumberFormat(locale, style).format(value);
+}
+
+/** A cost in US dollars, with more places for one under a cent, so it never reads as nothing. */
+export function dollars(value: number, locale: Locale): string {
+  const small = value > 0 && value < 0.01;
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: directionOf(locale) === "rtl" ? "name" : "symbol",
+    ...(small ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 }),
+  }).format(value);
+}
+
 /** A right-to-left line turns a symbol such as UK£ round, so there the currency is named in words. */
 const moneyFormat = (currency: string, locale: Locale) =>
   new Intl.NumberFormat(locale, {

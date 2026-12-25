@@ -14,6 +14,7 @@ import {
   pressedChord,
   PREVIOUS_APPLICATION,
   SETTINGS,
+  USAGE,
 } from "../shortcuts.ts";
 import { movePart, rememberFocus } from "./parts.ts";
 
@@ -35,6 +36,7 @@ function beside({ rows, openId }: Places, step: 1 | -1): string | undefined {
 /** The address a press goes to, or undefined when it goes nowhere. */
 export function addressOf(press: KeyPress, mac: boolean, places: Places): string | undefined {
   if (pressedChord(press, mac, SETTINGS)) return `${places.base}settings`;
+  if (pressedChord(press, mac, USAGE)) return `${places.base}settings/usage`;
   if (pressedChord(press, mac, PREVIOUS_APPLICATION)) return beside(places, -1);
   if (pressedChord(press, mac, NEXT_APPLICATION)) return beside(places, 1);
   const number = numberPressed(press, mac);

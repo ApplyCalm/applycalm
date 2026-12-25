@@ -3,10 +3,12 @@ import { test } from "node:test";
 import {
   clock,
   clockOrDay,
+  compact,
   count,
   dayAndClock,
   dayAndSecond,
   dayMonth,
+  dollars,
   duration,
   elapsedShort,
   isolated,
@@ -206,4 +208,17 @@ void test("a month of the profile reads as a month and a year, whatever the cloc
 void test("a year the profile keeps without a month reads as that year alone", () => {
   assert.equal(monthYear("2021", "en"), "2021");
   assert.equal(monthYear("2021", "ar"), year(2021, "ar"));
+});
+
+void test("a large count is short enough for a column", () => {
+  assert.equal(compact(1_234_567, "en"), "1.23M");
+  assert.equal(compact(950, "en"), "950");
+  assert.equal(compact(18_200, "en"), "18.2K");
+});
+
+void test("a cost has cents, and one under a cent never reads as nothing", () => {
+  assert.equal(dollars(12.5, "en"), "$12.50");
+  assert.equal(dollars(0, "en"), "$0.00");
+  assert.equal(dollars(0.0042, "en"), "$0.0042");
+  assert.match(dollars(12.5, "ar"), /دولار/u, "a symbol would turn around in a right-to-left line");
 });

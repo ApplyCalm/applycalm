@@ -14,6 +14,8 @@ interface SettingsContentProps {
   readonly state: SettingsState;
   /** Providers: the person's own, or the preview's made-up ones. */
   readonly providers: ReactNode;
+  /** What each AI used: the person's own counts, or the preview's made-up ones. */
+  readonly usage: ReactNode;
   /** The confirmed sites: the person's own, or the preview's made-up ones. */
   readonly sites: ReactNode;
   /** The phones that may connect: the person's own, or the preview's made-up ones. */
@@ -70,6 +72,7 @@ export function SettingsContent(props: SettingsContentProps) {
           <SaveFailed state={state} />
         </div>,
       )}
+      {part("usage", props.usage)}
       {part("general", <General state={state} />)}
       {part("shortcuts", <ShortcutsSettings state={state} />)}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}

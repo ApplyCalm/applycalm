@@ -34,6 +34,7 @@ import { DataSettings } from "./settings/DataSettings.tsx";
 import { FallbackAgent } from "./settings/FallbackAgent.tsx";
 import { LiveOutsideAgents } from "./settings/outside/LiveOutsideAgents.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
+import { UsagePage } from "./settings/usage/UsagePage.tsx";
 import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
 import { failedInRoute, providerInRoute } from "./settings/providers/provider-route.ts";
@@ -106,6 +107,13 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
             </HeardLimits>
             <FallbackAgent visible={section === "providers"} state={state} />
           </>
+        }
+        usage={
+          <UsagePage
+            visible={section === "usage"}
+            settings={state.settings}
+            actions={window.applycalm}
+          />
         }
         sites={<LiveSites />}
         phones={<LivePhones visible={section === "phones"} />}

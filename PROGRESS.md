@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Settings has a Usage page: tokens, cost and limits of each AI, for 24 hours to 90 days, by provider, model, application, account and day. The person can set the price of a model they pay for by the token, choose how long the counts are kept and delete them.
 - 2026-12-26 Counts a person deleted stay deleted, also while a turn is at work. The app keeps only what a tool said, never a 0 in its place, and a run it closed on lasts until the last thing saved of it.
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A phone app that cannot read what a newer computer says asks for an update and stops calling. The line about typed letters that may be missing stays after a lost connection, also when the person put the phone away meanwhile.
 - 2026-12-25 On the phone's waiting line, a move that found its place gone says so, the menu of a row that left closes for good, and the words over Continue hold for a line with newer entries too. A refused press no longer reads as lost once the connection ends.
 - 2026-12-25 A desktop notification of a failure goes once the application's next try waits in the line, and nothing tells of that failure again after a restart (council on `phone-line`).
-- 2026-12-25 Mark as applied stands on the phone for each form whose site did not say that it arrived, also one handed over at a code. The exit test goes on through the screens' own rules.

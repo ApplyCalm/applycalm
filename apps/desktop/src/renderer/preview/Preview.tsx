@@ -24,6 +24,8 @@ import { type PhoneActions, Phones } from "../settings/phones/Phones.tsx";
 import { sectionInRoute } from "../settings/sections.ts";
 import { SettingsContent } from "../settings/SettingsContent.tsx";
 import { SettingsWindow } from "../settings/SettingsWindow.tsx";
+import { UsagePage } from "../settings/usage/UsagePage.tsx";
+import { MADE_UP_USAGE, NO_USAGE } from "./data/usage.ts";
 import { PreviewProviders } from "./PreviewProviders.tsx";
 import {
   EDITED_ENTRY,
@@ -243,6 +245,13 @@ function PreviewSettings({ route, state, first }: PreviewProps & { readonly firs
           section={section}
           state={state}
           providers={<PreviewProviders route={route} first={first} />}
+          usage={
+            <UsagePage
+              visible={section === "usage"}
+              settings={state.settings}
+              actions={first ? NO_USAGE : MADE_UP_USAGE}
+            />
+          }
           sites={sites}
           phones={
             <Phones

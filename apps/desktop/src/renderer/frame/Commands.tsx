@@ -33,6 +33,7 @@ import {
   popupOverApp,
   pressedChord,
   SETTINGS,
+  USAGE,
   SIDEBAR_TOGGLE,
 } from "../shortcuts.ts";
 import { type Choice, focusAfter } from "./command-focus.ts";
@@ -137,6 +138,7 @@ const visit = (page: NavigationItem) => ({
   label: page.name,
   icon: page.icon,
   ...(page.id === "settings" ? { shortcut: SETTINGS } : {}),
+  ...(page.id === "usage" ? { shortcut: USAGE } : {}),
   run: go(page.href),
 });
 

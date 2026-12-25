@@ -18,6 +18,7 @@ import {
   SIDEBAR_TOGGLE,
   STASH,
   UNDO,
+  USAGE,
 } from "../../shared/chords.ts";
 import { chordLabel, heldLabel, onMac } from "../shortcuts.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -128,6 +129,7 @@ function Anywhere() {
         note={t("settings.shortcuts.renameNote")}
       />
       <Keys action={t("settings.shortcuts.settings")} keys={chord(SETTINGS)} />
+      <Keys action={t("settings.shortcuts.usage")} keys={chord(USAGE)} />
       <Keys
         action={t("settings.shortcuts.nextPart")}
         keys={held("F6", false, false)}

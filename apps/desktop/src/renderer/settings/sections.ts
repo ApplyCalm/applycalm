@@ -1,10 +1,21 @@
 import type { TFunction } from "i18next";
-import { Bot, Globe, HardDrive, Keyboard, Plug, Settings2, Smartphone, Wrench } from "lucide-react";
+import {
+  Bot,
+  ChartColumn,
+  Globe,
+  HardDrive,
+  Keyboard,
+  Plug,
+  Settings2,
+  Smartphone,
+  Wrench,
+} from "lucide-react";
 import type { NavigationItem } from "@applycalm/ui";
 
 /** Settings' sections, in the order its list shows them. Providers comes first, as it opens. */
 export const SECTIONS = [
   "providers",
+  "usage",
   "general",
   "shortcuts",
   "browser",
@@ -35,6 +46,7 @@ export function sectionInRoute(route: string): Section {
 export function sectionItems(t: TFunction, base: string): NavigationItem[] {
   return [
     { id: "providers", icon: Bot, href: `${base}settings`, name: t("settings.providers.title") },
+    { id: "usage", icon: ChartColumn, href: `${base}settings/usage`, name: t("usage.title") },
     {
       id: "general",
       icon: Settings2,

@@ -21,6 +21,12 @@ void test("mod+, opens Settings, on an Arabic layout too", () => {
   assert.equal(goes("a", "و", "Comma"), "#settings");
 });
 
+void test("mod+U opens the Usage page, on an Arabic layout too", () => {
+  assert.equal(goes("a", "u", "KeyU"), "#settings/usage");
+  assert.equal(goes("a", "ع", "KeyU"), "#settings/usage");
+  assert.equal(goes("a", "u", "KeyU", true), undefined);
+});
+
 void test("mod+Shift+[ and mod+Shift+] go to the application before and after, and stop at the ends", () => {
   assert.equal(goes("b", "{", "BracketLeft", true), "#workspace/a");
   assert.equal(goes("b", "}", "BracketRight", true), "#workspace/c");
