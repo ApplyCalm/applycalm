@@ -46,15 +46,15 @@ void test("an answer is about the tool as the person set it up, whichever field 
   tools = { claude: { args: "--chrome" } };
   seen.push(stamp());
   const plain = { name: "ANTHROPIC_BASE_URL", sensitive: false };
-  tools = { claude: { variables: [{ ...plain, value: "https://one.example.com" }] } };
+  tools = { claude: { variables: [{ ...plain, value: "sample-address-one" }] } };
   seen.push(stamp());
-  tools = { claude: { variables: [{ ...plain, value: "https://two.example.com" }] } };
+  tools = { claude: { variables: [{ ...plain, value: "sample-address-two" }] } };
   seen.push(stamp());
   tools = { claude: { home: join(home, "work") } };
   seen.push(stamp());
   assert.equal(new Set(seen).size, seen.length);
   assert.equal(
-    seen.some((one) => one?.includes("example.com")),
+    seen.some((one) => one?.includes("sample-address")),
     false,
   );
   tools = {};

@@ -115,8 +115,8 @@ void test("an argument that would end Antigravity or Kiro before a turn is left 
         assert.equal(await tool.run("two"), "completed", provider);
         const given = await tool.lastArgs();
         assert.equal(given.at(-1), "--verbose", provider);
-        const ends = given.filter((arg) =>
-          /^--?(?:login|worker|help|authMethod)|browser/u.test(arg),
+        const ends = given.filter(
+          (arg) => /^--?(?:login|worker|help|authMethod)/u.test(arg) || arg.includes("browser"),
         );
         assert.deepEqual(ends, [], provider);
         if (provider === "kiro") assert.ok(given.includes("--auth-method=cli"));
