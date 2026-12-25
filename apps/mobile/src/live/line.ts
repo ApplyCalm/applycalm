@@ -8,6 +8,7 @@ export type Line =
   | NonNullable<PageShown["locked"]>
   | Ended
   | "takeNotOpened"
+  | "notOpenedThere"
   | "takeCrashed"
   | "crashedThere"
   | "asks"
@@ -49,7 +50,7 @@ interface Now extends Pick<PageShown, "locked" | "told" | "yours" | "box"> {
 /** What `ended` leaves the person to do. Without control, they have to take it first. */
 function endOf(ended: Ended, { yours, drawn }: Now): Line {
   if (yours) return ended;
-  if (ended === "notOpened") return "takeNotOpened";
+  if (ended === "notOpened") return drawn ? "takeNotOpened" : "notOpenedThere";
   return drawn ? "takeCrashed" : "crashedThere";
 }
 

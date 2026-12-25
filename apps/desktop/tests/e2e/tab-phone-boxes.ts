@@ -126,8 +126,9 @@ async function twoAtOnce({ page }: PhoneTab) {
 
 /** One of a frame that may not say where it is from, as its page gave it no site. */
 async function nameless({ page }: PhoneTab) {
-  // The box after a press is the person's.
-  await phones(page, { kind: "tap", ...(await middleOf(page, HEADING)) });
+  // The box after a press is the person's. A slow page may miss the first one.
+  const tap = async () => phones(page, { kind: "tap", ...(await middleOf(page, HEADING)) });
+  while ((await tap()) !== "sent");
   const opens = nextBox(page);
   await inPage(
     page,

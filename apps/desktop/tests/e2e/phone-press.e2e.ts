@@ -98,8 +98,9 @@ void test("an input that a page moves on from, or hears late, sends nothing", LI
   );
   const CANCELLED = { counts: false, held: true };
   assert.deepEqual(seen, {
-    // A space presses a button that has the focus, so no text presses one.
-    onButton: { first: { answer: "sent", sent: 0 }, later: { answer: "sent", sent: 0 } },
+    // A space presses a button that has the focus, so no text presses one. The field that lost the
+    // focus to it did not take the whole text.
+    onButton: { first: { answer: "sent", sent: 0 }, later: { answer: "altered", sent: 0 } },
     movesOn: {
       tap: { answer: "old-picture", heard: 0 },
       enter: { answer: "old-picture", heard: 0 },

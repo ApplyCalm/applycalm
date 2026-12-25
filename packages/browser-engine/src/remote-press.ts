@@ -73,7 +73,7 @@ type InputOf<K extends RemoteInput["kind"]> = Extract<RemoteInput, { kind: K }>;
  * "other-tab" ask for a new picture, and the last two ask for a tap first. "agents-tab" is a tab the
  * agent drives, and "tap-first" one whose focus is in another site's frame that no tap put it in.
  * "no-control" is a phone that holds the tab no more, as one that left while the page drew.
- * "altered" is a text that went in, and that its field does not end with.
+ * "altered" is a text that went in, and that its field did not take as it is.
  */
 export type RemoteAnswer =
   | "sent"
@@ -282,20 +282,44 @@ function strokeOf(character: string): Stroke {
 const inserts = (page: WebContents, { session }: Frame, text: string) =>
   goes(page, { method: "Input.insertText", params: { text }, session });
 
+/** The field with the focus, and what stands before its caret, or all of it where the field does not
+ * say where that is, as one for an email address. */
+const CARET = `const caret = () => {
+    let one = document.activeElement;
+    while (one?.shadowRoot?.activeElement) one = one.shadowRoot.activeElement;
+    const presses = /^(button|checkbox|color|file|image|radio|range|reset|submit)$/;
+    const says = one?.tagName === "TEXTAREA" || (one?.tagName === "INPUT" && !presses.test(one.type));
+    const at = says ? one.selectionStart : null;
+    return { one, at, before: says ? one.value.slice(0, at ?? one.value.length) : undefined };
+  };`;
+// Only how long it is stays there, as it can be a password.
+const BEGINS = `() => {
+  ${CARET}
+  const { one, before } = caret();
+  globalThis.typedInto = { one, length: before?.length };
+}`;
 const KEEPS = `(text) => {
-  let one = document.activeElement;
-  while (one?.shadowRoot?.activeElement) one = one.shadowRoot.activeElement;
-  const presses = /^(button|checkbox|color|file|image|radio|range|reset|submit)$/;
-  if (one?.tagName !== "TEXTAREA" && (one?.tagName !== "INPUT" || presses.test(one.type))) return true;
-  return one.value.slice(0, one.selectionStart ?? one.value.length).endsWith(text);
+  ${CARET}
+  const was = globalThis.typedInto;
+  const { one, at, before } = caret();
+  if (was?.one !== one) return false;
+  if (before === undefined || was.length === undefined) return true;
+  if (before.length < was.length + text.length) return false;
+  return at === null ? before.includes(text) : before.endsWith(text);
 }`;
 
-/** Whether the field with the focus has `text` right before its caret. One that cannot say has. */
-async function keeps(page: WebContents, text: string): Promise<boolean> {
+/**
+ * Whether `text` went in right before the caret of the field BEGINS saw in `typedIn`. What was there
+ * before can end the same way, so it has to have grown. A field that cannot say has kept it, and one
+ * that lost the focus has not.
+ */
+async function keeps(page: WebContents, typedIn: Frame, text: string): Promise<boolean> {
   try {
+    const frame = await focusedFrame(page);
+    if (frame.id !== typedIn.id) return false;
     const args = [text.replaceAll(/\r\n?/gu, "\n")];
     const asked = { script: KEEPS, args, gives: "value" } as const;
-    return (await inFrame(page, await focusedFrame(page), asked)).value !== false;
+    return (await inFrame(page, frame, asked)).value !== false;
   } catch (cause) {
     if (cause instanceof NotReady) return true;
     throw cause;
@@ -310,7 +334,10 @@ async function types(page: WebContents, made: Held, input: InputOf<"text">) {
   const lines = input.text.split(LINE_ENDS).filter((line) => line !== "");
   const text = field === "lines" ? input.text : lines.join(" ");
   const keyed = field !== "none" && text.length <= MOST_KEYS && !LINE_ENDS.test(text);
-  if (text === "") return "sent";
+  // The phone counts a line end the field does not take, and would take back a letter for it.
+  const whole = text === input.text;
+  if (text === "") return whole ? "sent" : "altered";
+  await inFrame(page, frame, { script: BEGINS, gives: "value" });
   for (const part of keyed ? text : [text]) {
     // What a letter does may put the focus elsewhere, and the page's own session types there too.
     const focused = await focusedFrame(page);
@@ -324,7 +351,7 @@ async function types(page: WebContents, made: Held, input: InputOf<"text">) {
         : await inserts(page, focused, part);
     if (answer !== "sent") return answer;
   }
-  return (await keeps(page, text)) ? "sent" : "altered";
+  return whole && (await keeps(page, frame, text)) ? "sent" : "altered";
 }
 
 /** Sends `input` once the page is ready for it, or says why not. */

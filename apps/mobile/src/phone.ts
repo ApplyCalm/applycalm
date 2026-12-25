@@ -21,6 +21,8 @@ export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();
+// Another computer's tabs can have the same numbers.
+link.listen(() => link.view().state === "paired" || cut.clear());
 /** The page of `application`, for one screen that shows it. */
 export const livePage = (application: string) =>
   new LivePage(application, { link, tabs: liveTabs, clock, now: () => performance.now(), cut });

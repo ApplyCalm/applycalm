@@ -11,6 +11,7 @@ import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { drawsNothing } from "./tab-phone-boxes.ts";
+import { fieldsIn } from "./tab-phone-fields.ts";
 import { inPhoneTab, LISTENS, type Opening, type PhoneTab, tellFocus } from "./tab-phone.ts";
 import { endOf } from "./tab-phone-sends.ts";
 import { type Around, JOB, liveOn, type Watcher, watcherOf } from "./tab-phone-watcher.ts";
@@ -93,29 +94,6 @@ const uses = (opening: Opening) =>
       value,
       never,
     };
-  });
-
-/** What the phone hears of a field that keeps its text, of one that cuts it, and of a password. */
-const fields = (opening: Opening) =>
-  seated(opening, async (tab) => {
-    const { page, phone } = tab;
-    await holds(tab);
-    await phone.taps(NAME);
-    await phone.next("field");
-    const kept = [await phone.keeps("Noor "), await phone.keeps("\u0635\u0628\u0627\u062d")];
-    await inPage(page, `${NAME}.maxLength = 11; null`);
-    kept.push(await phone.keeps("Haddad"));
-    const value = await inPage(page, `${NAME}.value`);
-    // The page writes what it gets in its own way.
-    await inPage(
-      page,
-      `${NAME}.value = ""; ${NAME}.oninput = ({ target }) => (target.value = target.value.toUpperCase()); null`,
-    );
-    kept.push(await phone.keeps("mira"));
-    await inPage(page, `${NAME}.type = "password"; null`);
-    await phone.taps(NAME);
-    const { takesText, password } = await phone.next("field");
-    return { kept, value, password: [takesText, password] };
   });
 
 /**
@@ -364,7 +342,10 @@ export async function phoneSeatOfTab({ page: address, result }: Run): Promise<vo
   const opening: Opening = { address, place: "never-shown", reader: "later" };
   const seen = {
     uses: await uses(opening),
-    fields: await fields(opening),
+    fields: await seated(opening, async (tab) => {
+      await holds(tab);
+      return fieldsIn(tab);
+    }),
     ends: await ends(opening),
     points: await points(opening),
     presses: await presses(opening),

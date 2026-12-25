@@ -45,6 +45,15 @@ const SEEN = {
   fields: {
     kept: [true, true, false, false],
     value: "Noor \u0635\u0628\u0627\u062dHa",
+    // What was there before ends as the text does, and none of it is the phone's to take back.
+    full: [
+      [false, "Ada"],
+      [false, "aaa"],
+    ],
+    twice: true,
+    lineEnds: [false, false],
+    email: [true, false, "a@Xb"],
+    elsewhere: false,
     password: [true, true],
   },
   ends: {
