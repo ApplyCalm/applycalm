@@ -390,6 +390,34 @@ void test("a turn that never began leaves the application to the person", () =>
     await leftToPerson(at, id);
   }));
 
+void test("a workspace that is busy for a moment tells nothing, however many changes come then", () =>
+  desk("busy", async (at) => {
+    await at.waiting("Kestrel");
+    at.state.broken = 4;
+    await at.watch.start();
+    await Promise.all([at.watch.look(), at.watch.look()]);
+    assert.deepEqual(at.state.failures, []);
+    assert.deepEqual(at.waits(), [5000], "the changes neither double the wait nor put it off");
+    await at.ring();
+    assert.equal(at.state.failures.length, 1, "it still failed after the wait");
+    await at.watch.look();
+    assert.deepEqual(at.waits(), [3 * HOUR + MARGIN], "a look after a change can succeed");
+  }));
+
+void test("a change that comes just as the timer runs out is no second failure", () =>
+  desk("busy-at-reset", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    await at.setTime(RESET + MARGIN);
+    at.state.broken = 2;
+    await Promise.all([at.watch.look(), at.ring()]);
+    assert.deepEqual(at.state.failures, []);
+    assert.deepEqual(at.waits(), [5000]);
+    await at.ring();
+    await at.settled();
+    assert.deepEqual(at.state.went, [id]);
+  }));
+
 void test("looks that fail go on, further and further apart, and the person is told once", () =>
   desk("fails", async (at) => {
     const id = await at.waiting("Kestrel");
