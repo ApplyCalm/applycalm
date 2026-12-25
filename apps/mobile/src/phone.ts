@@ -5,6 +5,7 @@ import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto } from "./native/phone-crypto.ts";
 import { LivePage } from "./live/live-page.ts";
 import { LiveTabs } from "./live/tabs.ts";
+import { Landing } from "./parts/landing.ts";
 import { safeBox } from "./native/safe-box.ts";
 import { AppSettings } from "./settings/app-settings.ts";
 
@@ -16,6 +17,7 @@ const clock: Clock = {
 };
 
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
+export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();

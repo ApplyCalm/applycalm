@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
 - 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
 - 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
 - 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Start now works on an application that was to go on after a usage limit, also when another agent is picked by then. The page can call the continuing off until its run begins, and an application deleted meanwhile no longer keeps a sign-in from ending the others.
 - 2026-12-25 At a usage limit, continuing at the reset is the main button, with the time in it. The page says when that ended early or can't be done, Settings marks a limit that is reached, and a CV import says when to try again.
 - 2026-12-25 A yes to go on after a usage limit holds only for the agent and account that reached it. It is asked again right before the turn starts, in the waiting line and after a restart too, and a sign-in or sign-out ends it.
-- 2026-12-25 A usage limit a tool wraps in another error keeps its reset time, and one that came without words quotes nothing.

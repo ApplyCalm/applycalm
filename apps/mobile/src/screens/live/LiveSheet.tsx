@@ -28,7 +28,7 @@ export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
   if (box !== undefined && yours) {
     const answers = (ok: boolean) => page.answers(ok);
     return (
-      <Sheet onClose={() => answers(box.kind === "alert")}>
+      <Sheet shows={`box ${box.id}`} onClose={() => answers(box.kind === "alert")}>
         <PageMessage key={box.id} {...{ box }} ready={!answering} onAnswer={answers} />
       </Sheet>
     );
@@ -36,14 +36,14 @@ export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
   if (list !== undefined) {
     const closes = () => page.picks(undefined);
     return (
-      <Sheet onClose={closes}>
+      <Sheet shows={`list ${list.id}`} onClose={closes}>
         <ListChoices key={list.id} list={list} onPick={(at) => page.picks(at)} onClose={closes} />
       </Sheet>
     );
   }
   if (over === "tabs")
     return (
-      <Sheet onClose={onOver}>
+      <Sheet shows="tabs" onClose={onOver}>
         <TabChoices
           tabs={tabs}
           shown={tab?.id}
@@ -59,7 +59,7 @@ export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
     void page.sendsForm(form.form);
   };
   return (
-    <Sheet onClose={onOver}>
+    <Sheet shows={`form ${form.form}`} onClose={onOver}>
       <SendForm form={form} onSend={sends} onClose={onOver} />
     </Sheet>
   );
