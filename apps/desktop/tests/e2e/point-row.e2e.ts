@@ -17,6 +17,7 @@ import { agentEdge, boxOf, drag, middle, wide } from "./frame-steps.ts";
 import { connected } from "./helper-steps.ts";
 import { send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
+import { gone, side, sideButton } from "./side-chat-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -50,6 +51,26 @@ const inView = (item: Locator) =>
     const [box, list] = [chip.getBoundingClientRect(), chip.parentElement?.getBoundingClientRect()];
     return list !== undefined && box.top >= list.top - 1 && box.bottom <= list.bottom + 1;
   });
+
+/**
+ * A side chat stands over the message the fields join, so it closes as the pointing begins, and
+ * when one opened meanwhile as a field is picked.
+ */
+async function checkSideChat(page: Page, say: Say): Promise<void> {
+  await sideButton(page).click();
+  await shown(side(page));
+  await pointButton(page).click();
+  await shown(side(page), gone);
+  await shown(pointBar(page).getByText(say("point.hint"), { exact: true }));
+  await sideButton(page).click();
+  await shown(side(page));
+  await addNext(page, say, 0);
+  await shown(side(page), gone);
+  await inBar(page, say("point.done")).click();
+  await shownWhen(page, () => document.activeElement?.id === "composer");
+  await chips(page).getByRole("listitem").first().getByRole("button").click();
+  await shown(chips(page).getByRole("listitem").first(), { state: "detached" });
+}
 
 /** How wide the row's text and the field's name in it are drawn. */
 const widthsOf = (page: Page) =>
@@ -135,6 +156,7 @@ for (const [language, appearance] of [
       try {
         await toFill(page, say, FORM, "handoff");
         await untilEnded(page, "ended");
+        await checkSideChat(page, say);
         await pointButton(page).click();
         assert.equal(await pointButton(page).getAttribute("title"), say("point.stop"));
         await shown(pointBar(page).getByText(say("point.hint"), { exact: true }));
