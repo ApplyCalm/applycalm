@@ -126,14 +126,20 @@ const Routed = Schema.Struct({
   address: Schema.NullOr(Schema.String),
 });
 
-/** Whether the last site card of `application` about `host` asked to fill a job board's form. */
-const askedAsBoard = (application: number, host: string) =>
+/**
+ * Whether the person's last word on `host` for `application` allowed a job board's form there. A
+ * portal's card asks only whether the site is one, so a yes to it allows none.
+ */
+const allowedAsBoard = (application: number, host: string) =>
   Effect.map(runsOf(application), (runs) => {
     const events = runs.flatMap((run) => run.events);
-    const card = events.findLast(
-      (event) => event.kind === "site" && event.domain === host && !event.framed,
+    const at = events.findLastIndex(
+      (event) => event.kind === "site" && event.domain === host && !event.framed && !event.portal,
     );
-    return card?.kind === "site" && card.board === true;
+    const card = events[at];
+    const answer = events.slice(at).find((event) => event.kind === "siteAnswer");
+    const isBoards = card?.kind === "site" && card.board === true;
+    return isBoards && answer?.kind === "siteAnswer" && answer.confirmed;
   });
 
 /**
@@ -144,7 +150,7 @@ const siteConfirmed = (application: number, address: string | null, board: boole
   Effect.gen(function* () {
     const host = address === null ? undefined : URL.parse(address)?.hostname;
     const held = host !== undefined && (yield* confirmedHosts(application)).includes(host);
-    if (!held || (board && !(yield* askedAsBoard(application, host))))
+    if (!held || (board && !(yield* allowedAsBoard(application, host))))
       yield* new SiteNotConfirmed({ id: application });
   });
 

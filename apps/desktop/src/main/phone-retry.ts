@@ -110,21 +110,31 @@ export function leavesTab(
   };
 }
 
+type Services = Tab & { readonly workspace: Workspace };
+
+/** `current`, whose turns take no tab from the person at the computer. */
+function leaving(services: Services, application: number, current: Current): Current {
+  const { unsent, allowed, phone } = current;
+  const tab = () => tabNow(services, application);
+  const asks = { unsent, allowed, phone, ...leavesTab(services.workspace, application, tab) };
+  return Object.assign(() => current(), asks);
+}
+
+/** `current` as it is for the computer, and one that leaves the person their tab for a phone. */
+export const leavingTab = (services: Services, application: number, current: Current): Current =>
+  current.phone === undefined ? current : leaving(services, application, current);
+
 /**
  * `current` for a phone's Try again on the application of `view`, read just now. It fails when the
  * phone has no Try again by now.
  */
 export async function phoneTries(
-  services: Tab & { readonly workspace: Workspace },
+  services: Services,
   view: JobView,
   current: Current,
 ): Promise<Current> {
-  const { workspace } = services;
   const id = Number(view.application.id);
-  const tab = () => tabNow(services, id);
-  if ((await phoneRetry(workspace, view, tab())) === null)
+  if ((await phoneRetry(services.workspace, view, tabNow(services, id))) === null)
     throw new Refused("A phone cannot call tryJobAgain now.");
-  const { unsent, allowed, phone } = current;
-  const asks = { unsent, allowed, phone, ...leavesTab(workspace, id, tab) };
-  return Object.assign(() => current(), asks);
+  return leaving(services, id, current);
 }

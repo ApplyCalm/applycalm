@@ -32,7 +32,7 @@ import {
   importCvs,
   importTurn,
 } from "./fit-steps.ts";
-import { heard, JOB, kindsShown, runsShown, send, shownId, untilKind } from "./job-steps.ts";
+import { heard, JOB, kindsShown, runsShown, send, untilKind, untilStatus } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
 const neverInFront = watchFront();
@@ -104,19 +104,6 @@ async function answeredLine(page: Page, words: string) {
 /** The button beside the answered line, which says the other of the site. */
 const changeTo = (page: Page, name: string) =>
   page.locator("[data-part=feed]").getByRole("button", { name, exact: true });
-
-/** The status the application the page shows has now. */
-const statusNow = async (page: Page) => {
-  const { application } = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
-  return application.status;
-};
-
-/** Reads the application's status until it is `status`. */
-async function untilStatus(page: Page, status: string): Promise<void> {
-  const deadline = Date.now() + STEP_MS;
-  while ((await statusNow(page)) !== status)
-    if (Date.now() > deadline) throw new Error(`The application did not become ${status} in time`);
-}
 
 const submits = () => forms.requests.filter(({ submit }) => submit).length;
 
