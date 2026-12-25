@@ -289,8 +289,10 @@ async function greet(server: ToolServer, agent: Agent) {
   const [answer]: IncomingMessage[] = await once(call, "response");
   assert.ok(answer);
   const kept = answer.socket;
-  await once(answer.resume(), "end");
-  return { status: answer.statusCode, again: call.reusedSocket, kept };
+  const said = (await answer.setEncoding("utf8").toArray()).join("");
+  // An error of the protocol comes with a status of 200 too.
+  const greeted = answer.statusCode === 200 && said.includes('"serverInfo"');
+  return { greeted, again: call.reusedSocket, kept };
 }
 
 void test("a call goes through on the connection of the one before, however long the agent took between them, and a stop closes it", async () => {
@@ -304,7 +306,7 @@ void test("a call goes through on the connection of the one before, however long
   const server = await serveTools(Layer.empty);
   try {
     const first = await greet(server, agent);
-    assert.deepEqual([first.status, first.again], [200, false]);
+    assert.deepEqual([first.greeted, first.again], [true, false]);
     const [end] = ends;
     assert.ok(end);
     // A limit the server set for a quiet connection passes at once here. None, which is 0, stays.
@@ -312,7 +314,7 @@ void test("a call goes through on the connection of the one before, however long
     const passed = performance.now() + 5;
     while (performance.now() < passed);
     const second = await greet(server, agent);
-    assert.deepEqual([second.status, second.again, ends.size], [200, true, 1]);
+    assert.deepEqual([second.greeted, second.again, ends.size], [true, true, 1]);
     const closed = once(second.kept, "close");
     await server.stop();
     await closed;
@@ -320,5 +322,20 @@ void test("a call goes through on the connection of the one before, however long
     await server.stop();
     agent.destroy();
     unsubscribe("http.server.request.start", seen);
+  }
+});
+
+void test("a request without the token is refused and its connection closed at once", async () => {
+  const server = await serveTools(Layer.empty);
+  const agent = new Agent({ keepAlive: true });
+  try {
+    const call = request(server.url, { agent, method: "POST" }).end();
+    const [answer]: IncomingMessage[] = await once(call, "response");
+    assert.ok(answer);
+    assert.deepEqual([answer.statusCode, answer.headers.connection], [401, "close"]);
+    answer.resume();
+  } finally {
+    await server.stop();
+    agent.destroy();
   }
 });

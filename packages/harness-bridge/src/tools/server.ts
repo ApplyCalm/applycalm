@@ -153,7 +153,8 @@ export function serveTools(
   // next call on it. It stays open until the agent closes it or the server stops.
   const server = createServer({ keepAliveTimeout: 0 }, (req, res) => {
     if (req.headers.authorization !== authorization) {
-      res.writeHead(401).end();
+      // Nothing else ends the connection of a stranger, now that no quiet one runs out.
+      res.writeHead(401, { connection: "close" }).end();
       return;
     }
     const chunks: Buffer[] = [];
