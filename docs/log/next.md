@@ -641,6 +641,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 ## A tool that stops before its answer
 
 786. End a turn when its tool has exited without a result and a program the tool left behind still holds its output. Today the turn waits until the person presses Stop, unless the tool's input failed first. Grok Build takes its task from a file, so its input never fails. Wait from the tool's exit without cutting off output that is still being read, and test it through `runLines` with no input. The test of an answer with its input unread can also fail when a computer stalls for about two seconds, so give it a wait of its own.
+
 ## The fallback agent
 
 670. Offer a fallback agent only while it can run. One that is signed out or was uninstalled is still offered, and its run then says so.
