@@ -1,5 +1,6 @@
 // The card that asks about the site of the form the agent is about to fill, and the line it becomes.
-import { Check, FilePen, ShieldCheck, TriangleAlert, X } from "lucide-react";
+import { Check, FilePen, ShieldCheck, TriangleAlert, UserPen, X } from "lucide-react";
+import { type ComponentProps, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, FOCUS, Icon } from "@applycalm/ui";
 import type { FeedItem } from "../preview/model.ts";
@@ -7,6 +8,8 @@ import { CARD, HEADING } from "./Cards.tsx";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
 import { siteWords } from "./words.ts";
+
+type ButtonProps = ComponentProps<typeof Button>;
 
 interface SiteProps {
   readonly item: Extract<FeedItem, { kind: "site" }>;
@@ -26,17 +29,6 @@ function BoardWords() {
   );
 }
 
-/** Why the person fills a government portal, and what to check before the agent may. */
-function PortalWords() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <p className="mt-3 text-body text-pretty">{t("site.portal")}</p>
-      <p className="mt-3 text-body text-pretty">{t("site.portalCheck")}</p>
-    </>
-  );
-}
-
 /** Sends the person's word on the site of `item`, or a change of it, or nothing in the preview. */
 function useAnswer({ domain, at }: SiteProps["item"]) {
   const actions = useRunActions();
@@ -52,21 +44,43 @@ function useAnswer({ domain, at }: SiteProps["item"]) {
           });
 }
 
-/** The two answers. By hand comes first on a portal, as the agent can type no national number. */
+/** Says that the site is no portal, with what ApplyCalm then does as the button's description. */
+function NotPortal({ hint, ...button }: Pick<ButtonProps, "size" | "onClick"> & { hint: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button {...button} aria-describedby={hint}>
+      {t("site.portalNotOne")}
+    </Button>
+  );
+}
+
+/** What ApplyCalm does once the person says that the site is no portal. */
+function NotPortalHint({ id, className = "" }: { id: string; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <p id={id} className={`text-small text-pretty text-ink-muted ${className}`}>
+      {t("site.portalNotOneHint")}
+    </p>
+  );
+}
+
+/** The two answers. On a portal the person applies by hand, or says that the site is none. */
 function Answers({ item }: SiteProps) {
   const { t } = useTranslation();
+  const hint = useId();
   const words = siteWords(t, item);
   const answer = useAnswer(item);
   if (item.portal)
     return (
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button kind="main" onClick={answer(false)}>
-          {words.reject}
-        </Button>
-        <Button icon={FilePen} onClick={answer(true)}>
-          {words.confirm}
-        </Button>
-      </div>
+      <>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button kind="main" icon={UserPen} onClick={answer(false)}>
+            {words.reject}
+          </Button>
+          <NotPortal hint={hint} onClick={answer(true)} />
+        </div>
+        <NotPortalHint id={hint} className="mt-3" />
+      </>
     );
   return (
     <div className="mt-4 flex flex-wrap gap-2">
@@ -82,14 +96,15 @@ function Answers({ item }: SiteProps) {
   );
 }
 
-/** What the person said, with the other way to apply to a portal beside it while it can change. */
+/** What the person said, and while they can take it back, whether the site is a portal beside it. */
 function Answered({ item }: SiteProps) {
   const { t } = useTranslation();
+  const hint = useId();
   const words = siteWords(t, item);
   const answer = useAnswer(item);
   const yes = item.answer === "yes";
   return (
-    <p className="flex min-w-0 items-baseline gap-2 text-small">
+    <div className="flex min-w-0 items-baseline gap-2 text-small">
       <When at={item.at} />
       <Icon
         icon={yes ? Check : X}
@@ -99,13 +114,19 @@ function Answered({ item }: SiteProps) {
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <span>{yes ? words.confirmed : words.refused}</span>
         <bdi className="min-w-0 truncate text-ink-muted">{item.address}</bdi>
-        {item.change ? (
-          <Button size="small" className="mt-1" onClick={answer(!yes, true)}>
-            {yes ? words.reject : t("site.portalToAgent")}
+        {item.change && yes ? (
+          <Button size="small" className="mt-1" onClick={answer(false, true)}>
+            {t("site.portalIsOne")}
           </Button>
         ) : null}
+        {item.change && !yes ? (
+          <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+            <NotPortal size="small" hint={hint} onClick={answer(true, true)} />
+            <NotPortalHint id={hint} />
+          </span>
+        ) : null}
       </span>
-    </p>
+    </div>
   );
 }
 
@@ -130,7 +151,8 @@ export function SiteCard({ item }: SiteProps) {
       >
         {item.address}
       </div>
-      {item.portal ? <PortalWords /> : item.board ? <BoardWords /> : null}
+      {item.portal ? <p className="mt-3 text-body text-pretty">{t("site.portal")}</p> : null}
+      {item.board && !item.portal ? <BoardWords /> : null}
       {item.framed ? <p className="mt-3 text-body text-pretty">{t("site.framed")}</p> : null}
       {item.ashby ? <p className="mt-3 text-body text-pretty">{t("site.ashby")}</p> : null}
       <Answers item={item} />

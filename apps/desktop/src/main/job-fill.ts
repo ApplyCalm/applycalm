@@ -48,7 +48,9 @@ const fillData = (folder: string, application: number) =>
     const answers = yield* toldAnswers(application);
     const { form } = yield* fillSite(application);
     const asked = events.findLast((event) => event.kind === "site" && !event.framed);
-    const board = asked?.kind === "site" && asked.board === true ? { board: true as const } : {};
+    // A form is filled on a portal's card only once the person said that the site is none.
+    const onBoard = asked?.kind === "site" && asked.board === true && !asked.portal;
+    const board = onBoard ? { board: true as const } : {};
     const others = otherCvFiles(approved.file);
     const inPlace = others.length === 0 ? {} : { otherCvs: others };
     return { job, form, ...board, cv: approved.file, ...inPlace, answers };

@@ -5,7 +5,7 @@ import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { waitingApprovals } from "./page-waits.ts";
+import { byHand, waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -56,20 +56,26 @@ const heldForm = (events: readonly RunEvent[]): string | undefined => {
   return last?.kind === "held" ? last.form : undefined;
 };
 
+const madeIn = (run: StoredRun): boolean =>
+  run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft");
+
 /** What the runs of an application ask of the person beside its cards. */
 function ofRuns(runs: readonly StoredRun[]) {
   const run = runs.at(-1);
   if (run === undefined) return undefined;
   const held = heldForm(run.events);
   if (held !== undefined) return { kind: "form" as const, key: `held:${held}` };
+  const hands = byHand(runs);
   const handoff = run.events.findLast((event) => event.kind === "handoff");
-  if (handoff?.kind === "handoff")
+  if (handoff?.kind === "handoff" && !hands)
     return {
       kind: handoff.reason === "ready_to_submit" ? ("ready" as const) : ("form" as const),
       key: `handoff:${String(run.id)}:${handoff.at}`,
     };
-  if (run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft"))
-    return { kind: "ready" as const, key: `made:${String(run.id)}` };
+  // Back to by hand, the pack an earlier run made is what they send.
+  const back = hands && run.events.at(-1)?.kind === "siteAnswer";
+  const made = back ? runs.findLast(madeIn) : [run].find(madeIn);
+  if (made !== undefined) return { kind: "ready" as const, key: `made:${String(made.id)}` };
   const kind = run.state === "working" ? undefined : endKind(run.events.at(-1));
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };
 }

@@ -52,7 +52,7 @@ const stepWords = (t: TFunction): Readonly<Record<PastStep, string>> => ({
   siteRefused: t("commandLine.siteRefused"),
   boardConfirmed: t("commandLine.boardConfirmed"),
   boardRefused: t("commandLine.boardRefused"),
-  portalConfirmed: t("commandLine.portalConfirmed"),
+  notPortal: t("commandLine.notPortal"),
   framedConfirmed: t("commandLine.framedConfirmed"),
   framedRefused: t("commandLine.framedRefused"),
 });

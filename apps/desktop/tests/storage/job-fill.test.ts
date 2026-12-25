@@ -136,6 +136,25 @@ void test("a fill the person stopped goes on to no pack, though they took the po
   assert.deepEqual(await afterPortal(false, false), { ran: ["fill"], last: "siteAnswer" });
 });
 
-void test("a portal the person lets the agent fill waits for their Hand back after its sign-in", async () => {
+void test("a site the person says is no portal waits for their Hand back after its sign-in", async () => {
   assert.deepEqual(await afterPortal(true), { ran: ["fill"], last: "siteAnswer" });
+});
+
+void test("the fill of a site the person says is no portal is told of no portal and no job board", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "applycalm-job-fill-"));
+  try {
+    const workspace = openWorkspace(folder);
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    const run = await workspace(startRun(application, "codex"));
+    await workspace(handOffPortal(run, "This portal wants a national sign-in."));
+    await workspace(endRun(run, "ended"));
+    const domain = new URL(ORCHARD).hostname;
+    await workspace(answerCard(application, { domain, confirmed: true }));
+    const { turn } = await fillingTurn(nextOf(folder, workspace), application, LINK);
+    const { task } = typeof turn === "function" ? await turn(new AbortController().signal) : turn;
+    const data = JSON.parse(task.slice(task.lastIndexOf("\n") + 1));
+    assert.deepEqual([data.form, data.board, data.portal], [ORCHARD, undefined, undefined]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
