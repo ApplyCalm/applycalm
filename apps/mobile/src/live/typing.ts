@@ -33,6 +33,8 @@ export class Typing {
   #tap: "asked" | "sent" | undefined;
   /** Whether the person tapped or chose something since the keyboard closed. Nothing else opens it. */
   #may = false;
+  /** Who waits until all that was typed is in, or can go in no more. */
+  #rested: (() => void)[] = [];
 
   constructor(does: Does) {
     this.#does = does;
@@ -106,6 +108,12 @@ export class Typing {
     this.#cuts("ends", undefined);
   }
 
+  /** Runs `then` once nothing the person typed is on its way any more. */
+  whenAtRest(then: () => void): void {
+    this.#rested.push(then);
+    this.#goes();
+  }
+
   /** The focus takes no text. A tap that is on its way can still open the keyboard. */
   shuts(): boolean {
     const may = this.#may && this.#value === undefined && this.#tap === undefined;
@@ -128,6 +136,7 @@ export class Typing {
       this.#value = undefined;
       this.#does.changed();
     }
+    this.#rests();
     return lost;
   }
 
@@ -151,13 +160,17 @@ export class Typing {
     this.#there = there;
     this.#text = strikes.length > 0;
     if (this.#text) return this.#sends(strikes);
-    if (step === undefined) return;
+    if (step === undefined) return this.#rests();
     this.#steps = later;
     this.#there = [];
     if (step.next === "ends") return this.#goes();
     if (typeof step.next === "string") return this.#sends([{ type: "key", key: step.next }]);
     this.#tap = "asked";
     step.next();
+  }
+
+  #rests(): void {
+    for (const then of this.#rested.splice(0)) then();
   }
 
   #sends(strikes: readonly Strike[]): void {

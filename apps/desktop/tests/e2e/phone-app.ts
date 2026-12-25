@@ -119,7 +119,13 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
   const { key, hosts, port } = invite;
   await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
   const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
-  const page = new LivePage(application, { link, tabs: new LiveTabs(link, clock), clock, now });
+  const page = new LivePage(application, {
+    link,
+    tabs: new LiveTabs(link, clock),
+    clock,
+    now,
+    cut: new Set(),
+  });
   const became: Became[] = [];
   link.onMessage((message) => {
     if (message.type === "input") became.push(message.became);

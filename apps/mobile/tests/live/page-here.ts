@@ -109,7 +109,7 @@ export const watching = (body: (now: Watching) => Promise<void>): Promise<void> 
   here(async (at) => {
     const guest = await paired(at);
     const tabs = new LiveTabs(at.link, at.clock);
-    const page = new LivePage("7", { ...at, tabs, now: () => 0 });
+    const page = new LivePage("7", { ...at, tabs, now: () => 0, cut: new Set() });
     const shown = (fits: (now: PageShown) => boolean) =>
       until(() => (fits(page.shown()) ? page.shown() : undefined));
     page.sized(SIZE);

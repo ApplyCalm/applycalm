@@ -1,6 +1,7 @@
 // What the person types with the phone's keyboard, on its way to the page, on the real connection.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SETTLES_MS } from "../../src/live/live-page.ts";
 import { START } from "../../src/live/typed.ts";
 import { LIMIT } from "../link/phone-here.ts";
 import type { Guest } from "../link/test-computer.ts";
@@ -282,4 +283,60 @@ void test("the field stays in view while the keyboard is open, and no longer", L
     page.sized({ width: 390, height: 300 }, true);
     assert.equal(fingers.lie().y, 0);
   }),
+);
+
+void test("a button of the bar waits until what was typed is in the page", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.types(`${START}Noor`);
+    page.types(`${START}Noor H`);
+    void page.handBack();
+    assert.deepEqual([page.shown().asking, page.shown().typing], ["handBack", undefined]);
+    await says(guest, await hears(guest, "text"));
+    const last = await hears(guest, "text", 2);
+    await pictures(now, guest, { number: 2 });
+    assert.ok(!guest.heard.some(({ type }) => type === "call"));
+    await says(guest, last);
+    const call = await hears(guest, "call");
+    await guest.end.send({ type: "answer", id: call.id, done: true });
+    await shown(({ asking }) => asking === undefined);
+    assert.equal(page.shown().told, undefined);
+  }),
+);
+
+void test("Hand back goes on after a while, and says that not all went in", LIMIT, () =>
+  onField(async (now) => {
+    const { at, guest, page, shown } = now;
+    page.types(`${START}Noor`);
+    void page.handBack();
+    await hears(guest, "text");
+    assert.equal(page.shown().told, undefined);
+    at.clock.waiting.find(({ ms }) => ms === SETTLES_MS)?.run();
+    const call = await hears(guest, "call");
+    assert.equal(call.name, "handBack");
+    await holds(guest, false);
+    await guest.end.send({ type: "answer", id: call.id, done: true });
+    await shown(({ asking, yours }) => asking === undefined && !yours);
+    assert.equal(page.shown().told, "cut");
+  }),
+);
+
+void test(
+  "a person who left before all was in reads so once they are back on that page",
+  LIMIT,
+  () =>
+    onField(async (now) => {
+      const { guest, page, shown } = now;
+      page.types(`${START}Noor`);
+      await hears(guest, "text");
+      page.watched(false);
+      assert.equal(page.shown().told, undefined);
+      page.watched(true);
+      await holds(guest, true);
+      await shown(({ yours }) => yours);
+      assert.equal(page.shown().told, "cut");
+      page.watched(false);
+      page.watched(true);
+      assert.equal(page.shown().told, undefined);
+    }),
 );
