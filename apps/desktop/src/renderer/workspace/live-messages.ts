@@ -1,6 +1,7 @@
 // Where the feed shows each of the person's messages, as T3 Code's timeline does: a message stands
 // before the run that read it, one sent into a run at work stands where that run read it, and a
-// queued one stands at the end until a run takes it. The person's clears split the feed into parts.
+// queued one stands at the end until a run takes it. The person's clears, "Edit from here" among them,
+// split the feed into parts.
 // A time places nothing across a clear's line, as the clock can be set back.
 import type { JobView } from "../../shared/job.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
@@ -65,6 +66,30 @@ export function partIn(clears: readonly Clear[], run: Run): (entry: object) => n
 }
 
 /**
+ * What "Edit from here" makes of a message: set aside by the rewind that took it, or one the person
+ * can edit from. A message /clear took is neither.
+ */
+export function rewindOf(
+  clears: readonly Clear[],
+  { clear, editFrom, sentAt }: Sent,
+): Pick<Extract<FeedItem, { kind: "person" }>, "aside" | "editFrom"> {
+  const taken = clears.find(({ id }) => id === clear);
+  if (taken?.from !== undefined) return { aside: taken.id };
+  return editFrom === undefined ? {} : { editFrom: { message: editFrom, sentAt } };
+}
+
+/**
+ * The part a message stands in: the one that ended with the clear that took it. A rewind leaves
+ * what came before the message it was made on, and that stands over the rewind's line too.
+ */
+function partFor(clears: readonly Clear[], { clear, run }: Sent): number {
+  const taken = clears.findIndex(({ id }) => id === clear);
+  if (taken !== -1 && run === undefined) return taken;
+  const after = clears.findIndex(({ from, run: last }) => from !== undefined && last >= (run ?? 0));
+  return Math.min(clears.length, ...[taken, after].filter((part) => part !== -1));
+}
+
+/**
  * The messages but the first `words`, each at its place in the feed with the clears among them, and
  * none that is queued.
  */
@@ -74,15 +99,16 @@ export function placesOf(
 ): MessageAt[] {
   const placed = messages.slice(words).flatMap((message): MessageAt[] => {
     if (message.queued !== undefined) return [];
-    const taken = clears.findIndex(({ id }) => id === message.clear);
-    const part = taken === -1 ? clears.length : taken;
-    const of = { item: personItem(message), part, closes: false };
+    const item = { ...personItem(message), ...rewindOf(clears, message) };
+    const of = { item, part: partFor(clears, message), closes: false };
     if (message.steeredAt !== undefined) return [{ ...of, at: message.steeredAt, opens: false }];
     const reader = runs.find((run) => run.id === message.run);
     return [{ ...of, at: reader?.startedAt ?? message.sentAt, opens: reader !== undefined }];
   });
-  const lines = clears.map(({ at }, part): MessageAt => {
-    return { item: { kind: "cleared", at: new Date(at) }, part, at, opens: false, closes: true };
+  const lines = clears.map(({ id, at, from }, part): MessageAt => {
+    const rewind = from === undefined ? {} : { rewind: id };
+    const item: FeedItem = { kind: "cleared", at: new Date(at), ...rewind };
+    return { item, part, at, opens: false, closes: true };
   });
   return [...placed, ...lines].toSorted(
     (one, other) =>
@@ -153,11 +179,14 @@ export function withMessages(
 export function withWordsWanted(view: JobView, feed: FeedItem[]): FeedItem[] {
   const { messages, runs, application, agent, clears = [] } = view;
   const waits = !view.working && !view.goingOn && runs.length > 0 && !linkOnly(agent);
-  const cleared = clears.at(-1)?.at;
-  const gone = cleared !== undefined && messages.every(({ sentAt }) => sentAt <= cleared);
+  const last = clears.at(-1);
+  // One queued before a /clear waits for the turn that reads the posting. A rewind takes it.
+  const isGone = ({ sentAt, clear }: Sent) =>
+    clear !== undefined || (last?.from === undefined && sentAt <= (last?.at ?? ""));
+  const gone = last !== undefined && messages.every(isGone);
   if (application.sourceUrl !== null || !waits || !gone) return feed;
-  const last = feed.findLast((item) => item.kind === "cleared");
+  const line = feed.findLast((item) => item.kind === "cleared");
   return feed.map((item) =>
-    item === last && item?.kind === "cleared" ? { ...item, wantsWords: true } : item,
+    item === line && item?.kind === "cleared" ? { ...item, wantsWords: true } : item,
   );
 }

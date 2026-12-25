@@ -108,6 +108,18 @@ export function joinsOf(items: readonly FeedItem[]): ReadonlyMap<number, Join> {
   return joins;
 }
 
+/** The places of the entries each "Edit from here" set aside, from its message to its line. */
+export function asidesOf(items: readonly FeedItem[]): ReadonlySet<number> {
+  const asides = new Set<number>();
+  for (const [index, item] of items.entries()) {
+    if (item.kind !== "cleared" || item.rewind === undefined) continue;
+    const { rewind } = item;
+    const from = items.findIndex((other) => other.kind === "person" && other.aside === rewind);
+    for (let at = from === -1 ? index : from; at < index; at += 1) asides.add(at);
+  }
+  return asides;
+}
+
 /**
  * A key for each entry that it keeps while entries before it come and go, so a fold or a message
  * the person opened stays open: its kind and time, and its count among those of that kind and time.

@@ -185,6 +185,73 @@ void test("the last line says a search has no words left, until the person write
   assert.deepEqual(wants({ ...job, agent: { ...base.agent, pi: true } }), [false, false]);
 });
 
+/** A line of "Edit from here" made on the message run `from` read. */
+const rewind = (id: number, second: number, last: number, from: number) => ({
+  ...clear(id, second, last),
+  from: { run: from, words: 0 },
+});
+/** Each message of the feed with the line that set it aside, and each line with its number. */
+const asides = (job: JobView) =>
+  applicationOf(job, WORDS, NOW).feed.flatMap((item) => {
+    if (item.kind === "person" && item.aside !== undefined) return [`${item.text} ${item.aside}`];
+    if (item.kind === "person") return [item.text];
+    return item.kind === "cleared" ? [`line ${item.rewind ?? "clear"}`] : [];
+  });
+
+void test("an edit from a message leaves what stands before it, and its line ends what it set aside", () => {
+  const messages = [
+    wrote("Lead with maps.", 1, { run: 1, editFrom: 1 }),
+    wrote("In May.", 5, { run: 2, clear: 1 }),
+    wrote("In June.", 50, { run: 3, editFrom: 3 }),
+  ];
+  const runs = [run([]), later(2, 10), later(3, 52)];
+  const job = { ...view(runs), messages, clears: [rewind(1, 45, 2, 2)] };
+  const { feed } = applicationOf(job, WORDS, NOW);
+  assert.deepEqual(asides(job).slice(1), ["Lead with maps.", "In May. 1", "line 1", "In June."]);
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "person" && item.editFrom ? [item.editFrom] : [])),
+    [
+      { message: 1, sentAt: at(1) },
+      { message: 3, sentAt: at(50) },
+    ],
+  );
+});
+
+void test("an edit from further back sets aside an older edit's line with what stands around it", () => {
+  const messages = [
+    wrote("Lead with maps.", 1, { run: 1, clear: 2 }),
+    wrote("In May.", 5, { run: 2, clear: 1 }),
+    wrote("In June.", 46, { run: 3, clear: 2 }),
+    wrote("Not read yet.", 54, { clear: 2 }),
+  ];
+  const runs = [run([]), later(2, 10), later(3, 48)];
+  const clears = [rewind(1, 45, 2, 2), rewind(2, 55, 3, 1)];
+  assert.deepEqual(asides({ ...view(runs), messages, clears }).slice(1), [
+    "Lead with maps. 2",
+    "In May. 1",
+    "line 1",
+    "In June. 2",
+    "Not read yet. 2",
+    "line 2",
+  ]);
+});
+
+void test("the words a search started with can be edited from, and their line asks for new ones", () => {
+  const base = view([run([])]);
+  const application = { ...base.application, sourceUrl: null };
+  const words = wrote("Kestrel Maps", 0, { run: 1, editFrom: 1 });
+  const job: JobView = { ...base, application, messages: [words] };
+  const [first] = applicationOf(job, WORDS, NOW).feed;
+  assert.deepEqual(first?.kind === "person" && first.editFrom, { message: 1, sentAt: at(0) });
+  const set = wrote("Kestrel Maps", 0, { run: 1, clear: 1 });
+  const edited: JobView = { ...job, messages: [set], clears: [rewind(1, 44, 1, 1)] };
+  assert.deepEqual(asides(edited), ["Kestrel Maps 1", "line 1"]);
+  assert.deepEqual(wants(edited), [true]);
+  // Words from before the message the person edits from still name a job.
+  const kept = [words, wrote("In Lisbon.", 5, { run: 1, clear: 1 })];
+  assert.deepEqual(wants({ ...edited, messages: kept }), [false]);
+});
+
 void test("a message about a field of the page stands in the feed with that field", () => {
   const page = "https://jobs.example.com/apply";
   const fields = [{ question: "City", kind: "textbox" as const, nth: 1, of: 1, page }];

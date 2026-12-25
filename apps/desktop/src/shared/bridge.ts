@@ -226,6 +226,7 @@ export const CHANNELS = {
   removeJobMessage: "job:message-remove",
   steerJobMessage: "job:message-steer",
   clearJobMessages: "job:messages-clear",
+  rewindJobMessage: "job:message-rewind",
   jobDocument: "job:document",
   jobPicture: "job:picture",
   formPicture: "job:form-picture",

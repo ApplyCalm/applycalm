@@ -38,7 +38,8 @@ export interface BoxDraft {
   readonly folded?: string | undefined;
   /**
    * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
-   * message that came after a turn read it, and "notCleared" a /clear the app did not keep. The
+   * message that came after a turn read it, and "notCleared" a /clear the app did not keep.
+   * "notRewound" is an "Edit from here" the app did not take. The
    * helper ones say why a message that named a model started no helper. Of the side chat's,
    * "sideBusy" is a question that came while one was at work, and "sideDeleting" one that came while
    * the side chat was being deleted.
@@ -48,6 +49,7 @@ export interface BoxDraft {
     | "agentChanged"
     | "alreadyRead"
     | "notCleared"
+    | "notRewound"
     | "helperLimit"
     | "helperNoRun"
     | "helperChanged"

@@ -22,7 +22,7 @@ function Asked({ text }: { readonly text: string }) {
           <span className="sr-only">{t("side.yourQuestion")}</span>
           <ContentText className={OWN}>{text}</ContentText>
         </div>
-        <CopyMessage text={text} className="end-full bottom-2 pe-1" />
+        <CopyMessage text={text} className="absolute end-full bottom-2 pe-1" />
       </div>
     </div>
   );
@@ -61,7 +61,7 @@ function Answer({ application, text }: { readonly application: string; readonly 
           {t("side.quote")}
         </Button>
         <span className="relative size-5">
-          <CopyMessage text={text} className="inset-0" />
+          <CopyMessage text={text} className="absolute inset-0" />
         </span>
       </div>
     </div>

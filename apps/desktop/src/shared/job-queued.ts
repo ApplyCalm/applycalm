@@ -3,8 +3,8 @@ import { Schema } from "effect";
 import { AgentMessageSchema, ApplicationIdSchema } from "./job.ts";
 
 /**
- * A queued message as the page names it: by its number, and by when it was sent, as a removed
- * message's number goes to a later one.
+ * A message as the page names it: by its number, and by when it was sent, as a removed message's
+ * number goes to a later one.
  */
 export const QueuedMessageSchema = Schema.Struct({
   application: ApplicationIdSchema,
@@ -31,4 +31,12 @@ export interface MessageCalls {
    * said since the last clear.
    */
   readonly clearJobMessages: (application: string) => Promise<boolean>;
+}
+
+export interface RewindCalls {
+  /**
+   * "Edit from here": no later turn is told a message a turn read, or anything said after it. Gives
+   * false when that can't be now, as while a turn works or something waits for the person's answer.
+   */
+  readonly rewindJobMessage: (of: QueuedMessage) => Promise<boolean>;
 }

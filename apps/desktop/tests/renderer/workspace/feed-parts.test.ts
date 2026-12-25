@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { HelperRow } from "../../../src/renderer/preview/helper-row.ts";
 import type { FeedItem } from "../../../src/renderer/preview/model.ts";
 import {
+  asidesOf,
   foldOpen,
   foldsOf,
   foldStates,
@@ -183,4 +184,29 @@ void test("an entry keeps its key when one before it comes or goes, and two of o
   assert.deepEqual(keysOf([long, working]), [kept, worked]);
   const keys = keysOf([wrote("One"), wrote("One"), run]);
   assert.equal(new Set(keys).size, 3);
+});
+
+void test("an edit from a message sets aside all from that message to its line", () => {
+  const line = (rewind: number): FeedItem => ({ kind: "cleared", at, rewind });
+  const aside = (rewind: number): FeedItem => ({
+    kind: "person",
+    at,
+    text: "In May.",
+    aside: rewind,
+  });
+  const feed = [wrote("Go"), run, aside(1), run, said, line(1), wrote("In June."), run];
+  assert.deepEqual([...asidesOf(feed)], [2, 3, 4]);
+  // An edit from further back takes in the line of an earlier one.
+  const again = [
+    wrote("Go"),
+    aside(2),
+    aside(1),
+    line(1),
+    aside(2),
+    run,
+    line(2),
+    wrote("In July."),
+  ];
+  assert.deepEqual(asidesOf(again), new Set([1, 2, 3, 4, 5]));
+  assert.equal(asidesOf([wrote("Go"), run, { kind: "cleared", at }]).size, 0);
 });

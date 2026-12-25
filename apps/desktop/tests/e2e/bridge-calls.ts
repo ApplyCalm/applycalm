@@ -63,6 +63,7 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   removeJobMessage: true,
   steerJobMessage: true,
   clearJobMessages: true,
+  rewindJobMessage: true,
   undoArchive: true,
   renameApplication: true,
   copyText: true,

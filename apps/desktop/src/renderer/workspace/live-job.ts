@@ -32,6 +32,7 @@ import {
   partOf,
   placesOf,
   queuedItems,
+  rewindOf,
   withMessages,
   withWordsWanted,
 } from "./live-messages.ts";
@@ -273,6 +274,15 @@ function closingOf({ application }: JobView): string | undefined {
     : undefined;
 }
 
+/** The words a search started with, as the feed draws them. */
+const startedWith = (words: JobView["messages"][number], clears: JobView["clears"] = []) =>
+  ({
+    kind: "person",
+    at: date(words.sentAt),
+    text: words.text,
+    ...rewindOf(clears, words),
+  }) satisfies FeedItem;
+
 /**
  * What the person started the application with, which the feed opens with: the link they sent, or
  * the words they named the job in, their first message. A link a search found is the agent's step.
@@ -293,7 +303,7 @@ function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: n
     const [words] = view.messages;
     return words === undefined
       ? { items: [], words: 0 }
-      : { items: [{ kind: "person", at: date(words.sentAt), text: words.text }], words: 1 };
+      : { items: [startedWith(words, view.clears)], words: 1 };
   }
   const first = view.runs[0]?.startedAt ?? changedAt;
   return { items: [{ kind: "person", at: date(first), text: sourceUrl }], words: 0 };

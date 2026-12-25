@@ -9,6 +9,7 @@ import type { Status } from "../preview/model.ts";
 import type { PictureRefusal } from "../../shared/job-pictures.ts";
 import type { Preview, SentPicture } from "./attachment-preview.ts";
 import type { AttachmentBlock, DraftAttachment } from "./picture-draft.ts";
+import type { RewindOff } from "./use-rewind.ts";
 
 export interface RunActions {
   /** The person's answer on the site card, about the host and the ask it showed. */
@@ -71,6 +72,14 @@ export interface RunActions {
    * while no turn takes words.
    */
   readonly steerQueued?: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
+  /**
+   * "Edit from here": sets a message aside with all after it, and gives whether it did. `off` says
+   * why it can't now. There is none while the message box is off.
+   */
+  readonly rewind?: {
+    readonly off: RewindOff | undefined;
+    readonly to: (of: Omit<QueuedMessage, "application">) => Promise<boolean>;
+  };
   /** What the end at a usage limit offers until the limit resets (shared/limits.ts). */
   readonly limits?: {
     readonly application: string;

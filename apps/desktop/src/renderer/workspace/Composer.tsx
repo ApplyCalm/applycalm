@@ -112,6 +112,7 @@ function UnsentNote({ unsent, editing }: Pick<BoxDraft, "unsent"> & { readonly e
     if (unsent === "agentChanged") return t("composer.agentChanged");
     if (unsent === "alreadyRead") return t("composer.alreadyRead");
     if (unsent === "notCleared") return t("composer.notCleared");
+    if (unsent === "notRewound") return t("composer.notRewound");
     if (unsent === "helperLimit") return t("composer.helperLimit");
     if (unsent === "helperNoRun") return t("composer.helperNoRun");
     if (unsent === "helperChanged") return t("composer.helperChanged");

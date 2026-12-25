@@ -6,6 +6,7 @@ import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
 import type { ProfilesBridge } from "../shared/profile-calls.ts";
 import type { RecordingBridge } from "../shared/recording-calls.ts";
+import type { RewindCalls } from "../shared/job-queued.ts";
 import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
 import type { SideChatCalls } from "../shared/side-chat.ts";
@@ -25,6 +26,7 @@ declare global {
       RecordingBridge &
       StashCalls &
       MentionCalls &
-      SideChatCalls;
+      SideChatCalls &
+      RewindCalls;
   }
 }

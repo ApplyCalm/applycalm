@@ -13,11 +13,11 @@ const ICONS = { idle: Copy, copied: Check, failed: TriangleAlert } as const;
 
 interface CopyMessageProps {
   readonly text: string;
-  /** Where it stands by the message. */
-  readonly className: string;
+  /** Where it stands by the message, unless what holds it does. */
+  readonly className?: string;
 }
 
-export function CopyMessage({ text, className }: CopyMessageProps) {
+export function CopyMessage({ text, className = "" }: CopyMessageProps) {
   const { t } = useTranslation();
   const [state, setState] = useState<keyof typeof ICONS>("idle");
   useEffect(() => {
@@ -40,7 +40,7 @@ export function CopyMessage({ text, className }: CopyMessageProps) {
     failed: t("feed.messageNotCopied"),
   };
   return (
-    <span className={`absolute flex ${className} ${state === "idle" ? HIDDEN : ""}`}>
+    <span className={`flex ${className} ${state === "idle" ? HIDDEN : ""}`}>
       <IconButton
         size="small"
         data-copy-message=""

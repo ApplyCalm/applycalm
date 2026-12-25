@@ -13,6 +13,7 @@ import type { Preview } from "./attachment-preview.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { agentWantedFor, retryOffFor, type RunActions } from "./run-actions.ts";
 import { sentAnswer } from "./send-files.ts";
+import { useRewind } from "./use-rewind.ts";
 
 async function goneOnWith(to: GoOnWith, sourceUrl: string | null): Promise<boolean> {
   const kept = await window.applycalm.goOnWith(to);
@@ -98,15 +99,20 @@ export function useRunActionsFor(
   id: string,
   view: JobView | undefined,
   handBack: boolean,
-  files: { readonly attach: "on" | AttachmentBlock; readonly open: (file: Preview) => void },
+  box: {
+    readonly attach: "on" | AttachmentBlock;
+    readonly off: "unavailable" | "loading" | undefined;
+    readonly open: (file: Preview) => void;
+  },
 ) {
-  const { attach, open } = files;
+  const { attach, open } = box;
   const address = useContext(PageAddressContext);
   const sourceUrl = view?.application.sourceUrl ?? null;
   const searchModel = view === undefined ? null : searchModelOf(view.agent, sourceUrl);
   const retryOff = view !== undefined && retryOffFor(view);
   const agentWanted = view !== undefined && agentWantedFor(view);
   const takesWords = view?.takesWords === true;
+  const rewind = useRewind(id, box.off === undefined ? view : undefined);
   const { t } = useTranslation();
   const role = view?.application.role ?? t("start.newApplication");
   return useMemo<RunActions>(() => {
@@ -117,6 +123,7 @@ export function useRunActionsFor(
     return {
       ...actions,
       ...(takesWords && steerQueued ? { steerQueued } : {}),
+      ...(rewind === undefined ? {} : { rewind }),
       retryOff,
       agentWanted,
       handBackOff: !handBack,
@@ -134,6 +141,7 @@ export function useRunActionsFor(
     agentWanted,
     handBack,
     takesWords,
+    rewind,
     attach,
     open,
   ]);
