@@ -400,7 +400,7 @@ function decideOnElement(
       : fieldRefusal(act, element);
   if (refused !== undefined) return refused;
   // A button that opens a list asks what a drawn list does, so its words are read as one's.
-  const field = listButton(element) ? { ...element, role: "combobox" } : element;
+  const field = listButton(element) ? { ...element, role: "combobox", tag: "button" } : element;
   // Refused, not handed over, so the agent fills the rest first and then hands over once. An
   // upload sends a file of the folder and writes none of the agent's words, so its rules suffice,
   // but for a hidden file field, which had no act at all before a read showed it.

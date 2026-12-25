@@ -19,6 +19,7 @@
             "Address (as on ID card)",
             "Name and number as on ID card",
           ].map(field),
+        letters: () => ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС"].map(field),
       };
       const show = new URLSearchParams(location.search).get("show");
       document.querySelector("form").innerHTML = SHOWN[show]().join("");

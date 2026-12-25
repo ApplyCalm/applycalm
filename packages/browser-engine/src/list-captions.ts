@@ -237,7 +237,7 @@ async function isTheirs(
 ): Promise<boolean | undefined> {
   const says = (control: Control) =>
     [seen.name, asked.name].some((name) =>
-      onlyTheirs({ ...control, ...asked, name, role: "combobox" }),
+      onlyTheirs({ ...control, ...asked, name, role: "combobox", tag: "button" }),
     );
   const byRead = says({ ...seen, tag: "button", inForm: true });
   if (byRead || marks === undefined) return byRead;

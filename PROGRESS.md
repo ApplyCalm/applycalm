@@ -2,11 +2,15 @@
 
 ## Now
 
-The agent fills a name asked for "as on the ID card", in every language of the word lists, as the owner chose. An address, a number or a former name "as on the ID" stays with the person.
+A field whose Cyrillic words hold a Latin "i" goes to the agent when the other letters show the word is Cyrillic, as the owner chose. A private word written that way stays with the person, and so does any other odd letter.
 
 Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
+
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
+
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
