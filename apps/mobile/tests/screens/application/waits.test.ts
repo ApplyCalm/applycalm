@@ -3,6 +3,8 @@ import { test } from "node:test";
 import {
   heldOn,
   inPage,
+  mainInPage,
+  looksOnly,
   onComputerOnly,
   quiet,
   revising,
@@ -61,6 +63,25 @@ void test("a form no phone may touch is for the computer, also one that is ready
   // The line of a ready form names the computer itself.
   const ready = { ...locked, waits: "ready" } as const;
   assert.deepEqual([inPage(ready, true), onComputerOnly(ready, true)], [undefined, false]);
+});
+
+void test("Open the page is the main button of its card, unless another card has one", () => {
+  const form = { ...FREE, waits: "form" } as const;
+  assert.equal(mainInPage(form), true);
+  assert.equal(mainInPage({ ...form, retry }), false);
+  assert.equal(mainInPage({ ...form, questions: JOB.questions }), false);
+});
+
+void test("a page only the computer can use is still there to look at", () => {
+  for (const waits of ["ready", "form"] as const) {
+    const locked = { ...FREE, waits, onComputer: true } as const;
+    assert.deepEqual([looksOnly(locked, true), looksOnly(locked, false)], [true, false]);
+    assert.equal(looksOnly({ ...FREE, waits }, true), false);
+  }
+  const form = { ...FREE, waits: "form", onComputer: true, turn: 4 } as const;
+  // While the agent's turn waits, its own card says to go on at the computer.
+  assert.equal(looksOnly({ ...form, busy: true }, true), false);
+  assert.equal(looksOnly({ ...form, waits: "question" }, true), false);
 });
 
 void test("a form that waits for Send it is for the page, and for the computer without one", () => {
