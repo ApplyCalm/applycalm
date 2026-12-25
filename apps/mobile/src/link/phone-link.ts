@@ -132,6 +132,13 @@ export class PhoneLink {
     return this.#calls.make(async (message) => call.send(message), name, input);
   };
 
+  /** An answer is of a kind this app does not know, so it is as old as for a message it cannot read. */
+  readonly outdated = (): void => {
+    if (!this.isOpen()) return;
+    this.#hangUp();
+    this.#lost("updatePhone");
+  };
+
   /** Reads the computer the phone kept, and calls it. */
   async start(): Promise<void> {
     this.#show({ state: "starting" });

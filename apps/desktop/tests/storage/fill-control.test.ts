@@ -9,7 +9,14 @@ import { cutOff, endWorkingRuns } from "@applycalm/core/resume";
 import { runsOf, startRun } from "@applycalm/core/runs";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { Effect } from "effect";
-import { asQueued, fillOwner, runBegan, unsentSince } from "../../src/main/fill-control.ts";
+import {
+  asQueued,
+  fillOwner,
+  formHeld,
+  pageUsed,
+  runBegan,
+  unsentSince,
+} from "../../src/main/fill-control.ts";
 import { heldTabs, pagesKept } from "../../src/main/held-tabs.ts";
 import { stopByPerson } from "../../src/main/job-cleanup.ts";
 import { readerManager } from "../../src/main/job-readers.ts";
@@ -110,6 +117,35 @@ void test("the tab is not theirs by a Stop, and is once they took it, before or 
   assert.equal(theirs(), true);
   await stopByPerson(runs, application);
   assert.equal(theirs(), true);
+});
+
+void test("a refused button gives the person the tab until they use it", async () => {
+  const { application, run, runs, driven } = await filling();
+  const { pagesHand } = heldTabs(runs, () => undefined);
+  const { refused } = fillOwner(runs, application, driven, run);
+  assert.equal(pagesHand(application), undefined);
+  await refused("button");
+  const control = runs.control.get(application);
+  assert.equal(pagesHand(application), "refused");
+  pageUsed(runs, application);
+  assert.equal(pagesHand(application), "taken");
+  // A request that began before the press still stands.
+  assert.equal(runs.control.get(application), control);
+});
+
+void test("a post that never opened is told of as refused, and one the person's tab made is not", async () => {
+  const first = await filling();
+  await fillOwner(first.runs, first.application, first.driven, first.run).refused("post");
+  const handOf = ({ runs, application }: typeof first) =>
+    heldTabs(runs, () => undefined).pagesHand(application);
+  assert.equal(handOf(first), "refused");
+  // Its form was held after all, so its own line says that it waits.
+  formHeld(first.runs, first.application);
+  assert.equal(handOf(first), undefined);
+  const second = await filling();
+  fillOwner(second.runs, second.application, second.driven, second.run);
+  await tookControl(second.runs, second.application, second.driven);
+  assert.equal(handOf(second), "taken");
 });
 
 void test("a Reload as the harness of a crashed page's turn exits only takes the tab", async () => {

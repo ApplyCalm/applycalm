@@ -154,6 +154,25 @@ export const joinLine = (application: number, { front, handedBack, ...asked }: J
   });
 
 /**
+ * Keeps `asked` on the entry of `application`, as whoever presses Start now on it asks. False means
+ * that it left the line since, as the person snoozed or settled it, and nothing changed.
+ */
+export const askedNow = (application: number, asked: Pick<Asked, "phone">) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const asking = Effect.gen(function* () {
+      const before = (yield* waitingLine).find((one) => one.application === application);
+      if (before === undefined) return false;
+      yield* sql`
+        UPDATE waiting_line SET asked_json = ${askedJson(askedAgain(before, asked))}
+        WHERE application_id = ${application}
+      `;
+      return true;
+    });
+    return yield* sql.withTransaction(asking);
+  });
+
+/**
  * Moves `application` to right before the entry `before`, or to the end when it is null. False means
  * that one of the two is not in the line any more, and nothing moved.
  */

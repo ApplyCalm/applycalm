@@ -1,5 +1,5 @@
 // What a Hand back being saved, a delete or a new request changes while the line is read or starts
-// the next (T3_FEATURES §2). Made-up data only.
+// the next, and an entry that started with no run (T3_FEATURES §2). Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -133,5 +133,30 @@ void test("a delete that fails leaves an application in the line as it was", LIM
     const next = await nth(2, t.signal);
     assert.equal(next.application, second);
     next.end();
+  }),
+);
+
+void test("the page hears of a Start now that began no run beside a turn at work", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second] = await three(workspace);
+    const told: number[] = [];
+    const { line, ask, nth, started } = lineOf(workspace, {
+      start: async () => undefined,
+      changed: (id) => told.push(id),
+    });
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second);
+    told.length = 0;
+    assert.equal(await line.startNow(second), true);
+    while (told.length === 0) {
+      t.signal.throwIfAborted();
+      await setImmediate();
+    }
+    assert.deepEqual(told, [second]);
+    // So it reads the line again, where the application waits no more.
+    assert.deepEqual(await order(line), []);
+    assert.equal(line.atWork(first), true);
+    started[0]?.end();
   }),
 );

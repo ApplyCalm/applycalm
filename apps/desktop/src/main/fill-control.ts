@@ -13,6 +13,8 @@ export interface FillControl {
   readonly owner: "person" | "agent" | "held" | "posted";
   /** Whether only the person's Stop made the tab theirs, so nothing there waits on them. */
   readonly stopped?: boolean;
+  /** Whether the guard refused what gave them the tab, which they have not used since. */
+  refused?: boolean;
   answer?: () => boolean;
 }
 
@@ -149,10 +151,10 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
     // A new window reports the post before its form is held. At the tab limit it never opens.
     if (reason === "post") {
       if (runs.control.get(application)?.owner === "agent")
-        runs.control.set(application, { owner: "posted" });
+        runs.control.set(application, { owner: "posted", refused: true });
       return;
     }
-    runs.control.set(application, { owner: "person" });
+    runs.control.set(application, { owner: "person", refused: true });
     await pause();
   };
   return {
@@ -163,6 +165,13 @@ export function fillOwner(runs: Runs, application: number, driven: Driven, run: 
       await Promise.all([refusal(reason), save(runs, application, tabWithPerson(application))]);
     },
   };
+}
+
+/** The person used the page of `application`, so they know that they have it. */
+export function pageUsed(runs: Pick<Runs, "control">, application: number): void {
+  // Changed in place, as a request that began before stands only while this is the same.
+  const control = runs.control.get(application);
+  if (control?.refused === true) control.refused = false;
 }
 
 export function formHeld(runs: Runs, application: number) {

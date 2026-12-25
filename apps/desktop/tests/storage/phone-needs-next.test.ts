@@ -4,13 +4,17 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
-import { endRun, runsOf } from "@applycalm/core/runs";
+import { endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { setSnoozed } from "@applycalm/core/threads";
 import { LOOK_MS } from "../../src/main/phone-access.ts";
+import { phoneJob } from "../../src/main/phone-job.ts";
+import { waitsNow } from "../../src/main/waits-now.ts";
 import type { ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
+import { inWorkspace } from "./job-run-setup.ts";
 import { type Desk, paired, withPhones } from "./phone-desk.ts";
+import { NO_TAB, phoneViewOf, viewOf } from "./phone-view.ts";
 
 const named = (application: number) => ({
   application: String(application),
@@ -43,17 +47,21 @@ async function saysAgain(phone: ScriptedPhone): Promise<string> {
   return heard.waiting[0]?.kind ?? (heard.atWork === undefined ? "aside" : "atWork");
 }
 
-void test("a form whose tab the person took needs them in the page, and not the agent's next step", () =>
-  withPhones(async (desk) => {
-    const { phone } = await paired(desk, "Rana’s phone");
-    const { application, last } = await stopsShort(desk);
-    desk.turns.persons.add(application);
-    desk.access.jobChanged(application);
-    assert.deepEqual((await hearsList(phone)).atWork, [named(application)]);
-    desk.moment();
-    const waits = { ...named(application), kind: "form", key: `page:${last}` };
-    assert.deepEqual((await hearsList(phone)).waiting, [waits]);
-  }));
+for (const [how, page] of [
+  ["the person took", "taken"],
+  ["a refused button gave them", "refused"],
+] as const)
+  void test(`a form whose tab ${how} needs them in the page, and not the agent's next step`, () =>
+    withPhones(async (desk) => {
+      const { phone } = await paired(desk, "Rana’s phone");
+      const { application, last } = await stopsShort(desk);
+      desk.turns.page.set(application, page);
+      desk.access.jobChanged(application);
+      assert.deepEqual((await hearsList(phone)).atWork, [named(application)]);
+      desk.moment();
+      const waits = { ...named(application), kind: "form", key: `page:${last}` };
+      assert.deepEqual((await hearsList(phone)).waiting, [waits]);
+    }));
 
 const ASIDE = {
   "its snooze and its end by the person": [
@@ -99,3 +107,38 @@ for (const [what, [away, back]] of Object.entries(ASIDE))
       }
     },
   );
+
+void test("a phone hears that a next step has yet to stand still, and nothing of it at work", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const view = await viewOf(workspace, application);
+    const moments: (() => void)[] = [];
+    const waits = waitsNow({
+      workspace,
+      busy: () => false,
+      page: () => "refused",
+      later: (then) => moments.push(then),
+      changed: () => undefined,
+    });
+    const seen = async (now = view) => {
+      const job = await phoneJob({ workspace, waits }, now, NO_TAB);
+      return [job.waits, job.settling];
+    };
+    assert.deepEqual(await seen(), [null, true]);
+    assert.deepEqual(await seen({ ...view, goingOn: true }), [null, undefined]);
+    for (const then of moments.splice(0)) then();
+    assert.deepEqual(await seen(), ["form", undefined]);
+  }));
+
+void test("a next step that nothing started waits on the person beside its Continue, as in the list", () =>
+  inWorkspace(async (workspace, folder) => {
+    const application = await approvedFill(workspace, folder, [ORCHARD]);
+    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
+    const view = await viewOf(workspace, application);
+    const { retry, waits, ended } = await phoneViewOf(workspace, view);
+    assert.deepEqual([retry, waits, ended], [{ searchModel: null }, "next", null]);
+    // They took its tab at the computer since.
+    const taken = await phoneViewOf(workspace, view, undefined, { persons: () => true });
+    assert.deepEqual([taken.retry, taken.waits], [null, "form"]);
+  }));

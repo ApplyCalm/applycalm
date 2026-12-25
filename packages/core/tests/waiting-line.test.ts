@@ -16,6 +16,7 @@ import { DATABASE_FILE, storageLayer } from "../src/storage.ts";
 import { listThreadStates, setSnoozed } from "../src/threads.ts";
 import { moveApplication, placeOf, undoArchive } from "../src/tracking.ts";
 import {
+  askedNow,
   joinLine,
   moveInLine,
   startWaiting,
@@ -165,6 +166,30 @@ void test("an entry is the last one's to ask, and a phone's leaves with what it 
         // The person asks at the computer now, where the phone's yes to a model does not count.
         yield* joinLine(first, {});
         assert.deepEqual(yield* kept, entry);
+      }),
+    );
+  }));
+
+void test("a press on an entry changes that entry alone, and nothing once it left the line", () =>
+  inFolder(async (folder) => {
+    await run(
+      storageLayer(folder),
+      Effect.gen(function* () {
+        const [asleep, settled, waits] = yield* three;
+        yield* joinLine(waits, { handedBack: true, phone: { id: 7 } });
+        assert.equal(yield* askedNow(waits, { phone: { id: 8 } }), true);
+        const entry = { application: waits, handedBack: true };
+        const kept = Effect.map(waitingLine, (line) => line.at(-1));
+        assert.deepEqual(yield* kept, { ...entry, phone: { id: 8 } });
+        assert.equal(yield* askedNow(waits, {}), true);
+        assert.deepEqual(yield* kept, entry);
+        yield* setSnoozed(asleep, "2999-01-01T00:00:00.000Z");
+        yield* setSettled(settled, true);
+        const before = yield* listThreadStates;
+        assert.equal(yield* askedNow(asleep, { phone: { id: 7 } }), false);
+        assert.equal(yield* askedNow(settled, {}), false);
+        assert.deepEqual(yield* listThreadStates, before);
+        assert.deepEqual(yield* order, [waits]);
       }),
     );
   }));

@@ -5,6 +5,7 @@ import { dueTurn } from "@applycalm/core/fit";
 import { leaveLine } from "@applycalm/core/leave-line";
 import { changeStatus } from "@applycalm/core/runs";
 import {
+  askedNow,
   joinLine,
   type Joins,
   moveInLine,
@@ -111,12 +112,6 @@ function pageUses() {
   };
 }
 
-/** Whether the person left alone, since a request, the page of its application and its form. */
-interface Since {
-  readonly unused: () => boolean;
-  readonly unsent: () => boolean;
-}
-
 /** What this start of the app knows of the applications at work and in the line. */
 const lineKnown = () => ({
   // How many chains of turns of each application are not over yet.
@@ -199,18 +194,25 @@ function lineKept(
   return { drop, line };
 }
 
-/** Ends the yes for a reset of `one`, which stays whose it was. A press starts it without one. */
-async function endsYes(workspace: Workspace, { limit, ...one }: Waiting): Promise<Waiting> {
-  const { application, phone } = one;
-  if (limit !== undefined) await workspace(joinLine(application, phone ? { phone } : {}));
-  return one;
+/**
+ * Keeps a press of Start now on `one` before its turn starts, with no yes for a reset, as that is for
+ * one agent only. A phone's press leaves it whose it was, and one at the computer makes it the
+ * person's. False means that it left the line since, and stays out.
+ */
+async function keepsPress(
+  workspace: Workspace,
+  { application, limit, phone }: Waiting,
+  byPhone: boolean,
+): Promise<boolean> {
+  if (limit === undefined && (byPhone || phone === undefined)) return true;
+  return workspace(askedNow(application, byPhone && phone !== undefined ? { phone } : {}));
 }
 
 /** Who is at work and who waits: the line as kept, and what is known of it. */
 function lineEntries(options: LineOptions) {
   const { workspace, kept, changed } = options;
   const known = lineKnown();
-  const { chains, asked, takesPage, unstarted } = known;
+  const { chains, asked, takesPage, uses, sends, unstarted } = known;
   const { drop, line } = lineKept(options, known);
   const wake = wakes(workspace, known);
   const entry = async (application: number) =>
@@ -242,31 +244,31 @@ function lineEntries(options: LineOptions) {
     else if (!refused && asks.stands?.() !== false) await join(application, asks);
   };
   const free = (application: number) => chains.size === 0 && kept.room(application);
-  // Kept before its turn starts, as the app can quit in between.
-  const takeOver = async (application: number) => {
-    const { phone, limit } = (await entry(application)) ?? {};
-    if (phone !== undefined || limit !== undefined) await workspace(joinLine(application, {}));
+  /** Whether the person left alone, since this was asked, what a turn of `application` takes. */
+  const aloneSince = (application: number) => {
+    const [unused, unsent] = [uses.unusedSince(application), sends.unusedSince(application)];
+    // A turn that opens a page of its own stops only for a form the person sent since.
+    return () => (takesPage.get(application) === true ? unused() : unsent());
   };
   return {
     ...known,
     line,
     drop,
     wake,
-    /** Keeps the entry of `application` as the person's, who asked for it at the computer now. */
-    takeOver,
+    aloneSince,
     /** Puts `application` in the line, or answers that its turns may run now. */
-    joins: async (application: number, asks: Asks, since: Since): Promise<boolean> => {
+    joins: async (application: number, asks: Asks, alone: () => boolean): Promise<boolean> => {
       if (asks.atOnce === true) return false;
       if (free(application)) {
-        if (asks.phone === undefined) await takeOver(application);
+        const one = asks.phone === undefined ? await entry(application) : undefined;
+        if (one !== undefined) await keepsPress(workspace, one, false);
         // A Hand back can have taken the line meanwhile, so it is asked again.
         if (free(application)) return false;
       }
       const due = await workspace(dueTurn(application));
       if (due === "none" || due === "noCv") return false;
       await joinStanding(application, asks);
-      const taken = takesPage.get(application) === true && !since.unused();
-      if (taken || !since.unsent()) await drop(application, false);
+      if (!alone()) await drop(application, false);
       return true;
     },
     entry,
@@ -299,24 +301,27 @@ function lineChains({ chains, asked, left, unstarted }: Entries, free: () => voi
 /** Starts the turns of the entries, one chain of turns at a time. */
 function lineTurns(options: LineOptions, entries: Entries) {
   const { kept, changed, quitting } = options;
-  const { chains, asked, takesPage, uses, sends, unstarted } = entries;
+  const { chains, asked, unstarted } = entries;
   const steps = oneAtATime();
   const { count, enter, leave } = lineChains(entries, () => void next().catch(options.failed));
   const begin = (one: Waiting) => {
     const { application } = one;
     const asks = asked.get(application) ?? {};
-    // A turn that opens a page of its own stops only for a form the person sent since.
-    const pressed = takesPage.get(application) === true ? uses : sends;
-    const unused = pressed.unusedSince(application);
+    const unused = entries.aloneSince(application);
     const before = options.latestRun(application);
     enter(application);
     const turns = async () => {
       try {
         await options.start(one, asks, unused);
       } finally {
-        // A run takes the entry out as it begins. One that never began has nothing to wait for.
-        if (!quitting.now && options.latestRun(application) === before) unstarted.add(application);
+        const began = quitting.now || options.latestRun(application) !== before;
+        // The person's own entry, which a phone removed since had started, waits for their Continue.
+        const waitsOn = one.phone === undefined && asks.pressed?.() === false;
+        // A run takes the entry out as it begins. Any other has nothing to wait for.
+        if (!began && !waitsOn) unstarted.add(application);
         leave(application);
+        // Beside another one at work nothing else reads the line, and tells the page of this one.
+        if (!began) changed(application);
       }
     };
     void turns().catch(options.failed);
@@ -332,12 +337,9 @@ function lineTurns(options: LineOptions, entries: Entries) {
       else if (line[0] !== undefined) changed(line[0].application);
     });
   const up: LineUp = async (application, asks, turns) => {
-    const since = {
-      unused: uses.unusedSince(application),
-      unsent: sends.unusedSince(application),
-    };
+    const alone = entries.aloneSince(application);
     const waits = async () => {
-      if (!chains.has(application) && (await entries.joins(application, asks, since))) return true;
+      if (!chains.has(application) && (await entries.joins(application, asks, alone))) return true;
       enter(application);
       return false;
     };
@@ -406,25 +408,23 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
       }),
     startNow: (application, asker = THE_PAGE) => {
       const known = asked.has(application);
+      const alone = entries.aloneSince(application);
+      const byPhone = asker.phone !== undefined;
       return steps.inTurn(async () => {
         checkStill(asker);
         const one = await entries.entry(application);
+        const free = one && !chains.has(application) && kept.room(application);
+        const keeps = free && (await keepsPress(workspace, one, byPhone));
         // The person used its page since, so it leaves the line and nothing is said of its tab.
-        if (known && !asked.has(application)) return true;
-        if (one === undefined || chains.has(application) || !kept.room(application)) return false;
-        // Whoever asked for it stays the one who did, as a phone may be removed before it starts.
-        if (asker.phone !== undefined) {
-          asked.set(application, { ...asked.get(application), pressed: asker.still });
-          begin(await endsYes(options.workspace, one));
-          return true;
-        }
-        // They press for it at the computer now, so it is no phone's any more. It also needs no yes
-        // for a reset, which holds for one agent only.
+        if (known && !alone()) return true;
+        if (!one || !keeps) return false;
         const { phone, limit: _yes, ...theirs } = one;
-        await entries.takeOver(application);
         const { pressed: _phones, ...asks } = asked.get(application) ?? {};
-        asked.set(application, phone?.again === true ? { ...asks, again: true } : asks);
-        begin(theirs);
+        const again = !byPhone && phone?.again === true ? { again: true as const } : {};
+        asked.set(application, { ...asks, ...again, ...(byPhone ? { pressed: asker.still } : {}) });
+        // A phone removed meanwhile starts nothing, and what it pressed waits for the person.
+        checkStill(asker);
+        begin(byPhone && phone !== undefined ? { ...theirs, phone } : theirs);
         return true;
       });
     },

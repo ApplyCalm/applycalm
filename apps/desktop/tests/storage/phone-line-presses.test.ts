@@ -76,6 +76,23 @@ void test("a phone's Continue goes on once its turn comes while the phone is all
   ),
 );
 
+void test("the person starts at once what a phone, allowed no more, had woken", LIMIT, (t) =>
+  withPhone((desk, phone) =>
+    afterRestart({ desk, signal: t.signal }, async (_again, app, waited) => {
+      let allowed = true;
+      await app.line.goOn(phoneAsker(() => allowed, phone));
+      assert.equal(await whyOf(app, waited), "turn");
+      const before = await app.count(waited);
+      // Phone access goes off, which takes no phone away.
+      allowed = false;
+      assert.equal(await app.line.startNow(waited), true);
+      await app.release();
+      await app.began(waited, before);
+      await app.quiet();
+    }),
+  ),
+);
+
 void test("what the person asks for after a phone's Continue is theirs alone", LIMIT, (t) =>
   withPhone((desk, phone) =>
     afterRestart({ desk, signal: t.signal }, async (again, app, waited) => {
@@ -90,23 +107,56 @@ void test("what the person asks for after a phone's Continue is theirs alone", L
   ),
 );
 
-void test("a phone removed right after its Start now stops nobody and starts nothing", LIMIT, (t) =>
+// The person removes the phone between the press's own step and the start of its turn. Each round
+// removes it one question later, until the turn has a run and is the person's to stop.
+void test("an entry whose phone is removed right after its Start now waits on", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const app = await started(desk, t.signal);
+    const waited = await readJob(desk.workspace, app.folder);
+    await app.jobs.goOnUnlessAtWork(waited, LINK);
+    const before = await app.count(waited);
+    let refusals = 0;
+    for (let allowed = 1; (await app.count(waited)) === before; allowed += 1) {
+      assert.ok(allowed < 30, "The turn starts in the end");
+      let asked = 0;
+      const removed = phoneAsker(() => (asked += 1) <= allowed, phone);
+      // A phone removed while its press is kept hears that it may not, and one removed later starts
+      // a turn that ends before its run.
+      await app.line
+        .startNow(waited, removed)
+        .catch((error: unknown) => assert.match(String(error), /not allowed any more/));
+      await app.until(async () => !app.line.atWork(waited) || (await app.count(waited)) > before);
+      if ((await app.count(waited)) > before) break;
+      refusals += 1;
+      assert.equal(await app.line.placeOf(waited), "waits");
+      assert.equal(await whyOf(app, waited), "restart");
+      // It still stands there for the person, so the computer offers no Try again for it.
+      assert.equal(await notes(desk.workspace, waited), 0);
+    }
+    assert.ok(refusals > 0);
+    await app.release();
+    await app.quiet();
+  }),
+);
+
+void test("the person's own Continue starts what a removed phone left in the line", LIMIT, (t) =>
   withPhone(async (desk, phone) => {
     const app = await started(desk, t.signal);
     const waited = await readJob(desk.workspace, app.folder);
     await app.jobs.goOnUnlessAtWork(waited, LINK);
     const before = await app.count(waited);
     let asked = 0;
-    // The person removes it between the press's own step and the start of its turn.
-    const removed = phoneAsker(() => (asked += 1) === 1, phone);
+    // The person removes it once the turn is on its way.
+    const removed = phoneAsker(() => (asked += 1) <= 2, phone);
     assert.equal(await app.line.startNow(waited, removed), true);
     await app.until(() => !app.line.atWork(waited));
-    assert.equal(await app.count(waited), before);
+    // The turn it was to take over from works on.
     assert.equal(app.jobs.working(app.first), true);
-    // The computer offers Try again for it.
-    assert.equal(await notes(desk.workspace, waited), 1);
-    assert.deepEqual(await app.line.placeOf(waited), "out");
     await app.release();
+    await app.until(async () => (await app.line.view()).running === null);
+    assert.equal(await app.count(waited), before);
+    await app.line.goOn();
+    await app.began(waited, before);
     await app.quiet();
   }),
 );

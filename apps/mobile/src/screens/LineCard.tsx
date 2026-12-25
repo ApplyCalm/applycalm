@@ -23,7 +23,7 @@ interface LineCardProps {
   readonly onPress: (press: LinePress) => void;
 }
 
-/** Why entries from before a restart do not start, with the way on. */
+/** Why entries that wait for the person's Continue do not start, with the way on. */
 function AfterRestart({ off, onPress }: Pick<LineCardProps, "off" | "onPress">) {
   const { t } = useTranslation();
   return (

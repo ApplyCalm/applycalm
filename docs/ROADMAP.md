@@ -149,7 +149,7 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 
 Prepare five applications on the desktop, walk away, and finish all five from a phone, including one verification step.
 
-`phone-five.e2e.ts` does this with the phone app's own code on five local forms. A person with a real phone and real forms has not done it yet.
+`phone-five.e2e.ts` does this on five local forms with the phone app's own calls and its choice of the next application, without its screens. A person with a real phone and real forms has not done it yet.
 
 ---
 

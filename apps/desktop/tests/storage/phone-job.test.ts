@@ -6,7 +6,6 @@ import { addApplication, recordJob } from "@applycalm/core/applications";
 import { askApproval, endTurn } from "@applycalm/core/approvals";
 import { listCvs } from "@applycalm/core/cvs";
 import { keepOriginal, withOriginals } from "@applycalm/core/cv-originals";
-import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { handOff } from "@applycalm/core/fill";
 import { proposeCv } from "@applycalm/core/fit";
 import { noteHeld, noteLetGo } from "@applycalm/core/held-forms";
@@ -29,24 +28,13 @@ import { approveTailoring, keepTailoring } from "@applycalm/core/tailor";
 import { askForChanges } from "@applycalm/core/tailor-ask";
 import { moveApplication } from "@applycalm/core/tracking";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
-import { Schema } from "effect";
 import { saveApproval, toApprove, withOwnFile } from "../../src/main/cv-approval.ts";
 import { tailoredView } from "../../src/main/cv-approve.ts";
-import { phoneJob } from "../../src/main/phone-job.ts";
-import type { Workspace } from "../../src/main/workspace.ts";
 import type { JobView } from "../../src/shared/job.ts";
 import { shared, waiting } from "./approval-setup.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace, setup } from "./job-run-setup.ts";
-import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
-
-/** The phone's view, which its own schema takes as it is. `user` had the tab last. */
-async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
-  const now = { ...NO_TAB, user, ...tab };
-  const job = await phoneJob(readOf(workspace, now.persons), view, now);
-  assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
-  return job;
-}
+import { phoneViewOf, viewOf } from "./phone-view.ts";
 
 const NOTHING = {
   questions: [],
@@ -375,18 +363,6 @@ void test("Try again is not there once the guard refused a button and the agent 
     const { retry, waits } = await phoneViewOf(workspace, view);
     // The page is the person's, who hands it back there.
     assert.deepEqual([view.fillDue, retry, waits], [true, null, "form"]);
-  }));
-
-void test("a next step that nothing started waits on the person beside its Continue, as in the list", () =>
-  inWorkspace(async (workspace, folder) => {
-    const application = await approvedFill(workspace, folder, [ORCHARD]);
-    await workspace(endRun(await workspace(startRun(application, "codex")), "ended"));
-    const view = await viewOf(workspace, application);
-    const { retry, waits, ended } = await phoneViewOf(workspace, view);
-    assert.deepEqual([retry, waits, ended], [{ searchModel: null }, "next", null]);
-    // They took its tab at the computer since.
-    const taken = await phoneViewOf(workspace, view, undefined, { persons: () => true });
-    assert.deepEqual([taken.retry, taken.waits], [null, "form"]);
   }));
 
 void test("Try again is not there for a form handed over as ready, also after a message", () =>

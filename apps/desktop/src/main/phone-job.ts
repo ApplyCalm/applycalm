@@ -189,6 +189,7 @@ export async function phoneJob(
   const { application, runs, turnId } = view;
   const id = Number(application.id);
   const waiting = waitsOf(await waits(id), tab.locked);
+  const settling = waiting.waits === null && waits.settling(id);
   const cards = await workspace(cardsOf(id));
   const kin = await workspace(listKin);
   const events = runs.flatMap((run) => run.events);
@@ -203,6 +204,7 @@ export async function phoneJob(
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,
     retry: await phoneRetry(workspace, view, tab),
+    ...(settling && !busy ? { settling } : {}),
     questions: cards.questions.map(
       ({ number, question, draft, saveable, yesNo, original, options }) => ({
         number,

@@ -1,9 +1,13 @@
 // What the page shows of an application, for the tests of what a phone gets of it.
+import assert from "node:assert/strict";
 import { waitsOrNext } from "@applycalm/core/next-step";
+import { PhoneJob } from "@applycalm/core/phone-link/job";
+import { Schema } from "effect";
 import type { i18n } from "i18next";
 import { listedOf } from "../../src/main/applications-view.ts";
 import { waitingCard } from "../../src/main/cv-approval.ts";
 import { dueShown } from "../../src/main/job-resume.ts";
+import { phoneJob } from "../../src/main/phone-job.ts";
 import { runAgent, shownAgent } from "../../src/main/run-agent.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -21,10 +25,19 @@ export const NO_TAB = {
 } as const;
 
 /** What waits in `workspace`, asked at once, as a next step stood its moment before. */
-export const readOf = (workspace: Workspace, persons = (_application: number) => false) => ({
-  workspace,
-  waits: (application: number) => workspace(waitsOrNext(application, persons(application))),
-});
+export const readOf = (workspace: Workspace, persons = (_application: number) => false) => {
+  const waits = (application: number) =>
+    workspace(waitsOrNext(application, persons(application) ? "taken" : undefined));
+  return { workspace, waits: Object.assign(waits, { settling: () => false }) };
+};
+
+/** The phone's view, which its own schema takes as it is. `user` had the tab last. */
+export async function phoneViewOf(workspace: Workspace, view: JobView, user?: number, tab = {}) {
+  const now = { ...NO_TAB, user, ...tab };
+  const job = await phoneJob(readOf(workspace, now.persons), view, now);
+  assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
+  return job;
+}
 
 /** What the page shows of the application, as jobView in job-view.ts reads it with no window. */
 export async function viewOf(

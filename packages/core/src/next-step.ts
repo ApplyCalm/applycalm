@@ -1,7 +1,7 @@
 // The step an application is due after a turn that ended, which waits for the person's Continue
 // when nothing starts it. A notification and the phone's list tell of it (T3_FEATURES §2).
 import { Effect } from "effect";
-import { type Attention, attentionOf, canWait } from "./attention.ts";
+import { type Attention, attentionOf, canWait, isHold, type PagesHand } from "./attention.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { leftToPerson } from "./resume.ts";
 import { leftUndone, runsOf } from "./runs.ts";
@@ -15,10 +15,11 @@ export const IN_THE_TAB: ReadonlySet<DueTurn> = new Set<DueTurn>(["search", "job
 /**
  * The step after the last turn of `application` that has not started, if any. A turn that failed or
  * that the person stopped led to none, and one in the line or put aside waits on purpose. One in a
- * page the person has waits for their Hand back: the runs say so, or `persons` for one they took
- * since. Between two turns this holds for a moment, so whoever tells of it waits that moment first.
+ * page the person has waits for their Hand back. The app knows as `page` how they came to it, and
+ * the runs only that they have it. Between two turns this holds for a moment, so whoever tells of it
+ * waits that moment first.
  */
-export const nextStep = (application: number, persons = false) =>
+export const nextStep = (application: number, page?: PagesHand) =>
   Effect.gen(function* () {
     if (!(yield* canWait(application))) return undefined;
     const last = (yield* runsOf(application)).at(-1);
@@ -27,26 +28,30 @@ export const nextStep = (application: number, persons = false) =>
     if (due === "none" || due === "noCv") return undefined;
     if (yield* waitsInLine(application)) return undefined;
     if ((yield* resting).has(application)) return undefined;
-    const theirs = IN_THE_TAB.has(due) && (persons || (yield* leftToPerson(application)));
-    const waits: Attention = theirs
-      ? { kind: "form", key: `page:${String(last.id)}`, theirs }
-      : { kind: "next", key: `next:${String(last.id)}` };
+    const kept = (yield* leftToPerson(application)) ? "taken" : undefined;
+    const hand = IN_THE_TAB.has(due) ? (page ?? kept) : undefined;
+    const waits: Attention =
+      hand === undefined
+        ? { kind: "next", key: `next:${String(last.id)}` }
+        : { kind: "form", key: `page:${String(last.id)}`, page: hand };
     return waits;
   });
 
 /** Whether the turn that `application` waits in the line for is what the person answered `waits` with:
- * a retry of what stopped the agent, or their comments on its changes to the CV. */
-const answered = (application: number, { kind }: Attention) =>
+ * a retry of what stopped the agent, or their comments on its changes to the CV. No turn answers for
+ * them that another copy was sent. */
+const answered = (application: number, waits: Attention) =>
   Effect.gen(function* () {
-    if (!(yield* waitsInLine(application))) return false;
+    const { kind } = waits;
+    if (isHold(waits) || !(yield* waitsInLine(application))) return false;
     if (kind === "failed" || kind === "agent") return true;
     return kind === "cvChanges" && (yield* askedTailoring(application)) !== undefined;
   });
 
 /** What `application` waits on the person for now, a next step that has not started among it. */
-export const waitsOrNext = (application: number, persons = false) =>
+export const waitsOrNext = (application: number, page?: PagesHand) =>
   Effect.gen(function* () {
     const waits = yield* attentionOf(application);
-    if (waits === undefined) return yield* nextStep(application, persons);
+    if (waits === undefined) return yield* nextStep(application, page);
     return (yield* answered(application, waits)) ? undefined : waits;
   });

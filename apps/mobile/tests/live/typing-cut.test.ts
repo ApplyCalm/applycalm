@@ -2,6 +2,8 @@
 // on the page and left. The connection is the real one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { type Line, lineOf } from "../../src/live/line.ts";
+import type { LivePage } from "../../src/live/live-page.ts";
 import { START } from "../../src/live/typed.ts";
 import { connection, LIMIT, nextCall } from "../link/phone-here.ts";
 import type { Guest } from "../link/test-computer.ts";
@@ -16,6 +18,22 @@ import {
   taps,
   type Watching,
 } from "./page-here.ts";
+
+/** The line the screen draws under the page, which it tells the page of as it does. */
+function draws({ at, page }: Watching): Line | undefined {
+  const around = { asks: false, held: false, working: false, review: false, reader: false };
+  const shown = page.shown();
+  const drawn = shown.drawn !== undefined;
+  const line = lineOf({ ...shown, ...around, drawn, ended: undefined, ready: at.link.isOpen() });
+  page.drewLine(line);
+  return line;
+}
+
+/** The person leaves the page's screen and opens it again. */
+function leavesAndReturns(page: LivePage): void {
+  page.watched(false);
+  page.watched(true);
+}
 
 /** The connection ends with letters on their way to the page. */
 async function loses({ guest, page, shown }: Watching): Promise<void> {
@@ -45,11 +63,46 @@ void test("a person who put the phone away while it was cut off reads so on the 
     page.watched(true);
     await holds(guest, true);
     await shown(({ yours }) => yours);
-    assert.equal(page.shown().told, "cut");
+    assert.equal(draws(now), "cut");
     // They read it with the page before them.
-    page.watched(false);
-    page.watched(true);
-    assert.equal(page.shown().told, undefined);
+    leavesAndReturns(page);
+    assert.equal(draws(now), "free");
+  }),
+);
+
+/** The computer keeps every phone off the tab for now, and says so in the line's place. */
+const locks = (guest: Guest, yours: boolean) =>
+  guest.end.send({ type: "control", tab: 5, yours, locked: "pointing" });
+
+void test("missing letters are told again when another line stood in their place", LIMIT, () =>
+  onField(async (now) => {
+    const { page, shown } = now;
+    await loses(now);
+    const guest = await returns(now, 2);
+    await locks(guest, false);
+    await shown(({ locked }) => locked !== null);
+    assert.equal(draws(now), "pointing");
+    leavesAndReturns(page);
+    await holds(guest, true);
+    await shown(({ yours, locked }) => yours && locked === null);
+    assert.equal(draws(now), "cut");
+    leavesAndReturns(page);
+    assert.notEqual(draws(now), "cut");
+  }),
+);
+
+void test("letters lost with the page itself are told once the line is free", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.types(`${START}Noor`);
+    await hears(guest, "text");
+    await locks(guest, false);
+    await shown(({ told }) => told === "cut");
+    assert.equal(draws(now), "pointing");
+    leavesAndReturns(page);
+    await holds(guest, false);
+    await shown(({ locked }) => locked === null);
+    assert.equal(draws(now), "cut");
   }),
 );
 

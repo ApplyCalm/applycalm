@@ -22,6 +22,7 @@ import { ANSWERED, JOB } from "../../jobs/open-here.ts";
 const FREE = { ...ANSWERED, waits: null, busy: false, turn: null, ended: null, retry: null };
 const ended = { reason: "stopped" };
 const retry = { searchModel: null };
+const maybeSent = { site: "jobs.example" };
 
 void test("a stop shows once the agent is at rest, and with its Try again", () => {
   assert.equal(stopped(FREE), false);
@@ -178,7 +179,7 @@ void test("Try again sends the comments again only while it shows and none was a
 void test("an application is quiet when nothing waits, runs or has stopped", () => {
   assert.equal(quiet(FREE), true);
   assert.equal(quiet(JOB), false);
-  for (const change of [{ waits: "form" }, { busy: true }, { ended }] as const)
+  for (const change of [{ waits: "form" }, { busy: true }, { ended }, { settling: true }] as const)
     assert.equal(quiet({ ...FREE, ...change }), false);
 });
 
@@ -187,11 +188,17 @@ void test("the next application comes once this one waits for nothing, its Conti
   // The agent works on it, and the person's own Stop leaves nothing to do.
   assert.equal(leadsOn({ ...FREE, busy: true, turn: 4 }), true);
   assert.equal(leadsOn({ ...FREE, ended: { reason: "byPerson" }, retry }), true);
+  // The agent works on the form again, so nobody can say yet what became of it.
+  assert.equal(leadsOn({ ...FREE, maybeSent, busy: true, turn: 4 }), true);
   for (const change of [
     { waits: "question" },
     { waits: "next", retry },
     // Its next step stands since a moment ago, so the computer does not tell of it yet.
     { retry },
+    { settling: true },
+    // Whether the form they sent arrived is still theirs to say.
+    { maybeSent },
+    { maybeSent, busy: true, inLine: true },
   ] as const)
     assert.equal(leadsOn({ ...FREE, ...change }), false);
 });
@@ -204,7 +211,6 @@ void test("a next step that nothing started has its Continue, or waits for the c
 });
 
 void test("a form that may have arrived can be marked as applied, whatever it was handed over for", () => {
-  const maybeSent = { site: "jobs.example" };
   const form = { ...FREE, waits: "form", maybeSent } as const;
   // The site wanted a code, and the person sent the form after it.
   for (const hasPage of [true, false]) {

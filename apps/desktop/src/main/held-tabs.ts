@@ -1,6 +1,7 @@
 // What the held lines ask of the runs' turns (ARCHITECTURE §4.4): which application's line shows a
 // form held on a tab, and the tab given to the person for it.
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
+import type { PagesHand } from "@applycalm/core/attention";
 import type { BrowserActivity } from "../shared/job.ts";
 import { barMoved, holdsPage } from "./fill-control.ts";
 import { browserActivityOf } from "./browser-activity.ts";
@@ -52,6 +53,8 @@ export interface HeldTabs extends PagesKept {
   readonly sentByPerson: (application: number) => void;
   /** Whether the person has `application`'s tab since its last turn, by more than their Stop. */
   readonly personHasTab: (application: number) => boolean;
+  /** How they came to a page of it they have now, by the same rule. */
+  readonly pagesHand: (application: number) => PagesHand | undefined;
 }
 
 /** What the browser and its pane ask of the turns. */
@@ -121,6 +124,12 @@ export function personHasTab(runs: Pick<Runs, "control">, application: number): 
   return control?.owner === "person" && control.stopped !== true;
 }
 
+/** How the person came to the page of `application` they have since its last turn, if they do. */
+function pagesHand(runs: Pick<Runs, "control">, application: number): PagesHand | undefined {
+  if (runs.control.get(application)?.refused === true) return "refused";
+  return personHasTab(runs, application) ? "taken" : undefined;
+}
+
 /**
  * What the held lines ask of the turns, the last tab user read from `lastUser`. `used` hears that
  * the person sent a form of an application, whose page is theirs again.
@@ -139,5 +148,6 @@ export function heldTabs(
       used?.(application, "sent");
     },
     personHasTab: (application: number) => personHasTab(runs, application),
+    pagesHand: (application: number) => pagesHand(runs, application),
   };
 }

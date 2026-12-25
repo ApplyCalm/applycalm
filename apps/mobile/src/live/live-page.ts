@@ -7,6 +7,7 @@ import type { PhoneLink } from "../link/phone-link.ts";
 import { Fingers, type Shows } from "./fingers.ts";
 import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
+import type { Line } from "./line.ts";
 import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
 import type { LiveTab, LiveTabs, TabBar } from "./tabs.ts";
 import type { Emptied, RemoteKey, Strike } from "./typed.ts";
@@ -19,7 +20,8 @@ export interface PageTools {
   readonly tabs: LiveTabs;
   readonly clock: Clock;
   readonly now: () => number;
-  /** The tabs that may miss some of what the person typed, until they typed on or read so there. */
+  /** The tabs that may miss some of what the person typed, until they typed on or read so there,
+   * with the page itself before them. */
   readonly cut: Set<number>;
 }
 
@@ -56,6 +58,8 @@ export class LivePage {
   #onShow: number | undefined;
   /** Whether the line under the page says something newer than the person's last tap. */
   #newer = false;
+  /** Whether the person read, with this page before them, that letters are missing. */
+  #read = false;
   /** What a button asks for ends with this, as the tab or the connection does. */
   #round = 0;
 
@@ -130,6 +134,11 @@ export class LivePage {
     this.#size = size;
     this.#watches(true);
   }
+
+  /** The screen drew `line` under the page. Another line can stand in the place of what was told. */
+  readonly drewLine = (line: Line | undefined): void => {
+    if (line === "cut" && this.#watching !== undefined) this.#read = true;
+  };
 
   /** The person picks another tab of the application. */
   choose(tab: number): void {
@@ -226,17 +235,18 @@ export class LivePage {
   }
 
   #shows(change: Partial<PageShown>): void {
+    if (change.told === "cut" && this.#shown.told !== "cut") this.#read = false;
     this.#shown = { ...this.#shown, ...change };
     for (const changed of this.#listeners) changed();
   }
 
   /** The person or the page went elsewhere, which waits for nothing that is on its way. */
   #leaves(): void {
-    const { tab } = this.#shown;
+    const { tab, told } = this.#shown;
     if (tab !== undefined) {
-      if (this.#typing.ends()) this.#tools.cut.add(tab.id);
-      // The line was under the page itself, so they read it.
-      else if (this.#watching !== undefined) this.#tools.cut.delete(tab.id);
+      const unread = told === "cut" && !this.#read;
+      if (this.#typing.ends() || unread) this.#tools.cut.add(tab.id);
+      else if (this.#read) this.#tools.cut.delete(tab.id);
     }
     this.#ends();
   }
@@ -250,6 +260,7 @@ export class LivePage {
     this.#round += 1;
     this.#watching = undefined;
     this.#at = undefined;
+    this.#read = false;
     this.fingers.cancel();
     this.#typing.ends();
     return this.#inputs.forget();
