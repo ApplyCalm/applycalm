@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
 - 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
 - 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
 - 2026-12-25 A job the agent suggests fits its card in the smallest window, and the feed names it, links to it once added and says when adding it failed. A card says when it asks because the agent looked at your other applications.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
 - 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
-- 2026-12-24 Tools list, search and read the other applications of a person and propose a new one. No turn has them yet.
