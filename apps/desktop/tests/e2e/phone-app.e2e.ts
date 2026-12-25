@@ -39,6 +39,23 @@ async function scrolls(mine: App, at: Page) {
   await mine.shown("the full page", ({ drawn }) => drawn?.picture.height === FULL.height);
 }
 
+/** The person takes the tab, and the phone's own bars then leave the page less room. */
+async function takesWithLessRoom(mine: App) {
+  const less = { width: FULL.width, height: 520 };
+  const stop = mine.page.listen(() => {
+    if (!mine.page.shown().yours) return;
+    stop();
+    mine.sized(less);
+  });
+  await mine.page.takeControl();
+  const { drawn: first } = await mine.shown("the lower page", ({ drawn }) => {
+    const { width, height } = drawn?.picture ?? {};
+    return width === less.width && height === less.height;
+  });
+  // The note of the first picture of a size can have the size before, so another one follows.
+  await mine.shown("the next picture", ({ drawn }) => (drawn?.key ?? 0) > (first?.key ?? 0));
+}
+
 const holds = (at: Locator, text: string) =>
   until(`the field to hold ${text}`, async () => (await at.inputValue()) === text || undefined);
 
@@ -167,8 +184,8 @@ void test(
       mine.link.front();
       await mine.shown("a new picture", (one) => one.drawn !== undefined && !one.old);
       assert.equal(mine.page.shown().box, undefined);
-      await mine.page.takeControl();
-      await mine.shown("the narrow page", (one) => one.drawn?.picture.width === FULL.width);
+      await takesWithLessRoom(mine);
+      assert.equal(await mine.answerTo(frame.locator("h1")), "sent");
       await continues(mine, frame.locator("#next"));
       const code = frame.locator("#code");
       await shown(code, { timeout: STEP_MS });
