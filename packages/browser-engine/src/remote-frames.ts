@@ -403,11 +403,14 @@ const FIELD = `() => {
   while (one?.shadowRoot?.activeElement) one = one.shadowRoot.activeElement;
   if (one?.tagName === "TEXTAREA" || one?.isContentEditable) return "lines";
   if (one?.tagName !== "INPUT") return "none";
+  // One that shows its password for a while says so in what a browser may fill in there.
+  if (one.type === "password" || /password/.test(one.autocomplete)) return "password";
   return /^(button|checkbox|color|file|image|radio|range|reset|submit)$/.test(one.type) ? "none" : "line";
 }`;
-const readField = Schema.decodeUnknownSync(Schema.Literals(["line", "lines", "none"]));
+const readField = Schema.decodeUnknownSync(Schema.Literals(["line", "lines", "password", "none"]));
 
-/** Whether `frame`'s focus is in a field of one line, in one of many lines, or in none it knows. */
+/** Whether `frame`'s focus is in a field of one line, in one of many lines, in one for a password,
+ * which has one line too, or in none it knows. */
 export async function fieldIn(page: WebContents, frame: Frame) {
   return readField((await inFrame(page, frame, { script: FIELD, gives: "value" })).value);
 }

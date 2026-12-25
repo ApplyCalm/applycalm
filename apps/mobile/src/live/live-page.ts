@@ -72,7 +72,7 @@ export class LivePage {
       changed: () => {
         const typing = this.#typing.value;
         if (typing === undefined) this.fingers.keeps(undefined);
-        this.#shows({ typing });
+        this.#shows(typing === undefined ? { typing, secret: false } : { typing });
       },
       failed: (became) =>
         this.#shows({ told: became === "unheard" ? "cut" : (TOLD[became] ?? "cut") }),
@@ -148,8 +148,8 @@ export class LivePage {
     this.#tools.link.tell({ type: "seen", picture: next.picture.number });
   }
 
-  /** The phone's own field holds `value` now. */
-  readonly types = (value: string) => this.#typing.types(value);
+  /** The phone's own field holds `value` now. `first` is the first change since it is in use. */
+  readonly types = (value: string, first = false) => this.#typing.types(value, first);
   readonly presses = (key: RemoteKey) => this.#typing.strikes(key);
   readonly stopsTyping = () => this.#typing.closes();
 
@@ -330,6 +330,7 @@ export class LivePage {
     if (message.type === "box") this.#shows({ box: message.box ?? undefined, answering: false });
     if (message.type !== "field" || this.#typing.tapping) return;
     if (!message.takesText || !this.#shown.yours) return this.#stops(this.#typing.shuts());
+    this.#shows({ secret: message.password === true });
     this.#typing.opens();
     this.fingers.keeps(this.#at);
   }

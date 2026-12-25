@@ -22,6 +22,15 @@ const UNIT = new RegExp(
 /** What each Backspace takes of `text`, in its order. */
 export const unitsOf = (text: string): readonly string[] => text.match(UNIT) ?? [];
 
+/** The phone's field with `value` in place of all it held. An iPhone empties a field for a password
+ * at the first key in it, and `before` is what it held, which the person took nothing of. */
+export function afterEmptied(before: string, value: string): string {
+  if (value !== "") return before + value;
+  return before === START
+    ? ""
+    : before.slice(0, before.length - (unitsOf(before).at(-1) ?? "").length);
+}
+
 /** The computer keeps this many inputs waiting at most, and takes a text of this length. */
 const MOST_BACK = 24;
 const LONGEST = 4000;

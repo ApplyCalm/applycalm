@@ -7,21 +7,17 @@ interface PageFieldProps {
   readonly page: LivePage;
   /** What it holds, or undefined while the page has no field for it. */
   readonly typing: string | undefined;
+  /** Whether that is a password. */
+  readonly secret: boolean;
 }
 
 /**
  * The phone's own field, which nobody sees. It opens the keyboard for the field in the picture, as
- * in T3 Code's preview, and what is typed goes there. It asks the keyboard for no corrections and
- * no saved passwords.
+ * in T3 Code's preview, and what is typed goes there. A password has one of its own, as an iPhone
+ * then puts other makers' keyboards away and Android's learns nothing.
  */
-export function PageField({ page, typing }: PageFieldProps) {
-  const { t } = useTranslation();
-  const field = useRef<ComponentRef<typeof TextInput>>(null);
+export function PageField({ page, typing, secret }: PageFieldProps) {
   const open = typing !== undefined;
-  useEffect(() => {
-    if (open) field.current?.focus();
-    else field.current?.blur();
-  }, [open]);
   useEffect(() => {
     // Android's Back puts the keyboard away and leaves the field in use, so no tap could open it.
     if (!open || Platform.OS !== "android") return undefined;
@@ -29,21 +25,55 @@ export function PageField({ page, typing }: PageFieldProps) {
     return () => listener.remove();
   }, [open, page]);
   return (
+    <>
+      <OwnField page={page} typing={secret ? undefined : typing} />
+      <OwnField page={page} typing={secret ? typing : undefined} secret />
+    </>
+  );
+}
+
+interface OwnFieldProps {
+  readonly page: LivePage;
+  readonly typing: string | undefined;
+  readonly secret?: boolean;
+}
+
+/** One of the two, in use while it has `typing`. It asks the keyboard for no corrections and no
+ * saved passwords. */
+function OwnField({ page, typing, secret = false }: OwnFieldProps) {
+  const { t } = useTranslation();
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const first = useRef(true);
+  const open = typing !== undefined;
+  useEffect(() => {
+    if (open) field.current?.focus();
+    else field.current?.blur();
+  }, [open]);
+  return (
     <TextInput
       ref={field}
       accessibilityLabel={t("live.typing")}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? "yes" : "no-hide-descendants"}
       value={typing ?? ""}
-      onChangeText={page.types}
+      onChangeText={(value) => {
+        page.types(value, secret && first.current);
+        first.current = false;
+      }}
       onSubmitEditing={() => page.presses("Enter")}
-      onBlur={page.stopsTyping}
+      // The other one takes over at times, and the keyboard stays.
+      onBlur={() => {
+        if (open) page.stopsTyping();
+      }}
       // An iPhone gives the focus back once a sheet closes, though the page's field is gone by then.
       onFocus={() => {
+        first.current = true;
         if (!open) field.current?.blur();
       }}
-      // Of several lines, so that a text someone pastes keeps them. The Return key is the page's.
-      multiline
+      // Of several lines, so that a text someone pastes keeps them. A password has one line. The
+      // Return key is the page's.
+      multiline={!secret}
+      secureTextEntry={secret}
       submitBehavior="submit"
       // Return can send the form, as in any browser. Android would draw it as Done.
       returnKeyType={Platform.OS === "android" ? "go" : "default"}

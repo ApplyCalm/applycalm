@@ -135,6 +135,8 @@ const Field = Schema.Struct({
   type: Schema.Literal("field"),
   tab: Id,
   takesText: Schema.Boolean,
+  /** The text is a password, which no keyboard may learn. */
+  password: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** The drop-down list the person opened, which no picture shows, or null once it is closed. */

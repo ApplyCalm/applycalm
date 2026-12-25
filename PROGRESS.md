@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A password typed on the phone has a field of its own there, so an iPhone keeps other makers' keyboards away and Android's learns nothing.
 - 2026-12-25 Hand back on the phone waits for the letters still on their way, and a person who left too soon reads that some may be missing.
 - 2026-12-25 The phone's keyboard closes as the page goes to another one, and only a tap or a choice opens it.
 - 2026-12-25 Emptying the phone's field in one go takes out of the page all that was typed.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An application goes on by itself once a usage limit resets, by the person's yes. It takes its place in the waiting line, and starts nothing while the person has the tab or a form or question waits.
 - 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
 - 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
-- 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.

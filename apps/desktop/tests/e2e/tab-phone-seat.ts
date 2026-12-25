@@ -73,7 +73,7 @@ const uses = (opening: Opening) =>
     const held = await controlOf(phone);
     const width = await widthOf(page);
     const tap = await phone.taps(NAME);
-    const { takesText } = await phone.next("field");
+    const { takesText, password } = await phone.next("field");
     const typed = await phone.makes({ type: "text", text: WORDS });
     const erased = await phone.makes({ type: "key", key: "Backspace" });
     const value = await inPage(page, `${NAME}.value`);
@@ -87,6 +87,7 @@ const uses = (opening: Opening) =>
       width,
       tap,
       takesText,
+      password: password ?? null,
       typed,
       erased,
       value,

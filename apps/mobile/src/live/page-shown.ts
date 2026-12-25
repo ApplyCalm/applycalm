@@ -63,6 +63,8 @@ export interface PageShown {
   readonly asking: Asked | undefined;
   /** What the phone's own field holds, or undefined while the keyboard is closed. */
   readonly typing: string | undefined;
+  /** Whether that is a password, which no keyboard may learn. */
+  readonly secret: boolean;
   readonly list: List | undefined;
   readonly box: Box | undefined;
   /** Whether the answer to `box` is on its way. */
@@ -82,11 +84,13 @@ export const NOTHING: PageShown = {
   told: undefined,
   asking: undefined,
   typing: undefined,
+  secret: false,
   list: undefined,
   box: undefined,
   answering: false,
 };
 /** What is known of one tab alone. */
-const { drawn, coming, old, yours, locked, told, asking, typing, list, box, answering } = NOTHING;
-const done = { told, asking, typing, list, box, answering };
+const { drawn, coming, old, yours, locked, told, asking, typing, secret, list, box, answering } =
+  NOTHING;
+const done = { told, asking, typing, secret, list, box, answering };
 export const NEW_TAB = { drawn, coming, old, yours, locked, ...done };
