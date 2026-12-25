@@ -250,10 +250,12 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers:
   throw new PiFailure({ step: "closed" });
 }
 
-async function prepare(rpc: Rpc, selected: PiModel, effort: string | undefined) {
+// With no `selected` model, the person's own arguments name the one Pi runs.
+async function prepare(rpc: Rpc, selected: PiModel | undefined, effort: string | undefined) {
   const current = state(await rpc.request("get_state"));
+  const { provider, id } = selected ?? current.model;
   const matches = (item: typeof current) =>
-    item.model.provider === selected.provider && item.model.id === selected.id;
+    item.model.provider === provider && item.model.id === id;
   if (!matches(current)) throw new PiFailure({ step: "selection" });
   if (effort === undefined) return current;
   if (!piThinkingLevels(current.model).some((level) => level === effort))
@@ -266,7 +268,12 @@ async function prepare(rpc: Rpc, selected: PiModel, effort: string | undefined) 
   return applied;
 }
 
-export const runPi = (command: Command, turn: HarnessTurn, selected: PiModel, effort?: string) =>
+export const runPi = (
+  command: Command,
+  turn: HarnessTurn,
+  selected: PiModel | undefined,
+  effort?: string,
+) =>
   session(command, (rpc) =>
     Effect.gen(function* () {
       const current = yield* call("state", () => prepare(rpc, selected, effort)).pipe(

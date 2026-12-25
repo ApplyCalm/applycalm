@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { acpModels, AcpFailure } from "../acp/client.ts";
 import {
   OPENCODE_LEVELS,
+  openCodeArguments,
   openCodeEnvironment,
   type OpenCodeLaunch,
   windowsPolicy,
@@ -22,6 +23,7 @@ export function launchFor(setup: Installation, cwd: string, source: ModelSource)
     path: setup.path,
     configDir: join(cwd, "config"),
     home: join(cwd, "home"),
+    ...(setup.typed ? { typed: setup.typed } : {}),
     ...(source === "direct"
       ? { dataHome: setup.dataHome ?? join(setup.home, ".local", "share") }
       : {}),
@@ -57,7 +59,8 @@ export const connections = (launch: OpenCodeLaunch, cwd: string) =>
           windowsHide: true,
         },
       );
-      return { keys: directProviders(stdout), keyless: keylessSearch(stdout) };
+      const typed = Object.keys(launch.typed?.variables ?? {});
+      return { keys: directProviders(stdout, typed), keyless: keylessSearch(stdout) };
     },
     catch: () => new AcpFailure({ step: "sign-in" }),
   });
@@ -83,7 +86,7 @@ export const inspectOpenCode = (
         {
           program: launch.program,
           cwd,
-          args: ["acp"],
+          args: openCodeArguments(launch),
           env: openCodeEnvironment(launch),
           levels: OPENCODE_LEVELS,
         },

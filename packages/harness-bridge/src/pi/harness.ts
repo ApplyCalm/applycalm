@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import type { Harness } from "../harness.ts";
 import { PiFailure, piModels, runPi } from "./client.ts";
-import { piCommand, type PiSetup } from "./lockdown.ts";
+import { decidedBy, piCommand, type PiSetup, typedFor } from "./lockdown.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
 export { PiFailure, type PiSetup };
@@ -45,9 +45,16 @@ export function takePiKeys(
   return keys;
 }
 
-export const inspectPi = (setup: PiSetup, env: Env, runs: string) =>
+/** The keys of the person's computer, with those they typed in Settings over them. */
+const keysOf = (setup: PiSetup | undefined, env: Env): Env => ({
+  ...env,
+  ...setup?.typed?.variables,
+});
+
+export const inspectPi = (setup: PiSetup, computer: Env, runs: string) =>
   Effect.scoped(
     Effect.gen(function* () {
+      const env = keysOf(setup, computer);
       const enabled = [...providers.keys()].filter((provider) => selectedKey(provider, env));
       if (!enabled.length) return [];
       const cwd = yield* Effect.acquireRelease(
@@ -93,10 +100,11 @@ export function piHarness(
         const [provider, id, extra] = model.split("/");
         if (!provider || !providers.has(provider) || !id || !valid.test(id) || extra !== undefined)
           return yield* Effect.fail(new PiFailure({ step: "selection" }));
-        const key = selectedKey(provider, env);
+        const key = selectedKey(provider, keysOf(setup, env));
         if (!key) return yield* Effect.fail(new PiFailure({ step: "sign-in" }));
         if (!setup) return yield* Effect.fail(new PiFailure({ step: "missing" }));
         const selected = { provider, id };
+        const decided = decidedBy(typedFor(setup));
         const command = yield* Effect.tryPromise({
           try: () => piCommand(setup, turn.cwd, { turn, selected }),
           catch: () => new PiFailure({ step: "config" }),
@@ -104,8 +112,8 @@ export function piHarness(
         return yield* runPi(
           { ...command, env: { ...command.env, ...key } },
           turn,
-          selected,
-          effort,
+          decided.model ? undefined : selected,
+          decided.effort ? undefined : effort,
         );
       }),
   };

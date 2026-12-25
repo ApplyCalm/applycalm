@@ -1,6 +1,7 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { HarnessTurn, SearchTurn } from "../harness.ts";
+import { NOTHING_TYPED, type Typed, withVariables } from "../typed.ts";
 
 export interface OpenCodeLaunch {
   readonly program: string;
@@ -8,7 +9,15 @@ export interface OpenCodeLaunch {
   readonly path: string;
   readonly configDir: string;
   readonly dataHome?: string;
+  /** What the person typed for OpenCode, which wins over the lockdown (ARCHITECTURE §3.3). */
+  readonly typed?: Typed;
 }
+
+/** The arguments that start OpenCode as an agent, with the person's own after them. */
+export const openCodeArguments = ({ typed = NOTHING_TYPED }: OpenCodeLaunch) => [
+  "acp",
+  ...typed.args,
+];
 
 export function windowsPolicy(list: string) {
   return list
@@ -68,16 +77,20 @@ export function lockedConfig(prompt: string, server: HarnessTurn["server"], mode
 }
 
 export function openCodeEnvironment(launch: OpenCodeLaunch) {
-  return {
+  const ours = {
     ...(launch.dataHome ? { XDG_DATA_HOME: launch.dataHome } : {}),
     PATH: launch.path,
     HOME: launch.home,
     USERPROFILE: launch.home,
     LANG: "en_US.UTF-8",
-    OPENCODE_CONFIG_DIR: launch.configDir,
     OPENCODE_DISABLE_PROJECT_CONFIG: "1",
     OPENCODE_DISABLE_CLAUDE_CODE: "1",
     OPENCODE_DISABLE_AUTOUPDATE: "1",
+  };
+  return {
+    ...withVariables(ours, launch.typed?.variables ?? {}),
+    // OpenCode reads ApplyCalm's tool server and prompt from here.
+    OPENCODE_CONFIG_DIR: launch.configDir,
   };
 }
 
@@ -119,7 +132,7 @@ export async function openCodeCommand(
     ...("server" in turn ? {} : { searchReady: await searchPlugin(launch.configDir) }),
     levels: OPENCODE_LEVELS,
     program: launch.program,
-    args: ["acp"],
+    args: openCodeArguments(launch),
     cwd: turn.cwd,
     env: { ...openCodeEnvironment(launch), ...auth },
   };

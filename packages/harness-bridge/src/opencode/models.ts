@@ -17,6 +17,7 @@ const Connections = Schema.Array(
       Schema.Struct({
         type: Schema.String,
         method: Schema.optionalKey(Schema.String),
+        name: Schema.optionalKey(Schema.String),
         status: Schema.optionalKey(Schema.Unknown),
       }),
     ),
@@ -28,17 +29,21 @@ export function keylessSearch(json: string) {
   return !read(json).some((item) => item.id === "tinyfish" && item.connections.length > 0);
 }
 
-export function directProviders(json: string): string[] {
+/** The providers with one stored key, or with a key in a variable the person `typed` in Settings. */
+export function directProviders(json: string, typed: readonly string[] = []): string[] {
   const inventory = read(json);
+  const isTyped = (c: { readonly type: string; readonly name?: string }) =>
+    c.type === "env" && c.name !== undefined && typed.includes(c.name);
   return inventory
     .filter(
       ({ id, connections }) =>
         direct.has(id) &&
         inventory.filter((item) => item.id === id).length === 1 &&
-        connections.length === 1 &&
-        connections.every(
-          (c) => c.type === "credential" && c.method === "key" && c.status === undefined,
-        ),
+        (connections.some(isTyped) ||
+          (connections.length === 1 &&
+            connections.every(
+              (c) => c.type === "credential" && c.method === "key" && c.status === undefined,
+            ))),
     )
     .map((c) => c.id);
 }

@@ -42,6 +42,22 @@ await test("direct providers require only stored API keys with no sign-in failur
   assert.throws(() => directProviders("invalid"));
 });
 
+const env = (name: string) => ({ type: "env", name });
+
+await test("a key in a variable the person typed connects its provider, and any other does not", () => {
+  const key = { type: "credential", method: "key" };
+  const listed = JSON.stringify([
+    { id: "openai", connections: [env("OPENAI_API_KEY")] },
+    { id: "anthropic", connections: [key, env("ANTHROPIC_API_KEY")] },
+    { id: "mistral", connections: [env("MISTRAL_API_KEY")] },
+  ]);
+  assert.deepEqual(directProviders(listed), []);
+  assert.deepEqual(directProviders(listed, ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"]), [
+    "openai",
+    "anthropic",
+  ]);
+});
+
 await test("two keys for one upstream provider do not choose an account for a run", () => {
   const key = { type: "credential", method: "key" };
   const listed = JSON.stringify([{ id: "openai", connections: [key, key] }]);
