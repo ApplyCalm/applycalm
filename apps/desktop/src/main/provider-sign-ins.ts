@@ -41,6 +41,7 @@ export interface SignInServices extends CliServices {
   readonly open: (link: string) => Promise<boolean>;
   readonly tell: (page: ProviderSignInPage) => void;
   readonly limitMs?: number;
+  readonly stopMs?: number;
 }
 
 interface Running {
@@ -117,6 +118,7 @@ async function signIn(
       cwd,
       platform: services.searchRoots.platform,
       signal: AbortSignal.any([services.closed, stop, limit]),
+      stopMs: services.stopMs,
       page,
     }),
   );

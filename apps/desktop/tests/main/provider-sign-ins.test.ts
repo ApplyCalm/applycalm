@@ -40,7 +40,9 @@ function movable(folder: string, tool: CliProvider) {
   };
 }
 
-function computer(name: string, tool: CliProvider, limitMs?: number) {
+type Limits = Partial<Record<"limitMs" | "stopMs", number>>;
+
+function computer(name: string, tool: CliProvider, limits: Limits = {}) {
   const folder = join(root, name);
   const bin = join(folder, "bin");
   // A Mac keeps the data folder under "Application Support".
@@ -75,7 +77,7 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
     signInChanged: async (provider) => {
       changed.push(provider);
     },
-    ...(limitMs === undefined ? {} : { limitMs }),
+    ...limits,
   });
   return {
     bin,
@@ -228,7 +230,7 @@ void test("Cancel ends the tool and what it started, and a new sign-in follows i
 });
 
 void test("a tool that ignores the request to stop is ended all the same", async () => {
-  const { signIns, page, cue, read } = computer("stubborn", "grok");
+  const { signIns, page, cue, read } = computer("stubborn", "grok", { stopMs: 200 });
   cue("stubborn");
   const asked = signIns.run({ provider: "grok" });
   await page();
@@ -238,7 +240,7 @@ void test("a tool that ignores the request to stop is ended all the same", async
 });
 
 void test("a sign-in nobody finishes ends by itself", async () => {
-  const { signIns, bin, read } = computer("expired", "kiro", 1_500);
+  const { signIns, bin, read } = computer("expired", "kiro", { limitMs: 1_500 });
   const asked = signIns.run({ provider: "kiro" });
   await made(bin, "sign-in-pids");
   assert.equal(await asked, "expired");
