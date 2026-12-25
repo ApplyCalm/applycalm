@@ -17,7 +17,6 @@ import { AT_WORK, statusOf } from "@applycalm/core/applications";
 import { chooseCv, dueTurn, skipFit } from "@applycalm/core/fit";
 import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import type { StepMode } from "@applycalm/core/step-mode";
 import { addRunEvent, answerSite } from "@applycalm/core/runs";
 import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
@@ -83,12 +82,13 @@ import type { SettingsRead, TurnLooks } from "./turn-looks.ts";
 import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, type RunAgent } from "./run-agent.ts";
+import type { RunChoices } from "./run-settings.ts";
 import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobRunOptions
-  extends HelperOptions, SettingsRead, Pick<NextTurns, "adds">, PageUses {
+  extends HelperOptions, SettingsRead, RunChoices, Pick<NextTurns, "adds">, PageUses {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
@@ -115,8 +115,6 @@ export interface JobRunOptions
   readonly playbooks: readonly Playbook[];
   /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
   readonly ownSetup?: () => boolean;
-  /** Whether a step waits for a yes where the person picked nothing for the application (§4.4). */
-  readonly stepMode?: () => StepMode;
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
   /** What a quit waits for besides the turns, which the page's calls add to. */

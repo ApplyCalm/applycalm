@@ -27,6 +27,8 @@ export const choiceFields = {
   stepMode: Schema.optionalKey(StepMode),
   /** Whether the agent may look at the person's other applications (ARCHITECTURE §3.6). */
   looksAtOthers: Schema.optionalKey(Schema.Boolean),
+  /** Whether pictures of the tab are kept as the agent works in it (T3_FEATURES §7). */
+  recordTab: Schema.optionalKey(Schema.Boolean),
 };
 
 const Made = Schema.Struct(choiceFields);
@@ -46,6 +48,7 @@ export const DEFAULT_CHOICES: Choices = {
   askBeforeForget: true,
   stepMode: "fill",
   looksAtOthers: false,
+  recordTab: false,
 };
 
 /** The choices among `settings`, and nothing else of them. */

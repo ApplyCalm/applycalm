@@ -73,6 +73,7 @@ import { phoneTries, tabNow } from "./phone-retry.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { untilOver, workOf } from "./under-way.ts";
+import { serveRecordings } from "./recordings-ipc.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { serveSearches } from "./searches-ipc.ts";
@@ -447,6 +448,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);
+  serveRecordings(window, services.files.folder, services.actionFailed);
   handle(window, CHANNELS.answerApproval, ApprovalAnswerSchema, ({ application, ...given }) =>
     runs.answerApproval(Number(application), given),
   );

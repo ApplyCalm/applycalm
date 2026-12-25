@@ -3,6 +3,7 @@ import type { FollowUpBridge } from "../shared/follow-ups.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
 import type { ProfilesBridge } from "../shared/profile-calls.ts";
+import type { RecordingBridge } from "../shared/recording-calls.ts";
 import type { StashCalls } from "../shared/message-stash.ts";
 import type { ScoutBridge } from "../shared/scout.ts";
 import type { LineBridge } from "../shared/waiting-line.ts";
@@ -16,6 +17,7 @@ declare global {
       LineBridge &
       LimitBridge &
       ProfilesBridge &
+      RecordingBridge &
       StashCalls &
       MentionCalls;
   }

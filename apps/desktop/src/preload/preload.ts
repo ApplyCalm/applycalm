@@ -77,12 +77,14 @@ import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { lineBridge } from "./line.ts";
 import { profilesBridge } from "./browser-profiles.ts";
+import { tabPictureCalls } from "./tab-pictures.ts";
 import { answeredTrue, done } from "./send.ts";
 import { boxCalls } from "./box-calls.ts";
 
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...cvChoiceCalls,
   ...profilesBridge,
+  ...tabPictureCalls,
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
     parseSettings(await ipcRenderer.invoke(CHANNELS.changeSettings, change)),

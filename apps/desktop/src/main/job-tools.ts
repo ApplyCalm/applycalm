@@ -29,6 +29,7 @@ import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
 import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
+import { keptIn, recorded } from "./tab-recorder.ts";
 import { endedByTools, offTheWeb, type Stops } from "./tools-end.ts";
 import { forcedEnd } from "./forced-end.ts";
 import { cleanup, type Quitting, type TurnEnds, turnEnds } from "./turn-ends.ts";
@@ -362,7 +363,16 @@ async function toolsOf(
     const handed = () => scope.tools === undefined && made.owner?.owner.isPersons() === true;
     const theirs = () => stoppedBySend(runs, scope, made.fiber) || handed();
     reader = await runs.readers.readerFor(application);
-    return browserRun({ ...options, tab: page }, reader, scope, { owner, offWeb, crashed, theirs });
+    const ends = { owner, offWeb, crashed, theirs };
+    return recorded(browserRun({ ...options, tab: page }, reader, scope, ends), {
+      page: page(),
+      reader,
+      ended: scope.ended,
+      isPersons: () => made.owner?.owner.isPersons() === true,
+      on: () => options.recordsTab?.() === true,
+      keep: keptIn(options.folder, application, run),
+      failed: options.cleanupFailed,
+    });
   };
   const drive = () => {
     const driven = (made.owner ??= watchFill(runs, application));

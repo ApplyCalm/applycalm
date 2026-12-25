@@ -63,6 +63,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
 - 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
+- 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
 - 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-24 More in the browser shows its tooltip again. A picker without a hint had cleared the title of its button.
 - 2026-12-24 Settings has browser profiles, so one site can stay signed in with two accounts. The person picks one for an application in the browser pane, and Remove deletes what the sites kept there.
@@ -92,4 +93,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
 - 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.
-- 2026-12-24 Messages put aside are called drafts. A deleted one comes back with Undo or `mod+Z`, the line under the box says when one is saved, and Up and Down go through the list.

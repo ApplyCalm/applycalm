@@ -28,6 +28,7 @@ The folder holds:
 - when you choose **Ask before each step**, that choice, that the agent asked about steps in the page and how each request ended. The record of the request holds neither the field, the value nor the file. The application's history still keeps the name of each file the agent attached and the field it went in, as in the other mode
 - when you let the agent look at your other applications, that choice, which applications it looked at in which one, and the company and role of a job it suggested with how you answered. Once you add the job, the record names it by its number alone. The record holds no answer it read
 - pictures of forms as the agent handed them to you, which can show what was typed
+- when you turn on **Record the agent's work**, pictures of an application's tab, taken while the agent worked in it. They can show what the agent typed. Read more under [Recordings](#recordings)
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins, in a folder for each browser profile
 - your settings, and the sign-ins of Codex accounts you added beside your main one
@@ -148,6 +149,14 @@ Removing the app alone leaves the folder in place. A signed Mac build also leave
 
 A copy you made with **Export workspace** stays where you saved it. What reached your AI provider or an employer is theirs to delete, so ask them.
 
+## Recordings
+
+ApplyCalm records nothing until you turn on **Record the agent's work** under **Settings**, then **Browser**. From the agent's next turn on, it saves a picture of the application's tab whenever the page changed, at most one a second, for as long as the agent works there. The pictures lie beside the application's attachments, and only your user on this computer can open them. No picture goes to your AI provider, to your phone or to any site.
+
+ApplyCalm saves a picture only after it checked the page for fields that only you fill, such as a password, a code, a date of birth or a bank account. While a page has one, nothing of that page is saved. Recording stops as soon as you take the tab or type or click in it, and starts again with the agent's next turn. It then leaves out every page you used until the site opens another one. ApplyCalm recognizes such fields by their type and their words, so look through a recording before you share its pictures. A site that shows your details as plain text can be in a picture.
+
+Each application keeps up to 100 MB, and a picture goes after 30 days. The oldest go first. To delete a recording sooner, open the application under **Applications** and press **Delete recording**. Turning the setting off keeps the recordings you have. **Export workspace** copies them with the rest.
+
 ## Delete one thing
 
 ApplyCalm never deletes the workspaces it kept from a restore. When you no longer need one, quit ApplyCalm and delete that folder.
@@ -158,4 +167,4 @@ To delete an employer you follow, open **Applications**, then **Employers you fo
 
 When you remove a CV, the PDF or Word file it came from goes with it. If an application still uses that CV, both stay until you delete the application. The copy in an application goes with that application.
 
-To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments and downloads from the folder, and it cannot be undone. Its role and company also leave each message and draft of another application that mentioned it, which then says “Deleted application”. What you typed yourself stays there as you wrote it. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay in its browser profile until you remove that profile, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.
+To delete an application, open its menu in the list and press **Delete**. This removes its messages, activity, follow-up reminder, tailored CV, answers for that job, attachments, downloads and recording from the folder, and it cannot be undone. Its role and company also leave each message and draft of another application that mentioned it, which then says “Deleted application”. What you typed yourself stays there as you wrote it. Your profile, CVs and saved answers stay. If you had already removed a CV and only this application still used it, that CV is deleted now. The text is wiped from the database file too. The browser's cookies and sign-ins for that site stay in its browser profile until you remove that profile, and so can a line in the log of errors. When you started it from the list of an employer you follow, the job's title stays with that employer until you press **Stop following**. A copy you exported or a workspace kept from a restore still has the application.

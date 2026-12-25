@@ -106,7 +106,7 @@ export const FormPictureAskSchema = Schema.Struct({
 export type FormPictureAsk = typeof FormPictureAskSchema.Type;
 
 /** A picture as an address the page draws, of one of the four kinds, or null when it is gone. */
-const PictureAddressSchema = Schema.NullOr(
+export const PictureAddressSchema = Schema.NullOr(
   Schema.String.check(
     Schema.isPattern(/^data:image\/(?:gif|jpeg|png|webp);base64,[A-Za-z0-9+/]*={0,2}$/),
   ),

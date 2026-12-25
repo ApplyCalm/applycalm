@@ -1,3 +1,4 @@
+import type { StepMode } from "@applycalm/core/step-mode";
 import { choicesOf } from "../shared/choices.ts";
 import type { Settings } from "../shared/settings.ts";
 import { runAccount } from "./codex-accounts.ts";
@@ -24,8 +25,17 @@ export function codexChosen(
   };
 }
 
+/** What the person chose for every run that has no choice of its own. */
+export interface RunChoices {
+  /** Whether a step waits for a yes where the person picked nothing for the application (§4.4). */
+  readonly stepMode?: () => StepMode;
+  /** Whether pictures of the tab are kept while the agent works in it (T3_FEATURES §7). */
+  readonly recordsTab?: () => boolean;
+}
+
 /** What a run reads in the settings, each time as they are then. */
 export const runSettings = (settings: () => Settings) => ({
+  recordsTab: () => choicesOf(settings()).recordTab,
   stepMode: () => choicesOf(settings()).stepMode,
   looksAtOthers: () => choicesOf(settings()).looksAtOthers,
   ownSetup: () => settings().ownSetup === true,

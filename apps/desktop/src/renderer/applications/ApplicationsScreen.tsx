@@ -13,6 +13,7 @@ import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { Applications, type ApplicationsControls } from "./Applications.tsx";
 import type { SavedCv, ThreadActions } from "./Record.tsx";
+import type { RecordingCalls } from "./Recording.tsx";
 import { closedBeforeApplying } from "./closed-posting.ts";
 import { atRest, atWork, hrefOf, keptOf, listedOf, settledIn } from "./live-record.ts";
 import { useApplicationSearch } from "./search.ts";
@@ -27,6 +28,11 @@ const SAVED_CV: SavedCv = {
   showFile: (application) => window.applycalm.showCvFile(application),
   readPdf: (application) => window.applycalm.savedCvPdf(application),
   shown: false,
+};
+const RECORDING: RecordingCalls = {
+  list: (application) => window.applycalm.listRecording(application),
+  picture: (application, at) => window.applycalm.recordedPicture({ application, ...at }),
+  remove: (application) => window.applycalm.removeRecording(application),
 };
 
 type Loaded =
@@ -212,6 +218,7 @@ export function ApplicationsScreen({
       selectedId={selectedId}
       kept={record === undefined ? undefined : keptOf(record, untitled)}
       savedCv={SAVED_CV}
+      recording={RECORDING}
       controls={{ ...controls, filter }}
       onMove={(status) => {
         void move(status);

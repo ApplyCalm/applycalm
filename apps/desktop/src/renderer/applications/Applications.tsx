@@ -30,6 +30,7 @@ import { PostingMark } from "./PostingMark.tsx";
 import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
 import { newInSearch } from "./search-route.ts";
 import { ApplicationRecord, type SavedCv, type ThreadActions } from "./Record.tsx";
+import type { RecordingCalls } from "./Recording.tsx";
 
 const ROUTE_ICONS: Record<Route, LucideIcon> = {
   site: Building2,
@@ -272,6 +273,8 @@ interface ApplicationsProps {
   readonly onMove?: ((status: Status) => void) | undefined;
   /** Where the chosen record reads the CV it sent. */
   readonly savedCv?: SavedCv | undefined;
+  /** Where the chosen record reads the recording of its tab. */
+  readonly recording?: RecordingCalls | undefined;
   /** Live-only search, pin, snooze and settle controls; omitted in previews. */
   readonly controls?: ApplicationsControls | undefined;
   /** Where a row opens: an application in progress in the Workspace, any other in its record. */
@@ -438,6 +441,7 @@ function ApplicationsBody(props: ApplicationsProps) {
           kept={kept}
           onMove={props.onMove}
           savedCv={props.savedCv}
+          recording={props.recording}
           threadActions={controls?.threadActions}
           shownSearch={filter?.shown?.id}
         />

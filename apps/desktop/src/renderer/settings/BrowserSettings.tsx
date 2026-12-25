@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { Button, ChoiceGroup, ContentText } from "@applycalm/ui";
 import type { Look } from "../../shared/browser.ts";
+import { choicesOf } from "../../shared/choices.ts";
 import type { ConfirmedSite } from "../../shared/settings-info.ts";
 import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
@@ -138,6 +139,23 @@ export function BrowserSettings({ state, sites }: BrowserSettingsProps) {
                 { value: "system", label: t("browser.lookSystem") },
               ]}
               onChange={(browserLook) => state.choose({ browserLook })}
+            />
+          }
+        />
+        <SettingsRow
+          heading="h3"
+          title={t("settings.recordTab.label")}
+          description={t("settings.recordTab.description")}
+          control={
+            <ChoiceGroup<"on" | "off">
+              hideLabel
+              label={t("settings.recordTab.label")}
+              value={choicesOf(state.settings).recordTab ? "on" : "off"}
+              choices={[
+                { value: "on", label: t("settings.recordTab.on") },
+                { value: "off", label: t("settings.recordTab.off") },
+              ]}
+              onChange={(next) => state.choose({ recordTab: next === "on" })}
             />
           }
         />
