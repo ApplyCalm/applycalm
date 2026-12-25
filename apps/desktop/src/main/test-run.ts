@@ -71,11 +71,14 @@ export function folderByFile(folder: string) {
 
 /**
  * What a test's computer tells of its power (background.ts): what the test wrote in power.json of
- * `folder`, or nothing. So no test waits because the owner's screen locked meanwhile.
+ * `folder`, or nothing. So no test waits because the owner's screen locked meanwhile. Each look
+ * adds a line to power-asked, by which a test knows that a check came this far.
  */
 export function powerByFile(folder: string): PowerState {
   const file = join(folder, "power.json");
-  return existsSync(file) ? readPower(JSON.parse(readFileSync(file, "utf8"))) : {};
+  const told = existsSync(file) ? readFileSync(file, "utf8") : "{}";
+  appendFileSync(join(folder, "power-asked"), `${told}\n`);
+  return readPower(JSON.parse(told));
 }
 
 interface SystemParts {

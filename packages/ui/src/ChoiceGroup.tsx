@@ -17,6 +17,8 @@ interface ChoiceGroupProps<V extends string> {
   readonly onChange: (value: V) => void;
   /** In a settings row, whose title shows its name, the name is only read aloud. */
   readonly hideLabel?: boolean;
+  /** The choice stands, but does nothing now, so it takes no press. */
+  readonly disabled?: boolean;
 }
 
 /** A row of named choices with one current, all visible at once (DESIGN.md, rule 24). */
@@ -26,6 +28,7 @@ export function ChoiceGroup<V extends string>({
   value,
   onChange,
   hideLabel = false,
+  disabled = false,
 }: ChoiceGroupProps<V>) {
   const labelId = useId();
   return (
@@ -39,6 +42,7 @@ export function ChoiceGroup<V extends string>({
       <RadioGroup<V | null>
         aria-labelledby={labelId}
         value={value}
+        disabled={disabled}
         onValueChange={(next) => (next === null ? undefined : onChange(next))}
         className="inline-flex min-h-9 w-fit gap-1 rounded-control border border-line-strong bg-surface p-0.5"
       >
@@ -46,7 +50,7 @@ export function ChoiceGroup<V extends string>({
           <Radio.Root
             key={choice.value}
             value={choice.value}
-            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1 text-small text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent"
+            className="flex cursor-pointer items-center gap-2 rounded-chip px-3 py-1 text-small text-ink outline-accent focus-visible:outline-2 data-checked:bg-accent-soft data-checked:text-accent-ink data-checked:ring-1 data-checked:ring-accent data-disabled:cursor-default data-disabled:text-ink-muted data-disabled:data-checked:bg-sunken data-disabled:data-checked:text-ink-muted data-disabled:data-checked:ring-line-strong"
           >
             {choice.icon === undefined ? null : (
               <choice.icon aria-hidden="true" className="size-4" strokeWidth={1.75} />

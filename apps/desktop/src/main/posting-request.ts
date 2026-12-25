@@ -166,20 +166,22 @@ function judge({ status, movedTo, page }: Answered, from: URL, signs: ClosedSign
 
 /**
  * What `address` answers to one GET: closed for a 404, a 410 or what `signs` of its system's
- * playbook name, open for a page, and anything else counts as no answer. A redirect is followed
- * once and only between two of the system's own addresses, so no other site is asked, and each
- * address only on the public web.
+ * playbook name, open for a page, and other for the rest. Undefined means no site answered, as
+ * while the network is not back after a wake. A redirect is followed once and only between two of
+ * the system's own addresses, so no other site is asked, and each address only on the public web.
  */
-export async function answerOf(address: string, signs = NO_SIGNS): Promise<PostingAnswer> {
+export async function answerOf(
+  address: string,
+  signs = NO_SIGNS,
+): Promise<PostingAnswer | undefined> {
   // The status is most often the answer, so a page is read only for its words.
   const most = signs.posting_closed.some((sign) => "text" in sign) ? PAGE_CHARACTERS : 0;
   const answerAt = async (at: string) => {
     // Judged once, so the address the request goes to is the one judged.
     const asked = askedOf(at);
-    const answered = asked === undefined ? undefined : await ask(asked, most);
-    return asked === undefined || answered === undefined
-      ? "other"
-      : judge(answered, asked.url, signs);
+    if (asked === undefined) return "other";
+    const answered = await ask(asked, most);
+    return answered === undefined ? undefined : judge(answered, asked.url, signs);
   };
   const first = await answerAt(address);
   if (!(first instanceof URL)) return first;

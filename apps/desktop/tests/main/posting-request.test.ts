@@ -190,7 +190,7 @@ void test(
   "an answer that switches to another protocol counts as no answer, and its connection closes",
   { timeout: 5000 },
   async () => {
-    assert.equal(await answerOf(`${switchingAt}/open`), "other");
+    assert.equal(await answerOf(`${switchingAt}/open`), undefined);
     assert.notEqual(switchedGone, undefined);
     await switchedGone;
   },
@@ -220,11 +220,11 @@ void test("an address that is no web page's gets no request and counts as no ans
 
 void test("a name this computer looks up to an address off the public web gets no request", async () => {
   const before = asked.length;
-  assert.equal(await answerOf(`http://localhost:${String(port)}/open`), "other");
+  assert.equal(await answerOf(`http://localhost:${String(port)}/open`), undefined);
   assert.deepEqual(asked.slice(before), []);
   // Over https too, where no connection is made at all.
   const made = connections;
-  assert.equal(await answerOf(`https://localhost:${String(port)}/open`), "other");
+  assert.equal(await answerOf(`https://localhost:${String(port)}/open`), undefined);
   assert.equal(connections, made);
 });
 
@@ -324,7 +324,7 @@ void test("a site that cannot be reached counts as no answer", async () => {
   const site = `http://127.0.0.1:${String(free)}`;
   allowLocalSites([...LOCAL, site]);
   try {
-    assert.equal(await answerOf(`${site}/support`), "other");
+    assert.equal(await answerOf(`${site}/support`), undefined);
   } finally {
     allowLocalSites(LOCAL);
   }

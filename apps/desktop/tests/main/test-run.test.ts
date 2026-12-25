@@ -271,6 +271,8 @@ void test("a test's computer tells what the test wrote, and nothing before", () 
     assert.deepEqual(powerByFile(folder), {});
     writeFileSync(join(folder, "power.json"), '{"locked":true,"lowPower":false}');
     assert.deepEqual(powerByFile(folder), { locked: true, lowPower: false });
+    const looks = readFileSync(join(folder, "power-asked"), "utf8");
+    assert.equal(looks, '{}\n{"locked":true,"lowPower":false}\n');
   } finally {
     rmSync(folder, { recursive: true });
   }

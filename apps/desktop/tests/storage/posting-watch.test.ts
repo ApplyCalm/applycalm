@@ -2,110 +2,14 @@
 // Journey B step 10): the daily check asks only about a posting due, and a closed one settles its
 // application. Claude chose these while the owner was away (PROGRESS, Questions 24).
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import { join } from "node:path";
-import { after, test } from "node:test";
-import { addApplication, listApplications } from "@applycalm/core/applications";
-import { storageLayer } from "@applycalm/core/storage";
+import { test } from "node:test";
 import { moveApplication } from "@applycalm/core/tracking";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
-import { Effect, Layer } from "effect";
+import { Effect } from "effect";
 import { SqlClient, SqlError } from "effect/sql";
-import { TestClock } from "effect/testing";
-import { postingWatch, type PostingWatchOptions } from "../../src/main/posting-watch.ts";
+import { postingWatch } from "../../src/main/posting-watch.ts";
 import { failingServer } from "../failing-server.ts";
-import { testFolder } from "./folder.ts";
-import { allowLocalSite } from "./local-sites.ts";
-
-// Made-up data only (AGENTS.md, rule 8). 2026-12-03 at 14:00 UTC.
-const NOW = Date.UTC(2026, 11, 3, 14, 0);
-const HOUR = 60 * 60 * 1000;
-
-/** Each path's answer, which a test changes as a posting closes, and every path asked. */
-const answers = new Map<string, number>();
-const asked: string[] = [];
-
-function listen(server: Server): Promise<number> {
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") reject(new Error("No port"));
-      else resolve(address.port);
-    });
-  });
-}
-const server = createServer((request, response) => {
-  const path = request.url ?? "/";
-  asked.push(path);
-  response.writeHead(answers.get(path) ?? 200).end("<!doctype html><title>Orchard Lane</title>");
-});
-const port = await listen(server);
-// This server is on this computer, so it answers as a test build's own site.
-allowLocalSite(`http://127.0.0.1:${String(port)}`);
-after(() => {
-  server.closeAllConnections();
-  server.close();
-});
-// Made once the server listens, so its removal comes after the server has closed.
-const runs = testFolder("posting-watch");
-
-/** A workspace in a new folder whose clock reads `clock.now`, as the app's own runs work in it. */
-function workspaceAt(clock: { now: number }) {
-  const folder = mkdtempSync(join(runs, "posting-watch-"));
-  return <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-    Effect.runPromise(
-      TestClock.setTime(clock.now).pipe(
-        Effect.andThen(effect),
-        Effect.provide(Layer.merge(storageLayer(folder), TestClock.layer())),
-      ),
-    );
-}
-
-/** A computer on which nothing makes the check wait, and a check once a day. */
-const FREE = { mayRun: async () => true, checkDays: () => 1 };
-
-/** A watch of a new workspace, with the applications it settled and told the page about. */
-function watched(
-  clock: { now: number },
-  playbooks: readonly Playbook[] = [],
-  background: PostingWatchOptions["background"] = FREE,
-) {
-  const workspace = workspaceAt(clock);
-  const settled: number[] = [];
-  const changed: number[] = [];
-  const watch = postingWatch({
-    workspace,
-    playbooks,
-    background,
-    settle: async (application) => {
-      settled.push(application);
-    },
-    changed: (application) => changed.push(application),
-  });
-  const job = (path: string) =>
-    workspace(
-      addApplication({
-        company: null,
-        roleTitle: null,
-        location: null,
-        sourceUrl: `http://127.0.0.1:${String(port)}${path}`,
-        status: "in_progress",
-      }),
-    );
-  const states = async () =>
-    (await workspace(listApplications))
-      .toSorted((a, b) => a.id - b.id)
-      .map(({ status, postingState, postingClosedAt }) => ({
-        status,
-        postingState,
-        postingClosedAt,
-      }));
-  return { workspace, watch, settled, changed, job, states };
-}
-
-const timesAsked = (path: string) => asked.filter((seen) => seen === path).length;
+import { answers, FREE, HOUR, NOW, timesAsked, watched } from "./posting-site.ts";
 
 for (const mode of ["opened", "sweep"] as const) {
   void test(`a failed notification cannot leave a closed posting active during ${mode}`, async () => {
@@ -262,79 +166,4 @@ void test("two checks of one posting at once send one request", async () => {
   const application = await job("/twice");
   await Promise.all([watch.opened(application), watch.opened(application), watch.sweep()]);
   assert.equal(timesAsked("/twice"), 1);
-});
-
-void test("a check that waits asks nothing, opening the application still asks, and the next check catches up", async () => {
-  const clock = { now: NOW };
-  let free = false;
-  const background = { mayRun: async () => free, checkDays: () => 1 };
-  const { watch, settled, job } = watched(clock, [], background);
-  const opened = await job("/waits/opened");
-  const closing = await job("/waits/closing");
-  answers.set("/waits/closing", 410);
-  await watch.sweep();
-  assert.deepEqual([timesAsked("/waits/opened"), timesAsked("/waits/closing")], [0, 0]);
-  await watch.opened(opened);
-  assert.deepEqual([timesAsked("/waits/opened"), timesAsked("/waits/closing")], [1, 0]);
-  assert.deepEqual(settled, []);
-  free = true;
-  await watch.sweep();
-  assert.deepEqual([timesAsked("/waits/opened"), timesAsked("/waits/closing")], [1, 1]);
-  assert.deepEqual(settled, [closing]);
-});
-
-void test("a check that has to wait halfway asks about no further posting", async () => {
-  let looks = 0;
-  // The screen locks once the first posting was asked about.
-  const background = { mayRun: async () => (looks += 1) === 1, checkDays: () => 1 };
-  const { watch, job } = watched({ now: NOW }, [], background);
-  await job("/halfway/first");
-  await job("/halfway/second");
-  await watch.sweep();
-  assert.deepEqual([timesAsked("/halfway/first"), timesAsked("/halfway/second")], [1, 0]);
-});
-
-void test("the check runs as often as the person chose, or only when they open the application", async () => {
-  const clock = { now: NOW };
-  let days = 3;
-  const background = { mayRun: async () => true, checkDays: () => days };
-  const { watch, job } = watched(clock, [], background);
-  const application = await job("/often");
-  await watch.sweep();
-  clock.now = NOW + 71 * HOUR;
-  await watch.sweep();
-  assert.equal(timesAsked("/often"), 1);
-  clock.now = NOW + 72 * HOUR;
-  await watch.sweep();
-  assert.equal(timesAsked("/often"), 2);
-  days = 0;
-  clock.now = NOW + 1000 * HOUR;
-  await watch.sweep();
-  assert.equal(timesAsked("/often"), 2);
-  await watch.opened(application);
-  assert.equal(timesAsked("/often"), 3);
-});
-
-void test("a check asked for while one runs starts after it, so two never ask at once", async () => {
-  let looks = 0;
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
-  const background = {
-    mayRun: async () => {
-      looks += 1;
-      await held;
-      return true;
-    },
-    checkDays: () => 1,
-  };
-  const { watch, job } = watched({ now: NOW }, [], background);
-  await job("/one/first");
-  await job("/one/second");
-  const opened = await job("/one/opened");
-  const sweeps = [watch.sweep(), watch.sweep()];
-  // Long enough for the second check to begin, had it not waited for the first.
-  await watch.opened(opened);
-  assert.equal(looks, 1);
-  release();
-  await Promise.all(sweeps);
-  assert.deepEqual([timesAsked("/one/first"), timesAsked("/one/second")], [1, 1]);
 });
