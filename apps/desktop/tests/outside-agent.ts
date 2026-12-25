@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import { Schema } from "effect";
 import { connect } from "../../../packages/harness-bridge/src/mcp-client.ts";
 
+const Standing = Schema.Struct({ proposal: Schema.Int, state: Schema.String });
+type Standing = typeof Standing.Type;
 const Called = Schema.Struct({
   isError: Schema.optionalKey(Schema.Boolean),
   content: Schema.Array(Schema.Struct({ text: Schema.String })),
-  structuredContent: Schema.optionalKey(
-    Schema.Struct({ proposal: Schema.Int, state: Schema.String }),
-  ),
+  structuredContent: Schema.optionalKey(Standing),
 });
 const readCalled = Schema.decodeUnknownSync(Called);
 
@@ -33,6 +33,13 @@ export async function outsideAgent({
     propose: (job: object) => tool("ac_application_propose", job),
     stateOf: (proposal: number) => tool("ac_application_state", { proposal }),
   };
+}
+
+/** The number and the state of a call that was not refused. */
+export async function standingOf(call: Promise<Standing | string>) {
+  const came = await call;
+  assert.ok(typeof came !== "string", JSON.stringify(came));
+  return came;
 }
 
 /** The words of a call that ended in a refusal. */

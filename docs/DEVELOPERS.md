@@ -94,6 +94,8 @@ A build from before mentions cannot read a message that mentions another applica
 
 A build from before forks cannot read a workspace once a later one has opened it, and it would not know that two applications are for one job. Restore a backup from before the update if you downgrade.
 
+A build from before Outside agents does not know that an agent outside ApplyCalm suggested a job. In an application added that way it shows the job's words as a message of yours, and gives them to the agent as one. Open that folder with a build that has Outside agents under Settings, or restore a backup from before the update.
+
 If you must run the older build, quit ApplyCalm, move the entire newer data folder aside and restore a copy of the pre-upgrade backup in its place. Work saved since that backup stays in the newer folder. To resume it, quit the old build, set its folder aside and put the newer folder back before launching the compatible build. Never combine the databases or edit individual events. OpenCode keeps its own database separately.
 
 ## AI access

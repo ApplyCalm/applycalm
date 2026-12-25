@@ -13,7 +13,7 @@ import type {
 import type { Settings } from "../shared/settings.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { type BookOptions, HourOfCards, OutsideBook } from "./outside-book.ts";
-import { keepIn, keptIn, newKept, type OutsideKept } from "./outside-file.ts";
+import { forgetIn, keepIn, keptIn, newKept, type OutsideKept } from "./outside-file.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 
 /** Below the ports systems give out by themselves, so another program rarely takes one. */
@@ -49,7 +49,12 @@ export class OutsideAgents {
   readonly #hour = new HourOfCards();
   #cards = 0;
   #listening: Listening | undefined;
-  #state: Exclude<OutsideAgentsView["state"], "on"> = "off";
+  /** What the person chose last, also where the settings could not take it. */
+  #chosen = false;
+  /** Why nothing listens. */
+  #state: "off" | "offNotSaved" | "portTaken" | "failed" = "off";
+  /** A key that was to be forgotten is still on the disk. Nothing listens with it. */
+  #owed = false;
 
   constructor(options: OutsideOptions) {
     this.#options = options;
@@ -57,45 +62,50 @@ export class OutsideAgents {
 
   /** Listens again as the app starts, when the person had it on. */
   async start(): Promise<void> {
-    if (this.#saved().on) await this.#turns.inTurn(() => this.#begin());
+    this.#chosen = this.#saved().on;
+    if (this.#chosen) await this.#turns.inTurn(() => this.#begin());
   }
 
   turn(on: boolean): Promise<void> {
     return this.#turns.inTurn(async () => {
       if (!on) return this.#turnOff();
       if (this.#listening !== undefined) return;
+      if (this.#owed) await this.#forget();
       // After an Off that could not be saved, the file says On already.
       if (!this.#saved().on) await this.#save({ ...this.#saved(), on });
+      this.#chosen = on;
       await this.#begin();
     });
   }
 
-  /** Leaves a port another program holds. Each agent then needs the new address. */
+  /**
+   * Leaves a port another program holds. The key is a new one too, as an agent may have sent that
+   * program the old one.
+   */
   otherPort(): Promise<void> {
     return this.#turns.inTurn(async () => {
-      if (this.#state === "portTaken") await this.#begin({ otherPort: true });
+      // A second press finds that the first one moved it.
+      if (this.view().state !== "portTaken") return;
+      await this.#forget();
+      await this.#begin({ otherPort: true });
     });
   }
 
-  /** A new key. What listened with the old one is cut off before the new one is even made. */
+  /** A new key. What listened with the old one is cut off, and the old one gone, before it is made. */
   revoke(): Promise<void> {
     return this.#turns.inTurn(async () => {
-      const state = this.#listening === undefined ? this.#state : "on";
       await this.#stop();
-      this.#state = "failed";
-      try {
-        await this.#keep(newKept());
-        // The person's own Off stands, also one the settings could not take.
-        if (state === "off" || state === "offNotSaved") this.#state = state;
-        else await this.#begin();
-      } finally {
-        this.#options.changed();
-      }
+      await this.#forget();
+      if (this.#chosen) await this.#begin();
+      else this.#options.changed();
     });
   }
 
   view(): OutsideAgentsView {
-    if (this.#listening === undefined) return { state: this.#state };
+    if (this.#listening === undefined)
+      return this.#owed
+        ? { state: "revokeNotSaved", chosen: this.#chosen }
+        : { state: this.#state };
     const { server, book } = this.#listening;
     return { state: "on", address: server.url, key: Redacted.value(book.key) };
   }
@@ -109,7 +119,10 @@ export class OutsideAgents {
   }
 
   async quit(): Promise<void> {
-    await this.#turns.inTurn(() => this.#stop());
+    await this.#turns.inTurn(async () => {
+      await this.#stop();
+      if (this.#owed) await this.#forget().catch(this.#options.failed);
+    });
     await this.#saves.idle();
   }
 
@@ -124,7 +137,9 @@ export class OutsideAgents {
   /** The settings of an Off that failed still say On, and the next start listens again. */
   async #turnOff(): Promise<void> {
     await this.#stop();
+    this.#chosen = false;
     this.#state = "off";
+    if (this.#owed) await this.#forget().catch(this.#options.failed);
     try {
       if (this.#saved().on) await this.#save({ ...this.#saved(), on: false });
     } catch (error) {
@@ -137,6 +152,8 @@ export class OutsideAgents {
 
   async #begin({ otherPort = false } = {}): Promise<void> {
     try {
+      // One server at most: a second one would go on with its key, out of Off's and Revoke's reach.
+      await this.#stop();
       await this.#saves.idle();
       const kept = (await keptIn(this.#options.data)) ?? newKept();
       // Kept before it is shown, as the person gives it to an agent that keeps it too.
@@ -144,12 +161,31 @@ export class OutsideAgents {
       const book = this.#newBook(kept);
       const server = await this.#listen(book, otherPort);
       if (server === "taken") this.#state = "portTaken";
-      else this.#listening = { server, book };
+      else {
+        this.#state = "off";
+        this.#listening = { server, book };
+      }
     } catch (error) {
       this.#state = "failed";
       this.#options.failed(error);
     } finally {
       this.#options.changed();
+    }
+  }
+
+  /**
+   * Deletes the key and what was suggested with it. No other key is read or shown before this
+   * worked, so the old one never comes back while the app runs.
+   */
+  async #forget(): Promise<void> {
+    this.#owed = true;
+    try {
+      await this.#saves.idle();
+      await forgetIn(this.#options.data);
+      this.#owed = false;
+    } catch (error) {
+      this.#options.changed();
+      throw error;
     }
   }
 

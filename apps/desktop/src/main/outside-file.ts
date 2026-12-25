@@ -1,7 +1,7 @@
 // What the app keeps for agents outside it: their key, and how each job they suggested ended. It
 // stays beside the settings and outside the workspace, so no exported copy holds it.
-import { createHmac, randomBytes } from "node:crypto";
-import { readFile, rename } from "node:fs/promises";
+import { createHmac, randomBytes, randomInt } from "node:crypto";
+import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ProposedJob } from "@applycalm/core/other-applications";
 import { writePrivateFile } from "@applycalm/core/private-file";
@@ -11,13 +11,15 @@ import { isMissing } from "./file-errors.ts";
 export const OUTSIDE_FILE = "outside-agents.json";
 
 const ProposalSchema = Schema.Struct({
-  /** What the agent asks for it by. It tells nothing of how many applications there are. */
+  /** What the agent asks for it by. It leads to no other proposal and tells of no count. */
   proposal: Schema.Int,
   /** The names and the link as marks, which tell the same job again and name none. */
   names: Schema.String,
   link: Schema.optionalKey(Schema.String),
   /** The person's no, or the application their yes added. Neither where no answer came. */
   refused: Schema.optionalKey(Schema.Literal(true)),
+  /** The person's yes, kept before the job is added. Alone it leaves open whether it was. */
+  yes: Schema.optionalKey(Schema.Literal(true)),
   /** With its time, as a restored workspace can give the number to another application. */
   added: Schema.optionalKey(Schema.Struct({ application: Schema.Int, createdAt: Schema.String })),
 });
@@ -25,23 +27,23 @@ export type KeptProposal = typeof ProposalSchema.Type;
 
 const KeptSchema = Schema.Struct({
   key: Schema.String.check(Schema.isPattern(/^[\w-]{43}$/)),
-  next: Schema.Int,
   proposals: Schema.Array(ProposalSchema),
 });
 
 /** One key, and the jobs suggested with it. */
 export interface OutsideKept {
   readonly key: Redacted.Redacted;
-  readonly next: number;
   readonly proposals: readonly KeptProposal[];
 }
 
 /** A new key that nothing was suggested with. */
 export const newKept = (): OutsideKept => ({
   key: Redacted.make(randomBytes(32).toString("base64url")),
-  next: 1,
   proposals: [],
 });
+
+/** A number nobody can count or guess their way to. */
+export const newProposal = (): number => randomInt(1, 2 ** 48);
 
 const readKept = Schema.decodeUnknownOption(Schema.fromJsonString(KeptSchema));
 
@@ -69,6 +71,10 @@ export async function keepIn(data: string, { key, ...rest }: OutsideKept): Promi
   await writePrivateFile(next, `${text}\n`, { flush: true });
   await rename(next, file);
 }
+
+/** Forgets the key and every job suggested with it. It needs no room on the disk. */
+export const forgetIn = (data: string): Promise<void> =>
+  rm(join(data, OUTSIDE_FILE), { force: true });
 
 const plain = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 

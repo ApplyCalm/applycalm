@@ -4,6 +4,8 @@ import { Schema } from "effect";
 
 const OutsideAgentsSchema = Schema.Union([
   Schema.Struct({ state: Schema.Literals(["off", "offNotSaved", "portTaken", "failed"]) }),
+  /** The old key is still on the disk, where the next start would find it. */
+  Schema.Struct({ state: Schema.Literal("revokeNotSaved"), chosen: Schema.Boolean }),
   Schema.Struct({
     state: Schema.Literal("on"),
     /** Where an agent of this computer finds ApplyCalm. */
@@ -59,7 +61,7 @@ export const OUTSIDE_CHANNELS = {
 export interface OutsideAgentsBridge {
   readonly getOutsideAgents: () => Promise<OutsideAgentsView>;
   readonly turnOutsideAgents: (on: boolean) => Promise<void>;
-  /** Leaves a port another program holds. Each agent then needs the new address. */
+  /** Leaves a port another program holds. Each agent then needs the new address and key. */
   readonly otherOutsidePort: () => Promise<void>;
   /** Makes a new key and cuts off every agent that has the old one at once. */
   readonly revokeOutsideKey: () => Promise<void>;

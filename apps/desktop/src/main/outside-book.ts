@@ -11,13 +11,13 @@ import {
   type OutsideAnswered,
   type OutsideJob,
 } from "../shared/outside-agents.ts";
-import { type KeptProposal, marksOf, type OutsideKept } from "./outside-file.ts";
+import { type KeptProposal, marksOf, newProposal, type OutsideKept } from "./outside-file.ts";
 import { linked, within } from "./proposed-jobs.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HOUR_MS = 60 * 60_000;
-/** The proposals it can tell of. The oldest is forgotten first. */
-const MOST_KEPT = 200;
+/** The proposals nobody answered that it can tell of. An answered one is kept until Revoke. */
+const MOST_UNANSWERED = 200;
 
 const ANOTHER_WAITS =
   "Another job still waits for the person's answer. Go on with your task, and propose this one once they answered.";
@@ -26,6 +26,8 @@ const REFUSED =
 const NO_ANSWER = "The card ended with no answer, so ApplyCalm added nothing. Tell the person.";
 const NOT_ADDED =
   "The person said yes, but ApplyCalm could not add this job. Tell the person they can add it themselves.";
+const UNSURE =
+  "The person said yes to this job before, but ApplyCalm can't tell whether it was added. Don't propose it again. Ask the person to look in their list.";
 const NO_MORE = `ApplyCalm shows ${OUTSIDE_AN_HOUR} proposed jobs an hour, and this one is over that. Tell the person, and go on with your task.`;
 const UNKNOWN =
   "ApplyCalm knows no proposal with this number. It may be an old one, or one made with another key.";
@@ -73,6 +75,9 @@ const same = (one: Pick<KeptProposal, "names" | "link">, other: typeof one): boo
   one.names === other.names &&
   (one.link === other.link || one.link === undefined || other.link === undefined);
 
+const unanswered = ({ refused, yes, added }: KeptProposal): boolean =>
+  refused === undefined && yes === undefined && added === undefined;
+
 const waits = ({ proposal }: KeptProposal) => ({ proposal, state: "waitsForYes" }) as const;
 
 export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
@@ -107,16 +112,20 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
       if (!same(this.#open.kept, marks)) return { no: ANOTHER_WAITS };
     } else if (before?.refused === true) return { no: REFUSED };
     else if (before?.added !== undefined) return this.stateOf(before.proposal);
+    else if (before?.yes === true) return { no: UNSURE };
     else if (!hour.take(now())) return { no: NO_MORE };
-    const open = this.#open ?? this.#show(job, before ?? { proposal: this.#kept.next, ...marks });
+    // One shown again is about the job of this card, whatever link it had before.
+    const proposal = before?.proposal ?? newProposal();
+    const open = this.#open ?? this.#show(job, { proposal, ...marks });
     return within(open.came, waits(open.kept), { holdMs, signal });
   };
 
   readonly stateOf: OutsideCalls["stateOf"] = async (proposal) => {
     const kept = this.#kept.proposals.find((one) => one.proposal === proposal);
-    if (kept === undefined) return { no: UNKNOWN };
+    if (kept === undefined || this.#closed) return { no: UNKNOWN };
     if (this.#open?.kept.proposal === proposal) return waits(kept);
-    const { added } = kept;
+    const { added, yes } = kept;
+    if (added === undefined && yes === true) return { no: UNSURE };
     if (added === undefined) return { proposal, state: "notAdded" };
     const found = (await this.#options.workspace(listApplications)).find(
       ({ id, createdAt }) => id === added.application && createdAt === added.createdAt,
@@ -131,7 +140,7 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     open.answered = true;
     this.#options.turned();
     if (allowed) return this.#add(open);
-    this.#end(open, { no: REFUSED }, { refused: true });
+    await this.#end(open, { no: REFUSED }, { refused: true });
     return { ended: "refused" };
   }
 
@@ -143,14 +152,19 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     this.#closed = true;
     const open = this.#open;
     if (open === undefined) return;
-    if (!open.answered) this.#end(open, { no: NO_ANSWER }, {});
+    if (!open.answered) this.#settle(open, { no: NO_ANSWER });
     await open.came;
   }
 
-  /** An added job stays added, whatever the person said since to another link of it. */
+  /** An added job stays added, and a no stands, whatever became of another link of it since. */
   #find(marks: ReturnType<typeof marksOf>): KeptProposal | undefined {
     const known = this.#kept.proposals.filter((one) => same(one, marks));
-    return known.find(({ added }) => added !== undefined) ?? known.at(-1);
+    return (
+      known.find(({ added }) => added !== undefined) ??
+      known.find(({ yes }) => yes === true) ??
+      known.find(({ refused }) => refused === true) ??
+      known.at(-1)
+    );
   }
 
   #show({ company, role, link }: ProposedJob, kept: KeptProposal): Open {
@@ -160,48 +174,59 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     const open: Open = { job, kept, came: promise, settle: resolve, answered: false };
     this.#open = open;
     // Kept before its answer, so the number never names another job after a restart.
-    this.#keep(kept);
+    this.#keep(kept).catch(this.#options.failed);
     this.#options.turned();
     return open;
   }
 
+  /** The yes is kept first, so a job whose answer can't be written is never added a second time. */
   async #add(open: Open): Promise<OutsideAnswered> {
-    const { workspace, added, failed } = this.#options;
-    const { proposal } = open.kept;
+    const before = this.#kept;
+    const { kept, job } = open;
+    let made: { readonly application: number; readonly createdAt: string };
     try {
-      const made = await workspace(
+      await this.#keep({ ...kept, yes: true });
+      made = await this.#options.workspace(
         Effect.gen(function* () {
-          const id = yield* addProposed(open.job, "outside");
+          const id = yield* addProposed(job, "outside");
           const found = (yield* listApplications).find((application) => application.id === id);
           return { application: id, createdAt: found?.createdAt ?? "" };
         }),
       );
-      this.#end(open, { proposal, state: "needs_you" }, { added: made });
-      added(made.application);
-      return { added: String(made.application) };
     } catch (error) {
-      this.#end(open, { no: NOT_ADDED }, {});
-      failed(error);
+      this.#options.failed(error);
+      this.#kept = before;
+      await this.#end(open, { no: NOT_ADDED }, {});
       return { ended: "failed" };
     }
+    await this.#end(open, { proposal: kept.proposal, state: "needs_you" }, { added: made });
+    this.#options.added(made.application);
+    return { added: String(made.application) };
   }
 
-  #end(open: Open, came: OutsideCame, how: Pick<KeptProposal, "refused" | "added">): void {
+  /** Keeps how the card ended, and only then tells the agent. The person hears it after that. */
+  async #end(
+    open: Open,
+    came: OutsideCame,
+    how: Pick<KeptProposal, "refused" | "added">,
+  ): Promise<void> {
+    // One that can't be written stands for as long as the app runs, and goes out with the next.
+    await this.#keep({ ...open.kept, ...how }).catch(this.#options.failed);
+    this.#settle(open, came);
+  }
+
+  #settle(open: Open, came: OutsideCame): void {
     this.#open = undefined;
-    this.#keep({ ...open.kept, ...how });
     open.settle(came);
     this.#options.turned();
   }
 
-  /** Keeps `one` in place of the proposal of its number, or as the newest. */
-  #keep(one: KeptProposal): void {
-    const { next, proposals, key } = this.#kept;
-    const isNew = one.proposal === next;
-    const kept = isNew
-      ? [...proposals, one].slice(-MOST_KEPT)
-      : proposals.map((other) => (other.proposal === one.proposal ? one : other));
-    this.#kept = { key, next: isNew ? next + 1 : next, proposals: kept };
-    // The answer stands for as long as the app runs, also when it could not be written.
-    this.#options.save(this.#kept).catch(this.#options.failed);
+  /** Keeps `one` as the newest, in place of the proposal of its number. */
+  #keep(one: KeptProposal): Promise<void> {
+    const { proposals, key } = this.#kept;
+    const all = [...proposals.filter(({ proposal }) => proposal !== one.proposal), one];
+    const forgotten = new Set(all.filter(unanswered).slice(0, -MOST_UNANSWERED));
+    this.#kept = { key, proposals: all.filter((kept) => !forgotten.has(kept)) };
+    return this.#options.save(this.#kept);
   }
 }
