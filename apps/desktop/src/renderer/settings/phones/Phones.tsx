@@ -200,7 +200,11 @@ function YourPhones({
   return (
     // The row of a removed phone takes its button away, so the list holds the focus after it.
     <div ref={list} tabIndex={-1} className="outline-none">
-      <SettingsSection title={t("settings.phones.yours")} after={trouble}>
+      <SettingsSection
+        title={t("settings.phones.yours")}
+        description={t("settings.phones.yoursCan")}
+        after={trouble}
+      >
         {phones.length === 0 ? (
           <p className="px-4 py-3 text-body text-ink-muted">{t("settings.phones.none")}</p>
         ) : (
