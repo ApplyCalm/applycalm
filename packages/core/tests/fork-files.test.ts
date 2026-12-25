@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -79,6 +80,7 @@ void test("a fork gets each file of the answers, byte for byte", () =>
 const REPLACED: Readonly<Record<string, (file: string, outside: string) => void>> = {
   "a link": (file, outside) => symlinkSync(outside, file),
   "a link that leads nowhere": (file, outside) => symlinkSync(`${outside}.gone`, file),
+  "a hard link": (file, outside) => linkSync(outside, file),
   "a folder": (file) => mkdirSync(file),
   nothing: () => undefined,
 };
