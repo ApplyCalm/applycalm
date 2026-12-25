@@ -112,6 +112,8 @@ interface CommandLook {
   readonly detail?: string;
   /** Draws it as the choice that removes, as T3 Code's menu draws Delete. */
   readonly danger?: boolean;
+  /** Why it can't be chosen now. It stays in the list and says so. */
+  readonly off?: string | undefined;
 }
 
 interface Group {
@@ -233,11 +235,14 @@ function Entry({ item, pick }: { readonly item: Command; readonly pick: Pick }) 
   return (
     <Autocomplete.Item
       value={item}
+      aria-disabled={item.off === undefined ? undefined : true}
+      aria-description={item.off}
+      title={item.off}
       onClick={(event) => pick(item, event.nativeEvent)}
-      className={`flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none ${item.danger ? DANGER : PLAIN}`}
+      className={`flex h-9 cursor-pointer items-center gap-2 rounded-control px-2 text-body outline-none aria-disabled:cursor-default aria-disabled:text-line-strong ${item.danger ? DANGER : PLAIN}`}
     >
       <Icon icon={item.icon} pointing={item.icon === PanelLeft} />
-      <span className="min-w-0 flex-1 truncate" title={item.label}>
+      <span className="min-w-0 flex-1 truncate" title={item.off ?? item.label}>
         <bdi>{item.label}</bdi>
       </span>
       {item.detail === undefined ? null : (
@@ -359,6 +364,7 @@ export function Commands(props: Props) {
   const chosen = useRef<Choice>(undefined);
   const frame = useFrame();
   const pick: Pick = (item, event) => {
+    if (item.off !== undefined) return;
     if ("choices" in item) {
       setQuery("");
       setOpened(item.choices);

@@ -32,7 +32,7 @@ import { FitCard, ReadyCard } from "./Cards.tsx";
 import { SiteCard } from "./SiteCard.tsx";
 import { CvChanges } from "./CvChanges.tsx";
 import { FindBar, useFindKeys } from "./FindBar.tsx";
-import { Forked } from "./Forked.tsx";
+import { CopyMade, Forked } from "./Forked.tsx";
 import { EmailDraftCard, PackCard } from "./PackCards.tsx";
 import { CopyMessage } from "./CopyMessage.tsx";
 import { PersonText } from "./PersonText.tsx";
@@ -185,6 +185,7 @@ function Item({ item, run, join }: EntryProps) {
   if (item.kind === "hidden") return <Hidden item={item} />;
   if (item.kind === "cleared") return <Cleared item={item} />;
   if (item.kind === "forked") return <Forked item={item} />;
+  if (item.kind === "copyMade") return <CopyMade item={item} />;
   if (item.kind === "download") return <Downloaded item={item} />;
   if (item.kind === "missingFile") return <MissingFile item={item} />;
   if (item.kind === "ended") return <RunEnded item={item} />;

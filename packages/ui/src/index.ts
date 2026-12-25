@@ -4,7 +4,7 @@ export { type Choice, ChoiceGroup } from "./ChoiceGroup.tsx";
 export { ConfirmDialog } from "./ConfirmDialog.tsx";
 export { ContentText } from "./ContentText.tsx";
 export { Dialog } from "./Dialog.tsx";
-export { CutText } from "./CutText.tsx";
+export { CutText, NumberKept } from "./CutText.tsx";
 export { Dot } from "./Dot.tsx";
 export { FilePath } from "./FilePath.tsx";
 export { Icon } from "./Icon.tsx";

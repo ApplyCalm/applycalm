@@ -27,6 +27,7 @@ const Row = Schema.Struct({
   family: Schema.Int,
   /** The application it is a fork of, or null for the first one or once that one is deleted. */
   cameFrom: Schema.NullOr(Schema.Int),
+  addedAt: Schema.String,
   /** The name of the CV chosen for it, if one was. */
   cv: Schema.NullOr(Schema.String),
   sent: Schema.NullOr(SentState),
@@ -50,7 +51,7 @@ export const familyOf = (application: number) =>
       Result: Row,
       execute: (key) => sql`
         SELECT a.id, a.company, a.role_title AS role, s.name, a.status, f.family,
-          f.came_from AS cameFrom, c.name AS cv, f.form_asked AS form, f.known_sent_json AS known,
+          f.came_from AS cameFrom, a.created_at AS addedAt, c.name AS cv, f.form_asked AS form, f.known_sent_json AS known,
           f.sent_gone AS gone, ${storedRoute(sql)} AS route,
           CASE
             WHEN ${sent} OR (a.status = 'archived' AND (

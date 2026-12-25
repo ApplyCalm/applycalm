@@ -11,6 +11,7 @@ import { undos } from "../frame/undo.ts";
 import type { Status } from "../preview/model.ts";
 import type { Preview } from "./attachment-preview.ts";
 import { forkActions } from "./fork-actions.ts";
+import { forkName } from "./fork-item.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { agentWantedFor, retryOffFor, type RunActions } from "./run-actions.ts";
 import { sentAnswer } from "./send-files.ts";
@@ -116,7 +117,7 @@ export function useRunActionsFor(
   const takesWords = view?.takesWords === true;
   const rewind = useRewind(id, box.off === undefined ? view : undefined);
   const { t } = useTranslation();
-  const role = view?.application.role ?? t("start.newApplication");
+  const role = forkName(view?.family, id) ?? view?.application.role ?? t("start.newApplication");
   return useMemo<RunActions>(() => {
     const { steerQueued, ...actions } = actionsFor({ id, role }, address, {
       searchModel,

@@ -5,7 +5,7 @@ import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { namedCvFile } from "../cv-file.ts";
 import type { Kept, Listed, RecordEvent } from "../preview/model.ts";
-import type { Kin } from "../workspace/fork-item.ts";
+import { forkName, type Kin } from "../workspace/fork-item.ts";
 import { wordsOf } from "../workspace/live-agent.ts";
 import { helperRow } from "../workspace/live-helpers.ts";
 import { closedBeforeApplying } from "./closed-posting.ts";
@@ -39,10 +39,11 @@ export const atRest = (application: Listed, settledIds: ReadonlySet<string>): bo
   (settledIds.has(application.id) || closedBeforeApplying(application));
 
 /** Which applications `row` belongs with, and whether the person can fork it. */
-export const kinOf = ({ forkable, family, cameFrom }: ListedApplication): Kin => ({
+export const kinOf = ({ forkable, family, cameFrom, fork }: ListedApplication): Kin => ({
   ...(forkable === undefined ? {} : { forkable }),
   ...(family === undefined ? {} : { family }),
   ...(cameFrom === undefined ? {} : { cameFrom }),
+  ...(fork === undefined ? {} : { fork }),
 });
 
 /** A row as the list draws it. A job not read yet goes by `untitled` until it is. */
@@ -84,12 +85,14 @@ function sentOf({ id, name, file }: NonNullable<KeptRecord["cv"]>): NonNullable<
 /** The record as the page draws it, with `untitled` for a job not read yet. */
 export function keptOf(record: KeptRecord, untitled: string): Kept {
   const { site, cv, job } = record;
+  const listed = listedOf(record.application, untitled);
   const workers = record.workers.map(({ agent, helpers }) => ({
     agent: wordsOf(agent),
     helpers: helpers.map((helper) => helperRow(helper, null)),
   }));
   return {
-    ...listedOf(record.application, untitled),
+    ...listed,
+    role: forkName(record.family, listed.id) ?? listed.role,
     ...(site === null ? {} : { site }),
     siteConfirmed: site !== null,
     ...(cv === null ? {} : { cv: sentOf(cv) }),

@@ -10,7 +10,7 @@ import type { CvLine, FeedItem } from "../preview/model.ts";
 import { CommentButton, LineComment } from "./CvComment.tsx";
 import { ApprovedFile, CvFile } from "./CvFile.tsx";
 import { type CvKeep, useCvKeep } from "./cv-keep.ts";
-import { ForkCvRow } from "./ForkCvRow.tsx";
+import { BringBackRow, BroughtRow, ChooseAnother } from "./ForkCvRow.tsx";
 import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { Button, FOCUS } from "@applycalm/ui";
 
@@ -246,6 +246,82 @@ function CvApproval({ item, unchanged }: { readonly item: CvItem; readonly uncha
 const asItIs = ({ sections }: CvItem) =>
   sections.every(({ lines }) => lines.every((line) => line.change === undefined));
 
+/** Whether a change of `item` is off, by the person's switch on the live card. */
+const someOff = ({ sections }: CvItem, live: CvKeep | undefined) =>
+  sections.some(({ lines }) =>
+    lines.some(({ change }) => {
+      if (change === undefined) return false;
+      return !(change.index === undefined
+        ? change.kept
+        : (live?.kept(change.index) ?? change.kept));
+    }),
+  );
+
+interface PaperProps {
+  readonly item: CvItem;
+  readonly settled: "approved" | "revising" | undefined;
+}
+
+/** The CV as a printed page, with its changes in the margin. */
+function Paper({ item, settled }: PaperProps) {
+  const sheet = directionOf(item.language);
+  return (
+    <div
+      lang={item.language}
+      dir={sheet}
+      className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
+    >
+      <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
+        {item.name}
+      </p>
+      <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
+        {item.headline}
+      </p>
+      {item.sections.map((section) => (
+        <section key={section.heading} className="mt-4">
+          <h3 className="border-b border-line pb-1 font-medium">
+            <Heading text={section.heading} sheet={sheet} />
+          </h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {section.lines.map((line) => (
+              // A line moved is one removed and one added with the same words, so the change counts.
+              <Line
+                key={`${line.change?.index} ${line.text}`}
+                line={line}
+                settled={settled}
+                sheet={sheet}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The card's name with when its CV was approved. In a copy, the way to another CV stands here. */
+function CardHeading({ item }: { readonly item: CvItem }) {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <h2
+        data-card="cv"
+        tabIndex={-1}
+        className={`rounded-control text-heading font-medium ${FOCUS}`}
+      >
+        {t("cv.title")}
+      </h2>
+      {item.approvedAt === undefined ? null : (
+        <p className="text-small text-ink-muted">
+          {t("cv.approvedAt", { time: clock(item.approvedAt, locale) })}
+        </p>
+      )}
+      {item.fork?.chooseAnother ? <ChooseAnother /> : null}
+    </div>
+  );
+}
+
 /**
  * The first moment: the tailored CV as a printed page, each change marked in the margin with
  * the profile entry it comes from, a switch to keep or drop it until the CV is approved, and the
@@ -253,54 +329,19 @@ const asItIs = ({ sections }: CvItem) =>
  */
 export function CvChanges({ item }: { readonly item: CvItem }) {
   const { t } = useTranslation();
-  const locale = useLocale();
   const approved = item.approvedAt !== undefined;
   const settled = approved ? "approved" : item.revising && "revising";
-  const sheet = directionOf(item.language);
   const unchanged = asItIs(item);
+  const live = useCvKeep();
+  const { fork = {} } = item;
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 className="text-heading font-medium">{t("cv.title")}</h2>
-        {item.approvedAt === undefined ? null : (
-          <p className="text-small text-ink-muted">
-            {t("cv.approvedAt", { time: clock(item.approvedAt, locale) })}
-          </p>
-        )}
-      </div>
+      <CardHeading item={item} />
+      {fork.brought === undefined ? null : <BroughtRow {...fork.brought} />}
       {unchanged && !approved ? (
         <p className="text-small text-ink-muted">{t("cv.unchanged")}</p>
       ) : null}
-      <div
-        lang={item.language}
-        dir={sheet}
-        className="rounded-sheet bg-paper px-6 py-5 text-small shadow-sheet"
-      >
-        <p dir={lineDirection(item.name, sheet)} className={`text-heading font-medium ${OWN}`}>
-          {item.name}
-        </p>
-        <p dir={lineDirection(item.headline, sheet)} className={`text-ink-muted ${OWN}`}>
-          {item.headline}
-        </p>
-        {item.sections.map((section) => (
-          <section key={section.heading} className="mt-4">
-            <h3 className="border-b border-line pb-1 font-medium">
-              <Heading text={section.heading} sheet={sheet} />
-            </h3>
-            <ul className="mt-2 flex flex-col gap-2">
-              {section.lines.map((line) => (
-                // A line moved is one removed and one added with the same words, so the change counts.
-                <Line
-                  key={`${line.change?.index} ${line.text}`}
-                  line={line}
-                  settled={settled}
-                  sheet={sheet}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <Paper item={item} settled={settled} />
       {settled === "revising" ? (
         <p role="status" className="text-small text-ink-muted">
           {t("cv.revising")}
@@ -308,7 +349,10 @@ export function CvChanges({ item }: { readonly item: CvItem }) {
       ) : null}
       {item.file === undefined ? null : <ApprovedFile {...item.file} />}
       {settled === undefined ? <CvApproval item={item} unchanged={unchanged} /> : null}
-      {item.fork === undefined ? null : <ForkCvRow fork={item.fork} approved={approved} />}
+      {fork.bringBack === undefined ? null : (
+        // Once the CV is approved, only the changes kept go along.
+        <BringBackRow {...fork.bringBack} someOff={!approved && someOff(item, live)} />
+      )}
     </section>
   );
 }

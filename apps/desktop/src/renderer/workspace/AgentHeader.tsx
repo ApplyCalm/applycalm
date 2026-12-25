@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
-import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
+import { Button, Dot, Icon, NumberKept, SearchPicker, SidebarButton } from "@applycalm/ui";
 import { pickerWords } from "../picker-words.ts";
 import { closedBeforeApplying } from "../applications/closed-posting.ts";
 import { atWork } from "../applications/live-record.ts";
@@ -120,7 +120,7 @@ export function AgentHeader({
               title={application.role}
               className="min-w-0 truncate text-title leading-snug font-semibold"
             >
-              {application.role}
+              <NumberKept text={application.role} />
             </h1>
           </div>
           <CompanyLine

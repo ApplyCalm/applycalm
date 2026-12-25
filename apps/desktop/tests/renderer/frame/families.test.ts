@@ -26,12 +26,15 @@ void test("a fork is marked with the name of the application it came from, or wi
     { id: "3", family: "3", role: "Frontend Engineer" },
     { id: "10", family: "3", cameFrom: "3", role: "Frontend Engineer (2)" },
     { id: "11", family: "3", cameFrom: "8", role: "Frontend Engineer (3)" },
+    { id: "12", fork: true, role: "Frontend Engineer (4)" },
   ]);
   assert.deepEqual(
     [...names],
     [
       ["10", "Frontend Engineer"],
       ["11", undefined],
+      // The one it came from was deleted.
+      ["12", null],
     ],
   );
 });

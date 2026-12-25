@@ -10,20 +10,24 @@ import { Effect } from "effect";
 import type { Family, FamilyMember, ForkNotice } from "../shared/forks.ts";
 import { listedStatus } from "./listed-status.ts";
 
-const memberOf = ({ id, company, role, name, status, cv, sent, cameFrom }: Member) =>
+const isFork = ({ id, family }: Member) => family !== id;
+
+const memberOf = (member: Member) =>
   ({
-    id: String(id),
-    name: name ?? role,
-    company,
-    status: listedStatus(status),
-    cv,
-    sent,
-    cameFrom: cameFrom === null ? null : String(cameFrom),
+    id: String(member.id),
+    name: member.name ?? member.role,
+    company: member.company,
+    status: listedStatus(member.status),
+    cv: member.cv,
+    sent: member.sent,
+    cameFrom: member.cameFrom === null ? null : String(member.cameFrom),
+    addedAt: member.addedAt,
+    ...(isFork(member) ? { fork: true as const } : {}),
   }) satisfies FamilyMember;
 
 const shown = (family: readonly Member[], own: Member): Pick<Family, "members" | "fork"> => ({
   members: family.map(memberOf),
-  fork: own.family !== own.id,
+  fork: isFork(own),
 });
 
 /** The applications for the job of `id`, or undefined when it never had a fork or was one. */

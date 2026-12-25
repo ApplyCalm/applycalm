@@ -13,12 +13,17 @@ export function keepTogether<R extends Row>(rows: readonly R[]): R[] {
   );
 }
 
-/** The ids of the forks among the rows, each with the name of the row it came from, if there is one. */
+/**
+ * The ids of the forks among the rows, each with the name of the row it came from, undefined when
+ * no list shows that one, or null once it is deleted.
+ */
 export function originNames(
   rows: readonly (Row & { readonly role: string })[],
-): ReadonlyMap<string, string | undefined> {
+): ReadonlyMap<string, string | null | undefined> {
   const names = new Map(rows.map(({ id, role }) => [id, role]));
   return new Map(
-    rows.flatMap(({ id, cameFrom }) => (cameFrom === undefined ? [] : [[id, names.get(cameFrom)]])),
+    rows
+      .filter(({ cameFrom, fork }) => cameFrom !== undefined || fork)
+      .map(({ id, cameFrom }) => [id, cameFrom === undefined ? null : names.get(cameFrom)]),
   );
 }

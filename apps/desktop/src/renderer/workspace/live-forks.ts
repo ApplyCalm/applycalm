@@ -3,7 +3,7 @@
 import type { Family } from "../../shared/forks.ts";
 import type { FeedEvent, JobRun, JobView } from "../../shared/job.ts";
 import { atWork } from "../applications/live-record.ts";
-import type { ForkCv, ForkedItem, Relative } from "./fork-item.ts";
+import type { BringBack, CopyMadeItem, ForkCv, ForkedItem, Relative } from "./fork-item.ts";
 
 /** Whether `run` is the one a fork starts with, which no agent ran, so the feed draws no line of it. */
 export const isForkStart = (run: JobRun | undefined): boolean => run?.events[0]?.kind === "forked";
@@ -30,21 +30,57 @@ export function forkedLine(event: FeedEvent, view: JobView, untitled: string): F
   return { kind: "forked", at: new Date(event.at), ...(from === undefined ? {} : { from }) };
 }
 
+/** `feed` with a line for each fork of the application of `view`, at the time it was made. */
+export function withCopies<Item extends { readonly at: Date }>(
+  { family, application }: JobView,
+  feed: readonly Item[],
+  untitled: string,
+): (Item | CopyMadeItem)[] {
+  const all: (Item | CopyMadeItem)[] = [...feed];
+  for (const { id, cameFrom, addedAt } of family?.members ?? []) {
+    const to = family && relativeIn(family, id, untitled);
+    if (cameFrom !== application.id || to === undefined) continue;
+    const at = new Date(addedAt);
+    all.splice(all.findLastIndex((item) => item.at <= at) + 1, 0, { kind: "copyMade", at, to });
+  }
+  return all;
+}
+
+/** Where the CV can go back to, with why not now, if so. */
+function bringBackIn(family: Family, untitled: string): BringBack | undefined {
+  const { members, bringBack, notice } = family;
+  const to = relativeIn(family, bringBack?.to, untitled);
+  if (bringBack === undefined || to === undefined) return undefined;
+  const { refused } = bringBack;
+  if (refused === undefined) return { to };
+  if (refused !== "sent") return { to, refused };
+  const sure = members.find(({ id }) => id === bringBack.to)?.sent === "sent";
+  const told = notice?.sent.some(({ id }) => id === bringBack.to) === true;
+  return { to, refused: sure ? "sent" : "maybeSent", ...(told ? { told } : {}) };
+}
+
 /** What the CV card of `view` offers beside its approval, or nothing for one with no relatives. */
 export function forkCvOf({ family }: JobView, untitled: string): { readonly fork?: ForkCv } {
   if (family === undefined) return {};
-  const { bringBack, chooseAnother, brought } = family;
-  const to = relativeIn(family, bringBack?.to, untitled);
+  const { chooseAnother, brought } = family;
+  const bringBack = bringBackIn(family, untitled);
   const from = relativeIn(family, brought?.from, untitled);
   const fork: ForkCv = {
-    ...(to === undefined
-      ? {}
-      : { bringBack: { to, ...(bringBack?.refused ? { refused: bringBack.refused } : {}) } }),
+    ...(bringBack === undefined ? {} : { bringBack }),
     ...(chooseAnother ? { chooseAnother } : {}),
     ...(brought === undefined ? {} : { brought: from === undefined ? {} : { from } }),
   };
   return Object.keys(fork).length === 0 ? {} : { fork };
 }
 
-/** Whether another of the family was sent and the person has not said to go on. */
-export const otherSent = ({ family }: JobView): boolean => (family?.notice?.sent.length ?? 0) > 0;
+/**
+ * What a held form says while another of the family was sent and the person has not said to go on:
+ * that it may have been, when none was for certain.
+ */
+export function otherSent({ family }: JobView): { otherSent?: true; maybeOther?: true } {
+  const sent = family?.notice?.sent ?? [];
+  if (sent.length === 0) return {};
+  return sent.some(({ state }) => state === "sent")
+    ? { otherSent: true }
+    : { otherSent: true, maybeOther: true };
+}

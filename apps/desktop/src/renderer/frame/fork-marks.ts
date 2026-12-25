@@ -10,6 +10,7 @@ export function useForkMarks(): (id: string) => { readonly fork?: string } {
   return (id) => {
     if (!names.has(id)) return {};
     const name = names.get(id);
+    if (name === null) return { fork: t("fork.fromDeleted") };
     return { fork: name === undefined ? t("fork.mark") : t("fork.of", { name }) };
   };
 }

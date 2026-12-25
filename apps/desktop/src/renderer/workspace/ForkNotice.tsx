@@ -1,20 +1,44 @@
 // Over the message box of an application beside others for its job: that one of them was sent, or
 // that the agent waits to be asked for the form, with the button that goes on.
 import type { TFunction } from "i18next";
-import { GitFork } from "lucide-react";
-import { useState } from "react";
+import { CircleAlert, GitFork } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@applycalm/ui";
+import { Button, FOCUS, Icon } from "@applycalm/ui";
 import type { Family, ForkNotice as Notice } from "../../shared/forks.ts";
-import { isolated } from "../format.ts";
 import type { Application } from "../preview/model.ts";
+import { draftField } from "./draft-field.ts";
 import { relativeIn } from "./live-forks.ts";
+import { OFF, useAction } from "./use-action.ts";
 
-function sentLine(t: TFunction, forks: Family, { id, state }: Notice["sent"][number]): string {
+interface SentProps {
+  readonly forks: Family;
+  readonly other: Notice["sent"][number];
+}
+
+/** Stands for the name in its sentence, where the link goes. */
+const NAME = "<name>";
+
+/** Says that another application was sent, or may have been, and opens it by its name. */
+function SentLine({ forks, other: { id, state } }: SentProps) {
+  const { t } = useTranslation();
   const found = relativeIn(forks, id, t("start.newApplication"));
-  if (found === undefined) return state === "sent" ? t("fork.goneSent") : t("fork.goneMaybe");
-  const name = isolated(found.name);
-  return state === "sent" ? t("fork.sent", { name }) : t("fork.maybeSent", { name });
+  const sent = state === "sent";
+  if (found === undefined)
+    return <p className="text-ink">{sent ? t("fork.goneSent") : t("fork.goneMaybe")}</p>;
+  const words = sent ? t("fork.sent", { name: NAME }) : t("fork.maybeSent", { name: NAME });
+  const [before, after] = words.split(NAME);
+  return (
+    <p className="text-ink">
+      {before}
+      <a
+        href={found.href}
+        className={`rounded-control underline underline-offset-2 wrap-anywhere ${FOCUS}`}
+      >
+        <bdi>{found.name}</bdi>
+      </a>
+      {after}
+    </p>
+  );
 }
 
 function goOnWord(t: TFunction, { sent, form }: Notice): string {
@@ -28,43 +52,39 @@ interface NoticeProps {
   readonly notice: Notice;
 }
 
+/** The button of the strip that stands now, or the message box once none does. */
+const stripOrBox = (id: string) =>
+  document.querySelector<HTMLElement>("[data-part=fork-notice] button") ?? draftField(id);
+
 function Held({ id, forks, notice }: NoticeProps) {
   const { t } = useTranslation();
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
   const { sent, key } = notice;
-  const goOn = async () => {
-    setState("busy");
-    try {
-      await window.applycalm.goOnPast({ application: id, key });
-      setState("idle");
-    } catch (error) {
-      // The strip says that nothing changed. The cause goes to the developer console.
-      console.error(error);
-      setState("failed");
-    }
-  };
+  const { busy, failed, run } = useAction(() => stripOrBox(id));
+  const goOn = () => run(() => window.applycalm.goOnPast({ application: id, key }));
   return (
     <div
       data-part="fork-notice"
-      className="mx-4 mb-2 flex flex-wrap items-start gap-x-2 rounded-control border border-dashed border-line-strong py-1 ps-3 pe-1 text-small text-ink-muted"
+      className="mx-4 mb-2 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-control border border-dashed border-line-strong py-1 ps-3 pe-1 text-small text-ink-muted"
     >
-      <div className="flex flex-1 basis-full items-start gap-2">
+      <div className="flex flex-1 basis-full items-start gap-2 pe-2">
         {/* Words of several lines leave the icon level with the first. */}
         <span className="flex h-8 shrink-0 items-center">
-          <Icon icon={GitFork} />
+          {sent.length === 0 ? (
+            <Icon icon={GitFork} />
+          ) : (
+            <Icon icon={CircleAlert} className="text-attention" />
+          )}
         </span>
         <div role="status" className="min-w-0 flex-1 py-1.5 leading-5 text-pretty">
           {sent.map((other) => (
-            <p key={other.id ?? "gone"} className="text-ink">
-              {sentLine(t, forks, other)}
-            </p>
+            <SentLine key={other.id ?? "gone"} forks={forks} other={other} />
           ))}
           <p>{sent.length === 0 ? t("fork.asksForm") : t("fork.twice")}</p>
-          {state === "failed" ? <p className="text-danger">{t("fork.failed")}</p> : null}
+          {failed ? <p className="text-danger">{t("fork.failed")}</p> : null}
         </div>
       </div>
       <div className="ms-auto flex flex-wrap justify-end">
-        <Button size="small" kind="plain" disabled={state === "busy"} onClick={() => void goOn()}>
+        <Button size="small" aria-disabled={busy} className={OFF} onClick={() => void goOn()}>
           {goOnWord(t, notice)}
         </Button>
       </div>

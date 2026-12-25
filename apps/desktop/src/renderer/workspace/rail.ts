@@ -35,6 +35,7 @@ const MARKS = {
   tookOver: false,
   cleared: false,
   forked: false,
+  copyMade: false,
   download: false,
   missingFile: false,
   ended: false,

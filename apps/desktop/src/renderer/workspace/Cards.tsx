@@ -275,7 +275,9 @@ export function FitCard({ item }: { readonly item: Item<"fit"> }) {
   const [chosen, choose] = useState<FitChoice>({ cv: item.cv, language: item.language });
   return (
     <article className={CARD}>
-      <h2 className={HEADING}>{t("fit.title")}</h2>
+      <h2 data-card="fit" tabIndex={-1} className={`rounded-control ${HEADING} ${FOCUS}`}>
+        {t("fit.title")}
+      </h2>
       <FitChoices item={item} chosen={chosen} choose={choose} />
       <h3 className={`mt-3 ${SUBHEADING}`}>{t("fit.strengths")}</h3>
       <Points points={item.strengths} good />

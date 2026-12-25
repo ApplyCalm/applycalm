@@ -10,8 +10,20 @@ import { approval, at, NOW, run, view, WORDS } from "./fill-view.ts";
 // Made-up data only (AGENTS.md, rule 8).
 const TAILORED = { language: "en", name: "Rana Example", headline: "Engineer", sections: [] };
 const member = { company: "Kestrel Maps", cv: "Support", sent: null, status: "needsYou" } as const;
-const ORIGIN = { ...member, id: "3", name: "Frontend Engineer, Maps", cameFrom: null };
-const FORK = { ...member, id: "7", name: "Frontend Engineer, Maps (2)", cameFrom: "3" };
+const ORIGIN = {
+  ...member,
+  id: "3",
+  name: "Frontend Engineer, Maps",
+  cameFrom: null,
+  addedAt: at(0),
+};
+const FORK = {
+  ...member,
+  id: "7",
+  name: "Frontend Engineer, Maps (2)",
+  cameFrom: "3",
+  addedAt: at(25),
+};
 const FAMILY: Family = { members: [ORIGIN, FORK], fork: true };
 const TO_ORIGIN = { name: "Frontend Engineer, Maps", href: "#workspace/3" };
 
@@ -94,4 +106,60 @@ void test("a held form of an application waits while another for its job was sen
   const told = { ...forkOf([held]), heldOpen: ["4f0c"] };
   const free = shown(told).feed.find((item) => item.kind === "held");
   assert.equal(free?.kind === "held" ? free.otherSent : "none", undefined);
+});
+
+void test("a copy goes by its own name, and the application it came from by the job's", () => {
+  assert.equal(shown(forkOf([FIT])).role, FORK.name);
+  const first = { ...ORIGIN, id: "7", name: "Maps, first try" };
+  const family = { members: [first, { ...FORK, id: "9", cameFrom: "7" }], fork: false };
+  assert.equal(shown(forkOf([FIT], family)).role, "Frontend Engineer, Maps");
+});
+
+void test("the feed of the first application says when a copy of it was made, and opens it", () => {
+  const first = { ...ORIGIN, id: "7" };
+  const copy = { ...FORK, id: "9", cameFrom: "7" };
+  const turns = [
+    run([{ kind: "step", step: "openedJob", at: at(20) }]),
+    run([{ kind: "step", step: "openedJob", at: at(30) }], "ended", 2),
+  ].map((turn, index) => ({ ...turn, startedAt: at(20 + index * 10) }));
+  const job = view(turns, { fillDue: false });
+  const { feed } = shown({ ...job, family: { members: [first, copy], fork: false } });
+  const place = feed.findIndex((item) => item.kind === "copyMade");
+  assert.deepEqual(feed[place], {
+    kind: "copyMade",
+    at: new Date(at(25)),
+    to: { name: FORK.name, href: "#workspace/9" },
+  });
+  assert.deepEqual(
+    [feed[place - 1]?.at, feed[place + 1]?.at],
+    [new Date(at(20)), new Date(at(30))],
+  );
+});
+
+void test("a CV that can't go back says whether the first one was sent for certain, once", () => {
+  const events = [FIT, CHOICE, TAILOR];
+  const bringBack = { to: "3", refused: "sent" as const };
+  const refusedWhile = (sent: "sent" | "maybe", family: Partial<Family> = {}) =>
+    forkIn(forkOf(events, { members: [{ ...ORIGIN, sent }, FORK], bringBack, ...family }))
+      ?.bringBack;
+  const to = { ...TO_ORIGIN };
+  assert.deepEqual(refusedWhile("sent"), { to, refused: "sent" });
+  assert.deepEqual(refusedWhile("maybe"), { to, refused: "maybeSent" });
+  // The strip over the message box names it already.
+  assert.deepEqual(refusedWhile("sent", { notice: OTHER_SENT }), {
+    to,
+    refused: "sent",
+    told: true,
+  });
+});
+
+void test("a held form says whether the other one was sent for certain", () => {
+  const held: FeedEvent = { kind: "held", form: "4f0c", site: "apply.example", at: at(5) };
+  const lineWhile = (state: "sent" | "maybe") => {
+    const notice = { sent: [{ id: "3", state }], form: false, key: "k" };
+    const job = { ...forkOf([held], { notice }), heldOpen: ["4f0c"] };
+    const line = shown(job).feed.find((item) => item.kind === "held");
+    return line?.kind === "held" ? line.maybeOther : "none";
+  };
+  assert.deepEqual([lineWhile("sent"), lineWhile("maybe")], [undefined, true]);
 });

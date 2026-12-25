@@ -1,6 +1,8 @@
-import { FOCUS, Icon } from "@applycalm/ui";
+import { Dot, FOCUS, Icon } from "@applycalm/ui";
+import { GitFork } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Family } from "../../shared/forks.ts";
+import { isolated } from "../format.ts";
 import { relativeIn } from "../workspace/live-forks.ts";
 import { statusMark, statusWord } from "../workspace/words.ts";
 
@@ -9,7 +11,7 @@ export function FamilyList({ id, forks }: { readonly id: string; readonly forks:
   const { t } = useTranslation();
   return (
     <ul data-part="family" className="flex flex-col gap-3 text-body">
-      {forks.members.map(({ id: member, cv, status }) => {
+      {forks.members.map(({ id: member, cv, status, fork }) => {
         const { name = "", href } = relativeIn(forks, member, t("start.newApplication")) ?? {};
         const mark = statusMark(status);
         return (
@@ -27,8 +29,19 @@ export function FamilyList({ id, forks }: { readonly id: string; readonly forks:
                   <bdi>{name}</bdi>
                 </a>
               )}
-              <span className="text-small text-ink-muted wrap-anywhere">
-                {cv === null ? t("fork.noCv") : <bdi>{cv}</bdi>}
+              <span className="flex flex-wrap items-center gap-x-2 text-small text-ink-muted">
+                <span className="min-w-0 wrap-anywhere">
+                  {cv === null ? t("fork.noCv") : t("fork.cv", { name: isolated(cv) })}
+                </span>
+                {fork ? (
+                  <>
+                    <Dot />
+                    <span className="flex items-center gap-1">
+                      <Icon icon={GitFork} />
+                      {t("fork.mark")}
+                    </span>
+                  </>
+                ) : null}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-1.5 text-small">

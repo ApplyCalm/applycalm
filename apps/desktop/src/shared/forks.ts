@@ -26,6 +26,9 @@ const MemberSchema = Schema.Struct({
   sent: Schema.NullOr(SentSchema),
   /** The one it is a fork of, or null for the first one and once that one is deleted. */
   cameFrom: Schema.NullOr(ListedApplicationSchema.fields.id),
+  addedAt: Schema.String,
+  /** It began as a fork, also of one that was deleted since. */
+  fork: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FamilyMember = typeof MemberSchema.Type;
 
