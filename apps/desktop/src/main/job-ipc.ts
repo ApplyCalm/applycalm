@@ -441,19 +441,9 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     tabOf: services.held.tabOf,
   }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
+  const saving = { ...services, busy: runs.anyWorking, start: runs.start };
   handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
-    savingTab.inTurn(() =>
-      saveTabJob(
-        {
-          currentTab: services.currentTab,
-          openJob: services.openJob,
-          busy: runs.anyWorking,
-          start: runs.start,
-          changed: services.changed,
-        },
-        searchNumber(search),
-      ),
-    ),
+    savingTab.inTurn(() => saveTabJob(saving, searchNumber(search))),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);

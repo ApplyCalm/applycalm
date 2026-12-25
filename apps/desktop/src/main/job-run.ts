@@ -85,9 +85,8 @@ import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-
 import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
-import type { Language } from "../shared/settings.ts";
 
-export interface JobRunOptions extends HelperOptions, Pick<NextTurns, "adds"> {
+export interface JobRunOptions extends HelperOptions, Pick<NextTurns, "adds" | "appLanguage"> {
   readonly takeFailed: (error: unknown) => void;
   readonly cleanupFailed: (error: unknown) => void;
   readonly checkActivity?: (() => void) | undefined;
@@ -116,8 +115,6 @@ export interface JobRunOptions extends HelperOptions, Pick<NextTurns, "adds"> {
   readonly ownSetup?: () => boolean;
   /** Whether a step waits for a yes where the person picked nothing for the application (§4.4). */
   readonly stepMode?: () => StepMode;
-  /** The app's language, as Settings holds it when a turn starts: the agent writes to the person in it. */
-  readonly appLanguage: () => Language;
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
   /** What a quit waits for besides the turns, which the page's calls add to. */
