@@ -586,10 +586,10 @@ The numbers from 586 to 589 are left for other branches.
 
 ## The command line tool
 
-- Give `applycalm-cli start` the job search and a note. The box of a new application takes a link alone today, so a note waits until the application started and goes with `send`.
-- Add a button in Settings that links `applycalm-cli` into a folder of the person's path and says what it does. The person links it by hand today ([DEVELOPERS](../DEVELOPERS.md)).
-- Say in the notice of a waiting link that it can come from the command line tool too. It names the browser alone.
-- End `applycalm-cli start --wait` when the app was closed while the application stood in the waiting line. After the next start the line waits for the person's Go on, and the workspace does not say that the app started again, so the wait goes on until they press it.
-- End `applycalm-cli start --wait` after a crash of the app that nobody opens again. The workspace still says that the agent works until the next start, so the wait goes on.
-- Tell two `applycalm-cli` commands apart that give the same link or the same text at the same moment. Both then report the first application or message as theirs, and nothing is lost.
-- Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
+660. Give `applycalm-cli start` the job search and a note. The box of a new application takes a link alone today, so a note waits until the application started and goes with `send`.
+661. Add a button in Settings that links `applycalm-cli` into a folder of the person's path and says what it does. The person links it by hand today ([DEVELOPERS](../DEVELOPERS.md)).
+662. Say in the notice of a waiting link that it can come from the command line tool too. It names the browser alone.
+663. End `applycalm-cli start --wait` when the app was closed while the application stood in the waiting line. After the next start the line waits for the person's Go on, and the workspace does not say that the app started again, so the wait goes on until they press it.
+664. End `applycalm-cli start --wait` after a crash of the app that nobody opens again. The workspace still says that the agent works until the next start, so the wait goes on.
+665. Tell two `applycalm-cli` commands apart that give the same link or the same text at the same moment. Both then report the first application or message as theirs, and nothing is lost.
+666. Run `applycalm-cli` once on Windows and on Linux from an installed package. The script and the messages are tested, the program there is not.
