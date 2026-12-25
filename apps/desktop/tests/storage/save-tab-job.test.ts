@@ -128,3 +128,26 @@ void test("a job saved inside a job search starts in it", async () => {
     { link: "https://orchard-lane.example/jobs/1", title: "Support", search: 4 },
   ]);
 });
+
+void test("a job saved from a page that names the fallback agent starts with it", async () => {
+  const chosen = {
+    account: null,
+    model: null,
+    effort: null,
+    serviceTier: null,
+    cliModel: "claude/opus",
+  };
+  const asked: StartsAs[] = [];
+  const services = {
+    currentTab: () => tab("https://orchard-lane.example/jobs/1", "Support Engineer"),
+    openJob: () => undefined,
+    busy: () => false,
+    start: async (_link: string, as: StartsAs) => {
+      asked.push(as);
+      return { kind: "started" as const, application: 12 };
+    },
+    changed: () => undefined,
+  };
+  await saveTabJob(services, null, chosen);
+  assert.deepEqual(asked[0]?.chosen, chosen);
+});

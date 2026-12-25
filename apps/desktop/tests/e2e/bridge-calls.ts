@@ -81,6 +81,8 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   waitForReset: true,
   callOffWait: true,
   goOnWithLine: true,
+  goOnWith: true,
+  standIn: true,
   leaveLine: true,
   moveInLine: true,
   startWaiting: true,

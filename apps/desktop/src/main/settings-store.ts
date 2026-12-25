@@ -120,6 +120,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
   const { codexAccounts, codexAccount, ownCodex, phones, toldItStays } = current;
+  const fallback = change.fallback === undefined ? current.fallback : change.fallback;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
   const setup = change.setup ?? current.setup;
@@ -151,6 +152,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(openCode === undefined ? {} : { openCode }),
     ...(cliModel === undefined ? {} : { cliModel }),
     ...(cliModel && cliEffort ? { cliEffort } : {}),
+    ...(fallback ? { fallback } : {}),
     ...(ownSetup === undefined ? {} : { ownSetup }),
     ...(codexPath === undefined ? {} : { codexPath }),
     ...(codexModel === undefined ? {} : { codexModel }),

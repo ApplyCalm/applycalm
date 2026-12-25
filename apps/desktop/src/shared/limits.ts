@@ -2,7 +2,9 @@
 // that goes on by itself once one resets (T3_FEATURES §2 and §3).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
-import { ApplicationIdSchema } from "./job.ts";
+import { ApplicationIdSchema, NamedAgentSchema } from "./job.ts";
+import { SearchIdSchema } from "./searches.ts";
+import { FallbackSchema } from "./settings.ts";
 import { ShownAgentSchema } from "./shown-agent.ts";
 
 /** One limit, as the bridge hears it (harness-bridge, usage-limits.ts). */
@@ -35,6 +37,8 @@ export const LIMIT_CHANNELS = {
   wait: "limits:wait",
   callOff: "limits:call-off",
   changed: "limits:changed",
+  standIn: "limits:stand-in",
+  goOnWith: "limits:go-on-with",
 } as const;
 
 /** An application and the run its page shows, which ended at the limit. */
@@ -43,6 +47,20 @@ export const LimitAskSchema = Schema.Struct({
   run: Schema.Int,
 });
 export type LimitAsk = typeof LimitAskSchema.Type;
+
+/** The fallback agent that starts a new application, as the account of `agent` is at its limit. */
+const StandInSchema = Schema.Struct({
+  agent: NamedAgentSchema,
+  fallback: NamedAgentSchema,
+  resetsAt: Schema.String,
+});
+export type StandIn = typeof StandInSchema.Type;
+export const parseStandIn = Schema.decodeUnknownSync(Schema.NullOr(StandInSchema));
+export const StandInAskSchema = Schema.NullOr(SearchIdSchema);
+
+/** The person's press that gives an application to the fallback agent their page named. */
+export const GoOnWithSchema = Schema.Struct({ ...LimitAskSchema.fields, fallback: FallbackSchema });
+export type GoOnWith = typeof GoOnWithSchema.Type;
 
 /** What the page does with the limits, beside the other calls of the bridge. */
 export interface LimitBridge {
@@ -53,12 +71,16 @@ export interface LimitBridge {
    */
   readonly waitForReset: (ask: LimitAsk) => Promise<boolean>;
   readonly callOffWait: (application: string) => Promise<void>;
+  /** Who starts a new application in `search` in place of its agent, or null while none has to. */
+  readonly standIn: (search: string | null) => Promise<StandIn | null>;
+  /** Makes the fallback agent the application's own. False when Settings names another by now. */
+  readonly goOnWith: (ask: GoOnWith) => Promise<boolean>;
   /** Tells that a sign-in or a sign-out changed whose limits they are. */
   readonly onLimitsChanged: (listener: () => void) => () => void;
 }
 
 /** What names the account an agent uses, as a run and the page name the agent. */
-interface LimitedAgent {
+export interface LimitedAgent {
   readonly account: string | null;
   readonly model: string | null;
   readonly pi?: true;

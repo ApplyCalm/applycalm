@@ -75,6 +75,14 @@ export const chooseAgent = (application: number, choice: AgentChoice) =>
     `;
   });
 
+/** Runs `adding`, which makes an application, and keeps `choice` for what it made, or neither. */
+export const addedWith = <E, R>(choice: AgentChoice, adding: Effect.Effect<number, E, R>) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const added = Effect.tap(adding, (application) => chooseAgent(application, choice));
+    return yield* sql.withTransaction(added);
+  });
+
 /** A part of a pick. The parts it leaves out keep their value. */
 export type AgentChange = Partial<AgentChoice>;
 

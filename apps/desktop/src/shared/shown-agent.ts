@@ -2,9 +2,9 @@
 // process starts nothing when Settings names another by then (PROGRESS, Next 361).
 import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
-import { SentLinkSchema } from "./job.ts";
+import { type Agent, SentLinkSchema } from "./job.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
-import { CliProviderSchema, cliOf, type Settings } from "./settings.ts";
+import { CliProviderSchema, cliOf, FallbackSchema, type Settings } from "./settings.ts";
 
 export const ShownAgentSchema = Schema.Struct({
   provider: Schema.Union([Schema.Literals(["codex", "opencode", "pi"]), CliProviderSchema]),
@@ -13,11 +13,20 @@ export const ShownAgentSchema = Schema.Struct({
 });
 export type ShownAgent = typeof ShownAgentSchema.Type;
 
+/** The fallback agent, whole, as the page names it in place of the one at its usage limit. */
+export const ToFallbackSchema = Schema.Struct({ fallback: FallbackSchema });
+export type ToFallback = typeof ToFallbackSchema.Type;
+
 export const StartJobSchema = Schema.Struct({
   sent: SentLinkSchema,
-  to: ShownAgentSchema,
+  to: Schema.Union([ShownAgentSchema, ToFallbackSchema]),
   /** The job search the new application starts in, or null for none. */
   search: Schema.NullOr(SearchIdSchema),
+});
+/** Where Save this job puts the shown page, and the fallback agent if the page names it. */
+export const SaveTabJobSchema = Schema.Struct({
+  search: Schema.NullOr(SearchIdSchema),
+  to: Schema.NullOr(ToFallbackSchema),
 });
 export type StartJob = typeof StartJobSchema.Type;
 
@@ -26,8 +35,11 @@ export type StartsWith = Pick<Settings, "piModel" | "openCode" | "cliModel">;
 
 /** The AI a new application starts with in `search`, which can have its own, or in none. */
 export function startsWith(settings: Settings, search: SavedSearch | undefined): StartsWith {
-  if (search?.ownAgent !== true) return settings;
-  const { pi, openCode, cli, model } = search.agent;
+  return search?.ownAgent === true ? startsWithAgent(search.agent) : settings;
+}
+
+/** What names `agent` as the AI of a new application. */
+export function startsWithAgent({ pi, openCode, cli, model }: Agent): StartsWith {
   if (model === null) return {};
   if (pi) return { piModel: model };
   if (openCode) return { openCode: { source: "direct", model } };

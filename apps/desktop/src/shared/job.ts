@@ -15,13 +15,7 @@ import { RunEndSchema } from "./run-end.ts";
 import { ClearSchema, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
 import { LookedAtSchema } from "./looked-at.ts";
 import { SENT_MAX } from "./sent-job.ts";
-import {
-  CliProviderSchema,
-  CodexAccountIdSchema,
-  CliModelId,
-  OpenCodeModelId,
-  SafeSingleLine,
-} from "./settings.ts";
+import { AgentSchema, CliModelId, CliProviderSchema, OpenCodeModelId } from "./settings.ts";
 import { TailoredCvSchema } from "./tailored-cv.ts";
 
 /** What the person sent from the box of a new application: a job link, or a company and role. */
@@ -132,21 +126,14 @@ export const CvChoiceSchema = Schema.Struct({
 });
 export type CvChoice = typeof CvChoiceSchema.Type;
 
-/** The person's Approve CV, with the changes they kept, by their place in the tailoring's list. */
-/**
- * The agent an application's next turns run with (T3_FEATURES row 68): a Codex account, null for
- * the person's own, and its model, effort and speed, each null for Codex's own.
- */
-export const AgentSchema = Schema.Struct({
-  pi: Schema.optionalKey(Schema.Literal(true)),
-  openCode: Schema.optionalKey(Schema.Literal(true)),
-  cli: Schema.optionalKey(CliProviderSchema),
-  account: Schema.NullOr(CodexAccountIdSchema),
-  model: Schema.NullOr(SafeSingleLine(200)),
-  effort: Schema.NullOr(SafeSingleLine(40)),
-  serviceTier: Schema.NullOr(SafeSingleLine(40)),
-});
 export type Agent = typeof AgentSchema.Type;
+
+/** An agent with the name of its Codex account, or null where it has none. */
+export const NamedAgentSchema = Schema.Struct({
+  ...AgentSchema.fields,
+  accountName: Schema.NullOr(Schema.String),
+});
+export type NamedAgent = typeof NamedAgentSchema.Type;
 
 /** The part of an agent the person picked. */
 export const agentParts = {
@@ -483,6 +470,8 @@ export const JobViewSchema = Schema.Struct({
   limitLapsed: Schema.optionalKey(Schema.Literal(true)),
   /** Whether it can go on by itself, with the agent and the sign-in that reached the limit. */
   limitGoesOn: Schema.optionalKey(Schema.Literal(true)),
+  /** The fallback agent of Settings, where it can go on in place of the one at the limit. */
+  limitFallback: Schema.optionalKey(NamedAgentSchema),
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * files they attached to it.

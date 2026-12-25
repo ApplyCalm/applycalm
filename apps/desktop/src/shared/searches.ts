@@ -1,7 +1,8 @@
 // Job searches: named groups that hold applications, as T3 Code's projects hold threads
 // (T3_FEATURES §1).
 import { Schema } from "effect";
-import { agentParts, AgentSchema, ApplicationIdSchema } from "./job.ts";
+import { agentParts, ApplicationIdSchema } from "./job.ts";
+import { AgentSchema } from "./settings.ts";
 
 export const SEARCH_NAME_MAX = 80;
 export const SearchIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));

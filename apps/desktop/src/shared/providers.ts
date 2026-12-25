@@ -1,5 +1,5 @@
 // Shared schemas for Settings' Providers: each AI harness ApplyCalm finds, where, and its state.
-import { cliProviders } from "@applycalm/harness-bridge/cli/provider";
+import { type CliProvider, cliProviders } from "@applycalm/harness-bridge/cli/provider";
 import { signInMethods } from "@applycalm/harness-bridge/cli/sign-in";
 import { Schema } from "effect";
 
@@ -18,6 +18,16 @@ export const PROVIDER_IDS = [
 ] as const;
 export const ProviderIdSchema = Schema.Literals(PROVIDER_IDS);
 export type ProviderId = typeof ProviderIdSchema.Type;
+
+interface RunsOn {
+  readonly pi?: true;
+  readonly openCode?: true;
+  readonly cli?: CliProvider;
+}
+
+/** The provider an agent runs on, as a run and the page name the agent. */
+export const providerOf = ({ pi, openCode, cli }: RunsOn): ProviderId =>
+  pi ? "pi" : openCode ? "opencode" : (cli ?? "codex");
 export const ReturnScanSchema = Schema.Literals(["pi", "others"]);
 export type ReturnScan = typeof ReturnScanSchema.Type;
 

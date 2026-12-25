@@ -33,8 +33,8 @@ import {
 } from "../shared/job.ts";
 import { StopJobSchema } from "../shared/stop-job.ts";
 import { QueuedEditSchema, QueuedMessageSchema } from "../shared/job-queued.ts";
-import { StartJobSchema } from "../shared/shown-agent.ts";
-import { SearchIdSchema, searchNumber } from "../shared/searches.ts";
+import { SaveTabJobSchema, StartJobSchema } from "../shared/shown-agent.ts";
+import { searchNumber } from "../shared/searches.ts";
 import {
   DocumentAskSchema,
   FormPictureAskSchema,
@@ -63,6 +63,7 @@ import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import { clearSaid } from "./job-clear.ts";
 import { editQueued, removeQueued } from "./job-queued.ts";
+import type { HeardLimits } from "./heard-limits.ts";
 import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
@@ -76,6 +77,7 @@ import { untilOver, workOf } from "./under-way.ts";
 import { serveRecordings } from "./recordings-ipc.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
+import { chosenFallback } from "./stand-in.ts";
 import { serveSearches } from "./searches-ipc.ts";
 import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
@@ -83,7 +85,8 @@ import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobServices extends Pick<JobRunOptions, "signedInSince"> {
+export interface JobServices
+  extends Pick<JobRunOptions, "signedInSince">, Pick<HeardLimits, "heard"> {
   readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly cliListed: (model: string) => boolean;
   readonly cliLevels: (model: string) => readonly string[] | undefined;
@@ -444,8 +447,8 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   const saving = { ...services, busy: runs.anyWorking, start: runs.start };
-  handle(window, CHANNELS.saveTabJob, Schema.NullOr(SearchIdSchema), (search) =>
-    savingTab.inTurn(() => saveTabJob(saving, searchNumber(search))),
+  handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, ({ search, to }) =>
+    savingTab.inTurn(() => saveTabJob(saving, searchNumber(search), chosenFallback(services, to))),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);

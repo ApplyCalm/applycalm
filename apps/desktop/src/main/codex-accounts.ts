@@ -431,11 +431,16 @@ export function deleteAccountFolder(data: string, id: string): Promise<void> {
   });
 }
 
-/** The settings without `id`. Runs that used it go back to the person's own Codex. */
+/**
+ * The settings without `id`. Runs that used it go back to the person's own Codex, and a fallback
+ * agent on it goes with it.
+ */
 export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
-  const { codexAccount: _previous, ...rest } = settings;
-  const kept = settings.codexAccount === id ? rest : settings;
+  const { fallback, ...others } = settings;
+  const left = fallback?.account === id ? others : settings;
+  const { codexAccount: _previous, ...rest } = left;
+  const kept = settings.codexAccount === id ? rest : left;
   return { ...kept, codexAccounts: accountsOf(kept).filter((account) => account.id !== id) };
 }
 

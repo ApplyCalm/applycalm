@@ -199,6 +199,28 @@ export type FollowUpDays = typeof FollowUpDaysSchema.Type;
 /** Omitted, the reminder comes after a week. */
 const followingUp = { followUpAfterDays: Schema.optionalKey(FollowUpDaysSchema) };
 
+/**
+ * The agent an application's next turns run with (T3_FEATURES row 68): a Codex account, null for
+ * the person's own, and its model, effort and speed, each null for Codex's own.
+ */
+export const AgentSchema = Schema.Struct({
+  pi: Schema.optionalKey(Schema.Literal(true)),
+  openCode: Schema.optionalKey(Schema.Literal(true)),
+  cli: Schema.optionalKey(CliProviderSchema),
+  account: Schema.NullOr(CodexAccountIdSchema),
+  model: Schema.NullOr(SafeSingleLine(200)),
+  effort: Schema.NullOr(Effort),
+  serviceTier: Schema.NullOr(Effort),
+});
+/** The agent new applications start with while the default one is at its usage limit. */
+export const FallbackSchema = AgentSchema.check(
+  Schema.makeFilter(({ pi, openCode, cli, model, account }) => {
+    if (cli) return !pi && !openCode && account === null && cliOf(model) === cli;
+    if (openCode) return !pi && account === null && isOpenCodeChoice({ source: "direct", model });
+    return !pi || (account === null && isPiModelId(model));
+  }),
+);
+
 const PhonesSettingSchema = Schema.Struct({
   on: Schema.Boolean,
   port: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65_535 }))),
@@ -220,6 +242,7 @@ export const SettingsSchema = Schema.Struct({
   cliModel: Schema.optionalKey(CliModelId),
   /** The reasoning level of runs with `cliModel`. Omitted, its tool uses its own. */
   cliEffort: Schema.optionalKey(Effort),
+  fallback: Schema.optionalKey(FallbackSchema),
   /** The step of the set-up the person is at. Left out once they finished or left it. */
   setup: Schema.optionalKey(Schema.Literals(SETUP_STEPS)),
   language: LanguageSchema,
@@ -289,6 +312,8 @@ export const SettingsChangeSchema = Schema.Struct({
   openCode: Schema.optionalKey(OpenCodeChoiceSchema),
   cliModel: Schema.optionalKey(CliModelId),
   cliEffort: Schema.optionalKey(Effort),
+  /** Null for none. */
+  fallback: Schema.optionalKey(Schema.NullOr(FallbackSchema)),
   language: Schema.optionalKey(LanguageSchema),
   appearance: Schema.optionalKey(AppearanceSchema),
   digits: Schema.optionalKey(DigitsSchema),
