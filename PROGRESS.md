@@ -24,14 +24,15 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The test of a change of browser profile clears the owners of its tabs first, as another test file in the same process can leave some on them.
+- 2026-12-25 A change of browser profile asks whenever a tab would close, leaves another application's tab open, and never asks a site again for the page a form led to. It looks once more for a form on its way before the tabs close. Remove says that drafts go too.
+- 2026-12-25 A change of browser profile opens the page on show again and closes the application's other tabs, and waits for a form on its way. Save this job stays in the profile of its page, and a new default leaves an open page alone.
+- 2026-12-25 Settings says what goes and what stays before a browser profile is removed, tells what changed, and takes no second profile called Main in either language.
 - 2026-12-25 The owner chose to leave out three features of T3 Code: cookie import, the suggested next prompt and Claude's compaction settings. Recordings of the agent's work may be built, off by default. A yes for a job board covers its own site only, and a board that forbids automated tools gets advice to apply by hand.
 - 2026-12-25 A message from `applycalm-cli send` that comes as the app starts waits for the turns the app goes on with. It is dropped when that start restores a backup, and `send` says so. `start --wait` ends one minute after a quit when nobody opens the app again, and `start -` takes a link with blank lines around it.
 - 2026-12-25 A message from `applycalm-cli send` that comes while the app still starts waits until the app takes messages, and is not lost. At most 20 wait, in their order.
 - 2026-12-25 `applycalm-cli start -` reads a link from standard input, the way to give one on Windows, where a terminal can cut it at `&` and run the rest. `start` opens nothing when a newer version saved the workspace, and says that it gave the link to the app.
 - 2026-12-25 The wait of `applycalm-cli start --wait` ends when nothing more happens by itself: the person took the application out of the line, its posting closed, or its turn led to no other. It goes on after a quit when the app takes the work up again.
-- 2026-12-25 A change of browser profile asks whenever a tab would close, leaves another application's tab open, and never asks a site again for the page a form led to. It looks once more for a form on its way before the tabs close. Remove says that drafts go too.
-- 2026-12-25 A change of browser profile opens the page on show again and closes the application's other tabs, and waits for a form on its way. Save this job stays in the profile of its page, and a new default leaves an open page alone.
-- 2026-12-25 Settings says what goes and what stays before a browser profile is removed, tells what changed, and takes no second profile called Main in either language.
 - 2026-12-25 The tests of a page's boxes wait until an answered box has let go of its page and until a frame has loaded, and two tests of the ask-first cards give a slow computer more time.
 - 2026-12-25 An agent whose site you take back just before it starts gets no profile either.
 - 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
@@ -39,13 +40,13 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Undo on a deleted draft waits while the drafts are read, so a press is never lost. A chip over the message box loses the name of what you deleted, and says why it sends nothing once you took the site back.
 - 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
 - 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
-- 2026-12-24 A command line tool for developers, `applycalm-cli`, comes with the app. It lists and shows applications, puts a job link in the app's box, waits for the application, and sends a message to its agent. It cannot submit, confirm or answer anything.
-- 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
 - 2026-12-24 More in the browser shows its tooltip again. A picker without a hint had cleared the title of its button.
 - 2026-12-24 Settings has browser profiles, so one site can stay signed in with two accounts. The person picks one for an application in the browser pane, and Remove deletes what the sites kept there.
 - 2026-12-24 An application can move to another browser profile, and a profile can be removed with everything the sites kept there. The agent and the phone never hear of a profile. No screen shows this yet.
 - 2026-12-24 The app keeps the browser profiles a person makes and which one each application is in. A removed profile's folder is deleted, at the next start if it could not be at once. No screen shows this yet.
 - 2026-12-24 The browser's tabs can open in more than one profile, each with its own sign-ins. A test compares every setting a new profile's session gets with the first one's.
+- 2026-12-24 A command line tool for developers, `applycalm-cli`, comes with the app. It lists and shows applications, puts a job link in the app's box, waits for the application, and sends a message to its agent. It cannot submit, confirm or answer anything.
+- 2026-12-24 The core can read a workspace without changing it, with the app open or closed. It refuses one that another build of ApplyCalm wrote.
 - 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
 - 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
 - 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The turns after the site is confirmed are told what a message mentions: an entry of the profile in full, or another application's company, role and status with the answers saved from it. An answer or an entry that looks private is left out. Nothing writes a mention yet.
 - 2026-12-24 The store keeps what a message mentions, an application or an entry of the profile, and reads what that is again for each turn. Nothing writes a mention yet.
 - 2026-12-24 The tests of a long message find the part that cuts it again, now that a message can quote the agent.
-- 2026-12-24 The heading of a run opened a second time stays in place when the agent's next step arrives.
