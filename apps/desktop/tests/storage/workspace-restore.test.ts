@@ -19,6 +19,12 @@ import { addApplication } from "@applycalm/core/applications";
 import { findPhone, listPhones, pairPhone, removePhone } from "@applycalm/core/paired-devices";
 import { startRun } from "@applycalm/core/runs";
 import { addSearch, listSearches, putInSearch } from "@applycalm/core/searches";
+import {
+  askInSideChat,
+  clearSideChat,
+  endSideQuestion,
+  sideChatOf,
+} from "@applycalm/core/side-chat";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
 import { listThreadStates } from "@applycalm/core/threads";
 import { heldJournal } from "../../src/main/held-journal.ts";
@@ -97,6 +103,35 @@ void test("a restore brings the searches back, each with its applications", asyn
   const restored = openWorkspace(folder);
   assert.deepEqual(await restored(listSearches), [{ id: search, name: "Support roles, remote" }]);
   assert.equal((await restored(listThreadStates))[0]?.searchId, search);
+});
+
+void test("a restore brings the side chat back, whose question at work was cut off by the export", async () => {
+  const { data, folder, workspace } = await exported();
+  const agent = { account: null, accountName: null, model: null, effort: null, serviceTier: null };
+  const first = await workspace(askInSideChat(1, { question: "Who answers growers?", agent }));
+  await workspace(endSideQuestion(first, { state: "answered", answer: "The support team." }));
+  await workspace(askInSideChat(1, { question: "And at night?", agent }));
+  const copy = await exportWorkspace(folder, mkdtempSync(join(root, "place-")), {
+    backupDb: (target) => workspace(backupDatabase(target)),
+  });
+  await workspace(clearSideChat(1));
+  await stageBackup(data, copy, TIME);
+  await starts(data);
+  const restored = openWorkspace(folder);
+  await settleLastQuit({
+    workspace: restored,
+    folder,
+    journal: heldJournal(folder),
+    failed: assert.ifError,
+  });
+  const chat = await restored(sideChatOf(1));
+  assert.deepEqual(
+    chat.map(({ question, state, answer }) => ({ question, state, answer })),
+    [
+      { question: "Who answers growers?", state: "answered", answer: "The support team." },
+      { question: "And at night?", state: "appClosed", answer: null },
+    ],
+  );
 });
 
 void test("a restore lets no phone in, as the copy may hold one the person removed since", async () => {

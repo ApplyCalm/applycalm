@@ -6,7 +6,7 @@ import type { SearchAgentPick } from "../shared/searches.ts";
 import { cliOf } from "../shared/settings.ts";
 import { recipientOf } from "./helper-targets.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { harnessOf } from "./run-agent.ts";
+import { harnessOf, type RunAgent } from "./run-agent.ts";
 import { storedJob } from "./stored-job.ts";
 
 const OWN_CODEX: AgentChoice = { account: null, model: null, effort: null, serviceTier: null };
@@ -96,6 +96,29 @@ export const pickSearchAgent = (services: PickServices, { search, ...change }: S
     services.workspace(changeSearchAgent(Number(search), next, base)),
   );
 
+/**
+ * The agent the person named with `@` for one message, or undefined once it is not on offer any
+ * more. `picked` is the application's own, which this leaves as it is.
+ */
+export async function agentNamed(
+  services: PickServices,
+  part: Picked,
+  picked: AgentChoice | undefined,
+): Promise<RunAgent | undefined> {
+  let choice: AgentChoice | undefined;
+  // The rules of a pick for the application's own agent.
+  try {
+    await savePick(services, part, async (change, base) => {
+      choice = { ...base(picked), ...change };
+    });
+  } catch (error) {
+    // The box keeps its model while Settings changes the lists that offered it.
+    if (error instanceof GonePick || error instanceof StalePick) return undefined;
+    throw error;
+  }
+  return choice && services.agentOf(choice);
+}
+
 /** Starts the helper the person asked, once its provider is still the one their notice named. */
 export async function askHelper(
   services: PickServices & { readonly runs: Pick<JobServices["runs"], "askHelper"> },
@@ -103,20 +126,8 @@ export async function askHelper(
 ): Promise<HelperAsked> {
   const id = Number(application);
   const { picked } = await services.workspace(storedJob(id));
-  let choice: AgentChoice | undefined;
-  // The rules of a pick for the application's own agent, which this one leaves as it is.
-  try {
-    await savePick(services, part, async (change, base) => {
-      choice = { ...base(picked), ...change };
-    });
-  } catch (error) {
-    // The box keeps its model while Settings changes the lists that offered it.
-    if (error instanceof GonePick || error instanceof StalePick) return "changed";
-    throw error;
-  }
-  if (choice === undefined) return "changed";
-  const agent = services.agentOf(choice);
-  if (recipientOf(agent) !== to) return "changed";
+  const agent = await agentNamed(services, part, picked);
+  if (agent === undefined || recipientOf(agent) !== to) return "changed";
   return services.runs.askHelper(id, text, agent);
 }
 

@@ -78,6 +78,7 @@ import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
 import { serveSearches } from "./searches-ipc.ts";
 import { serveMentions } from "./mention-ipc.ts";
+import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
@@ -449,6 +450,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);
   serveRecordings(window, services.files.folder, services.actionFailed);
+  serveSideChat(window, services);
   handle(window, CHANNELS.answerApproval, ApprovalAnswerSchema, ({ application, ...given }) =>
     runs.answerApproval(Number(application), given),
   );

@@ -211,4 +211,9 @@ export const CALLS: Record<keyof Window["applycalm"], true> = {
   openProviderSignIn: true,
   signInProvider: true,
   signOutProvider: true,
+  sideChat: true,
+  askSideChat: true,
+  stopSideChat: true,
+  clearSideChat: true,
+  onSideChatChanged: true,
 };

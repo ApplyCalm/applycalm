@@ -16,6 +16,7 @@ import type { WaitingApproval } from "../shared/approvals.ts";
 import type { HelperActs } from "./helper-runs.ts";
 import type { JobRunOptions } from "./job-run.ts";
 import { refresh } from "./job-tools.ts";
+import type { SideChats } from "./side-chats.ts";
 
 const NO: AskAnswer = { allowed: false };
 
@@ -74,9 +75,10 @@ export interface Approvals {
   readonly pageGone: () => void;
 }
 
-/** What the person does with what can wait for their yes: helpers, and requests of the agent. */
+/** What the person does beside the turns: helpers, requests of the agent and the side chats. */
 export type PersonActs = HelperActs &
   Omit<Approvals, "asking" | "askingHow" | "askingToAdd"> & {
+    readonly sideChats: SideChats;
     /** Ends each turn by a yes for an account that `ofAccount` picks, while its agent has no task. */
     readonly accountChanged: (ofAccount: (used: AgentUsed) => boolean) => void;
   };
