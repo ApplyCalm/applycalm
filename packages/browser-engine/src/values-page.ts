@@ -8,7 +8,7 @@ import type { Labelled } from "./labelled.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
 import { captionsOf } from "./list-captions.ts";
-import { type Found, followMarks, mark } from "./marks.ts";
+import { type Found, followMarks, mark, markCaption } from "./marks.ts";
 import { asName } from "./opens-list.ts";
 import {
   type Field,
@@ -192,6 +192,23 @@ async function unchosenOf(
   return unchosen;
 }
 
+/** Marks the button of each of `captions`, to know it by once its page renames it, or tells one went. */
+async function keepCaptions(tab: Page, captions: readonly Field[], found: Found): Promise<boolean> {
+  for (let start = 0; start < captions.length; start += BATCH) {
+    const lookups = await Promise.all(
+      captions
+        .slice(start, start + BATCH)
+        .flatMap(({ ref, seen }) =>
+          ref === undefined
+            ? []
+            : [withElement(tab, ref, (element) => markCaption(found, [ref, seen], element))],
+        ),
+    );
+    if (lookups.some(({ gone }) => gone)) return false;
+  }
+  return true;
+}
+
 /**
  * `tree`, read from `tab`, with what the person put in each field only they fill hidden, or nothing
  * when one of its fields went while it was read. `found` holds the refs found theirs in the
@@ -222,6 +239,7 @@ export async function hideValues(
   }
   const captions = await captionsOf(tab, { tree, seen: shown }, found.captions);
   if (captions === undefined) return undefined;
+  if (!(await keepCaptions(tab, captions, found))) return undefined;
   guarded.push(...captions);
   const theirs = [...withHolders(fields, marked), ...captions];
   const unchosen = await unchosenOf(tab, theirs);

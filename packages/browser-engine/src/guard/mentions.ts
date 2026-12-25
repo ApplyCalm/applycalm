@@ -12,14 +12,21 @@ import {
   BOUNDS,
   DENIES,
   DETAILS,
+  OWNERS,
   RUN_AS,
   RUN_AS_AFTER,
   RUN_ASKS,
+  RUN_BESIDE,
   RUN_BOUNDS,
   RUN_DENIES,
   RUN_DETAILS,
+  RUN_ENDINGS,
+  RUN_HANDS_IN,
+  RUN_JOINS,
+  RUN_VISAS,
+  RUN_WHO,
 } from "./mention-words.ts";
-import { finderOf, startOf } from "./phrases.ts";
+import { finderOf, madeOf, startOf } from "./phrases.ts";
 import { UNSPACED } from "./private-words.ts";
 
 // Yes and no in each language, with a bar between them. One of them counts only beside the other of
@@ -91,12 +98,30 @@ const FEWEST_LETTERS = 3;
 // The most words a part of an ID has, as "place of issue" does.
 const PART_WORDS = 3;
 
+// The most letters a part's name has in a language that puts no spaces between words, as
+// "หน่วยงานที่ออก" has in Thai. One letter alone is part of too many other words.
+const RUN_LETTERS = Array.from({ length: 13 }, (_, at) => at + 2);
+// A letter with the marks written on it, which no name starts or ends between.
+const LETTER = /\P{M}\p{M}*/gu;
+
+/** Whether `run`, which has no spaces between its words, names a part of an ID somewhere. */
+function partIn(run: string): boolean {
+  const letters = run.match(LETTER) ?? [];
+  return letters.some((_, at) =>
+    RUN_LETTERS.some(
+      (many) => at + many <= letters.length && isPartOfId(letters.slice(at, at + many).join("")),
+    ),
+  );
+}
+
 /** Whether `words` name something an ID says: its details, or a part of it, as a number or a date. */
 function namesAPart(words: string): boolean {
   if (holdsDetails(fold(words))) return true;
   const each = words.split(/[\s,،、;:]+/).filter((word) => word !== "");
   return each.some((first, at) => {
-    if (Array.from(first).length < FEWEST_LETTERS && !UNSPACED.test(first)) return false;
+    if (UNSPACED.test(first)) {
+      if (partIn(first)) return true;
+    } else if (Array.from(first).length < FEWEST_LETTERS) return false;
     const next = each.slice(at, at + PART_WORDS);
     return next.some((_, last) => isPartOfId(next.slice(0, last + 1).join(" ")));
   });
@@ -107,12 +132,19 @@ const ANDS = new Set(["and", ...LANGUAGES.flatMap(({ and }) => phrasesOf(and))].
 // Arabic writes its "and" as the first letter of the word after it.
 const JOINED_AND = /^و(?=\p{L}{3})/u;
 
+const YESES = new Set(ANSWERS.flatMap(([yes]) => [...(yes ?? [])]));
+
 /** What `words` say between their commas and each "and" of any language, in order. */
 function piecesOf(words: string): string[] {
   const pieces: string[][] = [[]];
-  for (const word of words.split(/\s+|(?<=[,،、;])/)) {
-    if (JOINED_AND.test(word) || ANDS.has(plainOf(word))) pieces.push([]);
-    if (!ANDS.has(plainOf(word))) pieces.at(-1)?.push(word.replace(JOINED_AND, ""));
+  const each = words.split(/\s+|(?<=[,،、;])/).filter((word) => word !== "");
+  for (const [at, word] of each.entries()) {
+    // Finnish "ja" is a yes in Swedish, and joins nothing at the end or before another "and".
+    const next = plainOf(each[at + 1] ?? "");
+    const isYes = YESES.has(plainOf(word)) && (next === "" || ANDS.has(next));
+    const isAnd = ANDS.has(plainOf(word)) && !isYes;
+    if (JOINED_AND.test(word) || isAnd) pieces.push([]);
+    if (!isAnd) pieces.at(-1)?.push(word.replace(JOINED_AND, ""));
     if (/[,،、;]$/.test(word)) pieces.push([]);
   }
   return pieces.map((piece) => piece.join(" "));
@@ -129,15 +161,16 @@ function saysAsIn(words: string): boolean {
   const at = each.findIndex((_, place) => startsAs(fold(each.slice(place).join(" "))));
   if (at === -1) return false;
   const [before, after] = [each.slice(0, at).join(" "), each.slice(at).join(" ")];
-  return !headsPrivate(before) && !namesAPart(before) && !piecesOf(after).slice(1).some(namesAPart);
+  if (headsPrivate(before) || namesAPart(before)) return false;
+  // Where no space tells where the document's name ends, a part may stand anywhere after it.
+  return UNSPACED.test(after) ? !namesAPart(after) : !piecesOf(after).slice(1).some(namesAPart);
 }
 
-// The most letters of a word such as "su", "Ihr" and "the", which says nothing of what is asked.
-const SMALL_WORD = 3;
+const OWNING = new Set(OWNERS.flatMap(phrasesOf).map(plainOf));
 
-/** Whether `word` beside an ID's name says nothing more, as "your" and "number" do. */
+/** Whether `word` beside an ID's name says nothing more, as "number" and "document" do. */
 const isSmall = (word: string): boolean =>
-  Array.from(word).length <= SMALL_WORD || isAsking(fold(word)) || namesAPart(word);
+  !YESES.has(plainOf(word)) && (isAsking(fold(word)) || namesAPart(word));
 
 /** Whether `words`, which name an ID, do no more, as "your passport" does. */
 function isOnlyNamed(words: string): boolean {
@@ -145,15 +178,106 @@ function isOnlyNamed(words: string): boolean {
   const names = (from: number, to: number) => headsPrivate(each.slice(from, to).join(" "));
   const first = each.findLastIndex((_, at) => names(at, each.length));
   const last = each.findIndex((_, at) => names(0, at + 1));
-  return [...each.slice(0, Math.max(first, 0)), ...each.slice(last + 1)].every(isSmall);
+  const before = each.slice(0, Math.max(first, 0));
+  return (
+    before.every((word) => OWNING.has(plainOf(word)) || isSmall(word)) &&
+    each.slice(last + 1).every(isSmall)
+  );
+}
+
+// A letter of a script that puts spaces between words. The long mark of Japanese has no script.
+const SPACED = /[^\P{L}\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Thai}]/u;
+// More letters than a clause that only denies has, in a language with no spaces between words.
+const LONGEST_RUN = 60;
+/** Tells whether a run is nothing, or made of nothing but `lists`. */
+const runOnly = (lists: readonly string[]) => {
+  const isMade = madeOf(phrases(lists, true));
+  return (run: string): boolean => run === "" || isMade(fold(run));
+};
+const isBeside = runOnly([...RUN_DETAILS, ...RUN_BESIDE]);
+const isBetween = runOnly([...RUN_DETAILS, ...RUN_BESIDE, ...RUN_JOINS]);
+const isWho = runOnly(RUN_WHO);
+const isBefore = runOnly([...RUN_WHO, ...RUN_BESIDE]);
+const isEnding = runOnly([...RUN_ENDINGS, ...RUN_HANDS_IN]);
+
+/** The phrases of `lists` as a run holds them, the longest first. */
+const longestOf = (lists: readonly string[]): readonly string[] =>
+  lists
+    .flatMap(phrasesOf)
+    .map(plainOf)
+    .toSorted((one, other) => other.length - one.length);
+const RUN_DENIALS = longestOf(RUN_DENIES);
+const VISAS = longestOf(RUN_VISAS);
+const JOINS = longestOf(RUN_JOINS);
+const HANDS_IN = longestOf(RUN_HANDS_IN);
+
+type Span = readonly [start: number, end: number];
+
+/** Where `run` names an ID after `from`, in as few letters as it can. */
+function idIn(run: string, from: number): Span | undefined {
+  const places = Array.from({ length: run.length - from }, (_, at) => from + at);
+  const last = places.find((at) => headsPrivate(run.slice(from, at + 1)));
+  if (last === undefined) return undefined;
+  const start = places.findLast((at) => at <= last && headsPrivate(run.slice(at, last + 1)));
+  return [start ?? from, last + 1];
+}
+
+/** Where `run` names an ID or a visa, in order. */
+function namesIn(run: string): readonly Span[] {
+  const ids: Span[] = [];
+  for (let next = idIn(run, 0); next !== undefined; next = idIn(run, next[1])) ids.push(next);
+  const visas = Array.from(run, (_, at): Span[] => {
+    const visa = VISAS.find((name) => run.startsWith(name, at));
+    const isApart = !ids.some(([start, end]) => at >= start && at < end);
+    return visa !== undefined && isApart ? [[at, at + visa.length]] : [];
+  });
+  return [...ids, ...visas.flat()].toSorted(([one], [other]) => one - other);
+}
+
+/** Whether `run` names documents, joined by a word for "and" or "or", and says nothing else. */
+function onlyNames(run: string): boolean {
+  const names = namesIn(run);
+  const [first, last] = [names[0], names.at(-1)];
+  if (first === undefined || last === undefined) return false;
+  return (
+    isBefore(run.slice(0, first[0])) &&
+    isBeside(run.slice(last[1])) &&
+    names.slice(1).every(([start], place) => {
+      const between = run.slice(names[place]?.[1] ?? 0, start);
+      return isBetween(between) && JOINS.some((join) => between.includes(join));
+    })
+  );
+}
+
+/**
+ * Whether `clause`, in a language with no spaces between words, denies all it names. The documents
+ * stand on one side of the denial and nothing else stands on the other, as "签证不需要护照" may
+ * well ask for the second.
+ */
+function runDenies(clause: string): boolean {
+  const run = plainOf(clause);
+  const denial = RUN_DENIALS.find((words) => run.includes(words));
+  if (denial === undefined || run.length > LONGEST_RUN) return false;
+  if (!headsPrivate(clause)) return true;
+  // A word of another script loses its bounds in a run, so an ID it names goes unseen.
+  if (SPACED.test(run)) return false;
+  const at = run.indexOf(denial);
+  const [before, after] = [run.slice(0, at), run.slice(at + denial.length)];
+  const handsIn = HANDS_IN.find((words) => after.startsWith(words)) ?? "";
+  return (
+    (onlyNames(before) && isEnding(after)) ||
+    (isWho(before) && onlyNames(after.slice(handsIn.length)))
+  );
 }
 
 /** Whether `clause` denies each thing it names, as "Visa not required and passport required" doesn't. */
 const deniesAll = (clause: string): boolean =>
-  holdsDenial(fold(clause)) &&
-  piecesOf(clause).every(
-    (piece) => !headsPrivate(piece) || holdsDenial(fold(piece)) || isOnlyNamed(piece),
-  );
+  UNSPACED.test(clause)
+    ? runDenies(clause)
+    : holdsDenial(fold(clause)) &&
+      piecesOf(clause).every(
+        (piece) => !headsPrivate(piece) || holdsDenial(fold(piece)) || isOnlyNamed(piece),
+      );
 
 /**
  * Whether `words` are a sentence that says an ID isn't needed or never asked for, in each of its
@@ -164,7 +288,7 @@ function isDenied(words: string): boolean {
   if (!/[.。।۔!！]\s*$/u.test(words) || COLON.test(words)) return false;
   const folded = fold(words);
   if (holdsAsking(folded) || holdsBound(folded)) return false;
-  const clauses = words.split(/[,،、;.。।۔!！–—]/u).filter((clause) => /\p{L}/u.test(clause));
+  const clauses = words.split(/[,，،、;；.。।۔!！–—]/u).filter((clause) => /\p{L}/u.test(clause));
   return clauses.every(deniesAll);
 }
 

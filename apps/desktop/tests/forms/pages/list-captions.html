@@ -33,7 +33,11 @@
           Harbour House
         </button>
       </div>
-      <h2>Your last training</h2>
+      <div class="more" hidden>
+        <span>Issued by</span>
+        <button id="step" type="button" aria-haspopup="listbox">Ferry Desk</button>
+      </div>
+      <h2 id="training">Your last training</h2>
       <div>
         <span>Issued by</span>
         <button type="button" aria-haspopup="listbox">Open School</button>
@@ -79,6 +83,47 @@
           // One that takes no press has no ref to know it by, so it stays as it is.
           for (const one of document.querySelectorAll("button:not([style])"))
             one.removeAttribute("aria-haspopup");
+          // It also names one anew, as a page does once it has checked the answer.
+          const checked = [...document.querySelectorAll("button")].find((one) =>
+            one.textContent.includes("Orchard Lane"),
+          );
+          checked.textContent = "Checked: Orchard Lane";
+          return {};
+        };
+      // Pages with one button more.
+      if (location.hash === "#next" || location.hash === "#labels")
+        document.querySelector(".more").hidden = false;
+      // A page that, after the first reads, asks for no ID and names a button by its label alone.
+      if (location.hash === "#labels")
+        window.kept = () => {
+          for (const one of document.querySelectorAll("h2, [role=group]")) one.remove();
+          const [town, step] = [document.getElementById("town"), document.getElementById("step")];
+          town.setAttribute("aria-labelledby", "place");
+          step.setAttribute("aria-label", "Select who issued it");
+          return {};
+        };
+      // A page that, after the first reads, asks something else on the same buttons.
+      if (location.hash === "#next")
+        window.kept = () => {
+          const [school, town, mill] = ["Orchard Lane", "Town Hall", "Mill Office"].map((shown) =>
+            [...document.querySelectorAll("button")].find(
+              (one) => one.textContent.trim() === shown,
+            ),
+          );
+          // The first goes, and a new one shows the same words as its answer.
+          const next = document.createElement("div");
+          next.innerHTML = '<button type="button" aria-haspopup="listbox">Orchard Lane</button>';
+          school.parentElement.remove();
+          // The others stay, with a new question and nothing picked.
+          document.getElementById("place").textContent = "Country";
+          town.textContent = "Select";
+          mill.removeAttribute("aria-label");
+          mill.textContent = "Select a language";
+          // One takes the form a step on, so it opens no list any more.
+          const step = document.getElementById("step");
+          step.removeAttribute("aria-haspopup");
+          step.textContent = "Next";
+          document.getElementById("training").after(town.parentElement, mill.parentElement, next);
           return {};
         };
       // A page that draws a button anew while the read asks for its labels.

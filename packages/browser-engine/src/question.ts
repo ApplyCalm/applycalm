@@ -73,6 +73,9 @@ const ALIKE: ReadonlyMap<string, string> = new Map([
 const CHOOSE =
   /^\s*(?:(?:please|يرجى|الرجاء)\s+)?(?:select|choose|pick|tick|check|mark|indicate|اختر|اختاري?|اختيار|حدد|حددي|تحديد)(?![\p{L}\p{M}])/iu;
 
+/** Whether `text` starts by saying what to choose, in any language. */
+export const asksToChoose = (text: string): boolean => CHOOSE.test(text) || saysChoose(text);
+
 const readSurroundings = Schema.decodeUnknownSync(Surroundings);
 
 /** Gives the words and the controls inside a node, in the page's order, into open shadow roots. */
@@ -200,8 +203,7 @@ export function aroundIn(
   };
   const asks = () => tell((text) => !asksNothing(text));
   // The question itself may stand further out than words that say what to choose.
-  const settles = () =>
-    tell((text) => !asksNothing(text) && !CHOOSE.test(text) && !saysChoose(text));
+  const settles = () => tell((text) => !asksNothing(text) && !asksToChoose(text));
   const ends = ({ button, alike }: Control): boolean => {
     // A button such as "?" for help stands in a question, or after the words of the one before.
     if (!alike) return !button || settles();

@@ -8,6 +8,7 @@ import type { Seen } from "./elements.ts";
 import { isPersonsField, type OddWords } from "./guard/odd.ts";
 import { tells } from "./guard/meaning.ts";
 import { BATCH, withElement } from "./links.ts";
+import { stillAnswers } from "./list-captions.ts";
 import { keyOf } from "./values.ts";
 
 /** A field found the person's. */
@@ -23,6 +24,11 @@ interface Mark {
    * a form that asks one thing at a time does, asks for something else.
    */
   told: boolean;
+  /**
+   * Whether it is a button showing an answer. Its element alone is followed, and only while it shows
+   * one, as another question may have the same answer, and the page may ask one anew on the button.
+   */
+  readonly isCaption: boolean;
 }
 
 /** The fields found the person's in a document. */
@@ -79,12 +85,30 @@ export async function mark(
   { ref, seen, read }: { readonly ref: string; readonly seen: Seen; readonly read: Read },
   element: ElementHandle,
 ): Promise<void> {
-  const { marked } = found;
   const told = toldBy(read);
-  if (marked.marks.some((one) => one.refs.has(ref) && (told || !one.told))) return;
+  if (found.marked.marks.some((one) => one.refs.has(ref) && (told || !one.told))) return;
+  await add(found, [ref, seen], element, { told, isCaption: false });
+}
+
+/** Marks the button `element`, which the read showed as `seen` with `ref` and an answer of theirs. */
+export async function markCaption(
+  found: Found,
+  at: readonly [ref: string, seen: Seen],
+  element: ElementHandle,
+): Promise<void> {
+  if (found.marked.marks.some((one) => one.isCaption && one.refs.has(at[0]))) return;
+  await add(found, at, element, { told: false, isCaption: true });
+}
+
+async function add(
+  { marked }: Found,
+  [ref, seen]: readonly [ref: string, seen: Seen],
+  element: ElementHandle,
+  how: Pick<Mark, "told" | "isCaption">,
+): Promise<void> {
   const kept = (await element.evaluateHandle((node) => node)).asElement();
-  if (kept === null) return;
-  marked.marks.push({ refs: new Set([ref]), shown: [seen], element: kept, told });
+  if (kept !== null)
+    marked.marks.push({ refs: new Set([ref]), shown: [seen], element: kept, ...how });
 }
 
 // What a page adds to a name as it changes how the field stands: "(confirmed)", "*" or ":".
@@ -137,7 +161,8 @@ async function compare(held: ElementHandle, element: ElementHandle) {
 function follow(found: Found, one: Mark, [ref, seen]: readonly [string, Seen]): void {
   one.refs.add(ref);
   one.shown.push(seen);
-  for (const refs of [found.theirs, found.guarded]) refs.set(ref, keyOf(seen));
+  const captions = one.isCaption ? [found.captions] : [];
+  for (const refs of [found.theirs, found.guarded, ...captions]) refs.set(ref, keyOf(seen));
 }
 
 /** Follows the marks of `gone` whose element `ref` names now. */
@@ -149,13 +174,21 @@ async function followElement(
 ): Promise<void> {
   const { marked } = found;
   const lookup = await withElement(tab, at[0], (element) =>
-    Promise.all(gone.map(async (one) => ({ one, ...(await compare(one.element, element)) }))),
+    Promise.all(
+      gone.map(async (one) => {
+        const { same, holds } = await compare(one.element, element);
+        const was = one.shown.map(({ name }) => name);
+        const answers = same && one.isCaption && (await stillAnswers(element, at[1].name, was));
+        return { one, same, holds: one.isCaption ? answers : holds };
+      }),
+    ),
   );
   if (lookup.gone) return;
   marked.compared.add(at[0]);
   for (const { one, same, holds } of lookup.value) {
     if (!same) continue;
-    if (one.told && !holds) marked.marks = marked.marks.filter((each) => each !== one);
+    const isEmptied = (one.told || one.isCaption) && !holds;
+    if (isEmptied) marked.marks = marked.marks.filter((each) => each !== one);
     else follow(found, one, at);
     // Its new name may tell nothing of whose it is.
     one.told = false;
@@ -194,7 +227,7 @@ export async function followMarks(
     const batch = news.slice(start, start + BATCH);
     await Promise.all(batch.map((at) => followElement(tab, found, gone, at)));
   }
-  for (const one of missing().filter(({ told }) => !told))
+  for (const one of missing().filter(({ told, isCaption }) => !told && !isCaption))
     for (const at of others())
       if (one.shown.some((before) => isDrawnAgain(before, at[1]))) follow(found, one, at);
 }
