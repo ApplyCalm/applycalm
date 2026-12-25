@@ -36,6 +36,7 @@ const SEEN = {
     width: ON_PHONE,
     tap: "sent",
     takesText: true,
+    password: null,
     typed: "sent",
     erased: "sent",
     value: "Mira صباح 大",

@@ -5,9 +5,9 @@ import { agentDrives } from "@applycalm/browser-engine/owner";
 import { mayPost, personHandsBack } from "@applycalm/browser-engine/presses";
 import {
   chooseFrom,
+  focusTakes,
   listInFocus,
   type OpenList,
-  takesText,
   tapOpens,
 } from "@applycalm/browser-engine/remote-fields";
 import { writeFromComputer } from "@applycalm/core/phone-link/messages";
@@ -56,11 +56,27 @@ const eachList = (opening: Opening) =>
     const seen: Record<string, unknown> = {};
     for (const id of ["city", "shift", "tools", "off", "name"]) {
       const { answer, list } = await taps(page, id === "tools" ? "rake" : id);
-      const types = await takesText(page);
+      const types = await focusTakes(page);
       const focus = await inPage(page, "document.activeElement.id");
       seen[id] = { answer, list: told(list), types, focus };
     }
     return { seen, events: await inPage(page, "events") };
+  });
+
+/** A field for a password, also one that shows it, as a site's own eye button does. */
+const secret = (opening: Opening) =>
+  inPhoneTab(opening, async ({ page }) => {
+    const kinds = [
+      `${named("name")}.type = "password"; null`,
+      `${named("name")}.type = "text"; ${named("name")}.autocomplete = "current-password"; null`,
+    ];
+    const seen: unknown[] = [];
+    for (const kind of kinds) {
+      await inPage(page, kind);
+      const { answer } = await taps(page, "name");
+      seen.push([answer, await focusTakes(page)]);
+    }
+    return seen;
   });
 
 const eachChoice = (opening: Opening) =>
@@ -202,10 +218,14 @@ const framed = (opening: Opening) =>
     if (list === undefined) throw new Error("No list opened in the frame");
     const chosen = await chooses(page, list, 0);
     const byKey = told(await listInFocus(page))?.chosen;
+    const field = await middleOf(frame, `(${named("name")}.type = "password", ${named("name")})`);
+    await tapAt(page, await placeInPage(page, field));
+    const types = await focusTakes(page);
     return {
       answer,
       chosen,
       byKey,
+      types,
       value: await frame.executeJavaScript(`${named("city")}.value`),
       events: await frame.executeJavaScript("events"),
     };
@@ -215,6 +235,7 @@ export async function phoneListsOfTab({ page: address, result }: Run): Promise<v
   const opening: Opening = { address, place: "never-shown", reader: "nobody" };
   const seen = {
     each: await eachList(opening),
+    secret: await secret(opening),
     chosen: await eachChoice(opening),
     changed: await changed(opening),
     hidden: await hidden(opening),

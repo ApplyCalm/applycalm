@@ -33,6 +33,12 @@ const IN_PAGE = [
   ["change", "tools"],
 ];
 
+/** Each password field takes the tap, and says what it is for. */
+const SECRET = [
+  ["sent", "password"],
+  ["sent", "password"],
+];
+
 void test(
   "a list opens on the phone, stays shut on the computer and takes a choice",
   LIMIT,
@@ -42,24 +48,21 @@ void test(
       forms.pageUrl("phone-lists"),
       "phone-lists",
     );
-    const none = { answer: "sent", list: null, types: false };
+    const none = { answer: "sent", list: null, types: "none" };
     assert.deepEqual(seen, {
+      secret: SECRET,
       each: {
         seen: {
           // The hint cannot be chosen, so it is no option.
           city: { ...none, list: { chosen: null, options: CITIES, cut: false }, focus: "city" },
           shift: {
             ...none,
-            list: {
-              chosen: 2,
-              options: SHIFTS,
-              cut: false,
-            },
+            list: { chosen: 2, options: SHIFTS, cut: false },
             focus: "shift",
           },
           tools: { ...none, focus: "tools" },
           off: { ...none, focus: "" },
-          name: { ...none, types: true, focus: "name" },
+          name: { ...none, types: "text", focus: "name" },
         },
         events: [KEPT, ["mousedown", "shift", true], ...IN_PAGE, ["mousedown", "name", false]],
       },
@@ -92,8 +95,9 @@ void test(
         answer: "sent",
         chosen: "sent",
         byKey: 0,
+        types: "password",
         value: "London",
-        events: [KEPT, ...CHOSE],
+        events: [KEPT, ...CHOSE, ["mousedown", "name", false]],
       },
     });
   },

@@ -6,9 +6,9 @@ import { phoneAnswersBox, phoneBoxOf, phoneHearsBoxes } from "@applycalm/browser
 import { loadHeld } from "@applycalm/browser-engine/held";
 import {
   chooseFrom,
+  focusTakes,
   listInFocus,
   type OpenList,
-  takesText,
   tapOpens,
 } from "@applycalm/browser-engine/remote-fields";
 import {
@@ -309,9 +309,10 @@ export class PhoneSeat {
     watched?.viewer.renew();
     if (watched === undefined || became !== "sent") return;
     if (input.type !== "tap" && input.type !== "key" && input.type !== "choose") return;
-    const field = { type: "field", tab: watched.tab } as const;
-    const takes = await takesText(watched.page);
-    if (this.#watched === watched) this.#options.tell({ ...field, takesText: takes });
+    const takes = await focusTakes(watched.page);
+    if (this.#watched !== watched) return;
+    const field = { type: "field", tab: watched.tab, takesText: takes !== "none" } as const;
+    this.#options.tell(takes === "password" ? { ...field, password: true } : field);
   }
 
   async #became(input: Input): Promise<Became> {

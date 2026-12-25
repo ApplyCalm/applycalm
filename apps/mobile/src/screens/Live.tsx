@@ -106,7 +106,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
         raised={under.up}
         onSend={form && (() => setOver({ form: form.form }))}
       />
-      <PageField page={page} typing={shown.typing} />
+      <PageField page={page} typing={shown.typing} secret={shown.secret} />
       <LiveSheet {...{ page, shown, form, over }} onOver={() => setOver(undefined)} />
     </View>
   );

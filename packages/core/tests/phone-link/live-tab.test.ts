@@ -39,6 +39,7 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "control", tab: 3, yours: true, locked: "pointing" },
   { type: "unwatched", tab: 3 },
   { type: "field", tab: 3, takesText: true },
+  { type: "field", tab: 3, takesText: true, password: true },
   { type: "choices", tab: 3, list: null },
   {
     type: "choices",

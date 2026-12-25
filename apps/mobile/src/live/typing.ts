@@ -2,7 +2,7 @@
 // in as they type, and each part only once the page has the one before, so letters keep their order
 // and the computer never has more of them waiting than it takes. It stays here until it is in.
 import type { Became } from "@applycalm/core/phone-link/live-tab";
-import { changeTo, type RemoteKey, START, type Strike, unitsOf } from "./typed.ts";
+import { afterEmptied, changeTo, type RemoteKey, START, type Strike, unitsOf } from "./typed.ts";
 
 interface Does {
   readonly strikes: (strike: Strike, answered: (became: Became) => void) => void;
@@ -64,9 +64,10 @@ export class Typing {
     this.#may = true;
   }
 
-  /** The phone's field holds `value` now. */
-  types(value: string): void {
-    if (this.#value === undefined || value === this.#value) return;
+  /** The phone's field holds `now`. `first` is the first change since the field is in use. */
+  types(now: string, first = false): void {
+    if (this.#value === undefined || now === this.#value) return;
+    const value = first && !now.startsWith(START) ? afterEmptied(this.#value, now) : now;
     // An empty field had all it held taken out at once, and with nothing typed, one mark of the page.
     if (value === "" && this.#value === START) return this.strikes("Backspace");
     const before = this.#value;

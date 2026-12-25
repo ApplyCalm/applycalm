@@ -248,12 +248,13 @@ export async function chooseFrom(
   }
 }
 
-/** Whether the field that has the focus takes text, so the phone's keyboard opens. */
-export async function takesText(page: WebContents): Promise<boolean> {
+/** What the field that has the focus takes, so the phone's keyboard opens, and learns no password. */
+export async function focusTakes(page: WebContents): Promise<"text" | "password" | "none"> {
   try {
-    return (await fieldIn(page, await focusedFrame(page))) !== "none";
+    const field = await fieldIn(page, await focusedFrame(page));
+    return field === "line" || field === "lines" ? "text" : field;
   } catch (cause) {
-    if (cause instanceof NotReady) return false;
+    if (cause instanceof NotReady) return "none";
     throw cause;
   }
 }
