@@ -36,6 +36,16 @@
       <p>
         <label>Issued by <input name="by" /></label>
       </p>
+      <div>
+        <div>
+          <span>Series</span>
+          <input name="line" placeholder="AB" />
+        </div>
+      </div>
+      <div>
+        <span>Issued by</span>
+        <button id="office" type="button" aria-haspopup="listbox">Select</button>
+      </div>
       <h2>Your last training</h2>
       <p>
         <label>Place <input name="place" /></label>
@@ -46,10 +56,22 @@
       <p>
         <label>Year <input name="year" /></label>
       </p>
+      <fieldset>
+        <legend>Do you have a driving licence?</legend>
+        <label><input type="radio" name="licence" value="yes" />Yes</label>
+        <label><input type="radio" name="licence" value="no" />No</label>
+      </fieldset>
+      <p>
+        <label>Date <input name="start" /></label>
+      </p>
       <button>Submit</button>
     </form>
     <script>
-      window.kept = () => Object.fromEntries(new FormData(document.forms[0]));
+      let opened = "";
+      document.getElementById("office").addEventListener("click", () => {
+        opened = "office";
+      });
+      window.kept = () => ({ ...Object.fromEntries(new FormData(document.forms[0])), opened });
     </script>
   </body>
 </html>

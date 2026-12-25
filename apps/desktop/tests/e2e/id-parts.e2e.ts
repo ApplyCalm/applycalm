@@ -22,11 +22,16 @@ const THEIRS = [
   text("Номер", "123456"),
   text("Number", "123456"),
   text("Issued by", "Orchard Lane"),
+  // No label is linked to the last two, and the second is a button that opens a list.
+  text("AB", "CD"),
+  { kind: "select" as const, role: "button", name: "Select", option: "Orchard Lane" },
 ];
 const ORDINARY = [
   text("Place", "Orchard Lane"),
   text("Date of issue", "2024-05-01"),
   text("Year", "2024"),
+  // A question about an ID stands before this one, which asks for a date of its own.
+  text("Date", "2024-06-01"),
 ];
 
 void test(
@@ -47,9 +52,12 @@ void test(
       colour: "",
       number: "",
       by: "",
+      line: "",
       place: "Orchard Lane",
       issued: "2024-05-01",
       year: "2024",
+      start: "2024-06-01",
+      opened: "",
     });
   },
 );
