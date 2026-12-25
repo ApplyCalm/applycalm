@@ -1,17 +1,14 @@
 // A fork: a second application for the same job, to try another CV (T3_FEATURES row 42). It starts
 // with the job, the CV and the answers of the one it came from, and no turn starts by itself.
-import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Clock, Data, Effect, Option, Scheduler, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { addApplication, NewApplication, recordJob, storedRoute } from "./applications.ts";
-import { folderOf } from "./attachments.ts";
 import { dueByAnswers, recordedJob } from "./fit.ts";
-import { copyAnswerFiles } from "./fork-files.ts";
+import { copyAnswerFiles, type Made, takeBack, writeMade } from "./fork-files.ts";
 import { familyOf, forkHold, knownJson, type Member } from "./fork-hold.ts";
 import { forkFeed } from "./fork-start.ts";
 import { cvStep } from "./page-waits.ts";
-import { writePrivateFileSync } from "./private-file.ts";
 import { givenAnswers } from "./questions.ts";
 import { append, changeStatus, leftUndone, runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 import { renameApplication } from "./threads.ts";
@@ -153,7 +150,7 @@ export const forkApplication = (workspace: string, id: number) =>
     yield* originOf(id);
     // Read before the transaction, which waits for nothing.
     const job = yield* recordedJob(workspace, id);
-    const made: string[] = [];
+    const made: Made = { files: [], folders: [] };
     const forking = Effect.gen(function* () {
       const { route, address, name, ...own } = yield* originOf(id);
       const { events, numbers } = forkFeed(yield* runsOf(id), { route, address }, yield* now);
@@ -163,21 +160,16 @@ export const forkApplication = (workspace: string, id: number) =>
       yield* addFeed(id, fork, events);
       const taken = (yield* familyOf(fork)).map((member) => member.name);
       yield* renameApplication(fork, forkName(name ?? job.role, taken));
-      made.push(folderOf(workspace, fork));
       const dir = join(workspace, yield* recordJob(workspace, fork, job));
-      made.push(dir);
-      yield* copyAnswerFiles(workspace, id, fork, numbers);
-      const answers = answersText(yield* givenAnswers(fork));
-      yield* Effect.sync(() =>
-        writePrivateFileSync(join(dir, "answers.json"), Buffer.from(answers)),
-      );
+      made.files.push(join(dir, "job.md"));
+      made.folders.push(dir);
+      yield* copyAnswerFiles(workspace, { from: id, to: fork }, numbers, made);
+      const answers = Buffer.from(answersText(yield* givenAnswers(fork)));
+      yield* Effect.sync(() => writeMade(made, join(dir, "answers.json"), answers));
       return fork;
     });
-    const undo = Effect.sync(() => {
-      for (const folder of made.splice(0)) rmSync(folder, { recursive: true, force: true });
-    });
     return yield* sql.withTransaction(forking).pipe(
-      Effect.onError(() => undo),
+      Effect.onError(() => Effect.sync(() => takeBack(made))),
       Effect.uninterruptible,
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );
