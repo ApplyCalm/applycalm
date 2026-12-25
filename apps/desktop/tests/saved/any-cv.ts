@@ -3,13 +3,16 @@
 import type { ActResult } from "@applycalm/browser-engine/act";
 import { type ElementLine, elementLinesOf } from "@applycalm/browser-engine/elements";
 import { actOf, type FieldScore, type FillScope, showsCv, treeOf } from "./fill.ts";
-import { CV_ABROAD, TAKES_ABROAD } from "./any-words.ts";
+import { CV_ABROAD, LETTER, TAKES_ABROAD } from "./any-words.ts";
 import { type Question, shownBy } from "./questions.ts";
 
 const CV = /\b(cv|resume)\b|résumé|السيرة|سيرت/i;
 // Such a button reads a CV into the form's fields, or says no more than that the form goes out.
 const READS_IN =
   /import|autofill|autocomplete|linkedin|indeed|\b(submit|apply|send)\b|[إا]رسال|تقديم/i;
+
+// Words over a control that say the same.
+const FILLS_IN = /\b(import|autofill|autocomplete)\b/i;
 
 // A site can draw the control as a link, which opens or covers the field that takes the file.
 const TAKES = /attach|upload|choose|browse|select|[أإا]رف[اق]|تحميل|رفع/i;
@@ -38,7 +41,9 @@ function saidBefore(lines: readonly string[], index: number, other: number): str
     lines.slice(from, index).filter((line) => !/^\s*- (option|button)\b|^\s*- \//.test(line));
   // Words between two fields that take files are those of the second one.
   const own = words(other + 1).filter((line) => /: .*\p{L}|"/u.test(line));
-  return (own.length > 0 ? own : words(0)).slice(-WORDS_BEFORE).findLast(isCv);
+  const near = (own.length > 0 ? own : words(0)).slice(-WORDS_BEFORE);
+  const last = near.at(-1) ?? "";
+  return LETTER.test(last) && !isCv(last) ? undefined : near.findLast(isCv);
 }
 
 /** The fields that take files, and what the few lines before each say, where that names the CV. */
@@ -54,7 +59,12 @@ function fileFieldsIn(tree: string): readonly CvControl[] {
   return takers.flatMap((one, at) => {
     const { ref, seen, index } = one;
     const said = saidBefore(lines, index, takers[at - 1]?.index ?? -1);
-    return ref === undefined || said === undefined || READS_IN.test(seen.name)
+    const other = LETTER.test(seen.name) && !isCv(seen.name);
+    return ref === undefined ||
+      said === undefined ||
+      other ||
+      FILLS_IN.test(said) ||
+      READS_IN.test(seen.name)
       ? []
       : [{ ...one, ref, label: `${said.trim()} ${seen.name}` }];
   });

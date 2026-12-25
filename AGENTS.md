@@ -60,7 +60,7 @@ This holds for you and for every sub-agent you start. The agent that started the
 
 - **Write down what is temporary.** Note every worktree, build, script and test folder that you or a sub-agent creates. Use the shared checkout for read-only reviews, including the council.
 - **At each hand-back,** a sub-agent deletes its test builds, end-to-end output, phone builds, logs and temporary folders. It keeps only review evidence and what the next step needs, and names what is left with its size. Put this rule in every sub-agent's brief.
-- **In the step that merges or drops a branch,** remove its worktree, its local branch and backups, and what the work left in the shared `dist` folders. Do this before the next task.
+- **In the step that merges or drops a branch,** remove its worktree, its local branch and its backups, but never a `kept/…` branch, and what the work left in the shared `dist` folders. Do this before the next task.
 - **When a worktree has to wait,** delete its builds and `node_modules`. `bun install` brings the packages back.
 - **Look before you remove.** Check a worktree's path and owner, active threads and programs, and its staged, unstaged, untracked and ignored files. Leave an active, locked or uncertain checkout alone. Keep commits that no other branch holds. Ask the owner before you remove unsaved work, and save it first on a local branch named `kept/…`. Never delete the owner's work, and stop only programs you started.
 - **Remove a worktree with `git worktree remove <path>`.** Never use force or delete its folder by hand. Check the result with `git worktree list`.

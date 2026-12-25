@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. It is 190 of 215 now, where the first count was 192.
+- 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
 - 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
 - 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
