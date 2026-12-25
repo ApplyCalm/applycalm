@@ -8,7 +8,7 @@ import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { choose, handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
-import { type App, openApp } from "./phone-app.ts";
+import { type App, type keyboardOf, openApp } from "./phone-app.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
 import { until } from "./until.ts";
 
@@ -17,6 +17,8 @@ const forms = await startFormServer();
 after(() => forms.close());
 const FORM = forms.pageUrl("phone-apply");
 const FRAMED = forms.pageUrl("phone-framed");
+/** A page that puts its own field in use as it opens. */
+const FOCUSED = forms.pageUrl("phone-focus");
 /** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
 const SENDS = forms.pageUrl("choice-posts-here");
 const submitted = () => forms.requests.filter((request) => request.submit).length;
@@ -91,6 +93,22 @@ async function continues(mine: App, next: Locator) {
   assert.equal(mine.page.shown().box?.message, "Is your name written as in your passport?");
   mine.page.answers(true);
   await mine.shown("the message gone", ({ box }) => box === undefined);
+}
+
+/** The page moves on while the person types, to one whose own field takes nothing of it. */
+async function movesOn(mine: App, at: Page, keyboard: ReturnType<typeof keyboardOf>) {
+  const document = mine.page.shown().drawn?.picture.document;
+  await at.evaluate((next) => location.assign(next), FOCUSED);
+  await mine.shown("the next page", ({ drawn }) => drawn?.picture.document !== document);
+  await shownWhen(at, () => window.document.activeElement?.id === "email", undefined, {
+    timeout: STEP_MS,
+  });
+  keyboard.types("77");
+  keyboard.presses("Tab");
+  // What the person taps goes in behind anything sent before it.
+  await mine.taps(at.locator("h1"), async () => true);
+  assert.equal(await at.locator("#email").inputValue(), "");
+  assert.equal(mine.page.shown().typing, undefined);
 }
 
 void test(
@@ -194,7 +212,7 @@ void test(
       keyboard.types("48291٦");
       keyboard.corrects(1, "6");
       await holds(code, "482916");
-      mine.closesKeyboard();
+      await movesOn(mine, at, keyboard);
       await mine.page.handBack();
       assert.deepEqual([mine.page.shown().yours, mine.page.shown().told], [false, undefined]);
     } finally {
