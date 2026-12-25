@@ -35,7 +35,12 @@ function launch(command: CliCommand, told: ToldPrograms | undefined) {
   const child = spawnTold({ ...command, windowsHide: true }, told);
   child.stderr.resume();
   child.once("error", () => child.stdout.destroy());
-  child.stdin.on("error", () => child.stdout.destroy());
+  // A tool can answer and exit with its input unread, and its answer still counts. One that goes on
+  // without its input is given up.
+  child.stdin.on("error", () => {
+    const wait = setTimeout(() => child.stdout.destroy(), STOP_MS);
+    child.once("exit", () => clearTimeout(wait));
+  });
   // A tool can exit while a program it started still holds its pipes.
   const exited = new Promise<void>((done) => {
     child.once("exit", () => done());
