@@ -34,7 +34,7 @@ export function useLimitSaves(shown: string) {
     // The pressed button took the focus with it. A person who went on elsewhere keeps their place.
     if (document.activeElement === document.body) to.focus({ preventScroll: true });
   });
-  const save = async (step: () => Promise<LimitAct>, follows: LimitAct) => {
+  const save = async (step: () => Promise<LimitAct | undefined>, follows?: LimitAct) => {
     next.current = follows;
     setSaving(true);
     setFailed(false);

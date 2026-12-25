@@ -10,7 +10,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Told } from "../../../shared/helper-recipient.ts";
-import type { FoundIn, ProviderId } from "../../../shared/providers.ts";
+import type { NamedAgent } from "../../../shared/job.ts";
+import { type FoundIn, type ProviderId, providerOf } from "../../../shared/providers.ts";
 
 /** What a row of the provider list says about the provider. */
 export type ProviderStatus =
@@ -35,6 +36,14 @@ export function providerName(t: TFunction, id: ProviderId): string {
     pi: t("settings.providers.names.pi"),
   };
   return names[id];
+}
+
+/** The provider of `agent`, with the name of its Codex account where the person gave it one. */
+export function agentName(t: TFunction, agent: NamedAgent): string {
+  const provider = providerName(t, providerOf(agent));
+  return agent.accountName === null
+    ? provider
+    : t("settings.providers.accountTitle", { provider, name: agent.accountName });
 }
 
 /** What the words about a provider name: the tool, and who gets the data. */

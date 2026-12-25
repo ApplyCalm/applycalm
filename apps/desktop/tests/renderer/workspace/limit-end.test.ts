@@ -115,3 +115,12 @@ void test("an earlier end only names who reached the limit, as it does once a tu
   assert.notEqual(limitsOf(twice)[1]?.now, undefined);
   assert.deepEqual(limitsOf(view([first], { working: true })), [{ ran: "codex" }]);
 });
+
+void test("the latest end offers the fallback agent that can go on in its place", () => {
+  const { kind: _kind, at: _at, ...fallback } = { ...used(claude), ...claude, accountName: null };
+  const limitFallback = { ...fallback, account: null, effort: null, serviceTier: null };
+  assert.deepEqual(limitsOf(ended({ limitFallback })), [
+    { ran: "codex", now: { run: 1, resetsAt: new Date(RESET), fallback: limitFallback } },
+  ]);
+  assert.deepEqual(limitsOf(ended({ limitFallback, working: true })), [{ ran: "codex" }]);
+});

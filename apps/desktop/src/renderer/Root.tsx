@@ -30,6 +30,7 @@ import { ProfileScreen } from "./profile/ProfileScreen.tsx";
 import { AdvancedSettings } from "./settings/AdvancedSettings.tsx";
 import { LiveSites } from "./settings/BrowserSettings.tsx";
 import { DataSettings } from "./settings/DataSettings.tsx";
+import { FallbackAgent } from "./settings/FallbackAgent.tsx";
 import { LivePhones } from "./settings/phones/LivePhones.tsx";
 import { HeardLimits } from "./settings/providers/LimitRow.tsx";
 import { LiveProviders } from "./settings/providers/LiveProviders.tsx";
@@ -91,15 +92,18 @@ function LiveSettings({ route, state, setAside, back }: PageProps & { readonly b
         section={section}
         state={state}
         providers={
-          <HeardLimits>
-            <LiveProviders
-              visible={section === "providers"}
-              state={state}
-              selected={id}
-              failed={failedInRoute(route)}
-              selectedAccount={account}
-            />
-          </HeardLimits>
+          <>
+            <HeardLimits>
+              <LiveProviders
+                visible={section === "providers"}
+                state={state}
+                selected={id}
+                failed={failedInRoute(route)}
+                selectedAccount={account}
+              />
+            </HeardLimits>
+            <FallbackAgent visible={section === "providers"} state={state} />
+          </>
         }
         sites={<LiveSites />}
         phones={<LivePhones visible={section === "phones"} />}
