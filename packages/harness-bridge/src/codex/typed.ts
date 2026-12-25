@@ -66,6 +66,19 @@ export const isTyped = (typed: TypedSettings, ...paths: readonly string[]): bool
     paths.some((path) => key === path || key.startsWith(`${path}.`) || path.startsWith(`${key}.`)),
   );
 
+/** Whether what is typed can give Codex a model that its own list doesn't hold. */
+export const namesModels = (typed: TypedSettings): boolean =>
+  isTyped(
+    typed,
+    "model",
+    "model_catalog_json",
+    "model_provider",
+    "model_providers",
+    "openai_base_url",
+    "profile",
+    "profiles",
+  );
+
 /** Whether the person switches one of `features` on. */
 export const isOn = (typed: TypedSettings, ...features: readonly string[]): boolean =>
   features.some((feature) => (typed.get(`features.${feature}`) ?? "false") !== "false");
@@ -85,15 +98,29 @@ const HOLDS_BACK: Readonly<Record<string, readonly string[]>> = {
   web_search_cached: ["web_search"],
 };
 
-const isTable = (value: unknown): value is Readonly<Record<string, unknown>> =>
+type Table = Readonly<Record<string, unknown>>;
+const isTable = (value: unknown): value is Table =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The person's tables whose names ApplyCalm can't choose, as Codex reads them with what is typed. */
+export type Tables = Readonly<Record<string, Table>>;
+
+/** ApplyCalm's `ours` with what the person typed `inside` the table, which is in `theirs`. */
+function whole(ours: Table, inside: readonly string[], theirs: Table = {}): Table {
+  const left = Object.entries(ours).filter(
+    ([name]) => !inside.some((path) => path === name || path.startsWith(`${name}.`)),
+  );
+  const typed = Object.entries(theirs).filter(([name]) => !left.some(([own]) => own === name));
+  return Object.fromEntries([...typed, ...left]);
+}
 
 // A whole table of ApplyCalm's would replace what the person typed inside it, since Codex reads both
 // into one layer (app-server/src/config_manager.rs). So such a table goes setting by setting. Codex
-// has no key for a name that holds a dot, and the person's stays as it is.
+// has no key for a name that holds a dot, so a table with one goes whole, with the person's in it.
 function without(
-  settings: Readonly<Record<string, unknown>>,
+  settings: Table,
   paths: readonly string[],
+  tables: Tables,
 ): readonly (readonly [string, unknown])[] {
   return Object.entries(settings).flatMap(([key, value]) => {
     if (paths.some((path) => path === key || key.startsWith(`${path}.`))) return [];
@@ -102,16 +129,14 @@ function without(
     );
     if (inside.length === 0) return [[key, value] as const];
     if (!isTable(value)) return [];
-    const named = Object.fromEntries(Object.entries(value).filter(([name]) => !name.includes(".")));
-    return without(named, inside).map(([name, left]) => [`${key}.${name}`, left] as const);
+    if (Object.keys(value).some((name) => name.includes(".")))
+      return [[key, whole(value, inside, tables[key])] as const];
+    return without(value, inside, {}).map(([name, left]) => [`${key}.${name}`, left] as const);
   });
 }
 
 /** ApplyCalm's `settings` for a thread, without each one the person's arguments decide. */
-export function withoutTyped(
-  settings: Readonly<Record<string, unknown>>,
-  typed: TypedSettings,
-): Readonly<Record<string, unknown>> {
+export function withoutTyped(settings: Table, typed: TypedSettings, tables: Tables = {}): Table {
   const freed = Object.entries(HOLDS_BACK).flatMap(([feature, held]) =>
     isOn(typed, feature) ? held : [],
   );
@@ -119,5 +144,6 @@ export function withoutTyped(
   const skills = typed.get("skills.include_instructions") === "true";
   const more = skills ? ["skills.config", "skills.bundled"] : [];
   const compact = typed.has("experimental_compact_prompt_file") ? ["compact_prompt"] : [];
-  return Object.fromEntries(without(settings, [...typed.keys(), ...freed, ...more, ...compact]));
+  const paths = [...typed.keys(), ...freed, ...more, ...compact];
+  return Object.fromEntries(without(settings, paths, tables));
 }

@@ -36,7 +36,7 @@ import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
-import { isTyped, typedSettings } from "./typed.ts";
+import { isTyped, namesModels, typedSettings } from "./typed.ts";
 import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-failure.ts";
 
 /** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
@@ -150,9 +150,11 @@ export const writeCatalog = (codex: CatalogRequest) =>
       printed.stdout,
     ).pipe(Effect.mapError((error) => new CatalogUnread({ message: String(error) })));
     const args = codex.args ?? [];
+    const typed = typedSettings(args);
     const listed = bundled.models.some((model) => model["slug"] === codex.model);
     // A catalog of the person's own, or their own provider's model, is one Codex knows without this.
-    if (isTyped(typedSettings(args), "model_catalog_json") || (args.length > 0 && !listed))
+    // The probe has asked Codex whether that model takes pictures.
+    if (isTyped(typed, "model_catalog_json") || (!listed && namesModels(typed)))
       return { file: undefined, traits: modelTraits(undefined) };
     const file = join(codex.cwd, "applycalm-catalog.json");
     const catalog = yield* lockedCatalog(bundled, codex.model, args);

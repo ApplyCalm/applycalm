@@ -27,6 +27,7 @@ const SETUP = {
   servers: ["github", "postgres"],
   skills: ["my-skill"],
   metadata: [],
+  tables: {},
   provider: { name: null, address: null },
 };
 

@@ -115,7 +115,10 @@ function handleRequest(method: unknown, id: unknown) {
     send({
       id,
       result: {
-        data: [{ model: "gpt-6.2-sol", isDefault: true, inputModalities: ["text", "image"] }],
+        data: [
+          { model: "gpt-6.2-sol", isDefault: true, inputModalities: ["text", "image"] },
+          { model: "their-words-model", isDefault: false, inputModalities: ["text"] },
+        ],
         nextCursor: null,
       },
     });
