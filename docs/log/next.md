@@ -607,3 +607,11 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 621. Keep a tool server from opening the workspace while another connection of the app is inside a transaction. If that one pauses, the app stands still for 5 s and the server answers no call. Reproduced in a test on 2026-12-25, not seen in the app.
 622. Keep a waiting card's buttons in sight after quick window resizes. In a test of 40 quick resizes per language, the feed stopped about 160 px short in 16 of 40 in English and 12 of 40 in Arabic (`feed-follow.ts`).
 623. Look at why the design check reads the letter edges of two wrapped texts in the step card as 1.6 px off one line.
+
+## Typing into a page from the phone
+
+640. Ask an Android keyboard to learn nothing from what the person types into a page. Android has a flag for it (`IME_FLAG_NO_PERSONALIZED_LEARNING`), and React Native gives no way to set it, so it needs a small native change. Until then the keyboard's own settings decide.
+641. On an iPhone, put the Arabic hint of an empty field at the start of the line. Every field of the phone app has it at the end now.
+642. On an iPhone, turn the Back arrow around as soon as the person changes the app's language. It points the wrong way until the app starts again.
+643. Move an application to Applied when the person sends a form with Enter inside a frame of another site. The form arrives, and the application stays where it was until the person says that they applied.
+644. When the zoom button is pressed while the person types, show the start of what they typed. The zoom goes to the place they tapped, so in a wide field the first letters can be out of view.
