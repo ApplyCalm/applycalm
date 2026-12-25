@@ -61,11 +61,14 @@ export const familyOf = (application: number) =>
               SELECT 1 FROM agent_runs r, json_each(r.events_json) e
               WHERE r.application_id = a.id AND (
                 json_extract(e.value, '$.kind') = 'maybeSent'
-                -- A form on its way, or one whose answer the app quit before.
+                -- A form that went counts unless its site is known not to have got it. The line that
+                -- says what came of it is written later than its end, or never.
                 OR (json_extract(e.value, '$.kind') = 'heldLetGo' AND NOT EXISTS (
                   SELECT 1 FROM agent_runs o, json_each(o.events_json) d
                   WHERE o.application_id = a.id AND json_extract(d.value, '$.kind') = 'heldEnded'
                     AND json_extract(d.value, '$.form') = json_extract(e.value, '$.form')
+                    AND json_extract(d.value, '$.sent') = 0
+                    AND json_extract(d.value, '$.noAnswer') IS NULL
                 ))
               )
             ) THEN 'maybe'

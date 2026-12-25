@@ -77,6 +77,26 @@ void test("a form on its way counts as sent until its site says that it did not 
     assert.deepEqual(await told(folder, made), []);
   }));
 
+void test("a form that left counts from its site's answer on, before a line says what came of it", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const made = await fork(folder, id);
+    await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
+    await atTime(folder, NOW, noteLetGo(id, "a"));
+    await atTime(folder, NOW, noteHeldEnded(id, { form: "a", sent: true }));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+  }));
+
+void test("a form whose site gave no answer counts, though no line ever asks about it", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder);
+    const made = await fork(folder, id);
+    await atTime(folder, NOW, noteHeld(id, { form: "a", site: HOST }));
+    await atTime(folder, NOW, noteLetGo(id, "a"));
+    await atTime(folder, NOW, noteHeldEnded(id, { form: "a", sent: false, noAnswer: true }));
+    assert.deepEqual(await told(folder, made), [{ id, state: "maybe" }]);
+  }));
+
 void test("a form sent before the application was archived counts, also when its answer comes after", () =>
   inFolder(async (folder) => {
     const id = await tailored(folder);
