@@ -260,7 +260,8 @@ void test("an application goes on at its reset only while its wait stands and no
   restarted("at-reset", async ({ workspace, steps, goOnAtReset }) => {
     const id = await cutOffJob(workspace, "limited");
     await workspace(endWorkingRuns);
-    const one = { application: id, link: "https://orchard-lane.example/jobs/limited" };
+    const atReset = { afterRun: 1, holds: async () => true };
+    const one = { application: id, link: "https://orchard-lane.example/jobs/limited", atReset };
     await goOnAtReset(one, async () => false);
     assert.deepEqual(steps, []);
     // The stand-in answers `runIfIdle` alone, so a turn that stopped another one would fail here.

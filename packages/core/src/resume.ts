@@ -6,7 +6,8 @@ import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
-import { endWait, limitWaits } from "./limit-waits.ts";
+import { limitWaits } from "./limit-waits.ts";
+import { endYes } from "./limit-yes.ts";
 import { needsHandBack } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
@@ -131,7 +132,7 @@ export const waitForContinue = Effect.gen(function* () {
     yield* rewrite(id, (saved) =>
       saved.map((event) => ("cutOff" in event ? { ...event, cutOff: "person" } : event)),
     );
-  for (const { application } of yield* limitWaits) yield* endWait(application);
+  for (const { application } of yield* limitWaits) yield* endYes(application);
 });
 
 /**

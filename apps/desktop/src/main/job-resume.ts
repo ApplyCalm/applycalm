@@ -6,15 +6,17 @@ import { goOn, type NextTurns } from "./job-next.ts";
 import type { goingTurns } from "./job-going.ts";
 import type { JobLine } from "./job-line.ts";
 import type { ReaderManager } from "./job-readers.ts";
+import type { AtReset } from "./line-runs.ts";
 import type { Current, JobRunOptions } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
 
 /**
  * Goes on with an application at the reset of its usage limit (limit-watch.ts). It joins the line
- * while another application is at work, and its first turn starts only while `stands` says so.
+ * while another application is at work, with the yes it goes on by, and its first turn starts only
+ * while `stands` says so and that yes holds.
  */
 export type GoesOnAtReset = (
-  one: Pick<GoesOn, "application" | "link">,
+  one: Pick<GoesOn, "application" | "link"> & { readonly atReset: AtReset },
   stands: () => Promise<boolean>,
 ) => Promise<void>;
 
@@ -74,12 +76,13 @@ export function resumed(runs: Started, { next, stillCurrent, line }: Turns) {
   const holds = (one: GoesOn | undefined) =>
     (one && line?.holds(one.application)) ?? (() => undefined);
   const resumes: Resumed = {
-    goOnAtReset: ({ application, link }, stands) => {
-      const atReset: NextTurns = {
+    goOnAtReset: ({ application, link, atReset }, stands) => {
+      const turns: NextTurns = {
         ...next,
-        runTurn: (scope) => next.runIfIdle({ ...scope, stands }),
+        asks: { limit: atReset.afterRun },
+        runTurn: (scope) => next.runIfIdle({ ...scope, stands, atReset }),
       };
-      return runs.going.through(application, () => goOn(atReset, application, link));
+      return runs.going.through(application, () => goOn(turns, application, link));
     },
     goOnAfterRestart: async (going) => {
       let release = holds(going[0]);

@@ -1,13 +1,23 @@
 // The run of a turn the line picked (job-line.ts). The person can settle, snooze or archive its
 // application between the pick and the run, and it then starts nothing.
+import { startAtReset } from "@applycalm/core/limit-yes";
 import { startRun } from "@applycalm/core/runs";
 import { startWaiting, waitsInLine } from "@applycalm/core/waiting-line";
 import type { AnyScope } from "./job-run.ts";
+import { harnessOf, type RunAgent } from "./run-agent.ts";
 import type { Workspace } from "./workspace.ts";
+
+/** The person's yes a turn goes on by, once the limit that the run `afterRun` ended at reset. */
+export interface AtReset {
+  readonly afterRun: number;
+  /** Whether the yes is for `agent`, the one the turn is about to run with. */
+  readonly holds: (agent: RunAgent) => Promise<boolean>;
+}
 
 /** Set on a turn the line picked (job-line.ts), which starts only while its application waits. */
 export interface PickedByLine {
   readonly fromLine?: true;
+  readonly atReset?: AtReset;
 }
 
 /** Whether the person took the application of a turn the line picked out of it since. */
@@ -18,11 +28,17 @@ export const leftLine = async (
 
 /**
  * Keeps the run a turn begins with. One the line picked begins in the step that takes it out, so an
- * application the person settled or snoozed until then begins none.
+ * application the person settled or snoozed until then begins none. One that goes on at a reset
+ * begins in the step that takes the person's yes, so their call-off or the turn wins, never both.
  */
-export const runKept = (
+export async function runKept(
   workspace: Workspace,
-  { application, fromLine }: AnyScope,
-  harness: Parameters<typeof startRun>[1],
-): Promise<number | undefined> =>
-  workspace((fromLine === true ? startWaiting : startRun)(application, harness));
+  { application, fromLine, atReset }: AnyScope,
+  agent: RunAgent,
+): Promise<number | undefined> {
+  const harness = harnessOf(agent);
+  if (atReset === undefined)
+    return workspace((fromLine === true ? startWaiting : startRun)(application, harness));
+  if (!(await atReset.holds(agent))) return undefined;
+  return workspace(startAtReset(application, atReset.afterRun, harness));
+}

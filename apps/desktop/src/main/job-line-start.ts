@@ -10,6 +10,7 @@ import { type AnyScope, nextTurnsOf } from "./job-run.ts";
 import { firstTurnWith } from "./job-start.ts";
 import type { Runs } from "./job-tools.ts";
 import { resumed } from "./job-resume.ts";
+import { whileYesHolds } from "./limit-stands.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { askedInLine } from "./phone-line.ts";
 import { storedJob } from "./stored-job.ts";
@@ -92,7 +93,9 @@ function entryStarts(
         : unlessAtWork(current);
     const asked = agreed === undefined ? base : confirmedTurns(base, agreed);
     const next = picked(chosen === undefined ? asked : firstTurnWith(asked, chosen));
-    return noted(application, () => goOn(next, application, link, handedBack));
+    return noted(application, () =>
+      whileYesHolds(runs, one, next, (turnsOf) => goOn(turnsOf, application, link, handedBack)),
+    );
   };
 }
 

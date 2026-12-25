@@ -137,7 +137,7 @@ const wakes =
 
 /** What the line keeps of a request on an application, given its entry until now. */
 function joinsAs(
-  { front, handedBack, chosen, confirmed, phone, leavesTab }: Asks,
+  { front, handedBack, chosen, confirmed, phone, leavesTab, limit }: Asks,
   before: Waiting | undefined,
 ): Joins {
   const recipient = confirmed?.recipient;
@@ -146,6 +146,7 @@ function joinsAs(
     ...(front === undefined ? {} : { front }),
     ...(handedBack === undefined ? {} : { handedBack }),
     ...(chosen === undefined ? {} : { chosen }),
+    ...(limit === undefined ? {} : { limit }),
     ...(typeof recipient === "object" ? { searchModel: recipient.searchModel } : {}),
     ...(phone === undefined ? {} : { phone: { id: phone, ...(tries ? { again: true } : {}) } }),
   };
@@ -198,7 +199,8 @@ function lineEntries(options: LineOptions) {
     const phones = asks.phone !== undefined;
     // What the person asked for at the computer stays theirs, whatever a phone asks since.
     const theirs = phones && before?.phone === undefined && asked.has(application);
-    const given: Asks = theirs ? {} : asks;
+    const yes = before?.limit === undefined ? {} : { limit: before.limit };
+    const given: Asks = theirs ? yes : asks;
     await workspace(joinLine(application, joinsAs(given, before)));
     const one = await entry(application);
     // They ask for it at the computer now, so nothing a phone asked for counts any more.

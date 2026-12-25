@@ -4,9 +4,13 @@ import { LIMIT_CHANNELS, type LimitBridge, parseLimits } from "../shared/limits.
 
 export const limitBridge: LimitBridge = {
   getLimits: async () => parseLimits(await ipcRenderer.invoke(LIMIT_CHANNELS.get)),
-  waitForReset: async (application) =>
-    (await ipcRenderer.invoke(LIMIT_CHANNELS.wait, application)) === true,
+  waitForReset: async (ask) => (await ipcRenderer.invoke(LIMIT_CHANNELS.wait, ask)) === true,
   callOffWait: async (application) => {
     await ipcRenderer.invoke(LIMIT_CHANNELS.callOff, application);
+  },
+  onLimitsChanged: (listener) => {
+    const receive = () => listener();
+    ipcRenderer.on(LIMIT_CHANNELS.changed, receive);
+    return () => ipcRenderer.off(LIMIT_CHANNELS.changed, receive);
   },
 };

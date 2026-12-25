@@ -4,7 +4,7 @@ import { Clock, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { AT_WORK } from "./applications.ts";
 import { attentionOf } from "./attention.ts";
-import { leaveLine } from "./leave-line.ts";
+import { leaveLine, leaveReset } from "./leave-line.ts";
 import { ensureApplication } from "./threads.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,7 +28,9 @@ export const setSettled = (application: number, settled: boolean) =>
         ON CONFLICT(application_id) DO UPDATE SET
           settled_at = excluded.settled_at, unsettled_at = excluded.unsettled_at
       `;
-      if (settled) yield* leaveLine(application);
+      if (!settled) return;
+      yield* leaveLine(application);
+      yield* leaveReset(application);
     });
     yield* sql.withTransaction(setting);
   });
@@ -65,7 +67,7 @@ const quietSince = (since: string) =>
           SELECT 1 FROM agent_runs r WHERE r.application_id = a.id
             AND (r.state = 'working' OR COALESCE(r.ended_at, r.started_at) > ${since})
         )
-        AND a.id NOT IN (SELECT application_id FROM limit_waits)
+        AND a.id NOT IN (SELECT application_id FROM limit_waits WHERE lapsed = 0)
         AND NOT EXISTS (
           SELECT 1 FROM messages m WHERE m.application_id = a.id AND m.sent_at > ${since}
         )

@@ -2,6 +2,7 @@
 // that goes on by itself once one resets (T3_FEATURES §2 and §3).
 import type { CliProvider } from "@applycalm/harness-bridge/cli/provider";
 import { Schema } from "effect";
+import { ApplicationIdSchema } from "./job.ts";
 import { ShownAgentSchema } from "./shown-agent.ts";
 
 /** One limit, as the bridge hears it (harness-bridge, usage-limits.ts). */
@@ -18,6 +19,8 @@ const AccountLimitsSchema = Schema.Struct({
   /** The Codex account, or null for the person's own and for every other provider. */
   account: Schema.NullOr(Schema.String),
   windows: Schema.Array(LimitWindowSchema),
+  /** When it told of them last. */
+  heardAt: Schema.String,
 });
 export type AccountLimits = typeof AccountLimitsSchema.Type;
 export const parseLimits = Schema.decodeUnknownSync(Schema.Array(AccountLimitsSchema));
@@ -27,17 +30,27 @@ export const LIMIT_CHANNELS = {
   get: "limits:get",
   wait: "limits:wait",
   callOff: "limits:call-off",
+  changed: "limits:changed",
 } as const;
+
+/** An application and the run its page shows, which ended at the limit. */
+export const LimitAskSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  run: Schema.Int,
+});
+export type LimitAsk = typeof LimitAskSchema.Type;
 
 /** What the page does with the limits, beside the other calls of the bridge. */
 export interface LimitBridge {
   readonly getLimits: () => Promise<readonly AccountLimits[]>;
   /**
-   * The person's yes to go on with `application` by itself once its limit resets. False means that
-   * nothing waits, as when the reset is over or another agent is picked.
+   * The person's yes to go on with an application by itself once the limit its shown run ended at
+   * resets. False means that nothing waits, as when a later run began or another agent is picked.
    */
-  readonly waitForReset: (application: string) => Promise<boolean>;
+  readonly waitForReset: (ask: LimitAsk) => Promise<boolean>;
   readonly callOffWait: (application: string) => Promise<void>;
+  /** Tells that a sign-in or a sign-out changed whose limits they are. */
+  readonly onLimitsChanged: (listener: () => void) => () => void;
 }
 
 /** What names the account an agent uses, as a run and the page name the agent. */

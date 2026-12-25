@@ -4,7 +4,13 @@ import { homedir, userInfo } from "node:os";
 import { dirname, isAbsolute, join, win32 } from "node:path";
 import { Effect } from "effect";
 import type { CodexAccountRef, Settings } from "../shared/settings.ts";
-import { CodexHomeChanged, defaultHolder, hideAccountDetails, within } from "./codex-accounts.ts";
+import {
+  CodexHomeChanged,
+  defaultHolder,
+  hideAccountDetails,
+  sharingAccounts,
+  within,
+} from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { takesFiles } from "./takes-files.ts";
@@ -126,6 +132,20 @@ export async function defaultHolderOf(place: {
   return own === undefined ? null : defaultHolder(place.data, place.settings(), own);
 }
 
+const loginHomes = async (place: {
+  readonly data: string;
+  readonly codexEnv: Readonly<Record<string, string>>;
+}) => ({
+  data: await realpath(place.data),
+  own: (await signOutFolderOf(place.codexEnv))?.home,
+});
+
+/** `account`, and each other one on the same sign-in. */
+export const onSameSignIn = async (
+  place: Parameters<typeof loginHomes>[0] & { readonly settings: () => Settings },
+  account: CodexAccountRef,
+) => sharingAccounts(place.settings(), account, await loginHomes(place));
+
 /**
  * Takes back the yes to the email and plan of `account`, and of each account on the same sign-in,
  * after every change of the settings asked for before.
@@ -138,8 +158,7 @@ export async function forgetDetails(
   },
   account: CodexAccountRef,
 ): Promise<Settings> {
-  const own = (await signOutFolderOf(place.codexEnv))?.home;
-  const homes = { data: await realpath(place.data), own };
+  const homes = await loginHomes(place);
   return place.editSettings((current) => hideAccountDetails(current, account, homes));
 }
 

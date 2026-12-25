@@ -111,7 +111,7 @@ export const choiceOf = (agent: RunAgent): AgentChoice => ({
 
 export type HarnessId = "codex" | "opencode" | "pi" | CliProvider;
 
-export const harnessOf = (agent: RunAgent): HarnessId =>
+export const harnessOf = (agent: Pick<RunAgent, "piModel" | "openCode" | "cliModel">): HarnessId =>
   agent.piModel ? "pi" : agent.openCode ? "opencode" : (cliOf(agent.cliModel) ?? "codex");
 
 export const shownAgent = (agent: RunAgent) => {

@@ -31,7 +31,7 @@ import type { AddsApplication } from "./browser-profiles.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** What a request says of its place in the line, and what it goes on with once its turn comes. */
-export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen"> {
+export interface Asks extends Pick<Joins, "front" | "handedBack" | "chosen" | "limit"> {
   /** The paired phone that asks, and whether the person allows it still. */
   readonly phone?: number | undefined;
   readonly allowed?: (() => boolean) | undefined;

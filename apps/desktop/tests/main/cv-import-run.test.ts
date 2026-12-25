@@ -11,6 +11,7 @@ import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { ImportProposal } from "@applycalm/harness-bridge/tools/import";
+import { Effect } from "effect";
 import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { findEntries, providerLabel, reasonOf } from "../../src/main/cv-import-run.ts";
@@ -205,6 +206,18 @@ void test("each way Codex can refuse a run has a reason the page can show", () =
 
 void test("an error that is not Codex's is the app's own, and rises", () => {
   assert.throws(() => reasonOf(new TypeError("a bug")), TypeError);
+});
+
+const refused = async (limit: { said: string; resetsAt?: string }) => {
+  const runTurn = () => Effect.fail(new CodexTurnFailed({ message: "Limit", limit }));
+  return findEntries(FILES, { runTurn, runSearch: runTurn }, runs(), going());
+};
+
+void test("a run refused at a usage limit says when it resets, where the agent did", async () => {
+  const resetsAt = "2026-12-03T14:00:00.000Z";
+  const told = { kind: "refused", reason: "usageLimit" };
+  assert.deepEqual(await refused({ said: "Limit", resetsAt }), { ...told, resetsAt });
+  assert.deepEqual(await refused({ said: "Limit" }), told);
 });
 
 void test("a refused Pi reasoning level directs imports to the default in Settings", async () => {

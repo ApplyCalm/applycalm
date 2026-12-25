@@ -5,6 +5,7 @@ import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AgentChoice } from "./agent-choices.ts";
 import { AT_WORK } from "./applications.ts";
+import { limitWaitOf } from "./limit-waits.ts";
 import { changeStatus, startRun } from "./runs.ts";
 import { wake } from "./settle.ts";
 
@@ -22,6 +23,11 @@ const Asked = Schema.Struct({
       again: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
+  /**
+   * The run that ended at a usage limit, where the person said yes to go on at its reset. The yes
+   * is for that agent and account alone, so the turn asks for both again as it starts.
+   */
+  limit: Schema.optionalKey(Schema.Int),
 });
 type Asked = typeof Asked.Type;
 
@@ -90,8 +96,11 @@ export const waitingLine = Effect.gen(function* () {
   }));
 });
 
-/** What an entry keeps once `given` is asked of it too. The last to ask is who it belongs to. */
-function askedAgain(before: Waiting | undefined, { phone, ...given }: Asked): Asked {
+/**
+ * What an entry keeps once `given` is asked of it too. The last to ask is who it belongs to, so a
+ * yes for a reset ends as the person asks for the turn themselves.
+ */
+function askedAgain(before: Waiting | undefined, { phone, limit, ...given }: Asked): Asked {
   // What a phone agreed to send goes with it, once the person asks at the computer.
   const agreed = before?.phone === undefined || phone !== undefined;
   const said: Asked =
@@ -103,12 +112,17 @@ function askedAgain(before: Waiting | undefined, { phone, ...given }: Asked): As
             ? { searchModel: before.searchModel }
             : {}),
         };
-  return { ...said, ...(phone === undefined ? {} : { phone }) };
+  return {
+    ...said,
+    ...(phone === undefined ? {} : { phone }),
+    ...(limit === undefined ? {} : { limit }),
+  };
 }
 
 /**
  * Puts `application` in the line, awake and in progress as a run that starts makes it. One already
  * in it keeps its place, and a Hand back it had. An app that quits meanwhile keeps all of it or none.
+ * A yes for a reset, which `limit` names, moves here with it, and joins nothing once it ended.
  */
 export const joinLine = (application: number, { front, handedBack, ...asked }: Joins) =>
   Effect.gen(function* () {
@@ -116,6 +130,10 @@ export const joinLine = (application: number, { front, handedBack, ...asked }: J
     const place = front === true ? sql`MIN(position) - 1` : sql`MAX(position) + 1`;
     const joining = Effect.gen(function* () {
       const before = (yield* waitingLine).find((one) => one.application === application);
+      const { limit } = asked;
+      if (limit !== undefined && before?.limit !== limit) {
+        if ((yield* limitWaitOf(application))?.afterRun !== limit) return;
+      }
       yield* wake(application);
       yield* changeStatus(application, "in_progress", ["needs_you"]);
       yield* sql`

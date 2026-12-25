@@ -96,6 +96,8 @@ export const FindResultSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("refused"),
     reason: RefusedReasonSchema,
+    /** For `usageLimit`: when the limit resets, where the tool said. */
+    resetsAt: Schema.optionalKey(Schema.String),
   }),
   /**
    * The person's Codex sends runs to another provider, named here, which they have not confirmed.

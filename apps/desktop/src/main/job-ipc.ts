@@ -63,7 +63,7 @@ import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import { clearSaid } from "./job-clear.ts";
 import { editQueued, removeQueued } from "./job-queued.ts";
-import type { Current, JobRuns } from "./job-run.ts";
+import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
@@ -81,7 +81,7 @@ import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobServices {
+export interface JobServices extends Pick<JobRunOptions, "signedInSince"> {
   readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly cliListed: (model: string) => boolean;
   readonly cliLevels: (model: string) => readonly string[] | undefined;
