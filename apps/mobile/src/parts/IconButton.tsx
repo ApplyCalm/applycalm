@@ -12,12 +12,14 @@ interface IconButtonProps {
   /** The icon points along the line, as in parts/Button.tsx. */
   readonly pointing?: boolean;
   readonly disabled?: boolean;
+  /** Gives up some of its width where a row has too little. */
+  readonly shrinks?: boolean;
   readonly onPress: () => void;
 }
 
 /** A button of an icon alone, for what a line beside it makes clear. */
 export function IconButton(props: IconButtonProps) {
-  const { icon, label, hint, pointing = false, disabled = false, onPress } = props;
+  const { icon, label, hint, pointing = false, disabled = false, shrinks = false, onPress } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -29,6 +31,7 @@ export function IconButton(props: IconButtonProps) {
       onPress={onPress}
       style={({ pressed }) => ({
         width: TOUCH,
+        flexShrink: shrinks ? 1 : 0,
         height: TOUCH,
         alignItems: "center",
         justifyContent: "center",

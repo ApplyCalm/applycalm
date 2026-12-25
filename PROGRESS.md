@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
 - 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.
 - 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
 - 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings says when each usage limit was told of where the times differ, and 99.6% shows as 99% instead of 100%. "Choose another agent" takes no press while another button at a usage limit saves.
 - 2026-12-25 A sign-in, a sign-out or a new key in the app also ends a turn that a yes at a usage limit just started, while its agent has no task yet. The agent then gets none of the person's details under the other account.
 - 2026-12-25 Start now works on an application that was to go on after a usage limit, also when another agent is picked by then. The page can call the continuing off until its run begins, and an application deleted meanwhile no longer keeps a sign-in from ending the others.
-- 2026-12-25 At a usage limit, continuing at the reset is the main button, with the time in it. The page says when that ended early or can't be done, Settings marks a limit that is reached, and a CV import says when to try again.

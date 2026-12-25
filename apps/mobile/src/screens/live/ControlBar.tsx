@@ -14,7 +14,7 @@ import { Icon } from "../../parts/Icon.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
 import { Said } from "../../parts/Said.tsx";
 import { useColours, useLanguage } from "../../theme/look.tsx";
-import { HAIRLINE, LINE_HEIGHT, MOST, SIZE, SPACE } from "../../theme/tokens.ts";
+import { HAIRLINE, ICON, LINE_HEIGHT, MOST, SIZE, SPACE, TOUCH } from "../../theme/tokens.ts";
 import { KeyBar } from "./KeyBar.tsx";
 import { lineLooks } from "./line-words.ts";
 
@@ -41,7 +41,7 @@ function Told({ line, most, onHeight }: ToldProps) {
     >
       {look === undefined ? null : (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: SPACE.s }}>
-          <Icon icon={look.icon} tone={look.tone} before="small" />
+          <Icon icon={look.icon} tone={look.tone} before="small" maxFontSizeMultiplier={MOST.bar} />
           <Said size="small" fills maxFontSizeMultiplier={MOST.bar}>
             {look.text}
           </Said>
@@ -88,7 +88,7 @@ export function ControlBar({ page, shown, line, ready, raised, onSend }: Control
         <>
           <Told {...{ line, most, onHeight }} />
           {onSend === undefined || !shown.yours ? null : <SendIt ready={ready} onSend={onSend} />}
-          <Buttons {...{ page, shown, ready }} />
+          {shown.locked === "ownSetup" ? null : <Buttons {...{ page, shown, ready }} />}
         </>
       ) : (
         <KeyBar page={page} />
@@ -106,6 +106,7 @@ function SendIt({ ready, onSend }: { readonly ready: boolean; readonly onSend: (
       pointing
       label={t("feed.sendIt")}
       disabled={!ready}
+      maxFontSizeMultiplier={MOST.bar}
       onPress={onSend}
     />
   );
@@ -116,7 +117,15 @@ function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" 
   const { yours, locked, bar, drawn } = shown;
   const drives = ready && yours;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: SPACE.s }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: SPACE.s,
+        // The arrow lines up with the line above it, and its button reaches past the edge.
+        marginStart: -(TOUCH - ICON.alone) / 2,
+      }}
+    >
       <IconButton
         icon={ArrowLeft}
         pointing
@@ -136,6 +145,7 @@ function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" 
           <Button
             label={t("browser.handBack")}
             disabled={!ready}
+            maxFontSizeMultiplier={MOST.bar}
             onPress={() => void page.handBack()}
           />
         ) : (
@@ -144,6 +154,7 @@ function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" 
             icon={Hand}
             label={t("browser.takeControl")}
             disabled={!ready || locked !== null || drawn === undefined}
+            maxFontSizeMultiplier={MOST.bar}
             onPress={() => void page.takeControl()}
           />
         )}

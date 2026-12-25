@@ -10,6 +10,8 @@ interface IconProps {
   readonly size?: keyof typeof ICON;
   /** The text it stands before. It stays level with the first line when the text takes several. */
   readonly before?: Size;
+  /** How far that text grows. */
+  readonly maxFontSizeMultiplier?: number;
   /** It points along the line, so it is turned round in a language read from right to left. */
   readonly pointing?: boolean;
   /** Drawn full, as the sign for Stop is, which a box to tick would look like otherwise. */
@@ -24,6 +26,7 @@ export function Icon({
   tone = "inkMuted",
   size = "text",
   before,
+  maxFontSizeMultiplier = Infinity,
   pointing = false,
   full = false,
   grows = true,
@@ -31,7 +34,7 @@ export function Icon({
   const colours = useColours();
   const language = useLanguage();
   const turned = pointing && isRightToLeft(language);
-  const scale = PixelRatio.getFontScale();
+  const scale = Math.min(PixelRatio.getFontScale(), maxFontSizeMultiplier);
   const line = before === undefined ? undefined : SIZE[before] * LINE_HEIGHT[language] * scale;
   return (
     <View
