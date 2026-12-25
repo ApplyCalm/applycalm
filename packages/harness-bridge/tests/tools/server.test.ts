@@ -1,6 +1,10 @@
 // Tool server scopes over MCP, as Codex calls them (ARCHITECTURE §3.6, Next 46).
 import assert from "node:assert/strict";
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { Agent, type IncomingMessage, request } from "node:http";
+import { Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -9,7 +13,7 @@ import { addCv } from "@applycalm/core/cvs";
 import { addEntry, type Entry } from "@applycalm/core/profile";
 import { proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { connect } from "../../src/mcp-client.ts";
 import type { HelperRunner } from "../../src/tools/helpers.ts";
@@ -264,3 +268,57 @@ void test("a tool server tells of each call by its name and whether it did what 
     ]);
     assert.deepEqual(lengths, [1, 2, 3, 4]);
   }));
+
+/** Sends the first message of a harness to `server` over the connection `agent` keeps. */
+async function greet(server: ToolServer, agent: Agent) {
+  const call = request(server.url, {
+    agent,
+    method: "POST",
+    headers: {
+      authorization: server.authorization,
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+  });
+  const params = {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "made-up", version: "1" },
+  };
+  call.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params }));
+  const [answer]: IncomingMessage[] = await once(call, "response");
+  assert.ok(answer);
+  const kept = answer.socket;
+  await once(answer.resume(), "end");
+  return { status: answer.statusCode, again: call.reusedSocket, kept };
+}
+
+void test("a call goes through on the connection of the one before, however long the agent took between them, and a stop closes it", async () => {
+  const ends = new Set<Socket>();
+  const seen = (message: unknown) => {
+    if (typeof message !== "object" || message === null || !("socket" in message)) return;
+    if (message.socket instanceof Socket) ends.add(message.socket);
+  };
+  subscribe("http.server.request.start", seen);
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  const server = await serveTools(Layer.empty);
+  try {
+    const first = await greet(server, agent);
+    assert.deepEqual([first.status, first.again], [200, false]);
+    const [end] = ends;
+    assert.ok(end);
+    // A limit the server set for a quiet connection passes at once here. None, which is 0, stays.
+    end.setTimeout(Math.min(end.timeout ?? 0, 1));
+    const passed = performance.now() + 5;
+    while (performance.now() < passed);
+    const second = await greet(server, agent);
+    assert.deepEqual([second.status, second.again, ends.size], [200, true, 1]);
+    const closed = once(second.kept, "close");
+    await server.stop();
+    await closed;
+  } finally {
+    await server.stop();
+    agent.destroy();
+    unsubscribe("http.server.request.start", seen);
+  }
+});
