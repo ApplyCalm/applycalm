@@ -16,7 +16,15 @@ const read = (script: string) =>
   );
 
 void test("an answer counts when the tool leaves its input unread", async () => {
-  assert.deepEqual(await read("echo one; echo two"), Result.succeed(["one", "two"]));
+  // The input closes well before the answer, so the error of the write is known when it comes.
+  const answer = await read("exec 0<&-; sleep 0.2; echo one; echo two");
+  assert.deepEqual(answer, Result.succeed(["one", "two"]));
+});
+
+void test("a program the tool left behind does not keep the turn waiting", async () => {
+  const answer = await read("exec 0<&-; sleep 25 & echo one");
+  assert.ok(Result.isFailure(answer));
+  assert.equal(answer.failure.step, "transport");
 });
 
 void test("a tool that goes on without its input is given up", async () => {
