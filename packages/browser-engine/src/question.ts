@@ -3,7 +3,7 @@
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { Schema } from "effect";
 import type { ElementHandle } from "playwright-core";
-import { saysChoose } from "./answer-words.ts";
+import { asksToChoose } from "./answer-words.ts";
 import { asksNothing, type Seen, spaced, tellsHow } from "./elements.ts";
 import { type Kit, kitOnPage } from "./written.ts";
 
@@ -68,13 +68,6 @@ const ALIKE: ReadonlyMap<string, string> = new Map([
   ["checkbox", '[role~="checkbox" i], input[type="checkbox" i]'],
   ["switch", '[role~="switch" i]'],
 ]);
-
-// Words that start by saying what to choose, as "Choose your year" under "Year of birth" does.
-const CHOOSE =
-  /^\s*(?:(?:please|يرجى|الرجاء)\s+)?(?:select|choose|pick|tick|check|mark|indicate|اختر|اختاري?|اختيار|حدد|حددي|تحديد)(?![\p{L}\p{M}])/iu;
-
-/** Whether `text` starts by saying what to choose, in any language. */
-export const asksToChoose = (text: string): boolean => CHOOSE.test(text) || saysChoose(text);
 
 const readSurroundings = Schema.decodeUnknownSync(Surroundings);
 

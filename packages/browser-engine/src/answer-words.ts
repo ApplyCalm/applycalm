@@ -111,3 +111,10 @@ export const onlyHow = (words: string) =>
 
 /** Whether `words` say what to choose, as "Wählen Sie Ihr Jahr" under "Geburtsjahr" does. */
 export const saysChoose = (words: string) => CHOOSES.test(bare(words)) && !holdsOdd(words);
+
+// The same in English and Arabic, with the words a question under "Year of birth" starts with.
+const CHOOSE =
+  /^\s*(?:(?:please|يرجى|الرجاء)\s+)?(?:select|choose|pick|tick|check|mark|indicate|اختر|اختاري?|اختيار|حدد|حددي|تحديد)(?![\p{L}\p{M}])/iu;
+
+/** Whether `text` starts by saying what to choose, in any language. */
+export const asksToChoose = (text: string): boolean => CHOOSE.test(text) || saysChoose(text);

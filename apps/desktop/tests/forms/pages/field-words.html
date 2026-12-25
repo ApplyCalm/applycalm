@@ -10,7 +10,16 @@
       <form method="post" action="/applications"></form>
     </main>
     <script>
+      const COUNTRIES = ["Andorra", "Jordan", "Oman"];
       const field = (label) => `<p><label>${label} <input /></label></p>`;
+      // A list no label names, right after another field.
+      const list = (first, others, chosen = first) =>
+        `<p><select>${[first, ...others]
+          .map((text) => {
+            const value = text === first && chosen === first ? ' value=""' : "";
+            return `<option${value}${text === chosen ? " selected" : ""}>${text}</option>`;
+          })
+          .join("")}</select></p>`;
       const SHOWN = {
         names: () =>
           [
@@ -20,10 +29,18 @@
             "Name and number as on ID card",
           ].map(field),
         letters: () => ["Ваше мiсто", "Iдентифiкацiйний код", "ВIС"].map(field),
+        birth: () => [field("Date of birth"), list("--- Select country of birth ---", COUNTRIES)],
+        day: () => [field("Date of birth"), list("Select day", ["Early", "Late", "Any"])],
+        chosen: () => [
+          field("Date of birth"),
+          list("Select country of birth", COUNTRIES, "Jordan"),
+        ],
+        passport: () => [field("Passport number"), list("Select country", COUNTRIES)],
       };
       const show = new URLSearchParams(location.search).get("show");
       document.querySelector("form").innerHTML = SHOWN[show]().join("");
-      window.kept = () => Array.from(document.querySelectorAll("input"), (one) => one.value);
+      window.kept = () =>
+        Array.from(document.querySelectorAll("input, select"), (one) => one.value);
     </script>
   </body>
 </html>

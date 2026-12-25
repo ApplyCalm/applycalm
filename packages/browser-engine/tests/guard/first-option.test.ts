@@ -1,0 +1,214 @@
+// A list with no name after a birth date takes its question from its first option, as the owner chose
+// on 2026-12-25. After an ID it asks what the field before it does (ARCHITECTURE §4.4).
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { elementsOf } from "../../src/elements.ts";
+import { isBirthDate } from "../../src/guard/birth-date.ts";
+import { questionIn } from "../../src/guard/first-option.ts";
+
+const COUNTRIES = ["Andorra", "Jordan", "Oman"];
+
+/** A read of `before` over a list of `options` that nothing names, the first one chosen. */
+function treeOf(before: readonly string[], options: readonly string[]): string {
+  return [
+    "- form [ref=e1]:",
+    ...before.map((line) => `  ${line}`),
+    "  - generic [ref=e8]:",
+    "    - combobox [ref=e9]:",
+    ...options.map((text, at) => `      - option "${text}"${at === 0 ? " [selected]" : ""}`),
+  ].join("\n");
+}
+const BIRTH = ["- generic [ref=e2]: Date of birth", "- textbox [ref=e3]"];
+const seenIn = (before: readonly string[], options: readonly string[]) =>
+  elementsOf(treeOf(before, options)).get("e9");
+
+const NO_QUESTIONS = [
+  "Select...",
+  "-- Select --",
+  "Please select",
+  "Select one",
+  "Select an option",
+  "Select an item from the list",
+  "Select a value",
+  "Select below",
+  "Bitte wählen",
+  "Bitte wählen Sie",
+  "请选择",
+  "Seçiniz",
+  "Day",
+  "Month",
+  "Year",
+  "Country of birth",
+  "Andorra",
+  "",
+  "Select day",
+  "Select a month",
+  "Select the year",
+  "Select date",
+  "Select number",
+  "Select your number",
+  "Select series",
+  "Select issue date",
+  "Select issued by",
+  "Tag wählen",
+  "Wählen Sie den Tag",
+  "Sélectionnez le mois",
+  "Seleccione el año",
+  "Выберите месяц",
+  "Ay seçiniz",
+  "اختر اليوم",
+  "请选择年份",
+  "月を選択してください",
+  "Sеlect country",
+];
+const DATES_ONLY: readonly (readonly string[])[] = [
+  [],
+  [""],
+  ["1", "2", "3"],
+  ["01", "02", "Unknown"],
+  ["1990", "1991"],
+  ["1990-1995", "1996-2000"],
+  ["January", "February", "March"],
+  ["Jan", "Feb", "Mar"],
+  ["1 - January", "2 - February"],
+  ["Januar", "Februar"],
+  ["января", "февраля"],
+  ["يناير", "فبراير"],
+  ["كانون الثاني", "شباط"],
+  ["1月", "2月"],
+  ["1990年", "1991年"],
+  ["Tháng 1", "Tháng 2"],
+];
+
+void describe("the question a first option asks", () => {
+  void test("is what stands beside its word of asking", () => {
+    for (const [first, asks] of [
+      ["------- Select country of birth --------", "country of birth"],
+      ["Select your nationality", "your nationality"],
+      ["Please choose a city...", "a city"],
+      ["-- Pick gender --", "gender"],
+      ["Bitte wählen Sie Ihr Geburtsland", "Sie Ihr Geburtsland"],
+      ["Sélectionnez votre pays", "votre pays"],
+      ["Seleccione país", "país"],
+      ["Выберите страну", "страну"],
+      ["Ülke seçiniz", "Ülke"],
+      ["اختر الدولة", "الدولة"],
+      ["देश चुनें", "देश"],
+      ["请选择国籍", "国籍"],
+      ["国籍を選択してください", "国籍を"],
+      ["เลือกประเทศ", "ประเทศ"],
+    ] as const)
+      assert.deepEqual([first, questionIn([first, ...COUNTRIES])?.asks], [first, asks]);
+  });
+
+  void test("is none where it only says how to answer, or names a part of a date or of an ID", () => {
+    for (const first of NO_QUESTIONS)
+      assert.deepEqual([first, questionIn([first, ...COUNTRIES])?.asks], [first, undefined]);
+  });
+
+  void test("is none over numbers, the names of months, or no other option", () => {
+    for (const others of DATES_ONLY)
+      assert.deepEqual(
+        [others, questionIn(["Select country", ...others])?.asks],
+        [others, undefined],
+      );
+  });
+});
+
+void test("a birth date is one alone, in any of the languages", () => {
+  for (const words of [
+    "Date of birth",
+    "Date of birth *",
+    "Your date of birth:",
+    "Date of Birth (DD/MM/YYYY)",
+    "Birthday",
+    "Year of birth",
+    "Geburtsdatum",
+    "Date de naissance",
+    "Fecha de nacimiento",
+    "Дата рождения",
+    "Дата народження",
+    "Doğum tarihi",
+    "تاريخ الميلاد",
+    "जन्म तिथि",
+    "出生日期",
+    "生年月日",
+    "생년월일",
+    "วันเกิด",
+    "Ngày sinh",
+  ])
+    assert.deepEqual([words, isBirthDate(words)], [words, true]);
+  for (const words of [
+    "",
+    "Date",
+    "Date of issue",
+    "Passport number",
+    "ID card",
+    "Date of birth and passport number",
+    "Date of birth (as in passport)",
+    "Passport date of birth",
+    "Place of birth",
+    "Birth certificate number",
+    "Child's date of birth, ID number",
+    "Password",
+    "Bank account",
+    "出生日期 护照号码",
+  ])
+    assert.deepEqual([words, isBirthDate(words)], [words, false]);
+});
+
+void describe("a list with no name", () => {
+  const FIRST = "--- Select country of birth ---";
+  const own = { option: FIRST, asks: "country of birth" };
+
+  void test("after a birth date keeps what its first option asks beside that date", () => {
+    const seen = seenIn(BIRTH, [FIRST, ...COUNTRIES]);
+    assert.deepEqual([seen?.beside, seen?.own], ["Date of birth", own]);
+  });
+
+  void test("after another such list, and after lists of the date's parts, keeps its own too", () => {
+    const parts = [
+      "- generic [ref=e2]: Date of birth",
+      "- combobox [ref=e3]:",
+      '  - option "Day" [selected]',
+      '  - option "1"',
+      "- combobox [ref=e4]:",
+      '  - option "Select country of residence" [selected]',
+      '  - option "Oman"',
+    ];
+    const seen = elementsOf(treeOf(parts, [FIRST, ...COUNTRIES]));
+    assert.equal(seen.get("e3")?.own, undefined);
+    assert.equal(seen.get("e4")?.own?.asks, "country of residence");
+    const last = seen.get("e9");
+    assert.deepEqual([last?.beside, last?.own], ["Date of birth", own]);
+  });
+
+  void test("keeps the question before it after an ID, a password or a bank account", () => {
+    for (const before of [
+      "Passport number",
+      "National ID",
+      "Password",
+      "Bank account number",
+      "Date of birth and passport number",
+    ]) {
+      const seen = seenIn([`- textbox "${before}" [ref=e3]`], [FIRST, ...COUNTRIES]);
+      assert.deepEqual([before, seen?.beside, seen?.own], [before, before, undefined]);
+    }
+  });
+
+  void test("keeps that question for a part of the date, and with words of its own beside it", () => {
+    for (const first of ["Day", "Select day", "Select number", "Select..."])
+      assert.deepEqual([first, seenIn(BIRTH, [first, "1", "2"])?.own], [first, undefined]);
+    const told = [...BIRTH, "- text: (as in your passport)"];
+    assert.equal(seenIn(told, [FIRST, ...COUNTRIES])?.own, undefined);
+    const named = treeOf(BIRTH, [FIRST, ...COUNTRIES]).replace("combobox", 'combobox "Day"');
+    assert.equal(elementsOf(named).get("e9")?.own, undefined);
+  });
+
+  void test("whose first line is no option, as a group of them is, has none", () => {
+    const grouped = treeOf(BIRTH, []).concat(
+      `\n      - group "Asia":\n        - option "${FIRST}"\n        - option "Oman"`,
+    );
+    assert.equal(elementsOf(grouped).get("e9")?.own, undefined);
+  });
+});

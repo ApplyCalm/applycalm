@@ -2,6 +2,7 @@
 // field's value is where only the person gives it (README; ARCHITECTURE §4.4). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
 import type { ElementHandle, Frame, Page } from "playwright-core";
+import { asksToChoose } from "./answer-words.ts";
 import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
@@ -20,7 +21,6 @@ import {
   marksOnPage,
   readEachMarks,
 } from "./opens-list.ts";
-import { asksToChoose } from "./question.ts";
 import { cutName, endsOf, type Field, keyOf } from "./values.ts";
 import { kitOnPage } from "./written.ts";
 

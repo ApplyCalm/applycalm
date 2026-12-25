@@ -8,6 +8,7 @@ import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { allOf, ofPage } from "./labelled-found.ts";
 import { isOwnRef, keepJudged, ownOf } from "./labelled-refs.ts";
 import { BATCH, type Lookup, withElement } from "./links.ts";
+import { byOwnQuestion } from "./own-question.ts";
 import { writtenOf } from "./written.ts";
 
 /** The groups of the hidden control of `ref`: those the read shows it in, and those its page has it in. */
@@ -25,7 +26,7 @@ export async function controlOfRef(
   element: ElementHandle,
   seen: Seen,
 ): Promise<Control> {
-  if (!isOwnRef(ref)) return controlOf(element, seen);
+  if (!isOwnRef(ref)) return controlOf(element, await byOwnQuestion(element, seen));
   const groups = groupsOf(tab, ref, seen);
   const drawn = ownOf(tab, ref)?.said.drawn;
   const control = await controlOf(element, { ...seen, groups });

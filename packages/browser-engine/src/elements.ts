@@ -2,10 +2,11 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
-import { isBareDate, isBareNumber, isPartOfId } from "./guard/id-parts.ts";
-import { nameAsOn } from "./guard/name-as-on.ts";
+import { isBirthDate } from "./guard/birth-date.ts";
+import { type OwnQuestion, questionIn } from "./guard/first-option.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
-import { type HeadLine, headsIn, type PartKind, wordsBeforeEach } from "./heads.ts";
+import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
+import { partReader } from "./part-kind.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -19,6 +20,8 @@ export interface Seen {
   readonly beside?: string;
   /** For a field that names only a part, as "Number": the words over its group that name an ID. */
   readonly under?: string;
+  /** For a list with no name right after a birth date: the question its first option asks. */
+  readonly own?: OwnQuestion;
 }
 
 // Playwright writes each element as `- key` or `- key: text`. A key that holds ": ", " #", a brace
@@ -303,23 +306,42 @@ function inherited(before: Asked | undefined, groups: readonly string[]): string
   return starts ? "" : before.words;
 }
 
+/** The options of the list `field`, or none where the read shows something else first in it. */
+function optionsOf({ lines, seenAt }: Read, { index, depth }: ElementLine): readonly string[] {
+  const options: string[] = [];
+  for (let at = index + 1; depthOf(lines[at]) > depth; at += 1) {
+    const seen = seenAt.get(at)?.seen;
+    if (seen?.role === "option") options.push(seen.name);
+    else if (options.length === 0) return [];
+  }
+  return options;
+}
+
 /**
  * The words beside `field` that its name does not show. Lever writes a question so, unlabelled. A
  * field that nothing names, right after another, asks what that one does (`asked`).
  */
-function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Asked>) {
+function besideOf(
+  read: Read,
+  field: ElementLine,
+  asked: ReadonlyMap<number, Asked>,
+): Pick<Seen, "beside" | "own"> {
   const { words, after = -1 } = saidBefore(read, field);
   const { name, groups = [] } = field.seen;
   const nameless = namelessIn(read, field);
   if (nameless && words.every(asksNothing)) {
     // Words in brackets may be the question, and "Number" the part it asks for.
     const own = words.filter((said) => unmarked(said) !== "" && !tellsHow(said));
-    const said = spaced([inherited(asked.get(after), groups), ...own].join(" "));
-    return asksNothing(said) && !own.some(bracketed) ? undefined : said;
+    const before = inherited(asked.get(after), groups);
+    const said = spaced([before, ...own].join(" "));
+    if (asksNothing(said) && !own.some(bracketed)) return {};
+    const isList = field.seen.role === "combobox" && name === "" && own.length === 0;
+    const asks = isList && isBirthDate(before) ? questionIn(optionsOf(read, field)) : undefined;
+    return { beside: said, ...(asks === undefined ? {} : { own: asks }) };
   }
   const beside = words.filter((said) => !tellsHow(said)).join(" ");
-  if (beside === "" || groups.includes(beside)) return undefined;
-  return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
+  if (beside === "" || groups.includes(beside)) return {};
+  return !nameless && (words.length === 0 || shows(words, name)) ? {} : { beside };
 }
 
 // What a page shows beside a field, which heads no group: a sign, a link, a tab and what the page
@@ -388,24 +410,6 @@ function headLinesOf(read: Read): HeadLine[] {
   });
 }
 
-function partKindOf(name: string): PartKind {
-  // A heading that names an ID over a name "as on the ID" keeps the name the person's too.
-  if (nameAsOn(name) !== undefined) return "number";
-  if (isBareDate(name)) return "bare";
-  if (isBareNumber(name)) return "number";
-  return isPartOfId(name) ? "part" : "none";
-}
-
-/** Tells what each name is a part of an ID as, once for each. */
-function partReader(): (name: string) => PartKind {
-  const known = new Map<string, PartKind>();
-  return (name) => {
-    const kind = known.get(name) ?? partKindOf(name);
-    known.set(name, kind);
-    return kind;
-  };
-}
-
 /**
  * The names a field may go by: its own, and the last words before it when they are not that. A page
  * may link no label to a field, and Chromium then names it by its placeholder.
@@ -459,12 +463,11 @@ function withBeside(
   const asked = new Map<number, Asked>();
   const shown = found.map((element) => {
     if (!asksIn(read, element)) return element;
-    const beside = besideOf(read, element, asked);
+    const said = besideOf(read, element, asked);
     const { name, groups = [] } = element.seen;
-    const words = beside ?? (namelessIn(read, element) ? "" : name);
+    const words = said.beside ?? (namelessIn(read, element) ? "" : name);
     asked.set(element.index, { words, groups });
-    if (beside === undefined) return element;
-    return { ...element, seen: { ...element.seen, beside } };
+    return said.beside === undefined ? element : { ...element, seen: { ...element.seen, ...said } };
   });
   return withUnder(read, shown);
 }

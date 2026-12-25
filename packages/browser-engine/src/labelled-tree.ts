@@ -243,15 +243,17 @@ export function withControls(tree: string, placed: readonly Placed[]): string {
 export function seenWith(tree: string, before: string): ReadonlyMap<string, Seen> {
   const asked = elementsOf(before);
   const elements = new Map(
-    [...elementsOf(tree)].map(([ref, { beside: _parted, under: own, ...seen }]): [string, Seen] => {
+    [...elementsOf(tree)].map((each): [string, Seen] => {
+      const [ref, { beside: _parted, own: _asks, under: over, ...seen }] = each;
       const shown = asked.get(ref);
-      const beside = shown?.beside;
-      const under = shown === undefined ? own : shown.under;
+      const { beside, own } = shown ?? {};
+      const under = shown === undefined ? over : shown.under;
       return [
         ref,
         {
           ...seen,
           ...(beside === undefined ? {} : { beside }),
+          ...(own === undefined ? {} : { own }),
           ...(under === undefined ? {} : { under }),
         },
       ];
