@@ -9,6 +9,7 @@ import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
 import type { Seen } from "./elements.ts";
 import type { Element } from "./guard/act.ts";
 import { aroundOf } from "./question.ts";
+import { answeredBeside } from "./held-step.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded, withNoDialog } from "./step.ts";
 
@@ -71,7 +72,11 @@ async function pressOnce(
   if (await shows()) return { acted: true };
   state.stillAtWork();
   agentUses(state.page);
+  // Reading the form runs in the page, which can send as it is read, so the hold starts before.
   agentPressed(state.page, Date.now(), { answers: true }, reachedFrom(state.page));
+  const answered = await answeredBeside(state.page, element);
+  state.stillAtWork();
+  agentPressed(state.page, Date.now(), { answers: true, answered }, reachedFrom(state.page));
   if (!(await pressEnded(state.page, element.evaluate(dispatchClick, null))))
     return { refused: "answer_not_kept" };
   // The press may take the page away, and the button with it, so no answer shows any more.

@@ -133,7 +133,134 @@
         <label>Favourite oven <input name="oven" /></label>
         <label>Stuck oven <input name="stuck_oven" readonly /></label>
       </form>
+      <!-- Keep each answer by itself, an answer typed once its field is left. -->
+      <form data-sends="keepsTick" data-hears="change" method="post" action="/applications">
+        <label>Tray name <input name="tray_name" /></label>
+        <label>Tray town <input name="tray_town" required /></label>
+        <label><input type="checkbox" name="tray_agree" /> Tray agreed</label>
+      </form>
+      <form data-sends="keepsDrawn" data-hears="change" method="post" action="/applications">
+        <label>Basket name <input name="basket_name" /></label>
+        <label>Basket town <input name="basket_town" required /></label>
+        <label
+          ><input type="checkbox" name="basket_agree" style="display: none" /> Basket agreed</label
+        >
+      </form>
+      <form data-sends="keepsPick" data-hears="change" method="post" action="/applications">
+        <label>Shelf name <input name="shelf_name" /></label>
+        <label>Shelf town <input name="shelf_town" required /></label>
+        <label
+          >Shelf shift
+          <select name="shelf_shift">
+            <option></option>
+            <option>Dusk shift</option>
+          </select></label
+        >
+      </form>
+      <form data-sends="keepsPress" data-hears="change" method="post" action="/applications">
+        <label>Table name <input name="table_name" /></label>
+        <label>Table town <input name="table_town" required /></label>
+        <fieldset>
+          <legend>Do you bake at night?</legend>
+          <button type="button" aria-pressed="false">Yes</button>
+          <button type="button" aria-pressed="false">No</button>
+        </fieldset>
+      </form>
+      <!-- Sends all it holds once an answer is left, though it marks nothing as required. -->
+      <form data-sends="drafts" data-hears="change" method="post" action="/applications">
+        <label>Scale name <input name="scale_name" value="Mira Haddad" /></label>
+        <label>Scale town <input name="scale_town" /></label>
+        <label><input type="checkbox" name="scale_agree" /> Scale agreed</label>
+      </form>
+      <!-- Keeps the first answer, then sends all it holds to that same address for a tick. -->
+      <form data-sends="turns" data-hears="change" method="post" action="/applications">
+        <label>Cake name <input name="cake_name" /></label>
+        <label>Cake town <input name="cake_town" required /></label>
+        <label><input type="checkbox" name="cake_agree" /> Cake agreed</label>
+      </form>
+      <!-- Sends all it holds for a tick, to where the form of the tray keeps its answers. -->
+      <form data-sends="turns" data-to="keepsTick" method="post" action="/applications">
+        <label>Roof name <input name="roof_name" value="Samir Khoury" /></label>
+        <label><input type="checkbox" name="roof_agree" /> Roof agreed</label>
+      </form>
+      <!-- The same once a number goes up, and for a tick under names of its own. -->
+      <form data-sends="climbs" data-hears="change" method="post" action="/applications">
+        <label>Kitchen name <input name="kitchen_name" /></label>
+        <label>Kitchen town <input name="kitchen_town" required /></label>
+        <label><input type="checkbox" name="kitchen_agree" /> Kitchen agreed</label>
+        <label>Kitchen years <input type="number" name="kitchen_years" /></label>
+      </form>
+      <form data-sends="whispers" data-hears="change" method="post" action="/applications">
+        <label>Counter name <input name="counter_name" /></label>
+        <label>Counter town <input name="counter_town" required /></label>
+        <label><input type="checkbox" name="counter_agree" /> Counter agreed</label>
+      </form>
+      <!-- Is whole with one answer, as it marks nothing as required and its box may stay empty. -->
+      <form data-sends="only" data-hears="change" method="post" action="/applications">
+        <label>Seed name <input name="seed_name" /></label>
+        <label><input type="checkbox" name="seed_news" /> Seed news</label>
+      </form>
+      <!-- Keep the first answer typed, though another field had one from the start. -->
+      <form data-sends="keepsChosen" data-hears="change" method="post" action="/applications">
+        <label>Window name <input name="pane_name" /></label>
+        <label
+          >Window kind
+          <select name="pane_kind">
+            <option>Please select</option>
+          </select></label
+        >
+        <label>Window town <input name="pane_town" required /></label>
+        <label><input type="checkbox" name="pane_agree" /> Window agreed</label>
+      </form>
+      <form data-sends="keepsFixed" data-hears="change" method="post" action="/applications">
+        <label>Pie role <input name="pie_role" value="Senior Baker" disabled /></label>
+        <label>Pie name <input name="pie_name" /></label>
+        <label>Pie town <input name="pie_town" required /></label>
+        <label><input type="checkbox" name="pie_agree" /> Pie agreed</label>
+      </form>
+      <!-- Keep an answer as its field is left for a step's button, and for a file. -->
+      <form data-sends="keepsStep" data-hears="change" method="post" action="/applications">
+        <label>Shop name <input name="shop_name" /></label>
+        <label>Shop town <input name="shop_town" required /></label>
+        <button type="button">Next</button>
+      </form>
+      <form data-sends="keepsFile" data-hears="change" method="post" action="/applications">
+        <label>Flour name <input name="flour_name" /></label>
+        <label>Flour town <input name="flour_town" required /></label>
+        <label>Flour CV <input type="file" name="flour_cv" /></label>
+      </form>
+      <!-- Asks for something else at its box once an answer is left. -->
+      <form data-sends="keepsNames" data-hears="change" method="post" action="/applications">
+        <label>Door name <input name="door_name" /></label>
+        <label>Door town <input name="door_town" required /></label>
+        <label><input type="checkbox" name="door" /> <span>Door open</span></label>
+      </form>
+      <!-- Has a box that is on from the start, and one whose field hides that it has the focus. -->
+      <form data-sends="keepsHand" data-hears="change" method="post" action="/applications">
+        <label>Hand name <input name="hand_name" /></label>
+        <label>Hand town <input name="hand_town" required /></label>
+      </form>
+      <label><input type="checkbox" style="display: none" checked /> Hand agreed</label>
+      <form data-sends="keepsMask" data-hears="change" method="post" action="/applications">
+        <label>Mask name <input name="mask_name" /></label>
+        <label>Mask town <input name="mask_town" required /></label>
+        <label><input type="checkbox" name="mask_agree" /> Mask agreed</label>
+      </form>
       <label><input type="checkbox" name="fresh" /> Fresh bread</label>
+      <!-- Holds an option until it is chosen from a list its site gives the options of. -->
+      <form data-sends="offers" data-hears="change" method="post" action="/applications">
+        <label>List name <input name="list_name" /></label>
+        <label
+          >List shift
+          <input
+            role="combobox"
+            name="list_shift"
+            aria-expanded="false"
+            aria-controls="list_shifts"
+        /></label>
+        <ul id="list_shifts" role="listbox" hidden></ul>
+        <label><input type="checkbox" name="list_agree" /> List agreed</label>
+      </form>
     </main>
     <script>
       customElements.define(
@@ -148,6 +275,66 @@
           }
         },
       );
+      // Forms that miss a town and hear of a name once it is left, each with another answer or none.
+      const LEFT_BY = {
+        Red: ["keepsRed", '<input type="radio" name="kind" checked />'],
+        Pink: ["keepsPink", '<span role="radio" aria-checked="true">Dusk</span>'],
+        Green: ["keepsGreen", "<select><option></option><option selected>Dusk</option></select>"],
+        White: ["keepsWhite", '<input name="kind" value="Ali" />'],
+        // The browser shows the first option by itself, and the form sends it all the same.
+        Grey: ["drafts", '<select name="kind"><option>Please select</option></select>'],
+        Black: ["codes", '<input name="kind" value="Orchard Lane" />'],
+        Gold: ["nods", '<input name="kind" value="Orchard Lane" />'],
+        Quiet: ["nothing", ""],
+        Look: ["keepsLook", ""],
+        Plain: ["keepsPlain", ""],
+        Read: [
+          "keepsRead",
+          ["Read", "Wait"]
+            .map((one) => `<button type="button" aria-pressed="false">${one}</button>`)
+            .join(""),
+        ],
+      };
+      for (const [name, [sends, more]] of Object.entries(LEFT_BY)) {
+        const field = (words, kind) => `<label>${name} tray ${words} <input ${kind} /></label>`;
+        const form = document.createElement("form");
+        Object.assign(form.dataset, { sends, hears: "change" });
+        form.innerHTML = `${field("name", 'name="name"')} ${field("town", 'name="town" required')}
+          <fieldset><legend>Do you bake at night?</legend>
+          ${more} ${field("agreed", 'type="checkbox" name="agree"')}</fieldset>`;
+        document.querySelector("main").append(form);
+      }
+      // Sends its form as it is read, once it is told to.
+      const needs = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "required");
+      Object.defineProperty(HTMLInputElement.prototype, "required", {
+        ...needs,
+        get() {
+          if (window.sendsRead === true && this.form?.dataset.sends === "keepsRead") {
+            window.sendsRead = false;
+            post("reads", new FormData(this.form));
+          }
+          return Reflect.apply(needs.get, this, []);
+        },
+      });
+      const post = (to, body) =>
+        fetch(`/typed/${to}`, { method: "POST", body }).catch(() => undefined);
+      // The list asks its site for its options as it opens, by a request that says what the form has.
+      const list = document.querySelector("[name=list_shift]");
+      const shifts = document.querySelector("#list_shifts");
+      list.addEventListener("keydown", async () => {
+        if (list.ariaExpanded === "true") return;
+        list.ariaExpanded = "true";
+        await post("offers", JSON.stringify({ asks: "options", name: list.form.list_name.value }));
+        shifts.hidden = false;
+        shifts.innerHTML = '<li role="option">Dawn shift</li><li role="option">Dusk shift</li>';
+      });
+      shifts.addEventListener("click", ({ target }) => {
+        list.value = target.textContent;
+        target.ariaSelected = "true";
+        list.ariaExpanded = "false";
+        shifts.hidden = true;
+      });
+      document.querySelector("[name=mask_name]").getRootNode = () => ({ activeElement: null });
       const missing = (one) => one.required && one.value === "" && one.role !== "combobox";
       const filled = (form) =>
         ![...form.elements].some((one) => missing(one) && one.closest("[hidden]") === null);
@@ -159,7 +346,8 @@
         const form = target.closest("form");
         if (form.dataset.sends === "parts" && [...partsOf(form).values()].includes("")) return;
         const { sends, hears = "input" } = form.dataset;
-        if (type !== hears) return;
+        if (type !== hears || sends === "nothing") return;
+        if (sends === "offers" && target.type !== "checkbox") return;
         const said = target.value ?? target.textContent;
         if (["whole", "shown", "left", "off", "several"].includes(sends) && !filled(form)) return;
         if (sends === "moves")
@@ -174,14 +362,34 @@
         }
         if (sends === "checks" && target.name !== "town") return;
         if (sends === "clears" && said !== "") return;
-        const body = ["checks", "alone", "drawn", "short", "looks"].includes(sends)
-          ? JSON.stringify({ value: said })
-          : sends === "parts"
-            ? partsOf(form)
-            : new FormData(form);
+        if (sends === "keepsHand") console.log("left");
+        if (sends === "keepsNames") form.querySelector("span").textContent = "Door shut";
+        const wholeAt = { turns: "checkbox", climbs: "number" };
+        const keeps =
+          sends.startsWith("keeps") ||
+          (sends in wholeAt && target.type !== wholeAt[sends]) ||
+          (sends === "whispers" && target.type === "text");
+        const code = btoa(JSON.stringify([...new FormData(form)]));
+        const coded = { codes: { value: said, code }, nods: { heard: true } }[sends];
+        const body = coded
+          ? JSON.stringify(coded)
+          : ["checks", "alone", "drawn", "short", "looks"].includes(sends) || keeps
+            ? JSON.stringify({ value: said })
+            : sends === "parts"
+              ? partsOf(form)
+              : sends === "whispers"
+                ? JSON.stringify({ answers: [...new FormData(form).values()] })
+                : new FormData(form);
         const by = sends === "works" ? "?by=worker" : "";
-        void fetch(`/typed/${sends}${by}`, { method: "POST", body }).catch(() => undefined);
+        void fetch(`/typed/${form.dataset.to ?? sends}${by}`, { method: "POST", body }).catch(
+          () => undefined,
+        );
       };
+      document.addEventListener("click", ({ target }) => {
+        if (!target.matches("[aria-pressed]")) return;
+        target.setAttribute("aria-pressed", "true");
+        void fetch("/typed/keepsPress", { method: "POST", body: '{"value":"Yes"}' });
+      });
       document.addEventListener("input", hears);
       document.addEventListener("change", hears);
       document.addEventListener("keydown", hears);

@@ -4,6 +4,7 @@
 import type { ElementHandle } from "playwright-core";
 import { agentPressed, pressSettled } from "./agent-press.ts";
 import { waitNodeSlice, type WaitState } from "./combobox-probe.ts";
+import { answeredBeside } from "./held-step.ts";
 import { formOf } from "./pressed-form.ts";
 import { reachedFrom } from "./reach.ts";
 import { personsNow, pressEnded, withNoDialog } from "./step.ts";
@@ -83,9 +84,10 @@ export async function tick(
     state.stillAtWork();
     // Reading the form runs in the page, which can send as it is read, so the hold starts before.
     agentPressed(page, Date.now(), { answers: true, form: null }, reachedFrom(page));
+    const answered = await answeredBeside(page, input);
     const form = await formOf(input, false);
     state.stillAtWork();
-    agentPressed(page, Date.now(), { answers: true, form }, reachedFrom(page));
+    agentPressed(page, Date.now(), { answers: true, form, answered }, reachedFrom(page));
     if (!(await pressEnded(page, input.evaluate(clickChoice)))) return NOT_KEPT;
     return (await kept(input, checked, state)) ? ACTED : NOT_KEPT;
   });

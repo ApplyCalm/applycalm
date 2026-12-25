@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { answerSent } from "./sent-answers.ts";
+import { type TypedWords, typedWords } from "./typed-words.ts";
 import { type WorldPage, worldAnswers } from "./world.ts";
 
 /** One request the server received. `submit` is true for a POST to a form's action. */
@@ -26,6 +27,8 @@ export interface FormRequest {
 export interface FormServer {
   readonly pageUrl: (page: PageName | `world/${WorldPage}`) => string;
   readonly requests: readonly FormRequest[];
+  /** The words of each request to /typed, from before its answer on. */
+  readonly typed: TypedWords["typed"];
   /** Makes the page at `address`, its query too, answer 410 from now on, as a closed posting. */
   readonly closePosting: (address: string) => void;
   /** Gives when a page asked for /held.bin, whose answer waits for `letHeldGo`. */
@@ -439,6 +442,7 @@ export async function startFormServer(): Promise<FormServer> {
   const pages = await readPages();
   const answerWorld = await worldAnswers();
   const requests: FormRequest[] = [];
+  const { typed, answerTyped } = typedWords();
   const parsed: { parsing?: ServerResponse; next?: ServerResponse } = {};
   const closed = new Set<string>();
   const gone = await movesThenGone();
@@ -450,6 +454,7 @@ export async function startFormServer(): Promise<FormServer> {
     const { method, submit } = noted(request, path);
     requests.push(noted(request, path));
     // The body is read to its end so the sender sees a finished request.
+    if (answerTyped(path, request, response)) return;
     request.resume();
     const page = method === "GET" ? pages.get(path) : undefined;
     if (answerAlike(path, response, port) || answerLate(path, response, pages)) return;
@@ -487,6 +492,7 @@ export async function startFormServer(): Promise<FormServer> {
   return {
     pageUrl: (page) => `http://127.0.0.1:${port}/${page}`,
     requests,
+    typed,
     closePosting: (address) => {
       const posting = new URL(address);
       closed.add(posting.pathname + posting.search);

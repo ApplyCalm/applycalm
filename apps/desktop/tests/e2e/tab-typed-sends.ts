@@ -1,13 +1,22 @@
 // What tab-host.ts runs for typed-sends.e2e.ts: types in the fields of forms that send something
 // as they hear it.
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { ActScope } from "@applycalm/browser-engine/act";
 import { personActs } from "@applycalm/browser-engine/agent-press";
 import type { Act } from "@applycalm/browser-engine/guard/act";
 import { dropForms } from "@applycalm/browser-engine/held";
+import { PersonsTab } from "@applycalm/browser-engine/owner";
 import { pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { inPage, pressesOf, type Run, sitesOf, type Tab, takeOn, WORKS } from "./tab-press.ts";
 
-async function acts(tab: Tab, name: string, asked: (ref: string) => Act) {
-  const answer = await takeOn(tab, name, asked);
+async function acts(
+  tab: Tab,
+  name: string,
+  asked: (ref: string) => Act,
+  more: Partial<ActScope> = {},
+) {
+  const answer = await takeOn(tab, name, asked, more);
   // What the page asks of its site is answered once what it sent before has left.
   // Electron asks a page nothing while a load of it waits, but its own frame answers.
   await tab.page.mainFrame.executeJavaScript('fetch("/links").then(() => null)');
@@ -29,7 +38,7 @@ async function leaves(tab: Tab) {
   const byKey = await acts(tab, "Left town", tabOut);
   await types(tab, "Left town", "Old Mill Town");
   // This field takes no text, so the focus stays where it is.
-  const stuck = await types(tab, "Stuck oven", "Rye");
+  const stuck = await types(tab, "Stuck oven", "Dusk shift");
   return {
     typed,
     byKey,
@@ -77,6 +86,148 @@ async function works(tab: Tab) {
   return { first, last: await types(tab, "Worker's town", "Orchard Lane") };
 }
 
+const ticks = (tab: Tab, name: string, more: Partial<ActScope> = {}) =>
+  acts(tab, name, checks, more);
+
+/** Types in forms whose pages hear of an answer once its field is left, and answers what is next. */
+async function leftByAnswer(tab: Tab) {
+  await types(tab, "Tray name", "Mira Haddad");
+  const tick = await ticks(tab, "Tray agreed");
+  // Another form of the page goes to the address that took the answer just typed.
+  const other = await ticks(tab, "Roof agreed");
+  await types(tab, "Basket name", "Mira Haddad");
+  const drawn = await ticks(tab, "Basket agreed");
+  await types(tab, "Shelf name", "Mira Haddad");
+  const pick = await acts(tab, "Shelf shift", (ref) => ({
+    kind: "select",
+    ref,
+    option: "Dusk shift",
+  }));
+  await types(tab, "Table name", "Mira Haddad");
+  const press = await ticks(tab, "Yes");
+  await types(tab, "Scale town", "Orchard Lane");
+  const all = await ticks(tab, "Scale agreed");
+  await types(tab, "Cake name", "Mira Haddad");
+  return { tick, other, drawn, pick, press, all, turns: await ticks(tab, "Cake agreed") };
+}
+
+/** Answers what is next in forms that send all they hold, each where it kept an answer typed. */
+async function leftForWhole(tab: Tab) {
+  await types(tab, "Kitchen name", "Mira Haddad");
+  const kept = await ticks(tab, "Kitchen agreed");
+  await types(tab, "Kitchen years", "7");
+  const climbs = await acts(tab, "Kitchen years", (ref) => ({
+    kind: "press",
+    ref,
+    key: "ArrowUp",
+  }));
+  await types(tab, "Counter name", "Ali");
+  const whispers = await ticks(tab, "Counter agreed");
+  await types(tab, "Seed name", "Mira Haddad");
+  return { kept, climbs, whispers, only: await ticks(tab, "Seed news") };
+}
+
+/** Leaves the first answer typed in a form where another field had one from the start. */
+async function leftFirst(tab: Tab) {
+  await types(tab, "Window name", "Mira Haddad");
+  const chosen = await ticks(tab, "Window agreed");
+  await types(tab, "Pie name", "Mira Haddad");
+  return { chosen, fixed: await ticks(tab, "Pie agreed") };
+}
+
+/** Leaves an answer for a step's button and for a file. */
+async function leftForStep(tab: Tab) {
+  await types(tab, "Shop name", "Mira Haddad");
+  const step = await acts(tab, "Next", (ref) => ({ kind: "click", ref }));
+  await types(tab, "Flour name", "Mira Haddad");
+  writeFileSync(join(dirname(tab.run.result), "cv.pdf"), "%PDF-1.4 made up");
+  const file = await acts(tab, "Flour CV", (ref) => ({ kind: "upload", ref, path: "cv.pdf" }));
+  return { step, file };
+}
+
+/** Leaves an answer whose page changes what comes next, or as the person takes the tab. */
+async function leftAsChanged(tab: Tab) {
+  await types(tab, "Door name", "Mira Haddad");
+  const renamed = await ticks(tab, "Door open");
+  await types(tab, "Mask name", "Mira Haddad");
+  const masked = await ticks(tab, "Mask agreed");
+  await types(tab, "Hand name", "Mira Haddad");
+  let left = false;
+  tab.page.on("console-message", ({ message }) => {
+    left ||= message === "left";
+  });
+  const mayDrive = () => {
+    if (left) throw new PersonsTab();
+  };
+  return { renamed, masked, taken: await ticks(tab, "Hand agreed", { mayDrive }), left };
+}
+
+/** Types a name in the form of `kind` and ticks its box, which leaves the name first. */
+async function leftIn(tab: Tab, kind: string) {
+  const typed = await types(tab, `${kind} tray name`, "Mira Haddad");
+  // A name the page did not take leaves no field, and the tick alone would look the same.
+  if (!("acted" in typed.answer)) return typed;
+  return ticks(tab, `${kind} tray agreed`);
+}
+
+/** Leaves the one name typed in forms that miss a town, each with another answer or none. */
+async function leftAlone(tab: Tab) {
+  const kinds = ["Red", "Pink", "Green", "White", "Grey", "Black", "Gold"];
+  const ends: Record<string, unknown> = {};
+  for (const kind of kinds) ends[kind] = await leftIn(tab, kind);
+  return ends;
+}
+
+const checks = (ref: string): Act => ({ kind: "check", ref, checked: true });
+
+/** Leaves a name for a page that still waits for the person since an earlier act, and sends nothing. */
+async function leftSince(tab: Tab) {
+  await types(tab, "Seed name", "Samir Khoury");
+  const held = await takeOn(tab, "Seed news", checks);
+  dropForms();
+  await takeOn(tab, "Quiet tray name", (ref) => ({ kind: "type", ref, text: "Mira Haddad" }));
+  const quiet = await takeOn(tab, "Quiet tray agreed", checks);
+  personActs(tab.page);
+  return { held, quiet };
+}
+
+/** Looks at a tick as before the person's yes, then takes it, with the field that has the focus. */
+async function leftForYes(tab: Tab) {
+  await types(tab, "Look tray name", "Mira Haddad");
+  const look = await ticks(tab, "Look tray agreed", { before: () => "waits_for_yes" });
+  const focus = await inPage(
+    tab.page,
+    "document.activeElement.closest('label')?.textContent ?? ''",
+  );
+  return { look, focus, yes: await ticks(tab, "Look tray agreed", { before: () => undefined }) };
+}
+
+/** Leaves a name for a list that asks its site for its options, and ticks a box after it. */
+async function leftForList(tab: Tab) {
+  await types(tab, "List name", "Ali");
+  const pick = await acts(tab, "List shift", (ref) => ({
+    kind: "select",
+    ref,
+    option: "Dusk shift",
+  }));
+  return { pick, tick: await ticks(tab, "List agreed") };
+}
+
+const SENDS_READ = "window.sendsRead = true; null";
+
+/** Answers in a form that sends itself as it is read, for the field left and then for the answer. */
+async function leftAsRead(tab: Tab) {
+  await types(tab, "Read tray name", "Mira Haddad");
+  await inPage(
+    tab.page,
+    `document.addEventListener("change", () => setTimeout(() => { ${SENDS_READ} }), { once: true }); null`,
+  );
+  const answer = await ticks(tab, "Read");
+  await types(tab, "Read tray name", "Samir Khoury");
+  await inPage(tab.page, SENDS_READ);
+  return { answer, left: await ticks(tab, "Read tray agreed") };
+}
+
 async function typedIn(tab: Tab) {
   // No other form of the page has all it requires yet, so the first save is seen as one.
   const saves = await types(tab, "Baker's name", "Omar Farouk");
@@ -112,6 +263,18 @@ async function typedIn(tab: Tab) {
     unmarked: await types(tab, "Favourite loaf", "Sourdough"),
     unmarkedLast: await types(tab, "Favourite oven", "Wood fired"),
     works: await works(tab),
+    answers: await leftByAnswer(tab),
+    whole: await leftForWhole(tab),
+    firsts: await leftFirst(tab),
+    steps: await leftForStep(tab),
+    changed: await leftAsChanged(tab),
+    besides: await leftAlone(tab),
+    since: await leftSince(tab),
+    yes: await leftForYes(tab),
+    read: await leftAsRead(tab),
+    // From the pick in a drawn list on, a form may hold a choice that shows in no field.
+    list: await leftForList(tab),
+    drew: await leftIn(tab, "Plain"),
     again: await overAgain(tab),
   };
 }
