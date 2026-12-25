@@ -54,6 +54,7 @@ const notice = (page: Page) => page.locator("[data-part=stand-in]");
 const names = (say: Say) => ({
   codex: say("settings.providers.names.codex"),
   claude: say("settings.providers.names.claude"),
+  grok: say("settings.providers.names.grok"),
 });
 
 /** Picks Claude Code's Opus as the fallback agent in Settings, where there was none. */
@@ -64,9 +65,13 @@ async function pickInSettings(page: Page, say: Say, look: string) {
   await shown(picker.filter({ hasText: say("settings.fallback.none") }), { timeout: STEP_MS });
   assert.equal(await row.getByRole("button").count(), 1);
   await limitShots(page, shots, `${look}-fallback-none`, row);
+  const label = say("settings.fallback.label");
+  await shown(row.getByRole("button", { name: label }));
   await picker.click();
-  const popup = page.locator("[data-part=agent-popup]");
+  const popup = page.getByRole("dialog", { name: label, exact: true });
   await shown(popup.getByText(say("settings.fallback.applies")));
+  // Who gets the details is named for Codex too, whose models the list shows with the others'.
+  await shown(popup.getByText(say("settings.providers.codexSharing")));
   const opus = popup.getByRole("option").filter({ hasText: "Opus" });
   await shown(opus, { timeout: STEP_MS });
   // Nothing is picked yet, so nothing is ticked and there are no levels to choose.
@@ -76,6 +81,10 @@ async function pickInSettings(page: Page, say: Say, look: string) {
   // The default agent itself can be picked, and the page says why that helps nobody.
   await popup.getByRole("option").filter({ hasText: "Plain" }).click();
   await shown(row.getByText(say("settings.fallback.same")));
+  await page.keyboard.press("Escape");
+  await shown(popup, { state: "hidden" });
+  await limitShots(page, shots, `${look}-fallback-same`, row);
+  await picker.click();
   await opus.click();
   await shown(picker.filter({ hasText: names(say).claude }));
   await page.keyboard.press("Escape");
@@ -83,6 +92,20 @@ async function pickInSettings(page: Page, say: Say, look: string) {
   assert.equal(await row.getByText(say("settings.fallback.same")).count(), 0);
   await limitShots(page, shots, `${look}-fallback-picked`, row);
 }
+
+/** The words a screen reader says of the message box after its name. */
+const boxSays = (page: Page, say: Say) =>
+  page
+    .getByRole("textbox", { name: say("composer.label") })
+    .evaluate((box) =>
+      (box.getAttribute("aria-describedby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent),
+    );
+
+/** The words of the button that lies under the middle of `spot`. */
+const buttonAt = (page: Page, spot: { x: number; y: number }) =>
+  page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.innerText, spot);
 
 for (const [language, appearance] of LOOKS) {
   const look = `${language}-${appearance}`;
@@ -114,10 +137,15 @@ for (const [language, appearance] of LOOKS) {
       assert.equal(await notice(page).count(), 0);
       await pickInSettings(page, say, look);
       await open(page, "#workspace/new");
-      const { when } = whenOf(reset, language);
+      const { when, point } = whenOf(reset, language);
       const words = say("limits.standIn", { name: codex, when, fallback: claude });
       await shown(notice(page).getByText(words, { exact: true }), { timeout: STEP_MS });
       await shown(notice(page).getByText(say("training.cli", recipient), { exact: true }));
+      await shown(notice(page).getByText(say("limits.anywayWaits", { name: codex, point })));
+      const goesTo = say("composer.toVendor", recipient);
+      await shown(page.getByText(goesTo, { exact: true }));
+      const [first, last] = await boxSays(page, say);
+      assert.deepEqual([first, last], [`${words}${say("training.cli", recipient)}`, goesTo]);
       await limitShots(page, shots, `${look}-fallback-new`, notice(page));
       await notice(page)
         .getByRole("button", { name: say("limits.anyway", { name: codex }), exact: true })
@@ -126,6 +154,7 @@ for (const [language, appearance] of LOOKS) {
       const box = page.getByRole("textbox", { name: say("composer.label") });
       await shown(box.and(page.locator(":focus")));
       await shown(page.getByText(say("training.note")));
+      assert.deepEqual(await boxSays(page, say), [say("composer.toProvider")]);
       // The choice was for that visit of the page.
       await open(page, "#applications");
       await shown(page.locator("[data-screen=applications]"));
@@ -147,19 +176,29 @@ for (const [language, appearance] of LOOKS) {
     try {
       await picks(page, GROK);
       const id = await reachLimit(page, say, LINK, endWords(say, language, reset));
-      const grok = say("limits.fallback", { name: say("settings.providers.names.grok") });
-      await shown(wayOf(page, grok));
+      const grok = wayOf(page, say("limits.fallback", { name: names(say).grok }));
+      await shown(grok);
       // By itself the application changes nothing.
       assert.equal((await agentOf(page, id)).cli, undefined);
       await picks(page, CLAUDE);
-      await wayOf(page, grok).click();
-      await shown(page.getByRole("alert").getByText(say("limits.fallbackChanged")));
+      // At the smallest size the line that is added has the least room (limitShots).
+      await limitShots(page, shots, `${look}-fallback-before`);
+      const place = await grok.boundingBox();
+      assert.ok(place);
+      const pointer = { x: place.x + place.width / 2, y: place.y + place.height / 2 };
+      await page.mouse.click(pointer.x, pointer.y);
       const next = say("limits.fallback", { name: claude });
+      const changed = say("limits.fallbackNow", { agent: claude, button: next });
+      await shown(page.getByRole("alert").getByText(changed, { exact: true }));
       await shown(wayOf(page, next));
+      // A second press there must not start the wait, which stands over it.
+      assert.equal(await buttonAt(page, pointer), next);
       assert.equal((await agentOf(page, id)).cli, undefined);
+      // In the next size another button would lie under the pointer, and show itself pointed at.
+      await page.mouse.move(0, 0);
       await limitShots(page, shots, `${look}-fallback-changed`);
       await openAnew(page, id);
-      await shown(page.getByText(say("settings.providers.cli.sharing", recipient)));
+      await shown(page.getByText(say("limits.takesOver", recipient), { exact: true }));
       await limitShots(page, shots, `${look}-fallback-offered`);
       await wayOf(page, next).click();
       await siteCard(page, say, FORM);
@@ -185,9 +224,12 @@ for (const [language, appearance] of LOOKS) {
       await open(page, "#applications");
       await open(page, "#workspace/new");
       await page.reload();
-      await shown(notice(page).getByText(say("settings.providers.codexSharing")), {
+      await shown(notice(page).getByText(say("limits.codexSends", { name: codex })), {
         timeout: STEP_MS,
       });
+      await shown(notice(page).getByRole("link", { name: say("training.link"), exact: true }));
+      // The refusal is the only button, so nothing else asks to be pressed first.
+      assert.equal(await notice(page).getByRole("button").count(), 1);
       await limitShots(page, shots, `${look}-fallback-codex`, notice(page));
     } finally {
       await app.close();

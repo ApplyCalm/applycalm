@@ -57,6 +57,8 @@ interface ComposerProps {
   /** What the empty box asks for, when it is not a message to the agent at work. */
   readonly placeholder?: string;
   readonly off?: OffWith["off"];
+  /** The notice over the box, which describes it too, and who gets the words while it shows. */
+  readonly notice?: { readonly id: string; readonly goesTo: string } | undefined;
   /** Sends the text written, which `canSend` allows, with the files attached to it. */
   readonly onSend?: Send;
   readonly canSend?: (text: string) => boolean;
@@ -284,13 +286,21 @@ function AboveBox({
   );
 }
 
+/** What a screen reader says of the box after its name. */
+const describedBy = (notice: ComposerProps["notice"], attached: boolean): string =>
+  [notice?.id, "composer-note", attached ? "draft-files-note" : undefined]
+    .filter((id) => id !== undefined)
+    .join(" ");
+
 /** What the empty field asks for, and the line under the box that says who gets the words. */
 function useBoxWords(props: ComposerProps, { draftKey, asks, box, takes }: BoxState) {
   const { t } = useTranslation();
   const saved = useSavedLine(draftKey, box);
   const needs = useNeeds(box);
   const own = props.mentioning ? t("composer.placeholderMentions") : undefined;
-  const alone = takes ? t("composer.toProviderWithPictures") : t("composer.toProvider");
+  const alone = takes
+    ? t("composer.toProviderWithPictures")
+    : (props.notice?.goesTo ?? t("composer.toProvider"));
   const provider = box.mentions.length > 0 ? t("composer.mention.toProvider") : alone;
   return {
     placeholder: asks ? t("composer.placeholderAsk") : (needs ?? props.placeholder ?? own),
@@ -357,7 +367,7 @@ export function Composer(props: ComposerProps) {
           <Field
             {...{ ref: field, text, change, menus, editing }}
             placeholder={words.placeholder}
-            aria-describedby={attached ? "composer-note draft-files-note" : "composer-note"}
+            aria-describedby={describedBy(props.notice, attached)}
             readOnly={held || (editing && busy)}
             onKeyDown={way.onKeyDown}
             onPaste={files.onPaste}

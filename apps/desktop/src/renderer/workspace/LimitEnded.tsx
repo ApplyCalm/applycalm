@@ -1,20 +1,31 @@
 // The end of a run that reached the usage limit: when the limit resets, and the ways to wait for
 // it, as T3 Code's "Usage limit reached" banner has them over its composer. Waiting leads before the
 // reset, as Try again would only meet the limit once more, and Continue leads after it.
-import { CircleAlert, Clock, Play, RotateCcw, X } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { ArrowRightLeft, CircleAlert, Clock, Play, RotateCcw, X } from "lucide-react";
+import {
+  type ComponentProps,
+  useContext,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
-import { agentName, providerName, sharingWords } from "../settings/providers/provider-words.ts";
+import { providerOf } from "../../shared/providers.ts";
+import { agentName, providerName } from "../settings/providers/provider-words.ts";
 import { useNowUntil } from "../use-now-until.ts";
 import { whenWords } from "../when-words.ts";
 import { EndLine, Said, SearchedWith } from "./EndLine.tsx";
+import { KeepPlace } from "./feed-follow.ts";
+import { changedWords, takesOverWords } from "./handover-words.ts";
 import { type LimitEnd, type LimitNow, type LimitStep, limitStepOf } from "./limit-end.ts";
 import { RunFixes } from "./RunFixes.tsx";
 import { type RunActions, useRunActions } from "./run-actions.ts";
+import { HandoverNote } from "./TrainingNote.tsx";
 import { type LimitAct, useLimitSaves } from "./use-limit-saves.ts";
 
 type Limits = NonNullable<RunActions["limits"]>;
@@ -59,9 +70,21 @@ interface ActProps extends Omit<ComponentProps<typeof Button>, "onClick"> {
   readonly press: () => void;
 }
 
+// A long day or account name takes a second line in the narrowest pane, and the button grows with it.
+const ROOM = {
+  usual: "h-auto! min-h-9 py-1.5 text-start",
+  small: "h-auto! min-h-8 py-1 text-start",
+} as const;
+
 /** A button that keeps the focus while it is off, as it is for a moment only. */
-const Act = ({ act, off, press, ...look }: ActProps) => (
-  <Button {...look} data-act={act} aria-disabled={off} onClick={off ? undefined : press} />
+const Act = ({ act, off, press, size = "usual", ...look }: ActProps) => (
+  <Button
+    {...{ ...look, size }}
+    className={ROOM[size]}
+    data-act={act}
+    aria-disabled={off}
+    onClick={off ? undefined : press}
+  />
 );
 
 /** Snooze until the reset, or how long the snooze lasts, with the way out of it. */
@@ -166,26 +189,62 @@ const Problem = ({ words }: { readonly words: string }) => (
   </p>
 );
 
+type Fallback = NonNullable<LimitNow["fallback"]>;
+
 interface FallbackWayProps {
-  readonly fallback: NonNullable<LimitNow["fallback"]>;
+  readonly fallback: Fallback | undefined;
+  /** The agent a press named that sent nothing, as Settings names another by now. */
+  readonly refused: Fallback | undefined;
   readonly off: boolean;
-  readonly press: () => void;
+  readonly press: (fallback: Fallback) => void;
+  readonly openDataControls: Limits["openDataControls"];
+}
+
+/**
+ * Holds the feed where it is as a press changes `shown`. Following its end would bring the button
+ * that waits under the pointer, for a second press to meet.
+ */
+function usePressStays(shown: string) {
+  const pressedAt = useRef<string>(undefined);
+  const keep = useEffectEvent(useContext(KeepPlace));
+  useLayoutEffect(() => {
+    if (pressedAt.current !== undefined && pressedAt.current !== shown) keep("message");
+  }, [shown]);
+  return () => {
+    pressedAt.current = shown;
+  };
 }
 
 /** Goes on with the fallback agent, and says who gets the details, as this press is the yes to it. */
-function FallbackWay({ fallback, off, press }: FallbackWayProps) {
+function FallbackWay(props: FallbackWayProps) {
+  const { fallback, refused, off, press, openDataControls } = props;
   const { t } = useTranslation();
+  const holds = usePressStays(JSON.stringify([fallback, refused]));
+  const go = (next: Fallback) => {
+    holds();
+    press(next);
+  };
+  // Under the button, which stays where the pointer is.
+  const changed = refused ? <Problem words={changedWords(t, refused, fallback)} /> : null;
+  if (fallback === undefined) return changed;
+  const says = takesOverWords(t, fallback);
   return (
     <div className="flex flex-col items-start gap-1" data-part="limit-fallback">
-      <Act icon={Play} off={off} press={press}>
+      <Act icon={ArrowRightLeft} off={off} press={() => go(fallback)}>
         {t("limits.fallback", { name: agentName(t, fallback) })}
       </Act>
-      <p className="text-small text-ink-muted">{sharingWords(t, fallback)}</p>
+      {changed}
+      {providerOf(fallback) === "codex" ? (
+        <HandoverNote says={says} open={openDataControls} />
+      ) : (
+        <p className="text-small text-ink-muted">{says}</p>
+      )}
     </div>
   );
 }
 
 interface WaysProps {
+  readonly ran: LimitEnd["ran"];
   readonly does: Limits;
   readonly standing: Standing;
   /** The end of the snooze as it is saved, which the undo of another one puts back. */
@@ -193,11 +252,11 @@ interface WaysProps {
 }
 
 /** The buttons of the newest end. */
-function Ways({ does, standing, before }: WaysProps) {
+function Ways({ ran, does, standing, before }: WaysProps) {
   const { t } = useTranslation();
   const tryAgain = useRunActions()?.tryAgain;
   const [refused, setRefused] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const [changed, setChanged] = useState<Fallback>();
   const { step, at, snoozed, now } = standing;
   // Once the limit has reset, the agent itself goes on.
   const fallback = step === "reset" || step === "soon" ? undefined : now.fallback;
@@ -208,11 +267,10 @@ function Ways({ does, standing, before }: WaysProps) {
     [step, canWait, snoozed !== undefined, JSON.stringify(fallback)].join(" "),
   );
   const press = pressesOf(does, now, { save, before, refuse: () => setRefused(true) });
-  const goOnWith = (next: NonNullable<LimitNow["fallback"]>) =>
+  const goOnWith = (next: Fallback) =>
     save(async () => {
       const kept = await does.goOnWith(now.run, next);
-      setChanged(!kept);
-      if (kept) tryAgain?.();
+      setChanged(kept ? undefined : next);
       return undefined;
     });
   const waits = step === "waits" || step === "soon";
@@ -223,12 +281,14 @@ function Ways({ does, standing, before }: WaysProps) {
       {refused && step === "ahead" && now.resetsAt ? (
         <Problem words={t("limits.notWaiting", { point: when(now.resetsAt).point })} />
       ) : null}
-      {changed ? <Problem words={t("limits.fallbackChanged")} /> : null}
       {failed ? <Problem words={t("limits.notSaved")} /> : null}
       {canWait || step === "reset" ? <Lead {...standing} off={off} goOn={press.goOn} /> : null}
-      {fallback ? (
-        <FallbackWay fallback={fallback} off={off} press={() => void goOnWith(fallback)} />
-      ) : null}
+      <FallbackWay
+        {...{ fallback, off }}
+        refused={changed}
+        press={(next) => void goOnWith(next)}
+        openDataControls={does.openDataControls}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {waits ? (
           <Act act="callOff" size="small" icon={X} off={off} press={press.callOff}>
@@ -239,7 +299,7 @@ function Ways({ does, standing, before }: WaysProps) {
         <RunFixes menu reason="usageLimit" off={off} />
         {small ? (
           <Act size="small" icon={RotateCcw} off={off} press={() => tryAgain?.()}>
-            {t("limits.tryNow")}
+            {t("limits.tryNow", { name: providerName(t, ran) })}
           </Act>
         ) : null}
       </div>
@@ -312,7 +372,7 @@ function Next({ ran, before, standing }: NextProps) {
         </p>
       )}
       <SearchedWith />
-      {does === undefined ? null : <Ways does={does} standing={standing} before={before} />}
+      {does === undefined ? null : <Ways {...{ ran, does, standing, before }} />}
     </>
   );
 }

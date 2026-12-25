@@ -5,7 +5,6 @@ import { addressToOpen } from "@applycalm/browser-engine/address";
 import { addedWith, type AgentChoice } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
-import { searchAgents } from "@applycalm/core/search-agents";
 import { addedTo } from "@applycalm/core/searches";
 import type { StartJobResult } from "../shared/job.ts";
 import { searchNumber } from "../shared/searches.ts";
@@ -14,7 +13,7 @@ import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent } from "./run-agent.ts";
-import { choiceOfFallback, type StandIns, stillFallback } from "./stand-in.ts";
+import { agentIn, choiceOfFallback, type StandIns, stillStandsIn } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -140,18 +139,16 @@ interface Starts extends Pick<StandIns, "settings"> {
  * where the page named that one.
  */
 export async function startShown(
-  { workspace, settings, agentOf, runs }: Starts,
+  services: Starts,
   { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
-  const id = searchNumber(search);
-  const own = id === null ? undefined : (await workspace(searchAgents)).get(id);
   const stands =
     "fallback" in to
-      ? stillFallback({ settings }, to.fallback)
-      : sameAgent(to, shownAgentOf(agentOf(own)));
+      ? await stillStandsIn(services, to, search)
+      : sameAgent(to, shownAgentOf(await agentIn(services, search)));
   if (!stands) return { kind: "agentChanged" };
   const chosen = "fallback" in to ? choiceOfFallback(to.fallback) : undefined;
-  const result = await runs.send(sent, id, chosen);
+  const result = await services.runs.send(sent, searchNumber(search), chosen);
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }
     : result;

@@ -23,6 +23,7 @@ import {
   LOOKS,
   nextLine,
   reachLimit,
+  roomAsWrapped,
   SAID,
   signOutDefault,
   wayOf,
@@ -79,6 +80,7 @@ for (const [language, appearance] of LOOKS) {
     try {
       const id = await reachLimit(page, say, LINK, endWords(say, language, reset));
       await limitShots(page, shots, `${name}-other-day`);
+      assert.ok((await roomAsWrapped(wayOf(page, say("limits.wait", { when: short })))) >= 4);
       await wayOf(page, say("limits.snooze", { until })).click();
       const rests = page.getByText(say("limits.snoozed", { until }), { exact: true });
       await shown(rests);

@@ -77,8 +77,10 @@ export interface RunActions {
     /** The person's yes to go on by itself at the reset that `run` named. False when nothing waits. */
     readonly wait: (run: number) => Promise<boolean>;
     readonly callOff: () => Promise<void>;
-    /** Makes `fallback` the application's agent after `run`. False when Settings names another. */
+    /** Goes on after `run` with `fallback` as the agent. False when Settings names another. */
     readonly goOnWith: (run: number, fallback: NamedAgent) => Promise<boolean>;
+    /** Opens the page of ChatGPT where the person stops the training on what Codex sends. */
+    readonly openDataControls: () => Promise<void>;
     /** Snoozes until a time, or no more. `before` is the snooze that stood there, for its undo. */
     readonly snooze: (until: Date | null, before: string | null) => Promise<void>;
   };

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Agent } from "../../src/shared/job.ts";
 import type { Settings } from "../../src/shared/settings.ts";
-import { shownAgentOf, startsWith } from "../../src/shared/shown-agent.ts";
+import { searchModelOf, shownAgentOf, startsWith } from "../../src/shared/shown-agent.ts";
 
 const PI: Settings = { language: "en", appearance: "light", piModel: "openai/sample" };
 const CODEX: Agent = { account: null, model: null, effort: "high", serviceTier: null };
@@ -32,4 +32,13 @@ void test("a search's own agent stands in place of the one in Settings", () => {
     provider: "claude",
     model: "claude/sample",
   });
+});
+
+void test("a retry names the model of an agent that would search for a job named in words", () => {
+  const claude: Agent = { ...CODEX, cli: "claude", model: "claude/sample" };
+  assert.equal(searchModelOf(claude, null), "claude/sample");
+  assert.equal(searchModelOf(claude, "https://orchard-lane.example/jobs/1"), null);
+  assert.equal(searchModelOf({ ...CODEX, model: "gpt-made-up" }, null), null);
+  const direct: Agent = { ...CODEX, openCode: true, model: "mistral/sample" };
+  assert.equal(searchModelOf(direct, null), "mistral/sample");
 });

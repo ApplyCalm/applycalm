@@ -63,22 +63,20 @@ import { openEmailDraft } from "./job-pack.ts";
 import { formPictureAddress, keptThen, pictureAddress } from "./job-pictures.ts";
 import { clearSaid } from "./job-clear.ts";
 import { editQueued, removeQueued } from "./job-queued.ts";
-import type { HeardLimits } from "./heard-limits.ts";
-import type { Current, JobRunOptions, JobRuns } from "./job-run.ts";
+import type { Current, JobRuns } from "./job-run.ts";
 import { startShown } from "./job-start.ts";
 import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf } from "./job-next.ts";
 import { phoneCalls } from "./phone-calls.ts";
 import { phoneTries, tabNow } from "./phone-retry.ts";
-import type { SignInAccounts } from "./limit-sign-ins.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { untilOver, workOf } from "./under-way.ts";
 import { serveRecordings } from "./recordings-ipc.ts";
 import type { RunAgent } from "./run-agent.ts";
 import { saveTabJob } from "./save-tab-job.ts";
-import { chosenFallback } from "./stand-in.ts";
+import { chosenFallback, type StandIns } from "./stand-in.ts";
 import { serveSearches } from "./searches-ipc.ts";
 import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
@@ -86,8 +84,7 @@ import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
 import type { Workspace } from "./workspace.ts";
 
-export interface JobServices
-  extends Pick<JobRunOptions, "signedInSince">, Pick<HeardLimits, "heard"> {
+export interface JobServices extends Pick<StandIns, "signedInSince" | "heard" | "providers"> {
   readonly directModels: { readonly ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly cliListed: (model: string) => boolean;
   readonly cliLevels: (model: string) => readonly string[] | undefined;
@@ -98,7 +95,6 @@ export interface JobServices
   /** Asks about the posting of an application the person opens (ARCHITECTURE §6.3). */
   readonly watch: PostingWatch;
   readonly workspace: Workspace;
-  readonly providers: SignInAccounts["providers"];
   /** The playbooks the app ships, which know the address of a form on Ashby. */
   readonly playbooks: readonly Playbook[];
   /** The agent a turn of an application runs with: its pick, or Settings' while it has none. */
@@ -449,8 +445,10 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
   const saving = { ...services, busy: runs.anyWorking, start: runs.start };
-  handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, ({ search, to }) =>
-    savingTab.inTurn(() => saveTabJob(saving, searchNumber(search), chosenFallback(services, to))),
+  handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
+    savingTab.inTurn(async () =>
+      saveTabJob(saving, searchNumber(job.search), await chosenFallback(services, job)),
+    ),
   );
   handle(window, CHANNELS.stopJob, StopJobSchema, stop);
   serveHelpers(window, services);
