@@ -55,12 +55,14 @@ export function useInstallations(
   const check = `${generation} ${active}`;
   const answers = () => new Map(PROVIDER_IDS.map((id) => [id, toolOf(id)?.checkedAt ?? ""]));
   const [begun, begin] = useState(() => ({ check, at: answers() }));
-  if (begun.check !== check) begin({ check, at: answers() });
+  // `begin` counts from the next render only, and a notice may go on this one.
+  const since = begun.check === check ? begun : { check, at: answers() };
+  if (since !== begun) begin(since);
   return (id: ProviderId) => {
     if (id === "codex") return undefined;
     const latest = id === "pi" ? pi : others;
     const last = toolOf(id);
-    const newer = !!last && last.checkedAt !== begun.at.get(id);
+    const newer = !!last && last.checkedAt !== since.at.get(id);
     const answered = latest.refreshing && newer;
     return {
       read: latest.read,
@@ -68,7 +70,7 @@ export function useInstallations(
       /** Whether this tool's own check has yet to answer, of a return or of them all. */
       asking: !newer && (latest.refreshing || read === "checking"),
       /** Whether any of the tools asked with this one has yet to answer. */
-      scanning: latest.refreshing,
+      scanning: latest.refreshing || read === "checking",
       returned: latest.returned || answered,
     };
   };

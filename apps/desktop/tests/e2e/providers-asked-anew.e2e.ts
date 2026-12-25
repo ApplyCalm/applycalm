@@ -15,12 +15,13 @@ import {
   open,
   release,
   remove,
+  restore,
   timesAsked,
   until,
 } from "./held-tools.ts";
 import { send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
-import { detailOf, rowOf } from "./provider-steps.ts";
+import { detailOf, plant, rowOf } from "./provider-steps.ts";
 import { aiCard, button, onStep } from "./setup-steps.ts";
 
 after(watchFront());
@@ -248,6 +249,67 @@ void test("Install waits for this visit's check of Codex", LIMIT, async () => {
     await shown(page.getByText(now));
     const states = await page.evaluate((): unknown => Reflect.get(window, "installStates"));
     assert.deepEqual(states, ["true", "false"]);
+  } finally {
+    await app.close();
+  }
+});
+
+void test("Install waits for the end of this visit's check of every tool", LIMIT, async () => {
+  const made = computer("anew-missing");
+  plant(join(made.bin, "curl"), "exit 1");
+  remove(made, "claude");
+  const first = await open(made, look);
+  try {
+    await first.page.goto("applycalm://app/index.html#settings/claude");
+    await shown(first.page.getByText(now));
+  } finally {
+    await first.close();
+  }
+  hold(made, "grok", "version");
+  const app = await open(made, look);
+  const { page } = app;
+  try {
+    await page.goto("applycalm://app/index.html#settings/claude");
+    const name = say("settings.providers.install");
+    const press = detailOf(page).getByRole("button", { name, exact: true });
+    await shown(press.and(page.locator("[aria-disabled=true]")));
+    await press.focus();
+    await page.keyboard.press("Enter");
+    const cancel = say("settings.providers.cancelInstall");
+    assert.equal(await detailOf(page).getByRole("button", { name: cancel }).count(), 0);
+    release(made, "grok", "version");
+    await shown(press.and(page.locator("[aria-disabled=false]")));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("a cancelled install says so until the next visit's own answer", LIMIT, async () => {
+  const made = computer("anew-cancelled");
+  plant(join(made.bin, "curl"), "while :; do sleep 0.05; done");
+  remove(made, "claude");
+  const app = await open(made, look);
+  const { page } = app;
+  try {
+    await page.goto("applycalm://app/index.html#settings/claude");
+    await shown(page.getByText(now));
+    const detail = detailOf(page);
+    await detail.getByRole("button", { name: say("settings.providers.install") }).click();
+    // The installer had put a working tool in place before the person cancelled it.
+    restore(made, "claude", "2.1.4");
+    await detail.getByRole("button", { name: say("settings.providers.cancelInstall") }).click();
+    await shown(rowOf(page, say, "claude").getByText("2.1.4"));
+    await shown(page.getByText(now));
+    const cancelled = detail.getByText(say("settings.providers.installCancelled"));
+    await shown(cancelled);
+    hold(made, "claude", "version");
+    const before = timesAsked(made, "claude", "version");
+    await comeBack(page);
+    await until("Claude Code asked", () => timesAsked(made, "claude", "version") > before);
+    await shown(page.getByText(updating));
+    assert.equal(await cancelled.count(), 1);
+    release(made, "claude", "version");
+    await shown(cancelled, { state: "hidden" });
   } finally {
     await app.close();
   }

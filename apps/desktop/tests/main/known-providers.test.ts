@@ -1,9 +1,7 @@
 // The last answers of the providers' checks, kept in a file, on made-up tools in a temporary folder.
 import assert from "node:assert/strict";
 import {
-  chmodSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -13,118 +11,13 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { codexEntry, signOutTold, toolTold } from "../../src/main/known-entries.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
-import { searchRoots } from "../../src/main/provider-find.ts";
-import type { ProviderId, ProviderOverview } from "../../src/shared/providers.ts";
-import type { Settings } from "../../src/shared/settings.ts";
 import type { CodexOverview } from "../../src/shared/settings-info.ts";
-
-const root = mkdtempSync(join(tmpdir(), "applycalm-known-"));
-after(() => rmSync(root, { recursive: true, force: true }));
-
-const WORK = "codex-5e2b7c1a-3f4d-4a6b-9c8e-1d2f3a4b5c6d";
-const SIDE = "codex-33333333-1111-4111-8111-111111111111";
-
-/** A computer with a made-up Codex, Grok Build and Claude Code, and the app's data folder on it. */
-function computer(name: string) {
-  const data = join(root, name);
-  const bin = join(data, "providers", "bin");
-  const homes = { own: join(data, "own"), work: join(data, "work"), side: join(data, "side") };
-  for (const folder of [bin, ...Object.values(homes)]) mkdirSync(folder, { recursive: true });
-  const plant = (tool: string, body = "echo 1.2.3") => {
-    writeFileSync(join(bin, tool), `#!/bin/sh\n${body}\n`);
-    chmodSync(join(bin, tool), 0o755);
-  };
-  for (const tool of ["codex", "claude", "grok"]) plant(tool);
-  const place = {
-    data,
-    searchRoots: searchRoots({
-      path: "",
-      home: "",
-      providerRoot: join(data, "providers"),
-      platform: "darwin",
-    }),
-    codexEnv: { CODEX_HOME: homes.own },
-    settings: (): Settings => settings,
-  };
-  let settings: Settings = {
-    language: "en",
-    appearance: "light",
-    codexAccounts: [
-      { id: WORK, name: "Work", home: homes.work },
-      { id: SIDE, name: "Side", home: homes.side },
-    ],
-  };
-  const file = join(data, "provider-status.json");
-  const failures: unknown[] = [];
-  const quitting = new AbortController();
-  return {
-    bin,
-    homes,
-    plant,
-    place,
-    file,
-    failures,
-    quitting,
-    change: (next: Partial<Settings>) => {
-      settings = { ...settings, ...next };
-    },
-    /** The store of one start of the app. */
-    start: () =>
-      knownProviders({
-        file,
-        stampOf: stampIn(place),
-        failed: (error) => failures.push(error),
-        quitting: quitting.signal,
-      }),
-  };
-}
-
-const tool = (id: ProviderId, version = "1.2.3"): ProviderOverview => ({
-  id,
-  state: "found",
-  version,
-  binaryPath: `/made/up/${id}`,
-  foundIn: "path",
-  desktopApp: false,
-  installable: true,
-});
-
-const codex: CodexOverview = {
-  state: "ready",
-  binaryPath: "/made/up/codex",
-  configuredPath: null,
-  version: "1.2.3",
-  signedIn: true,
-  accountKind: "chatgpt",
-  selectedModel: null,
-  activeModel: "plain",
-  ownModel: "plain",
-  configuredEffort: null,
-  configuredServiceTier: null,
-  models: [],
-  checkedAt: "2026-12-25T08:00:00.000Z",
-  missingFiles: false,
-};
-
-const grok = {
-  kind: "cli",
-  provider: "grok",
-  catalog: { state: "models", models: [{ id: "grok/two", name: "Two" }] },
-} as const;
-
-/** What is known, in short: each kind with its provider or account. */
-const names = (store: ReturnType<typeof knownProviders>) =>
-  store.now().map((entry) => {
-    if (entry.kind === "tool") return `tool ${entry.overview.id}`;
-    if (entry.kind === "codex") return `codex ${entry.account ?? "own"}`;
-    return entry.kind === "cli" ? `models ${entry.provider}` : entry.kind;
-  });
+import { WORK, SIDE, computer, tool, codex, grok, names } from "./known-computer.ts";
 
 void test("the next start knows what the last checks said, each as its own check ended", () => {
   const { start, file, failures } = computer("next-start");
@@ -266,6 +159,22 @@ void test("models a new program file gave stay when its version is checked later
   store.asking("grok")(grok);
   toolTold(store, "grok")(tool("grok", "2.0.0"));
   assert.deepEqual(names(store), ["models grok", "tool grok"]);
+});
+
+void test("an account's check that finds another Codex takes the other accounts' answers along", () => {
+  const { start } = computer("codex-upgraded");
+  const store = start();
+  toolTold(store, "codex")(tool("codex"));
+  store.asking("codex", null)(codexEntry(null, codex));
+  store.asking("codex", WORK)(codexEntry(WORK, codex));
+  assert.deepEqual(names(store), ["tool codex", "codex own", `codex ${WORK}`]);
+  // The agent menu asks the person's own Codex alone, behind the same file.
+  const next = start();
+  next.asking("codex", null)(codexEntry(null, { ...codex, version: "2.0.0" }));
+  assert.deepEqual(names(next), ["tool codex", "codex own"]);
+  // Its answer is the new version's, so the version check of a later visit leaves it.
+  toolTold(next, "codex")(tool("codex", "2.0.0"));
+  assert.deepEqual(names(next), ["tool codex", "codex own"]);
 });
 
 void test("a check that could not read the version drops nothing, and forgets no version", () => {

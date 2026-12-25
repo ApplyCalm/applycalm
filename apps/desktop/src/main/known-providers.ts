@@ -106,7 +106,7 @@ function byVersion(all: Map<string, Kept>) {
     begin: () => ++turn,
     keep: (stamp: Stamp, entry: KnownEntry, began: number) => {
       const own = keyOf(entry);
-      const said = entry.kind === "tool" ? entry.overview.version : "";
+      const said = "overview" in entry ? entry.overview.version : "";
       const last = all.get(keyFor("tool", providerOf(entry)));
       // A check that could not read the version leaves the one from before, of the same file.
       const version = said || (last && sameFile(last.stamp, stamp) ? last.version : undefined);
