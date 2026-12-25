@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { START } from "../../src/live/typed.ts";
 import { LIMIT } from "../link/phone-here.ts";
 import type { Guest } from "../link/test-computer.ts";
-import { hears, holds, onField, pictures, says, taps } from "./page-here.ts";
+import { hears, holds, onField, pictures, says, taps, type Watching } from "./page-here.ts";
 
 /** What went into the page, in its order. */
 const typed = ({ heard }: Guest) =>
@@ -13,6 +13,19 @@ const typed = ({ heard }: Guest) =>
     if (one.type === "key") return [`<${one.key}>`];
     return one.type === "tap" ? ["<tap>"] : [];
   });
+
+const takes = (guest: Guest, takesText: boolean) =>
+  guest.end.send({ type: "field", tab: 5, takesText });
+
+/** The person taps a field on a new picture, and its keyboard opens. */
+async function opens(now: Watching, number: number, tap: number): Promise<void> {
+  const { guest, shown } = now;
+  await pictures(now, guest, { number });
+  taps(now, 100, 500);
+  await says(guest, await hears(guest, "tap", tap));
+  await takes(guest, true);
+  await shown(({ typing }) => typing !== undefined);
+}
 
 void test(
   "a text goes in while the one before is on its way only once that one has its answer",
@@ -64,25 +77,82 @@ void test("a key goes in after what was typed before it, and what follows begins
   }),
 );
 
-void test("a tap elsewhere and the keyboard's end send what was typed first", LIMIT, () =>
+void test(
+  "a long correction goes in part after part, also once the keyboard is closed",
+  LIMIT,
+  () =>
+    onField(async (now) => {
+      const { guest, page } = now;
+      page.types(`${START}${"a".repeat(60)}`);
+      await says(guest, await hears(guest, "text"));
+      page.types(`${START}Cairo`);
+      page.stopsTyping();
+      await pictures(now, guest, { number: 2 });
+      taps(now, 100, 100);
+      const keys = () => guest.heard.filter(({ type }) => type === "key").length;
+      for (let count = 1; count <= 60; count += 1) {
+        const key = await hears(guest, "key", count);
+        // The computer keeps 32 waiting at most.
+        assert.ok(keys() - count < 32);
+        await says(guest, key);
+      }
+      assert.equal(guest.heard.filter(({ type }) => type === "tap").length, 1);
+      await says(guest, await hears(guest, "text", 2));
+      await hears(guest, "tap", 2);
+      assert.deepEqual(typed(guest).slice(-3), ["<Backspace>", "Cairo", "<tap>"]);
+      assert.equal(page.shown().typing, undefined);
+    }),
+);
+
+void test("a tap elsewhere goes in behind what was typed, and holds what comes after", LIMIT, () =>
   onField(async (now) => {
-    const { guest, page } = now;
+    const { guest, page, shown } = now;
     page.types(`${START}a`);
     page.types(`${START}ab`);
+    await says(guest, await hears(guest, "text"));
+    await says(guest, await hears(guest, "text", 2));
+    page.types(`${START}abc`);
     taps(now, 100, 100);
-    await hears(guest, "tap", 2);
-    assert.deepEqual(typed(guest), ["<tap>", "a", "b", "<tap>"]);
     assert.equal(page.shown().typing, START);
-    page.types(`${START}c`);
-    page.stopsTyping();
-    assert.equal(page.shown().typing, undefined);
-    await hears(guest, "text", 3);
-    assert.deepEqual(typed(guest).at(-1), "c");
-    // The answers of what went before the keyboard closed open nothing and send nothing again.
-    for (const one of guest.heard)
-      if (one.type === "text" || one.type === "tap") await says(guest, one);
     page.types(`${START}d`);
-    assert.equal(page.shown().typing, undefined);
+    await says(guest, await hears(guest, "text", 3));
+    const tap = await hears(guest, "tap", 2);
+    assert.deepEqual(typed(guest), ["<tap>", "a", "b", "c", "<tap>"]);
+    // The letters after the picture under the finger may have moved the page.
+    await says(guest, tap);
+    await shown(({ told, typing }) => told === "missed" && typing === undefined);
+    await opens(now, 2, 3);
+    page.types(`${START}e`);
+    await says(guest, await hears(guest, "text", 4));
+    // What was typed for the place that was tapped went nowhere.
+    assert.deepEqual(typed(guest).slice(-3), ["<tap>", "<tap>", "e"]);
+  }),
+);
+
+void test("what is typed after a tap goes into the field it led to", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.presses("Tab");
+    const tab = await hears(guest, "key");
+    await pictures(now, guest, { number: 2 });
+    taps(now, 100, 100);
+    page.types(`${START}x`);
+    await says(guest, tab);
+    const tap = await hears(guest, "tap", 2);
+    // The key's own word of the field comes late, and is none of the tap's.
+    await takes(guest, true);
+    await pictures(now, guest, { number: 3 });
+    assert.deepEqual(typed(guest), ["<tap>", "<Tab>", "<tap>"]);
+    await guest.end.send({ type: "input", id: tap.id, became: "sent" });
+    await takes(guest, true);
+    await says(guest, await hears(guest, "text"));
+    await pictures(now, guest, { number: 4 });
+    taps(now, 10, 10);
+    page.types(`${START}y`);
+    await says(guest, await hears(guest, "tap", 3));
+    await takes(guest, false);
+    await shown(({ told, typing }) => told === "cut" && typing === undefined);
+    assert.deepEqual(typed(guest).slice(-2), ["x", "<tap>"]);
   }),
 );
 
@@ -92,25 +162,19 @@ void test(
   () =>
     onField(async (now) => {
       const { guest, page, shown } = now;
-      const reopens = async (count: number) => {
-        taps(now, 100, 500);
-        await says(guest, await hears(guest, "tap", count));
-        await guest.end.send({ type: "field", tab: 5, takesText: true });
-        await shown(({ typing }) => typing !== undefined);
-      };
       page.types(`${START}half of this`);
       page.presses("Enter");
       await says(guest, await hears(guest, "text"), "unheard");
       await shown(({ told, typing }) => told === "cut" && typing === undefined);
-      await reopens(2);
+      await opens(now, 2, 2);
       assert.equal(page.shown().told, undefined);
       page.types(`${START}x`);
       await says(guest, await hears(guest, "text", 2), "tapFirst");
       await shown(({ told }) => told === "tapFirst");
-      await reopens(3);
-      await guest.end.send({ type: "field", tab: 5, takesText: false });
+      await opens(now, 3, 3);
+      await takes(guest, false);
       await shown(({ typing }) => typing === undefined);
-      await reopens(4);
+      await opens(now, 4, 4);
       page.types(`${START}y`);
       await hears(guest, "text", 3);
       await holds(guest, false);
