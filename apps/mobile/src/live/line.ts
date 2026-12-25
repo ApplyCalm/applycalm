@@ -57,7 +57,7 @@ function endOf(ended: Ended, { yours, drawn }: Now): Line {
 export function lineOf(now: Now): Line | undefined {
   const { ready, asks, locked, told, ended, box, held, yours, working } = now;
   // Who holds the page now is not known, and the banner over it says why.
-  if (!ready) return told === "lost" ? told : undefined;
+  if (!ready) return told === "lost" || told === "cut" ? told : undefined;
   if (asks) return "asks";
   // The computer takes no tap on a page whose form it held, however often the person tries.
   if (held && locked === null && told === "missed") return "stands";

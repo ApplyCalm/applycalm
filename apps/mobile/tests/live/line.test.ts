@@ -87,7 +87,8 @@ void test("a button the computer has not answered yet is said over who drives", 
   assert.equal(lineOf({ ...NOW, asks: true, ready: false }), undefined);
 });
 
-void test("without a connection it says nothing of who drives, only that a tap may be lost", () => {
+void test("without a connection it says nothing of who drives, only what may be lost", () => {
   assert.equal(lineOf({ ...NOW, ready: false, working: true }), undefined);
   assert.equal(lineOf({ ...NOW, ready: false, told: "lost" }), "lost");
+  assert.equal(lineOf({ ...NOW, ready: false, told: "cut" }), "cut");
 });

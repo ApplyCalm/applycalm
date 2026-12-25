@@ -54,3 +54,45 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A government job portal is the person's to fill: a card says why, and ApplyCalm prepares the CV and answers. Next 589 is done.
 - 2026-12-25 The core knows a government job portal by its signs: a national digital identity as the only way in, a national number wanted before the form, or the site's own word on a government's address. The agent names the signs it saw, also when it meets the sign-in while filling. No screen asks about a portal in its own words yet.
 - 2026-12-25 What a list button shows for an ID stays hidden where the button takes no press, where the page later changes its question and where its label holds the answer in other words. A sentence that needs one ID and not another keeps the first one's fields for the person.
+- 2026-12-25 A read hides an answer an ID's list button holds in its name also while it shows "Select", takes no press or is drawn anew, and the agent can pick in no such list before an answer stands there. The guard reads a page of plain words a third faster.
+- 2026-12-25 A sentence that names an ID, as "Your passport details are required.", keeps all the parts of it under it for the person, in every language of the word lists, unless it says that no ID is asked for. So do "Details as in your passport", a title such as "Passport officer details" and a longer line that asks for the details.
+- 2026-12-25 The agent no longer reads the answer a person picked for an ID in a list that a button opens. A job's title, a note that only mentions an ID and a Yes or No keep fewer of the fields after them, and all the word lists ask for an ID's parts as English does.
+- 2026-12-25 The agent also leaves an ID's parts to the person where no label is linked to their fields, in a named section, in a frame and on a button that opens a list. A question about an ID, a list of steps or a tab no longer keeps the dates of later groups from the agent.
+- 2026-12-25 The agent leaves the series, the number, the dates and the issuer of an ID to the person wherever a heading over their group names the ID, in every language of the word lists.
+- 2026-12-25 An application whose Codex account was removed starts on no other one, also from the waiting line, and its page says so. Before OpenCode takes over a search, the page names TinyFish. The fallback agent also counts a Codex sign-out, paid usage and a change made in Settings meanwhile.
+- 2026-12-25 "Continue with" the fallback agent works at its first press also for an application that started from words, its notice follows a job search whose agent changed, and both say in plain words who gets the details and that charges may apply.
+- 2026-12-25 A sign-in to another account, paid usage on top and a run that did its work since each end what ApplyCalm knows of a reached usage limit, also after a restart. Two Codex accounts in one folder count as one.
+- 2026-12-25 A workspace that is busy for a moment gives no error notice any more when an application changes just then. The watch on usage limits counts a second failure only after it waited.
+- 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
+- 2026-12-25 A fallback agent can start new applications while the usual one is at its usage limit, and can take over an application that ended at one when the person presses that. Settings has none until the person picks it. The app starts it only when the page named it.
+- 2026-12-25 Install waits for the whole check of the tools, a cancelled install says so until its tool is checked again, and a newer Codex found by one account drops what the older one told the others.
+- 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
+- 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
+- 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
+- 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
+- 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
+- 2026-12-25 One read decides what a side question's agent is told, and a side chat takes no question until its delete is over.
+- 2026-12-25 A helper gets no answer that looks private, its brief is read as its task goes, and a site taken back while its AI starts ends it.
+- 2026-12-25 While an application is not ready for a CV, a handover brief holds what the agent said before the first confirmed site.
+- 2026-12-25 The points of the side chat's first review are fixed: Stop ends the question it names, a delete takes no new question and keeps what is written after it, and the screen says what the agent can't see.
+- 2026-12-25 Pointing at a field closes the side chat that covers the message box, and the side chat keeps its draft.
+- 2026-12-25 A field takes one direction from its first letter, so in Arabic the caret stands at the right on the empty line after a quote.
+- 2026-12-25 A handover brief follows the stage of its application by one rule, which helpers and the side chat share.
+- 2026-12-25 The person opens an application's side chat with "/side", "/btw" or the button in its header, asks beside the agent's work, and brings an answer back to the message box as a quote. End-to-end tests in English and Arabic pass; the visual pass fails on its old approved pictures alone, as on `main`.
+- 2026-12-25 A question in the side chat gets its answer from a session of its own, which reads the job, the CV and the saved answers and changes nothing. No screen asks one yet.
+- 2026-12-25 A helper's locked-down session stands in a file of its own, which the side chat shares.
+- 2026-12-25 The store keeps the questions of a side chat, each with its agent and its end. No screen shows them yet.
+- 2026-12-25 Clearing text on the phone takes back only what the page's field took of it, and a lost connection or lost control says when typed letters are missing.
+- 2026-12-25 The design and privacy documents and the pictures match the phone's live page after its review.
+- 2026-12-25 The phone sends the person to the computer for a page's message it has no picture of.
+- 2026-12-25 The phone keeps a letter at the first key of a password field on an iPhone.
+- 2026-12-25 The phone's page of an application whose page is gone has a button back to the application.
+- 2026-12-25 The four sheets of the phone's live page share one inset, and at large text the title and Cancel of a list scroll with its rows.
+- 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
+- 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
+- 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
+- 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.
+- 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
+- 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
+- 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
+- 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.
