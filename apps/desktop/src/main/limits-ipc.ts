@@ -3,13 +3,19 @@
 import { type BrowserWindow, powerMonitor } from "electron";
 import { Schema } from "effect";
 import { ApplicationIdSchema } from "../shared/job.ts";
-import { LIMIT_CHANNELS, LimitAskSchema } from "../shared/limits.ts";
+import {
+  GoOnWithSchema,
+  LIMIT_CHANNELS,
+  LimitAskSchema,
+  StandInAskSchema,
+} from "../shared/limits.ts";
 import type { HeardLimits } from "./heard-limits.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { type SignInAccounts, type SignInChanged, signInChanged } from "./limit-sign-ins.ts";
 import { type LimitWatch, limitWatch } from "./limit-watch.ts";
 import { tabNow } from "./phone-retry.ts";
+import { goOnWith, standInOf } from "./stand-in.ts";
 
 type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "held";
 
@@ -41,6 +47,13 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
     watch.wait(Number(application), run),
   );
   handle(window, LIMIT_CHANNELS.callOff, ApplicationIdSchema, (id) => watch.callOff(Number(id)));
+  handle(window, LIMIT_CHANNELS.standIn, StandInAskSchema, (search) => standInOf(services, search));
+  handle(window, LIMIT_CHANNELS.goOnWith, GoOnWithSchema, async (ask) => {
+    const kept = await goOnWith(services, ask);
+    // Refused, the page reads the application again too, for the agent Settings names by now.
+    services.changed(Number(ask.application));
+    return kept;
+  });
   // A timer stands still while the computer sleeps, and the reset may have come by then.
   powerMonitor.on("resume", () => void watch.look());
   const signedIn = signInChanged(services, watch);

@@ -219,7 +219,7 @@ export interface JobRuns
   readonly ownSetupWorks: OwnSetups["ownSetupWorks"];
   readonly start: (sent: string, as?: StartsAs) => Promise<StartResult>;
   /** Starts what the message box of a new application sent: a link's run, or a search for words. */
-  readonly send: (sent: string, search: number | null) => Promise<StartResult>;
+  readonly send: ReturnType<typeof startsOf>["send"];
   /** Runs the turn the application is due, as Try again does (job-next.ts). */
   readonly goOn: (
     application: number,

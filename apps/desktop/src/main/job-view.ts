@@ -4,13 +4,15 @@ import { keptFormPictures } from "@applycalm/core/form-pictures";
 import { limitEnd, limitLapsed } from "@applycalm/core/limit-waits";
 import { limitYesOf } from "@applycalm/core/limit-yes";
 import type { JobView } from "../shared/job.ts";
+import { linkOnly } from "../shared/shown-agent.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
 import { tailoredView } from "./cv-approve.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { agentStands } from "./limit-stands.ts";
+import { agentStands, lastAgent } from "./limit-stands.ts";
 import { dueShown } from "./job-resume.ts";
 import { shownAgent } from "./run-agent.ts";
+import { type StandIns, standsInFor } from "./stand-in.ts";
 import { type StoredJob, storedJob } from "./stored-job.ts";
 
 /** What the page says of the usage limit the last run ended at, and of going on at its reset. */
@@ -32,6 +34,17 @@ export async function limitShown(
     ...(lapsed ? { limitLapsed: true as const } : {}),
     ...(goesOn ? { limitGoesOn: true as const } : {}),
   };
+}
+
+/** The fallback agent that can go on with `stored`, whose last run ended at the usage limit. */
+export async function fallbackShown(services: StandIns, stored: StoredJob) {
+  const used = lastAgent(stored);
+  if (used === undefined || limitEnd(stored.runs) === undefined) return {};
+  const limitFallback = await standsInFor(services, used);
+  if (limitFallback === undefined) return {};
+  // Some agents can't look for the page of a job named in words.
+  if (linkOnly(limitFallback) && stored.application.sourceUrl === null) return {};
+  return { limitFallback };
 }
 
 /** What the Workspace shows of the application `id`. */
@@ -74,6 +87,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),
     ...(await limitShown(services, stored)),
+    ...(await fallbackShown(services, stored)),
     messages: stored.messages,
     ...(stored.clears.length === 0 ? {} : { clears: stored.clears }),
     canClear: stored.canClear,

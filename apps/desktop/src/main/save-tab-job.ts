@@ -34,12 +34,18 @@ function pageToSave(
 export async function saveTabJob(
   services: SaveTabJobServices,
   search: number | null = null,
+  chosen?: StartsAs["chosen"],
 ): Promise<SaveTabJobResult> {
   if (services.busy()) return { kind: "none" };
   const page = pageToSave(services.currentTab());
   const from = services.openJob();
   if (page === undefined) return { kind: "none" };
-  const started = await services.start(page.url.href, { roleTitle: page.title, search, from });
+  const started = await services.start(page.url.href, {
+    roleTitle: page.title,
+    search,
+    chosen,
+    from,
+  });
   if (started.kind !== "started") return { kind: "none" };
   services.changed(started.application);
   return { kind: "started", application: String(started.application) };

@@ -2,7 +2,7 @@
 // its first turn, a company and role start one and the search for its link, and anything else
 // starts nothing.
 import { addressToOpen } from "@applycalm/browser-engine/address";
-import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { addedWith, type AgentChoice } from "@applycalm/core/agent-choices";
 import { addApplication } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
 import { searchAgents } from "@applycalm/core/search-agents";
@@ -14,6 +14,7 @@ import { sentJob } from "../shared/sent-job.ts";
 import type { AddsApplication } from "./browser-profiles.ts";
 import { jobTurnOf, type NextTurns, searchThenJob, turnThenFit } from "./job-next.ts";
 import { choiceOf, type RunAgent } from "./run-agent.ts";
+import { choiceOfFallback, type StandIns, stillFallback } from "./stand-in.ts";
 
 /** What a link the person sent started (ARCHITECTURE §5). */
 export type StartResult =
@@ -41,12 +42,17 @@ export function firstTurnWith(next: NextTurns, chosen: AgentChoice): NextTurns {
 export interface StartsAs {
   readonly roleTitle?: string | null;
   readonly search?: number | null;
+  /** The agent the person sent it to in place of its search's or Settings', which it keeps. */
+  readonly chosen?: AgentChoice | undefined;
   /** The application whose page it was saved from, whose browser profile it starts in. */
   readonly from?: number | undefined;
 }
 
-const addsOf = ({ adds, workspace }: NextTurns): AddsApplication =>
-  adds ?? ((adding) => workspace(adding));
+/** Adds a new application, with the agent `chosen` for it if there is one. */
+function addsOf({ adds, workspace }: NextTurns, chosen: AgentChoice | undefined): AddsApplication {
+  const add = adds ?? ((adding) => workspace(adding));
+  return chosen === undefined ? add : (adding, from) => add(addedWith(chosen, adding), from);
+}
 
 /** The link the person sent, as the tab would open it, or why it starts no run. */
 export function linkToRun(sent: string): { readonly link: string } | StartResult {
@@ -62,12 +68,12 @@ export function linkToRun(sent: string): { readonly link: string } | StartResult
 export async function startJob(
   next: NextTurns,
   sent: string,
-  { roleTitle = null, search = null, from }: StartsAs = {},
+  { roleTitle = null, search = null, chosen, from }: StartsAs = {},
 ): Promise<StartResult> {
   const checked = linkToRun(sent);
   if (!("link" in checked)) return checked;
   const { link } = checked;
-  const application = await addsOf(next)(
+  const application = await addsOf(next, chosen)(
     addedTo(
       search,
       addApplication({
@@ -93,11 +99,12 @@ export async function startSent(
   next: NextTurns,
   sent: string,
   search: number | null = null,
+  chosen?: AgentChoice,
 ): Promise<StartResult> {
   const job = sentJob(sent);
   if (job.kind === "none") return { kind: "notLink" };
-  if (job.kind === "link") return startJob(next, job.link, { search });
-  const application = await addsOf(next)(addedTo(search, startFromWords(job.words)));
+  if (job.kind === "link") return startJob(next, job.link, { search, chosen });
+  const application = await addsOf(next, chosen)(addedTo(search, startFromWords(job.words)));
   void searchThenJob(next, application);
   return { kind: "started", application };
 }
@@ -110,30 +117,41 @@ export function startsOf(next: NextTurns, agentOf: (picked: undefined) => RunAge
   const asSent = () => firstTurnWith(next, choiceOf(agentOf(undefined)));
   return {
     start: (sent: string, as?: StartsAs) => startJob(asSent(), sent, as),
-    send: (sent: string, search: number | null) => startSent(asSent(), sent, search),
+    send: (sent: string, search: number | null, chosen?: AgentChoice) =>
+      startSent(asSent(), sent, search, chosen),
   };
 }
 
-interface Starts {
+interface Starts extends Pick<StandIns, "settings"> {
   readonly workspace: NextTurns["workspace"];
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   readonly runs: {
-    readonly send: (sent: string, search: number | null) => Promise<StartResult>;
+    readonly send: (
+      sent: string,
+      search: number | null,
+      chosen?: AgentChoice,
+    ) => Promise<StartResult>;
   };
 }
 
 /**
  * Starts what a new application's box sent, or nothing when it would start with another AI than
- * the page showed: its job search's own by now, or Settings'.
+ * the page showed: its job search's own by now, or Settings'. The fallback agent starts it only
+ * where the page named that one.
  */
 export async function startShown(
-  { workspace, agentOf, runs }: Starts,
+  { workspace, settings, agentOf, runs }: Starts,
   { sent, to, search }: StartJob,
 ): Promise<StartJobResult> {
   const id = searchNumber(search);
   const own = id === null ? undefined : (await workspace(searchAgents)).get(id);
-  if (!sameAgent(to, shownAgentOf(agentOf(own)))) return { kind: "agentChanged" };
-  const result = await runs.send(sent, id);
+  const stands =
+    "fallback" in to
+      ? stillFallback({ settings }, to.fallback)
+      : sameAgent(to, shownAgentOf(agentOf(own)));
+  if (!stands) return { kind: "agentChanged" };
+  const chosen = "fallback" in to ? choiceOfFallback(to.fallback) : undefined;
+  const result = await runs.send(sent, id, chosen);
   return result.kind === "started"
     ? { kind: "started", application: String(result.application) }
     : result;

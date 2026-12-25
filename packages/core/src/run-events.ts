@@ -47,7 +47,7 @@ const agentFields = {
  * The Codex a run started (T3_FEATURES row 68): its account, null for the person's own, with the
  * name it had, and the model, effort and speed asked for, null for Codex's own.
  */
-const AgentUsed = Schema.Struct({
+export const AgentUsed = Schema.Struct({
   kind: Schema.Literal("agentUsed"),
   ...agentFields,
 });

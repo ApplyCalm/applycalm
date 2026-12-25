@@ -34,7 +34,7 @@ import type {
 } from "./job.ts";
 import { JOB_STOP_CHANNELS } from "./job-channels.ts";
 import type { MessageCalls } from "./job-queued.ts";
-import type { ShownAgent } from "./shown-agent.ts";
+import type { StartJob, ToFallback } from "./shown-agent.ts";
 import type {
   DocumentAsk,
   FormPictureAsk,
@@ -380,11 +380,14 @@ export interface ApplyCalmBridge
    */
   readonly startJob: (
     sent: string,
-    to: ShownAgent,
+    to: StartJob["to"],
     search?: string | null,
   ) => Promise<StartJobResult>;
-  /** Saves the shown browser tab's page as a job, in `search` if any, and starts its run. */
-  readonly saveTabJob: (search?: string | null) => Promise<SaveTabJobResult>;
+  /**
+   * Saves the shown browser tab's page as a job, in `search` if any, and starts its run, on the
+   * fallback agent where the page names it.
+   */
+  readonly saveTabJob: (search?: string | null, to?: ToFallback) => Promise<SaveTabJobResult>;
   /** An application and its runs, for the Workspace's feed. */
   readonly getJob: (application: string) => Promise<JobView>;
   readonly getJobActivity: (application: string) => Promise<JobActivity>;

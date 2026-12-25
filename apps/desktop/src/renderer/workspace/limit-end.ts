@@ -1,7 +1,7 @@
 // The end of a run whose AI account reached its usage limit: who ran it and, on the latest one,
 // when the limit resets and whether the application can go on by itself then.
-import type { FeedEvent, JobView } from "../../shared/job.ts";
-import type { ProviderId } from "../../shared/providers.ts";
+import type { JobView, NamedAgent } from "../../shared/job.ts";
+import { type ProviderId, providerOf } from "../../shared/providers.ts";
 
 export interface LimitNow {
   /** The run that ended, which a yes to go on is for. */
@@ -14,6 +14,8 @@ export interface LimitNow {
   readonly canWait?: true;
   /** The person's yes to go on ended by itself, so nothing goes on without them. */
   readonly lapsed?: true;
+  /** The fallback agent of Settings, which can go on in its place. */
+  readonly fallback?: NamedAgent;
 }
 
 export interface LimitEnd {
@@ -22,11 +24,6 @@ export interface LimitEnd {
   /** What the end offers, while no later run came. */
   readonly now?: LimitNow;
 }
-
-type Used = Extract<FeedEvent, { kind: "agentUsed" }>;
-
-const providerOf = ({ pi, openCode, cli }: Partial<Used>): ProviderId =>
-  pi ? "pi" : openCode ? "opencode" : (cli ?? "codex");
 
 /** What the end at `resetsAt` says of run `run`, and of what comes next where it is the `latest`. */
 export function limitEndOf(
@@ -49,6 +46,7 @@ export function limitEndOf(
       ...(view.limitWait === undefined ? {} : { waitsFor: new Date(view.limitWait) }),
       ...(view.limitGoesOn && !lapsed ? { canWait: true } : {}),
       ...(lapsed ? { lapsed: true } : {}),
+      ...(view.limitFallback === undefined ? {} : { fallback: view.limitFallback }),
     },
   };
 }
