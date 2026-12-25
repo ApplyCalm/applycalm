@@ -1,18 +1,8 @@
 // The app's frame: the person's language and look, the connection while the app is in front, and
 // which screens there are.
-import {
-  DarkTheme,
-  DefaultTheme,
-  NavigationContainer,
-  useNavigation,
-} from "@react-navigation/native";
-import {
-  createNativeStackNavigator,
-  type NativeStackNavigationOptions,
-  type NativeStackNavigationProp,
-} from "@react-navigation/native-stack";
+import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
-import SettingsIcon from "lucide-react-native/icons/settings";
 import { useEffect, useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import {
@@ -20,17 +10,16 @@ import {
   AppState,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StatusBar,
   useColorScheme,
   View,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { barOptions } from "./bar-options.ts";
 import { isRightToLeft, type Language } from "./languages.ts";
 import { fitsDirection, turnFor } from "./native/direction.ts";
 import { usePhoneLanguage } from "./native/this-phone.ts";
 import { Cover } from "./parts/Cover.tsx";
-import { Icon } from "./parts/Icon.tsx";
 import { link, settings } from "./phone.ts";
 import { Application } from "./screens/Application.tsx";
 import { Connect } from "./screens/Connect.tsx";
@@ -38,74 +27,23 @@ import { CvPages } from "./screens/CvPages.tsx";
 import { groupOf } from "./screens/group.ts";
 import { Languages } from "./screens/Languages.tsx";
 import { Live } from "./screens/Live.tsx";
-import { NeedsYou } from "./screens/NeedsYou.tsx";
-import { Settings } from "./screens/Settings.tsx";
+import { SettingsPage } from "./screens/Settings.tsx";
+import { settingsPages } from "./screens/settings/pages.ts";
 import { Unreadable } from "./screens/Unreadable.tsx";
 import { Welcome } from "./screens/Welcome.tsx";
-import { useColours, useLanguage } from "./theme/look.tsx";
-import { type Colours, FACE, ICON, SIZE, SPACE, TOUCH, WEIGHT } from "./theme/tokens.ts";
+import type { Screens } from "./screens.ts";
+import { TabbedScreens } from "./tabs/TabbedScreens.tsx";
+import { useColours } from "./theme/look.tsx";
 import { useLink, useSettings } from "./use.ts";
 import { wordsIn } from "./words.ts";
 
-export type Screens = {
-  readonly welcome: undefined;
-  readonly connect: undefined;
-  readonly unreadable: undefined;
-  readonly needsYou: undefined;
-  readonly application: { readonly application: string };
-  /** The two that a card of an application opens. */
-  readonly languages: { readonly application: string };
-  readonly cvPages: { readonly application: string };
-  readonly live: { readonly application: string };
-  readonly settings: undefined;
-};
-
 const Stack = createNativeStackNavigator<Screens>();
 const NAME = "ApplyCalm";
-/** An iPhone lays its own round ground, of a finger's size, around what a bar holds. */
-const BAR_BUTTON = Platform.OS === "ios" ? ICON.alone + SPACE.s : TOUCH;
-
-function SettingsButton() {
-  const { t } = useTranslation();
-  const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("settings.title")}
-      onPress={() => navigation.navigate("settings")}
-      style={{
-        width: BAR_BUTTON,
-        height: BAR_BUTTON,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Icon icon={SettingsIcon} tone="ink" size="alone" grows={false} />
-    </Pressable>
-  );
-}
-
-const settingsButton = () => <SettingsButton />;
-
-const barLook = (colours: Colours, language: Language): NativeStackNavigationOptions => ({
-  headerStyle: { backgroundColor: colours.surface },
-  headerShadowVisible: false,
-  headerTintColor: colours.ink,
-  headerTitleAlign: "center",
-  headerTitleStyle: {
-    color: colours.ink,
-    fontFamily: FACE[language],
-    fontSize: SIZE.heading,
-    fontWeight: WEIGHT.medium,
-  },
-  headerBackButtonDisplayMode: "minimal",
-  contentStyle: { backgroundColor: colours.surface },
-});
 
 /** The screens of a phone that has a computer. */
 const pairedScreens = (t: TFunction) => (
   <>
-    <Stack.Screen name="needsYou" component={NeedsYou} options={{ title: t("needs.title") }} />
+    <Stack.Screen name="tabs" component={TabbedScreens} options={{ headerShown: false }} />
     <Stack.Screen name="application" component={Application} options={{ title: t("job.title") }} />
     <Stack.Screen name="languages" component={Languages} options={{ title: t("fit.language") }} />
     <Stack.Screen name="cvPages" component={CvPages} options={{ title: t("sentFile.made") }} />
@@ -118,23 +56,31 @@ const pairedScreens = (t: TFunction) => (
   </>
 );
 
+/** Settings and its pages before a computer is connected. They are named by the group too, or they
+ * would stay as the only screens when the group changes, with nowhere to go back to. */
+const settingsScreens = (t: TFunction, group: string) => (
+  <>
+    <Stack.Screen
+      name="settings"
+      component={SettingsPage}
+      navigationKey={group}
+      options={{ title: t("settings.title") }}
+    />
+    {settingsPages(t).map((page) => (
+      <Stack.Screen key={page.name} navigationKey={group} {...page} />
+    ))}
+  </>
+);
+
 function Navigator() {
   const { t } = useTranslation();
   const view = useLink();
   const colours = useColours();
-  const language = useLanguage();
   const dark = useColorScheme() === "dark";
   if (view.state === "starting")
-    return <View style={{ flex: 1, backgroundColor: colours.surface }} />;
+    return <View style={{ flex: 1, backgroundColor: colours.sunken }} />;
   return (
-    <Stack.Navigator
-      screenOptions={({ route }) => ({
-        ...barLook(colours, language),
-        // An iPhone asks each screen, and would take the phone's own look and not the app's.
-        statusBarStyle: dark ? "light" : "dark",
-        ...(route.name === "settings" ? {} : { headerRight: settingsButton }),
-      })}
-    >
+    <Stack.Navigator screenOptions={barOptions(colours, dark)}>
       {view.state === "paired" ? (
         pairedScreens(t)
       ) : view.state === "unreadable" ? (
@@ -149,12 +95,7 @@ function Navigator() {
           />
         </>
       )}
-      <Stack.Screen
-        name="settings"
-        component={Settings}
-        navigationKey={groupOf(view)}
-        options={{ title: t("settings.title") }}
-      />
+      {view.state === "paired" ? null : settingsScreens(t, groupOf(view))}
     </Stack.Navigator>
   );
 }
@@ -214,9 +155,11 @@ export function App() {
     // The person chose the other direction, or the phone's own language changed since the last start.
     if (turning) void turnFor(language);
   }, [turning, language]);
-  if (language === undefined || turning) return null;
+  if (language === undefined) return null;
+  // The screens stay while they turn, out of sight, so that their bars turn before the restart.
+  // react-native-screens tells an iPhone of left to right only as a change.
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ opacity: turning ? 0 : 1 }}>
       <Shown language={language} />
     </SafeAreaProvider>
   );

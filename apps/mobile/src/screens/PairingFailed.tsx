@@ -1,8 +1,6 @@
 import type { TFunction } from "i18next";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import Download from "lucide-react-native/icons/download";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
-import ScanQrCode from "lucide-react-native/icons/scan-qr-code";
 import { useTranslation } from "react-i18next";
 import { Linking } from "react-native";
 import type { PairingFailure } from "../link/phone-link.ts";
@@ -42,24 +40,14 @@ export function PairingFailed({ why }: { readonly why: PairingFailure }) {
       <Notice {...look} {...told(t)[why]}>
         {again ? (
           <>
-            <Button
-              kind="main"
-              icon={RotateCw}
-              label={t("action.again")}
-              onPress={() => link.front()}
-            />
+            <Button kind="main" label={t("action.again")} onPress={() => link.front()} />
             <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
           </>
         ) : null}
         {again || update ? (
           <Button label={t("failed.newCode")} onPress={() => link.stopPairing()} />
         ) : (
-          <Button
-            kind="main"
-            icon={ScanQrCode}
-            label={t("failed.newCode")}
-            onPress={() => link.stopPairing()}
-          />
+          <Button kind="main" label={t("failed.newCode")} onPress={() => link.stopPairing()} />
         )}
       </Notice>
     </Page>

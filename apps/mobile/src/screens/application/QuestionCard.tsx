@@ -1,22 +1,24 @@
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
-import Send from "lucide-react-native/icons/send";
+import Pencil from "lucide-react-native/icons/pencil";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
 import type { Draft } from "../../jobs/open-job.ts";
 import { ANSWER_MAX } from "../../jobs/press.ts";
+import { directionOf } from "../../languages.ts";
 import { nameOfLanguage, UNKNOWN_LANGUAGE } from "../../language-names.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Field } from "../../parts/Field.tsx";
+import { Marked } from "../../parts/Marked.tsx";
+import { Option } from "../../parts/Option.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
-import { Rows } from "../../parts/Rows.tsx";
-import { Tick } from "../../parts/Tick.tsx";
+import { Toggle } from "../../parts/Toggle.tsx";
 import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words } from "../../parts/Words.tsx";
-import { useLanguage } from "../../theme/look.tsx";
+import { useDirection, useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { Choice } from "../Choice.tsx";
+import { needMark } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 
 type Asked = PhoneJob["questions"][number];
@@ -90,101 +92,147 @@ interface AnswerProps extends QuestionProps {
   readonly write: (draft: Draft) => void;
 }
 
-/** An answer in the person's words. Where the form has options, the one picked is sent instead. */
-function Answer({ asked, open, job, off, sending, draft, write }: AnswerProps) {
+/** The field for an answer in the person's own words. */
+function Own({ asked, sending, draft, write }: AnswerProps) {
   const { t } = useTranslation();
   const { part, ...typing } = useOverKeyboard();
-  const { options = [], number } = asked;
+  const picks = (asked.options ?? []).length > 0;
+  const label = picks ? t("question.other") : t("question.answer");
+  return (
+    <View ref={part} collapsable={false} style={{ gap: SPACE.s }}>
+      {picks ? null : (
+        <Words size="small" weight="strong" tone="inkMuted">
+          {label}
+        </Words>
+      )}
+      <Field
+        {...typing}
+        label={label}
+        accessibilityHint={asked.question}
+        autoFocus={picks && draft.text === ""}
+        editable={!sending}
+        value={draft.text}
+        maxLength={ANSWER_MAX}
+        onChange={(text) => write({ ...draft, text })}
+      />
+    </View>
+  );
+}
+
+/** Whether to keep the answer, and the button that sends it. */
+function SendAnswer({ asked, open, job, off, sending, draft, write }: AnswerProps) {
+  const { t } = useTranslation();
   const { text, save } = draft;
-  const label = options.length === 0 ? t("question.answer") : t("question.other");
   const send = () => {
     Keyboard.dismiss();
-    const input = { application: job.application, number, save, text: text.trim() };
+    const input = { application: job.application, number: asked.number, save, text: text.trim() };
     void open.press({ name: "answerQuestion", input });
   };
   return (
-    <View ref={part} collapsable={false} style={{ gap: SPACE.l }}>
-      <View style={{ gap: SPACE.s }}>
-        <Words size="small" weight="medium" tone="inkMuted">
-          {label}
-        </Words>
-        <Field
-          {...typing}
-          label={label}
-          accessibilityHint={asked.question}
-          editable={!sending}
-          value={options.includes(text) ? "" : text}
-          maxLength={ANSWER_MAX}
-          onChange={(next) => write({ text: next, save })}
-        />
-      </View>
+    <>
       {asked.saveable ? <Save {...{ draft, write, sending }} /> : null}
       <Button
         kind="main"
-        icon={Send}
-        pointing
         label={t("question.send")}
         hint={asked.question}
         disabled={off || text.trim() === ""}
         onPress={send}
       />
-    </View>
+    </>
+  );
+}
+
+/** The form's own options, and a last one for the person's own words. They all start at the side
+ * the form's language does, whichever language the app is in. */
+function Options(props: AnswerProps & { readonly options: readonly string[] }) {
+  const { options, asked, off, draft, write } = props;
+  const { t } = useTranslation();
+  const direction = directionOf(options.join(" "), directionOf(asked.question, useDirection()));
+  const [own, setOwn] = useState(() => draft.text !== "" && !options.includes(draft.text));
+  return (
+    <>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={asked.question}
+        style={{ gap: SPACE.s }}
+      >
+        {options.map((option) => (
+          <Option
+            key={option}
+            label={option}
+            direction={direction}
+            chosen={!own && option === draft.text}
+            disabled={off}
+            onChoose={() => {
+              setOwn(false);
+              write({ ...draft, text: option });
+            }}
+          />
+        ))}
+        <Option
+          label={t("question.other")}
+          icon={Pencil}
+          direction={direction}
+          chosen={own}
+          disabled={off}
+          onChoose={() => {
+            if (own) return;
+            setOwn(true);
+            write({ ...draft, text: "" });
+          }}
+        />
+      </View>
+      {own ? <Own {...props} /> : null}
+    </>
   );
 }
 
 function Save({ draft, write, sending }: Pick<AnswerProps, "draft" | "write" | "sending">) {
   const { t } = useTranslation();
   return (
-    <Tick
+    <Toggle
       label={t("question.save")}
-      ticked={draft.save}
+      on={draft.save}
       disabled={sending}
-      onTick={(save) => write({ ...draft, save })}
+      onTurn={(save) => write({ ...draft, save })}
     />
   );
 }
 
 /** What the agent asks, and the person's answer. */
 export function QuestionCard(props: QuestionProps) {
-  const { asked, off, sending } = props;
+  const { t } = useTranslation();
+  const { asked, sending } = props;
   const [draft, write] = useDraft(props);
-  const options = asked.yesNo === true ? [] : (asked.options ?? []);
-  const answer =
-    asked.yesNo === true ? (
-      <>
-        {asked.saveable ? <Save {...{ draft, write, sending }} /> : null}
-        <YesNo {...props} save={draft.save} />
-      </>
-    ) : (
-      <Answer {...props} {...{ draft, write }} />
-    );
+  const direction = directionOf(asked.question, useDirection());
+  const { options = [] } = asked;
+  const answering = { ...props, draft, write };
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
-        <Words weight="medium" heading>
-          {asked.question}
-        </Words>
-        {asked.original === undefined ? null : <Original {...asked.original} />}
-        {options.length === 0 ? answer : null}
-      </View>
-      {options.length === 0 ? null : (
-        <View accessibilityRole="radiogroup" accessibilityLabel={asked.question}>
-          <Rows>
-            {options.map((option) => (
-              <Choice
-                key={option}
-                label={option}
-                chosen={option === draft.text}
-                disabled={off}
-                onChoose={() => write({ ...draft, text: option })}
-              />
-            ))}
-          </Rows>
+        <Marked {...needMark("question")} text={t("job.asks")} state />
+        <View style={{ direction }}>
+          <Words size="heading" weight="strong" heading>
+            {asked.question}
+          </Words>
         </View>
-      )}
-      {options.length === 0 ? null : (
-        <View style={{ gap: SPACE.l, padding: SPACE.l }}>{answer}</View>
-      )}
+        {asked.original === undefined ? null : <Original {...asked.original} />}
+        {asked.yesNo === true ? (
+          <>
+            {asked.saveable ? <Save {...{ draft, write, sending }} /> : null}
+            <YesNo {...props} save={draft.save} />
+          </>
+        ) : (
+          <>
+            {options.length === 0 ? (
+              <Own {...answering} />
+            ) : (
+              <Options {...answering} options={options} />
+            )}
+            <SendAnswer {...answering} />
+          </>
+        )}
+      </View>
     </Card>
   );
 }

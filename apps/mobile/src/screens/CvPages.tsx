@@ -4,7 +4,7 @@ import Monitor from "lucide-react-native/icons/monitor";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { Screens } from "../app.tsx";
+import type { Screens } from "../screens.ts";
 import type { CvPages as Pages } from "../jobs/cv-pages.ts";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";

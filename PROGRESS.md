@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The phone app has its new design: tabs for Needs you and Settings, the phone's own font, a card for each thing to do, and four steps on an application. It covers every screen in English and Arabic, light and dark. The pages for Applications, CVs and a new application come next.
 - 2026-12-25 A page that keeps each answer once its field is left, as Ashby's forms do, no longer stops the agent at the next tick, choice, button or file. The agent leaves the field first in a step of its own, and a request that carries the whole form still waits for the person.
 - 2026-12-25 The end-to-end tests of the phone's waiting line wait until the agent has its task and has read the job. A made-up form names the one address it can send to, as CodeQL asked.
 - 2026-12-25 A notification tells when a refused button left a form with the person. Start now keeps a snooze or a settle that came first, and what a removed phone had pressed waits for the person's own Continue. The phone leads on only from an application that is done and at rest (council on `phone-line`, round 2). Start now and Continue on a phone open no form for an application whose copy was sent, as at the computer, and one in the line still gives that notice.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What a person types for Codex, arguments and variables, reaches it as typed and wins over ApplyCalm's own settings. No screen offers the two fields yet.
 - 2026-12-25 A copy shares its browser profile only once it is saved, keeps a government portal as one, and lets go of a step that turned out to be no application. A CV given up starts the turn that was due, and a pack made for an earlier CV can't be used.
 - 2026-12-25 Making a copy of an application never clears or removes a folder of files that was there before it, also when a file cannot be copied. It opens each file before it judges it, so a link put in a file's place is never followed.
-- 2026-12-25 A second application for one job is called a copy on every screen. The menu of a row is one line taller for "Try another CV", so Delete stays in sight in the smallest window. A button that can't be used says why, a step that failed says so, and a new end-to-end test asks the app from the page and from a phone to send a held form before the person was told.

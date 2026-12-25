@@ -9,40 +9,8 @@ import { LANGUAGES } from "./src/languages.ts";
 import { PRIVATE_RANGES } from "./src/link/private-addresses.ts";
 import { withCheckedSockets, withoutPicture } from "./src/native-code.ts";
 import { SYSTEM_WORDS } from "./src/native-text.ts";
-import { FACE, WEIGHT } from "./src/theme/tokens.ts";
 
 const ID = "com.applycalm.mobile";
-const LATIN = "node_modules/@expo-google-fonts/ibm-plex-sans";
-const ARABIC = "node_modules/@expo-google-fonts/ibm-plex-sans-arabic";
-/** The two faces, each in the weights the app uses. */
-const FACES = [
-  {
-    fontFamily: FACE.en,
-    files: {
-      regular: `${LATIN}/400Regular/IBMPlexSans_400Regular.ttf`,
-      medium: `${LATIN}/500Medium/IBMPlexSans_500Medium.ttf`,
-    },
-  },
-  {
-    fontFamily: FACE.ar,
-    files: {
-      regular: `${ARABIC}/400Regular/IBMPlexSansArabic_400Regular.ttf`,
-      medium: `${ARABIC}/500Medium/IBMPlexSansArabic_500Medium.ttf`,
-    },
-  },
-];
-const FONTS = {
-  ios: { fonts: FACES.flatMap(({ files }) => Object.values(files)) },
-  android: {
-    fonts: FACES.map(({ fontFamily, files }) => ({
-      fontFamily,
-      fontDefinitions: [
-        { path: files.regular, weight: Number(WEIGHT.regular) },
-        { path: files.medium, weight: Number(WEIGHT.medium) },
-      ],
-    })),
-  },
-};
 
 // The connection is encrypted inside a plain one (ARCHITECTURE §8), and only to private addresses.
 // link/private-addresses.ts holds the app to them on both systems, as React Native's WebSocket goes
@@ -124,7 +92,6 @@ const config: ExpoConfig = {
     ["expo-secure-store", { faceIDPermission: false }],
     ["expo-localization", { supportedLocales: [...LANGUAGES] }],
     ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
-    ["expo-font", FONTS],
   ],
 };
 

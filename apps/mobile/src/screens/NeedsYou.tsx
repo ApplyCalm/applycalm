@@ -7,15 +7,20 @@ import { Banner } from "../parts/Banner.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
+import { SectionTitle } from "../parts/SectionTitle.tsx";
+import { useTileSide } from "../parts/Tile.tsx";
 import { linePresses } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
-import { CORNER, LINE_HEIGHT, MOST, SIZE, SPACE } from "../theme/tokens.ts";
+import { CORNER, LINE_HEIGHT, SIDE, SIZE, SPACE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useLinePresses, useLink } from "../use.ts";
 import { ToldBanner } from "./application/Told.tsx";
+import { AFTER_INITIAL } from "./ApplicationRow.tsx";
 import { atWorkBeside } from "./line-rows.ts";
 import { LineCard } from "./LineCard.tsx";
+import { needGroups } from "./need-groups.ts";
 import { NeedRow } from "./NeedRow.tsx";
 import { overLists } from "./pinned.ts";
+import { ReadyCard } from "./ReadyCard.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 import { WorkingRow } from "./WorkingRow.tsx";
 
@@ -25,7 +30,7 @@ const WAITING_ROWS = ["first", "second", "third"] as const;
 /** The company, the role and what waits: how wide each bar is, and the text it stands for. */
 const BARS = [
   ["45%", "body"],
-  ["70%", "body"],
+  ["70%", "small"],
   ["60%", "small"],
 ] as const;
 
@@ -36,7 +41,7 @@ function Loading() {
   const beside = useBeside();
   const { fontScale } = useWindowDimensions();
   const bar = { borderRadius: CORNER.chip, backgroundColor: colours.lit };
-  const side = SPACE.xxl * Math.max(1, Math.min(fontScale, MOST.mark));
+  const side = useTileSide(SIDE.tile);
   // A bar is as tall as the letters and stands in a line of the text's own height.
   const line = (size: "body" | "small") => ({
     height: SIZE[size] * fontScale,
@@ -44,10 +49,10 @@ function Loading() {
   });
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={t("needs.loading")}>
-      <Card>
+      <Card inset={AFTER_INITIAL}>
         {WAITING_ROWS.map((row) => (
           <View key={row} style={{ flexDirection: beside, gap: SPACE.m, padding: SPACE.l }}>
-            <View style={{ ...bar, width: side, height: side }} />
+            <View style={{ ...bar, borderRadius: CORNER.tile, width: side, height: side }} />
             <View style={{ flexGrow: 1 }}>
               {BARS.map(([width, size]) => (
                 <View key={width} style={{ ...bar, ...line(size), width }} />
@@ -71,12 +76,27 @@ function List({ waiting }: { readonly waiting: Needs["waiting"] }) {
         help={t("needs.noneHelp")}
       />
     );
+  const { ready, answer } = needGroups(waiting);
   return (
-    <Card>
-      {waiting.map((need) => (
-        <NeedRow key={`${need.application} ${need.key}`} need={need} />
-      ))}
-    </Card>
+    <>
+      {ready.length === 0 ? null : (
+        <View style={{ gap: SPACE.s }}>
+          <SectionTitle>{t("needs.readyGroup")}</SectionTitle>
+          <View style={{ gap: SPACE.m }}>
+            {ready.map((need) => (
+              <ReadyCard key={`${need.application} ${need.key}`} need={need} />
+            ))}
+          </View>
+        </View>
+      )}
+      {answer.length === 0 ? null : (
+        <Card title={t("needs.answerGroup")} inset={AFTER_INITIAL}>
+          {answer.map((need) => (
+            <NeedRow key={`${need.application} ${need.key}`} need={need} />
+          ))}
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -101,7 +121,7 @@ function Lists({ view }: ListsProps) {
         />
       )}
       {atWork.length === 0 ? null : (
-        <Card title={t("needs.workingOn")}>
+        <Card title={t("needs.workingOn")} inset={AFTER_INITIAL}>
           {atWork.map(({ working, ...of }) => (
             <WorkingRow key={of.application} of={of} working={working === true} />
           ))}
@@ -131,23 +151,26 @@ function Pinned({ closed, away }: { readonly closed: boolean; readonly away: boo
 
 /** Every application at work and what it waits for, or why the phone cannot say. */
 export function NeedsYou() {
+  const { t } = useTranslation();
+  const title = t("needs.title");
   const view = useLink();
   const paired = view.state === "paired" ? view : undefined;
   const closed = useHeld(
     paired !== undefined && (paired.connection !== "open" || paired.old),
     QUIET_MS,
   );
-  if (paired === undefined) return <Page>{null}</Page>;
+  if (paired === undefined) return <Page large={title}>{null}</Page>;
   const { connection, waiting } = paired;
   if (isOutdated(connection))
     return (
-      <Page>
+      <Page large={title}>
         <OutdatedNotice app={connection} />
       </Page>
     );
-  if (waiting === undefined) return <Page>{connection === "away" ? <Away /> : <Loading />}</Page>;
+  if (waiting === undefined)
+    return <Page large={title}>{connection === "away" ? <Away /> : <Loading />}</Page>;
   return (
-    <Page pinned={<Pinned closed={closed} away={connection === "away"} />}>
+    <Page large={title} pinned={<Pinned closed={closed} away={connection === "away"} />}>
       <Lists view={{ ...paired, waiting }} />
     </Page>
   );

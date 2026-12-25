@@ -96,7 +96,7 @@ function Comment({ open, sending, review, index, text }: CommentProps) {
   const write = (next: string | undefined) => open.set(commenting(review, index, next));
   return (
     <View ref={part} collapsable={false} style={{ gap: SPACE.s }}>
-      <Words size="small" weight="medium" tone="inkMuted">
+      <Words size="small" weight="strong" tone="inkMuted">
         {t("cv.commentLabel")}
       </Words>
       <Field
@@ -141,6 +141,7 @@ function Decide(props: ChangeProps) {
     <View style={{ marginBottom: -SPACE.s }}>
       <View style={ROW}>
         <Toggle
+          fills
           label={t("cv.keep")}
           hint={about}
           on={isKept(changes, review, index)}
@@ -172,7 +173,7 @@ export function CvChange(props: ChangeProps) {
         <LineOf key={`${line.change.kind} ${line.text}`} {...{ line, kept }} />
       ))}
       {change.sources.map((source) => (
-        <Words key={source} size="small" tone="accent">
+        <Words key={source} size="small" tone="link">
           {t("cv.from", { entry: isolated(source) })}
         </Words>
       ))}
@@ -184,7 +185,7 @@ export function CvChange(props: ChangeProps) {
           </Captioned>
         ))}
       {revising ? (
-        <Words size="small" weight="medium" tone="inkMuted">
+        <Words size="small" weight="strong" tone="inkMuted">
           {kept ? t("cv.kept") : t("cv.dropped")}
         </Words>
       ) : (

@@ -51,7 +51,7 @@ function Options({ rows, onPick, head, foot }: OptionsProps) {
           <View
             style={{ paddingHorizontal: SPACE.xl, paddingTop: SPACE.l, paddingBottom: SPACE.s }}
           >
-            <Words size="small" weight="medium" tone="inkMuted" heading>
+            <Words size="small" weight="strong" tone="inkMuted" heading>
               {item.heading}
             </Words>
           </View>

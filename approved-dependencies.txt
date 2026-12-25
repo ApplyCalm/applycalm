@@ -52,8 +52,5 @@ expo-crypto: AES-GCM and random bytes of the phone's own system, for the phone l
 @noble/hashes: SHA-256 and HMAC for the phone link, as a phone's JavaScript has none.
 expo-localization: reads the phone's language, and lists the app's languages in the phone's settings.
 expo-build-properties: sets the oldest iOS and Android's plain-connection setting in the native projects.
-expo-font: puts the typefaces into the native projects.
 react-native-svg: draws the icons on a phone.
 lucide-react-native: the one icon set (DESIGN.md) for React Native.
-@expo-google-fonts/ibm-plex-sans: IBM Plex Sans as files a phone can install (DESIGN.md).
-@expo-google-fonts/ibm-plex-sans-arabic: IBM Plex Sans Arabic as files a phone can install (DESIGN.md).

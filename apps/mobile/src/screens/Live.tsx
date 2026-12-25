@@ -5,7 +5,7 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { Screens } from "../app.tsx";
+import type { Screens } from "../screens.ts";
 import type { LivePage } from "../live/live-page.ts";
 import { endedOf, lineOf } from "../live/line.ts";
 import type { PageShown } from "../live/page-shown.ts";
@@ -126,7 +126,7 @@ export function Live({ route, navigation }: Props) {
     <View
       // The second press of a double one on a sheet is meant for the sheet.
       onStartShouldSetResponderCapture={landing.holds}
-      style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}
+      style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.sunken }}
     >
       {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
       {reader ? <Banner icon={EyeOff} text={t("live.reader")} /> : null}

@@ -1,36 +1,42 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { useColours } from "../theme/look.tsx";
-import { CORNER, HAIRLINE, SPACE } from "../theme/tokens.ts";
+import { CORNER, SPACE } from "../theme/tokens.ts";
 import { Rows } from "./Rows.tsx";
+import { SectionTitle } from "./SectionTitle.tsx";
 import { Words } from "./Words.tsx";
 
 interface CardProps {
   readonly title?: string;
+  /** Quiet words under it, which say more of the whole card. */
+  readonly note?: string;
+  /** Where the lines between its rows start. */
+  readonly inset?: number;
   readonly children: ReactNode;
 }
 
 /** A group of rows on a raised ground with a hairline between them, under its own heading. */
-export function Card({ title, children }: CardProps) {
+export function Card({ title, note, inset = SPACE.l, children }: CardProps) {
   const colours = useColours();
   return (
     <View style={{ gap: SPACE.s }}>
-      {title === undefined ? null : (
-        <Words size="small" weight="medium" tone="inkMuted" heading>
-          {title}
-        </Words>
-      )}
+      {title === undefined ? null : <SectionTitle>{title}</SectionTitle>}
       <View
         style={{
           overflow: "hidden",
           borderRadius: CORNER.card,
-          borderWidth: HAIRLINE,
-          borderColor: colours.line,
           backgroundColor: colours.raised,
         }}
       >
-        <Rows>{children}</Rows>
+        <Rows inset={inset}>{children}</Rows>
       </View>
+      {note === undefined ? null : (
+        <View style={{ paddingHorizontal: SPACE.xs }}>
+          <Words size="meta" tone="inkMuted">
+            {note}
+          </Words>
+        </View>
+      )}
     </View>
   );
 }

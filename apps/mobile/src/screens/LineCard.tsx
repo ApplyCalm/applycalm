@@ -1,5 +1,4 @@
 import Ellipsis from "lucide-react-native/icons/ellipsis";
-import Play from "lucide-react-native/icons/play";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -10,7 +9,7 @@ import { IconButton } from "../parts/IconButton.tsx";
 import { Marked } from "../parts/Marked.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
-import { ApplicationRow } from "./ApplicationRow.tsx";
+import { AFTER_INITIAL, ApplicationRow } from "./ApplicationRow.tsx";
 import { type Line, lineRows, stillOpen, waitsUntilContinue } from "./line-rows.ts";
 import { reasonOf, WAITS } from "./line-words.ts";
 import { LineSheet } from "./LineSheet.tsx";
@@ -30,7 +29,7 @@ function AfterRestart({ off, onPress }: Pick<LineCardProps, "off" | "onPress">) 
     <View style={{ gap: SPACE.l, padding: SPACE.l }}>
       <Words>{t("line.afterRestart")}</Words>
       <Button
-        icon={Play}
+        kind="main"
         label={t("line.goOn")}
         disabled={off}
         onPress={() => onPress({ name: "goOnWithLine" })}
@@ -50,7 +49,7 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
   const shown = rows.find(({ application }) => application === still);
   return (
     <>
-      <Card title={t("line.title")}>
+      <Card title={t("line.title")} inset={AFTER_INITIAL}>
         {waitsUntilContinue(line) ? <AfterRestart {...{ off, onPress }} /> : null}
         {rows.every(({ room }) => room) ? null : (
           <View style={{ padding: SPACE.l }}>
@@ -74,7 +73,7 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
               />
             }
           >
-            <Marked {...WAITS} text={reasonOf(t, row)} />
+            <Marked {...WAITS} text={reasonOf(t, row)} state />
           </ApplicationRow>
         ))}
       </Card>

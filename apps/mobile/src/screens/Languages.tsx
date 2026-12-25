@@ -1,15 +1,15 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Screens } from "../app.tsx";
+import type { Screens } from "../screens.ts";
 import { choiceOf, type Fit } from "../jobs/fit-choice.ts";
 import { languageChoices, languagesWith } from "../language-choices.ts";
 import { Field } from "../parts/Field.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useColours, useLanguage } from "../theme/look.tsx";
-import { HAIRLINE, SPACE, WIDEST } from "../theme/tokens.ts";
+import { CORNER, HAIRLINE, SPACE, WIDEST } from "../theme/tokens.ts";
 import { useJob } from "../use.ts";
 import { Choice } from "./Choice.tsx";
 
@@ -18,6 +18,41 @@ const IN_THE_MIDDLE = { width: "100%", maxWidth: WIDEST, alignSelf: "center" } a
 function Line() {
   const colours = useColours();
   return <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />;
+}
+
+/** The line between two rows, which starts where their words do. */
+function Between() {
+  const colours = useColours();
+  return (
+    <View style={{ paddingStart: SPACE.l, backgroundColor: colours.raised }}>
+      <Line />
+    </View>
+  );
+}
+
+interface EndsProps {
+  readonly first: boolean;
+  readonly last: boolean;
+  readonly children: ReactNode;
+}
+
+/** Rounds the ends of the list, whose rows are drawn one by one, to a card's corners. */
+function Ends({ first, last, children }: EndsProps) {
+  const top = first ? CORNER.card : 0;
+  const bottom = last ? CORNER.card : 0;
+  return (
+    <View
+      style={{
+        overflow: "hidden",
+        borderTopStartRadius: top,
+        borderTopEndRadius: top,
+        borderBottomStartRadius: bottom,
+        borderBottomEndRadius: bottom,
+      }}
+    >
+      {children}
+    </View>
+  );
 }
 
 interface FoundProps {
@@ -31,36 +66,37 @@ interface FoundProps {
 function Found({ fit, chosen, typed, onPick }: FoundProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const colours = useColours();
   const { bottom } = useSafeAreaInsets();
   const { language: posting, cvs } = fit;
   const choices = useMemo(
     () => languageChoices([posting, ...cvs.map((cv) => cv.language)], language),
     [posting, cvs, language],
   );
+  const found = languagesWith(choices, typed);
   return (
     <FlatList
-      data={languagesWith(choices, typed)}
+      data={found}
       keyExtractor={({ code }) => code}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
       initialNumToRender={20}
-      style={{ backgroundColor: colours.raised }}
-      contentContainerStyle={{ ...IN_THE_MIDDLE, paddingBottom: bottom + SPACE.xl }}
-      ItemSeparatorComponent={Line}
-      ListEmptyComponent={
-        <View style={{ padding: SPACE.l }}>
-          <Words tone="inkMuted">{t("picker.none")}</Words>
-        </View>
-      }
-      renderItem={({ item: { code, name } }) => (
-        <Choice
-          label={name}
-          note={code === posting ? t("fit.postingLanguage") : undefined}
-          chosen={code === chosen}
-          onChoose={() => onPick(code)}
-        />
+      contentContainerStyle={{
+        ...IN_THE_MIDDLE,
+        padding: SPACE.l,
+        paddingBottom: bottom + SPACE.xl,
+      }}
+      ItemSeparatorComponent={Between}
+      ListEmptyComponent={<Words tone="inkMuted">{t("picker.none")}</Words>}
+      renderItem={({ item: { code, name }, index }) => (
+        <Ends first={index === 0} last={index === found.length - 1}>
+          <Choice
+            label={name}
+            note={code === posting ? t("fit.postingLanguage") : undefined}
+            chosen={code === chosen}
+            onChoose={() => onPick(code)}
+          />
+        </Ends>
       )}
     />
   );

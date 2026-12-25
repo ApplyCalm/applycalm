@@ -5,7 +5,6 @@ import { useColours, useLanguage } from "../theme/look.tsx";
 import {
   BELOW,
   type Colours,
-  FACE,
   LINE_HEIGHT,
   MOST,
   SIZE,
@@ -36,7 +35,11 @@ export interface WordsProps extends Pick<
   readonly fills?: boolean;
 }
 
-/** Every text of the app, in the language's face and growing with the phone's own text size. */
+/** How far the two largest sizes grow. The others grow as far as the phone's own text does. */
+const mostOf = (size: Size) =>
+  size === "title" || size === "large" ? { maxFontSizeMultiplier: MOST[size] } : {};
+
+/** Every text of the app, in the phone's own typeface and growing with its text size. */
 export function Words(props: WordsProps) {
   const {
     size = "body",
@@ -54,14 +57,13 @@ export function Words(props: WordsProps) {
   const below = Math.ceil(SIZE[size] * BELOW[language] * PixelRatio.getFontScale());
   return (
     <Text
-      {...(size === "title" ? { maxFontSizeMultiplier: MOST.title } : {})}
+      {...mostOf(size)}
       {...text}
       {...(heading === true ? { accessibilityRole: "header" as const } : {})}
       style={{
         color: colours[tone],
         flexShrink: 1,
         ...(fills === true ? { flexGrow: 1 } : {}),
-        fontFamily: FACE[language],
         fontSize: SIZE[size],
         fontWeight: WEIGHT[weight],
         lineHeight: Math.round(SIZE[size] * LINE_HEIGHT[language]),

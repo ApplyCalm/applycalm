@@ -1,7 +1,3 @@
-import ArrowDown from "lucide-react-native/icons/arrow-down";
-import ArrowUp from "lucide-react-native/icons/arrow-up";
-import Play from "lucide-react-native/icons/play";
-import X from "lucide-react-native/icons/x";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import type { LinePress } from "../jobs/line-presses.ts";
@@ -55,25 +51,17 @@ export function LineSheet({ row, off, onPress, onClose }: LineSheetProps) {
         {roomy ? null : title}
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingVertical: SPACE.l }}>
           <Button
-            icon={Play}
             label={t("line.start")}
             disabled={off || !room}
             onPress={last({ name: "startWaiting", input: application })}
           />
+          <Button label={t("needs.moveUp")} disabled={off || up === undefined} onPress={move(up)} />
           <Button
-            icon={ArrowUp}
-            label={t("needs.moveUp")}
-            disabled={off || up === undefined}
-            onPress={move(up)}
-          />
-          <Button
-            icon={ArrowDown}
             label={t("needs.moveDown")}
             disabled={off || down === undefined}
             onPress={move(down)}
           />
           <Button
-            icon={X}
             label={t("line.remove")}
             disabled={off}
             onPress={last({ name: "stopJob", input: { application, inLine: true } })}

@@ -1,7 +1,5 @@
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import Hand from "lucide-react-native/icons/hand";
-import Send from "lucide-react-native/icons/send";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PixelRatio, View } from "react-native";
@@ -81,7 +79,7 @@ export function ControlBar({ page, shown, line, ready, raised, onSend }: Control
         paddingHorizontal: SPACE.l,
         borderTopWidth: HAIRLINE,
         borderTopColor: colours.line,
-        backgroundColor: colours.surface,
+        backgroundColor: colours.sunken,
       }}
     >
       {typing === undefined ? (
@@ -102,8 +100,6 @@ function SendIt({ ready, onSend }: { readonly ready: boolean; readonly onSend: (
   return (
     <Button
       kind="main"
-      icon={Send}
-      pointing
       label={t("feed.sendIt")}
       disabled={!ready}
       maxFontSizeMultiplier={MOST.bar}
@@ -151,7 +147,6 @@ function Buttons({ page, shown, ready }: Pick<ControlBarProps, "page" | "shown" 
         ) : (
           <Button
             kind="main"
-            icon={Hand}
             label={t("browser.takeControl")}
             disabled={!ready || locked !== null || drawn === undefined}
             maxFontSizeMultiplier={MOST.bar}

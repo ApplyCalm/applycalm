@@ -25,7 +25,7 @@ export function Cover() {
         ...StyleSheet.absoluteFill,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: colours.surface,
+        backgroundColor: colours.sunken,
       }}
     >
       <Mark />

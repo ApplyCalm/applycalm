@@ -14,15 +14,22 @@ export interface Mark {
 interface MarkedProps extends Mark {
   readonly text: string;
   readonly size?: "small" | "body";
+  /** How something stands, which its words say in the icon's colour and in a strong weight. */
+  readonly state?: boolean;
 }
 
 /** A line behind the icon that says the same. */
-export function Marked({ icon, tone, full = false, text, size = "small" }: MarkedProps) {
+export function Marked(props: MarkedProps) {
+  const { icon, tone, full = false, text, size = "small", state = false } = props;
   const beside = useBeside();
   return (
     <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}>
       <Icon {...{ icon, tone, full }} before={size} />
-      <Words size={size} fills={beside === "row"}>
+      <Words
+        size={size}
+        fills={beside === "row"}
+        {...(state ? { tone, weight: "strong" as const } : {})}
+      >
         {text}
       </Words>
     </View>

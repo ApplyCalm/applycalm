@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { landing } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
-import { CORNER, HAIRLINE, SPACE, WIDEST } from "../theme/tokens.ts";
+import { CORNER, SPACE, WIDEST } from "../theme/tokens.ts";
 import { Cover } from "./Cover.tsx";
 
 interface SheetProps {
@@ -52,9 +52,7 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
               width: "100%",
               maxWidth: WIDEST,
               alignSelf: "center",
-              borderRadius: CORNER.sheet,
-              borderWidth: HAIRLINE,
-              borderColor: colours.lineStrong,
+              borderRadius: CORNER.card,
               backgroundColor: colours.raised,
               // A list at large text ends at the edge, and its rows have a ground of their own.
               overflow: "hidden",

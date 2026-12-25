@@ -1,5 +1,4 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import ScanQrCode from "lucide-react-native/icons/scan-qr-code";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +29,7 @@ export function Scanner({ onCode }: { readonly onCode: (text: string) => void })
   }, [look]);
   if (camera === "open" && inView)
     return (
-      <View style={{ height: CAMERA_HEIGHT, overflow: "hidden", borderRadius: CORNER.sheet }}>
+      <View style={{ height: CAMERA_HEIGHT, overflow: "hidden", borderRadius: CORNER.card }}>
         <CameraView
           accessible
           accessibilityLabel={t("connect.camera")}
@@ -51,7 +50,7 @@ export function Scanner({ onCode }: { readonly onCode: (text: string) => void })
   return (
     <View style={{ gap: SPACE.m }}>
       {problem[camera] === undefined ? null : <Said>{problem[camera]}</Said>}
-      <Button kind="main" icon={ScanQrCode} label={t("connect.scan")} onPress={() => void open()} />
+      <Button kind="main" label={t("connect.scan")} onPress={() => void open()} />
       {camera === "off" ? (
         <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
       ) : null}

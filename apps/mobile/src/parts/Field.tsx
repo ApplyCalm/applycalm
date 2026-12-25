@@ -1,7 +1,6 @@
 import { TextInput, type TextInputProps } from "react-native";
-import { faceLanguage } from "../languages.ts";
-import { useColours, useLanguage } from "../theme/look.tsx";
-import { CORNER, FACE, HAIRLINE, OFF, SIZE, SPACE, TOUCH } from "../theme/tokens.ts";
+import { useColours } from "../theme/look.tsx";
+import { CORNER, HAIRLINE, OFF, SIZE, SPACE, TOUCH } from "../theme/tokens.ts";
 
 interface FieldProps extends Pick<
   TextInputProps,
@@ -32,7 +31,6 @@ interface FieldProps extends Pick<
 export function Field(props: FieldProps) {
   const { label, onChange, wrong = false, onSubmit, short = false, code = false, ...input } = props;
   const colours = useColours();
-  const language = faceLanguage(input.value, useLanguage());
   return (
     <TextInput
       {...input}
@@ -50,9 +48,8 @@ export function Field(props: FieldProps) {
         borderRadius: CORNER.control,
         borderWidth: HAIRLINE,
         borderColor: wrong ? colours.danger : colours.lineStrong,
-        backgroundColor: colours.raised,
+        backgroundColor: colours.sunken,
         color: colours.ink,
-        fontFamily: FACE[language],
         fontSize: SIZE.body,
         textAlignVertical: short ? "center" : "top",
         writingDirection: code ? "ltr" : "auto",

@@ -1,6 +1,5 @@
 // What a screen shows of the computer's applications while the computer cannot be reached.
 import Download from "lucide-react-native/icons/download";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Unplug from "lucide-react-native/icons/unplug";
 import { useTranslation } from "react-i18next";
 import { Linking } from "react-native";
@@ -25,12 +24,7 @@ export function Away() {
   const { t } = useTranslation();
   return (
     <Notice icon={Unplug} tone="attention" title={t("needs.away")} help={t("needs.awayHelp")}>
-      <Button
-        kind="main"
-        icon={RotateCw}
-        label={t("action.connectAgain")}
-        onPress={() => link.front()}
-      />
+      <Button kind="main" label={t("action.connectAgain")} onPress={() => link.front()} />
       <Button label={t("action.phoneSettings")} onPress={() => void Linking.openSettings()} />
     </Notice>
   );
