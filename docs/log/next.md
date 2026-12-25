@@ -178,7 +178,7 @@ The open items of [PROGRESS.md](../../PROGRESS.md), by the numbers its text, the
 174. Done.
 175. Done.
 176. Done.
-177. Find why `held.e2e.ts` hung 120 s on its first test on 2026-12-10 (`person-fields`).
+177. Find why `held.e2e.ts` hung 120 s on its first test on 2026-12-10 (`person-fields`). One cause of a hang there was found and fixed on 2026-12-25: a run asked a frame's page for its title while the frame moved to its next page. Nothing shows that it was the one of 2026-12-10, so take this up only if the hang is seen again.
 178. Done.
 179. Keep the guard's readings of a group between calls, to read a long question faster (rule 28; `ask-sensitive`).
 180. Done.

@@ -7,15 +7,21 @@ import { actTab } from "@applycalm/browser-engine/act";
 import { elementsOf } from "@applycalm/browser-engine/elements";
 import { dropForms, type FormEnd, type HeldForm, sendForm } from "@applycalm/browser-engine/held";
 import { navigateTab } from "@applycalm/browser-engine/navigate";
+import { frameIdOf } from "@applycalm/browser-engine/frames";
 import { type PageReader, pageReaderFor } from "@applycalm/browser-engine/snapshot";
 import { openTab } from "@applycalm/browser-engine/tab";
 import { movedBackToHttp } from "./tab-held-moves.ts";
+import { endsInTime, waitsFor } from "./tab-waits.ts";
 import { app, BrowserWindow, type WebContents, type WebFrameMain } from "electron";
 
 const SIZE = { width: 1000, height: 800 };
 const SENDS = 'document.querySelector("form").requestSubmit()';
 // Chooses March in the page's list, which sends its form.
 const MARCH_SENT = `document.getElementById("start").value = "March"; ${SENDS}`;
+
+// Ends once a page, or a frame, has loaded with the pages of its own frames.
+const LOADED =
+  'new Promise((done) => document.readyState === "complete" ? done(true) : addEventListener("load", () => done(true)))';
 
 /** What the form watch heard. It emits "held" and "ended" as it hears each. */
 interface Heard {
@@ -41,7 +47,7 @@ interface Tab {
 
 /** The next form the watch hears held. */
 async function nextHeld(heard: Heard): Promise<HeldForm> {
-  const [form]: unknown[] = await once(heard.events, "held");
+  const [form]: unknown[] = await waitsFor("a form to be held", once(heard.events, "held"));
   const found = heard.held.find((each) => each === form);
   if (found === undefined) throw new Error("The watch heard a form it never kept");
   return found;
@@ -52,16 +58,18 @@ async function endOf(heard: Heard, id: string): Promise<FormEnd> {
   for (;;) {
     const seen = heard.ended.find((each) => each.id === id);
     if (seen !== undefined) return seen.end;
-    await once(heard.events, "ended");
+    await waitsFor("a form to end", once(heard.events, "ended"));
   }
 }
 
 async function openPage(tab: Tab, path: string): Promise<void> {
-  await navigateTab(tab.page, tab.reader, new URL(path, tab.server).href, { kind: "job-link" });
-  // The page's load waits for its frames' own pages.
-  await tab.page.mainFrame.executeJavaScript(
-    'new Promise((done) => document.readyState === "complete" ? done(true) : addEventListener("load", () => done(true)))',
+  const address = new URL(path, tab.server).href;
+  await waitsFor(
+    `${path} to open`,
+    navigateTab(tab.page, tab.reader, address, { kind: "job-link" }),
   );
+  // The page's load waits for its frames' own pages.
+  await waitsFor(`${path} to load`, tab.page.mainFrame.executeJavaScript(LOADED));
 }
 
 async function refOf(reader: PageReader, role: string, name: string): Promise<string> {
@@ -77,7 +85,8 @@ async function chooseMarch(tab: Tab) {
   const ref = await refOf(tab.reader, "combobox", "Start date");
   const scope = { folder: "", confirmedSites: [tab.server], ended: new AbortController().signal };
   const started = Date.now();
-  const answer = await actTab(tab.reader, scope, { kind: "select", ref, option: "March" });
+  const acting = actTab(tab.reader, scope, { kind: "select", ref, option: "March" });
+  const answer = await waitsFor("the agent's choice of March", acting);
   return { answer, actMs: Date.now() - started };
 }
 
@@ -85,7 +94,7 @@ async function chooseMarch(tab: Tab) {
 async function afterLoad(page: WebContents, send: () => boolean) {
   const stopped = once(page, "did-stop-loading");
   const sent = send();
-  await stopped;
+  await waitsFor("the page to stop loading", stopped);
   const title: unknown = await page.mainFrame.executeJavaScript("document.title");
   return { sent, title };
 }
@@ -134,7 +143,7 @@ async function opening(tab: Tab) {
   });
   const held = nextHeld(tab.heard);
   const chose = await chooseMarch(tab);
-  const opened = await made;
+  const opened = await waitsFor("the new window's tab", made);
   const form = await held;
   return { chose, opened, form, committed: committed(opened) };
 }
@@ -150,7 +159,7 @@ async function sendToNewWindow(tab: Tab, target: string, action?: string): Promi
     app.once("web-contents-created", (_event, opened) => resolve(opened));
   });
   await tab.page.mainFrame.executeJavaScript(MARCH_SENT);
-  return made;
+  return waitsFor("the new window's tab", made);
 }
 
 /**
@@ -164,7 +173,7 @@ async function pressedAfterOpen(tab: Tab) {
   const loaded = once(opened, "did-finish-load").then(async (): Promise<unknown> =>
     opened.mainFrame.executeJavaScript("document.title"),
   );
-  const end = await Promise.race([held, loaded]);
+  const end = await waitsFor("the form to be held or sent", Promise.race([held, loaded]));
   dropForms();
   return { end };
 }
@@ -181,7 +190,7 @@ async function cancelledAtOpening(tab: Tab) {
     app.once("web-contents-created", (_event, made) => made.once("destroyed", resolve));
   });
   const opened = await sendToNewWindow(tab, "blank");
-  await closed;
+  await waitsFor("the new tab to close", closed);
   const { linesLeft } = tab.heard;
   tab.heard.linesLeft = undefined;
   return { closed: opened.isDestroyed(), linesLeft };
@@ -195,7 +204,7 @@ async function namedDropped(tab: Tab) {
   const closed = once(opened, "destroyed").then(() => "closed");
   const stopped = once(opened, "did-stop-loading").then(() => "stopped");
   dropForms();
-  return { end: await Promise.race([closed, stopped]) };
+  return { end: await waitsFor("the new tab to close or stop", Promise.race([closed, stopped])) };
 }
 
 /** The new window's tab, sent on Send it. */
@@ -211,7 +220,7 @@ async function newWindowDropped(tab: Tab) {
   const closed = once(opened, "destroyed").then(() => "closed");
   const stopped = once(opened, "did-fail-provisional-load").then(() => "stopped");
   dropForms();
-  const end = await Promise.race([closed, stopped]);
+  const end = await waitsFor("the new tab to close or stop", Promise.race([closed, stopped]));
   return { committed: before, end, ended: await endOf(tab.heard, form.id) };
 }
 
@@ -229,13 +238,22 @@ async function frameState(page: WebContents, id: number) {
   return { path: new URL(frame.url).pathname, title, value };
 }
 
-/** Waits until the frame `id` shows `title`, as each of the page's frames finishes a load. */
-async function untilTitle(page: WebContents, id: number, title: string): Promise<void> {
-  for (;;) {
-    const loaded = once(page, "did-frame-finish-load");
-    if ((await frameState(page, id)).title === title) return;
-    await loaded;
-  }
+/**
+ * Ends once the frame `id` shows the next page it loads. No script is asked of the frame before that
+ * page is in it: a page that goes while it is asked never answers, which held this run at times.
+ */
+async function nextPageIn(page: WebContents, id: number): Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const came = (...navigated: [unknown, string, number, string, boolean, number, number]) => {
+    if (frameIdOf(page, navigated[5], navigated[6]) === id) resolve();
+  };
+  page.on("did-frame-navigate", came);
+  await waitsFor("the frame's next page", promise);
+  page.off("did-frame-navigate", came);
+  await waitsFor(
+    "the frame's next page to load",
+    frameOf(page, id)?.executeJavaScript(LOADED) ?? Promise.resolve(),
+  );
 }
 
 /** The page's three frames, in the order the page lists them. */
@@ -250,7 +268,7 @@ function framesIn(page: WebContents): [WebFrameMain, WebFrameMain, WebFrameMain]
 /** Sends the form in `frame` by the page's own script, and gives the form the watch holds. */
 async function sendIn(heard: Heard, frame: WebFrameMain): Promise<HeldForm> {
   const held = nextHeld(heard);
-  await frame.executeJavaScript(SENDS);
+  await waitsFor("a page to run the script that sends its form", frame.executeJavaScript(SENDS));
   return held;
 }
 
@@ -265,8 +283,9 @@ async function twoFrames(tab: Tab) {
   const older = await sendIn(tab.heard, first);
   const newer = await sendIn(tab.heard, second);
   const firstSent = sendForm(older.id);
+  const answered = nextPageIn(tab.page, second.frameTreeNodeId);
   const secondSent = sendForm(newer.id);
-  await untilTitle(tab.page, second.frameTreeNodeId, "Application received");
+  await answered;
   return {
     named: tab.heard.replaced.get(newer.id) === older.id,
     firstSent,
@@ -295,7 +314,7 @@ async function stopChanged(tab: Tab) {
   const changed = await sendIn(tab.heard, third);
   const failed = once(tab.page, "did-fail-load");
   const newer = await sendIn(tab.heard, first);
-  const [, code]: unknown[] = await failed;
+  const [, code]: unknown[] = await waitsFor("the changed frame's load to fail", failed);
   const changedSent = sendForm(changed.id);
   dropForms();
   return { changedSent, failed: code, newerEnded: await endOf(tab.heard, newer.id) };
@@ -332,7 +351,7 @@ async function unanswered(tab: Tab) {
   const form = await sendIn(tab.heard, tab.page.mainFrame);
   const failed = once(tab.page, "did-fail-load");
   sendForm(form.id);
-  const [, code]: unknown[] = await failed;
+  const [, code]: unknown[] = await waitsFor("the page's load to fail", failed);
   return { end: await endOf(tab.heard, form.id), failed: code };
 }
 
@@ -362,7 +381,7 @@ const movedThenGone = (tab: Tab) => movedOn(tab, "moves-then-gone");
 async function pressIn(page: WebContents) {
   const noted = once(page, "before-input-event");
   page.sendInputEvent({ type: "keyDown", keyCode: "a" });
-  await noted;
+  await waitsFor("the tab to note the key", noted);
   page.sendInputEvent({ type: "keyUp", keyCode: "a" });
 }
 
@@ -474,7 +493,7 @@ export async function holdTab({ page, result }: { page: string; result: string }
   };
   const seen: Record<string, unknown> = {};
   for (const [name, run] of Object.entries(runs)) {
-    seen[name] = await run(tab);
+    seen[name] = await endsInTime<unknown>(name, () => run(tab));
     // Each run's result is kept at once, so a run that hangs leaves the ones before it to read.
     writeFileSync(result, `${JSON.stringify(seen)}\n`);
   }
