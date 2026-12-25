@@ -7,7 +7,6 @@ import { handedOver } from "@applycalm/core/fill";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { tabWithPerson } from "@applycalm/core/resume";
 import { addRunEvent } from "@applycalm/core/runs";
-import type { AskPerson } from "@applycalm/harness-bridge/asks";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startRunTools, type ToolServer } from "@applycalm/harness-bridge/tools/server";
 import { Effect, type Fiber } from "effect";
@@ -23,6 +22,7 @@ import { type FieldReads, fieldsNow } from "./job-pointed.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Confirmed } from "./job-next.ts";
 import type { JobRunOptions } from "./job-run.ts";
+import type { OwnSetup } from "./own-setup.ts";
 import { leaveSteers, type TurnSteers, withSteers } from "./job-steer.ts";
 import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
@@ -397,8 +397,7 @@ async function toolsOf(
 }
 
 type TurnScope = (TurnRun | (SearchRun & Pick<TurnRun, "agent">)) & Partial<Confirmed>;
-/** `asks` is there for a turn with the person's own setup alone. */
-type TurnSetup = { readonly over: AbortController; readonly asks: AskPerson | undefined };
+type TurnSetup = OwnSetup & { readonly over: AbortController };
 
 export async function launchTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSetup) {
   try {
@@ -473,7 +472,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   return started(
     confirmed instanceof Error
       ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.asks !== undefined, setupOf(agent)), takeTab),
+      : work(options.harness(confirmed, setup.ownSetup, setupOf(agent)), takeTab),
   );
 }
 

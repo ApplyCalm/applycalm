@@ -11,7 +11,7 @@ import { cliCatalog, cliSetup } from "../../src/main/cli-catalog.ts";
 import { runCounts } from "../../src/main/cli-runs.ts";
 import { reasonOf } from "../../src/main/cv-import-run.ts";
 import { importHarness } from "../../src/main/import-harness.ts";
-import { ownSetupAsks } from "../../src/main/own-setup.ts";
+import { turnSetup } from "../../src/main/own-setup.ts";
 import { PROVIDERS } from "../../src/main/provider-catalog.ts";
 import { checkProvider } from "../../src/main/provider-check.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
@@ -212,13 +212,13 @@ void test("a run whose tool has typed settings counts as one with the person's o
       },
       approvals: { asking: () => assert.fail("and asks by no card") },
     };
-    const asks = await ownSetupAsks(
+    const own = await turnSetup(
       runs,
       { application: 1, link: "", turn: () => assert.fail() },
       { run: 7, agent, ended: signal },
     );
-    return { asks, noted: [...ownSetups] };
+    return { ...own, noted: [...ownSetups] };
   };
-  assert.deepEqual(await asked(true), { asks: undefined, noted: [7] });
-  assert.deepEqual(await asked(false), { asks: undefined, noted: [] });
+  assert.deepEqual(await asked(true), { ownSetup: false, asks: undefined, noted: [7] });
+  assert.deepEqual(await asked(false), { ownSetup: false, asks: undefined, noted: [] });
 });

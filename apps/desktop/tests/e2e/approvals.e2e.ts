@@ -308,6 +308,26 @@ void test("a quit while a request waits is a no, which the next start shows", LI
   }
 });
 
+void test(
+  "a Codex with arguments of the person's own asks them in a locked run",
+  LIMIT,
+  async () => {
+    const args = "-c approval_policy=on-request";
+    const app = await askedApp("approvals-typed", [COMMAND], { ownSetup: false, args });
+    const { page, say, userData } = app;
+    try {
+      await press(await asking(page, say("approval.command")), say("approval.allow"));
+      await fitCard(page, say);
+      assert.deepEqual(heard(userData, COMMAND.method), [{ decision: "accept" }]);
+      const kinds = (await runsShown(page)).flatMap((run) => run.events.map(({ kind }) => kind));
+      assert.equal(kinds.includes("ownSetup"), false);
+      assertNoErrorsLogged(userData);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("a locked run refuses what Codex asks, and shows no card", LIMIT, async () => {
   const app = await askedApp("approvals-locked", [COMMAND, FILES], { ownSetup: false });
   const { page, say, userData } = app;

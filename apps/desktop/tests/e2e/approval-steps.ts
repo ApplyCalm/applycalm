@@ -26,15 +26,18 @@ interface Start {
   readonly language?: "en" | "ar";
   readonly appearance?: "light" | "dark";
   readonly ownSetup?: boolean;
+  /** The launch arguments the person typed for Codex. */
+  readonly args?: string;
 }
 
 /** The app with `asks` made on the turn after the site, and the site confirmed. */
 export async function askedApp(name: string, asks: readonly FakeAsk[], start: Start = {}) {
-  const { language = "en", appearance = "light", ownSetup = true } = start;
+  const { language = "en", appearance = "light", ownSetup = true, args } = start;
   const userData = freshFolder(name);
   const turns = [IMPORT_TURN, { calls: firstTurnCalls(FORM) }, { ...FIT_TURN, asks }];
   writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-  const options = { language, appearance, ownSetup };
+  const typed = args === undefined ? {} : { tools: { codex: { args } } };
+  const options = { language, appearance, ownSetup, ...typed };
   const app = await startApp(userData, options);
   const say = messagesOf(language);
   try {
