@@ -19,6 +19,7 @@ export const lineLooks = (
 ): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
   asks: { icon: Clock, tone: "inkMuted", text: t("job.sending") },
   message: { icon: MessageSquare, tone: "attention", text: t("live.takeToAnswer") },
+  messageThere: { icon: MessageSquare, tone: "attention", text: t("live.answerThere") },
   held: { ...holds, text: t("live.held") },
   takeToSend: { ...holds, text: t("live.takeToSend") },
   stands: { ...holds, text: t("live.stands") },

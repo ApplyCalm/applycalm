@@ -368,6 +368,7 @@
     "message": "Message from {{site}}",
     "messageHere": "Message on this page",
     "takeToAnswer": "The page shows a message and waits for an answer. Take control to read it.",
+    "answerThere": "The page shows a message and waits for an answer. Answer it on your computer.",
     "list": {
       "title": "Choose from the list",
       "cut": "This list is longer. The rest is on your computer."
