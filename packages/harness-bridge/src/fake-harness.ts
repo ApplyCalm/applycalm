@@ -8,6 +8,7 @@ import { byTime, type FakeAsk, makeAsks } from "./fake-asks.ts";
 import type { Harness, HarnessTurn } from "./harness.ts";
 import { connect, type McpReply } from "./mcp-client.ts";
 import { steersOf } from "./steer.ts";
+import type { ModelUse } from "./token-usage.ts";
 import type { LimitWindow } from "./usage-limits.ts";
 import { spawnTold, TurnPrograms } from "./turn-programs.ts";
 
@@ -38,7 +39,7 @@ export type FakeCall = typeof FakeCallSchema.Type;
  * once the file a call or a request waits for exists. A turn makes the requests of `asks` before its
  * calls, or after them where one says `afterCalls`. A turn with a `program` runs it beside its calls,
  * as a harness runs its agent, and once stopped ends only when that program has. As it starts it
- * tells of the usage limits of `limits`. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
+ * tells of the usage limits of `limits`, and of what it used as `usage` has it. Only one with the person's `ownSetup` hands them to the person, and any other refuses them.
  */
 export interface FakeEnd {
   readonly asks?: readonly FakeAsk[];
@@ -57,6 +58,7 @@ export interface FakeEnd {
   readonly reads?: (signal: AbortSignal) => Promise<void>;
   readonly program?: string;
   readonly limits?: readonly LimitWindow[];
+  readonly usage?: readonly ModelUse[];
 }
 
 // An act whose element, or a move whose link, the script names by role and name, since a ref is
@@ -179,6 +181,18 @@ function takesOf(
   return { open: steers.open, end };
 }
 
+/** What a fake turn of either kind uses of the turn it is given. */
+type FakeTurn = Pick<
+  HarnessTurn,
+  "task" | "said" | "pictures" | "started" | "takesWords" | "limits" | "usage"
+>;
+
+function begins(turn: FakeTurn, end: FakeEnd) {
+  turn.started?.();
+  if (end.limits) turn.limits?.(end.limits);
+  if (end.usage) turn.usage?.(end.usage);
+}
+
 /** The turn that ends as `made` does, or waits to be stopped, beside its `program`, if it has one. */
 function atWork<E>({ waits, program }: FakeEnd, made: Effect.Effect<string, E>) {
   const turned = waits ? Effect.andThen(made, Effect.never) : made;
@@ -211,10 +225,7 @@ export function fakeHarness(
 ): Harness<Error> {
   const { says, finds = [], ended = "completed", fails, stops, released, halted } = end;
   // A turn of either kind: its `work`, then its words and its end.
-  const scripted = (
-    turn: Pick<HarnessTurn, "task" | "said" | "pictures" | "started" | "takesWords" | "limits">,
-    work: (signal: AbortSignal) => Promise<void>,
-  ) => {
+  const scripted = (turn: FakeTurn, work: (signal: AbortSignal) => Promise<void>) => {
     if (fails !== undefined) return Effect.fail(fails);
     if (end.textOnly && turn.pictures?.length) return Effect.fail(new PicturesUnsupported());
     const steers = takesOf(end.reads, turn.takesWords, told);
@@ -223,8 +234,7 @@ export function fakeHarness(
         await end.starts?.(signal);
         // A start that ends after its turn stopped, as a file written on, never starts the turn.
         signal.throwIfAborted();
-        turn.started?.();
-        if (end.limits) turn.limits?.(end.limits);
+        begins(turn, end);
         await told?.(turn.task);
         steers.open();
         await work(signal);

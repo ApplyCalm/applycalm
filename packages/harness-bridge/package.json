@@ -30,6 +30,7 @@
     "./steer": "./src/steer.ts",
     "./typed": "./src/typed.ts",
     "./turn-programs": "./src/turn-programs.ts",
+    "./token-usage": "./src/token-usage.ts",
     "./usage-limits": "./src/usage-limits.ts",
     "./tools/import": "./src/tools/import.ts",
     "./tools/import-task": "./src/tools/import-task.ts",

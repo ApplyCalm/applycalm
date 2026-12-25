@@ -14,8 +14,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Result, Schema } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
-import type { CliProvider } from "../../src/cli/provider.ts";
+import type { CliProvider, CliSetup } from "../../src/cli/provider.ts";
 import type { Steer } from "../../src/steer.ts";
+import type { ModelUse } from "../../src/token-usage.ts";
 import type { Typed } from "../../src/typed.ts";
 import type { LimitWindow } from "../../src/usage-limits.ts";
 
@@ -120,6 +121,17 @@ async function gone(folder: string) {
     else await new Promise((done) => setImmediate(done));
 }
 
+const keepIn =
+  <A>(kept: A[]) =>
+  (told: A) =>
+    kept.push(told);
+
+const harnessOf = (provider: CliProvider, setup: CliSetup) => (model: string, effort?: string) => {
+  const made = cliHarness(() => setup, `${provider}/${model}`, effort);
+  if (!made) throw new Error("No harness");
+  return made;
+};
+
 function setupIn(folder: string, provider: CliProvider, typed?: Typed) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
   return { program: plantCli(folder, provider), env, ...(typed ? { typed } : {}) };
@@ -131,6 +143,7 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
   mkdirSync(cwd);
   const said: string[] = [];
   const limits: (readonly LimitWindow[])[] = [];
+  const used: (readonly ModelUse[])[] = [];
   const found: string[] = [];
   let starts = 0;
   let save: (() => Promise<void>) | undefined;
@@ -145,24 +158,20 @@ function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
       await save?.();
     },
   };
-  const heard = (windows: readonly LimitWindow[]) => limits.push(windows);
-  const turn = { ...base, server: SERVER, limits: heard };
+  const turn = { ...base, server: SERVER, limits: keepIn(limits), usage: keepIn(used) };
   const search = {
     ...base,
     found: async (addresses: readonly string[]) => {
       found.push(...addresses);
     },
   };
-  const harness = (model: string, effort?: string) => {
-    const made = cliHarness(() => setup, `${provider}/${model}`, effort);
-    if (!made) throw new Error("No harness");
-    return made;
-  };
+  const harness = harnessOf(provider, setup);
   return {
     cwd,
     said,
     found,
     limits,
+    used,
     starts: () => starts,
     turn: (model: string) => harness(model).runTurn(turn),
     run: (model: string, pictures: { kind: "png"; bytes: Uint8Array }[] = []) =>

@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
+- 2026-12-25 Each AI tool's client hands on what the tool itself says a turn used: tokens by kind and model, Kiro's credits, and a cost only where the tool names one. Nothing is reckoned or guessed. The first step of the Usage page.
 - 2026-12-25 A phone lists a job an outside agent suggested once you added it on the computer, and never shows its card. A test holds that.
 - 2026-12-25 A job an outside agent suggests stays apart from the copies you keep for the same job. It starts and sends none of them, and the agent hears nothing of them.
 - 2026-12-25 A suggestion's number from ApplyCalm to an outside agent stays with one posting. An answer, an Off or a key that couldn't be saved or deleted says so in Settings or on the card, also when two fail at once.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone's list, an application's screen and its Continue say the same of a next step that has not started. One whose page the person has waits there for their Hand back, and the list asks anew after a snooze, a settle and their end.
 - 2026-12-25 A phone the person removes starts nothing that its Continue or Start now still had waiting, and Start now on a phone ends the yes for a usage limit's reset, as at the computer.
 - 2026-12-25 The phone leads from a finished application to the next one that waits, and marks a ready form as applied. Its exit test finishes five local forms with the phone app's own code.
-- 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).

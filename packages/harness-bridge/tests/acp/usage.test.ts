@@ -1,0 +1,74 @@
+// What an agent says a turn used, in the shapes OpenCode, Antigravity and Kiro send.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { acpUsage } from "../../src/acp/usage.ts";
+import type { ModelUse } from "../../src/token-usage.ts";
+
+/** Keeps each account of a turn's use, the last of which stands. */
+function kept() {
+  const told: (readonly ModelUse[])[] = [];
+  return { told, hears: (used: readonly ModelUse[]) => told.push(used) };
+}
+
+const answer = (usage?: object) => ({ stopReason: "end_turn", ...(usage ? { usage } : {}) });
+const spent = { inputTokens: 10, outputTokens: 20, thoughtTokens: 5, cachedReadTokens: 100 };
+
+void test("an agent of the Agent Client Protocol counts each prompt, which add up", () => {
+  const { told, hears } = kept();
+  const usage = acpUsage(hears, "sample", {});
+  usage.answered(answer({ ...spent, totalTokens: 130 }));
+  usage.answered(answer({ ...spent, totalTokens: 130, thoughtTokens: null }));
+  usage.answered(answer());
+  const tokens = { input: 10, cacheRead: 100, cacheWrite: 0, output: 20, reasoning: 5 };
+  assert.deepEqual(told, [
+    [{ model: "sample", tokens }],
+    [
+      {
+        model: "sample",
+        tokens: { input: 20, cacheRead: 200, cacheWrite: 0, output: 40, reasoning: 5 },
+      },
+    ],
+  ]);
+});
+
+void test("OpenCode counts reasoning apart from output, and tells the session's cost in dollars", () => {
+  const { told, hears } = kept();
+  const usage = acpUsage(hears, "openai/sample", { ownKey: true, thoughtsApart: true });
+  const cost = (amount: number, currency = "USD") =>
+    usage.hear({ sessionUpdate: "usage_update", used: 1, size: 2, cost: { amount, currency } });
+  cost(0.01);
+  cost(0.03);
+  cost(9, "EUR");
+  usage.answered(answer({ ...spent, totalTokens: 135 }));
+  assert.deepEqual(told.at(-1), [
+    {
+      model: "openai/sample",
+      ownKey: true,
+      costUsd: 0.03,
+      tokens: { input: 10, cacheRead: 100, cacheWrite: 0, output: 25, reasoning: 5 },
+    },
+  ]);
+  // OpenCode says 0 for a model it has no price of.
+  const free = kept();
+  const unpriced = acpUsage(free.hears, "openai/sample", { ownKey: true });
+  const none = { amount: 0, currency: "USD" };
+  unpriced.hear({ sessionUpdate: "usage_update", used: 1, size: 2, cost: none });
+  assert.deepEqual(free.told, []);
+});
+
+void test("Kiro tells credits as each reply ends, and no tokens", () => {
+  const { told, hears } = kept();
+  const usage = acpUsage(hears, "sample", {});
+  const ends = (summary: object) =>
+    usage.hear({
+      sessionUpdate: "session_info_update",
+      _meta: { kiro: { kind: "turn_completion", promptTurnSummaries: [summary] } },
+    });
+  ends({ unit: "credit", unitPlural: "credits", usage: 0.25 });
+  ends({ unit: "credit", unitPlural: "credits", usage: 0.5 });
+  ends({ unit: "second", unitPlural: "seconds", usage: 90 });
+  assert.deepEqual(told, [
+    [{ model: "sample", credits: 0.25 }],
+    [{ model: "sample", credits: 0.75 }],
+  ]);
+});

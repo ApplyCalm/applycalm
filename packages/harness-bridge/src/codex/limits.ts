@@ -95,18 +95,26 @@ export function codexLimits(limits: HearsLimits | undefined) {
 
 const isTurnFailed = (error: unknown) => error instanceof CodexTurnFailed;
 
-/** Runs `turn` on `client`, and hands on the limits Codex tells of. A turn that ends at one says so. */
+/**
+ * Runs `turn` on `client`, and hands on the limits Codex tells of, and each event to `also`. A turn
+ * that ends at a limit says so.
+ */
 export const hearingLimits = <A, E, R>(
   client: Pick<CodexClient, "subscribe">,
   limits: HearsLimits | undefined,
   turn: Effect.Effect<A, E | CodexTurnFailed, R>,
+  also?: (event: CodexEvent) => void,
 ) =>
   Effect.scoped(
     Effect.gen(function* () {
       const events = yield* client.subscribe;
       const heard = codexLimits(limits);
+      const hear = (event: CodexEvent) => {
+        heard.hear(event);
+        also?.(event);
+      };
       const listening = yield* PubSub.take(events).pipe(
-        Effect.map(heard.hear),
+        Effect.map(hear),
         Effect.forever,
         Effect.forkScoped,
       );
@@ -114,7 +122,7 @@ export const hearingLimits = <A, E, R>(
       const rest = Fiber.interrupt(listening).pipe(
         Effect.andThen(PubSub.takeUpTo(events, Number.POSITIVE_INFINITY)),
         Effect.map((left) => {
-          for (const event of left) heard.hear(event);
+          for (const event of left) hear(event);
         }),
       );
       return yield* turn.pipe(

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { Effect, Result } from "effect";
+import type { ModelUse } from "../../src/token-usage.ts";
 import { openCodeHarness } from "../../src/opencode/harness.ts";
 
 async function testMismatchedSelection() {
@@ -35,6 +36,7 @@ async function testDirectRunRechecksKey() {
     );
     // What OpenCode had received each time the turn started.
     const starts: string[] = [];
+    const used: (readonly ModelUse[])[] = [];
     const turn = {
       cwd: join(root, "run"),
       prompt: "Sample",
@@ -46,6 +48,7 @@ async function testDirectRunRechecksKey() {
         toolTimeoutSec: 60,
       },
       started: () => starts.push(readFileSync(join(root, "calls"), "utf8")),
+      usage: (told: readonly ModelUse[]) => used.push(told),
     };
     await mkdir(turn.cwd);
     await writeFile(join(root, "connected"), "");
@@ -63,6 +66,9 @@ async function testDirectRunRechecksKey() {
     );
     // The task went out once, just after the turn started. The run refused at sign-in never started.
     assert.deepEqual(starts, ["auth\ninitialize\nsession/new\n"]);
+    // OpenCode counts thinking apart from its output, on the person's own key.
+    const tokens = { input: 1, cacheRead: 0, cacheWrite: 0, output: 5, reasoning: 3 };
+    assert.deepEqual(used, [[{ model: "openai/sample", ownKey: true, tokens }]]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

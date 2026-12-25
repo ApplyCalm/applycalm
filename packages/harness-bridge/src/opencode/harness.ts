@@ -7,6 +7,9 @@ import { checkPolicy, connections, type Installation, launchFor } from "./probe.
 
 export { AcpFailure };
 
+// OpenCode runs on the API key the person gave it, and tells thinking apart from output.
+const counts = { ownKey: true, thoughtsApart: true } as const;
+
 export function openCodeHarness(
   setup: Installation | undefined,
   choice: { readonly source: ModelSource; readonly model: string; readonly effort?: string },
@@ -38,7 +41,7 @@ export function openCodeHarness(
         try: () => openCodeCommand(launch, { ...turn, prompt }, model),
         catch: () => new AcpFailure({ step: "config" }),
       });
-      const end = yield* runAcp({ ...command, effort }, turn, model, deletionFailed);
+      const end = yield* runAcp({ ...command, effort, counts }, turn, model, deletionFailed);
       if (end !== "completed") return yield* Effect.fail(new AcpFailure({ step: "prompt" }));
       return end;
     });

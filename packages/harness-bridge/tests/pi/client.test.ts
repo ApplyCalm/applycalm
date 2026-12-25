@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { Effect, Fiber, Result } from "effect";
+import type { ModelUse } from "../../src/token-usage.ts";
 import { runPi } from "../../src/pi/client.ts";
 
 /**
@@ -21,6 +22,7 @@ async function pi(scenario: string, starts?: string[]) {
     ready: join(cwd, "ready"),
   };
   const words: string[] = [];
+  const used: (readonly ModelUse[])[] = [];
   const heard = Promise.withResolvers<void>();
   const turn = {
     cwd,
@@ -38,10 +40,11 @@ async function pi(scenario: string, starts?: string[]) {
       words.push(text);
       heard.resolve();
     },
+    usage: (told: readonly ModelUse[]) => used.push(told),
     started: () => starts?.push(readFileSync(join(cwd, "calls"), "utf8")),
   };
   const selected = { provider: "sample", id: scenario === "mismatch" ? "other" : "scripted" };
-  return { cwd, command, turn, selected, words, heard: heard.promise };
+  return { cwd, command, turn, selected, words, used, heard: heard.promise };
 }
 
 /** Runs Pi on `scenario`, and keeps in `starts` what Pi had received each time the turn started. */
@@ -121,6 +124,17 @@ async function testNormalSettlement() {
   });
 }
 
+async function testUsage() {
+  const { cwd, command, turn, selected, used } = await pi("counted");
+  try {
+    assert.equal(await Effect.runPromise(runPi(command, turn, selected)), "completed");
+    const tokens = { input: 2, cacheRead: 6, cacheWrite: 8, output: 4 };
+    assert.deepEqual(used.at(-1), [{ model: "scripted", ownKey: true, tokens, costUsd: 0.5 }]);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 async function testSupportedEffort() {
   assert.deepEqual(await run("normal", "high"), {
     end: "completed",
@@ -193,3 +207,5 @@ void describe("Pi RPC client", { concurrency: true }, () => {
       "get_state\nset_thinking_level\nget_state\n",
     ));
 });
+
+void test("a turn hears the tokens and the cost of Pi's messages, added up", testUsage);
