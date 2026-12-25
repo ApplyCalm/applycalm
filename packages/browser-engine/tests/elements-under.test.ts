@@ -215,3 +215,23 @@ speedTest(
     }
   },
 );
+
+speedTest(
+  "one heading over a long page of the same field is read in time that grows as it",
+  100,
+  () => {
+    const pages = [
+      (at: number) => `- textbox "Issued by" [ref=e${at}]`,
+      (at: number) => `- generic:\n  - text: Date\n  - textbox [ref=e${at}]`,
+    ];
+    for (const each of pages) {
+      const page = (size: number) =>
+        [
+          '- heading "Passport" [level=2]',
+          ...Array.from({ length: size }, (_, at) => each(at)),
+        ].join("\n");
+      const took = (size: number) => fewestMs(() => elementsOf(page(size)), page(1));
+      within(took(8_000), 8 * took(1_000), 40, page(1));
+    }
+  },
+);

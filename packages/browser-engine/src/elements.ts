@@ -2,9 +2,9 @@
 // by (ARCHITECTURE §4.4). A line that does not parse names no element, so the agent cannot act on it.
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
-import { isPartOfId } from "./guard/id-parts.ts";
+import { isBareDate, isPartOfId } from "./guard/id-parts.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
-import { type HeadLine, headsIn } from "./heads.ts";
+import { type HeadLine, headsIn, wordsBeforeEach } from "./heads.ts";
 
 /** What a read showed of an element: its role, its accessible name or "", and its groups. */
 export interface Seen {
@@ -320,60 +320,122 @@ function besideOf(read: Read, field: ElementLine, asked: ReadonlyMap<number, Ask
   return !nameless && (words.length === 0 || shows(words, name)) ? undefined : beside;
 }
 
-// What a page shows beside a field, which heads no group: a sign, a link and what the page answers.
-const BESIDE = new Set("alert img link log option progressbar status tooltip".split(" "));
+// What a page shows beside a field, which heads no group: a sign, a link, a tab and what the page
+// answers. What such a line holds is its own, as what a control or a heading holds is.
+const BESIDE = new Set(
+  "alert img link log menuitem option progressbar status tab tooltip".split(" "),
+);
 const LEVEL = /\[level=([1-6])\]/;
 
-/** What `line` is to the search for a heading (heads.ts). */
-function headLineOf(read: Read, line: string, element: ElementLine | undefined): HeadLine {
-  const depth = depthOf(line);
+/** A line as the search for a heading takes it, and whether what it holds is its own. */
+interface Drawn {
+  readonly line: HeadLine;
+  readonly closed: boolean;
+}
+
+/** What the line at `index` is to the search for a heading (heads.ts), which `holds` lines or not. */
+function drawnOf(read: Read, index: number, holds: boolean): Drawn {
+  const text = read.lines[index] ?? "";
+  const element = read.seenAt.get(index);
+  const depth = depthOf(text);
   const { role, name } = element?.seen ?? { role: "", name: "" };
   const words = tellsHow(name) ? "" : name;
-  if (asksIn(read, element)) return { depth, kind: "field", words };
-  if (role === "button") return { depth, kind: "button", words: "" };
-  if (ANSWERS.has(role) && role !== "option") return { depth, kind: "choice", words };
-  const says = wordsIn(line);
-  if (BESIDE.has(role) || tellsHow(says)) return { depth, kind: "none", words: "" };
-  const said = { depth, kind: "words", words: says } as const;
-  if (GROUP_ROLES.has(role) && name !== "")
-    // Any other named part of a page holds groups, as the page's title does.
-    return role.endsWith("group") ? { ...said, words, group: true } : { ...said, words, level: 1 };
-  const level = LEVEL.exec(keyPartsOf(partsOf(line)?.key ?? "")?.attributes ?? "")?.[1];
-  return level === undefined ? said : { ...said, level: Number(level) };
+  const own = (kind: HeadLine["kind"], said = "") => ({
+    line: { depth, kind, words: said },
+    closed: true,
+  });
+  if (asksIn(read, element)) return own("field", words);
+  if (role === "button") return own("button");
+  if (ANSWERS.has(role) && role !== "option") return own("choice", words);
+  if (BESIDE.has(role)) return own("none");
+  const line = { depth, kind: "words", words } as const;
+  if (role === "iframe") return { line: { ...line, words: "", holds: "frame" }, closed: false };
+  if (role === "list") return { line: { ...line, holds: "list" }, closed: false };
+  if (GROUP_ROLES.has(role) && words !== "")
+    return {
+      line: { ...line, holds: role.endsWith("group") ? "fieldset" : "part" },
+      closed: false,
+    };
+  const level = LEVEL.exec(keyPartsOf(partsOf(text)?.key ?? "")?.attributes ?? "")?.[1];
+  const said = wordsIn(text);
+  if (level !== undefined)
+    return { line: { ...line, words: said, level: Number(level) }, closed: true };
+  // A row or a cell is named by what the lines in it show.
+  return { line: { ...line, words: holds || tellsHow(said) ? "" : said }, closed: false };
 }
 
 /** The lines of `read` as the search for a heading takes them, those a control holds left out. */
 function headLinesOf(read: Read): HeadLine[] {
-  let control = Number.POSITIVE_INFINITY;
-  return read.lines.map((text, index) => {
-    const line = headLineOf(read, text, read.seenAt.get(index));
-    if (line.depth > control) return { ...line, kind: "none" };
-    if (line.depth !== -1) control = line.kind === "words" ? Number.POSITIVE_INFINITY : line.depth;
-    return line;
+  // A link's address and a field's placeholder are written as lines under it.
+  const depths = read.lines.map((text) => (/^\s*- \//.test(text) ? -1 : depthOf(text)));
+  let next = -1;
+  const holds = depths
+    .toReversed()
+    .map((depth) => {
+      const inside = next > depth;
+      if (depth !== -1) next = depth;
+      return inside;
+    })
+    .toReversed();
+  let closed = Number.POSITIVE_INFINITY;
+  return depths.map((depth, index) => {
+    if (depth === -1 || depth > closed) return { depth, kind: "none", words: "" };
+    const drawn = drawnOf(read, index, holds[index] === true);
+    closed = drawn.closed ? depth : Number.POSITIVE_INFINITY;
+    return drawn.line;
   });
+}
+
+/** What a field names of an ID: nothing, no more than a day, a month, a year or a date, or more. */
+type PartKind = "none" | "bare" | "part";
+
+function partKindOf(name: string): PartKind {
+  if (isBareDate(name)) return "bare";
+  return isPartOfId(name) ? "part" : "none";
+}
+
+/** Tells what each name is a part of an ID as, once for each. */
+function partReader(): (name: string) => PartKind {
+  const known = new Map<string, PartKind>();
+  return (name) => {
+    const kind = known.get(name) ?? partKindOf(name);
+    known.set(name, kind);
+    return kind;
+  };
+}
+
+/**
+ * The names a field may go by: its own, and the last words before it when they are not that. A page
+ * may link no label to a field, and Chromium then names it by its placeholder.
+ */
+function namesOf(read: Read, { ref = "", seen }: ElementLine, before: readonly string[]): string[] {
+  const own = /[\p{L}#№]/u.test(seen.name) && !tellsHow(seen.name);
+  if (!own || read.lists.has(ref)) return [seen.name, ...before];
+  return [seen.name, ...(shows(before, seen.name) ? [] : before.slice(-1))];
 }
 
 /** `found` with the words over the group of each field that names only a part of an ID. */
 function withUnder(read: Read, found: readonly ElementLine[]): ElementLine[] {
-  const parts = new Map<string, boolean>();
-  const isKnownPart = (name: string): boolean => {
-    const known = parts.get(name) ?? isPartOfId(name);
-    parts.set(name, known);
-    return known;
-  };
+  const partOf = partReader();
+  const drawn = headLinesOf(read);
+  const before = wordsBeforeEach(drawn);
   let headOver: ReturnType<typeof headsIn> | undefined;
+  // The last named group, whose name is the question of the choices in it.
+  let group: ElementLine | undefined;
   return found.map((element) => {
-    if (!asksIn(read, element)) return element;
-    const { name } = element.seen;
-    // A field with no name goes by the last words before it.
-    const own = /[\p{L}\p{N}#№]/u.test(name) && !tellsHow(name);
-    const part = own
-      ? name
-      : (saidBefore(read, element).words.findLast((one) => /\p{L}/u.test(one)) ?? "");
+    const { role, name, groups = [] } = element.seen;
+    if (GROUP_ROLES.has(role) && name !== "" && !ASKS.has(role)) group = element;
+    const chooses = ANSWERS.has(role) && role !== "option" && groups.at(-1) === group?.seen.name;
+    const asker = chooses ? group : element;
+    if (asker === undefined || (!chooses && !asksIn(read, element))) return element;
+    const names = chooses
+      ? [asker.seen.name]
+      : namesOf(read, element, before.get(element.index) ?? []);
+    const kinds = names.map(partOf);
     // One the guard knows by the words around it needs no other.
-    if (!isKnownPart(part) || isPersonsField(element.seen)) return element;
-    headOver ??= headsIn(headLinesOf(read));
-    const under = headOver(element.index);
+    if (kinds.every((kind) => kind === "none") || isPersonsField(element.seen)) return element;
+    headOver ??= headsIn(drawn);
+    const under = headOver(asker.index, !kinds.includes("part"));
     return under === undefined ? element : { ...element, seen: { ...element.seen, under } };
   });
 }

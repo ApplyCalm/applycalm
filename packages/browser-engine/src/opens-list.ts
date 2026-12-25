@@ -53,13 +53,14 @@ export const opensList = async (element: ElementHandle, role: string): Promise<b
 
 /**
  * The words the read shows beside `ref`, a button that opens a list, up to the field or the list
- * before it. Which other buttons of the read open one is asked only here, as few acts need it.
+ * before it, and those over its group that name an ID, as a field has both (elements.ts). Which
+ * other buttons of the read open one is asked only here, as few acts need it.
  */
-export async function besideButton(
+export async function wordsAtButton(
   tab: Page,
   seen: ReadonlyMap<string, Seen>,
   ref: string,
-): Promise<string | undefined> {
+): Promise<Pick<Seen, "beside" | "under">> {
   const lists = new Map([[ref, false]]);
   const buttons = [...seen].flatMap(([each, { role }]) => (role === "button" ? [each] : []));
   for (let start = 0; start < buttons.length; start += BATCH) {
@@ -72,5 +73,6 @@ export async function besideButton(
         lists.set(one, lookup.value.named);
     }
   }
-  return withLists(seen, lists).get(ref)?.beside;
+  const { beside, under } = withLists(seen, lists).get(ref) ?? {};
+  return { ...(beside === undefined ? {} : { beside }), ...(under === undefined ? {} : { under }) };
 }

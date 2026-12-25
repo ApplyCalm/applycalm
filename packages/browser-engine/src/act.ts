@@ -30,7 +30,7 @@ import {
 import { controlOfRef } from "./labelled-control.ts";
 import { withElement } from "./links.ts";
 import { mark } from "./marks.ts";
-import { besideButton } from "./opens-list.ts";
+import { wordsAtButton } from "./opens-list.ts";
 import { chosenIn, type OptionAt, opensDrawnList } from "./options.ts";
 import { PersonsTab } from "./owner.ts";
 import { postsRefused, workerStopped } from "./posts.ts";
@@ -276,13 +276,12 @@ interface OnElement {
   readonly shownNow: PageReader["shownNow"];
 }
 
-/** What the guard reads of `element`, with the words beside a button that opens a list. */
+/** What the guard reads of `element`, with the words beside and over a button that opens a list. */
 async function readControl(element: ElementHandle, on: OnElement): Promise<Control> {
   const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
   const control = { ...read, persons: on.persons };
   if (on.act.kind !== "select" || !listButton(control)) return control;
-  const beside = await besideButton(on.tab, on.all, on.act.ref);
-  return beside === undefined ? control : { ...control, beside };
+  return { ...control, ...(await wordsAtButton(on.tab, on.all, on.act.ref)) };
 }
 
 /** An element, the frame that holds it, and the address whose site it is on (frame-site.ts). */
