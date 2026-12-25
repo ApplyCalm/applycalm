@@ -303,6 +303,8 @@ void test("a copy of an earlier build's workspace opens with this build's migrat
      DROP TABLE answer_files;
      ALTER TABLE messages DROP COLUMN read_run;
      ALTER TABLE messages DROP COLUMN steered_at;
+     ALTER TABLE messages DROP COLUMN steered_words;
+     ALTER TABLE messages DROP COLUMN steered_nth;
      DROP TABLE message_clears;
      ALTER TABLE messages DROP COLUMN clear_id;
      ALTER TABLE messages DROP COLUMN fields;`,

@@ -18,12 +18,6 @@ const busy = (application: number, runs: readonly StoredRun[]) =>
     return (yield* waitingAsk(application)) !== undefined;
   });
 
-/** How often the agent of `run` had spoken as a message sent into it at `at` arrived. */
-const wordsBefore = (run: StoredRun | undefined, at: string): number => {
-  const later = run?.events.findIndex((event) => event.at > at) ?? -1;
-  return wordsIn(run && { events: later === -1 ? run.events : run.events.slice(0, later) }).length;
-};
-
 /**
  * Keeps the person's message `of` about `application`, and all that was said after it, from every
  * later turn, and says whether it did. Only a message a turn read, and no clear took, can be
@@ -36,14 +30,14 @@ export const rewindTo = (application: number, of: QueuedMessage) =>
       yield* statusOf(application);
       const runs = yield* runsOf(application);
       if (yield* busy(application, runs)) return false;
-      const [from] = yield* sql<{ run: number; steeredAt: string | null }>`
-        SELECT read_run AS run, steered_at AS steeredAt FROM messages
+      // One an earlier version kept has no place among the agent's words, so its whole run goes.
+      const [from] = yield* sql<{ run: number; nth: number; words: number }>`
+        SELECT read_run AS run, COALESCE(steered_nth, 0) AS nth, COALESCE(steered_words, 0) AS words
+        FROM messages
         WHERE id = ${of.message} AND application_id = ${application}
           AND sent_at = ${of.sentAt} AND read_run >= 0 AND clear_id IS NULL
       `;
       if (from === undefined) return false;
-      const { run, steeredAt } = from;
-      const reader = runs.find(({ id }) => id === run);
       const last = runs.at(-1);
       const [rewind] = yield* sql<{ id: number }>`
         INSERT INTO message_clears ${sql.insert({
@@ -51,16 +45,16 @@ export const rewindTo = (application: number, of: QueuedMessage) =>
           cleared_at: new Date(yield* Clock.currentTimeMillis).toISOString(),
           last_run: last?.id ?? 0,
           agent_words: wordsIn(last).length,
-          from_run: run,
-          from_words: steeredAt === null ? 0 : wordsBefore(reader, steeredAt),
+          from_run: from.run,
+          from_words: from.words,
         })} RETURNING id
       `;
-      // The order of the feed: by run, then by when the run got it, then by when it was sent.
+      // The order of the feed: by run, then by its turn among those sent into it, then as sent.
       yield* sql`
         UPDATE messages SET clear_id = ${rewind?.id ?? null}, read_run = COALESCE(read_run, ${SET_ASIDE})
         WHERE application_id = ${application} AND clear_id IS NULL AND (
           read_run IS NULL
-          OR (read_run, COALESCE(steered_at, ''), id) >= (${run}, ${steeredAt ?? ""}, ${of.message})
+          OR (read_run, COALESCE(steered_nth, 0), id) >= (${from.run}, ${from.nth}, ${of.message})
         )
       `;
       return true;

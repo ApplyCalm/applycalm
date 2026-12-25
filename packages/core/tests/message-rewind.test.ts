@@ -144,6 +144,73 @@ void test("a message sent into a turn keeps the words the agent had said before 
     assert.deepEqual(await said(folder, application), ["Before."]);
   }));
 
+/** A turn whose agent says each of `words`, with `SHORT` read after the first, at the times given. */
+const steered = async (folder: string, at: { said: number[]; read: number; kept?: number }) => {
+  const application = await atTime(folder, NOW, addApplication(JOB));
+  await sent(folder, application, LEAD, NOW);
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW, takeMessages(application));
+  const short = await sent(folder, application, SHORT, NOW);
+  const say = async (from: number, to?: number) => {
+    for (const [index, when] of at.said.slice(from, to).entries()) {
+      const text = `Word ${from + index + 1}.`;
+      await atTime(folder, NOW + when, addRunEvent(run, { kind: "agent", text }));
+    }
+  };
+  // An agent can show late that it read the message, after more of its words.
+  const kept = at.kept ?? 1;
+  await say(0, kept);
+  const read = { ...short, run, at: NOW + at.read };
+  await atTime(folder, NOW + (at.said[kept - 1] ?? 0), keepSteered(application, read));
+  await say(kept);
+  await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
+  return { application, short };
+};
+
+void test("a reply of the moment a message was read counts as said after it", () =>
+  inFolder(async (folder) => {
+    const at = { said: [1000, 3000, 4000], read: 3000, kept: 2 };
+    const { application, short } = await steered(folder, at);
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await said(folder, application), ["Word 1."]);
+    const { recentMessages } = await inStore(folder, buildHandoverBrief(application));
+    assert.deepEqual(
+      recentMessages.map(({ text }) => text),
+      [LEAD, "Word 1."],
+    );
+  }));
+
+void test("a clock set back in a turn brings back no reply said after the message", () =>
+  inFolder(async (folder) => {
+    const { application, short } = await steered(folder, { said: [1000, 1500, 1600], read: 3000 });
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await said(folder, application), ["Word 1."]);
+  }));
+
+void test("a clock set back before the agent shows late that it read the message brings none back", () =>
+  inFolder(async (folder) => {
+    const at = { said: [1000, 500, 600], read: 3000, kept: 3 };
+    const { application, short } = await steered(folder, at);
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await said(folder, application), ["Word 1."]);
+  }));
+
+void test("a message read into the turn later goes too, whatever the clock said", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(JOB));
+    await sent(folder, application, LEAD, NOW);
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, takeMessages(application));
+    // The person sent the second one into the turn first.
+    const lisbon = await sent(folder, application, LISBON, NOW + 1000);
+    const short = await sent(folder, application, SHORT, NOW + 2000);
+    await atTime(folder, NOW, keepSteered(application, { ...short, run, at: NOW + 9000 }));
+    await atTime(folder, NOW, keepSteered(application, { ...lisbon, run, at: NOW + 5000 }));
+    await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await told(folder, application), [LEAD]);
+  }));
+
 void test("a queued message goes with what it stands under, and makes no turn due", () =>
   inFolder(async (folder) => {
     const { application, lisbon } = await threeTurns(folder);
@@ -279,4 +346,23 @@ void test("editing from a search's words leaves it with none until the person wr
     await sent(folder, application, "Kestrel, backend", NOW + 3 * MINUTE);
     assert.equal(await inStore(folder, searchWords(application)), "Kestrel, backend");
     assert.equal(await inStore(folder, dueTurn(application)), "search");
+  }));
+
+void test("a search is never told words set aside, though the clock was set back", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, startFromWords("Kestrel, frontend"));
+    const run = await atTime(folder, NOW, startRun(application, "codex"));
+    await atTime(folder, NOW, takeSearchWords(application, run));
+    await atTime(folder, NOW + 1000, endRun(run, "failed"));
+    const [start] = await inStore(folder, shownMessages(application));
+    const of = { message: start?.editFrom ?? 0, sentAt: iso(NOW) };
+    assert.equal(await atTime(folder, NOW - MINUTE, rewindTo(application, of)), true);
+    assert.equal(await inStore(folder, searchWords(application)), undefined);
+    await sent(folder, application, "Kestrel, backend", NOW - 2 * MINUTE);
+    assert.equal(await inStore(folder, searchWords(application)), "Kestrel, backend");
+    const next = await atTime(folder, NOW - MINUTE, startRun(application, "codex"));
+    assert.equal(
+      await atTime(folder, NOW - MINUTE, takeSearchWords(application, next)),
+      "Kestrel, backend",
+    );
   }));

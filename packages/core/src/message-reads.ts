@@ -110,16 +110,21 @@ const Words = Schema.Struct({ id: Schema.Int, text: Schema.String });
 export const searchMessage = (application: number, run?: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const began = run === undefined ? sql`TRUE` : sql`last_run < ${run}`;
+    const clears = sql`
+      message_clears c WHERE c.application_id = m.application_id
+        ${run === undefined ? sql`` : sql`AND c.last_run < ${run}`}
+    `;
     const findAll = SqlSchema.findAll({
       Request: Schema.Int,
       Result: Words,
       execute: (key) => sql`
-        SELECT id, text FROM messages
-        WHERE application_id = ${key} AND sent_at > COALESCE(
-          (SELECT MAX(cleared_at) FROM message_clears WHERE application_id = ${key} AND ${began}), ''
-        )
-        ORDER BY id LIMIT 1
+        SELECT m.id, m.text FROM messages m
+        WHERE m.application_id = ${key}
+          AND NOT EXISTS (SELECT 1 FROM ${clears} AND c.id = m.clear_id)
+          AND NOT (m.read_run IS NULL AND EXISTS (
+            SELECT 1 FROM ${clears} AND c.from_run IS NULL AND c.cleared_at >= m.sent_at
+          ))
+        ORDER BY m.id LIMIT 1
       `,
     });
     return (yield* findAll(application))[0];

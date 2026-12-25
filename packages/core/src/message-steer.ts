@@ -2,8 +2,10 @@
 // stays queued until its agent shows that it has the words, so the next turn tells it otherwise.
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { wordsIn } from "./message-clear.ts";
 import { clearOf } from "./message-reads.ts";
-import type { QueuedMessage } from "./messages.ts";
+import { type QueuedMessage, whole } from "./messages.ts";
+import { runsOf, type StoredRun } from "./runs.ts";
 
 /** The message of `application` queued last with the words `text`, by its name. */
 export const lastQueued = (application: number, text: string) =>
@@ -47,6 +49,19 @@ export interface Steered extends QueuedMessage {
 }
 
 /**
+ * How often the agent of `run` had surely spoken before it got words at `at`. It can say so late,
+ * and the clock can be set back, so the count ends at the first word of that moment or later, or
+ * from before the word it follows.
+ */
+const wordsBefore = (run: StoredRun | undefined, at: string): number => {
+  const words = wordsIn(run);
+  const later = words.findIndex(
+    (word, index) => word.at >= at || word.at < (words[index - 1]?.at ?? ""),
+  );
+  return later === -1 ? words.length : later;
+};
+
+/**
  * Keeps that the run at work read a queued message, and says whether it did. One whose words
  * changed on the way stays queued, as the agent has the old ones. An agent can say late that it
  * read them, so one it got before the person's clear is cleared too.
@@ -55,12 +70,17 @@ export const keepSteered = (application: number, of: Steered) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = new Date(of.at).toISOString();
-    const read = yield* sql`
-      UPDATE messages SET read_run = ${of.run}, steered_at = ${at},
-        clear_id = ${yield* clearOf(application, of.run, at)}
-      WHERE id = ${of.message} AND application_id = ${application} AND sent_at = ${of.sentAt}
-        AND text = ${of.text} AND read_run IS NULL
-      RETURNING id
-    `;
-    return read.length > 0;
+    const keeping = Effect.gen(function* () {
+      const run = (yield* runsOf(application)).find(({ id }) => id === of.run);
+      const read = yield* sql`
+        UPDATE messages SET read_run = ${of.run}, steered_at = ${at},
+          steered_words = ${wordsBefore(run, at)}, steered_nth = ${(yield* steeredInto(of.run)) + 1},
+          clear_id = ${yield* clearOf(application, of.run, at)}
+        WHERE id = ${of.message} AND application_id = ${application} AND sent_at = ${of.sentAt}
+          AND text = ${of.text} AND read_run IS NULL
+        RETURNING id
+      `;
+      return read.length > 0;
+    });
+    return yield* whole(keeping);
   });
