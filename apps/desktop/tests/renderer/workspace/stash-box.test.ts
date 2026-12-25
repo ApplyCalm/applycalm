@@ -1,6 +1,7 @@
 // The message box and the list of messages put aside, as one changes the other. Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate as turnOver } from "node:timers/promises";
 import { FIELDS_MOST, type PointedField } from "@applycalm/core/message-fields";
 import type { Stash } from "@applycalm/core/stashed-message";
 import type { StashCalls } from "../../../src/shared/message-stash.ts";
@@ -146,6 +147,33 @@ void test("a list that was never read is known as such, whatever failed after", 
   // An application with nothing put aside is one that was read too.
   await readNow("stash-10", callsOver([]).calls);
   assert.equal(stashes.get("stash-10").read, true);
+});
+
+/** The failures that reach the page while `run` goes, heard in place of the test runner. */
+async function unheard(run: () => void): Promise<readonly unknown[]> {
+  const event = "unhandledRejection";
+  const runner = process.listeners(event);
+  const failures: unknown[] = [];
+  process.removeAllListeners(event);
+  process.on(event, (error) => failures.push(error));
+  try {
+    run();
+    await turnOver();
+  } finally {
+    process.removeAllListeners(event);
+    for (const listener of runner) process.on(event, listener);
+  }
+  return failures;
+}
+
+void test("a failed read that nobody waits for is an error of the page, once for all who asked", async () => {
+  const none = { ...callsOver([]).calls, stashedMessages: async () => fail() };
+  const failures = await unheard(() => {
+    void readNow("stash-23", none);
+    void readNow("stash-23", none);
+  });
+  assert.deepEqual(failures.map(String), ["Error: The disk is full"]);
+  assert.equal(now("stash-23").problem, "read");
 });
 
 void test("a deleted message never reaches the box", async () => {
