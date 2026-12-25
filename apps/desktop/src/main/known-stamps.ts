@@ -1,5 +1,6 @@
 // Which tool stands behind a provider now, and in which home it runs, so an answer kept from before
 // a new version, another path or another home is not shown as this one's.
+import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import type { ProviderId } from "../shared/providers.ts";
 import type { CodexAccountRef, Settings } from "../shared/settings.ts";
@@ -8,14 +9,14 @@ import { codexConfig } from "./codex-overview.ts";
 import { homePath, UnusableHome } from "./codex-sessions.ts";
 import { isFileError } from "./file-errors.ts";
 import type { Stamp } from "./known-providers.ts";
-import type { OwnTools } from "./own-tools.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 
 export interface Place {
   readonly data: string;
   readonly searchRoots: SearchRoots;
-  readonly tools: Pick<OwnTools, "path" | "home" | "placed" | "mark">;
+  readonly tools: Pick<ToolReading, "path" | "home" | "placed" | "mark">;
   readonly settings: () => Settings;
 }
 
@@ -104,8 +105,10 @@ export const stampIn =
     const home = homeOf(place, provider, account);
     if (home === undefined) return undefined;
     const mark = place.tools.mark(provider);
+    // The stamps go to a file, and a folder can be a value the person locked, so only a digest goes.
+    const about = () => createHash("sha256").update(`${home}\n${mark}`).digest("hex");
     return {
       ...fileAt(programOf(place, provider)),
-      home: mark === "" ? home : `${home}\n${mark}`,
+      home: mark === "" ? home : about(),
     };
   };

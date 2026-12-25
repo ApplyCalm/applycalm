@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { toolSecrets } from "../../src/main/tool-secrets.ts";
 import { codexEntry, signOutTold, toolTold } from "../../src/main/known-entries.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
@@ -45,6 +46,46 @@ void test("the next start knows what the last checks said, each as its own check
   ]);
   assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.deepEqual(failures, []);
+});
+
+const reversed = (text: string) => text.split("").toReversed().join("");
+
+void test("a folder saved as a locked value is in no file of the data folder", async () => {
+  const { place, file, homes, change } = computer("locked-folder");
+  const secrets = toolSecrets(join(place.data, "provider-secrets.json"), {
+    available: () => true,
+    encrypt: reversed,
+    decrypt: reversed,
+  });
+  const folders = { claude: "CLAUDE_CONFIG_DIR", codex: "CODEX_HOME" } as const;
+  for (const provider of ["claude", "codex"] as const)
+    await secrets.set(provider, { [folders[provider]]: secrets.encrypt(homes.side) });
+  change({
+    codexAccounts: [],
+    tools: {
+      claude: { variables: [{ name: folders.claude, sensitive: true }] },
+      codex: { variables: [{ name: folders.codex, sensitive: true }] },
+    },
+  });
+  const tools = toolsOf({ CODEX_HOME: homes.own }, place.settings, secrets);
+  assert.equal(tools.placed("claude")["CLAUDE_CONFIG_DIR"], homes.side);
+  const start = () =>
+    knownProviders({
+      file,
+      stampOf: stampIn({ ...place, tools }),
+      failed: (error) => assert.fail(String(error)),
+      quitting: new AbortController().signal,
+    });
+  const store = start();
+  store.asking("codex")(codexEntry(null, codex));
+  toolTold(store, "claude")(tool("claude"));
+  assert.deepEqual(names(start()), ["codex own", "tool claude"]);
+  for (const entry of readdirSync(place.data, { recursive: true, withFileTypes: true }))
+    if (entry.isFile())
+      assert.equal(
+        readFileSync(join(entry.parentPath, entry.name), "utf8").includes(homes.side),
+        false,
+      );
 });
 
 void test("the file holds no email, no plan and no id of a sign-in", () => {
