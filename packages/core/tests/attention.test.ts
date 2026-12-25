@@ -19,7 +19,7 @@ import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, NOW } from "./filling.ts";
 import { FIT, HOST, ON_SITE, REASONS, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
-import { holdKey, readyFork, tailored } from "./family.ts";
+import { approve, fork, holdKey, readyFork, tailored } from "./family.ts";
 import { answerCard } from "./site-card.ts";
 
 const waits = (folder: string, application: number) => inStore(folder, attentionOf(application));
@@ -153,6 +153,18 @@ void test("a turn that fails once its posting closed before the person applied i
     await inStore(folder, keepPostingAnswer(application, "closed"));
     await inStore(folder, endRun(fill, "failed", { kind: "ended", reason: "stopped" }));
     assert.equal(await waits(folder, application), undefined);
+  }));
+
+void test("a copy whose look for another site stopped tells of that, not of the form it may not ask for", () =>
+  inFolder(async (folder) => {
+    const made = await fork(folder, await tailored(folder));
+    await approve(folder, made, [0]);
+    await atTime(folder, NOW, answerCard(made, { domain: HOST, confirmed: false }));
+    const again = await atTime(folder, NOW, startRun(made, "codex"));
+    // It found the form's page, and stopped before its site card.
+    await atTime(folder, NOW, proposeRoute(again, ON_SITE));
+    await atTime(folder, NOW, endRun(again, "failed", { kind: "ended", reason: "stopped" }));
+    assert.deepEqual(await waits(folder, made), { kind: "failed", key: `ended:${String(again)}` });
   }));
 
 void test("a fork whose form is not asked for waits on the computer, and one beside a sent one too", () =>

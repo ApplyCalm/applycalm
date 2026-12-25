@@ -6,12 +6,13 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { setImmediate } from "node:timers/promises";
 import { DATABASE_FILE } from "@applycalm/core/storage";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { choose, handoff, read, toFill, turnsIn, type } from "./fill-steps.ts";
+import { choose, click, handoff, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import {
   confirmsItsSite,
@@ -178,6 +179,71 @@ void test(
       await app.close();
     }
   },
+);
+
+/** What the copy `id` tells of the others for its job. */
+const toldBy = (page: Page, id: string) =>
+  page.evaluate(
+    async (application) => (await window.applycalm.getJob(application)).family?.notice?.sent ?? [],
+    id,
+  );
+
+/** Reads what the copy `id` tells until it is `count` others that may have been sent. */
+async function tells(page: Page, id: string, count: number) {
+  const until = Date.now() + STEP_MS;
+  while ((await toldBy(page, id)).length !== count) {
+    if (Date.now() > until) assert.fail(`the copy never told of ${String(count)}`);
+    await setImmediate();
+  }
+}
+
+/**
+ * The person presses `button` themselves on the page `form`, which holds what the agent's press of
+ * it sent. They read `said` there and press the page again. Gives `then` the app and the copy made before.
+ */
+async function goesOnFrom(
+  { form, button, said }: { form: string; button: string; said: string },
+  then: (page: Page, copy: string) => Promise<void>,
+) {
+  const step = `${forms.pageUrl("person-sends")}#${form}`;
+  const fill = { calls: [read, click(button), handoff("ready_to_submit", FILLED)] };
+  const app = await appWith(`forks-${form.split("=")[0]}`, "en", turnsIn("en", step, [fill]));
+  const { page } = app;
+  const say = messagesOf("en");
+  try {
+    await toFill(page, say, step, "handoff");
+    const origin = shownId(page);
+    const copy = await page.evaluate((id) => window.applycalm.forkApplication(id), origin);
+    await shown(page.getByRole("button", { name: say("feed.sendIt") }), { timeout: STEP_MS });
+    const tab = tabPage(app, step);
+    await tab.getByRole("button", { name: button, exact: true }).click();
+    const words = tab.locator("#said").getByText(said);
+    await shown(words, { timeout: STEP_MS });
+    await tells(page, copy, 1);
+    // A key pressed by the test never reaches the app here, and the mouse does.
+    await words.click();
+    await then(page, copy);
+  } finally {
+    await app.close();
+  }
+}
+
+void test("a held step the person sends and goes on from holds back no copy", LIMIT, () =>
+  goesOnFrom(
+    { form: "steps", button: "Save and continue", said: "Your answers were saved." },
+    (page, copy) => tells(page, copy, 0),
+  ),
+);
+
+void test("a held Continue whose page gave thanks holds the copies back", LIMIT, () =>
+  goesOnFrom(
+    { form: "continues=/sent/json", button: "Continue", said: "Thank you!" },
+    async (page, copy) => {
+      const asks = page.locator("[data-part=sent-form]");
+      await shown(asks, { timeout: STEP_MS });
+      await tells(page, copy, 1);
+    },
+  ),
 );
 
 /** Puts the focus on `button` as the Tab key would, so it shows its ring. */

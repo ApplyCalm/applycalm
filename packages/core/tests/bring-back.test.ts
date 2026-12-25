@@ -9,12 +9,14 @@ import {
   keepOwnCv,
   NothingBrought,
 } from "../src/bring-back.ts";
+import { attentionOf } from "../src/attention.ts";
 import { deletedIn, deleteApplication } from "../src/delete.ts";
 import { statusOf } from "../src/applications.ts";
 import { chooseCv, dueTurn } from "../src/fit.ts";
-import { chooseAnother } from "../src/forks.ts";
+import { chooseAnother, goOnPast } from "../src/forks.ts";
 import { leaveLine } from "../src/leave-line.ts";
 import { limitWaitOf, waitForReset } from "../src/limit-waits.ts";
+import { preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { addRunEvent, endRun, runsOf, startRun } from "../src/runs.ts";
 import { keepFilled } from "../src/fill.ts";
@@ -27,12 +29,15 @@ import {
   anotherCv,
   approve,
   atTime,
+  BOARD,
   CHANGES,
   fork,
+  holdKey,
   inStore,
   kinds,
   MINUTE,
   NOW,
+  ON_SITE,
   readyFork,
   tailored,
   yes,
@@ -147,9 +152,10 @@ void test("the CV the person had stays theirs to keep until they approve the one
     await atTime(folder, LATER, keepOwnCv(id));
     const after = await inStore(folder, runsOf(id));
     assert.deepEqual(after.slice(0, -1), before);
+    // What the agent said stays, with the word that the CV it worked on was given up.
     assert.deepEqual(
       after.at(-1)?.events.map(({ kind }) => kind),
-      ["agent"],
+      ["agent", "cvGivenUp"],
     );
     assert.equal((await inStore(folder, tailoringOf(id))).cv, cv);
     assert.equal(await inStore(folder, dueTurn(id)), "fill");
@@ -174,6 +180,85 @@ void test("the CV is given up neither past work nor while its turn waits in the 
     await atTime(folder, LATER, keepPostingAnswer(id, "closed"));
     assert.ok((await failure(folder, keepOwnCv(id))) instanceof NothingBrought);
     assert.deepEqual(await kinds(folder, id), brought);
+  }));
+
+/** The person comments on the CV brought to `id`, and a turn answers. */
+async function commented(folder: string, id: number) {
+  await atTime(folder, LATER, askForChanges(id, { comments: COMMENTS, dropped: [] }));
+  const run = await atTime(folder, LATER, startRun(id, "codex"));
+  await atTime(folder, LATER, keepTailoring(run, CHANGES));
+  await atTime(folder, LATER, endRun(run, "ended"));
+}
+
+const goesOn = async (folder: string, id: number) =>
+  atTime(folder, LATER, goOnPast(id, await holdKey(folder, id)));
+
+const EMAIL = { kind: "email" as const, evidence: "The posting gives an address." };
+const NEXT = [
+  ["a form", ON_SITE, "fill"],
+  ["an email", EMAIL, "email"],
+  ["a pack", BOARD, "pack"],
+] as const;
+
+for (const [what, route, next] of NEXT) {
+  /** An approved application held by the notice that its copy was sent, with that one's CV brought. */
+  const held = async (folder: string) => {
+    const id = await tailored(folder, route);
+    const made = await fork(folder, id);
+    if (next === "fill") await yes(folder, made);
+    await approve(folder, made, [0]);
+    await atTime(folder, NOW, moveApplication(made, "applied"));
+    await atTime(folder, LATER, bringBack(made));
+    return id;
+  };
+
+  void test(`after a CV with comments is given up, going on past the notice starts ${what}`, () =>
+    inFolder(async (folder) => {
+      const id = await held(folder);
+      await commented(folder, id);
+      const started = await atTime(folder, LATER, keepOwnCv(id));
+      assert.equal(await inStore(folder, dueTurn(id)), "none");
+      assert.equal(await goesOn(folder, id), true);
+      // The notice still held it, so keeping the CV started nothing by itself.
+      assert.equal(started, false);
+      assert.equal(await inStore(folder, dueTurn(id)), next);
+      assert.equal(await inStore(folder, statusOf(id)), "in_progress");
+    }));
+
+  void test(`a CV given up after the person went on past the notice starts ${what}`, () =>
+    inFolder(async (folder) => {
+      const id = await held(folder);
+      await commented(folder, id);
+      assert.equal(await goesOn(folder, id), false);
+      assert.equal(await atTime(folder, LATER, keepOwnCv(id)), true);
+      assert.equal(await inStore(folder, dueTurn(id)), next);
+      assert.equal(await inStore(folder, statusOf(id)), "in_progress");
+    }));
+}
+
+void test("a CV given up starts no turn again that began before it and stopped", () =>
+  inFolder(async (folder) => {
+    const { id, made } = await pair(folder);
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    await atTime(folder, NOW, endRun(run, "failed", { kind: "ended", reason: "byPerson" }));
+    await atTime(folder, LATER, bringBack(made));
+    await commented(folder, id);
+    assert.equal(await atTime(folder, LATER, keepOwnCv(id)), false);
+  }));
+
+void test("a pack made before a CV was brought and given up is ready again", () =>
+  inFolder(async (folder) => {
+    const id = await tailored(folder, BOARD);
+    const made = await fork(folder, id);
+    const run = await atTime(folder, NOW, startRun(id, "codex"));
+    await atTime(folder, NOW, preparePack(folder, run, { answers: [], note: "Attach the CV." }));
+    await atTime(folder, NOW, endRun(run, "ended"));
+    const ready = await inStore(folder, attentionOf(id));
+    assert.equal(ready?.kind, "ready");
+    await atTime(folder, LATER, bringBack(made));
+    await commented(folder, id);
+    await atTime(folder, LATER, keepOwnCv(id));
+    assert.deepEqual(await inStore(folder, attentionOf(id)), ready);
   }));
 
 const REFUSALS: readonly [

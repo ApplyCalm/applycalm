@@ -24,9 +24,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A copy shares its browser profile only once it is saved, keeps a government portal as one, and lets go of a step that turned out to be no application. A CV given up starts the turn that was due, and a pack made for an earlier CV can't be used.
 - 2026-12-25 Making a copy of an application never clears or removes a folder of files that was there before it, also when a file cannot be copied.
 - 2026-12-25 A second application for one job is called a copy on every screen. A button that can't be used says why, a step that failed says so, and a new end-to-end test asks the app from the page and from a phone to send a held form before the person was told.
-- 2026-12-25 A form the person sent counts for the other copies of the application from the moment it leaves, also before its line is written and when its site gave no answer.
+- 2026-12-25 A form held for Send it counts for the other copies of the application from the moment it leaves, also before its line is written and when its site gave no answer. One the person sent in the page counts once its page tells how it ended.
 - 2026-12-25 Two applications for one job are held apart on every path: before an email or a pack is written, after a handover, while a turn starts, and when one was archived as its form was on its way. A CV that was brought back can be given up without losing a change, and an application by email goes on after it.
 - 2026-12-25 The question that comes before a fork's CV goes back is no longer covered by the page of the built-in browser, and a quit waits for what the person asked of a fork.
 - 2026-12-25 A phone's Send it on a form the guard held is refused, as on the computer, while the person was not told that another application for the same job was sent. A test now holds that whole path, from the phone's call to the form
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A government job portal is the person's to fill: a card says why, and ApplyCalm prepares the CV and answers. Next 589 is done.
 - 2026-12-25 The core knows a government job portal by its signs: a national digital identity as the only way in, a national number wanted before the form, or the site's own word on a government's address. The agent names the signs it saw, also when it meets the sign-in while filling. No screen asks about a portal in its own words yet.
 - 2026-12-25 What a list button shows for an ID stays hidden where the button takes no press, where the page later changes its question and where its label holds the answer in other words. A sentence that needs one ID and not another keeps the first one's fields for the person.
-- 2026-12-25 A read hides an answer an ID's list button holds in its name also while it shows "Select", takes no press or is drawn anew, and the agent can pick in no such list before an answer stands there. The guard reads a page of plain words a third faster.

@@ -267,3 +267,20 @@ void test("an email drafted for an earlier CV says that it is, and the one for t
     [true, undefined],
   );
 });
+
+const pack = (minute: number) =>
+  ({ kind: "pack", file: "resume.pdf", answers: [], note: "Sample.", at: at(minute) }) as const;
+
+/** What each pack in the feed of `runs` says of being an earlier one. */
+const packs = (runs: JobView["runs"]) =>
+  applicationOf(view(runs, { fillDue: false }), WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "pack" ? [item.earlier] : [],
+  );
+
+void test("a pack prepared for an earlier CV says that it is, and the one for the current CV doesn't", () => {
+  const first = run([{ kind: "cvChoice", cv: 3, at: at(20) }, pack(21)], "ended", 2);
+  assert.deepEqual(packs([first]), [undefined]);
+  // Another CV came back from a copy and was approved, which adds its own choice.
+  const second = run([{ kind: "cvChoice", cv: 4, at: at(30) }, pack(31)], "ended", 3);
+  assert.deepEqual(packs([first, second]), [true, undefined]);
+});

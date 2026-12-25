@@ -6,7 +6,14 @@ import { carryForm, followAnswers, formPosts, loadsForm } from "./form-answers.t
 import { frameLoads } from "./frame-loads.ts";
 import { framesOf } from "./frames.ts";
 import { onTheirWay, sendsNothing } from "./on-their-way.ts";
-import { type Outcome, outcomeOf, type PageSaid, pressSends, pressSubmits } from "./outcome.ts";
+import {
+  givesThanks,
+  type Outcome,
+  outcomeOf,
+  type PageSaid,
+  pressSends,
+  pressSubmits,
+} from "./outcome.ts";
 import { opensNow } from "./opening.ts";
 import { hostOf, keepPresses, pressLands, type Said } from "./press-said.ts";
 import { agentActing, carryPress, MODIFIERS } from "./presses.ts";
@@ -27,13 +34,16 @@ import {
 
 /** How a form the person sent ended, as far as the page tells. */
 export interface SendEnd {
-  readonly outcome: Outcome;
+  /** "step" for a held form of a button that only moves on, once the person went on from it. */
+  readonly outcome: Outcome | "step";
   /** The host of the page that sent it. */
   readonly site: string;
   /** The addresses of the page and of its frames that sent it. */
   readonly from: readonly string[];
   /** The addresses of the page that said it arrived, and of its frames. */
   readonly shownAt: readonly string[];
+  /** The forms the guard had held that went with it, by their ids (held.ts). */
+  readonly held: readonly string[];
 }
 
 /** Who hears how a form the person sent ended. */
@@ -60,8 +70,8 @@ export interface Left {
 interface Leaving {
   /** Whether the form itself loads a page, as no script's request does. */
   readonly loads: boolean;
-  /** Whether the person's Send it let it go, which names a form whatever button began it. */
-  readonly letGo?: boolean;
+  /** The held form the person's Send it let go in it, which names a form whatever button began it. */
+  readonly letGo?: string;
   /** Whether it left on the person's press. One that did not only joins what their press began. */
   readonly pressed: boolean;
   /** The page they pressed in, when it is another. */
@@ -78,6 +88,8 @@ interface Sending {
   readonly frames: Set<number>;
   loads: boolean;
   letGo: boolean;
+  /** The held forms that went with it, by Send it or the person's own press, by their ids. */
+  readonly held: Set<string>;
   /** The last request of it that loads a page, which a second click puts in the first one's place. */
   form: number | undefined;
   readonly tell: (end: SendEnd) => void;
@@ -88,6 +100,8 @@ interface Sending {
   reached: boolean;
   /** Whether a request of it failed. */
   lost: boolean;
+  /** Whether its page gave thanks for an application, whatever the button's name says. */
+  thanked: boolean;
   /** Until when the page is read, once its site answered. */
   until: number | undefined;
   over: boolean;
@@ -235,14 +249,18 @@ async function endAs(sending: Sending, ending: Ending, shownAt: readonly string[
   const ids = countsIn(sending, seen);
   const before = together(seen, ids);
   const sends = before !== undefined && pressSends(before);
-  // A step the person already went on from needs no word of its own.
-  const step = ending === "goesOn" && sends && !pressSubmits(before);
+  const held = [...sending.held];
+  // A step the person already went on from needs no word of its own. A held form is no step once its
+  // page gave thanks, as the other applications for the job would count it no more.
+  const onwards = ending === "goesOn" && sends && !pressSubmits(before);
+  const step = onwards && !(held.length > 0 && (await gaveThanks(sending, seen)));
   const asks = sending.loads || sending.letGo || sends || (await mayHaveSent(sending.before));
-  if (ending !== "applied" && (step || !asks)) return;
+  if (ending !== "applied" && ((step && held.length === 0) || !asks)) return;
   const from = ids.flatMap((id) => addresses.get(id) ?? []);
   // A frame the page wrote itself has no host, and is the page's.
   const site = [...from.slice(1), ...from].map(hostOf).find((host) => host !== "") ?? "";
-  sending.tell({ outcome: ending === "applied" ? "applied" : "unclear", from, site, shownAt });
+  const outcome = ending === "applied" ? "applied" : step ? "step" : "unclear";
+  sending.tell({ outcome, from, site, shownAt, held });
 }
 
 /** The addresses of the page of `sending` once it says that the form arrived, or nothing. */
@@ -258,7 +276,16 @@ async function saysNow(sending: Sending, seen: Said): Promise<readonly string[] 
     await saidBy(frames, "held"),
     frames.map(({ frameTreeNodeId }) => frameTreeNodeId),
   );
-  return after !== undefined && outcomeOf(before, after) === "applied" ? at : undefined;
+  if (after === undefined) return undefined;
+  sending.thanked ||= givesThanks(before, after);
+  return outcomeOf(before, after) === "applied" ? at : undefined;
+}
+
+/** Whether the page of `sending` gave thanks, which it may do just before the person goes on. */
+async function gaveThanks(sending: Sending, seen: Said): Promise<boolean> {
+  if (!sending.thanked && answered(sending) && !sending.page.isDestroyed())
+    await saysNow(sending, seen);
+  return sending.thanked;
 }
 
 /** Whether a site has yet to answer what the press sent, or the page has time left to say thanks. */
@@ -299,10 +326,11 @@ function joins(sending: Sending, page: WebContents, { id, frame }: Left, how: Le
   }
   sending.open.set(id, how.pressed);
   sending.loads ||= how.loads;
-  sending.letGo ||= how.letGo === true;
+  if (how.letGo !== undefined) sending.held.add(how.letGo);
+  sending.letGo ||= how.letGo !== undefined;
   if (how.loads) sending.form = id;
   // Once Send it let the form go, what else the page sends then tells of no frame.
-  const sent = sending.letGo ? how.letGo === true : how.pressed;
+  const sent = sending.letGo ? how.letGo !== undefined : how.pressed;
   const by = how.loads && frame !== undefined ? loadsIn.get(page)?.begunBy(frame) : undefined;
   if (sent) for (const one of [frame, by]) if (one !== undefined) sending.frames.add(one);
   byRequest.set(id, sending);
@@ -335,12 +363,14 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
     frames: new Set(),
     loads: false,
     letGo: false,
+    held: new Set(),
     form: undefined,
     tell,
     holds: watch.holds,
     open: new Map(),
     reached: false,
     lost: false,
+    thanked: false,
     until: undefined,
     over: false,
   };
@@ -349,20 +379,29 @@ export function sendLeft(page: WebContents, left: Left, leaving: Leaving): void 
   joins(sending, page, left, leaving);
 }
 
-/** The person's Send it let `lefts` of `page` go, which the guard held on the line of `named`. */
+/** A form the guard held: its id, the request its line named, and whether that one loads a page. */
+interface HeldOf {
+  readonly form: string;
+  readonly named: number;
+  readonly loads: boolean;
+}
+
+/** The person's Send it let `lefts` of `page` go, which the guard held on one line. */
 export function heldLeft(
   page: WebContents,
   lefts: readonly Left[],
-  named: number,
-  loads: boolean,
+  { form, named, loads }: HeldOf,
 ): void {
   lookLetGo(page, named);
   for (const left of lefts) {
     // Whatever its method, the person said yes to sending it.
     way.left({ id: left.id, tab: page.id, pressed: true, at: Date.now() });
-    sendLeft(page, left, { loads: loads && left.id === named, pressed: true, letGo: true });
+    sendLeft(page, left, { loads: loads && left.id === named, pressed: true, letGo: form });
   }
 }
+
+/** The person's own press sent the request `id`, just told of, which asks what `form` held. */
+export const heldWent = (id: number, form: string): void => void byRequest.get(id)?.held.add(form);
 
 /** The site of the request `id` answered with `status`, a redirect to another page among them. */
 export function sendAnswered(id: number, status: number): void {

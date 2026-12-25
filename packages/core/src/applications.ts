@@ -339,3 +339,11 @@ export const statusOf = (id: number) =>
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
     return found.value.status;
   });
+
+/** Keeps a status the person chose for `application` at `at`, which its record lists (tracking.ts). */
+export const keepMove = (application: number, status: ApplicationStatus, at: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const move = { application_id: application, status, moved_at: at };
+    yield* sql`INSERT INTO status_moves ${sql.insert(move)}`;
+  });

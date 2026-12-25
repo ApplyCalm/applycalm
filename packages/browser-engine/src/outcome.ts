@@ -89,13 +89,21 @@ const couldApply = (before: PageSaid): boolean =>
  * pressed. "applied" needs words the page did not show before, and the form gone. A page that asks
  * for a password signs the person in, and the next may list what they sent another day.
  */
-export function outcomeOf(before: PageSaid, after: PageSaid): Outcome {
-  if (!couldApply(before) || stillAsks(before, after)) return "unclear";
+export const outcomeOf = (before: PageSaid, after: PageSaid): Outcome =>
+  couldApply(before) && !stillAsks(before, after) && givesThanks(before, after)
+    ? "applied"
+    : "unclear";
+
+/**
+ * Whether `after` says in new words that an application arrived, whatever button was pressed on
+ * `before` and whatever `after` still asks.
+ */
+export function givesThanks(before: PageSaid, after: PageSaid): boolean {
   const shown = new Set(sentencesOf(before.text).map(({ words }) => words));
   const fresh = sentencesOf(after.text).filter(({ words }: Sentence) => !shown.has(words));
-  if (fresh.some(deniesIt)) return "unclear";
+  if (fresh.some(deniesIt)) return false;
   const plain = fresh.some(saysArrived);
-  if (!plain && !arrivedElsewhere(before.text, after.text)) return "unclear";
+  if (!plain && !arrivedElsewhere(before.text, after.text)) return false;
   // A page may say yes in one language and no in another, so both are asked of both.
-  return deniedElsewhere(before.text, after.text, plain) ? "unclear" : "applied";
+  return !deniedElsewhere(before.text, after.text, plain);
 }

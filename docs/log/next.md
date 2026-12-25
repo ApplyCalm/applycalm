@@ -706,3 +706,5 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 695. Let the phone show that an application is a fork, and let the person fork one or go on past the notice there. Today it sends them to the computer, and a tap on the live page from a phone shows no notice.
 696. Mark forks in the sidebar's search results and in the rows of the waiting line.
 697. Tell the person when they start a link that another application already has. Only forks know of each other today.
+698. Count a form for the other copies of an application from the moment it leaves when the person sent it in the page and nothing held it. Today it counts once its page tells how it ended, so for those seconds, or after a quit before then, another copy is not told of it. A form held for Send it counts from the start.
+699. Keep the name of the button the agent pressed with the form the guard holds. After Send it the app can then tell a step, such as Save and continue, from an application, and need not ask the person or tell the other copies that it may have been sent. This changes the action guard's own code, so it is a task of its own.

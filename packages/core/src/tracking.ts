@@ -11,16 +11,19 @@ import {
   ApplicationNotFound,
   ApplicationStatus,
   AT_WORK,
+  keepMove,
   statusOf,
 } from "./applications.ts";
 import { filesHeld, heldCvFile } from "./approved-files.ts";
 import { recordedJob } from "./fit.ts";
 import { followMove, giveBack, reminderOf } from "./follow-ups.ts";
 import { languageOf } from "./languages.ts";
+import { noteNotApplication } from "./held-forms.ts";
 import { leaveLine } from "./leave-line.ts";
+import { SENT } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
 import { ownHost } from "./confirmed.ts";
-import { changeApplication, confirmedHosts, keepMove, runsOf } from "./runs.ts";
+import { changeApplication, confirmedHosts, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 
@@ -38,7 +41,10 @@ export const moveApplication = (
     const sql = yield* SqlClient.SqlClient;
     const at = yield* now;
     const moving = Effect.gen(function* () {
-      if ((yield* statusOf(application)) === status) return;
+      const from = yield* statusOf(application);
+      if (from === status) return;
+      // The person says so that no form they sent until now was the application.
+      if (SENT.includes(from) && AT_WORK.includes(status)) yield* noteNotApplication(application);
       yield* keepMove(application, status, at);
       yield* changeApplication(
         application,

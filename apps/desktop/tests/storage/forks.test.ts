@@ -37,7 +37,7 @@ async function forked(name: string) {
   const steps = forkSteps(
     {
       workspace,
-      adds: (adding) => workspace(adding),
+      copies: (copying) => workspace(copying),
       changed: (id) => void told.push(id),
       files: { folder },
       runs: { goingOn: (id) => busy.has(id), working: () => false, stillCurrent: () => now },
@@ -154,7 +154,7 @@ void test("each of the others says that one was sent, until its person goes on",
 });
 
 void test("the CV goes back to the application the fork came from, and can be given up there", async () => {
-  const { workspace, first, made, told, steps, family } = await forked("forks-back");
+  const { workspace, first, made, told, started, steps, family } = await forked("forks-back");
   told.length = 0;
   assert.equal(await steps.bringBack(String(made)), String(first));
   assert.deepEqual(
@@ -162,10 +162,13 @@ void test("the CV goes back to the application the fork came from, and can be gi
     [first, made],
   );
   assert.deepEqual((await family(first)).brought, { from: String(made) });
-  await steps.keepOwn(String(first));
+  assert.deepEqual(started, []);
+  await steps.keepOwn(String(first), now);
   assert.equal((await family(first)).brought, undefined);
-  // A second press finds nothing to give up, and fails no louder than that.
-  await steps.keepOwn(String(first));
+  // Its own CV was approved and no turn began since, so the form comes next. A second press finds
+  // nothing to give up, and fails no louder than that.
+  await steps.keepOwn(String(first), now);
+  assert.deepEqual(started, [first]);
   assert.equal(await workspace(statusOf(first)), "in_progress");
 });
 

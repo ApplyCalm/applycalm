@@ -19,7 +19,7 @@ import type { JobServices } from "./job-ipc.ts";
 import { noteNotStarted } from "./job-next.ts";
 import type { Current } from "./job-run.ts";
 
-type Services = Pick<JobServices, "workspace" | "changed" | "adds"> & {
+type Services = Pick<JobServices, "workspace" | "changed" | "copies"> & {
   readonly files: Pick<JobServices["files"], "folder">;
   readonly runs: Pick<JobServices["runs"], "goingOn" | "working" | "stillCurrent">;
 };
@@ -29,32 +29,31 @@ const busyIn =
   (id: number) =>
     runs.goingOn(id) || runs.working(id);
 
-export function forkSteps(services: Services, goOn: (id: number, current: Current) => void) {
-  const { workspace, changed, adds, files, runs } = services;
+type GoOn = (id: number, current: Current) => void;
+
+export function forkSteps(services: Services, goOn: GoOn) {
+  const { workspace, changed, copies, files } = services;
   const busy = busyIn(services);
+  const startsAfter = startingAfter(services, goOn);
   return {
     fork: async (application: string): Promise<string> => {
       const from = Number(application);
-      // Its tabs open where the person signed in for the first one.
-      const made = await adds(forkApplication(files.folder, from), from);
+      const made = await copies(forkApplication(files.folder, from), from);
       changed(from);
       changed(made);
       return String(made);
     },
     goOnPast: async ({ application, key }: GoOnPast, current: Current): Promise<void> => {
       const id = Number(application);
-      const sameJob = runs.stillCurrent(id);
-      let starts = false;
-      try {
-        starts = await workspace(goOnPast(id, key, busy(id)));
-        if (starts && !current()) await workspace(noteNotStarted(id, !sameJob()));
-      } catch (error) {
-        // The page reads the notice again, which says what holds the application now.
-        if (!(error instanceof HoldChanged)) throw error;
-      } finally {
-        changed(id);
-      }
-      if (starts && current() && !runs.working(id)) goOn(id, current);
+      await startsAfter(id, current, async () => {
+        try {
+          return await workspace(goOnPast(id, key, busy(id)));
+        } catch (error) {
+          // The page reads the notice again, which says what holds the application now.
+          if (error instanceof HoldChanged) return false;
+          throw error;
+        }
+      });
     },
     chooseAnother: async (application: string): Promise<void> => {
       const id = Number(application);
@@ -67,12 +66,30 @@ export function forkSteps(services: Services, goOn: (id: number, current: Curren
         changed(id);
       }
     },
-    ...cvSteps(services),
+    ...cvSteps(services, startsAfter),
   };
 }
 
+/**
+ * Takes a step of the person's in application `id`, and starts the turn it answers is due, unless
+ * the person asked for something else meanwhile.
+ */
+const startingAfter =
+  ({ workspace, changed, runs }: Services, goOn: GoOn) =>
+  async (id: number, current: Current, step: () => Promise<boolean>): Promise<void> => {
+    const sameJob = runs.stillCurrent(id);
+    let starts = false;
+    try {
+      starts = await step();
+      if (starts && !current()) await workspace(noteNotStarted(id, !sameJob()));
+    } finally {
+      changed(id);
+    }
+    if (starts && current() && !runs.working(id)) goOn(id, current);
+  };
+
 /** The steps that take a CV to the application a fork came from, and out of it again. */
-function cvSteps(services: Services) {
+function cvSteps(services: Services, startsAfter: ReturnType<typeof startingAfter>) {
   const { workspace, changed } = services;
   const busy = busyIn(services);
   return {
@@ -90,15 +107,16 @@ function cvSteps(services: Services) {
         if (to !== undefined) changed(to);
       }
     },
-    keepOwn: async (application: string): Promise<void> => {
+    keepOwn: async (application: string, current: Current): Promise<void> => {
       const id = Number(application);
-      try {
-        if (!busy(id)) await workspace(keepOwnCv(id));
-      } catch (error) {
-        if (!(error instanceof NothingBrought)) throw error;
-      } finally {
-        changed(id);
-      }
+      await startsAfter(id, current, async () => {
+        try {
+          return !busy(id) && (await workspace(keepOwnCv(id)));
+        } catch (error) {
+          if (error instanceof NothingBrought) return false;
+          throw error;
+        }
+      });
     },
   };
 }

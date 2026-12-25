@@ -30,8 +30,7 @@ export const leftLine = async (
 ): Promise<boolean> => fromLine === true && !(await workspace(waitsInLine(application)));
 
 /** Whether the turn of `scope` fills the form, or writes the pack or the email. */
-export const delivers = (scope: AnyScope): boolean =>
-  "fillSite" in scope || "missingOutput" in scope;
+export const delivers = (scope: AnyScope): boolean => "fillSite" in scope || "output" in scope;
 
 /**
  * Keeps the run a turn begins with. One the line picked begins in the step that takes it out, so an

@@ -59,6 +59,11 @@ export type AddsApplication = <E>(
   from?: number,
 ) => Promise<number>;
 
+export type CopiesApplication = <E>(
+  copying: Effect.Effect<number, E, SqlClient.SqlClient>,
+  from: number,
+) => Promise<number>;
+
 export interface BrowserProfiles {
   /** The profile the pages of `application` open in, or, with none, those of a new one. */
   readonly of: (application: number | undefined) => string;
@@ -69,6 +74,8 @@ export interface BrowserProfiles {
   readonly give: (application: number | undefined, profile: string) => Promise<() => Promise<void>>;
   /** Both are kept, or neither, so a try that failed leaves the pick for the next one. */
   readonly adds: AddsApplication;
+  /** Runs `copying`, which makes a copy of the application `from` and keeps its profile with it. */
+  readonly copies: CopiesApplication;
   readonly add: (name: string) => Promise<Settings>;
   readonly rename: (profile: { readonly id: string; readonly name: string }) => Promise<Settings>;
   /**
@@ -167,6 +174,15 @@ function addsWith(
   };
 }
 
+/** Makes a copy, whose profile the store keeps with it. */
+const copiesWith =
+  (workspace: Workspace, { of, kept }: Omit<AddsWith, "next">): CopiesApplication =>
+  async (copying, from) => {
+    const made = await workspace(copying);
+    kept(made, of(from));
+    return made;
+  };
+
 /** The profiles of the settings, once those removed before are off the disk. */
 export async function browserProfiles(options: ProfilesOptions): Promise<BrowserProfiles> {
   const { data, workspace, settings, failed } = options;
@@ -178,6 +194,7 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
   };
   const of = (application: number | undefined) =>
     profileOr(settings.current(), application === undefined ? next.now() : own.get(application));
+  const kept = (application: number, profile: string) => void own.set(application, profile);
   const atWork = async (id: string) =>
     (await workspace(applicationsAtWork))
       .filter((application) => of(application.id) === id)
@@ -200,7 +217,8 @@ export async function browserProfiles(options: ProfilesOptions): Promise<Browser
       await gives(profile);
       return () => gives(before);
     },
-    adds: addsWith(options, { of, next, kept: (id, profile) => void own.set(id, profile) }),
+    adds: addsWith(options, { of, next, kept }),
+    copies: copiesWith(workspace, { of, kept }),
     add: (name) => settings.edit((current) => withProfile(current, name)),
     rename: (profile) => settings.edit((current) => withName(current, profile)),
     choose: async (id, isOpen) => {

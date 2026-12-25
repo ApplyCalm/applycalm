@@ -2,6 +2,7 @@
 // what waits, as it does for the desktop's notifications.
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import { type Attention, type AttentionKind, attentionOf } from "@applycalm/core/attention";
+import { listKin } from "@applycalm/core/forks";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { waitingLine } from "@applycalm/core/waiting-line";
 import type { Workspace } from "./workspace.ts";
@@ -64,11 +65,13 @@ export class PhoneNeeds {
     const line = await this.#workspace(waitingLine);
     const inLine = new Set(line.map(({ application }) => application));
     const tabLocked = this.#tabLocked();
+    const kin = await this.#workspace(listKin);
     for (const { id, company, roleTitle, status } of await this.#workspace(listApplications)) {
       if (!AT_WORK.includes(status)) continue;
       const waits = await this.#waitsOf(id);
       if (waits === undefined) continue;
-      const named = { application: String(id), company, role: roleTitle };
+      const role = kin.get(id)?.name ?? roleTitle;
+      const named = { application: String(id), company, role };
       const lined = inLine.has(id) ? ({ inLine: true } as const) : {};
       const { kind, key, otherSite } = waits;
       const site = otherSite === true ? { otherSite } : {};

@@ -2,11 +2,11 @@
 // said the application arrived, or a line that asks while that is not plain (PRD, Journey B step 9).
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
-import { statusOf } from "./applications.ts";
+import { keepMove, statusOf } from "./applications.ts";
 import { followMove } from "./follow-ups.ts";
 import { familyOf } from "./fork-hold.ts";
 import { type NewRunEvent, WorkStatus } from "./run-events.ts";
-import { append, changeApplication, keepMove, rewriteEvents, runsOf } from "./runs.ts";
+import { append, changeApplication, rewriteEvents, runsOf } from "./runs.ts";
 
 const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toISOString());
 

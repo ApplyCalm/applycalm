@@ -22,6 +22,7 @@ import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
+import { timers } from "./timers.ts";
 
 const folder = testFolder("limit-watch");
 const HOUR = 60 * 60 * 1000;
@@ -34,27 +35,6 @@ const iso = (time: number) => new Date(time).toISOString();
 const SETTINGS: Settings = { language: "en", appearance: "light" };
 const CLAUDE = { cliModel: "claude/opus" };
 const CODEX_PICK = { account: null, model: null, effort: null, serviceTier: null };
-
-/** The timers a watch holds, which run out when the test says so. */
-function timers() {
-  const held = new Map<number, { readonly run: () => Promise<void>; readonly ms: number }>();
-  let made = 0;
-  return {
-    later: (run: () => Promise<void>, ms: number) => {
-      made += 1;
-      const mine = made;
-      held.set(mine, { run, ms });
-      return () => held.delete(mine);
-    },
-    waits: () => [...held.values()].map(({ ms }) => ms),
-    ring: async () => {
-      const [entry, ...others] = held.entries();
-      assert.ok(entry !== undefined && others.length === 0, "one timer at a time");
-      held.delete(entry[0]);
-      await entry[1].run();
-    },
-  };
-}
 
 const freshState = () => ({
   settings: SETTINGS,

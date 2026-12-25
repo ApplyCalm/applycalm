@@ -4,7 +4,7 @@
 import { Data, Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { ApplicationStatus, fillsForm, storedRoute } from "./applications.ts";
-import { cvStep, type ShownRun } from "./page-waits.ts";
+import { cvCardWaits, cvStep, type ShownRun } from "./page-waits.ts";
 import { SENT } from "./postings.ts";
 import type { RunEvent } from "./run-events.ts";
 
@@ -62,9 +62,11 @@ export const familyOf = (application: number) =>
               SELECT 1 FROM agent_runs r, json_each(r.events_json) e
               WHERE r.application_id = a.id AND (
                 json_extract(e.value, '$.kind') = 'maybeSent'
-                -- A form that went counts unless its site is known not to have got it. The line that
-                -- says what came of it is written later than its end, or never.
-                OR (json_extract(e.value, '$.kind') = 'heldLetGo' AND NOT EXISTS (
+                -- A form that went counts unless its site is known not to have got it, or it is known
+                -- not to be the application. The line that says what came of it is written later
+                -- than its end, or never.
+                OR (json_extract(e.value, '$.kind') = 'heldLetGo'
+                  AND json_extract(e.value, '$.notApplication') IS NULL AND NOT EXISTS (
                   SELECT 1 FROM agent_runs o, json_each(o.events_json) d
                   WHERE o.application_id = a.id AND json_extract(d.value, '$.kind') = 'heldEnded'
                     AND json_extract(d.value, '$.form') = json_extract(e.value, '$.form')
@@ -204,6 +206,12 @@ export function noticeOf(
   return { sent: hold.sent, form, key: JSON.stringify([hold.key, form]) };
 }
 
+/**
+ * Whether the page shows `notice`. The form is asked for once nothing else waits, so its question
+ * comes at its own time.
+ */
+export const isShown = ({ sent, form }: Notice): boolean => sent.length > 0 || form;
+
 /** Whether a site card of `runs` waits on the person. */
 export const siteWaits = (runs: readonly ShownRun[]) =>
   runs.flatMap((run) => run.events).findLast(({ kind }) => kind === "site" || kind === "siteAnswer")
@@ -222,7 +230,6 @@ export const personFirst = (
     const own = family.find(({ id }) => id === application);
     if (own === undefined || own.route === null) return false;
     if (runs.some(({ state }) => state === "working")) return false;
-    const step = cvStep(runs);
-    if (siteWaits(runs) || step === "choice" || step === "changes") return true;
-    return step === "approved" && holdOf(family, application) !== undefined;
+    if (siteWaits(runs) || cvCardWaits(runs)) return true;
+    return cvStep(runs) === "approved" && holdOf(family, application) !== undefined;
   });

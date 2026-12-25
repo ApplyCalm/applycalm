@@ -8,7 +8,14 @@ import { framesOf } from "./frames.ts";
 import { siteOf as webSiteOf } from "./guard/site.ts";
 import { pressedAfter } from "./presses.ts";
 import { askOf, onceEach } from "./repeats.ts";
-import { type Failed, heldLeft, sendAnswered, sendMoved, sendOver } from "./send-watch.ts";
+import {
+  type Failed,
+  heldLeft,
+  heldWent,
+  sendAnswered,
+  sendMoved,
+  sendOver,
+} from "./send-watch.ts";
 
 /** A form a tab holds: its id, which Send it names once, its tab, and the site it goes to. */
 export interface HeldForm {
@@ -316,6 +323,7 @@ export function sentByPerson(
   }
   forget(holding);
   sending.set(details.id, holding);
+  heldWent(details.id, holding.form.id);
   // A form the browser itself sent would keep its frame loading for ever.
   if (!holding.script) stopIn(holding);
   // What the page sends next goes on the person's own press, whatever still waits.
@@ -347,7 +355,7 @@ export function sendForm(id: string): boolean {
   // What the page sends next goes on the person's press too, as after their press of its button.
   personLetsGo(holding.page, Date.now());
   const lefts = going.map((one) => ({ ...one, id: one.request }));
-  heldLeft(holding.page, lefts, holding.request, !holding.script);
+  heldLeft(holding.page, lefts, { form: id, named: holding.request, loads: !holding.script });
   for (const { answer } of going) answer({ cancel: false });
   // Their line opens once whoever called has noted that this one went.
   queueMicrotask(() => {

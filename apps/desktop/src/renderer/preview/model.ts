@@ -394,6 +394,8 @@ export type FeedItem =
       readonly file: string;
       readonly answers: readonly { readonly question: string; readonly answer: string }[];
       readonly note: string;
+      /** It was made for a CV the application has no more, so nothing in it can be used. */
+      readonly earlier?: true;
     }
   /** The drafted email for an email-only application (PRD, Journey C2). */
   | {

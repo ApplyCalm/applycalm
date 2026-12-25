@@ -2,7 +2,7 @@
 // application arrived, in English and Arabic. A false "applied" is worse than a missed one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type PageSaid, outcomeOf, pressSends } from "../src/outcome.ts";
+import { givesThanks, type PageSaid, outcomeOf, pressSends } from "../src/outcome.ts";
 
 const FORM: PageSaid = {
   text: "Apply for Baker\nFull name\nEmail\nSubmit application",
@@ -335,4 +335,16 @@ void test("a button that sends or moves on is told from others", () => {
     assert.equal(pressSends({ ...FORM, pressed: name }), true, name);
   for (const pressed of ["Add file", "Yes", ""])
     assert.equal(pressSends({ ...FORM, pressed }), false, pressed);
+});
+
+void test("a button that only moves on is never applied, though its page may give thanks", () => {
+  const step = { ...FORM, pressed: "Continue" };
+  const thanks = page("Your application has been submitted");
+  assert.equal(outcomeOf(step, thanks), "unclear");
+  assert.equal(givesThanks(step, thanks), true);
+  const keepsButton = page("Your application has been submitted", { buttons: ["Continue"] });
+  assert.equal(outcomeOf(FORM, keepsButton), "unclear");
+  assert.equal(givesThanks(step, keepsButton), true, "the words are enough");
+  assert.equal(givesThanks(step, page("Your answers were saved.")), false);
+  assert.equal(givesThanks(step, page("Your application was not submitted.")), false);
 });

@@ -1,6 +1,7 @@
 // What a fork starts with in its feed: the answers the person gave and the CV as it stood, each to be
 // decided anew. A yes to a site covers one application alone (ARCHITECTURE §5), so a fork asks again.
 import { fillsForm } from "./applications.ts";
+import { siteWords } from "./fork-hold.ts";
 import { sinceCard } from "./page-waits.ts";
 import type { KeptPatch, NewRunEvent, RunEvent } from "./run-events.ts";
 import type { StoredRun } from "./runs.ts";
@@ -70,8 +71,28 @@ function cards(runs: readonly StoredRun[], at: string): NewRunEvent[] {
   ];
 }
 
-/** The site card of a form on `way`, or none for a way with no form the agent fills. */
-function siteCard({ route, address }: Way, at: string): NewRunEvent[] {
+/**
+ * The site card of a form on `way`, or none for a way with no form the agent fills. A government
+ * portal stays one, and one the person fills by hand stays with them (portal.ts), as a job board's
+ * card in its place would offer to fill it. Once they said that it is none, it is like any site.
+ */
+function siteCard(runs: readonly StoredRun[], { route, address }: Way, at: string): NewRunEvent[] {
+  const words = siteWords(runs.flatMap((run) => run.events));
+  const last = words.findLast((event) => event.kind === "site");
+  const answer = words.at(-1);
+  if (
+    last?.kind === "site" &&
+    last.portal &&
+    !(answer?.kind === "siteAnswer" && answer.confirmed)
+  ) {
+    const { needsHandBack: _, ...card } = last;
+    return answer?.kind === "siteAnswer"
+      ? [
+          { ...card, at },
+          { ...answer, at },
+        ]
+      : [{ ...card, at }];
+  }
   if (!fillsForm(route) || address === null) return [];
   const board = route === "board_form" ? { board: true as const } : {};
   return [{ kind: "site", address, domain: new URL(address).hostname, ...board, at }];
@@ -83,7 +104,7 @@ export function forkFeed(runs: readonly StoredRun[], way: Way, at: string) {
   const events: NewRunEvent[] = [
     { kind: "forked", at },
     ...copies,
-    ...siteCard(way, at),
+    ...siteCard(runs, way, at),
     ...cards(runs, at),
   ];
   return { events, numbers };
