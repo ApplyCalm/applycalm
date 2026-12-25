@@ -23,6 +23,7 @@ import { scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
 import { setup } from "./job-run-setup.ts";
 import { asking, type Desk, newInvite, paired, withPhones } from "./phone-desk.ts";
+import { toldAt } from "./phone-view.ts";
 
 const WHY = "Why do you want to work at Orchard Lane?";
 
@@ -32,6 +33,7 @@ async function asked({ workspace, data }: Desk) {
   const fill = await workspace(startRun(application, "codex"));
   const number = await workspace(askQuestion(fill, { question: WHY }));
   await workspace(endRun(fill, "ended"));
+  const since = await toldAt(workspace, application, "question");
   const reply = { number, text: "I run a community garden.", save: false };
   const needs: NeedsYou["waiting"][number] = {
     application: String(application),
@@ -39,6 +41,7 @@ async function asked({ workspace, data }: Desk) {
     role: "Support Engineer",
     kind: "question",
     key: `question:${fill}`,
+    since,
   };
   return { application, answers: () => workspace(answerQuestion(application, reply)), needs };
 }
@@ -216,7 +219,8 @@ void test("a failed application leaves the list of what needs the person while i
       entries: [{ application: String(failed), ...entry }],
     };
     const works = { ...other, working: true } as const;
-    const waiting = { ...first, kind: "failed", key: `ended:${run}` } as const;
+    const since = await toldAt(workspace, failed, "ended");
+    const waiting = { ...first, kind: "failed", key: `ended:${run}`, since } as const;
     for (const [line, heard] of [
       [nobody, { waiting: [waiting], atWork: [other] }],
       [

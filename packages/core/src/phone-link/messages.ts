@@ -61,6 +61,10 @@ const Allowed = Schema.Struct({
   name: Schema.optionalKey(PhoneName),
   /** The calls it carries out, by name. One from before this carries out `FIRST_CALLS` alone. */
   calls: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** Its clock as it says this, in milliseconds. A phone with a wrong clock counts a wait by it. */
+  now: Schema.optionalKey(Schema.Int),
+  /** What it calls this phone. */
+  phone: Schema.optionalKey(PhoneName),
 });
 /** What a phone hears of the computer that allowed it. */
 export type Computer = Omit<typeof Allowed.Type, "type" | "state">;
@@ -117,6 +121,8 @@ const NeedsYou = Schema.Struct({
       kind: NeedKind,
       /** The same for as long as the same thing waits. */
       key: Schema.String,
+      /** Since when it waits, by the computer's clock. Left out where the computer cannot tell. */
+      since: Schema.optionalKey(Schema.String),
       /** No call of a phone answers it, so the person does that on the computer. */
       onComputer: Schema.optionalKey(Schema.Literal(true)),
       /** The site to confirm is a job board's or a frame's. A computer from before leaves it out. */
@@ -204,7 +210,12 @@ export const FIRST_CALLS = [
  * exist for a phone, and one the computer does not know ends the connection there. So a phone asks
  * only for what the computer says it carries out, which is its own list (phone-calls.ts).
  */
-export const CallName = Schema.Literals([...FIRST_CALLS, "listApplications", "startJob"]);
+export const CallName = Schema.Literals([
+  ...FIRST_CALLS,
+  "listApplications",
+  "startJob",
+  "renamePhone",
+]);
 export type CallName = typeof CallName.Type;
 
 const Call = Schema.Struct({

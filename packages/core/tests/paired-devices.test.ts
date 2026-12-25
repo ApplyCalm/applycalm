@@ -6,9 +6,11 @@ import {
   findPhone,
   forgetPhones,
   listPhones,
+  nameOfPhone,
   pairPhone,
   PhoneNotFound,
   removePhone,
+  renamePhone,
   sawPhone,
   stillPaired,
 } from "../src/paired-devices.ts";
@@ -64,6 +66,32 @@ void test("a removed phone leaves the list, and its key never comes back", () =>
     assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), removed);
     assert.ok((await failure(folder, removePhone(rana))) instanceof PhoneNotFound);
     assert.ok((await failure(folder, removePhone(99))) instanceof PhoneNotFound);
+  }));
+
+void test("a new name reaches the phone that took it and no other, and its key and last sight stay", () =>
+  inFolder(async (folder) => {
+    const rana = await atTime(folder, NOW, pairPhone(RANA));
+    const old = await atTime(folder, NOW, pairPhone(OLD));
+    await atTime(folder, NOW + MINUTE, renamePhone(rana, "هاتف العمل"));
+    assert.deepEqual(await inStore(folder, listPhones), [
+      { id: old, name: OLD.name, lastSeenAt: iso(NOW) },
+      { id: rana, name: "هاتف العمل", lastSeenAt: iso(NOW) },
+    ]);
+    assert.equal(await inStore(folder, nameOfPhone(rana)), "هاتف العمل");
+    assert.deepEqual(await inStore(folder, findPhone(RANA.publicKey)), {
+      id: rana,
+      removed: false,
+    });
+  }));
+
+void test("a phone that was removed or never paired takes no name", () =>
+  inFolder(async (folder) => {
+    const rana = await inStore(folder, pairPhone(RANA));
+    await inStore(folder, removePhone(rana));
+    for (const id of [rana, 99]) {
+      assert.ok((await failure(folder, renamePhone(id, "New name"))) instanceof PhoneNotFound);
+      assert.ok((await failure(folder, nameOfPhone(id))) instanceof PhoneNotFound);
+    }
   }));
 
 void test("a store that forgets its phones knows none of their keys", () =>

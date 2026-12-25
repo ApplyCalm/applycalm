@@ -444,11 +444,8 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
     tabOf: services.held.tabOf,
   }));
   handle(window, CHANNELS.startJob, StartJobSchema, (job) => startShown(services, job));
-  const fromPhone = phoneStarts({ workspace: services.workspace, start: runs.start });
-  // A quit waits for it, as for the page's own.
-  handlePhone(START_LINK, LinkSent, (link, asker) =>
-    untilOver(workOf(CHANNELS.startJob), fromPhone(link, asker)),
-  );
+  const { workspace } = services;
+  handlePhone(START_LINK, LinkSent, phoneStarts({ workspace, start: runs.start }));
   const saving = { ...services, busy: runs.anyWorking, start: runs.start };
   handle(window, CHANNELS.saveTabJob, SaveTabJobSchema, (job) =>
     savingTab.inTurn(async () =>

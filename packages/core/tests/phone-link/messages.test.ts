@@ -43,7 +43,9 @@ const FROM_COMPUTER: readonly FromComputer[] = [
   { type: "pair", state: "allowed", ...PLACE },
   { type: "pair", state: "allowed", ...PLACE, name: "Mina’s Mac" },
   { type: "pair", state: "allowed", ...PLACE, calls: ["getJob", "aCallOfLater"] },
+  { type: "pair", state: "allowed", ...PLACE, now: 1_798_200_000_000, phone: "هاتف رنا" },
   { type: "needsYou", waiting: [{ ...WAITING, kind: "site" }] },
+  { type: "needsYou", waiting: [{ ...WAITING, kind: "site", since: "2026-12-25T08:00:00.000Z" }] },
   {
     type: "needsYou",
     waiting: [],
@@ -67,6 +69,19 @@ void test("each message reads back as it was written", () => {
     assert.deepEqual(readFromPhone(writeFromPhone(message)), message);
   for (const message of FROM_COMPUTER)
     assert.deepEqual(readFromComputer(writeFromComputer(message)), message);
+});
+
+void test("a phone app leaves out what a later computer says beside what it knows", () => {
+  const allowed = { type: "pair", state: "allowed", ...PLACE };
+  const row = { ...WAITING, kind: "site" };
+  for (const [heard, later] of [
+    [allowed, { ...allowed, ofLater: 1 }],
+    [
+      { type: "needsYou", waiting: [row] },
+      { type: "needsYou", waiting: [{ ...row, ofLater: "x" }], ofLater: [] },
+    ],
+  ])
+    assert.deepEqual(readFromComputer(packed(later)), heard);
 });
 
 void test("a code and a name arrive, and the code does not print", () => {

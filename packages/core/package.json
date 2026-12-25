@@ -25,6 +25,7 @@
     "./runs": "./src/runs.ts",
     "./resume": "./src/resume.ts",
     "./attention": "./src/attention.ts",
+    "./attention-since": "./src/attention-since.ts",
     "./approvals": "./src/approvals.ts",
     "./record-job": "./src/record-job.ts",
     "./run-events": "./src/run-events.ts",

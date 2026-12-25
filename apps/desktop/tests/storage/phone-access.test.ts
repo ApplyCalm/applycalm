@@ -310,8 +310,10 @@ void test("a connected phone hears of another address of the computer, once", ()
     desk.addresses = [HERE, "::1"];
     mock.timers.tick(LOOK_MS);
     const place = { hosts: [HERE, "::1"], port: invite.port, ...computerName(hostname()) };
-    const allowed = { type: "pair", state: "allowed", ...place, calls: CALLS_LISTED };
-    assert.deepEqual(await hearsPast("list", phone), allowed);
+    const said = { calls: CALLS_LISTED, phone: "Rana’s phone", now: 0 };
+    const allowed = { type: "pair", state: "allowed", ...place, ...said };
+    // Its time is another at each word (phone-rename.test.ts).
+    assert.deepEqual({ ...(await hearsPast("list", phone)), now: 0 }, allowed);
     // The next look finds the same addresses, so the phone hears its list and nothing else.
     mock.timers.tick(LOOK_MS);
     await desk.access.turn(true);

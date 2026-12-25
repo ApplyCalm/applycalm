@@ -1,6 +1,7 @@
 // What the page shows of an application, for the tests of what a phone gets of it.
 import assert from "node:assert/strict";
 import { waitsOrNext } from "@applycalm/core/next-step";
+import { runsOf } from "@applycalm/core/runs";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { Schema } from "effect";
 import type { i18n } from "i18next";
@@ -37,6 +38,12 @@ export async function phoneViewOf(workspace: Workspace, view: JobView, user?: nu
   const job = await phoneJob(readOf(workspace, now.persons), view, now);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   return job;
+}
+
+/** When the last event of `kind` came to the runs of `application`. */
+export async function toldAt(workspace: Workspace, application: number, kind: string) {
+  const events = (await workspace(runsOf(application))).flatMap((run) => run.events);
+  return events.findLast((event) => event.kind === kind)?.at ?? assert.fail("It came");
 }
 
 /** What the page shows of the application, as jobView in job-view.ts reads it with no window. */

@@ -1,12 +1,14 @@
 // The one list of what a phone the person allowed may ask of this computer (ARCHITECTURE §8). Each
-// call runs what the app's own page runs, with the same schema on its input, but for three:
-// `cvPage` draws a page of the PDF, `listApplications` says after which row its part begins, and
-// `startJob` takes a link alone, so the person's own agent for new applications works on it.
+// call runs what the app's own page runs, with the same schema on its input, but for four:
+// `cvPage` draws a page of the PDF, `listApplications` says after which row its part begins,
+// `startJob` takes a link alone, so the person's own agent for new applications works on it, and
+// `renamePhone` changes the name that Settings shows for the phone that asks, and for no other.
 //
 // Those on a tab need a phone that holds it (phone-live.ts), and Send it sends a form the person
 // reads there. None of them deletes an application, searches for a job, picks an agent, or changes
-// the profile, the providers or the settings. A change here is the owner's to read line by line
+// the profile, the providers or any other setting. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
+import { listKin } from "@applycalm/core/forks";
 import { ListAsked } from "@applycalm/core/phone-link/applications";
 import { ApproveCv } from "@applycalm/core/phone-link/job";
 import { OnTab, OnTabOfJob } from "@applycalm/core/phone-link/live-tab";
@@ -70,6 +72,7 @@ interface Listed {
 /** The channels of the calls that only a phone makes. The app's page shows the PDF itself. */
 export const CV_PAGE = "phone:cvPage";
 export const START_LINK = "phone:startJob";
+export const RENAME_PHONE = "phone:rename";
 
 /** The phone's Mark as applied. It moves an application nowhere else, so it archives none. */
 const MarkApplied = Schema.Struct({
@@ -144,10 +147,12 @@ const LISTED: ReadonlyMap<CallName, Listed> = new Map<CallName, Listed>([
       channel: CHANNELS.listApplications,
       only: ListAsked,
       bare: true,
-      told: (answer, _seen, input) => phoneList(parseListedApplications(answer), listAsked(input)),
+      told: async (answer, { workspace }, input) =>
+        phoneList(parseListedApplications(answer), await workspace(listKin), listAsked(input)),
     },
   ],
   ["startJob", { channel: START_LINK }],
+  ["renamePhone", { channel: RENAME_PHONE }],
   ["answerQuestion", { channel: CHANNELS.answerQuestion }],
   ["answerSite", { channel: CHANNELS.answerSite, only: FirstSiteAnswer }],
   ["chooseCv", { channel: CHANNELS.chooseCv }],

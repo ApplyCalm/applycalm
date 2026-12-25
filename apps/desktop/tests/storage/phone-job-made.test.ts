@@ -14,7 +14,7 @@ import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { approvedFill, JOB, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace } from "./job-run-setup.ts";
 import { emailMade, routed } from "./made.ts";
-import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
+import { NO_TAB, readOf, toldAt, viewOf } from "./phone-view.ts";
 
 const ON_BOARD = { url: "https://board.example/jobs/12", evidence: "It is on the board alone." };
 for (const [kind, step] of [
@@ -50,7 +50,8 @@ void test("the list says that an email stands ready, which only the computer sen
     const { application, run } = await emailMade(workspace, folder);
     const list = await new PhoneNeeds({ ...readOf(workspace), ...NO_LINE }).look();
     const named = { application: String(application), company: JOB.company, role: JOB.role };
-    const ready = { kind: "ready", key: `made:${run}`, onComputer: true, made: "email" };
+    const since = await toldAt(workspace, application, "emailDraft");
+    const ready = { kind: "ready", key: `made:${run}`, since, onComputer: true, made: "email" };
     assert.deepEqual(readFromComputer(writeFromComputer(list)), {
       type: "needsYou",
       waiting: [{ ...named, ...ready }],

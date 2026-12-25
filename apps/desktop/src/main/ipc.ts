@@ -27,9 +27,13 @@ export function handlePhone<T, R>(
   run: (value: T, asker: Asker) => R | Promise<R>,
 ): void {
   const handler = checkedHandler(input, run);
+  const work = workOf(channel);
   const step = pageStep(channel);
   phoneCalls.serve(channel, (raw, phone) =>
-    appTraces.timed(step, "phone", () => handler(true, raw, phone)),
+    untilOver(
+      work,
+      appTraces.timed(step, "phone", () => handler(true, raw, phone)),
+    ),
   );
 }
 
