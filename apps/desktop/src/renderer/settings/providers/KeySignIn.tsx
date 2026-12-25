@@ -1,5 +1,5 @@
 import { LogIn } from "lucide-react";
-import { type ClipboardEvent, useState } from "react";
+import { type ClipboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, TextField } from "@applycalm/ui";
 import { API_KEY_MOST } from "../../../shared/settings-info.ts";
@@ -125,8 +125,12 @@ export function KeyForm({
   const locale = useLocale();
   const [apiKey, setApiKey] = useState<string | null>("");
   const blank = apiKey === null || apiKey.trim() === "";
+  const form = useRef<HTMLFormElement>(null);
+  // The button that opened the form is gone. Add account's dialog would take the keyboard itself.
+  useLayoutEffect(() => form.current?.querySelector("input")?.focus(), []);
   return (
     <form
+      ref={form}
       className="flex flex-col gap-3"
       onPaste={(event) => pasteKey(event, setApiKey)}
       onSubmit={(event) => {

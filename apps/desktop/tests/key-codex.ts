@@ -5,6 +5,7 @@ import {
   existsSync,
   readFileSync,
   realpathSync,
+  renameSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -101,6 +102,9 @@ function answer(method: string, params: unknown) {
     case "account/read":
       if (home !== undefined && existsSync(join(home, "fail-next-read"))) {
         unlinkSync(join(home, "fail-next-read"));
+        // The reads after this one wait, so a test can see what the page says of the failure.
+        if (existsSync(join(home, "hold-later")))
+          renameSync(join(home, "hold-later"), join(home, "before-read"));
         return undefined;
       }
       return {
