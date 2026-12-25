@@ -109,6 +109,23 @@ void test("a yes that a site is no portal allows no job board's form on it, and 
     await atTime(folder, LATER, proposeCv(runId, proposal));
   }));
 
+void test("a board asks again after a later yes to an employer's site on its host, so the work goes on", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await recorded(folder, false);
+    await atTime(folder, NOW, proposeRoute(runId, ON_BOARD));
+    await atTime(folder, NOW, askSiteSeen(runId, BOARD, []));
+    await atTime(folder, NOW, answer(application, true));
+    await atTime(folder, NOW, proposeRoute(runId, { ...ON_BOARD, kind: "employer_site" }));
+    await atTime(folder, NOW, askSiteSeen(runId, BOARD, []));
+    await atTime(folder, NOW, answer(application, true));
+    await atTime(folder, LATER, proposeRoute(runId, ON_BOARD));
+    await atTime(folder, LATER, askSiteSeen(runId, BOARD, ["national_sign_in"]));
+    await atTime(folder, LATER, answer(application, true));
+    assert.equal((await waitsOf(folder, application))?.otherSite, true);
+    await atTime(folder, LATER + MINUTE, answer(application, true));
+    assert.equal(await inStore(folder, dueTurn(application)), "fit");
+  }));
+
 void test("a pack is no longer ready once the person says the site is no portal, and its form waits", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);

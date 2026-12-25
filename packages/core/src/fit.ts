@@ -22,6 +22,7 @@ import { closedBeforeApplying } from "./postings.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
 import { readyStands } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
+import type { RunEvent } from "./run-events.ts";
 import {
   append,
   atWork,
@@ -127,20 +128,18 @@ const Routed = Schema.Struct({
 });
 
 /**
- * Whether the person's last word on `host` for `application` allowed a job board's form there. A
- * portal's card asks only whether the site is one, so a yes to it allows none.
+ * Whether the person's last word on `host` in `events` allowed a job board's form there. A portal's
+ * card asks only whether the site is one, so a yes to it allows none.
  */
-const allowedAsBoard = (application: number, host: string) =>
-  Effect.map(runsOf(application), (runs) => {
-    const events = runs.flatMap((run) => run.events);
-    const at = events.findLastIndex(
-      (event) => event.kind === "site" && event.domain === host && !event.framed && !event.portal,
-    );
-    const card = events[at];
-    const answer = events.slice(at).find((event) => event.kind === "siteAnswer");
-    const isBoards = card?.kind === "site" && card.board === true;
-    return isBoards && answer?.kind === "siteAnswer" && answer.confirmed;
-  });
+export function allowsBoard(events: readonly RunEvent[], host: string): boolean {
+  const at = events.findLastIndex(
+    (event) => event.kind === "site" && event.domain === host && !event.framed && !event.portal,
+  );
+  const card = events[at];
+  const answer = events.slice(at).find((event) => event.kind === "siteAnswer");
+  const isBoards = card?.kind === "site" && card.board === true;
+  return isBoards && answer?.kind === "siteAnswer" && answer.confirmed;
+}
 
 /**
  * Fails unless the person confirmed the host of the form's page at `address`. A job board's form
@@ -150,7 +149,8 @@ const siteConfirmed = (application: number, address: string | null, board: boole
   Effect.gen(function* () {
     const host = address === null ? undefined : URL.parse(address)?.hostname;
     const held = host !== undefined && (yield* confirmedHosts(application)).includes(host);
-    if (!held || (board && !(yield* allowedAsBoard(application, host))))
+    const events = (yield* runsOf(application)).flatMap((run) => run.events);
+    if (!held || (board && !allowsBoard(events, host)))
       yield* new SiteNotConfirmed({ id: application });
   });
 

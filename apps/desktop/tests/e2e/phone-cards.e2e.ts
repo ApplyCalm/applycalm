@@ -256,6 +256,8 @@ void test(
       await person.waitsFor("ready");
       const before = (await runsShown(page)).length;
       // The person fills it in the app's tab and corrects the app at the computer.
+      const typed = tabPage(app, BOARD).getByLabel("Search jobs");
+      await typed.fill("Garden planner");
       const feed = page.locator("[data-part=feed]");
       await feed.getByRole("button", { name: say("site.portalNotOne"), exact: true }).click();
       await person.waitsFor("site");
@@ -268,6 +270,8 @@ void test(
       await untilStatus(page, "needsYou");
       await person.waitsFor("form");
       assert.equal((await runsShown(page)).length, before);
+      // The tab still holds what they typed, so no turn drew it anew.
+      assert.equal(await typed.inputValue(), "Garden planner");
       await back.click();
       await person.waitsFor("ready");
       assert.equal((await runsShown(page)).length, before + 1);
