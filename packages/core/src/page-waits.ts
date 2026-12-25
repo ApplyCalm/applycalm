@@ -32,6 +32,13 @@ function leftToPerson(events: readonly Seen[]): boolean {
  */
 export const byHand = (runs: SeenRuns): boolean => leftToPerson(runs.flatMap((run) => run.events));
 
+/** Whether the person said by hand of a portal at any time in `events`, whatever they said later. */
+export const saidByHand = (events: readonly Seen[]): boolean =>
+  // Only an answer changes it, and a run may hold thousands of other events.
+  events.some(
+    ({ kind }, index) => kind === "siteAnswer" && leftToPerson(events.slice(0, index + 1)),
+  );
+
 /**
  * Whether the tab is still the person's after `runs`, the first first, as at a sign-in, until a
  * later turn goes on. One that read nothing after a Hand back leaves Hand back to press once more,
@@ -44,8 +51,7 @@ export function pageWaitsAfter(runs: SeenRuns): boolean {
   if (handoff === undefined || handoff.reason === "ready_to_submit") return false;
   const later = runs.slice(asked + 1).flatMap((run) => run.events);
   const since = [...(runs[asked]?.events ?? []), ...later];
-  const after = since.slice(since.indexOf(handoff));
-  if (after.some((_, index) => leftToPerson(after.slice(0, index + 1)))) return false;
+  if (saidByHand(since.slice(since.indexOf(handoff)))) return false;
   return !later.some(({ kind }) => WENT_ON.includes(kind));
 }
 

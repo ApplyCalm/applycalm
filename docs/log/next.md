@@ -683,3 +683,8 @@ The number 675 is not used.
 
 796. Tell the person when a pasted job link already belongs to another application.
 797. Give a list button that showed an ID answer back to the agent once the page asks an ordinary question on it with an answer already picked. It stays with the person now, unless it says to choose.
+
+## The person's tab and other turns
+
+798. Keep the tab of a portal the person fills by hand from the turns of other applications in the same browser profile, as one with a held form is kept.
+799. Say that a form waits when the app quits in the instant between a phone's yes and the note that no turn may start.

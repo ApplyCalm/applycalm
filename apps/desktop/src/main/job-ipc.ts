@@ -69,7 +69,7 @@ import { jobView } from "./job-view.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
 import { jobTurnOf } from "./job-next.ts";
 import { phoneCalls } from "./phone-calls.ts";
-import { phoneTries, tabNow } from "./phone-retry.ts";
+import { leavingTab, phoneTries, tabNow } from "./phone-retry.ts";
 import type { PostingWatch } from "./posting-watch.ts";
 import { yesTo } from "./provider-answer.ts";
 import { untilOver, workOf } from "./under-way.ts";
@@ -307,7 +307,7 @@ async function answer(
   if (asked?.board && given.confirmed && !given.change)
     if (await services.workspace(waitsForHandBack(id))) return;
   if (given.change || given.confirmed || asked?.board === true) {
-    const now = askedBy(asker, services.runs.stillCurrent(id));
+    const now = leavingTab(services, id, askedBy(asker, services.runs.stillCurrent(id)));
     if (!services.runs.working(id)) void services.runs.goOn(id, link, undefined, now);
   } else if (asked !== undefined) {
     const { workspace, changed } = services;

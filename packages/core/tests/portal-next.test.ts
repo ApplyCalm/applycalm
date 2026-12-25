@@ -2,15 +2,19 @@
 // one gets its own card, and a portal met while a frame's card waited gets its card after that one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { listApplications } from "../src/applications.ts";
 import { type Attention, attentionOf } from "../src/attention.ts";
 import { handOff, waitsForHandBack } from "../src/fill.ts";
-import { dueTurn } from "../src/fit.ts";
+import { dueTurn, proposeCv, SiteNotConfirmed } from "../src/fit.ts";
 import { askFrame } from "../src/frame-ask.ts";
 import { preparePack } from "../src/pack.ts";
 import { askSiteSeen, handOffPortal, keepSiteAnswer } from "../src/portal.ts";
 import { answerQuestion, askQuestion, waitingQuestions } from "../src/questions.ts";
+import { leftToPerson } from "../src/resume.ts";
 import {
+  addRunEvent,
+  changeStatus,
   confirmedHosts,
   confirmedSite,
   employerRoute,
@@ -22,6 +26,7 @@ import {
 import {
   approved,
   atTime,
+  failure,
   HOST,
   inStore,
   iso,
@@ -31,7 +36,7 @@ import {
   ON_SITE,
   status,
 } from "./filling.ts";
-import { recorded } from "./fit-job.ts";
+import { FIT, recorded } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
 import { answerCard } from "./site-card.ts";
 
@@ -87,6 +92,88 @@ void test("a yes on that card fills the board's form, which is never the employe
     assert.deepEqual((await inStore(folder, employerRoute(application))).sites, []);
     assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
     assert.equal(await inStore(folder, dueTurn(application)), "fit");
+  }));
+
+void test("a yes that a site is no portal allows no job board's form on it, and the board's own card does", () =>
+  inFolder(async (folder) => {
+    const { application, runId, maps } = await recorded(folder, false);
+    const proposal = { cv: maps, reasons: ["It asks for maps."], fit: FIT };
+    await atTime(folder, NOW, proposeRoute(runId, { ...ON_BOARD, kind: "employer_site" }));
+    await atTime(folder, NOW, askSiteSeen(runId, BOARD, ["national_sign_in"]));
+    await atTime(folder, LATER, answer(application, true));
+    // Later the agent says that the same page is a job board's.
+    await atTime(folder, LATER, proposeRoute(runId, ON_BOARD));
+    assert.ok((await failure(folder, proposeCv(runId, proposal))) instanceof SiteNotConfirmed);
+    await atTime(folder, LATER, askSiteSeen(runId, BOARD, []));
+    await atTime(folder, LATER, answer(application, true));
+    await atTime(folder, LATER, proposeCv(runId, proposal));
+  }));
+
+void test("a pack is no longer ready once the person says the site is no portal, and its form waits", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await met(folder, application);
+    await atTime(folder, LATER, answer(application, false, HOST));
+    const run = await atTime(folder, LATER, startRun(application, "codex"));
+    await atTime(folder, LATER, preparePack(folder, run, { answers: [], note: "Attach it." }));
+    await atTime(folder, LATER, endRun(run, "ended"));
+    assert.equal((await waitsOf(folder, application))?.kind, "ready");
+    await change(folder, application, true, LATER + MINUTE);
+    // The fill is due and may start at once, so nothing waits on them yet.
+    assert.deepEqual(await status(folder), [{ status: "in_progress" }]);
+    assert.equal(await waitsOf(folder, application), undefined);
+    await inStore(folder, changeStatus(application, "needs_you"));
+    assert.equal((await waitsOf(folder, application))?.kind, "form");
+    await change(folder, application, false, LATER + 2 * MINUTE);
+    assert.equal((await waitsOf(folder, application))?.kind, "ready");
+  }));
+
+// How the last turn before the correction ended with no pack of its own.
+const NO_PACK = [
+  ["was stopped", (run: number) => endRun(run, "ended", { kind: "ended", reason: "byPerson" })],
+  [
+    "answered in words",
+    (run: number) =>
+      addRunEvent(run, { kind: "agent", text: "I used your answer about notice." }).pipe(
+        Effect.andThen(endRun(run, "ended")),
+      ),
+  ],
+] as const;
+for (const [how, end] of NO_PACK)
+  void test(`a form waits once a portal is none and no turn may start, also after a turn that ${how}`, () =>
+    inFolder(async (folder) => {
+      const application = await approved(folder);
+      await met(folder, application);
+      await atTime(folder, LATER, answer(application, false, HOST));
+      const run = await atTime(folder, LATER, startRun(application, "codex"));
+      await atTime(folder, LATER, end(run));
+      await change(folder, application, true, LATER + MINUTE);
+      assert.equal(await waitsOf(folder, application), undefined);
+      await inStore(folder, changeStatus(application, "needs_you"));
+      assert.equal((await waitsOf(folder, application))?.kind, "form");
+      // A turn that went on and failed says so.
+      const next = await atTime(folder, LATER + MINUTE, startRun(application, "codex"));
+      const failed = { kind: "ended", reason: "codexError" } as const;
+      await atTime(folder, LATER + MINUTE, endRun(next, "ended", failed));
+      assert.equal((await waitsOf(folder, application))?.kind, "failed");
+    }));
+
+void test("the tab of a portal filled by hand stays the person's until a later turn uses it", () =>
+  inFolder(async (folder) => {
+    const { application, runId } = await taken(folder);
+    const theirs = () => inStore(folder, leftToPerson(application));
+    await atTime(folder, NOW, endRun(runId, "ended"));
+    assert.equal(await theirs(), false);
+    await atTime(folder, LATER, answer(application, false));
+    assert.equal(await theirs(), true);
+    // The word they change it to starts no turn by itself, so they can still be in the tab.
+    await change(folder, application, true, LATER + MINUTE);
+    await atTime(folder, LATER + 2 * MINUTE, answer(application, true));
+    assert.equal(await theirs(), true);
+    const run = await atTime(folder, LATER + 3 * MINUTE, startRun(application, "codex"));
+    await inStore(folder, addRunEvent(run, { kind: "call", did: "readPage", came: "done" }));
+    await atTime(folder, LATER + 3 * MINUTE, endRun(run, "ended"));
+    assert.equal(await theirs(), false);
   }));
 
 void test("a no on that card leaves the board to the person", () =>
@@ -201,9 +288,9 @@ async function packed(folder: string) {
 /** Changes at `at` what the person said about the portal of `application`. */
 async function change(folder: string, application: number, confirmed: boolean, at: number) {
   const events = (await inStore(folder, runsOf(application))).flatMap((run) => run.events);
-  const asked = events.findLast((event) => event.kind === "site")?.at ?? "";
-  const given = { domain: HOST, asked, confirmed, change: true } as const;
-  await atTime(folder, at, keepSiteAnswer(application, given));
+  const card = events.findLast((event) => event.kind === "site");
+  const { domain, at: asked } = card ?? { domain: "", at: "" };
+  await atTime(folder, at, keepSiteAnswer(application, { domain, asked, confirmed, change: true }));
 }
 
 /** A fill of `application` that asks a question, and hands the form over with it open when `ready`. */

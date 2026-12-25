@@ -5,7 +5,7 @@ import { AT_WORK, statusOf } from "./applications.ts";
 import { waitingFit } from "./fit.ts";
 import { helpersOf } from "./helpers.ts";
 import { closedBeforeApplying } from "./postings.ts";
-import { byHand, waitingApprovals } from "./page-waits.ts";
+import { byHand, saidByHand, waitingApprovals } from "./page-waits.ts";
 import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
@@ -61,8 +61,25 @@ const heldForm = (events: readonly RunEvent[]): string | undefined => {
 const madeIn = (run: StoredRun): boolean =>
   run.events.some((event) => event.kind === "pack" || event.kind === "emailDraft");
 
-/** What the runs of an application ask of the person beside its cards. */
-function ofRuns(runs: readonly StoredRun[]) {
+/**
+ * When the person last said that the site they filled by hand is no portal, in the last of `runs`,
+ * where no turn went on since. That run may have made the pack, or have stopped or only answered.
+ */
+function corrected(runs: readonly StoredRun[]): string | undefined {
+  const events = runs.at(-1)?.events ?? [];
+  const at = events.findLastIndex((event) => event.kind === "siteAnswer");
+  const answer = events[at];
+  if (answer?.kind !== "siteAnswer" || !answer.confirmed) return undefined;
+  if (events.slice(0, at).some((event) => event.kind === "pack")) return answer.at;
+  const before = [...runs.slice(0, -1).flatMap((run) => run.events), ...events.slice(0, at)];
+  return at === events.length - 1 && saidByHand(before) ? answer.at : undefined;
+}
+
+/**
+ * What the runs of an application ask of the person beside its cards. While `due`, a turn goes on
+ * with what they last said, or is about to.
+ */
+function ofRuns(runs: readonly StoredRun[], due: boolean) {
   const run = runs.at(-1);
   if (run === undefined) return undefined;
   const held = heldForm(run.events);
@@ -78,6 +95,11 @@ function ofRuns(runs: readonly StoredRun[]) {
   // such as a phone's answer to a question of this run.
   const back = hands && run.events.some((event) => event.kind === "siteAnswer");
   const made = back ? runs.findLast(madeIn) : [run].find(madeIn);
+  const filled = hands ? undefined : corrected(runs);
+  if (filled !== undefined)
+    return due
+      ? undefined
+      : { kind: "form" as const, key: `corrected:${String(run.id)}:${filled}` };
   if (made !== undefined) {
     const pack = made.events.some((event) => event.kind === "pack");
     const key = `made:${String(made.id)}`;
@@ -88,7 +110,10 @@ function ofRuns(runs: readonly StoredRun[]) {
 }
 
 /** The first thing that waits on the person in `application` beside its agent's own requests. */
-const firstWait = (application: number, { helpers }: { readonly helpers: boolean }) =>
+const firstWait = (
+  application: number,
+  { helpers, due }: { readonly helpers: boolean; readonly due: boolean },
+) =>
   Effect.gen(function* () {
     const runs = yield* runsOf(application);
     const questions = (yield* waitingQuestions(application)).map(({ number }) => number);
@@ -107,11 +132,12 @@ const firstWait = (application: number, { helpers }: { readonly helpers: boolean
     if (fit !== undefined) return attention("fit", fit);
     const tailoring = yield* waitingTailoring(application);
     if (tailoring !== undefined) return attention("cvChanges", tailoring.run);
-    return ofRuns(runs);
+    return ofRuns(runs, due);
   });
 
 /** What holds the agent of `application` up beside its requests. It works on while a helper asks. */
-export const waitsFor = (application: number) => firstWait(application, { helpers: false });
+export const waitsFor = (application: number) =>
+  firstWait(application, { helpers: false, due: true });
 
 /** The first thing the run at work asks before it goes on: a yes or a no, or its own question. */
 function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
@@ -135,12 +161,13 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
  */
 export const attentionOf = (application: number) =>
   Effect.gen(function* () {
-    if (!AT_WORK.includes(yield* statusOf(application))) return undefined;
+    const status = yield* statusOf(application);
+    if (!AT_WORK.includes(status)) return undefined;
     if (yield* closedBeforeApplying(application)) return undefined;
     // The agent stands still until the person answers it, so its request comes first.
-    return (
-      approvalOf(yield* runsOf(application)) ?? (yield* firstWait(application, { helpers: true }))
-    );
+    const asked = approvalOf(yield* runsOf(application));
+    const due = status === "in_progress";
+    return asked ?? (yield* firstWait(application, { helpers: true, due }));
   }).pipe(
     // One the person deleted meanwhile waits on nothing either.
     Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),

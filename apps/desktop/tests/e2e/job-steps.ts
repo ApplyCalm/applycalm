@@ -186,3 +186,16 @@ export function breakProvider(data: string): () => void {
     if (kept) renameSync(`${provider}.aside`, provider);
   };
 }
+
+/** The status the application the page shows has now. */
+const statusNow = async (page: Page) => {
+  const { application } = await page.evaluate((id) => window.applycalm.getJob(id), shownId(page));
+  return application.status;
+};
+
+/** Reads the application's status until it is `status`. */
+export async function untilStatus(page: Page, status: string): Promise<void> {
+  const deadline = Date.now() + STEP_MS;
+  while ((await statusNow(page)) !== status)
+    if (Date.now() > deadline) throw new Error(`The application did not become ${status} in time`);
+}

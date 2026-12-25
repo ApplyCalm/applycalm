@@ -4,7 +4,7 @@
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { dueTurn } from "@applycalm/core/fit";
 import { sentToLink } from "./job-browser.ts";
-import { type NextTurns, noteNotStarted } from "./job-next.ts";
+import { type NextTurns, noteRefusedTurn } from "./job-next.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
 import type { Asked } from "./fill-control.ts";
 import type { AnyScope, JobRunOptions } from "./job-run.ts";
@@ -55,7 +55,7 @@ export const whileAllowed = (
  */
 export async function noteRefused(runs: Runs, application: number): Promise<void> {
   if (runs.quitting.now || runs.working.has(application)) return;
-  await runs.options.workspace(noteNotStarted(application, false));
+  await runs.options.workspace(noteRefusedTurn(application));
   runs.options.changed(application);
 }
 

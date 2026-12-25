@@ -10,7 +10,7 @@ import { dueByAnswers, dueTurn, noteNoCv, recordedJob } from "@applycalm/core/fi
 import { searchWords } from "@applycalm/core/message-reads";
 import { queuedMessages, takeSearchWords, toldMessages, whole } from "@applycalm/core/messages";
 import { lastRunAsked } from "@applycalm/core/questions";
-import { append, leftUndone, runsOf } from "@applycalm/core/runs";
+import { append, changeStatus, leftUndone, runsOf } from "@applycalm/core/runs";
 import { askedTailoring, markAsked } from "@applycalm/core/tailor-ask";
 import type { Joins } from "@applycalm/core/waiting-line";
 import { Clock, Effect } from "effect";
@@ -193,6 +193,16 @@ export const noteNotStarted = (application: number, otherJob: boolean) =>
         yield* noteIncomplete(application, otherJob ? "otherApplication" : "stopped");
     }),
   );
+
+/**
+ * Notes that the turn a phone asked for may not start. A fill then waits for the person's Hand back
+ * at the computer, so the application says that it needs them.
+ */
+export const noteRefusedTurn = (application: number) =>
+  Effect.gen(function* () {
+    yield* noteNotStarted(application, false);
+    if ((yield* dueTurn(application)) === "fill") yield* changeStatus(application, "needs_you");
+  });
 
 /** Notes comments of the person's on the CV changes that no turn took up, so Try again shows. */
 export const noteUnanswered = (application: number, otherJob: boolean) =>

@@ -8,7 +8,7 @@ import { endTurn } from "./approvals.ts";
 import { type DueTurn, dueTurn } from "./fit.ts";
 import { limitWaits } from "./limit-waits.ts";
 import { endYes } from "./limit-yes.ts";
-import { needsHandBack } from "./page-waits.ts";
+import { needsHandBack, saidByHand } from "./page-waits.ts";
 import type { CallDid } from "./run-calls.ts";
 import { leftUndone, rewrite, runsOf, type StoredRun } from "./runs.ts";
 import { markAsked } from "./tailor-ask.ts";
@@ -180,9 +180,9 @@ const isPlainStop = (event: StoredRun["events"][number]) =>
 
 /**
  * Whether the runs of `application` left its tab to the person: the agent, the guard or their own
- * press gave it to them, while a Stop alone does not. A run says so after its end too, as the feed
- * names no refused button. One that never got to the page, as when it failed first or compared CVs,
- * leaves the tab as the runs before it did.
+ * press gave it to them, or they filled its portal by hand, while a Stop alone does not. A run says
+ * so after its end too, as the feed names no refused button. One that never got to the page, as when
+ * it failed first or compared CVs, leaves the tab as the runs before it did.
  */
 export const leftToPerson = (application: number) =>
   Effect.gen(function* () {
@@ -193,7 +193,7 @@ export const leftToPerson = (application: number) =>
     const persons = new Set(given.map(({ id }) => id));
     for (const run of (yield* runsOf(application)).toReversed()) {
       const events = run.events.filter((event) => !isPlainStop(event));
-      if (persons.has(run.id) || personHas({ ...run, events })) return true;
+      if (persons.has(run.id) || personHas({ ...run, events }) || saidByHand(events)) return true;
       const used = events.some(
         (event) => event.kind === "call" && event.came === "done" && IN_THE_TAB.has(event.did),
       );

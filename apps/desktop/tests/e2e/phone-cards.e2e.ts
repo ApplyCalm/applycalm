@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, STEP_MS, watchFront } from "./app.ts";
-import { choose, handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
-import { firstTurnCalls, JOB, send, siteCard } from "./job-steps.ts";
+import { browserBar, choose, handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
+import { firstTurnCalls, JOB, runsShown, send, siteCard, untilStatus } from "./job-steps.ts";
 import { choosesCv, confirmsSite, type Person, withPhone } from "./phone-person.ts";
 import {
   AFTER_HELD_TURN,
@@ -181,8 +181,8 @@ for (const language of ["en", "ar"] as const) {
   );
 }
 
-/** The turn that proposes the board's own form at `link`. */
-const boardTurn = (link: string) => ({
+/** The turn that proposes the board's own form at `link`, with the signs of a portal it saw there. */
+const boardTurn = (link: string, portalSigns: readonly string[] = []) => ({
   calls: [
     { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
     read,
@@ -195,7 +195,7 @@ const boardTurn = (link: string) => ({
         evidence: "The board takes it, with Easy Apply.",
       },
     },
-    { name: "ac_site_confirm", arguments: { domain: new URL(link).hostname } },
+    { name: "ac_site_confirm", arguments: { domain: new URL(link).hostname, portalSigns } },
   ],
 });
 
@@ -228,6 +228,49 @@ void test(
       await person.waitsFor("fit");
       await shown(app.page.getByText(say("site.boardRefused"), { exact: true }));
       assert.deepEqual((await pastOf(person, application)).at(-1), ["boardRefused", "127.0.0.1"]);
+      assert.deepEqual(submitted(), []);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a phone's yes to a board the person fills by hand takes no tab from them, and Hand back goes on",
+  LIMIT,
+  async () => {
+    const pack = { answers: [], note: "Attach resume.pdf when you fill the form." };
+    const turns = turnsIn("en", BOARD, [
+      { calls: [{ name: "ac_pack_prepare", arguments: pack }] },
+      { calls: [read, handoff("ready_to_submit", "Read the form.")] },
+    ]).with(1, boardTurn(BOARD, ["national_sign_in"]));
+    const { app, say, person } = await withPhone("phone-by-hand", "en", turns);
+    try {
+      const { page } = app;
+      await send(page, say, BOARD);
+      const portal = page.locator("article").filter({ hasText: say("site.portalQuestion") });
+      const byHand = portal.getByRole("button", { name: say("site.boardReject") });
+      await byHand.click({ timeout: STEP_MS });
+      const application = await person.waitsFor("fit");
+      await choosesCv(person, application);
+      await person.waitsFor("ready");
+      const before = (await runsShown(page)).length;
+      // The person fills it in the app's tab and corrects the app at the computer.
+      const feed = page.locator("[data-part=feed]");
+      await feed.getByRole("button", { name: say("site.portalNotOne"), exact: true }).click();
+      await person.waitsFor("site");
+      const { site } = await person.job(application);
+      assert.ok(site !== null);
+      const yes = { application, domain: site.domain, asked: site.asked, confirmed: true };
+      assert.equal((await person.call("answerSite", yes)).done, true);
+      const back = browserBar(page).getByRole("button", { name: say("browser.handBack") });
+      await shown(back, { timeout: STEP_MS });
+      await untilStatus(page, "needsYou");
+      await person.waitsFor("form");
+      assert.equal((await runsShown(page)).length, before);
+      await back.click();
+      await person.waitsFor("ready");
+      assert.equal((await runsShown(page)).length, before + 1);
       assert.deepEqual(submitted(), []);
     } finally {
       await app.close();
