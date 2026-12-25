@@ -1,10 +1,12 @@
+import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import AppWindow from "lucide-react-native/icons/app-window";
 import EyeOff from "lucide-react-native/icons/eye-off";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import type { Screens } from "../app.tsx";
+import type { LivePage } from "../live/live-page.ts";
 import { endedOf, lineOf } from "../live/line.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Notice } from "../parts/Notice.tsx";
@@ -15,9 +17,9 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { holds } from "./application/waits.ts";
+import { heldOn } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
-import { LiveSheet } from "./live/LiveSheet.tsx";
+import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
@@ -36,6 +38,17 @@ function NoPage({ gone }: { readonly gone: boolean }) {
   );
 }
 
+/** The form of `tab` that waits for Send it. */
+function useHeldForm(page: LivePage, job: PhoneJob | undefined, tab: number | undefined) {
+  const form = heldOn(job, tab);
+  const held = form?.form;
+  // The page takes no more text, and Send it stands where the keys were.
+  useEffect(() => {
+    if (held !== undefined) page.stopsTyping();
+  }, [held, page]);
+  return form;
+}
+
 /** One application's page, live from the computer, which the person can take and use. */
 export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const { t } = useTranslation();
@@ -46,7 +59,8 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const { job } = useJob(application);
   const keyboard = useKeyboard();
   const reader = useScreenReader();
-  const [choosing, setChoosing] = useState(false);
+  const [over, setOver] = useState<Over>();
+  const form = useHeldForm(page, job, shown.tab?.id);
   // A list has a search of its own, and its sheet makes the room for that.
   const under = shown.list === undefined ? keyboard : { up: false, room: 0 };
   const connection = view.state === "paired" ? view.connection : "away";
@@ -73,7 +87,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
     ready: open,
     asks,
     ended: endedOf(shown.bar),
-    held: holds(job, shown.tab?.id),
+    held: form !== undefined,
     working: typeof job?.turn === "number",
   });
   return (
@@ -84,12 +98,16 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
       <AddressBar
         {...{ page, shown }}
         drives={ready && shown.yours}
-        onTabs={() => setChoosing(true)}
+        onTabs={() => setOver("tabs")}
       />
       <PagePicture {...{ page, shown }} typing={keyboard.up || shown.typing !== undefined} />
-      <ControlBar {...{ page, shown, ready, line }} raised={under.up} />
+      <ControlBar
+        {...{ page, shown, ready, line }}
+        raised={under.up}
+        onSend={form && (() => setOver({ form: form.form }))}
+      />
       <PageField page={page} typing={shown.typing} />
-      <LiveSheet {...{ page, shown, choosing }} onChosen={() => setChoosing(false)} />
+      <LiveSheet {...{ page, shown, form, over }} onOver={() => setOver(undefined)} />
     </View>
   );
 }

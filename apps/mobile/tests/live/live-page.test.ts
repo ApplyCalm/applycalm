@@ -171,6 +171,27 @@ void test("a person who gives the tab back is not told that someone took it", LI
   }),
 );
 
+void test("Send it sends the form the computer holds once, and says what became of it", LIMIT, () =>
+  watching(async ({ guest, page, shown }) => {
+    await holds(guest, true);
+    await shown(({ yours }) => yours);
+    const sent = page.sendsForm("4f0c");
+    void page.sendsForm("4f0c");
+    const call = await hears(guest, "call");
+    assert.deepEqual([call.name, call.input], ["sendHeldForm", { application: "7", form: "4f0c" }]);
+    assert.deepEqual([page.shown().asking, page.shown().told], ["sendHeldForm", undefined]);
+    await guest.end.send({ type: "answer", id: call.id, done: true });
+    await sent;
+    assert.deepEqual([page.shown().asking, page.shown().told], [undefined, "formSent"]);
+    const again = page.sendsForm("4f0c");
+    const next = await hears(guest, "call", 2);
+    await guest.end.send({ type: "answer", id: next.id, done: false });
+    await again;
+    assert.equal(page.shown().told, "refused");
+    assert.equal(guest.heard.filter(({ type }) => type === "call").length, 2);
+  }),
+);
+
 void test(
   "the picture of a lost connection is old and takes no tap, until a new one is drawn",
   LIMIT,

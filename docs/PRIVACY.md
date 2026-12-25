@@ -126,7 +126,7 @@ A phone needs the code you show in Settings and your **Allow**. ApplyCalm then s
 
 When you open an application's browser tab on the phone, ApplyCalm sends it pictures of the page as they change, with whatever the page shows, such as your name, your answers and an account you are signed in to there. The phone also gets the choices of a list you tap and the words of a message the page opens. The pictures stop when you leave the tab on the phone or the connection ends, and ApplyCalm saves none of them.
 
-After **Take control** on the phone, you tap, scroll and type in that tab, and you can press Submit there. What you type goes to the page as if you had typed it at the computer. One phone at a time can do this. While **Run this AI with my own setup** is on, a phone can look at the tab and touch nothing in it.
+After **Take control** on the phone, you tap, scroll and type in that tab, and you can press Submit there, or **Send it** for a form that ApplyCalm held. What you type goes to the page as if you had typed it at the computer. One phone at a time can do this. While **Run this AI with my own setup** is on, a phone can look at the tab and touch nothing in it.
 
 All of this is encrypted between the phone and your computer, and goes through no server of ApplyCalm's.
 

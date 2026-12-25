@@ -10,6 +10,8 @@ export type Line =
   | "asks"
   | "message"
   | "held"
+  | "takeToSend"
+  | "stands"
   | "yours"
   | "working"
   | "free";
@@ -38,11 +40,14 @@ export function lineOf(now: Now): Line | undefined {
   // Who holds the page now is not known, and the banner over it says why.
   if (!ready) return told === "lost" ? told : undefined;
   if (asks) return "asks";
-  const page = locked ?? told ?? ended;
+  // The computer takes no tap on a page whose form it held, however often the person tries.
+  if (held && locked === null && told === "missed") return "stands";
+  // A crash is why the person no longer holds the page.
+  const page = locked ?? (ended === "crashed" ? ended : (told ?? ended));
   if (page !== undefined) return page;
   // Whoever has the page reads its message over it.
   if (box !== undefined && !yours) return "message";
-  if (held) return "held";
+  if (held) return yours ? "held" : "takeToSend";
   if (yours) return "yours";
   return working ? "working" : "free";
 }

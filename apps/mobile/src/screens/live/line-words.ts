@@ -1,4 +1,6 @@
 import type { TFunction } from "i18next";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import CirclePause from "lucide-react-native/icons/circle-pause";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import Clock from "lucide-react-native/icons/clock";
 import Hand from "lucide-react-native/icons/hand";
@@ -9,6 +11,7 @@ import type { Line } from "../../live/line.ts";
 import type { Mark } from "../../parts/Marked.tsx";
 
 const looksAgain = { icon: CircleAlert, tone: "attention" } as const;
+const holds = { icon: CirclePause, tone: "attention" } as const;
 
 /** The mark and the words of each line under the page. */
 export const lineLooks = (
@@ -16,9 +19,11 @@ export const lineLooks = (
 ): Readonly<Record<Line, Mark & { readonly text: string }>> => ({
   asks: { icon: Clock, tone: "inkMuted", text: t("job.sending") },
   message: { icon: MessageSquare, tone: "attention", text: t("live.takeToAnswer") },
-  held: { ...looksAgain, text: t("live.held") },
-  notOpened: { ...looksAgain, text: t("browser.notOpened") },
-  crashed: { ...looksAgain, text: t("browser.crashed") },
+  held: { ...holds, text: t("live.held") },
+  takeToSend: { ...holds, text: t("live.takeToSend") },
+  stands: { ...holds, text: t("live.stands") },
+  notOpened: { ...looksAgain, text: t("live.notOpened") },
+  crashed: { ...looksAgain, text: t("live.crashed") },
   yours: { icon: Hand, tone: "ink", text: t("browser.personDriving") },
   working: { icon: PenLine, tone: "inkMuted", text: t("announce.working") },
   free: { icon: Hand, tone: "inkMuted", text: t("live.free") },
@@ -34,5 +39,6 @@ export const lineLooks = (
   refused: { icon: CircleAlert, tone: "danger", text: t("live.told.refused") },
   cut: { ...looksAgain, text: t("live.told.cut") },
   tapFirst: { ...looksAgain, text: t("live.told.tapFirst") },
+  formSent: { icon: CircleCheck, tone: "success", text: t("live.told.formSent") },
   listGone: { ...looksAgain, text: t("live.told.listGone") },
 });

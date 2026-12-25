@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  holds,
+  heldOn,
   inPage,
   onComputerOnly,
   quiet,
@@ -48,14 +48,30 @@ void test("a form is for the page on the phone while it has one, and for the com
   assert.equal(inPage({ ...FREE, waits: "question" }, true), undefined);
 });
 
-void test("a form no phone may touch, or that waits for Send it, is for the computer", () => {
+void test("a form is not left to the computer while nobody said which pages are open", () => {
+  const form = { ...FREE, waits: "form", busy: true, turn: 4 } as const;
+  assert.equal(inPage(form, "unknown"), undefined);
+  assert.deepEqual([onComputerOnly(form, "unknown"), workOf(form, "unknown")], [false, "working"]);
+  assert.equal(onComputerOnly({ ...form, onComputer: true }, "unknown"), true);
+});
+
+void test("a form no phone may touch is for the computer, also one that is ready", () => {
   const locked = { ...FREE, waits: "form", onComputer: true } as const;
   assert.deepEqual([inPage(locked, true), onComputerOnly(locked, true)], [undefined, true]);
+  // The line of a ready form names the computer itself.
+  const ready = { ...locked, waits: "ready" } as const;
+  assert.deepEqual([inPage(ready, true), onComputerOnly(ready, true)], [undefined, false]);
+});
+
+void test("a form that waits for Send it is for the page, and for the computer without one", () => {
   const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
   const waiting = { ...FREE, waits: "form", forms: [held] } as const;
-  assert.deepEqual([inPage(waiting, true), onComputerOnly(waiting, true)], [undefined, true]);
-  assert.deepEqual([holds(waiting, 5), holds(waiting, 6), holds(FREE, 5)], [true, false, false]);
-  assert.deepEqual([holds(undefined, 5), holds(waiting, undefined)], [false, false]);
+  assert.deepEqual([inPage(waiting, true), onComputerOnly(waiting, true)], ["held", false]);
+  assert.deepEqual([inPage(waiting, false), onComputerOnly(waiting, false)], [undefined, true]);
+  assert.equal(inPage({ ...waiting, onComputer: true }, true), undefined);
+  const later = { ...waiting, forms: [held, { ...held, form: "b" }, { ...held, tab: 6 }] };
+  assert.deepEqual([heldOn(later, 5)?.form, heldOn(later, 7)], ["b", undefined]);
+  assert.deepEqual([heldOn(undefined, 5), heldOn(waiting, undefined)], [undefined, undefined]);
   assert.equal(inPage({ ...FREE, waits: "form", forms: [] }, true), "form");
 });
 

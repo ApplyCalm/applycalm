@@ -1,6 +1,7 @@
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import Hand from "lucide-react-native/icons/hand";
+import Send from "lucide-react-native/icons/send";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PixelRatio, View } from "react-native";
@@ -58,11 +59,13 @@ interface ControlBarProps {
   readonly ready: boolean;
   /** Whether the keyboard stands under it. */
   readonly raised: boolean;
+  /** Asks about the form the page tried to send, while one waits. */
+  readonly onSend: (() => void) | undefined;
 }
 
 /** Who drives, and the buttons that change it or move the page. While the person types, the page has
  * that room, and the keys their keyboard lacks stand here. */
-export function ControlBar({ page, shown, line, ready, raised }: ControlBarProps) {
+export function ControlBar({ page, shown, line, ready, raised, onSend }: ControlBarProps) {
   const colours = useColours();
   const { bottom } = useSafeAreaInsets();
   const { typing } = shown;
@@ -84,12 +87,27 @@ export function ControlBar({ page, shown, line, ready, raised }: ControlBarProps
       {typing === undefined ? (
         <>
           <Told {...{ line, most, onHeight }} />
+          {onSend === undefined || !shown.yours ? null : <SendIt ready={ready} onSend={onSend} />}
           <Buttons {...{ page, shown, ready }} />
         </>
       ) : (
         <KeyBar page={page} />
       )}
     </View>
+  );
+}
+
+function SendIt({ ready, onSend }: { readonly ready: boolean; readonly onSend: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      kind="main"
+      icon={Send}
+      pointing
+      label={t("feed.sendIt")}
+      disabled={!ready}
+      onPress={onSend}
+    />
   );
 }
 

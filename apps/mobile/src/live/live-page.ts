@@ -172,20 +172,24 @@ export class LivePage {
   readonly goBack = () => this.#asks("goBack");
   readonly goForward = () => this.#asks("goForward");
   readonly reload = () => this.#asks("reload");
+  /** The person's Send it, for the form the computer holds as `form`. */
+  readonly sendsForm = (form: string) => this.#asks("sendHeldForm", form);
 
-  async #asks(name: Asked): Promise<void> {
+  async #asks(name: Asked, form = ""): Promise<void> {
     const { tab, asking: other } = this.#shown;
     if (tab === undefined || other !== undefined || this.#watching !== tab.id) return;
     this.fingers.halt();
     this.#typing.closes();
     this.#shows({ asking: name, told: undefined });
     const round = this.#round;
-    const input =
-      name === "handBack" ? { tab: tab.id, application: tab.application } : { tab: tab.id };
+    const { id, application } = tab;
+    const own = name === "handBack" ? { tab: id, application } : { tab: id };
+    const input = name === "sendHeldForm" ? { application, form } : own;
     const { state } = await this.#tools.link.ask(name, input);
     if (round !== this.#round) return;
     const failed = state === "refused" ? "refused" : "unsure";
-    this.#shows({ asking: undefined, ...(state === "done" ? {} : { told: failed }) });
+    const done = name === "sendHeldForm" ? ({ told: "formSent" } as const) : {};
+    this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
   }
 
   #shows(change: Partial<PageShown>): void {

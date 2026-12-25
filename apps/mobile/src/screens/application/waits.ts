@@ -22,26 +22,32 @@ export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>
 export const sendsAgain = (job: PhoneJob): boolean =>
   stopped(job) && job.retry !== null && job.cvChanges?.asked === true;
 
-/** Whether ApplyCalm holds a form the page of `tab` tried to send, which waits for its Send it. */
-export const holds = (job: PhoneJob | undefined, tab: number | undefined): boolean =>
-  job?.forms?.some((form) => form.tab === tab) === true;
+export type HeldForm = NonNullable<PhoneJob["forms"]>[number];
 
-/** What the person can go on with on the application's page here, while it `hasPage` open. A form
- * that waits for its Send it is still for the computer. */
-export function inPage(job: PhoneJob, hasPage: boolean): "ready" | "form" | undefined {
+/** The form the page of `tab` tried to send last, which waits for its Send it. */
+export const heldOn = (job: PhoneJob | undefined, tab: number | undefined): HeldForm | undefined =>
+  job?.forms?.findLast((form) => form.tab === tab);
+
+/** Whether the application has a page open, which nobody knows until this connection said it. */
+export type HasPage = boolean | "unknown";
+
+/** What the person can go on with on the application's page here, while it `hasPage` open. */
+export function inPage(job: PhoneJob, hasPage: HasPage): "ready" | "form" | "held" | undefined {
   const waits = waitsNow(job);
-  if (!hasPage || job.onComputer === true || (job.forms ?? []).length > 0) return undefined;
-  return waits === "ready" || waits === "form" ? waits : undefined;
+  if (hasPage !== true || job.onComputer === true) return undefined;
+  if (waits !== "ready" && waits !== "form") return undefined;
+  return (job.forms ?? []).length > 0 ? "held" : waits;
 }
 
 /** Whether something waits that has no card here, so the person goes on at the computer. */
-export function onComputerOnly(job: PhoneJob, hasPage = false): boolean {
+export function onComputerOnly(job: PhoneJob, hasPage: HasPage = false): boolean {
   const { questions, site, fit, cvChanges, retry, onComputer } = job;
   const waits = waitsNow(job);
   if (waits === null || waits === "ready" || retry !== null) return false;
   if (inPage(job, hasPage) !== undefined) return false;
   // What the mark is of has no card, whichever others show. A failed turn has no mark.
   if (onComputer === true) return true;
+  if (waits === "form" && hasPage === "unknown") return false;
   return questions.length === 0 && site === null && fit === null && cvChanges === null;
 }
 
@@ -49,7 +55,7 @@ export function onComputerOnly(job: PhoneJob, hasPage = false): boolean {
  * works on while a helper asks. */
 export function workOf(
   job: PhoneJob,
-  hasPage = false,
+  hasPage: HasPage = false,
 ): "onComputer" | "revising" | "starting" | "working" {
   if (onComputerOnly(job, hasPage) && job.waits !== "helper") return "onComputer";
   if (revising(job)) return "revising";
