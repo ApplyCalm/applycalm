@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FeedEvent, JobView } from "../../../src/shared/job.ts";
+import { limitStepOf } from "../../../src/renderer/workspace/limit-end.ts";
 import { applicationOf } from "../../../src/renderer/workspace/live-job.ts";
 import { at, NOW, run, view, WORDS } from "./fill-view.ts";
 
@@ -30,20 +31,31 @@ const limitsOf = (source: JobView) =>
   applicationOf(source, WORDS, NOW).feed.flatMap((item) =>
     item.kind === "ended" ? [item.limit] : [],
   );
-const withAgent = (source: JobView, agent: Partial<JobView["agent"]>): JobView => ({
-  ...source,
-  agent: { ...source.agent, ...agent },
+/** The end at the limit as the newest of its application, with what else its view says. */
+const ended = (more: Partial<JobView> = {}): JobView => ({
+  ...view([run([used(), limit(RESET)], "failed")]),
+  ...more,
 });
+const saysOf = (source: JobView) =>
+  applicationOf(source, WORDS, NOW).feed.flatMap((item) =>
+    item.kind === "ended" ? [item.said] : [],
+  );
 
 void test("the latest end says when the limit resets, and offers to go on by itself then", () => {
-  assert.deepEqual(limitsOf(view([run([used(), limit(RESET)], "failed")])), [
-    { ran: "codex", now: { resetsAt: new Date(RESET), canWait: true } },
+  const source = ended({ limitGoesOn: true });
+  assert.deepEqual(limitsOf(source), [
+    { ran: "codex", now: { run: 1, resetsAt: new Date(RESET), canWait: true } },
   ]);
 });
 
 void test("a tool that did not say when leaves the time out", () => {
-  const source = withAgent(view([run([used(claude), limit()], "failed")]), claude);
-  assert.deepEqual(limitsOf(source), [{ ran: "claude", now: { canWait: true } }]);
+  const source = view([run([used(claude), limit()], "failed")]);
+  assert.deepEqual(limitsOf(source), [{ ran: "claude", now: { run: 1 } }]);
+});
+
+void test("the tool's own words stand in for a time it did not give, and go once it gave one", () => {
+  assert.deepEqual(saysOf(view([run([used(), limit()], "failed")])), ["You have hit your limit."]);
+  assert.deepEqual(saysOf(ended()), [undefined]);
 });
 
 void test("each agent is named by the one that ran", () => {
@@ -58,13 +70,40 @@ void test("each agent is named by the one that ran", () => {
 });
 
 void test("an agent of another account has nothing to wait for", () => {
-  const source = withAgent(view([run([used(), limit(RESET)], "failed")]), claude);
-  assert.deepEqual(limitsOf(source), [{ ran: "codex", now: { resetsAt: new Date(RESET) } }]);
+  const source = ended();
+  assert.deepEqual(limitsOf(source), [
+    { ran: "codex", now: { run: 1, resetsAt: new Date(RESET) } },
+  ]);
+});
+
+void test("a yes that held no more is told, and going on by itself is offered no second time", () => {
+  const source = ended({
+    limitGoesOn: true,
+    limitLapsed: true,
+  });
+  assert.deepEqual(limitsOf(source), [
+    { ran: "codex", now: { run: 1, resetsAt: new Date(RESET), lapsed: true } },
+  ]);
+});
+
+void test("one that stands in the line has its ways on beside the line's own notice", () => {
+  const source = ended({ waitsInLine: true });
+  assert.deepEqual(limitsOf(source), [{ ran: "codex" }]);
+});
+
+void test("the steps to a reset, by the clock", () => {
+  const [before, resetsAt, later] = [new Date(1000), new Date(2000), new Date(3000)];
+  assert.equal(limitStepOf({ run: 1 }, before), "untimed");
+  assert.equal(limitStepOf({ run: 1, resetsAt }, before), "ahead");
+  assert.equal(limitStepOf({ run: 1, resetsAt }, resetsAt), "reset");
+  // A longer snooze is what an application waits for, past the reset.
+  assert.equal(limitStepOf({ run: 1, resetsAt, waitsFor: later }, resetsAt), "waits");
+  assert.equal(limitStepOf({ run: 1, resetsAt, waitsFor: later }, later), "soon");
 });
 
 void test("an application that waits says when it goes on, which a longer snooze moves", () => {
   const woken = "2026-12-04T09:00:00.000Z";
-  const source = { ...view([run([used(), limit(RESET)], "failed")]), limitWait: woken };
+  const source = ended({ limitWait: woken });
   const { resetsAt, waitsFor } = limitsOf(source)[0]?.now ?? {};
   assert.deepEqual([resetsAt, waitsFor], [new Date(RESET), new Date(woken)]);
 });

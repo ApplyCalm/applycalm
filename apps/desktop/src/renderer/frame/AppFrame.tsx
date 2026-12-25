@@ -21,7 +21,7 @@ import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { hrefOf } from "../applications/live-record.ts";
 import { NextStep } from "../applications/NextStep.tsx";
-import { count, dayMonth, sinceShort } from "../format.ts";
+import { count, sinceShort, snoozeEnd } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { screenLanguages } from "../language-names.ts";
 import { pickerWords } from "../picker-words.ts";
@@ -197,7 +197,7 @@ function useRows(openId: string | undefined) {
         href: `${base}workspace/${application.id}`,
         role: application.role,
         when: snoozed
-          ? dayMonth(new Date(until), locale)
+          ? snoozeEnd(new Date(until), now, locale)
           : sinceShort(application.changed, now, locale),
         company: application.company,
         menuName: t("commands.jobMenu", { role: application.role }),

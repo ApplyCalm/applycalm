@@ -11,20 +11,19 @@ import {
 } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { isCliModelId } from "../../shared/settings.ts";
 import type { FeedItem } from "../preview/model.ts";
 import type { RunEnd } from "../preview/run-end.ts";
-import { Button, ContentText, Icon } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import { CARD, HEADING } from "./Cards.tsx";
 import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { CodexSignInLink, ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import { ProviderPlaces } from "./ProviderPlaces.tsx";
 import { RunFixes } from "./RunFixes.tsx";
-import { LimitReset } from "./LimitReset.tsx";
+import { EndLine, Said, SearchedWith } from "./EndLine.tsx";
+import { LimitEnded } from "./LimitEnded.tsx";
 import { CONTINUES } from "./live-end.ts";
 import { useRunActions } from "./run-actions.ts";
 import { When } from "./When.tsx";
-import { useNowUntil } from "../use-now-until.ts";
 
 type Item<K extends FeedItem["kind"]> = Extract<FeedItem, { kind: K }>;
 
@@ -61,6 +60,7 @@ const BY_PERSON: readonly RunEnd[] = [
  * agent that can't do this job still offers the agent menu, as another agent brings Try again back.
  */
 export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
+  const { t } = useTranslation();
   const actions = useRunActions();
   const words = useEndWords(item);
   const why = useWhyWords(words, item.cli);
@@ -73,34 +73,25 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
   // The person's own end takes a quiet mark, and so does the app's closing.
   const quiet = BY_PERSON.includes(item.reason) || QUIET.includes(item.reason);
   const mark = markOf(item.reason);
-  const resetsAt = item.limit?.now?.resetsAt;
-  const now = useNowUntil(item.limit?.now?.waitsFor ?? resetsAt);
-  const reset = resetsAt !== undefined && resetsAt <= now;
-  const fixes =
-    canRetry || otherAgent ? (
-      <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
-    ) : null;
+  // A newer build may have ended any agent's run, not only Codex's.
+  const saidBy = item.reason === "laterBuild" ? t("run.ended.agentSaid") : t("run.ended.codexSaid");
+  if (item.limit)
+    return <LimitEnded item={item} limit={item.limit} off={!canRetry} otherAgent={otherAgent} />;
   return (
     <div className="flex flex-col items-start gap-3">
-      <p className="flex items-baseline gap-2 text-small">
-        <When at={item.at} />
-        <Icon
-          icon={mark}
-          pointing={mark === Send}
-          className={`mt-0.5 self-start ${quiet ? "text-ink-muted" : "text-attention"}`}
-        />
-        <span>{(whyOnly ? why : words)[item.reason]}</span>
-      </p>
-      {item.said === undefined ? null : <Said reason={item.reason} said={item.said} />}
+      <EndLine
+        at={item.at}
+        icon={mark}
+        pointing={mark === Send}
+        quiet={quiet}
+        words={(whyOnly ? why : words)[item.reason]}
+      />
+      {item.said === undefined ? null : <Said by={saidBy} said={item.said} />}
       {canRetry ? <SignInHere item={item} /> : null}
-      {item.limit === undefined ? (
-        fixes
-      ) : (
-        <LimitReset limit={item.limit} at={now} off={!canRetry}>
-          {fixes}
-        </LimitReset>
-      )}
-      {canRetry ? <Retry goesOn={reset || CONTINUES.includes(item.reason)} /> : null}
+      {canRetry || otherAgent ? (
+        <RunFixes menu reason={item.reason} cli={item.cli} account={item.account} />
+      ) : null}
+      {canRetry ? <Retry goesOn={CONTINUES.includes(item.reason)} /> : null}
     </div>
   );
 }
@@ -233,31 +224,12 @@ function useWhyWords(
   };
 }
 
-/** What the agent said as its run ended. A newer build may have ended any agent's run, not Codex's. */
-function Said({ reason, said }: { readonly reason: RunEnd; readonly said: string }) {
-  const { t } = useTranslation();
-  return (
-    <div className="border-s-2 border-line-strong ps-3 text-small">
-      <p className="text-ink-muted">
-        {reason === "laterBuild" || reason === "usageLimit"
-          ? t("run.ended.agentSaid")
-          : t("run.ended.codexSaid")}
-      </p>
-      <ContentText className="wrap-anywhere whitespace-pre-wrap">{said}</ContentText>
-    </div>
-  );
-}
-
 function Retry({ goesOn }: { readonly goesOn: boolean }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   return (
     <>
-      {actions?.searchModel && !isCliModelId(actions.searchModel) ? (
-        <p className="text-small text-ink-muted wrap-anywhere">
-          {t("run.searchRetry", { model: actions.searchModel })}
-        </p>
-      ) : null}
+      <SearchedWith />
       <Button icon={goesOn ? Play : RotateCcw} onClick={actions?.tryAgain}>
         {goesOn ? t("run.continue") : t("run.tryAgain")}
       </Button>

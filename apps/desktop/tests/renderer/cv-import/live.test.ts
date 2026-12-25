@@ -80,6 +80,13 @@ void test("each answer of a run becomes the page's step, with the files beside i
     files,
     reason: "signedOut",
   });
+  const resetsAt = "2026-12-03T14:00:00.000Z";
+  assert.deepEqual(viewOf({ kind: "refused", reason: "usageLimit", resetsAt }, files), {
+    step: "refused",
+    files,
+    reason: "usageLimit",
+    resetsAt: new Date(resetsAt),
+  });
   // A run the person stopped goes back to the files, with no notice.
   assert.deepEqual(viewOf({ kind: "cancelled" }, files), { step: "ready", files });
   // So does a run whose answer was on its way when the person pressed Stop.
