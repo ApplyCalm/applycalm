@@ -54,6 +54,8 @@ const deleteRows = (id: number) =>
     yield* sql`DELETE FROM waiting_line WHERE application_id = ${id}`;
     yield* sql`DELETE FROM application_profiles WHERE application_id = ${id}`;
     yield* sql`DELETE FROM limit_waits WHERE application_id = ${id}`;
+    // What its turns used still counts, in the totals alone, for as long as the person keeps counts.
+    yield* sql`UPDATE usage_counts SET application_id = NULL WHERE application_id = ${id}`;
     yield* sql`DELETE FROM applications WHERE id = ${id}`;
     // A link or a notification that names this one must never open a later one (applications.ts).
     yield* sql`UPDATE deleted_applications SET last_id = MAX(last_id, ${id})`;
