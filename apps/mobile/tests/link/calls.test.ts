@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CALL_MS } from "../../src/link/calls.ts";
 import { callTo } from "../jobs/open-here.ts";
-import { connection, here, LIMIT, nextCall, paired } from "./phone-here.ts";
+import { connection, here, LIMIT, nextCall, paired, ROW } from "./phone-here.ts";
+import { until } from "./test-computer.ts";
 
 void test("a call without an open connection is not sent, now or later", LIMIT, () =>
   here(async (at) => {
@@ -42,5 +43,47 @@ void test("leaving the front ends every call as not known", LIMIT, () =>
     await callTo(guest, "getJob");
     at.link.back();
     assert.deepEqual(await call, { state: "unknown" });
+  }),
+);
+
+void test(
+  "a computer from before a call is not asked for it, and keeps the connection",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const guest = await paired(at);
+      assert.deepEqual(await at.link.ask("listApplications", { after: null }), {
+        state: "updateComputer",
+      });
+      void at.link.ask("getJob", "7");
+      await callTo(guest, "getJob");
+      assert.deepEqual(
+        guest.heard.flatMap((message) => (message.type === "call" ? [message.name] : [])),
+        ["getJob"],
+      );
+    }),
+);
+
+void test("a computer that names its calls is asked for those alone", LIMIT, () =>
+  here(async (at) => {
+    const guest = await paired(at);
+    await guest.end.allow({ ...at.computer.place, calls: ["listApplications", "aCallOfLater"] });
+    await guest.end.send({ type: "needsYou", waiting: [] });
+    await until(() => {
+      const view = at.link.view();
+      return view.state === "paired" && view.waiting !== undefined;
+    });
+    void at.link.ask("listApplications", { after: null });
+    assert.deepEqual((await callTo(guest, "listApplications")).input, { after: null });
+    assert.deepEqual(await at.link.ask("getJob", "7"), { state: "updateComputer" });
+    // Its next version may know another one.
+    await guest.end.allow({ ...at.computer.place, calls: ["getJob"] });
+    await guest.end.send({ type: "needsYou", waiting: [ROW] });
+    await until(() => {
+      const view = at.link.view();
+      return view.state === "paired" && view.waiting?.length === 1;
+    });
+    void at.link.ask("getJob", "7");
+    await callTo(guest, "getJob");
   }),
 );

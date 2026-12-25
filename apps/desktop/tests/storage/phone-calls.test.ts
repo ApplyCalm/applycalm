@@ -12,7 +12,7 @@ import { type Asker, queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts"
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { CV_PAGE, PhoneCalls } from "../../src/main/phone-calls.ts";
+import { CV_PAGE, PhoneCalls, START_LINK } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
@@ -59,10 +59,12 @@ const ALLOWED = [
   "getJob",
   "goOnWithLine",
   "keepCvSwitches",
+  "listApplications",
   "moveApplication",
   "moveInLine",
   "savedCvPdf",
   "skipJob",
+  "startJob",
   "startWaiting",
   "stopJob",
   "tryJobAgain",
@@ -93,15 +95,28 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const reached = new Set<string>();
     const failed = await failedFill(workspace, data);
     const seen = await viewOf(workspace, failed);
-    for (const channel of [...Object.values(CHANNELS), ...Object.values(LINE_CHANNELS), CV_PAGE])
+    for (const channel of [
+      ...Object.values(CHANNELS),
+      ...Object.values(LINE_CHANNELS),
+      CV_PAGE,
+      START_LINK,
+    ])
       calls.serve(channel, async () => {
         reached.add(channel);
+        if (channel === CHANNELS.listApplications) return [];
         return channel === CHANNELS.getJob ? seen : undefined;
       });
     const approval = { revision: "a".repeat(64), kept: [], own: false, dropped: [] };
     const held = { tab: 4, form: "4f0c1a52-9d3e-4b7a-8c60-2e5d9b1f7a34" };
     const site = { domain: "jobs.orchard.example", asked: "2026-12-25T08:00:00Z", confirmed: true };
-    const input = { application: String(failed), status: "applied", ...held, ...approval, ...site };
+    const input = {
+      application: String(failed),
+      status: "applied",
+      ...held,
+      ...approval,
+      ...site,
+      after: null,
+    };
     const tried = await Promise.allSettled(
       CallName.literals.map((name) => calls.make({ name, input }, CALLER, readOf(workspace))),
     );
@@ -113,10 +128,9 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     const { move, start, goOn } = LINE_CHANNELS;
     const lined = { moveInLine: move, startWaiting: start, goOnWithLine: goOn };
     const names: ReadonlyMap<string, string> = new Map(
-      Object.entries({ ...CHANNELS, ...lined, cvPage: CV_PAGE }).map(([name, channel]) => [
-        channel,
-        name,
-      ]),
+      Object.entries({ ...CHANNELS, ...lined, cvPage: CV_PAGE, startJob: START_LINK }).map(
+        ([name, channel]) => [channel, name],
+      ),
     );
     assert.deepEqual(
       [...reached]

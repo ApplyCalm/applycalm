@@ -59,6 +59,8 @@ const Allowed = Schema.Struct({
   ...Place.fields,
   /** What the computer calls itself. One from before this says only where it is. */
   name: Schema.optionalKey(PhoneName),
+  /** The calls it carries out, by name. One from before this carries out `FIRST_CALLS` alone. */
+  calls: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 /** What a phone hears of the computer that allowed it. */
 export type Computer = Omit<typeof Allowed.Type, "type" | "state">;
@@ -171,12 +173,8 @@ const BrowserState = Schema.Struct({
 });
 export type BrowserState = typeof BrowserState.Type;
 
-/**
- * What a phone may ask for, by the name the desktop's page uses. A name that is not here does not
- * exist for a phone. Which of them the desktop carries out is its own list (phone-calls.ts), and
- * the rest wait for the live tab.
- */
-export const CallName = Schema.Literals([
+/** The calls of a computer that does not name its own yet. A newer call never goes here. */
+export const FIRST_CALLS = [
   "getJob",
   "answerQuestion",
   "answerSite",
@@ -199,7 +197,14 @@ export const CallName = Schema.Literals([
   "moveInLine",
   "startWaiting",
   "goOnWithLine",
-]);
+] as const;
+
+/**
+ * What a phone may ask for, by the name the desktop's page uses. A name that is not here does not
+ * exist for a phone, and one the computer does not know ends the connection there. So a phone asks
+ * only for what the computer says it carries out, which is its own list (phone-calls.ts).
+ */
+export const CallName = Schema.Literals([...FIRST_CALLS, "listApplications", "startJob"]);
 export type CallName = typeof CallName.Type;
 
 const Call = Schema.Struct({

@@ -6,6 +6,7 @@ import type { FromWatcher } from "@applycalm/core/phone-link/live-tab";
 import {
   type CallName,
   type Computer,
+  FIRST_CALLS,
   type FromComputer,
   MOST_HOSTS,
   type NeedsYou,
@@ -90,6 +91,8 @@ export class PhoneLink {
   #call: ComputerCall | undefined;
   /** The address that answered last, which is called first. */
   #host: string | undefined;
+  /** The calls the computer carries out, as it said last. */
+  #carriesOut: readonly string[] = FIRST_CALLS;
   #inFront = true;
   #failed = 0;
   /** Whether the computer said what waits on this connection. */
@@ -129,6 +132,7 @@ export class PhoneLink {
   readonly ask = async (name: CallName, input?: Schema.Json): Promise<CallEnd> => {
     const call = this.#call;
     if (call === undefined || this.#paired?.connection !== "open") return { state: "unknown" };
+    if (!this.#carriesOut.includes(name)) return { state: "updateComputer" };
     return this.#calls.make(async (message) => call.send(message), name, input);
   };
 
@@ -312,6 +316,7 @@ export class PhoneLink {
       const asked = again > 0 ? "lost" : "refused";
       this.#pairingFailed(digits === undefined ? "codeRefused" : asked);
     } else {
+      this.#carriesOut = message.calls ?? FIRST_CALLS;
       void this.#admitted({ ownKey: own.privateKey, key: invite.key, ...computerOf(message) });
     }
   }
@@ -369,6 +374,7 @@ export class PhoneLink {
       return;
     }
     if (message.state === "allowed") {
+      this.#carriesOut = message.calls ?? FIRST_CALLS;
       void this.#moved(computerOf(message));
       this.#connected();
     } else if (message.state === "refused") void this.#removed();

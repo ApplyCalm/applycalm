@@ -93,6 +93,7 @@
     "./phone-link/messages": "./src/phone-link/messages.ts",
     "./phone-link/live-tab": "./src/phone-link/live-tab.ts",
     "./phone-link/job": "./src/phone-link/job.ts",
+    "./phone-link/applications": "./src/phone-link/applications.ts",
     "./phone-link/invite": "./src/phone-link/invite.ts",
     "./phone-link/phone-name": "./src/phone-link/phone-name.ts",
     "./phone-link/crypto": "./src/phone-link/crypto.ts",

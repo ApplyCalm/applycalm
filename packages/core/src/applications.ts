@@ -162,6 +162,17 @@ export const listApplications = Effect.gen(function* () {
   return yield* findAll(undefined);
 });
 
+/** The application that started from `link`, the one changed last of several, or none. */
+export const applicationOf = (link: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{ id: number }>`
+      SELECT id FROM applications WHERE source_url = ${link}
+      ORDER BY updated_at DESC, id DESC LIMIT 1
+    `;
+    return rows[0]?.id;
+  });
+
 const line = (max: number) => Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max));
 const atMost = <S extends Schema.Top>(item: S, max: number) =>
   Schema.Array(item).check(Schema.isMaxLength(max));
