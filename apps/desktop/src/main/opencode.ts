@@ -10,6 +10,7 @@ import {
   type OpenCodeRead,
 } from "../shared/settings.ts";
 import { isMissing } from "./file-errors.ts";
+import type { KnownStore } from "./known-providers.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
 import { findTool, type SearchRoots } from "./provider-find.ts";
 
@@ -59,6 +60,7 @@ interface OpenCodeServices {
   readonly deletionFailed: () => void;
   /** The direct models of the last list, each with its levels, or undefined when none were read. */
   readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
+  readonly known: KnownStore;
 }
 
 /** Asks OpenCode for the models of `source` now. */
@@ -95,6 +97,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
     try {
       while (true) {
         stale.delete(source);
+        const told = services.known.asking("opencode");
         const result = await inspect(source).then(
           (models) => ({ models }),
           (error: unknown) => ({ error }),
@@ -102,6 +105,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
         signal.throwIfAborted();
         if (stale.has(source)) continue;
         if ("error" in result) throw result.error;
+        if (direct) told({ kind: "openCode", models: result.models });
         if (direct && !detached)
           services.directModels.ids = new Map(
             result.models.map(({ id, reasoningEfforts }) => [id, reasoningEfforts]),
@@ -110,6 +114,7 @@ export function openCodeReads(services: OpenCodeServices, signal: AbortSignal) {
       }
     } catch (error) {
       if (direct) delete services.directModels.ids;
+      if (direct && !signal.aborted) services.known.forget("opencode", "openCode");
       throw error;
     } finally {
       pending.delete(source);

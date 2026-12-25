@@ -4,6 +4,7 @@ import { listConfirmedSites, revokeConfirmedSite } from "@applycalm/core/runs";
 import { CHANNELS } from "../shared/bridge.ts";
 import {
   PROVIDER_IDS,
+  type ProviderId,
   ProviderIdSchema,
   type ProvidersOverview,
   type ReturnScan,
@@ -36,6 +37,9 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import type { PiCatalog } from "./pi-catalog.ts";
+import { codexEntry, toolTold } from "./known-entries.ts";
+import { serveKnownProviders } from "./known-ipc.ts";
+import type { KnownStore } from "./known-providers.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
 import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
@@ -66,6 +70,8 @@ export interface SettingsInfoServices {
   readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly piCatalog: PiCatalog;
   readonly cliCatalog: CliCatalogs;
+  /** The last answer of each check, for the page's first frame. */
+  readonly known: KnownStore;
   readonly piKeys: Readonly<Record<string, string>>;
   /** Where providers' tools are looked for: the person's own folders, or a test's. */
   readonly searchRoots: SearchRoots;
@@ -119,6 +125,18 @@ async function signInTold(
   if (outcome === "signedIn" || options.login.kind === "apiKey")
     await signInChanged("codex", account);
   return outcome;
+}
+
+/** Signs an account out, and keeps the check that ended it. */
+async function signedOut(
+  services: SettingsInfoServices,
+  request: typeof CodexLoginTargetSchema.Type,
+) {
+  const { account } = request;
+  const ended = await signOutOf(services, request);
+  if ("overview" in ended && ended.overview)
+    services.known.asking("codex", account)(codexEntry(account, ended.overview));
+  return ended;
 }
 
 function serveCodexSignIn(
@@ -186,10 +204,15 @@ function serveCodexSignIn(
 function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices): void {
   const { inspecting } = services.signIns;
   const overview = (account: CodexAccountRef, home?: string) =>
-    inspecting.inTurn(() => overviewOf(services, account, { home }));
+    inspecting.inTurn(async () => {
+      const told = services.known.asking("codex", account);
+      const found = await overviewOf(services, account, { home });
+      told(codexEntry(account, found));
+      return found;
+    });
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, (account) => overview(account));
   handle(window, CHANNELS.signOutCodex, CodexLoginTargetSchema, (request) =>
-    signOutOf(services, request),
+    signedOut(services, request),
   );
   handle(
     window,
@@ -209,7 +232,14 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
 
 function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const checking = oneAtATime();
-  const { searchRoots, codexEnv } = services;
+  const { searchRoots, codexEnv, known } = services;
+  const check = async (id: ProviderId, configured: string | null) => {
+    const tell = toolTold(known, id);
+    const overview = await checkProvider(PROVIDERS[id], searchRoots, codexEnv, configured);
+    // Each row of the page changes as its own check ends, and waits for no other.
+    tell(overview);
+    return overview;
+  };
   const others = PROVIDER_IDS.filter((id) => id !== "codex" && id !== "pi");
   const queued = new Map<ReturnScan, Promise<ProvidersOverview>>();
   return (only: ReturnScan | undefined) => {
@@ -221,9 +251,7 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
       const configured = only ? null : codexConfig(services).configuredPath;
       const ids = only === "others" ? others : only ? [only] : PROVIDER_IDS;
       const providers = await Promise.all(
-        ids.map((id) =>
-          checkProvider(PROVIDERS[id], searchRoots, codexEnv, id === "codex" ? configured : null),
-        ),
+        ids.map((id) => check(id, id === "codex" ? configured : null)),
       );
       return { providers, checkedAt: new Date().toISOString() };
     });
@@ -236,6 +264,7 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
 
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
   const { searchRoots, codexEnv } = services;
+  serveKnownProviders(window, services.known);
   // A closed window stops the install it started, with every program its script started.
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
@@ -268,9 +297,11 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
     if (only !== "others") piCatalog.retire();
     return scan(only);
   });
-  handle(window, CHANNELS.installProvider, ProviderIdSchema, (id) =>
-    installs.install(PROVIDERS[id]),
-  );
+  handle(window, CHANNELS.installProvider, ProviderIdSchema, async (id) => {
+    const result = await installs.install(PROVIDERS[id]);
+    if (result.kind === "installed") toolTold(services.known, id)(result.overview);
+    return result;
+  });
   handle(window, CHANNELS.cancelProviderInstall, ProviderIdSchema, (id) => installs.cancel(id));
   handle(window, CHANNELS.openProviderGuide, ProviderIdSchema, async (id) => {
     await shell.openExternal(PROVIDERS[id].guide);

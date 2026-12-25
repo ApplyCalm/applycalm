@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { plantCli } from "../../../../packages/harness-bridge/tests/cli/tool.ts";
 import { cliCatalog, type CliServices } from "../../src/main/cli-catalog.ts";
+import { knownProviders } from "../../src/main/known-providers.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-cli-catalog-"));
@@ -91,4 +92,29 @@ void test("a tool that is missing or signed out says which, and is asked again n
   rmSync(join(bin, "signed-out"));
   assert.equal((await read()).state, "models");
   assert.equal(calls(), 2);
+});
+
+void test("the next start lists the models the last one read, and asks the tool anew", async () => {
+  const { bin, services, calls } = computer("restart");
+  plantCli(bin, "grok");
+  const { signal } = new AbortController();
+  const start = () => {
+    const known = knownProviders({
+      file: join(bin, "known.json"),
+      stampOf: () => ({ tool: null, changed: 0, size: 0, home: bin }),
+      failed: (error) => assert.fail(String(error)),
+      quitting: signal,
+    });
+    return { known, catalogs: cliCatalog(Date.now, known) };
+  };
+  const catalog = await start().catalogs.read(services, signal, { provider: "grok" });
+  const { known, catalogs } = start();
+  assert.deepEqual(known.now(), [{ kind: "cli", provider: "grok", catalog }]);
+  // The page lists these from its first frame, so a pick from them holds.
+  assert.equal(catalogs.listed("grok/grok-two"), true);
+  assert.deepEqual(catalogs.levels("grok/grok-one"), ["high", "low"]);
+  writeFileSync(join(bin, "models"), "  * grok-three\n");
+  await catalogs.read(services, signal, { provider: "grok" });
+  assert.equal(calls(), 2);
+  assert.equal(catalogs.listed("grok/grok-two"), false);
 });

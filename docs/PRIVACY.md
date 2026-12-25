@@ -33,6 +33,7 @@ The folder holds:
 - files you downloaded in the built-in browser
 - the built-in browser's own data, such as cookies and sign-ins, in a folder for each browser profile
 - your settings, and the sign-ins of Codex accounts you added beside your main one
+- what the last check of each AI tool said, so that Settings and the agent menu show it at once: whether the tool was found, where its program is, its version, whether it was signed in and how, and the models it listed. The file, `provider-status.json`, holds no key, email or plan. A check replaces what it held about that tool
 - the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data

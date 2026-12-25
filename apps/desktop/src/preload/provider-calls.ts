@@ -1,0 +1,20 @@
+// The page's calls for the providers' checks and what the last ones said, which preload.ts gives it with the rest.
+import { ipcRenderer, type IpcRendererEvent } from "electron";
+import { type ApplyCalmBridge, CHANNELS } from "../shared/bridge.ts";
+import {
+  KNOWN_CHANNELS,
+  type KnownProvidersBridge,
+  parseKnownProviders,
+} from "../shared/known-providers.ts";
+import { parseProvidersOverview } from "../shared/providers.ts";
+
+export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> & KnownProvidersBridge = {
+  getProviders: async (only) =>
+    parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
+  getKnownProviders: async () => parseKnownProviders(await ipcRenderer.invoke(KNOWN_CHANNELS.get)),
+  onKnownProviders: (listener) => {
+    const receive = (_event: IpcRendererEvent, raw: unknown) => listener(parseKnownProviders(raw));
+    ipcRenderer.on(KNOWN_CHANNELS.changed, receive);
+    return () => ipcRenderer.off(KNOWN_CHANNELS.changed, receive);
+  },
+};

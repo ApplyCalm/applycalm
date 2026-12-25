@@ -55,7 +55,6 @@ import {
   parseProviderSignInPage,
   parseProviderSignInResult,
   parseProviderSignOutResult,
-  parseProvidersOverview,
 } from "../shared/providers.ts";
 import {
   parseCodexBinaryChoice,
@@ -77,6 +76,7 @@ import { parseBackupChoice } from "../shared/backup.ts";
 import { cvChoiceCalls } from "./cv-choice.ts";
 import { lineBridge } from "./line.ts";
 import { profilesBridge } from "./browser-profiles.ts";
+import { providerCalls } from "./provider-calls.ts";
 import { tabPictureCalls } from "./tab-pictures.ts";
 import { answeredTrue, done } from "./send.ts";
 import { boxCalls } from "./box-calls.ts";
@@ -84,6 +84,7 @@ import { boxCalls } from "./box-calls.ts";
 const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   ...cvChoiceCalls,
   ...profilesBridge,
+  ...providerCalls,
   ...tabPictureCalls,
   getSettings: async () => parseLoadedSettings(await ipcRenderer.invoke(CHANNELS.getSettings)),
   changeSettings: async (change) =>
@@ -286,8 +287,6 @@ const bridge: ApplyCalmBridge & FollowUpBridge & ScoutBridge = {
   getCliProviders: async () => parseCliFound(await ipcRenderer.invoke(CHANNELS.getCliProviders)),
   getCliModels: async (request) =>
     parseCliCatalog(await ipcRenderer.invoke(CHANNELS.getCliModels, request)),
-  getProviders: async (only) =>
-    parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
   installProvider: async (id) =>
     parseProviderInstallResult(await ipcRenderer.invoke(CHANNELS.installProvider, id)),
   cancelProviderInstall: (id) => done(CHANNELS.cancelProviderInstall, id),
