@@ -141,13 +141,15 @@ Five non-technical people each install ApplyCalm, connect an AI and prepare one 
 
 - [x] Decide the transport: straight to the computer in the same network, and through Tailscale from elsewhere (the owner, 2026-12-23, [ARCHITECTURE §8](./ARCHITECTURE.md)).
 - [ ] Pairing by QR code, with approval on the desktop and per-device revocation. Both sides are built. Still missing: a scan with the camera of a real phone, since a simulator has none.
-- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it, and answers the agent's questions, a site to confirm, the choice of a CV, its changes and a run that stopped. A form that is ready, needs a hand or waits for Send it opens in the live tab view.
+- [ ] **Needs you** list on the phone. The computer sends the list to an allowed phone and takes its answers. The phone app shows it, and answers the agent's questions, a site to confirm, the choice of a CV, its changes and a run that stopped. A form that is ready, needs a hand or waits for Send it opens in the live tab view. The waiting line and the applications at work stand under the list, and an application that waits for nothing more leads on to the next one. Still missing: a run on a real phone.
 - [ ] Live tab view with touch, keyboard and **Take control**. The computer sends an allowed phone the tab's pictures and takes its taps, text and choices. The phone app shows the tab, takes control of it, taps, scrolls, zooms, types, chooses from lists, answers a page's messages and presses Send it. Still missing: a run on a real phone.
 - [ ] Every T3 Code feature that [T3_FEATURES.md](./T3_FEATURES.md) marks **P4**, as the owner chose on 2026-12-01. Pairing, the list and the live tab are built or in work, as above. Still missing: notifications on the phone and opening the applications from another computer.
 
 ### Exit test
 
 Prepare five applications on the desktop, walk away, and finish all five from a phone, including one verification step.
+
+`phone-five.e2e.ts` does this with the phone app's own code on five local forms. A person with a real phone and real forms has not done it yet.
 
 ---
 

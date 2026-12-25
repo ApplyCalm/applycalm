@@ -114,7 +114,7 @@ If you use Tailscale, ApplyCalm listens on your Tailscale network too, so that y
 
 Only a phone you allowed gets further, and the connection is encrypted between that phone and this computer. It goes through no server of ApplyCalm's.
 
-A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each and what each one waits for. The phone can ask for any of your applications, and gets:
+A phone needs the code you show in Settings and your **Allow**. ApplyCalm then sends it the list of applications that wait for you, with the company and role of each and what each one waits for. It also sends the applications in the waiting line and the ones at work, with their company and role. The phone can ask for any of your applications, and gets:
 
 - the company and role, whether the agent works on it now, and why the agent stopped
 - each question that waits, with the agent's draft, the form's options and the saved answer the draft translates
@@ -134,9 +134,9 @@ After **Take control** on the phone, you tap, scroll and type in that tab, and y
 
 All of this is encrypted between the phone and your computer, and goes through no server of ApplyCalm's.
 
-The phone can answer the agent, confirm or refuse a site, choose a CV, approve or comment on its changes, skip a job, stop the agent or start it again, and mark an application as applied. If you ask on the phone to save an answer, it joins your saved answers and replaces the one you had saved for the same question. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot delete an application, or change your profile or settings. When the agent asks for permission or has a question in a run with your own setup, the phone shows only that it asks, and you answer on the computer.
+The phone can answer the agent, confirm or refuse a site, choose a CV, approve or comment on its changes, skip a job, stop the agent or start it again, reorder and shorten the waiting line, start one of its applications ahead of the others, and mark an application as applied. If you ask on the phone to save an answer, it joins your saved answers and replaces the one you had saved for the same question. What the agent does next can send text to your AI provider, as it does when you answer on the computer. A phone cannot delete an application, or change your profile or settings. When the agent asks for permission or has a question in a run with your own setup, the phone shows only that it asks, and you answer on the computer.
 
-You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
+You can remove a phone in Settings at any time, which cuts it off at once. Anything it asked for that has not started is dropped and leaves the waiting line. ApplyCalm keeps a removed phone's name and key, marked as removed, so that it cannot connect with them again.
 
 The phone app keeps its own key, your computer's key, its name and addresses, and the language and appearance you chose. They are in the phone's keychain, or its keystore on Android, and stay out of the phone's backups to other devices. The app keeps no application, CV or picture. It holds the pages of a CV and the pictures of an application's page only while you look at them, and drops them when you close them, open Settings over them, leave the app or forget the computer. The list of what waits for you, what you opened from it and what you typed are gone when you close it. The picture your phone keeps for its app switcher shows nothing of your applications. On Android 12 and older, this also stops you from taking a screenshot of the app. **Forget this computer** in the app's Settings deletes the keys and the addresses. An iPhone can keep them after you delete the app, so press it first. Remove the phone on your computer too.
 
