@@ -435,9 +435,9 @@ export function deleteAccountFolder(data: string, id: string): Promise<void> {
 }
 
 /**
- * The settings without `id`. New applications that used it go back to the person's own Codex, and a
- * fallback agent on it and the time of its sign-in go with it. What was set to it keeps its pick,
- * and its run ends and asks (run-agent.ts).
+ * The settings without `id`. What follows Settings goes back to the person's own Codex, and a
+ * fallback agent on it and the time of its sign-in go with it. An application or a job search that
+ * was set to the account keeps its pick, and its run ends and asks (run-agent.ts).
  */
 export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
