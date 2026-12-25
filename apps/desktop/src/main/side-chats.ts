@@ -2,6 +2,7 @@
 // reads and changes nothing, beside the turns: neither a turn's end nor its Stop ends it, and its
 // own Stop leaves the turn at work.
 import { takesPictures } from "@applycalm/core/attachments";
+import { wipeDeleted } from "@applycalm/core/delete";
 import {
   askInSideChat,
   clearSideChat,
@@ -39,8 +40,10 @@ interface Live {
   readonly stop: AbortController;
   /** Its id, once it is kept. */
   id?: number;
-  /** Whether its agent may be told what only a confirmed site gives, read as it was asked. */
+  /** Whether the site was confirmed as it was asked, so its agent would get what that gives. */
   readonly onSite: Promise<boolean>;
+  /** Whether the read of what its agent is told finds that, from the last such read on. */
+  told?: Promise<boolean>;
   /** Why it was stopped. */
   by?: "stopped" | "siteTakenBack" | undefined;
   over: Promise<void>;
@@ -77,8 +80,9 @@ async function answered(sides: Sides, asked: Asked, live: Live, id: number): Pro
   const { application, agent, question } = asked;
   const { workspace, folder } = options;
   const task = async () => {
+    const telling = (found: Promise<boolean>) => void (live.told = found);
     const { text, onSite } = await sideTask(
-      { workspace, folder, application, question, mayTell: await live.onSite },
+      { workspace, folder, application, question, telling },
       live.stop.signal,
     );
     if (onSite) await workspace(toldOnSite(id));
@@ -165,9 +169,12 @@ async function stopAll(sides: Sides, application?: number): Promise<void> {
 }
 
 async function deleted(sides: Sides, application: number): Promise<void> {
+  const { workspace, cleanupFailed } = sides.options;
   try {
     await stopAll(sides, application);
-    await sides.options.workspace(clearSideChat(application));
+    await workspace(clearSideChat(application));
+    // The words are out of the store. What is left of them in its file goes as after a delete.
+    await workspace(wipeDeleted).catch(cleanupFailed);
   } finally {
     sides.deleting.delete(application);
   }
@@ -203,7 +210,7 @@ export function sideChats(options: JobRunOptions, quitting: Quitting): SideChats
     siteTakenBack: async () => {
       const ends = [...working].map(async ([application, live]) => {
         if (await options.workspace(takesPictures(application))) return;
-        if (await live.onSite) await ended(live, "siteTakenBack");
+        if ((await live.onSite) || (await live.told)) await ended(live, "siteTakenBack");
       });
       await Promise.all(ends);
     },

@@ -3,7 +3,6 @@
 // CV and the saved answers.
 import { takesPictures } from "@applycalm/core/attachments";
 import { jobFit, recordedJob } from "@applycalm/core/fit";
-import { buildHandoverBrief } from "@applycalm/core/helpers";
 import { listSavedAnswers } from "@applycalm/core/saved-answers";
 import { sideChatOf } from "@applycalm/core/side-chat";
 import { tailoringOf } from "@applycalm/core/tailor";
@@ -11,6 +10,7 @@ import { stillSaved } from "@applycalm/harness-bridge/tools/person-reader";
 import { Effect } from "effect";
 import type { TailoredCv } from "../shared/tailored-cv.ts";
 import { savedCard } from "./cv-saved.ts";
+import { toldHandover } from "./handover-told.ts";
 import { atOnce } from "./job-mentions.ts";
 import { shareableAnswers } from "./mention-private.ts";
 import type { Workspace } from "./workspace.ts";
@@ -67,8 +67,8 @@ interface Telling {
   readonly folder: string;
   readonly application: number;
   readonly question: string;
-  /** What only a confirmed site gives may go along. */
-  readonly mayTell: boolean;
+  /** Hears, as the last read begins, whether that finds what only a confirmed site gives. */
+  readonly telling: (onSite: Promise<boolean>) => void;
 }
 
 export interface SideTask {
@@ -77,50 +77,51 @@ export interface SideTask {
   readonly onSite: boolean;
 }
 
+/** The job, the approved CV and the saved answers that may go along, or undefined before they may. */
+async function detailsOf({ workspace, folder, application }: Telling, signal: AbortSignal) {
+  if (!(await workspace(takesPictures(application)))) return undefined;
+  return {
+    job: await workspace(recordedJob(folder, application)),
+    approved: await savedCard(workspace, folder, application),
+    answers: await shareableAnswers(await workspace(listSavedAnswers), signal),
+  };
+}
+
 /**
  * Reads what the agent is told. What the person removed or took back while the private answers
- * were looked for is left out, as the last read here is of one state of the store.
+ * were looked for is left out, as the last read here is of one state of the store. That state alone
+ * says whether the site counts as confirmed, for the details, the brief and the earlier questions.
  */
-export async function sideTask(
-  { workspace, folder, application, question, mayTell }: Telling,
-  signal: AbortSignal,
-): Promise<SideTask> {
-  const details = mayTell
-    ? {
-        job: await workspace(recordedJob(folder, application)),
-        approved: await savedCard(workspace, folder, application),
-        answers: await shareableAnswers(await workspace(listSavedAnswers), signal),
-      }
-    : undefined;
-  const { answeredQuestions } = await workspace(buildHandoverBrief(application));
-  // A provider named for one question may not be the one whose agent the person gave them to.
-  const told = await shareableAnswers(answeredQuestions, signal);
+export async function sideTask(asked: Telling, signal: AbortSignal): Promise<SideTask> {
+  const { workspace, application, question, telling } = asked;
+  const details = await detailsOf(asked, signal);
+  const handover = await toldHandover(workspace, application, signal);
   const last = Effect.gen(function* () {
-    const given =
-      details !== undefined && (yield* takesPictures(application)) ? details : undefined;
-    const handover = yield* buildHandoverBrief(application);
+    const onSite = yield* takesPictures(application);
+    const given = onSite ? details : undefined;
     return {
-      detailsGiven: given !== undefined,
-      handover: {
-        ...handover,
-        answeredQuestions: handover.answeredQuestions.filter((now) =>
-          told.some(
-            ({ question: asked, answer }) => asked === now.question && answer === now.answer,
-          ),
-        ),
-      },
+      detailsGiven: onSite,
+      handover: yield* handover,
       ...(given && {
         job: given.job,
         fit: yield* jobFit(application),
         cv: given.approved ? cvOf(given.approved) : yield* chosenCv(application),
         savedAnswers: stillSaved(given.answers, yield* listSavedAnswers).map(
-          ({ question: asked, answer, language }) => ({ question: asked, answer, language }),
+          ({ question: saved, answer, language }) => ({ question: saved, answer, language }),
         ),
       }),
-      earlier: yield* earlier(application, given !== undefined),
+      earlier: yield* earlier(application, onSite),
     };
   });
-  const data = await workspace(atOnce(last));
+  const read = workspace(atOnce(last));
+  const found = read.then(
+    ({ detailsGiven }) => detailsGiven,
+    () => false,
+  );
+  telling(found);
+  const data = await read;
+  // The person confirmed the site after the details were read for, so they are read now.
+  if (data.detailsGiven && details === undefined) return sideTask(asked, signal);
   const text = [
     "APPLICATION_DATA_START",
     JSON.stringify(data),
