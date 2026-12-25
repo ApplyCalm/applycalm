@@ -40,6 +40,7 @@ import { useOtherAgent } from "./other-agent.ts";
 import { providerName } from "./provider-words.ts";
 import { ProvidersPanel } from "./ProvidersPanel.tsx";
 import { useSlowChecks } from "./slow-checks.ts";
+import type { ToolSetups } from "./use-tool-setup.ts";
 
 /** The Codex accounts the person added, the one runs use, and each one's check. */
 export interface AccountsView {
@@ -119,7 +120,8 @@ export interface ProvidersSectionProps extends PiProps, CliProps {
   readonly accounts: AccountsView;
   readonly openCode?: OpenCodeChoice | undefined;
   readonly onOpenCode?: (choice: OpenCodeChoice) => void;
-  readonly savedPath: string;
+  /** What the person set for each tool itself, such as its path. */
+  readonly setups: ToolSetups;
   readonly savedModel: string;
   readonly savedEffort: string;
   readonly savedSpeed: string;
@@ -242,7 +244,7 @@ export function codexPageProps(
     provider: overviewOf(readOf(props, "codex"), "codex"),
     codex: view,
     checking: checked === undefined || checked === "loading",
-    savedPath: props.savedPath,
+    setups: props.setups,
     savedModel: props.savedModel,
     savedEffort: props.savedEffort,
     savedSpeed: props.savedSpeed,
@@ -344,6 +346,7 @@ function ToolDetail({ section, slow, headingRef }: ToolDetailProps) {
       pickerState={pickerState && { ...pickerState, headingRef }}
       {...choicesOf(section)}
       provider={provider}
+      setups={section.setups}
       phase={phase}
       status={status}
       slow={slow.has(selected)}

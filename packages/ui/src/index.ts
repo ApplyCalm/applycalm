@@ -5,6 +5,7 @@ export { ConfirmDialog } from "./ConfirmDialog.tsx";
 export { ContentText } from "./ContentText.tsx";
 export { Dialog } from "./Dialog.tsx";
 export { CutText, NumberKept } from "./CutText.tsx";
+export { DraftField } from "./DraftField.tsx";
 export { Dot } from "./Dot.tsx";
 export { FilePath } from "./FilePath.tsx";
 export { Icon } from "./Icon.tsx";

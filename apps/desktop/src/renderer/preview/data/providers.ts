@@ -8,7 +8,7 @@ import { at } from "./time.ts";
 const CHECKED = at(11, 18).toISOString();
 const CODEX_PATH = "/Users/maya/.local/bin/codex";
 
-const missing = (id: ProviderOverview["id"], installable: boolean): ProviderOverview => ({
+export const missing = (id: ProviderOverview["id"], installable: boolean): ProviderOverview => ({
   id,
   state: "missing",
   version: "",

@@ -1,7 +1,6 @@
-import { ChevronDown, FolderOpen } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon, SearchPicker, TextField } from "@applycalm/ui";
+import { Icon, SearchPicker } from "@applycalm/ui";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import { pickerWords } from "../../picker-words.ts";
 
@@ -116,60 +115,5 @@ export function ModelPicker({ overview, selected, onPick, disabled }: ModelPicke
       onPick={onPick}
       disabled={disabled}
     />
-  );
-}
-
-// A quiet button that is off looks sunken, so it does not read as one the person can press.
-const OFF = "disabled:bg-sunken disabled:text-ink-muted";
-
-interface PathFieldProps {
-  readonly savedPath: string;
-  readonly onSave: (next: string) => void;
-  readonly onBrowse: () => void;
-  /** Off while a sign-in or an install runs, which a new path would start over. */
-  readonly disabled: boolean;
-}
-
-/** The path of the Codex the person picked, which ApplyCalm then uses over the one it finds. */
-export function PathField({ savedPath, onSave, onBrowse, disabled }: PathFieldProps) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState(savedPath);
-  const dirty = draft.trim() !== savedPath;
-  return (
-    <div className="flex flex-col gap-3">
-      <TextField
-        key={savedPath}
-        label={t("settings.providers.pathLabel")}
-        description={t("settings.providers.pathHelp")}
-        defaultValue={savedPath}
-        name="codex-binary-path"
-        onChange={setDraft}
-        disabled={disabled}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="small"
-          disabled={!dirty || disabled}
-          className={OFF}
-          onClick={() => onSave(draft.trim())}
-        >
-          {t("settings.providers.savePath")}
-        </Button>
-        <Button
-          size="small"
-          icon={FolderOpen}
-          disabled={disabled}
-          className={OFF}
-          onClick={onBrowse}
-        >
-          {t("settings.providers.browsePath")}
-        </Button>
-        {savedPath === "" ? null : (
-          <Button size="small" disabled={disabled} className={OFF} onClick={() => onSave("")}>
-            {t("settings.providers.resetPath")}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }

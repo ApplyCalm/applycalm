@@ -45,7 +45,8 @@ async function signOut(page: Page, say: Say) {
   const dialog = page.getByRole("alertdialog");
   await shown(dialog);
   await dialog.getByRole("button", name).click();
-  await shown(status(page).getByText(say("settings.providers.state.pathMissing")));
+  const codex = { name: say("settings.providers.names.codex") };
+  await shown(status(page).getByText(say("settings.providers.state.pathMissing", codex)));
   await shown(status(page).getByText(say("settings.providers.signOutFailed")));
 }
 

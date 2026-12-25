@@ -17,6 +17,7 @@ import { ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection
 import { ResetFocus } from "./reset-focus.ts";
 import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
+import { useOwnTools } from "./use-own-tools.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
 import {
@@ -294,11 +295,6 @@ function useSignIn(show: ShowCodex, notify: Notify, defaultId: string | undefine
   return { signingIn, signInPage, actions: { onSignIn, onSignInKey, onCancelSignIn, ...links } };
 }
 
-async function browse(state: SettingsState): Promise<void> {
-  const picked = await window.applycalm.chooseCodexBinary();
-  if (picked.kind === "chosen") state.choose({ codexPath: picked.path });
-}
-
 interface LiveProvidersProps {
   readonly visible: boolean;
   readonly state: SettingsState;
@@ -309,8 +305,6 @@ interface LiveProvidersProps {
 }
 
 const NO_ACCOUNTS: readonly [] = [];
-/** An empty value takes a saved setting away, so Codex's own default applies. */
-const CODEX_DEFAULTS = { codexPath: "", codexModel: "", codexEffort: "", codexServiceTier: "" };
 
 function useSignInOverview(
   list: readonly CodexAccount[],
@@ -335,7 +329,6 @@ function useSignInOverview(
 }
 
 const savedCodex = ({ settings }: SettingsState) => ({
-  savedPath: settings.codexPath ?? "",
   savedModel: settings.codexModel ?? "",
   savedEffort: settings.codexEffort ?? "",
   savedSpeed: settings.codexServiceTier ?? "",
@@ -372,6 +365,7 @@ export function useLiveProviders({
   const signIns = useSignIn(show, rows.notify, defaultId);
   const { onSignOut, signingOut } = useSignOut(show, rows.setNotices);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
+  const own = useOwnTools(state, { ...checks, ...accountViews, ...rows });
   const notice = rows.notices["codex"];
   const checking = notice === "signInChecking" || notice === "signInCancelling";
   const checked = {
@@ -389,6 +383,7 @@ export function useLiveProviders({
     selected,
     selectedAccount,
     pickerState: state,
+    setups: own.setups,
     ...agentChoices(state),
     ...savedCodex(state),
     signInPage: signIns.signInPage,
@@ -407,9 +402,7 @@ export function useLiveProviders({
       onPickModel: (model) => state.choose({ codexModel: model }),
       onPickEffort: (codexEffort) => state.choose({ codexEffort }),
       onPickSpeed: (codexServiceTier) => state.choose({ codexServiceTier }),
-      onSavePath: (codexPath) => state.choose({ codexPath }),
-      onBrowse: () => void browse(state),
-      onReset: () => state.choose(CODEX_DEFAULTS),
+      onReset: own.onResetCodex,
       ...accountActions,
       ...useAccountLook(state.saveWith, { own: checks.reread, each: accountViews.reread }),
     },
@@ -420,15 +413,13 @@ const CheckedProviders = (props: LiveProvidersProps) => (
   <ProvidersSection {...useLiveProviders(props)} failed={props.failed} />
 );
 
-/**
- * A saved Codex path or model starts the checks again, since both change what Codex answers.
- */
+/** A saved Codex model starts the checks again from nothing, since it changes what Codex answers. */
 export function LiveProviders(props: LiveProvidersProps) {
-  const { codexPath, codexModel } = props.state.settings;
+  const { codexModel } = props.state.settings;
   const afterReset = useRef(false);
   return (
     <ResetFocus.Provider value={afterReset}>
-      <CheckedProviders key={`${codexPath ?? ""}\0${codexModel ?? ""}`} {...props} />
+      <CheckedProviders key={codexModel ?? ""} {...props} />
     </ResetFocus.Provider>
   );
 }

@@ -8,7 +8,6 @@ import type { AccountColour, AccountLook, CodexAccount } from "../../../shared/s
 import { HomeRow, NameRow, RemoveRow, UseRow } from "./AccountRows.tsx";
 import { ColourRow, DetailsRow } from "./AccountLookRows.tsx";
 import { AccountsRow } from "./AddAccountRow.tsx";
-import { PathField } from "./CodexControls.tsx";
 import { ModelRows } from "./CodexModelRows.tsx";
 import {
   KeyForm,
@@ -26,16 +25,19 @@ import {
   RunsRow,
 } from "./ProviderDetail.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
+import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
 import { LimitRow } from "./LimitRow.tsx";
 import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
+import { PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import type { ToolSetups } from "./use-tool-setup.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
-export function useCodexWords({ provider, codex, savedPath, place }: CodexDetailProps): string {
+export function useCodexWords({ provider, codex, setups, place }: CodexDetailProps): string {
   const { t } = useTranslation();
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
@@ -60,7 +62,8 @@ export function useCodexWords({ provider, codex, savedPath, place }: CodexDetail
       : t("settings.providers.state.codexError");
   }
   if (codex.state === "missing") {
-    if (savedPath !== "") return t("settings.providers.state.pathMissing");
+    if (setups.of("codex").path !== undefined)
+      return t("settings.providers.state.pathMissing", { name: providerName(t, "codex") });
     return provider.desktopApp
       ? t("settings.providers.state.missingDesktop")
       : t("settings.providers.state.missing");
@@ -86,9 +89,7 @@ export interface CodexActions {
   readonly onPickModel: (model: string) => void;
   readonly onPickEffort: (effort: string) => void;
   readonly onPickSpeed: (speed: string) => void;
-  readonly onSavePath: (path: string) => void;
-  readonly onBrowse: () => void;
-  /** Takes the saved model, reasoning, speed and path of the person's own Codex away. */
+  /** Takes all that is saved for the person's own Codex away. */
   readonly onReset: () => void;
   /** Opens Add account's dialog. */
   readonly onStartAdd: () => void;
@@ -128,7 +129,8 @@ export interface CodexDetailProps extends PickerAccess {
   readonly checking?: boolean | undefined;
   /** Whether that new one takes over a second. */
   readonly slow?: boolean | undefined;
-  readonly savedPath: string;
+  /** What the person set for the tool itself, such as its path. */
+  readonly setups: ToolSetups;
   readonly savedModel: string;
   readonly savedEffort: string;
   readonly savedSpeed: string;
@@ -173,8 +175,8 @@ function statusControl(
   // A running install keeps its Cancel through a check, whatever the check finds.
   const installing = busy === "installing";
   if (installing || codexStatus(codex) === "missing") {
-    // An install would not change the saved path, which ApplyCalm keeps using; Reset is below.
-    if (!installing && props.savedPath !== "") return undefined;
+    // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
+    if (!installing && props.setups.of("codex").path !== undefined) return undefined;
     return (
       <InstallButtons
         installable={installing || provider.installable}
@@ -317,16 +319,12 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   return (
     <>
       <LocationRow provider={props.provider}>
-        <PathField
-          savedPath={props.savedPath}
-          onSave={actions.onSavePath}
-          onBrowse={actions.onBrowse}
-          disabled={busy}
-        />
+        <PathField id="codex" setups={props.setups} disabled={busy} />
       </LocationRow>
       {use}
       <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
       <PickerRow pickerState={props.pickerState} provider="codex" available />
+      <ToolSetupRows id="codex" setups={props.setups} disabled={busy} />
     </>
   );
 }
@@ -341,9 +339,11 @@ export function CodexDetail(props: CodexDetailProps) {
   const busy = props.busy !== "none";
   const loaded = codex === "loading" || codex === "failed" ? undefined : codex;
   // The saved settings are the person's own Codex's, which every account runs with.
-  const changed = [props.savedPath, props.savedModel, props.savedEffort, props.savedSpeed];
+  const chosen = [props.savedModel, props.savedEffort, props.savedSpeed];
+  const changed =
+    chosen.some((value) => value !== "") || Object.keys(props.setups.of("codex")).length > 0;
   const reset =
-    account === undefined && changed.some((value) => value !== "") ? (
+    account === undefined && changed ? (
       <ResetCodex onReset={props.actions.onReset} disabled={busy} />
     ) : undefined;
   const heading = useFocusAfterReset(reset === undefined);

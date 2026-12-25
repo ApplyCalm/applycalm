@@ -4,6 +4,7 @@ import type { KnownProviders } from "../../../shared/known-providers.ts";
 import type { ProviderId, ProviderOverview } from "../../../shared/providers.ts";
 import { type Settings, showsDetails } from "../../../shared/settings.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
+import { toolSetupOf } from "../../../shared/tool-setup.ts";
 import { knownCodex, knownTools, useKnownProviders } from "../../known-providers.ts";
 import type { CodexView, ProvidersRead } from "./provider-status.ts";
 
@@ -18,16 +19,16 @@ export interface LastAnswers {
   readonly codexOf: (key: string) => CodexOverview | undefined;
 }
 
-/** The last answer about `id`'s tool. A Codex at another path than the saved one is another tool. */
+/** The last answer about `id`'s tool. One at another path than `saved` is another tool. */
 export function lastTool(
   known: KnownProviders,
   id: ProviderId,
-  codexPath: string,
+  saved: string,
 ): LastTool | undefined {
   const last = knownTools(known).find(({ overview }) => overview.id === id);
-  if (id !== "codex" || last === undefined) return last;
+  if (last === undefined) return last;
   const path = last.overview.foundIn === "configured" ? last.overview.binaryPath : "";
-  return path === codexPath ? last : undefined;
+  return path === saved ? last : undefined;
 }
 
 /** One tool's answer, which comes before the answer of the check of them all. */
@@ -81,9 +82,10 @@ export function useLastAnswers(
   const [details, keep] = useState<Details>({});
   const kept = detailsKept(details, views, (key) => showsDetails(settings, accountOf(key)));
   if (kept !== details) keep(kept);
-  const saved = { path: settings.codexPath ?? "", model: settings.codexModel ?? "" };
+  const pathOf = (id: ProviderId) => toolSetupOf(settings, id).path ?? "";
+  const saved = { path: pathOf("codex"), model: settings.codexModel ?? "" };
   return {
-    toolOf: (id) => lastTool(known, id, saved.path),
+    toolOf: (id) => lastTool(known, id, pathOf(id)),
     codexOf: (key) => {
       const last = lastCodex(known, accountOf(key), saved);
       const shown = kept[key];

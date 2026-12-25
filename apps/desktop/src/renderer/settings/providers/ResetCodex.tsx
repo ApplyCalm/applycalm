@@ -10,8 +10,8 @@ interface ResetCodexProps {
 }
 
 /**
- * Takes the person's own Codex back to its defaults: the saved model, reasoning, speed and path.
- * It asks first, as T3 Code's reset of a provider's first instance does.
+ * Takes the person's own Codex back to its defaults: the saved model, reasoning and speed, and
+ * all that is set for the tool. It asks first, as T3 Code's reset of a provider's first instance does.
  */
 export function ResetCodex({ onReset, disabled }: ResetCodexProps) {
   const { t } = useTranslation();

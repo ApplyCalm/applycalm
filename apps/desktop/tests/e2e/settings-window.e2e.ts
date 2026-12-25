@@ -348,7 +348,7 @@ void test("a choice in Providers that could not be saved says so there", LIMIT, 
     const settings = windowOf(page, say);
     const path = settings.getByRole("textbox", { name: say("settings.providers.pathLabel") });
     await path.fill("/nonexistent/made-up/codex");
-    await settings.getByRole("button", { name: say("settings.providers.savePath") }).click();
+    await path.press("Enter");
     await shown(settings.getByRole("alert").getByText(say("settings.saveFailed")));
   } finally {
     await app.close();
