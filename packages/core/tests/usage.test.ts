@@ -1,0 +1,181 @@
+// What the person's AI used, as the app keeps it for Settings' Usage page. Made-up data only
+// (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { test } from "node:test";
+import { deleteApplication } from "../src/delete.ts";
+import { endHelperRun, startHelperRun } from "../src/helpers.ts";
+import { endRun, startRun } from "../src/runs.ts";
+import { renameApplication } from "../src/threads.ts";
+import {
+  clearUsage,
+  dropOldUsage,
+  dropUsagePrice,
+  keepUsage,
+  keepUsageFor,
+  type ModelCounts,
+  setUsagePrice,
+  usageDays,
+  usageFrom,
+  usagePrices,
+  type UsedTurn,
+  workedOnFrom,
+} from "../src/usage.ts";
+import { fork, tailored } from "./family.ts";
+import { approved, atTime, inStore, iso, MINUTE, NOW } from "./filling.ts";
+import { inFolder, plain } from "./folder.ts";
+
+const DAY = 24 * 60 * MINUTE;
+const counts = (more: Partial<ModelCounts> = {}): ModelCounts => ({
+  model: "sample",
+  input: 10,
+  cacheRead: 30,
+  cacheWrite: 0,
+  output: 20,
+  reasoning: null,
+  costUsd: null,
+  credits: null,
+  ownKey: false,
+  ...more,
+});
+const turn = (more: Partial<UsedTurn> = {}): UsedTurn => ({
+  turn: "one",
+  at: iso(NOW),
+  provider: "codex",
+  account: null,
+  ...more,
+});
+const rowsOf = (folder: string, from = NOW - 400 * DAY) => inStore(folder, usageFrom(iso(from)));
+
+void test("a turn's later counts stand in for its earlier ones, by model", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const none = { input: null, cacheRead: null, cacheWrite: null, output: null };
+    await inStore(folder, keepUsage(turn({ application }), [counts(none)]));
+    const later = [counts(), counts({ model: "small", ownKey: true, costUsd: 0.25 })];
+    await inStore(folder, keepUsage(turn({ application }), later));
+    await inStore(
+      folder,
+      keepUsage(turn({ turn: "two", at: iso(NOW + MINUTE), account: "work" }), [
+        counts({ credits: 0.5 }),
+      ]),
+    );
+    const base = { at: iso(NOW), provider: "codex", account: null };
+    const first = { turn: "one", ...base, work: "application", application };
+    const second = { turn: "two", ...base, at: iso(NOW + MINUTE), account: "work" };
+    assert.deepEqual(plain(await rowsOf(folder)), [
+      { ...first, ...later[0] },
+      { ...first, ...later[1] },
+      { ...second, work: "cv", application: null, ...counts({ credits: 0.5 }) },
+    ]);
+    assert.equal((await rowsOf(folder, NOW + 1)).length, 1);
+  }));
+
+void test("the counts of a deleted application stay, and name it no more", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    await inStore(folder, keepUsage(turn({ application }), [counts()]));
+    await inStore(folder, deleteApplication(folder, application, join(folder, "aside")));
+    // A turn that ends after the delete names nothing that a later application could be.
+    await inStore(folder, keepUsage(turn({ turn: "late", application }), [counts()]));
+    const kept = (await rowsOf(folder)).map((row) => [row.work, row.application, row.output]);
+    assert.deepEqual(kept, [
+      ["application", null, 20],
+      ["application", null, 20],
+    ]);
+    assert.deepEqual(await inStore(folder, workedOnFrom(iso(NOW - DAY))), []);
+  }));
+
+for (const gone of ["the first", "the copy"] as const)
+  void test(`a copy counts what was used for it alone, also once ${gone} is deleted`, () =>
+    inFolder(async (folder) => {
+      const first = await tailored(folder);
+      const run = await atTime(folder, NOW, startRun(first, "codex"));
+      await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
+      await inStore(folder, keepUsage(turn({ application: first }), [counts()]));
+      const copy = await fork(folder, first);
+      // The copy takes no counts and none of the agent's time along.
+      assert.deepEqual(
+        (await rowsOf(folder)).map((row) => row.application),
+        [first],
+      );
+      const own = turn({ turn: "two", at: iso(NOW + MINUTE), application: copy });
+      await inStore(folder, keepUsage(own, [counts({ output: 5 })]));
+      const job = "Frontend Engineer, Maps";
+      const worked = async () =>
+        (await inStore(folder, workedOnFrom(iso(NOW)))).map((one) => [
+          one.id,
+          one.role,
+          one.agentMs,
+        ]);
+      const both = [
+        [first, job, MINUTE],
+        [copy, `${job} (2)`, 0],
+      ];
+      assert.deepEqual(await worked(), both);
+      const [deleted, left] = gone === "the first" ? [first, copy] : [copy, first];
+      await inStore(folder, deleteApplication(folder, deleted, join(folder, "aside")));
+      assert.deepEqual(
+        await worked(),
+        both.filter(([id]) => id === left),
+      );
+      // Both still count in the totals, each once.
+      assert.deepEqual(
+        (await rowsOf(folder)).map((row) => [row.application, row.output]),
+        [
+          [first === left ? first : null, 20],
+          [copy === left ? copy : null, 5],
+        ],
+      );
+    }));
+
+void test("counts are kept 92 days, or as long as the person says, and all of them can go", () =>
+  inFolder(async (folder) => {
+    const ago = (days: number) =>
+      keepUsage(turn({ turn: String(days), at: iso(NOW - days * DAY) }), [counts()]);
+    for (const days of [100, 91, 20]) await inStore(folder, ago(days));
+    const left = async () => (await rowsOf(folder)).map((row) => row.turn);
+    assert.equal(await inStore(folder, usageDays), 92);
+    await atTime(folder, NOW, dropOldUsage);
+    assert.deepEqual(await left(), ["91", "20"]);
+    await atTime(folder, NOW, keepUsageFor(30));
+    assert.deepEqual(await left(), ["20"]);
+    await atTime(folder, NOW, keepUsageFor(null));
+    await atTime(folder, NOW + 900 * DAY, dropOldUsage);
+    assert.deepEqual([await inStore(folder, usageDays), await left()], [null, ["20"]]);
+    await inStore(folder, clearUsage);
+    assert.deepEqual(await left(), []);
+  }));
+
+void test("an application says how long its agent worked, without the helpers beside it", () =>
+  inFolder(async (folder) => {
+    const application = await approved(folder);
+    const run = await atTime(folder, NOW + DAY, startRun(application, "codex"));
+    const { id } = await atTime(folder, NOW + DAY, startHelperRun(run, { harness: "codex" }));
+    await atTime(folder, NOW + DAY + 60_000, endHelperRun(id, "completed"));
+    await atTime(folder, NOW + DAY + 90_000, endRun(run, "ended"));
+    await atTime(folder, NOW + DAY + 2 * MINUTE, startRun(application, "codex"));
+    const at = iso(NOW + DAY);
+    await inStore(folder, keepUsage(turn({ application, at }), [counts()]));
+    const worked = await inStore(folder, workedOnFrom(iso(NOW + DAY - 1)));
+    const job = { company: "Kestrel Maps", role: "Frontend Engineer, Maps" };
+    const row = { id: application, ...job, agentMs: 90_000 };
+    assert.partialDeepStrictEqual(plain(worked), [row]);
+    // The person's own name for it takes the role's place, as in the sidebar.
+    await inStore(folder, renameApplication(application, "The map job"));
+    const [renamed] = await inStore(folder, workedOnFrom(iso(NOW + DAY - 1)));
+    assert.deepEqual([renamed?.role, renamed?.company], ["The map job", "Kestrel Maps"]);
+  }));
+
+void test("a price of the person's stands until they change or drop it", () =>
+  inFolder(async (folder) => {
+    const price = { provider: "pi", model: "openai/sample", input: 1, output: 8.5 };
+    const caches = { cacheRead: 0.1, cacheWrite: 0 };
+    await inStore(folder, setUsagePrice({ ...price, ...caches }));
+    await inStore(folder, setUsagePrice({ ...price, ...caches, input: 2 }));
+    assert.deepEqual(plain(await inStore(folder, usagePrices)), [
+      { ...price, ...caches, input: 2 },
+    ]);
+    await inStore(folder, dropUsagePrice(price));
+    assert.deepEqual(await inStore(folder, usagePrices), []);
+  }));

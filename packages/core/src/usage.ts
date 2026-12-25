@@ -1,0 +1,206 @@
+// What the person's AI used, for Settings' Usage page (T3_FEATURES §8). It keeps who, when, which
+// model and how much, on this computer only, and nothing of what was asked or answered.
+import { Clock, Effect, Schema } from "effect";
+import { SqlClient, SqlSchema } from "effect/sql";
+import { ApplicationStatus } from "./applications.ts";
+
+/** What a turn worked on: an application, or the reading of the person's CVs. */
+const Work = Schema.Literals(["application", "cv"]);
+const Amount = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
+const MaybeInt = Schema.NullOr(Schema.Int);
+
+/** The turn that used something: who ran it, and for what. */
+export interface UsedTurn {
+  /** An id the turn has for this alone. */
+  readonly turn: string;
+  /** When it started, which is when all of it counts. */
+  readonly at: string;
+  readonly provider: string;
+  /** The account's id in the app, never its address, or null for the person's own. */
+  readonly account: string | null;
+  /** The application it worked on, or nothing for a reading of CVs. */
+  readonly application?: number | undefined;
+}
+
+const Counts = {
+  /** Empty when neither the tool nor the person named one. */
+  model: Schema.String,
+  /** Null in each count the tool did not tell. */
+  input: MaybeInt,
+  cacheRead: MaybeInt,
+  cacheWrite: MaybeInt,
+  /** All the model wrote, its thinking too. */
+  output: MaybeInt,
+  reasoning: MaybeInt,
+  costUsd: Schema.NullOr(Schema.Number),
+  credits: Schema.NullOr(Schema.Number),
+  /** Whether the person pays by the token, on an API key of their own. */
+  ownKey: Schema.BooleanFromBit,
+};
+const ModelCounts = Schema.Struct(Counts);
+export type ModelCounts = typeof ModelCounts.Type;
+
+/** What one turn used of one model. */
+export const UsageRow = Schema.Struct({
+  turn: Schema.String,
+  at: Schema.String,
+  provider: Schema.String,
+  account: Schema.NullOr(Schema.String),
+  work: Work,
+  /** Null for a reading of CVs, and once the application is deleted. */
+  application: MaybeInt,
+  ...Counts,
+});
+export type UsageRow = typeof UsageRow.Type;
+
+const DAY = 86_400_000;
+const isoAt = (millis: number) => new Date(millis).toISOString();
+
+/** For how many days counts are kept, or null for no end. */
+export const usageDays = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ days: number | null }>`SELECT days FROM usage_keeping`;
+  return rows[0]?.days ?? null;
+});
+
+/** Drops the counts older than the person keeps them. */
+export const dropOldUsage = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const days = yield* usageDays;
+  if (days === null) return;
+  const now = yield* Clock.currentTimeMillis;
+  yield* sql`DELETE FROM usage_counts WHERE at < ${isoAt(now - days * DAY)}`;
+});
+
+/** Keeps counts for `days` from now on, and drops the older ones at once. */
+export const keepUsageFor = (days: number | null) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`UPDATE usage_keeping SET days = ${days}`;
+    yield* dropOldUsage;
+  });
+
+/** Forgets every count. The prices the person set stay. */
+export const clearUsage = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DELETE FROM usage_counts`;
+});
+
+/** Keeps `counts` as all that `turn` used so far, in place of what was kept of it before. */
+export const keepUsage = (turn: UsedTurn, counts: readonly ModelCounts[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const work = turn.application === undefined ? "cv" : "application";
+    const add = (one: ModelCounts) => sql`
+      INSERT INTO usage_counts (
+        turn_id, model, at, provider, account, work, application_id,
+        input, cache_read, cache_write, output, reasoning, cost_usd, credits, own_key
+      ) VALUES (
+        ${turn.turn}, ${one.model}, ${turn.at}, ${turn.provider}, ${turn.account}, ${work},
+        (SELECT id FROM applications WHERE id = ${turn.application ?? null}),
+        ${one.input}, ${one.cacheRead}, ${one.cacheWrite}, ${one.output}, ${one.reasoning},
+        ${one.costUsd}, ${one.credits}, ${one.ownKey ? 1 : 0}
+      )
+    `;
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* sql`DELETE FROM usage_counts WHERE turn_id = ${turn.turn}`;
+        for (const one of counts) yield* add(one);
+      }),
+    );
+  });
+
+/** What was used from `from` on, the oldest first. */
+export const usageFrom = (from: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findAll({
+      Request: Schema.String,
+      Result: UsageRow,
+      execute: (at) => sql`
+        SELECT turn_id AS turn, at, provider, account, work, application_id AS application, model,
+          input, cache_read AS cacheRead, cache_write AS cacheWrite, output, reasoning,
+          cost_usd AS costUsd, credits, own_key AS ownKey
+        FROM usage_counts WHERE at >= ${at} ORDER BY at, turn_id, model
+      `,
+    });
+    return yield* find(from);
+  });
+
+const WorkedOn = Schema.Struct({
+  id: Schema.Int,
+  company: Schema.NullOr(Schema.String),
+  /** The person's own name for it, else the role. */
+  role: Schema.NullOr(Schema.String),
+  status: ApplicationStatus,
+  /** How long the agent's turns took. Its helpers worked beside them, so they add nothing. */
+  agentMs: Schema.Int,
+});
+export type WorkedOn = typeof WorkedOn.Type;
+
+/** The applications something was used for from `from` on, and how long the agent worked on each. */
+export const workedOnFrom = (from: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const find = SqlSchema.findAll({
+      Request: Schema.String,
+      Result: WorkedOn,
+      execute: (at) => sql`
+        SELECT id, company, status, COALESCE(
+          (SELECT name FROM thread_state WHERE application_id = applications.id), role_title
+        ) AS role, (
+          SELECT CAST(ROUND(COALESCE(SUM(julianday(ended_at) - julianday(started_at)), 0) * ${DAY})
+            AS INTEGER)
+          FROM agent_runs
+          WHERE application_id = applications.id AND parent_run_id IS NULL
+            AND started_at >= ${at} AND ended_at IS NOT NULL
+        ) AS agentMs
+        FROM applications
+        WHERE id IN (SELECT application_id FROM usage_counts WHERE at >= ${at})
+        ORDER BY id
+      `,
+    });
+    return yield* find(from);
+  });
+
+/** What the person pays for a million tokens of a model on their own API key, in US dollars. */
+export const UsagePrice = Schema.Struct({
+  provider: Schema.String,
+  model: Schema.String,
+  input: Amount,
+  cacheRead: Amount,
+  cacheWrite: Amount,
+  output: Amount,
+});
+export type UsagePrice = typeof UsagePrice.Type;
+
+export const usagePrices = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const find = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: UsagePrice,
+    execute: () => sql`
+      SELECT provider, model, input, cache_read AS cacheRead, cache_write AS cacheWrite, output
+      FROM usage_prices ORDER BY provider, model
+    `,
+  });
+  return yield* find(undefined);
+});
+
+export const dropUsagePrice = ({ provider, model }: Pick<UsagePrice, "provider" | "model">) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`DELETE FROM usage_prices WHERE provider = ${provider} AND model = ${model}`;
+  });
+
+export const setUsagePrice = (price: UsagePrice) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const { cacheRead: cache_read, cacheWrite: cache_write, ...rest } = price;
+    yield* sql.withTransaction(
+      Effect.gen(function* () {
+        yield* dropUsagePrice(price);
+        yield* sql`INSERT INTO usage_prices ${sql.insert({ ...rest, cache_read, cache_write })}`;
+      }),
+    );
+  });

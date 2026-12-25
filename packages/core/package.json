@@ -68,6 +68,7 @@
     "./held-forms": "./src/held-forms.ts",
     "./sent-forms": "./src/sent-forms.ts",
     "./active-time": "./src/active-time.ts",
+    "./usage": "./src/usage.ts",
     "./private-file": "./src/private-file.ts",
     "./threads": "./src/threads.ts",
     "./side-chat": "./src/side-chat.ts",
