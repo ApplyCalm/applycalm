@@ -10,8 +10,8 @@ const OTHER = 2;
 void test("a form the person sent is on its way until its site answers", () => {
   const way = onTheirWay();
   assert.equal(way.anyOf([TAB]), false);
-  way.left(11, TAB);
-  way.left(12, TAB);
+  way.left({ id: 11, tab: TAB, pressed: true, at: 0 });
+  way.left({ id: 12, tab: TAB, pressed: true, at: 1 });
   assert.deepEqual([way.anyOf([TAB]), way.anyOf([OTHER]), way.anyOf([])], [true, false, false]);
   way.over(11);
   assert.equal(way.anyOf([OTHER, TAB]), true, "one of the two has no answer yet");
@@ -19,6 +19,22 @@ void test("a form the person sent is on its way until its site answers", () => {
   assert.equal(way.anyOf([TAB]), false);
   way.over(12);
   assert.equal(way.anyOf([TAB]), false, "a second end of it changes nothing");
+});
+
+void test("what the page sends later as part of the same press is on its way too, for a minute", () => {
+  const way = onTheirWay();
+  way.left({ id: 10, tab: TAB, pressed: false, at: 0 });
+  assert.equal(way.anyOf([TAB]), false, "no press of the person's began it");
+  way.left({ id: 11, tab: TAB, pressed: true, at: 1000 });
+  way.over(11);
+  // The file went first, and the form follows once its site has it.
+  way.left({ id: 12, tab: TAB, pressed: false, at: 9000 });
+  way.left({ id: 13, tab: OTHER, pressed: false, at: 9000 });
+  assert.deepEqual([way.anyOf([TAB]), way.anyOf([OTHER])], [true, false]);
+  way.over(12);
+  assert.equal(way.anyOf([TAB]), false);
+  way.left({ id: 14, tab: TAB, pressed: false, at: 61_001 });
+  assert.equal(way.anyOf([TAB]), false, "what the page saves by itself later keeps nothing");
 });
 
 void test("a request that only asks for a page or counts a visit sends nothing", () => {

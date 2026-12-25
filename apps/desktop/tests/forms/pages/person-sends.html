@@ -19,6 +19,10 @@
         <label>Job title <input name="title" /></label>
         <button>Submit application</button>
       </form>
+      <form id="finds" action="/sent/results" method="get">
+        <label>Full name <input name="title" autocomplete="off" /></label>
+        <button>Find my application</button>
+      </form>
       <form id="sign-in" action="/sent/sign-in" method="post">
         <label>Email <input name="email" /></label>
         <label>Password <input name="password" type="password" /></label>
@@ -80,6 +84,16 @@
       const said = document.getElementById("said");
       const post = (path) => fetch(path, { method: "POST" });
       if (action !== undefined && kind === "loads") document.forms.loads.action = action;
+
+      // A form that carries its fields in its address, in a shadow root or to a tab of its own.
+      const { finds } = document.forms;
+      if (kind === "finds" && action?.startsWith("/")) finds.action = action;
+      if (action === "tab") finds.target = "_blank";
+      if (action === "shadow") {
+        const drawn = document.createElement("div");
+        finds.before(drawn);
+        drawn.attachShadow({ mode: "open" }).append(finds);
+      }
 
       const inside = document.getElementById("inside");
       const framed = (address) => {

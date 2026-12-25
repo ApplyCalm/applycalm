@@ -51,6 +51,7 @@ function RemoveDialog({ name, next, list, removal }: RemoveDialogProps) {
         remove();
       }}
     >
+      <p>{t("settings.profiles.removeSaved")}</p>
       <p>{t("settings.profiles.removeWhat", { name: isolated(next) })}</p>
       <p className="text-ink-muted">{t("remove.final")}</p>
       {use.sites.length === 0 ? (

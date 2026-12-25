@@ -13,6 +13,8 @@ export type PressedBy = "pointer" | "enter" | "space" | "held";
 
 /** The channel a frame tells the app on what it showed as a press landed in it. */
 export const PRESS_SAID = "press-said";
+/** The channel a frame tells the app on that the browser read the fields of a form there. */
+export const FORM_READ = "form-read";
 
 const CONTROL =
   "button, input[type=submit], input[type=button], input[type=image], input[type=reset], a, summary, [role=button]";

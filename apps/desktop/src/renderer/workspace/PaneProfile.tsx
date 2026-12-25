@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog, type PickerGroup, Icon, IconButton } from "@applycalm/ui";
 import { type BrowserProfile, profilesOf } from "../../shared/browser-profiles.ts";
-import type { ProfileGiven } from "../../shared/profile-calls.ts";
+import type { ProfileCloses, ProfileGiven } from "../../shared/profile-calls.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { isolated } from "../format.ts";
 import { latestReads } from "../latest.ts";
@@ -20,22 +20,18 @@ export interface PaneProfile {
   readonly current: BrowserProfile | undefined;
   /** The one the person picked while a page is open, until they say yes or no. */
   readonly asked: BrowserProfile | undefined;
-  /** Whether the change they were asked about closes other tabs too. */
-  readonly closesOthers: boolean;
+  /** What the change they were asked about closes. */
+  readonly closes: ProfileCloses | undefined;
   readonly trouble: Trouble | undefined;
   readonly pick: (id: string) => void;
   readonly answer: (yes: boolean) => void;
   readonly dismiss: () => void;
 }
 
-/** The profile `application` is in, or, with none, the next new one's. `tabs` have a page open. */
-export function usePaneProfile(
-  application: string | undefined,
-  settings: Settings,
-  tabs: number,
-): PaneProfile {
+/** The profile `application` is in, or, with none, the next new one's. */
+export function usePaneProfile(application: string | undefined, settings: Settings): PaneProfile {
   const [id, setId] = useState<string>();
-  const [asked, setAsked] = useState<string>();
+  const [asked, setAsked] = useState<{ profile: string; closes: ProfileCloses }>();
   const [trouble, setTrouble] = useState<Trouble>();
   const [reads] = useState(() => latestReads(setId));
   const read = useCallback(
@@ -65,23 +61,23 @@ export function usePaneProfile(
   return {
     choices,
     current: find(id),
-    asked: find(asked),
-    closesOthers: tabs > 1,
+    asked: find(asked?.profile),
+    closes: asked?.closes,
     trouble,
     pick: (picked) => {
       if (picked === id) return;
       tried(async () => {
         // What refuses the change says so before the person is asked about it.
-        const kept = await window.applycalm.getProfileKept(application ?? null);
-        if (kept !== null) return kept;
-        if (tabs === 0) return give(picked);
-        setAsked(picked);
+        const change = await window.applycalm.getProfileChange(application ?? null);
+        if (typeof change === "string") return change;
+        if (change.pages === 0) return give(picked);
+        setAsked({ profile: picked, closes: change });
         return undefined;
       });
     },
     answer: (yes) => {
       setAsked(undefined);
-      if (yes && asked !== undefined) tried(() => give(asked));
+      if (yes && asked !== undefined) tried(() => give(asked.profile));
     },
     dismiss: () => setTrouble(undefined),
   };
@@ -136,26 +132,40 @@ export function ProfileMark({ current, crowded }: ProfileMarkProps) {
   );
 }
 
+/** What a change of profile does to the page on show, and to the other tabs. */
+function Closes({ opens, others }: ProfileCloses) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {opens === "again" ? <p>{t("browser.profileReloads")}</p> : null}
+      {opens === "before" || opens === "answer" ? <p>{t("browser.profileAnswer")}</p> : null}
+      {opens === "before" ? <p>{t("browser.profileBefore")}</p> : null}
+      {opens === "none" ? <p>{t("browser.profileTabs")}</p> : null}
+      {others && opens !== "none" ? <p>{t("browser.profileOthers")}</p> : null}
+    </>
+  );
+}
+
 /** What stands under the toolbar of a change of profile: its question, or why it was not made. */
-export function ProfileRow({ asked, closesOthers, trouble, answer, dismiss }: PaneProfile) {
+export function ProfileRow({ asked, closes, trouble, answer, dismiss }: PaneProfile) {
   const { t } = useTranslation();
   const nameOf = useProfileName();
-  if (asked !== undefined) {
+  if (asked !== undefined && closes !== undefined) {
     const name = isolated(nameOf(asked));
+    const same = closes.opens === "again";
     return (
       <ConfirmDialog
         open
         onOpenChange={(open) => {
           if (!open) answer(false);
         }}
-        title={t("browser.profileTitle", { name })}
+        title={same ? t("browser.profileTitle", { name }) : t("browser.profileInstead", { name })}
         confirm={t("browser.profileYes")}
         confirmKind="main"
         cancel={t("commands.cancel")}
         onConfirm={() => answer(true)}
       >
-        <p>{t("browser.profileReloads")}</p>
-        {closesOthers ? <p>{t("browser.profileOthers")}</p> : null}
+        <Closes {...closes} />
       </ConfirmDialog>
     );
   }

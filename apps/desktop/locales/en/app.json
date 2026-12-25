@@ -620,7 +620,8 @@
       "unnamed": "An application with no job yet",
       "freeFirst": "Open each one. Pick another profile under More in the browser, or change its status to Applied or Archived.",
       "removeTitle": "Remove the browser profile “{{name}}”?",
-      "removeWhat": "You are signed out of its sites on this computer, and its open pages close. Your accounts on those sites stay. Finished applications move to “{{name}}”.",
+      "removeSaved": "Everything the sites saved in this profile on this computer is deleted, drafts too. You are signed out of them here.",
+      "removeWhat": "Its open pages close. Your accounts on those sites stay. Finished applications move to “{{name}}”.",
       "removeSites": "Sites that saved something there:",
       "removeNone": "No site saved a cookie there."
     }
@@ -1697,8 +1698,12 @@
     "profile": "Browser profile",
     "profileIs": "Browser profile: {{name}}",
     "profileTitle": "Open this page in “{{name}}”?",
+    "profileInstead": "Change the browser profile to “{{name}}”?",
     "profileReloads": "The page opens again with the sign-ins of that profile. What was typed on it and not sent is lost.",
-    "profileOthers": "Your other tabs here close. What was typed in them and not sent is lost too.",
+    "profileOthers": "The other open tabs of this application close. What was typed in them and not sent is lost too.",
+    "profileTabs": "The open tabs of this application close. What was typed in them and not sent is lost.",
+    "profileAnswer": "This page is a site’s answer to a form. It closes, and ApplyCalm does not open it again, because that could send the form twice. What was typed on it and not sent is lost.",
+    "profileBefore": "ApplyCalm opens the page before it instead, with the sign-ins of that profile.",
     "profileYes": "Change profile",
     "profileWorking": "The agent is at work on this application. Stop it, then change the profile.",
     "profileHeld": "A form waits for you to press Send it. Send it or drop it, then change the profile.",

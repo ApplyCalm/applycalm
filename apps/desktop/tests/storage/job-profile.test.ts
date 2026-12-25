@@ -24,7 +24,11 @@ const withRuns = (
     readonly way: { sends: boolean };
     readonly keeps: (application?: number) => string | null;
     readonly starting: ReturnType<typeof oneAtATime>;
-    readonly moves: (application?: number) => Promise<{ said: string; moved: boolean }>;
+    /** Moves the tabs. `meanwhile` runs as the new profile is written. */
+    readonly moves: (
+      application?: number,
+      meanwhile?: () => void,
+    ) => Promise<{ said: string; moved: boolean }>;
   }) => Promise<void>,
 ) =>
   inWorkspace(async (workspace, folder) => {
@@ -39,11 +43,14 @@ const withRuns = (
     const way = { sends: false };
     const sending = () => way.sends;
     const { keepsTabs, movesTabs } = tabsGivenUp(runs, starting);
-    const moves = async (application?: number) => {
+    const moves = async (application?: number, meanwhile?: () => void) => {
       let moved = false;
-      const move = async (givesUp: () => void) => {
-        givesUp();
-        moved = true;
+      const move: Parameters<typeof movesTabs>[1]["move"] = async (givesUp) => {
+        await Promise.resolve();
+        meanwhile?.();
+        const kept = givesUp(sending);
+        moved = kept === null;
+        return kept ?? "given";
       };
       const said = await movesTabs(application, { sending, move });
       return { said, moved };
@@ -89,6 +96,19 @@ void test("tabs stay while a form the person sent has no answer yet, a new appli
     way.sends = false;
     assert.deepEqual([keeps(APPLICATION), keeps()], [null, null]);
     assert.deepEqual(await moves(APPLICATION), { said: "given", moved: true });
+  }));
+
+void test("a form that leaves, or waits, while the new profile is written keeps the tabs", () =>
+  withRuns(async ({ held, way, moves }) => {
+    tabOwners.bindPrimary(TAB, APPLICATION);
+    const sends = () => void (way.sends = true);
+    assert.deepEqual(await moves(APPLICATION, sends), { said: "sending", moved: false });
+    assert.equal(tabOwners.ownerOf(TAB), APPLICATION, "they are its own still");
+    way.sends = false;
+    assert.deepEqual(await moves(undefined, sends), { said: "sending", moved: false });
+    way.sends = false;
+    const waits = () => void held.add("a form");
+    assert.deepEqual(await moves(APPLICATION, waits), { said: "held", moved: false });
   }));
 
 void test("a turn that is starting has begun before the tabs may move", () =>

@@ -168,6 +168,7 @@ async function removes({ app, say, name, shot }: Run, of: { id: string; given: s
   const sure = page.getByRole("alertdialog");
   const next = isolated(say("settings.profiles.first"));
   await shown(sure.getByText(say("settings.profiles.removeWhat", { name: next })));
+  await shown(sure.getByText(say("settings.profiles.removeSaved")));
   await shown(sure.getByText(new URL(ACCOUNT).hostname, { exact: true }));
   await shot("remove");
   const partitions = join(userData, "Partitions");

@@ -1,9 +1,11 @@
 // Runs in each frame of a tab before the frame's own scripts, in a world of its own that they cannot
 // reach. As the person presses in the frame, it reads it and tells the app, before the frame hears
-// the press. It is a preload script: it gives the page nothing, stops no press and holds none back.
+// the press. It also tells that a form there is about to leave, and nothing of what is in it. It is a
+// preload script: it gives the page nothing, stops no press and holds none back.
 import { ipcRenderer } from "electron";
 import {
   finderOnPage,
+  FORM_READ,
   PRESS_SAID,
   type PressedBy,
   type Reads,
@@ -51,19 +53,34 @@ function pressedBy(event: Event): Exclude<PressedBy, "held"> | undefined {
   return key === " " ? "space" : undefined;
 }
 
+/** The browser reads a form's fields as it sends the form, by a press or by a script. */
+function tellsForm({ isTrusted }: Event): void {
+  if (isTrusted) ipcRenderer.send(FORM_READ, null);
+}
+
+/** Hears the forms in `root`, a document or a shadow root, whose events stay inside it. */
+const hearsForms = (root: unknown) =>
+  call("EventTarget", "addEventListener", root, "formdata", tellsForm, true);
+
+/** Tells which nodes are of this kind, such as an element or a shadow root. */
+function isA(kind: "Element" | "ShadowRoot") {
+  const made: unknown = Reflect.get(globalThis, kind);
+  return (each: unknown) => typeof made === "function" && each instanceof made;
+}
+
 function tells(event: Event): void {
   const by = pressedBy(event);
   if (by === undefined) return;
+  const path = event.composedPath();
+  for (const root of path.filter(isA("ShadowRoot"))) hearsForms(root);
   // Both clocks are read before the page is, so neither that nor a sleep since it loaded counts.
   const at = Date.now() - (performance.now() - event.timeStamp);
   // The page has yet to mark what is under the pointer, so the press says what it lands on.
-  const element: unknown = Reflect.get(globalThis, "Element");
-  const isElement = (each: unknown) => typeof element === "function" && each instanceof element;
-  const on = event.composedPath().filter(isElement);
-  const said = saidOnPage(finderOnPage(readsHere()), by, SELECTORS, on);
+  const said = saidOnPage(finderOnPage(readsHere()), by, SELECTORS, path.filter(isA("Element")));
   ipcRenderer.send(PRESS_SAID, { at, said });
 }
 
 const { call } = readsHere();
 for (const kind of ["pointerdown", "keydown"])
   call("EventTarget", "addEventListener", globalThis, kind, tells, true);
+hearsForms(globalThis);

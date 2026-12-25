@@ -6,12 +6,18 @@ import { forgetTab } from "./job-cleanup.ts";
 import { activityOf, type Runs } from "./job-tools.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 
+/** Takes the tabs from their application, unless something keeps them, as a form still `sending`. */
+export type GivesUp = (sending: () => boolean) => ProfileKept | null;
+
 /** The tabs a change of profile closes. */
 interface Leaving {
   /** Whether a form the person sent from one of them has no answer yet, which closing it drops. */
   readonly sending: () => boolean;
-  /** Moves their pages. `givesUp` takes the tabs from the application. */
-  readonly move: (givesUp: () => void) => Promise<void>;
+  /**
+   * Moves their pages, or says what kept them. `givesUp` runs right before the tabs close: it asks
+   * again what keeps them, as a form may have left since, and takes them from the application.
+   */
+  readonly move: (givesUp: GivesUp) => Promise<ProfileGiven>;
 }
 
 export interface TabsGivenUp {
@@ -48,12 +54,13 @@ export function tabsGivenUp(runs: Turns, starting: OneAtATime): TabsGivenUp {
       starting.inTurn(async () => {
         const kept = keepsTabs(application, sending);
         if (kept !== null) return kept;
-        await move(() => {
-          if (application === undefined) return;
+        return move((leaves) => {
+          const now = keepsTabs(application, leaves);
+          if (now !== null || application === undefined) return now;
           forgetTab(runs.readers, application);
           tabOwners.forgetOwner(application);
+          return null;
         });
-        return "given";
       }),
   };
 }

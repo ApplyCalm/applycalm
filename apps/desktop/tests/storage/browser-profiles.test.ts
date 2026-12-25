@@ -118,6 +118,52 @@ void test("a new application that could not be kept keeps the pick, and leaves n
   assert.equal((await workspace(listApplications)).length, 1);
 });
 
+void test("two that begin at once share no pick, and one that fails leaves a newer one alone", async () => {
+  const { profiles } = await started({
+    browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
+  });
+  await profiles.give(undefined, WORK);
+  const both = await Promise.all([
+    profiles.adds(addApplication(job("Designer"))),
+    profiles.adds(addApplication(job("Writer"))),
+  ]);
+  assert.deepEqual([...both, undefined].map(profiles.of), [WORK, "1", "1"]);
+
+  await profiles.give(undefined, WORK);
+  const refused = new Error("The disk refused.");
+  const failing = profiles.adds(
+    Effect.andThen(addApplication(job("Editor")), Effect.fail(refused)),
+  );
+  const newer = profiles.give(undefined, LOST);
+  await assert.rejects(failing, refused);
+  await newer;
+  assert.equal(profiles.of(undefined), LOST);
+});
+
+void test("a change taken back leaves the application and the pick as they were", async () => {
+  const { profiles, adds } = await started({
+    browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
+  });
+  const application = await adds("Designer");
+  const back = await profiles.give(application, WORK);
+  await back();
+  assert.equal(profiles.of(application), "1");
+  const backToNone = await profiles.give(undefined, WORK);
+  await backToNone();
+  await profiles.choose(LOST, false);
+  assert.equal(profiles.of(undefined), LOST, "with no pick the new default counts");
+});
+
+void test("the page open on New application stays in the default its removed profile left it to", async () => {
+  const { profiles } = await started({
+    browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
+  });
+  await profiles.give(undefined, WORK);
+  await profiles.remove(WORK, () => Promise.resolve());
+  await profiles.choose(LOST, true);
+  assert.equal(profiles.of(undefined), "1", "a page opened there since keeps its sign-ins");
+});
+
 void test("a new default moves neither the page open on New application nor its pick", async () => {
   const { profiles } = await started({
     browserProfiles: [...work.browserProfiles, { id: LOST, name: "Third" }],
