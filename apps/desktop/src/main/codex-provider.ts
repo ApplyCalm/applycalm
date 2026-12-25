@@ -7,6 +7,7 @@ import { PRIVATE_FILE_MODE } from "@applycalm/core/private-file";
 import { Option, Schema } from "effect";
 import {
   type AccountFolderChanged,
+  type AccountRemoved,
   checkProviderFolder as checkFolder,
   CodexHomeChanged,
   inProviderOrder,
@@ -33,8 +34,12 @@ type Location = Awaited<ReturnType<typeof providerLocation>>;
 
 export class InvalidProviderFile extends Error {}
 
-/** What stops a turn before Codex starts: a folder that changed or a file that holds something else. */
-export type TurnStop = CodexHomeChanged | AccountFolderChanged | InvalidProviderFile;
+/** What stops a turn before Codex starts: an account or a folder that is gone, or a wrong file. */
+export type TurnStop =
+  | CodexHomeChanged
+  | AccountFolderChanged
+  | AccountRemoved
+  | InvalidProviderFile;
 
 async function regularFile(path: string) {
   const info = await lstat(path, { bigint: true });

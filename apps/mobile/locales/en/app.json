@@ -200,6 +200,7 @@
       "serverName": "Codex couldn’t start. It had a tool named applycalm in its settings, and ApplyCalm needs that name.",
       "folderUnusable": "Codex couldn’t start. ApplyCalm couldn’t open your Codex folder or save files in it.",
       "accountFolderChanged": "Codex couldn’t start. The folder ApplyCalm keeps for this account had been moved, changed or deleted.",
+      "accountRemoved": "This application was set to use a Codex account that you removed from ApplyCalm, so nothing was sent.",
       "modelNotListed": "ApplyCalm couldn’t work with the model this Codex was set to.",
       "codexError": "Codex stopped with an error. What the agent saved is kept.",
       "tookControl": "You took control, so the agent stopped.",

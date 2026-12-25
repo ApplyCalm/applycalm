@@ -16,6 +16,8 @@ export interface LimitNow {
   readonly lapsed?: true;
   /** The fallback agent of Settings, which can go on in its place. */
   readonly fallback?: NamedAgent;
+  /** That agent looks for the job on the web first, as the application has no link yet. */
+  readonly searches?: true;
 }
 
 export interface LimitEnd {
@@ -38,6 +40,7 @@ export function limitEndOf(
   // One in the line has its ways on over the message box (WaitingNotice.tsx).
   if (!latest || view.working || view.waitsInLine) return { ran };
   const lapsed = view.limitLapsed === true;
+  const fallback = view.limitFallback;
   return {
     ran,
     now: {
@@ -46,7 +49,8 @@ export function limitEndOf(
       ...(view.limitWait === undefined ? {} : { waitsFor: new Date(view.limitWait) }),
       ...(view.limitGoesOn && !lapsed ? { canWait: true } : {}),
       ...(lapsed ? { lapsed: true } : {}),
-      ...(view.limitFallback === undefined ? {} : { fallback: view.limitFallback }),
+      ...(fallback === undefined ? {} : { fallback }),
+      ...(fallback && view.application.sourceUrl === null ? { searches: true } : {}),
     },
   };
 }

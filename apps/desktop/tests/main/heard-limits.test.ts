@@ -114,8 +114,8 @@ void test("a new sign-in forgets the limits of the account it took the place of 
   assert.deepEqual(left(), ["codex", "work"]);
   await changed("codex", "work");
   assert.deepEqual(left(), ["codex"]);
-  // Codex keeps a file whose time tells of a sign-in. The time of the others' is in Settings.
-  assert.deepEqual(Object.keys(saved.signedIn ?? {}), ["claude"]);
+  // Codex can keep its sign-in in the system's keyring, where no file tells of it.
+  assert.deepEqual(Object.keys(saved.signedIn ?? {}), ["claude", "work"]);
   const agents = [
     used(null),
     used("work"),

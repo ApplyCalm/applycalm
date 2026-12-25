@@ -3,12 +3,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
+import {
+  AccountFolderChanged,
+  AccountRemoved,
+  CodexHomeChanged,
+} from "../../src/main/codex-accounts.ts";
 import { InvalidProviderFile, providerStore } from "../../src/main/codex-provider.ts";
 import {
   agentUsed,
   choiceOf,
   confirmAsk,
+  providerStop,
   runAgent,
   setupOf,
   stopFor,
@@ -103,18 +108,15 @@ void test("a pick runs with its own account and traits, the person's own Codex t
   });
 });
 
-// The owner chose on 2026-12-07 that the person's own Codex takes its own model, as a pick of it does.
-void test("a pick of an account the person removed runs with their own Codex and its model, keeping effort and speed", () => {
-  const gone = { account: "codex-gone", model: "gpt-side", effort: "low", serviceTier: null };
-  assert.deepEqual(runAgent(data, SETTINGS, gone), {
-    account: null,
-    name: null,
-    home: undefined,
-    providerFile: ownFile,
-    model: null,
-    effort: "low",
-    serviceTier: null,
-  });
+void test("a pick of an account the person removed stays that pick, and stops its turn", async () => {
+  const picked = { account: "codex-gone", model: "gpt-side", effort: "low", serviceTier: null };
+  const gone = runAgent(data, SETTINGS, picked);
+  assert.equal(gone.removed, true);
+  assert.deepEqual(choiceOf(gone), picked);
+  assert.ok((await providerStop(gone, undefined)) instanceof AccountRemoved);
+  // Settings names no removed account, and the person's own Codex is never one.
+  assert.equal(runAgent(data, SETTINGS, undefined).removed, undefined);
+  assert.equal(runAgent(data, SETTINGS, { ...picked, account: null }).removed, undefined);
 });
 
 void test("a run records the account it used by id and name, and hands Codex its home and traits", () => {
@@ -329,7 +331,6 @@ void test("a start its provider check stops claims nothing, so no earlier start 
 });
 
 void test("a Codex turn stops on its provider's read or save before it starts, and Pi's never", async () => {
-  const { providerStop } = await import("../../src/main/run-agent.ts");
   // A data folder of its own, where Work has confirmed no provider yet.
   const fresh = join(root, "fresh");
   const agent = runAgent(fresh, SETTINGS, undefined);

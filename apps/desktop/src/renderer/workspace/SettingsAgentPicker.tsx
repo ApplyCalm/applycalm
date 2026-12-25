@@ -1,4 +1,5 @@
-import type { Agent } from "../../shared/job.ts";
+import { useTranslation } from "react-i18next";
+import type { PickedAgent } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { readCatalog } from "../settings/providers/use-codex-accounts.ts";
 import { AgentPicker } from "./AgentPicker.tsx";
@@ -6,7 +7,7 @@ import type { PickPart } from "./AgentTraits.tsx";
 import { settingsModels } from "./settings-models.ts";
 
 interface SettingsAgentPickerProps {
-  readonly agent: Agent;
+  readonly agent: PickedAgent;
   readonly settings: Settings;
   readonly onPick: PickPart;
   /** What a pick applies to, or nothing for the next turn of an application. */
@@ -21,5 +22,14 @@ interface SettingsAgentPickerProps {
 
 /** The agent picker with the accounts and providers Settings has. */
 export function SettingsAgentPicker({ agent, settings, ...rest }: SettingsAgentPickerProps) {
-  return <AgentPicker {...settingsModels(agent, settings)} readCatalog={readCatalog} {...rest} />;
+  const { t } = useTranslation();
+  const gone = agent.removed ? t("composer.removedAccount") : undefined;
+  return (
+    <AgentPicker
+      {...settingsModels(agent, settings)}
+      readCatalog={readCatalog}
+      gone={gone}
+      {...rest}
+    />
+  );
 }

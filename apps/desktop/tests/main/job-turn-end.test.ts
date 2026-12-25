@@ -6,7 +6,11 @@ import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-brid
 import { CodexNotFound, CodexSignedOut } from "@applycalm/harness-bridge/codex/probe";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { Effect, Fiber } from "effect";
-import { AccountFolderChanged, CodexHomeChanged } from "../../src/main/codex-accounts.ts";
+import {
+  AccountFolderChanged,
+  AccountRemoved,
+  CodexHomeChanged,
+} from "../../src/main/codex-accounts.ts";
 import { UnusableHome } from "../../src/main/codex-sessions.ts";
 import { stoppedFor, turnEnd } from "../../src/main/job-turn-end.ts";
 import { SignInLocked } from "../../src/main/sign-in-file.ts";
@@ -94,6 +98,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
       new CodexHomeChanged({ home: "/made-up/side" }),
       new UnusableHome(),
       new AccountFolderChanged(),
+      new AccountRemoved(),
     ]
       .map((error) => ended(Effect.fail(error)))
       .map(async (exit) => turnEnd(await exit)),
@@ -106,6 +111,7 @@ void test("each of Codex's refusals fails the run with its reason, as CV import 
     { state: "failed", note: { kind: "ended", reason: "homeChanged" } },
     { state: "failed", note: { kind: "ended", reason: "folderUnusable" } },
     { state: "failed", note: { kind: "ended", reason: "accountFolderChanged" } },
+    { state: "failed", note: { kind: "ended", reason: "accountRemoved" } },
   ]);
 });
 

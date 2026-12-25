@@ -46,6 +46,7 @@ export type RunEnd =
   | "homeChanged"
   | "folderUnusable"
   | "accountFolderChanged"
+  | "accountRemoved"
   | "modelNotListed"
   | "picturesUnsupported"
   | "stopped"

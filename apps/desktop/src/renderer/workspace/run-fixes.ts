@@ -51,6 +51,7 @@ const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   folderUnusable: ownCodex,
   homeChanged: thatAccount,
   accountFolderChanged: thatAccount,
+  accountRemoved: onlyAgent,
   piEffort: levelOf("pi"),
   openCodeEffort: levelOf("opencode"),
   cliEffort: (ended) => (ended.cli === undefined ? [AGENT] : levelOf(ended.cli)(ended)),

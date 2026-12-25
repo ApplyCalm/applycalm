@@ -23,6 +23,7 @@ const agents = (t: TFunction): Words => [
   ["homeChanged", t("job.why.homeChanged")],
   ["folderUnusable", t("run.endedWhy.folderUnusable")],
   ["accountFolderChanged", t("run.endedWhy.accountFolderChanged")],
+  ["accountRemoved", t("run.endedWhy.accountRemoved")],
   ["modelNotListed", t("run.endedWhy.modelNotListed")],
   ["codexError", t("run.endedWhy.codexError")],
   ["tinyfishKey", t("job.why.tinyfishKey")],

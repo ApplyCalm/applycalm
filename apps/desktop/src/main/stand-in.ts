@@ -1,4 +1,4 @@
-// The fallback agent of Settings (T3_FEATURES §8): when it stands in for an agent at its usage
+// The fallback agent of Settings (T3_FEATURES §3): when it stands in for an agent at its usage
 // limit. It gets nothing by itself. A page names it and who gets the details, and only the person's
 // press there gives it the application.
 import { type AgentChoice, chooseAgent } from "@applycalm/core/agent-choices";
@@ -6,7 +6,8 @@ import { lastLimitEnd } from "@applycalm/core/limit-ends";
 import { limitEnd } from "@applycalm/core/limit-waits";
 import { runsOf } from "@applycalm/core/runs";
 import { searchAgents } from "@applycalm/core/search-agents";
-import { Clock } from "effect";
+import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import { sameFallback } from "../shared/fallback.ts";
 import type { Agent, NamedAgent } from "../shared/job.ts";
 import { type GoOnWith, type LimitedAgent, sameLimit, type StandIn } from "../shared/limits.ts";
@@ -51,9 +52,11 @@ export async function agentIn({ workspace, agentOf }: NewIn, search: string | nu
 }
 
 /** Whether the fallback agent a page named is still the one, and stands in for the same account. */
-export const stillStandsIn = async (services: NewIn, to: ToFallback, search: string | null) =>
-  stillFallback(services, to.fallback) &&
-  sameLimit(namedAgent(await agentIn(services, search)), to.instead);
+export async function stillStandsIn(services: NewIn, to: ToFallback, search: string | null) {
+  // Read first, as Settings can change while the search is read.
+  const agent = await agentIn(services, search);
+  return stillFallback(services, to.fallback) && sameLimit(namedAgent(agent), to.instead);
+}
 
 /** The fallback agent a page showed for a job it saves, as the application keeps it, if it did. */
 export async function chosenFallback(
@@ -71,8 +74,7 @@ function fallbackOf({ settings, agentOf }: StandIns): RunAgent | undefined {
   const saved = settings().fallback;
   if (saved === undefined) return undefined;
   const agent = agentOf(choiceOfFallback(saved));
-  // A removed account would run as the person's own Codex, which they did not pick here.
-  return agent.account === saved.account ? agent : undefined;
+  return agent.removed ? undefined : agent;
 }
 
 /** The accounts that spend the limit of `agent`: each Codex account in the same folder is one. */
@@ -90,14 +92,18 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
   const { workspace, heard, signedInSince } = services;
   const accounts = await spending(services, agent);
   const last = await workspace(lastLimitEnd(spends(accounts, agent)));
+  const windows = heard()
+    .filter(({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account))
+    .flatMap((one) => one.windows);
   // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
   const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
-  const told = heard()
-    .filter(({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account))
-    .flatMap(({ windows }) => windows)
+  const told = windows
     .filter((one) => one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt))
     .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
-  if (last) told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
+  // A run can end at the limit and the account go on later, once the person pays for more.
+  const paid = (since: string) => windows.some((one) => one.goesOn && one.heardAt > since);
+  if (last && !paid(last.endedAt))
+    told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
   const now = await workspace(Clock.currentTimeMillis);
   const standing = await Promise.all(
     told.map(async ({ resetsAt, at }) => {
@@ -108,6 +114,17 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
   return standing.flat().toSorted().at(-1);
 }
 
+/** Whether `fallback` spends the limit that `used` does, so it can't stand in for it. */
+const sharesLimit = async (services: StandIns, fallback: RunAgent, used: LimitedAgent) =>
+  spends(await spending(services, fallback), fallback)(used);
+
+/** Whether the fallback agent of Settings shares the limit of the agent it would stand in for. */
+export async function fallbackShares(services: StandIns): Promise<boolean> {
+  const fallback = fallbackOf(services);
+  const usual = namedAgent(services.agentOf(undefined));
+  return fallback !== undefined && (await sharesLimit(services, fallback, usual));
+}
+
 /** The fallback agent for `used`, which reached its limit, unless it is on that limit or at its own. */
 export async function standsInFor(
   services: StandIns,
@@ -115,7 +132,7 @@ export async function standsInFor(
 ): Promise<NamedAgent | undefined> {
   const fallback = fallbackOf(services);
   if (fallback === undefined) return undefined;
-  if (spends(await spending(services, fallback), fallback)(used)) return undefined;
+  if (await sharesLimit(services, fallback, used)) return undefined;
   return (await reachedUntil(services, fallback)) === undefined ? namedAgent(fallback) : undefined;
 }
 
@@ -126,6 +143,7 @@ export async function standInOf(
 ): Promise<StandIn | null> {
   if (services.settings().fallback === undefined) return null;
   const agent = await agentIn(services, search);
+  if (agent.removed) return null;
   const resetsAt = await reachedUntil(services, agent);
   if (resetsAt === undefined) return null;
   const fallback = await standsInFor(services, namedAgent(agent));
@@ -141,9 +159,15 @@ export async function goOnWith(
   { application, run, fallback }: GoOnWith,
 ): Promise<boolean> {
   const id = Number(application);
-  const runs = await services.workspace(runsOf(id));
-  if (runs.at(-1)?.id !== run || limitEnd(runs) === undefined) return false;
-  if (!stillFallback(services, fallback)) return false;
-  await services.workspace(chooseAgent(id, choiceOfFallback(fallback)));
-  return true;
+  const keeping = Effect.gen(function* () {
+    const runs = yield* runsOf(id);
+    if (runs.at(-1)?.id !== run || limitEnd(runs) === undefined) return false;
+    if (!stillFallback(services, fallback)) return false;
+    yield* chooseAgent(id, choiceOfFallback(fallback));
+    return true;
+  });
+  // One transaction, so no run starts between the reading and the pick.
+  return services.workspace(
+    Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(keeping)),
+  );
 }

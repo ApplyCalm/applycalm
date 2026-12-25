@@ -20,6 +20,8 @@ In **Ask before each step**, each thing the agent does in the page waits for you
 
 A run that ends at the usage limit of an AI account says so (`usageLimit`), with the time the limit resets where the tool gave it. A build from before this cannot read such a run. Restore a backup from before the update if you downgrade.
 
+An application whose Codex account was removed from ApplyCalm runs on no other one. Its run ends as `accountRemoved`, and you pick another agent. A build from before this cannot read such a run. Restore a backup from before the update if you downgrade.
+
 Under Settings → Providers, each provider has **Add to menu** or **Remove from menu**. Codex, Claude Code, Antigravity, Grok Build and Kiro start in the menu. Add Pi or OpenCode’s Direct API providers yourself. Their models and favorites stay in the Workspace menu when you change the default. This leaves CV imports and new applications on your current default. **Remove from menu** keeps saved favorites and leaves the provider available where it’s the default or already in use.
 
 Codex supports two kinds of credentials. You can sign in with ChatGPT or enter an OpenAI API key in Settings under Providers → Codex. Codex keeps the ChatGPT token or API key on your computer in the selected account’s Codex home. Connecting a key can replace the sign-in for that home, including one used by the Codex CLI. ApplyCalm passes the key to Codex over standard input and saves no copy in Settings. OpenAI bills key usage at API rates. ApplyCalm never resells usage.

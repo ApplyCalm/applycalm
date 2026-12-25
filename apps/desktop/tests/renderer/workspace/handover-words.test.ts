@@ -25,6 +25,7 @@ const OPUS = { ...OWN, cli: "claude", model: "claude/opus" } as const;
 const SONNET = { ...OPUS, model: "claude/sonnet" } as const;
 const GROK = { ...OWN, cli: "grok", model: "grok/sample" } as const;
 const PI = { ...OWN, pi: true, model: "mistral/large" } as const;
+const DIRECT = { ...OWN, openCode: true, model: "mistral/large" } as const;
 
 void test("the agent that takes an application over is named with who gets the details", () => {
   assert.equal(
@@ -36,6 +37,18 @@ void test("the agent that takes an application over is named with who gets the d
     /^Codex takes over .* such as OpenAI\. Charges may apply\./u,
   );
   assert.match(takesOverWords(t, PI), /^Pi takes over .* to mistral under/u);
+});
+
+void test("OpenCode's search company is named before the press on an application with no link", () => {
+  for (const language of ["en", "ar"] as const) {
+    const say = i18n.getFixedT(language);
+    const words = takesOverWords(say, DIRECT, true);
+    for (const name of ["OpenCode", "mistral", "TinyFish"]) assert.ok(words.includes(name), name);
+    assert.doesNotMatch(words, /limits\.|\{\{/u);
+    // With a link nothing is searched for, and the other agents search through their own provider.
+    assert.doesNotMatch(takesOverWords(say, DIRECT), /TinyFish/u);
+    assert.equal(takesOverWords(say, OPUS, true), takesOverWords(say, OPUS));
+  }
 });
 
 void test("the line under the box names who gets what is written", () => {

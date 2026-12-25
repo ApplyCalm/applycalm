@@ -128,6 +128,13 @@ export type CvChoice = typeof CvChoiceSchema.Type;
 
 export type Agent = typeof AgentSchema.Type;
 
+/** The agent picked for an application or a job search, whose account may be gone since. */
+export const PickedAgentSchema = Schema.Struct({
+  ...AgentSchema.fields,
+  removed: Schema.optionalKey(Schema.Literal(true)),
+});
+export type PickedAgent = typeof PickedAgentSchema.Type;
+
 /** An agent with the name of its Codex account, or null where it has none. */
 export const NamedAgentSchema = Schema.Struct({
   ...AgentSchema.fields,
@@ -501,7 +508,7 @@ export const JobViewSchema = Schema.Struct({
    */
   heldWaiting: Schema.Array(Schema.String),
   /** The agent its next turn runs with: the person's pick, or Settings' while there is none. */
-  agent: AgentSchema,
+  agent: PickedAgentSchema,
 });
 export type JobView = typeof JobViewSchema.Type;
 

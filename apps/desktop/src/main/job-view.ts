@@ -11,7 +11,7 @@ import { tailoredView } from "./cv-approve.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { agentStands, lastAgent } from "./limit-stands.ts";
 import { dueShown } from "./job-resume.ts";
-import { shownAgent } from "./run-agent.ts";
+import { pickedAgent } from "./run-agent.ts";
 import { type StandIns, standsInFor } from "./stand-in.ts";
 import { type StoredJob, storedJob } from "./stored-job.ts";
 
@@ -58,7 +58,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const asked = runs.waitingApprovals(id);
   // Read before `goingOn` below, as it forgets an entry the application left since.
   const place = await runs.line?.placeOf(id);
-  const agent = shownAgent(services.agentOf(stored.picked));
+  const agent = pickedAgent(services.agentOf(stored.picked));
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
   const derives = kept === null && stored.fit !== null;

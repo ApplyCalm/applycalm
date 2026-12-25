@@ -18,11 +18,12 @@ const Row = Schema.Struct({
 const agentIn = Schema.decodeUnknownOption(Schema.fromJsonString(AgentUsed));
 
 /**
- * The runs that say how an account stands with its limit, the newest first: those that ended at
- * the limit with a time, and those that did their work. One that ended early for another reason
+ * The runs that say how an account stands with its limit, the last one to end first: those that
+ * ended at the limit with a time, and those that did their work. A helper begins after its run and
+ * can end before it, so they are read by when they ended. One that ended early for another reason
  * says nothing, as it may not have reached the AI. A download can follow the end in a run's events.
  */
-const page = (before: number, since: string) =>
+const page = (before: { readonly id: number; readonly endedAt: string }, since: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const event = (kind: string) => sql`(
@@ -36,23 +37,25 @@ const page = (before: number, since: string) =>
         SELECT id, used, startedAt, endedAt, note ->> 'resetsAt' AS resetsAt FROM (
           SELECT id, state, started_at AS startedAt, ended_at AS endedAt,
             ${event("agentUsed")} AS used, ${event("ended")} AS note
-          FROM agent_runs WHERE id < ${before} AND ended_at > ${since}
+          FROM agent_runs
+          WHERE (ended_at, id) < (${before.endedAt}, ${before.id}) AND ended_at > ${since}
         )
         WHERE used IS NOT NULL AND (
           (note ->> 'reason' = 'usageLimit' AND note ->> 'resetsAt' IS NOT NULL)
           OR (state = 'ended' AND note IS NULL)
         )
-        ORDER BY id DESC LIMIT ${PAGE}
+        ORDER BY endedAt DESC, id DESC LIMIT ${PAGE}
       `,
     });
     return yield* rows();
   });
 
-/** The newest of those runs whose agent `counts`, or nothing when none says how it stands. */
+/** The last of those runs to end whose agent `counts`, or nothing when none says how it stands. */
 export const lastLimitEnd = (counts: (used: AgentUsed) => boolean) =>
   Effect.gen(function* () {
     const since = new Date((yield* Clock.currentTimeMillis) - LONGEST_MS).toISOString();
-    let before = Number.MAX_SAFE_INTEGER;
+    // A later time than any run can have ended at.
+    let before = { id: 0, endedAt: "9999" };
     for (;;) {
       const rows = yield* page(before, since);
       for (const { used, id: _id, ...end } of rows) {
@@ -62,6 +65,6 @@ export const lastLimitEnd = (counts: (used: AgentUsed) => boolean) =>
       }
       const last = rows.at(-1);
       if (last === undefined || rows.length < PAGE) return undefined;
-      before = last.id;
+      before = last;
     }
   });

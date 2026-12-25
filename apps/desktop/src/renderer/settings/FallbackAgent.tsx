@@ -1,12 +1,12 @@
 // The agent that starts new applications while the default one is at its usage limit, as T3 Code's
 // fallback model. There is none until the person picks one.
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
-import { defaultAgent, pickedOn } from "../../shared/fallback.ts";
+import { defaultAgent, fallbackAfter } from "../../shared/fallback.ts";
 import type { Agent } from "../../shared/job.ts";
-import { sameLimit } from "../../shared/limits.ts";
 import type { Settings } from "../../shared/settings.ts";
+import { latestReads } from "../latest.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { SettingsAgentPicker } from "../workspace/SettingsAgentPicker.tsx";
 import { SettingsRow } from "./providers/SettingsRow.tsx";
@@ -20,19 +20,46 @@ interface FallbackAgentProps {
 
 const shownIn = (settings: Settings): Agent => settings.fallback ?? defaultAgent(settings);
 
+/**
+ * Whether the fallback agent stops at the default one's limit. The main process says so, as two
+ * Codex accounts can be one folder.
+ */
+function useShares(settings: Settings, visible: boolean): boolean {
+  const [read, setRead] = useState<{ readonly settings: Settings; readonly shares: boolean }>();
+  useEffect(() => {
+    if (!visible) return undefined;
+    const reads = latestReads(setRead);
+    void reads.read(async () => {
+      try {
+        return { settings, shares: await window.applycalm.fallbackShares() };
+      } catch (error) {
+        // The line only helps the person choose, and the main process still refuses such an agent.
+        console.error(error);
+        return undefined;
+      }
+    });
+    return reads.stop;
+  }, [settings, visible]);
+  return read?.settings === settings && read.shares;
+}
+
 export function FallbackAgent({ state, visible }: FallbackAgentProps) {
   const { t } = useTranslation();
   const row = useRef<HTMLDivElement>(null);
   const { settings, saveWith } = state;
   const { fallback } = settings;
-  const save = (next: (from: Settings) => Agent | null) =>
-    saveWith((latest) => window.applycalm.changeSettings({ fallback: next(latest) }));
+  const shown = shownIn(settings);
+  const pick = (change: Partial<Agent>) =>
+    saveWith(async (latest) => {
+      const next = fallbackAfter(latest, shown, change);
+      return next && window.applycalm.changeSettings({ fallback: next });
+    });
   const remove = async () => {
-    if (!(await save(() => null))) return;
+    if (!(await saveWith(() => window.applycalm.changeSettings({ fallback: null })))) return;
     // The button went with the pick, and the focus goes to the picker beside it.
     row.current?.querySelector<HTMLElement>("[data-part=agent-picker]")?.focus();
   };
-  const same = fallback !== undefined && sameLimit(fallback, defaultAgent(settings));
+  const same = useShares(settings, visible);
   return (
     <SettingsSection title={t("settings.fallback.section")} part="fallback-agent">
       <SettingsRow
@@ -42,13 +69,13 @@ export function FallbackAgent({ state, visible }: FallbackAgentProps) {
       >
         <div ref={row} data-part="agent-field" className="flex items-center gap-2">
           <SettingsAgentPicker
-            agent={shownIn(settings)}
+            agent={shown}
             settings={settings}
             settingsOpen={!visible}
             none={fallback === undefined ? t("settings.fallback.none") : null}
             applies={t("settings.fallback.applies")}
             name={t("settings.fallback.label")}
-            onPick={(change) => save((from) => pickedOn(shownIn(from), change))}
+            onPick={pick}
           />
           {fallback === undefined ? null : (
             <Button size="small" className="h-9" onClick={() => void remove()}>

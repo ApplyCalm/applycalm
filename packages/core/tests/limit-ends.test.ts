@@ -1,7 +1,8 @@
 // What the last runs say of a usage limit (T3_FEATURES, the fallback agent). Made-up data only.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
+import { TestClock } from "effect/testing";
 import { addedWith, agentChoiceOf } from "../src/agent-choices.ts";
 import { addApplication, listApplications, type NewApplication } from "../src/applications.ts";
 import { lastLimitEnd } from "../src/limit-ends.ts";
@@ -93,6 +94,34 @@ void test("the runs of other accounts never hide an agent's own, however many ca
       }),
     );
     assert.deepEqual(end, [null, RESET]);
+  }));
+
+void test("a run that ended before another met the limit doesn't hide it, though it began later", () =>
+  inFolder(async (folder) => {
+    const ends = await run(
+      Layer.merge(storageLayer(folder), TestClock.layer()),
+      Effect.gen(function* () {
+        const id = yield* addApplication(job);
+        yield* TestClock.setTime(Date.parse("2026-12-03T11:00:00.000Z"));
+        const met = yield* startRun(id, "codex");
+        yield* addRunEvent(met, codex);
+        // A helper of that run, which answers while the run goes on.
+        yield* ran(id, codex);
+        yield* TestClock.setTime(Date.parse("2026-12-03T12:00:00.000Z"));
+        yield* endRun(met, "failed", limit(RESET));
+        const stands = yield* lastOf(isCodex);
+        yield* ran(id, claude);
+        const beside = yield* lastOf(isCodex);
+        yield* TestClock.setTime(Date.parse("2026-12-03T13:00:00.000Z"));
+        yield* ran(id, codex);
+        return [stands, beside, yield* lastOf(isCodex)];
+      }),
+    );
+    assert.deepEqual(ends, [
+      [null, RESET],
+      [null, RESET],
+      [null, null],
+    ]);
   }));
 
 void test("an application is added with its agent, or not at all", () =>

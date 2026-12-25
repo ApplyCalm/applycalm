@@ -26,7 +26,7 @@ const searchModel = ({ openCode, cli, model }: Pick<AgentUsed, "openCode" | "cli
 export function goesOnAlike(job: StoredJob, agent: RunAgent): boolean {
   if (job.due === "none" || job.due === "noCv") return false;
   const used = lastAgent(job);
-  if (used === undefined) return false;
+  if (used === undefined || agent.removed) return false;
   const now = shownAgent(agent);
   return sameLimit(used, now) && (job.due !== "search" || searchModel(used) === searchModel(now));
 }
