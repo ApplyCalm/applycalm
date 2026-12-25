@@ -8,6 +8,13 @@ import {
   partsOf,
   textOf,
 } from "@applycalm/browser-engine/elements";
+import {
+  ALL_ABROAD,
+  NEXT_ABROAD,
+  OPTIONAL_ABROAD,
+  REQUIRED_ABROAD,
+  SENDS_ABROAD,
+} from "./any-words.ts";
 import { depthOf } from "./questions.ts";
 
 type Control = ElementLine & { readonly ref: string };
@@ -34,6 +41,11 @@ const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
 const PART = /^(day|month|year)$/i;
 const REQUIRED = /^\s*[*✱]|[*✱]\s*$|\brequired\b|^\(?مطلوب\)?$|\((مطلوب|إلزامي)\)/i;
 
+const sends = (name: string) =>
+  SENDS.test(name) || SENDS_ABROAD.test(name) || NEXT_ABROAD.test(name);
+const mayWait = (words: string) => OPTIONAL.test(words) || OPTIONAL_ABROAD.test(words);
+const requires = (words: string) => REQUIRED.test(words) || REQUIRED_ABROAD.test(words);
+
 interface Read {
   readonly lines: readonly string[];
   readonly found: readonly ElementLine[];
@@ -57,14 +69,14 @@ const inside = (from: number, to: number, each: readonly ElementLine[]) =>
  */
 function formIn({ lines, found }: Read): { readonly from: number; readonly to: number } {
   const fields = found.filter(({ ref, seen }) => ref !== undefined && isField(seen));
-  const senders = found.filter(({ seen }) => seen.role === "button" && SENDS.test(seen.name));
+  const senders = found.filter(({ seen }) => seen.role === "button" && sends(seen.name));
   let form = { from: 0, to: lines.length };
   for (const { index: from } of blocksOf(lines)) {
     const to = endOf(lines, from);
     if (from < form.from || to > form.to) continue;
     const most = inside(from, to, fields) * 2 > inside(form.from, form.to, fields);
-    const sends = inside(form.from, form.to, senders) === 0 || inside(from, to, senders) > 0;
-    if (most && sends) form = { from, to };
+    const ends = inside(form.from, form.to, senders) === 0 || inside(from, to, senders) > 0;
+    if (most && ends) form = { from, to };
   }
   return form;
 }
@@ -96,6 +108,8 @@ interface Gathered {
   readonly before: readonly string[];
   /** The last heading before them, which can say that its whole part may be left out. */
   readonly heading: string;
+  /** Whether a heading over them carries the mark for each field under it. */
+  readonly under: boolean;
   readonly to: number;
 }
 
@@ -111,15 +125,26 @@ function goesWith(last: Gathered | undefined, next: Control, words: readonly str
   );
 }
 
+/** Puts the heading of `line` in `over`, in place of the ones at its level and deeper. */
+function headUnder(over: Map<number, string>, heading: string, line: string): void {
+  const level = Number(/\[level=(\d)\]/.exec(line)?.[1] ?? 0);
+  for (const deeper of over.keys()) if (deeper >= level) over.delete(deeper);
+  over.set(level, heading);
+}
+
 function gathered({ lines, found }: Read): Gathered[] {
   const form = formIn({ lines, found });
   const seenAt = new Map(found.map((one) => [one.index, one]));
   const all: Gathered[] = [];
   let [words, heading]: [string[], string] = [[], ""];
+  const over = new Map<number, string>();
   for (let at = form.from; at < form.to; at += 1) {
     const one = seenAt.get(at);
     const said = wordsOf(lines[at] ?? "", one?.seen);
-    if (one?.seen.role === "heading") heading = one.seen.name;
+    if (one?.seen.role === "heading") {
+      heading = one.seen.name;
+      headUnder(over, heading, lines[at] ?? "");
+    }
     if (one?.ref === undefined || !isField(one.seen)) {
       if (one?.seen.role !== "option") words.push(...said);
       continue;
@@ -127,14 +152,17 @@ function gathered({ lines, found }: Read): Gathered[] {
     const control = { ...one, ref: one.ref };
     const last = all.at(-1);
     if (last !== undefined && goesWith(last, control, words)) last.controls.push(control);
-    else all.push({ controls: [control], before: words, heading, to: form.to });
+    else {
+      const under = [...over.values()].some((name) => requires(name) && !mayWait(name));
+      all.push({ controls: [control], before: words, heading, under, to: form.to });
+    }
     words = [];
   }
   return all.map((each, at) => ({ ...each, to: all[at + 1]?.controls[0].index ?? form.to }));
 }
 
-// A count of the letters typed names nothing.
-const NAMELESS = /^\d+\/\d+$/;
+// A count of the letters typed, or a sample of a number or a date, names nothing.
+const NAMELESS = /^\P{L}*$/u;
 const saysWhat = (words: string) => !asksNothing(words) && !NAMELESS.test(words);
 
 /** The words that ask `gathered`: its field's own, or the ones before it. */
@@ -154,8 +182,15 @@ function labelOf({ controls, before, heading }: Gathered): string {
 }
 
 /** The words that can hold the mark of a question: its label, and what follows it up to its field. */
-function markedBy({ before }: Gathered, label: string): readonly string[] {
+function markedBy(
+  { before }: Gathered,
+  label: string,
+  after: readonly string[],
+): readonly string[] {
   const from = before.findIndex((one) => squashed(one).includes(squashed(label)));
+  // A page can write the question under its field, so the words before it are another's.
+  const under = after.findIndex((line) => squashed(line).includes(squashed(label)));
+  if (from === -1 && under !== -1) return [label, after[under] ?? ""];
   return [label, ...(from === -1 ? before.slice(-2) : before.slice(from))];
 }
 
@@ -163,25 +198,37 @@ function markedBy({ before }: Gathered, label: string): readonly string[] {
 export function anyQuestionsIn(tree: string): AnyQuestion[] {
   const lines = tree.split("\n");
   const read = { lines, found: elementLinesOf(tree) };
-  const questions = gathered(read).map((each) => {
+  // A box after the last field, left open while the button that sends is off, is what it waits for.
+  const waits = read.found.some(
+    ({ index, seen }) =>
+      seen.role === "button" && sends(seen.name) && (lines[index] ?? "").includes("[disabled]"),
+  );
+  const all = gathered(read);
+  const lastField = all.findLastIndex(({ controls }) => controls[0].seen.role !== "checkbox");
+  const questions = all.map((each, at) => {
     const label = labelOf(each);
-    const marks = markedBy(each, label);
+    const past = endOf(lines, each.controls[0].index);
+    const marks = markedBy(each, label, lines.slice(past, each.to));
     const says = each.controls.some(
       ({ index, seen }) =>
-        (lines[index] ?? "").includes("[required]") || REQUIRED.test(seen.groups?.at(-1) ?? ""),
+        (lines[index] ?? "").includes("[required]") || requires(seen.groups?.at(-1) ?? ""),
     );
-    const spare = [...marks, each.heading].some((one) => OPTIONAL.test(one));
-    return { each, label, marked: says || marks.some((one) => REQUIRED.test(one)), spare };
+    const [{ seen }, ...more] = each.controls;
+    const held = waits && at > lastField && seen.role === "checkbox" && more.length === 0;
+    const spare = [...marks, each.heading].some(mayWait);
+    return { each, label, marked: says || held || each.under || marks.some(requires), spare };
   });
   // A page that marks what may be left out, or says that nothing may, marks nothing else.
-  const all =
-    ALL.test(tree) || (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
+  const allMarked =
+    ALL.test(tree) ||
+    ALL_ABROAD.test(tree) ||
+    (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
   return questions.map(({ each, label, marked, spare }) => {
     const [{ index }] = each.controls;
     const listed = read.found.filter((one) => one.index > index && one.index < endOf(lines, index));
     return {
       label,
-      required: !spare && (all || marked),
+      required: !spare && (allMarked || marked),
       controls: each.controls,
       options: listed.flatMap((one) =>
         one.seen.role === "option" && !(lines[one.index] ?? "").includes("[selected]")

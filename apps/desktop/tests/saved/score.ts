@@ -1,6 +1,7 @@
 // Scores ApplyCalm's fill engine on saved copies of public forms, as the owner chose on 2026-12-22:
 // the required fields filled correctly, and nothing submitted. Run it by hand:
-//   bun apps/desktop/tests/saved/score.ts [--save] [own] [others] [shapes] [greenhouse] [lever] [ashby] [name ...]
+//   bun apps/desktop/tests/saved/score.ts [--save] <group or name ...>
+// The groups are own, others, shapes, oracle, sap, world, greenhouse, lever and ashby.
 // With --save it makes the copies that are missing, in apps/desktop/dist/saved-forms.
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -19,6 +20,7 @@ import { OTHER_FORMS, OWN_FORMS, type OwnForm } from "./own-forms.ts";
 import type { Person } from "./person.ts";
 import { copyPlace, makeCopy, readCopy, type SavedServer, startSavedServer } from "./server.ts";
 import { SHAPES } from "./shapes.ts";
+import { ORACLE_FORMS, SAP_FORMS, WORLD_FORMS } from "./world-forms.ts";
 
 const root = join(import.meta.dirname, "..", "..", "dist");
 const copies = join(root, "saved-forms");
@@ -56,7 +58,8 @@ async function questionsFile({ name, questions }: SavedForm): Promise<string | u
 type Way = "look" | "known" | "any";
 
 /** A form, with what is known about one of any site. */
-type Scored = SavedForm & Partial<Pick<OwnForm, "opens" | "presses" | "adds" | "asks">>;
+type Scored = SavedForm &
+  Partial<Pick<OwnForm, "opens" | "presses" | "adds" | "unmarked" | "theirs" | "asks">>;
 
 /** Opens `form` in an Electron of its own, and gives the file it writes its score to. */
 async function runHost(form: Scored, server: SavedServer, way: Way): Promise<string> {
@@ -67,8 +70,8 @@ async function runHost(form: Scored, server: SavedServer, way: Way): Promise<str
   mkdirSync(folder, { recursive: true });
   const result = join(folder, "score.json");
   const questions = await questionsFile(form);
-  const { opens = [], presses = [], adds = false } = form;
-  const person: Person = { opens, presses, adds };
+  const { opens = [], presses = [], adds = false, unmarked = false, theirs = [] } = form;
+  const person: Person = { opens, presses, adds, unmarked, theirs };
   const child = spawn(electron, [join(import.meta.dirname, "score-host.ts")], {
     stdio: "inherit",
     env: {
@@ -106,7 +109,13 @@ const picks = <A extends SavedForm>(system: string, forms: readonly A[]): readon
   forms.filter(({ name }) =>
     [system, name].some((one) => names.length === 0 || names.includes(one)),
   );
-const own = [...picks("own", OWN_FORMS), ...picks("others", OTHER_FORMS)];
+const own = [
+  ...picks("own", OWN_FORMS),
+  ...picks("others", OTHER_FORMS),
+  ...picks("oracle", ORACLE_FORMS),
+  ...picks("sap", SAP_FORMS),
+  ...picks("world", WORLD_FORMS),
+];
 if (save) for (const form of own) await copyOwn(form);
 
 let [filled, required] = [0, 0];

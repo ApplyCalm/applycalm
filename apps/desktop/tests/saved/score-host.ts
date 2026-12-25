@@ -89,10 +89,36 @@ async function keep(reader: PageReader, name: string): Promise<void> {
   if (picture !== undefined) writeFileSync(join(dirname(result), `${name}.png`), picture);
 }
 
+/**
+ * Waits until the page shows something a person can use. A page whose scripts take long to start
+ * asks for nothing meanwhile, so a quiet network alone says too little.
+ */
+async function drawn(reader: PageReader): Promise<boolean> {
+  // The tab is given to nobody before its first read.
+  await (await import("./fill.ts")).treeOf(reader);
+  const usable = await reader.inRead((tab) =>
+    tab
+      .getByRole("textbox")
+      .or(tab.getByRole("combobox"))
+      .or(tab.getByRole("radio"))
+      .or(tab.getByRole("checkbox"))
+      .or(tab.getByRole("button"))
+      .or(tab.getByRole("link"))
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: QUIET_MS })
+      .then(
+        () => true,
+        // The caller says so, and the page is kept as it is by then.
+        () => false,
+      ),
+  );
+  return usable === true;
+}
+
 /** Lets the page ask for all it needs, and keeps what it shows with nothing filled. */
 async function look(reader: PageReader): Promise<void> {
-  const { treeOf } = await import("./fill.ts");
-  await treeOf(reader);
+  if (!(await drawn(reader))) console.log("The page showed nothing to use");
   const quiet = await reader.inRead((tab) =>
     tab.waitForLoadState("networkidle", { timeout: QUIET_MS }).then(
       () => true,
