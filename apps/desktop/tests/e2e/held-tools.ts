@@ -99,6 +99,11 @@ export const fails = (made: Computer, tool: HeldTool, asked: Asked) =>
 export const upgrade = (made: Computer, tool: HeldTool, version: string) =>
   writeFileSync(cue(made, tool, "version"), version + "\n");
 export const remove = (made: Computer, tool: HeldTool) => rmSync(join(made.bin, COMMANDS[tool]));
+/** The tool that `remove` took is there again, and says `version`. */
+export function restore(made: Computer, tool: HeldTool, version: string) {
+  upgrade(made, tool, version);
+  symlinkSync(join(made.real, "held-tool"), join(made.bin, COMMANDS[tool]));
+}
 /** Another program file in the tool's place, which says `version`. */
 export function replace(made: Computer, tool: HeldTool, version: string) {
   remove(made, tool);

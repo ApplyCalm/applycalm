@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Install waits for the whole check of the tools, a cancelled install says so until its tool is checked again, and a newer Codex found by one account drops what the older one told the others.
 - 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. When its input fails, a program it leaves behind holds the answer up for two seconds at most.
 - 2026-12-25 A kept answer of a provider goes with the version it is of. Sign in in the agent menu and Install wait for this visit’s check, and Check again starts a new one after any still under way.
 - 2026-12-25 The tests of Change account and of the menu's models wait for the tool's own answer, and the menu's test restarts on the settings the app saved.
@@ -32,6 +33,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A model list read just before its upgraded tool's version check stays, another account's folder drops the old account's answers, and a read of Pi's models that a check cuts short begins again.
 - 2026-12-25 Settings' Providers, each provider's page and the agent picker show what was last known at once, after a restart too. Each row changes as its own check ends, and one tool that never answers holds up no other.
 - 2026-12-25 The app keeps the last answer of each provider's check in `provider-status.json`, each for one program file, version and home. The file holds no key, email or plan.
+- 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. A program the tool leaves behind can't keep the turn waiting.
 - 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
 - 2026-12-25 The copier of public forms passes on the language Oracle's page asks in, without which its form came empty.
@@ -52,5 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone sends the person to the computer for a page's message it has no picture of.
 - 2026-12-25 The phone keeps a letter at the first key of a password field on an iPhone.
 - 2026-12-25 The phone's page of an application whose page is gone has a button back to the application.
-- 2026-12-25 The four sheets of the phone's live page share one inset, and at large text the title and Cancel of a list scroll with its rows.
-- 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
