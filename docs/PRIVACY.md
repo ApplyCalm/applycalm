@@ -153,9 +153,9 @@ A copy you made with **Export workspace** stays where you saved it. What reached
 
 ApplyCalm records nothing until you turn on **Record the agent's work** under **Settings**, then **Browser**. From the agent's next turn on, it saves a picture of the application's tab whenever the page changed, at most one a second, for as long as the agent works there. The pictures lie beside the application's attachments, and only your user on this computer can open them. No picture goes to your AI provider, to your phone or to any site.
 
-ApplyCalm saves a picture only after it checked the page for fields that only you fill, such as a password, a code, a date of birth or a bank account. While a page has one, nothing of that page is saved. Recording stops as soon as you take the tab or type or click in it, and starts again with the agent's next turn. It then leaves out every page you used until the site opens another one. ApplyCalm recognizes such fields by their type and their words, so look through a recording before you share its pictures. A site that shows your details as plain text can be in a picture.
+ApplyCalm saves a picture only after it checked the page for fields that only you fill, such as a password, a code, a date of birth or a bank account. While a page has one, nothing of that page is saved. Recording stops as soon as you take the tab, type or click in it or press **Send it**, and starts again with the agent's next turn. It then leaves out every page you used until the site opens another one. ApplyCalm recognizes such fields by their type and their words, so look through a recording before you share its pictures. A site that shows your details as plain text can be in a picture.
 
-Each application keeps up to 100 MB, and a picture goes after 30 days. The oldest go first. To delete a recording sooner, open the application under **Applications** and press **Delete recording**. Turning the setting off keeps the recordings you have. **Export workspace** copies them with the rest.
+Each application keeps up to 100 MB, and a picture goes after 30 days. The oldest go first. To delete a recording sooner, right-click the application in the sidebar, choose **View record** and press **Delete recording**. Turning the setting off keeps the recordings you have. **Export workspace** copies them with the rest.
 
 ## Delete one thing
 

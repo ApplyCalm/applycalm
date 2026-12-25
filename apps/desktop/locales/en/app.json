@@ -110,7 +110,7 @@
     },
     "recordTab": {
       "label": "Record the agent's work",
-      "description": "Saves pictures of an application's tab on this computer while the agent works in it, for up to 30 days. A page that asks for a password, a code or other details only you fill is left out, and recording stops as soon as you use the tab. Watch or delete the recording in the application's record.",
+      "description": "While the agent works, saves pictures of the application's tab on this computer. Each is deleted after 30 days, or sooner once an application has 100 MB. Pages that ask for a password, a code or other details only you fill are left out. Recording pauses when you use the tab, until the agent's next turn. Turning this off keeps earlier recordings. To watch or delete a recording, right-click the application in the sidebar and choose View record.",
       "on": "On",
       "off": "Off"
     },
@@ -921,10 +921,11 @@
     "previous": "Previous picture",
     "next": "Next picture",
     "slider": "Place in the recording",
-    "about": "Pictures of this application's tab, taken while the agent worked in it. They stay on this computer and are deleted after 30 days.",
+    "about": "Pictures of this application's tab, taken while the agent worked in it. They stay on this computer and are deleted after 30 days or sooner.",
     "delete": "Delete recording",
     "deleteTitle": "Delete this recording?",
     "deleteWhat": "Its pictures are removed from your computer. The application stays.",
+    "deleted": "Recording deleted.",
     "readFailed": "ApplyCalm couldn't read the recording.",
     "deleteFailed": "ApplyCalm couldn't delete the recording. Try again."
   },
@@ -932,7 +933,9 @@
     "label": "The agent's tab for {{role}}",
     "picture": "What the agent's tab shows for {{role}}",
     "move": "Move this view with the arrow keys or by dragging",
-    "open": "Open in the workspace",
+    "at": "Working · {{company}}",
+    "working": "Agent is working",
+    "open": "Open in the Workspace",
     "close": "Close this view"
   },
   "pdf": {

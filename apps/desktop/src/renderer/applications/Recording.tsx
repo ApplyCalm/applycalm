@@ -1,12 +1,13 @@
 // The recording of the application's tab, played back in its record (DESIGN.md, The record of an
 // application). The record says nothing of recordings while the application has none.
 import { ChevronLeft, ChevronRight, Pause, Play, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ConfirmDialog, IconButton, Slider } from "@applycalm/ui";
 import type { RecordedPicture } from "../../shared/recording-calls.ts";
-import { count, dayAndClock, type Locale } from "../format.ts";
+import { count, dayAndSecond, type Locale } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import { placeOf, withKnown } from "./recording-place.ts";
 import { Section } from "./Section.tsx";
 
 /** Where the record reads the recordings. A caller keeps it the same object. */
@@ -14,6 +15,8 @@ export interface RecordingCalls {
   readonly list: (application: string) => Promise<readonly RecordedPicture[]>;
   readonly picture: (application: string, at: RecordedPicture) => Promise<string | null>;
   readonly remove: (application: string) => Promise<void>;
+  /** Hears that pictures of `application` came or went. */
+  readonly onChanged: (application: string, changed: () => void) => () => void;
 }
 
 /** How long each picture stays while the recording plays. */
@@ -46,30 +49,39 @@ function useShown(wanted: RecordedPicture, read: (at: RecordedPicture) => Promis
   return shown;
 }
 
-/** The place in the recording and whether it plays, which ends at the last picture. */
-function usePlace(last: number) {
-  const [at, setAt] = useState(0);
+type Pictures = readonly [RecordedPicture, ...RecordedPicture[]];
+const hasAny = (pictures: readonly RecordedPicture[]): pictures is Pictures => pictures.length > 0;
+
+/**
+ * The picture on show and whether the recording plays, which ends at the last one. It goes by the
+ * picture and not its number, as old ones go and new ones come meanwhile.
+ */
+function usePlace(pictures: Pictures) {
+  const last = pictures.length - 1;
+  const [on, setOn] = useState<RecordedPicture>();
   const [playing, setPlaying] = useState(false);
+  const at = placeOf(pictures, on);
   return {
     at,
     playing,
     /** The person moves there, so it plays no more. */
     goTo: (place: number) => {
       setPlaying(false);
-      setAt(Math.min(Math.max(place, 0), last));
+      setOn(pictures[Math.min(Math.max(place, 0), last)]);
     },
     toggle: () => {
-      if (!playing && at === last) setAt(0);
+      if (!playing && at === last) setOn(pictures[0]);
       setPlaying(!playing);
     },
     next: useCallback(() => {
-      if (at < last) setAt(at + 1);
+      if (at < last) setOn(pictures[at + 1]);
       if (at + 1 >= last) setPlaying(false);
-    }, [at, last]),
+    }, [at, last, pictures]),
   };
 }
 
-const timeOf = ({ at }: RecordedPicture, locale: Locale) => dayAndClock(new Date(at), locale);
+const timeOf = ({ at }: RecordedPicture, locale: Locale) =>
+  dayAndSecond(new Date(at), new Date(), locale);
 
 /** The picture on show, whole in its frame, or that it can't be shown. */
 function Screen({ shown }: { readonly shown: Shown | undefined }) {
@@ -91,7 +103,7 @@ function Screen({ shown }: { readonly shown: Shown | undefined }) {
 }
 
 interface PlayerProps {
-  readonly pictures: readonly [RecordedPicture, ...RecordedPicture[]];
+  readonly pictures: Pictures;
   readonly read: (at: RecordedPicture) => Promise<string | null>;
 }
 
@@ -99,7 +111,7 @@ function Player({ pictures, read }: PlayerProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const last = pictures.length - 1;
-  const { at, playing, goTo, toggle, next } = usePlace(last);
+  const { at, playing, goTo, toggle, next } = usePlace(pictures);
   const wanted = pictures[at] ?? pictures[0];
   const shown = useShown(wanted, read);
   // The next one waits until this one is there, so a slow disk skips none.
@@ -159,22 +171,34 @@ interface RecordingProps {
 function useRecording({ application, calls }: RecordingProps) {
   const [pictures, setPictures] = useState<readonly RecordedPicture[]>([]);
   const [trouble, setTrouble] = useState<"read" | "remove">();
+  const [deletes, setDeletes] = useState(0);
+  // A list asked for before the latest one, or before a delete, is an old one once it comes.
+  const latest = useRef(0);
+  const begins = useCallback(() => {
+    latest.current += 1;
+    const mine = latest.current;
+    return () => mine === latest.current;
+  }, []);
   useEffect(() => {
-    let open = true;
     const load = async () => {
+      const leads = begins();
       try {
         const listed = await calls.list(application);
-        if (open) setPictures(listed);
+        if (!leads()) return;
+        setPictures((known) => withKnown(known, listed));
+        setTrouble((was) => (was === "read" ? undefined : was));
       } catch (error) {
         console.error(error);
-        if (open) setTrouble("read");
+        if (leads()) setTrouble("read");
       }
     };
     void load();
+    const stop = calls.onChanged(application, () => void load());
     return () => {
-      open = false;
+      begins();
+      stop();
     };
-  }, [application, calls]);
+  }, [application, calls, begins]);
   const read = useCallback(
     (at: RecordedPicture) => calls.picture(application, at),
     [application, calls],
@@ -183,13 +207,15 @@ function useRecording({ application, calls }: RecordingProps) {
     setTrouble(undefined);
     try {
       await calls.remove(application);
+      begins();
       setPictures([]);
+      setDeletes((many) => many + 1);
     } catch (error) {
       console.error(error);
       setTrouble("remove");
     }
   };
-  return { pictures, trouble, read, remove };
+  return { pictures, trouble, deletes, read, remove };
 }
 
 function DeleteRecording({ onDelete }: { readonly onDelete: () => void }) {
@@ -226,14 +252,24 @@ function DeleteRecording({ onDelete }: { readonly onDelete: () => void }) {
 
 export function Recording(props: RecordingProps) {
   const { t } = useTranslation();
-  const { pictures, trouble, read, remove } = useRecording(props);
-  const [first, ...rest] = pictures;
-  if (first === undefined && trouble === undefined) return null;
+  const { pictures, trouble, deletes, read, remove } = useRecording(props);
+  const title = useRef<HTMLHeadingElement>(null);
+  // The keyboard goes on from the title, as the button it was on goes with the recording.
+  useEffect(() => {
+    if (deletes > 0) title.current?.focus();
+  }, [deletes]);
+  const some = hasAny(pictures);
+  if (!some && trouble === undefined && deletes === 0) return null;
   return (
-    <Section title={t("recording.title")}>
-      {first === undefined ? null : (
+    <Section title={t("recording.title")} titleRef={title}>
+      {deletes > 0 && !some ? (
+        <p role="status" className="text-small text-ink-muted">
+          {t("recording.deleted")}
+        </p>
+      ) : null}
+      {!some ? null : (
         <>
-          <Player pictures={[first, ...rest]} read={read} />
+          <Player pictures={pictures} read={read} />
           <p className="text-small text-ink-muted">{t("recording.about")}</p>
           <DeleteRecording onDelete={() => void remove()} />
         </>

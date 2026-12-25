@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, openSettings, type RunningApp, shown, STEP_MS, watchFront } from "./app.ts";
-import { browserBar, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
+import { browserBar, namesJob, read, tabPage, toFill, turnsIn, type } from "./fill-steps.ts";
 import { appWith } from "./fit-steps.ts";
 import { JOB, send, shownId } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -42,9 +42,22 @@ async function boxOf(view: Locator) {
   return box;
 }
 
+/** Notes a view that shows no picture, also one that shows it a moment later. */
+const notesEmpty = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    new MutationObserver(() => {
+      const view = document.querySelector("[data-part=floating-tab]");
+      if (view !== null && view.querySelector("img") === null)
+        root.toggleAttribute("data-empty", true);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
 /** The view comes by itself, says whose tab it is, and leaves the keyboard where it was. */
 async function comes({ app, say, shot }: Run): Promise<Locator> {
   const { page } = app;
+  await namesJob(app, FORM);
+  await notesEmpty(page);
   await goTo(page, "#applications");
   const view = viewOf(page);
   const search = page.getByRole("searchbox", { name: say("applications.searchLabel") });
@@ -53,16 +66,68 @@ async function comes({ app, say, shot }: Run): Promise<Locator> {
   const name = say("floating.label").replace("{{role}}", JOB.role);
   await shown(page.getByRole("region", { name }));
   await shown(view.getByText(JOB.role, { exact: true }));
-  await shown(view.getByText(JOB.company, { exact: true }));
+  await shown(
+    view.getByText(say("floating.at").replace("{{company}}", `\u2068${JOB.company}\u2069`)),
+  );
   const picture = view.getByRole("img");
   await shown(picture, { timeout: STEP_MS });
+  assert.equal(await page.locator("html[data-empty]").count(), 0, "the view came with no picture");
   assert.ok(await picture.evaluate((img) => img instanceof HTMLImageElement && img.complete));
   // The tab is taller than the view lets a picture be, and all of it is seen.
   const [inner, frame] = [await boxOf(picture), await boxOf(picture.locator(".."))];
   assert.ok(inner.height <= frame.height, `${inner.height} px are cut to ${frame.height}`);
+  assert.equal(await picture.evaluate((img) => getComputedStyle(img).objectFit), "contain");
   assert.ok(await search.evaluate((box) => box === document.activeElement));
   await shot("applications");
   return view;
+}
+
+/** The same picture twice in a row, as a caret that blinks gives, ends the view's pictures no more. */
+async function goesOn({ app }: Run, view: Locator): Promise<void> {
+  const { page } = app;
+  const tab = tabPage(app, FORM);
+  await page.evaluate(() => {
+    window.applycalm.onFloatingPicture((picture) => {
+      const last = document.querySelector("[data-part=floating-tab] img")?.getAttribute("src");
+      if (picture !== null && picture.address === last)
+        document.documentElement.toggleAttribute("data-twice", true);
+    });
+  });
+  const paints = (colour: string) =>
+    tab.evaluate(async (given) => {
+      document.documentElement.style.background = given;
+      document.body.style.background = given;
+      for (let more = 3; more > 0; more -= 1) await new Promise(requestAnimationFrame);
+    }, colour);
+  const address = () => view.getByRole("img").getAttribute("src");
+  const twice = () => page.locator("html[data-twice]").count();
+  const deadline = Date.now() + STEP_MS;
+  // The colour shows for less time than the view leaves between two pictures.
+  while ((await twice()) === 0) {
+    assert.ok(Date.now() < deadline, "no picture came twice");
+    await paints("lavender");
+    await paints("");
+  }
+  const before = await address();
+  await paints("honeydew");
+  while ((await address()) === before) assert.ok(Date.now() < deadline, "no new picture came");
+  await paints("");
+}
+
+/** The last lines of an application's record scroll clear of the view over it. */
+async function leavesRoom({ app, shot }: Run, view: Locator, id: string): Promise<void> {
+  const { page } = app;
+  await goTo(page, `#applications/${id}`);
+  const record = page.locator("[data-part=record]");
+  await shown(record);
+  await shown(view);
+  const foot = await record.evaluate((area) => {
+    area.scrollTop = area.scrollHeight;
+    return area.lastElementChild?.getBoundingClientRect().bottom;
+  });
+  assert.ok(foot !== undefined && foot <= (await boxOf(view)).y, `the record ends at ${foot}`);
+  await shot("record");
+  await goTo(page, "#applications");
 }
 
 /** A click on the picture reaches no page: the agent keeps the tab and the page hears nothing. */
@@ -136,16 +201,44 @@ async function moves({ app, say }: Run, view: Locator): Promise<void> {
   assert.ok(last.x >= 0 && last.y >= 0, "the view left the window");
 }
 
+/** Pictures of the agent's tab come to the page, which no view shows. */
+async function comesInVain({ app: { page } }: Run, id: string, why: string): Promise<void> {
+  await page.evaluate((application) => {
+    const root = document.documentElement;
+    root.toggleAttribute("data-came", false);
+    window.applycalm.onFloatingPicture(
+      (picture) => picture !== null && root.toggleAttribute("data-came", true),
+    );
+    return window.applycalm.watchFloating(application);
+  }, id);
+  await shown(page.locator("html[data-came]"), { timeout: STEP_MS });
+  assert.equal(await viewOf(page).count(), 0, why);
+  await page.evaluate(() => window.applycalm.watchFloating(null));
+}
+
+/** Each page the view may lie over lets its last lines scroll clear of it. */
+async function overEveryPage({ app: { page } }: Run, view: Locator): Promise<void> {
+  for (const hash of ["applications/employers", "profile", "cv", "answers", "applications"]) {
+    await goTo(page, `#${hash}`);
+    await shown(page.locator("main .page-scroll").first(), { timeout: STEP_MS });
+    await shown(view);
+  }
+}
+
 /** Close hides it until that application was open again, and Open goes there. */
-async function closes({ app, say }: Run, id: string): Promise<void> {
+async function closes(run: Run, id: string): Promise<void> {
+  const { app, say } = run;
   const { page } = app;
   const view = viewOf(page);
-  await view.getByRole("button", { name: say("floating.close") }).click();
+  await view.getByRole("button", { name: say("floating.close") }).press("Enter");
   await shown(view, { state: "detached" });
+  // The keyboard goes on from the page's title.
+  const title = page.getByRole("heading", { level: 1 });
+  assert.ok(await title.evaluate((heading) => heading === document.activeElement));
   await goTo(page, "#profile");
   await goTo(page, "#applications");
   await shown(page.getByRole("searchbox", { name: say("applications.searchLabel") }));
-  assert.equal(await view.count(), 0);
+  await comesInVain(run, id, "the view came back after Close");
   await goTo(page, `#workspace/${id}`);
   await shown(browserBar(page).getByText(say("browser.agentDriving")));
   assert.equal(await view.count(), 0, "the Workspace shows the tab itself");
@@ -158,7 +251,8 @@ async function closes({ app, say }: Run, id: string): Promise<void> {
 }
 
 /** With the setting off no view comes, and with it on again one does until the agent stops. */
-async function turnsOff({ app, say, shot }: Run, id: string): Promise<void> {
+async function turnsOff(run: Run, id: string): Promise<void> {
+  const { app, say, shot } = run;
   const { page } = app;
   const choose = async (key: "on" | "off") => {
     await openSettings(page, "browser");
@@ -170,7 +264,7 @@ async function turnsOff({ app, say, shot }: Run, id: string): Promise<void> {
   await choose("off");
   await goTo(page, "#applications");
   await shown(page.getByRole("searchbox", { name: say("applications.searchLabel") }));
-  assert.equal(await viewOf(page).count(), 0);
+  await comesInVain(run, id, "the view came with its setting off");
   await choose("on");
   await goTo(page, "#applications");
   await shown(viewOf(page));
@@ -194,6 +288,9 @@ for (const [language, appearance] of [
       assert.equal(await viewOf(app.page).count(), 0);
       const view = await comes(run);
       await staysPicture(run, view);
+      await goesOn(run, view);
+      await leavesRoom(run, view, id);
+      await overEveryPage(run, view);
       await leavesTheWorkspace(run, view);
       await moves(run, view);
       await closes(run, id);

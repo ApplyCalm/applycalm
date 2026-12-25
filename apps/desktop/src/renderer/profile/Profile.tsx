@@ -194,7 +194,7 @@ export function Profile({ route, state, profile, readFailed = false }: ProfilePr
             {t("profile.addJob")}
           </Button>
         </PageHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-6">
             {readFailed ? (
               <p role="alert" className="text-body text-danger">

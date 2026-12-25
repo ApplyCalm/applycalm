@@ -124,7 +124,7 @@ export function EmployersScreen({
             {actions.failed === "start" ? t("employers.startFailed") : t("employers.failed")}
           </SaveNotice>
         )}
-        <div ref={page} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={page} className="min-h-0 flex-1 page-scroll overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-6">
             {followed === undefined ? null : <Employers followed={followed} actions={actions} />}
           </div>

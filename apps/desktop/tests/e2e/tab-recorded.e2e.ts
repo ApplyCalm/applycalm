@@ -50,6 +50,39 @@ void test(
 );
 
 void test(
+  "a date of birth that the site shows only while a picture is made is not kept",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await seen("flashed"), goesOn("blue"));
+    assert.deepEqual(await seen("flashedDeaf"), goesOn("blue"));
+  },
+);
+
+void test("a date of birth that is off the page only for the read is not kept", LIMIT, async () => {
+  assert.deepEqual(await seen("offForTheRead"), goesOn("blue"));
+});
+
+void test("a picture that still shows the page before is not kept", LIMIT, async () => {
+  assert.deepEqual(await seen("heldLook"), goesOn("blue"));
+});
+
+void test(
+  "an agent's step finds the field it read, also while a picture waits",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await seen("relabelled"), { failures: [] });
+  },
+);
+
+void test("a frame that stops answering holds up no step of the agent's", LIMIT, async () => {
+  assert.deepEqual(await seen("stuck"), { said: "typed", ...goesOn() });
+});
+
+void test("nothing is kept once the person pressed Send it", LIMIT, async () => {
+  assert.deepEqual(await seen("sent"), stopped("blue"));
+});
+
+void test(
   "a field found the person's before the recording began keeps its page out under another name",
   LIMIT,
   async () => {
@@ -70,11 +103,20 @@ void test("a page the person used before the turn is not kept", LIMIT, async () 
 });
 
 void test(
+  "a form in a frame from another site is kept but for what is the person's",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await seen("framed"), goesOn("blue", "green", "white"));
+  },
+);
+
+void test(
   "a recording ends with the agent's hold of the tab, its turn and the setting, and what it had not looked at goes",
   LIMIT,
   async () => {
     assert.deepEqual(await seen("handedOver"), stopped("blue"));
     assert.deepEqual(await seen("turnedOff"), stopped("blue"));
+    assert.deepEqual(await seen("offAndOn"), stopped("blue"));
     assert.deepEqual(await seen("ended"), stopped("blue"));
   },
 );

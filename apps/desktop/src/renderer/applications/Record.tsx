@@ -400,7 +400,7 @@ export function ApplicationRecord({
     <section
       data-part="record"
       aria-labelledby={id}
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="min-h-0 min-w-0 flex-1 page-scroll overflow-y-auto"
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
         <div className="min-w-0">

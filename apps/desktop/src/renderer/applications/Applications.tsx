@@ -234,7 +234,7 @@ function Group({ status, rows, selectedId, narrow, now, hrefOf }: GroupProps) {
 function NoApplications() {
   const { t } = useTranslation();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-6">
         <p className="text-body text-ink-muted">{t("applications.intro")}</p>
         <p className="text-body text-ink-muted">{t("applications.none")}</p>
@@ -418,7 +418,7 @@ function ApplicationsBody(props: ApplicationsProps) {
   return (
     <div className="flex min-h-0 flex-1">
       {/* Positioned, so the rows' hidden words scroll with their rows. */}
-      <div data-part="list" className={`relative min-h-0 overflow-y-auto ${width}`}>
+      <div data-part="list" className={`relative min-h-0 page-scroll overflow-y-auto ${width}`}>
         <div className="flex flex-col gap-4 p-4">
           {controls === undefined ? null : <Find controls={controls} />}
           {controls?.searchFailed === true ? (

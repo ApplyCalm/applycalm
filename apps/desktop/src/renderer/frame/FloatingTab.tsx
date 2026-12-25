@@ -1,19 +1,23 @@
 // The small view of the agent's tab while the person is on another page of the app, as T3 Code's
 // floating preview (ThreadPreviewMiniPlayer.tsx). It is a picture: a click on it reaches no page.
-import { GripVertical, PanelsTopLeft, X } from "lucide-react";
+import { AppWindow, GripVertical, X } from "lucide-react";
 import { type PointerEvent, type RefObject, use, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CutText, FOCUS, Icon, IconButton } from "@applycalm/ui";
 import type { FloatingPicture } from "../../shared/floating-tab.ts";
 import { ChoicesContext } from "../choices.ts";
+import { isolated } from "../format.ts";
 import {
   keptPlace,
   movedBy,
   type Place,
   placeIn,
   type Room,
+  roomUnder,
+  type Size,
+  sizeIn,
+  staysClosed,
   stepOf,
-  widthIn,
 } from "./floating-place.ts";
 import { useFrameData } from "./frame-data.ts";
 
@@ -59,12 +63,12 @@ function useRoom(): Room {
   return room;
 }
 
-/** The pictures of `application`'s tab, the last one until the next is there. */
-function usePicture(application: string): FloatingPicture | undefined {
-  const [picture, setPicture] = useState<FloatingPicture>();
+/** The pictures of `application`'s tab, the last one until the next is there. None once it closed. */
+function usePicture(application: string): FloatingPicture | null {
+  const [picture, setPicture] = useState<FloatingPicture | null>(null);
   useEffect(() => {
     const stop = window.applycalm.onFloatingPicture((next) => {
-      if (next.application === application) setPicture(next);
+      if (next === null || next.application === application) setPicture(next);
     });
     void window.applycalm.watchFloating(application);
     return () => {
@@ -76,20 +80,18 @@ function usePicture(application: string): FloatingPicture | undefined {
 }
 
 /** Where the person put the view, and what moves it: the pointer on the bar, or the arrow keys. */
-function useMoves(height: number) {
-  const room = useRoom();
+function useMoves(room: Room, size: Size) {
   const [place, setPlace] = useState<Place>(() => keptPlace(localStorage.getItem(PLACE)));
   const held = useRef<{ x: number; y: number; from: Place }>(undefined);
   const moveTo = (from: Place, right: number, down: number) => {
     const rtl = document.documentElement.dir === "rtl";
-    const next = placeIn(movedBy(from, right, down, rtl), room, height);
+    const next = placeIn(movedBy(from, right, down, rtl), room, size);
     localStorage.setItem(PLACE, JSON.stringify(next));
     setPlace(next);
   };
-  const now = () => placeIn(place, room, height);
+  const now = () => placeIn(place, room, size);
   return {
-    room,
-    place,
+    now,
     step: (key: string): boolean => {
       const step = stepOf(key);
       if (step !== undefined) moveTo(now(), ...step);
@@ -131,7 +133,7 @@ function Bar({ application: { id, role, company }, onClose, step, drag }: BarPro
   const { t } = useTranslation();
   return (
     <div
-      className="flex h-9 shrink-0 cursor-grab touch-none items-center gap-1 ps-3 pe-1 select-none active:cursor-grabbing"
+      className="flex h-12 shrink-0 cursor-grab touch-none items-center gap-1 ps-3 pe-1 select-none active:cursor-grabbing"
       {...drag}
     >
       <button
@@ -145,13 +147,19 @@ function Bar({ application: { id, role, company }, onClose, step, drag }: BarPro
       >
         <Icon icon={GripVertical} />
       </button>
-      <p className="flex min-w-0 flex-1 items-baseline gap-1.5 text-small">
+      <p className="flex min-w-0 flex-1 flex-col text-small">
         <CutText text={role} className="font-medium" />
-        {company === "" ? null : <CutText text={company} className="text-ink-muted" />}
+        <CutText
+          text={
+            company === ""
+              ? t("floating.working")
+              : t("floating.at", { company: isolated(company) })
+          }
+          className="text-ink-muted"
+        />
       </p>
       <IconButton
-        icon={PanelsTopLeft}
-        pointing
+        icon={AppWindow}
         name={t("floating.open")}
         onPointerDown={ownPress}
         onClick={() => {
@@ -176,37 +184,66 @@ function useHeight(view: RefObject<HTMLElement | null>): number {
   return height;
 }
 
-function FloatingView({ application, onClose }: ViewProps) {
+/** Has the page under the view leave `room` at its foot (.page-scroll in styles.css). */
+function useRoomUnder(room: number): void {
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--floating-room", `${room}px`);
+    return () => {
+      style.removeProperty("--floating-room");
+    };
+  }, [room]);
+}
+
+/** The view comes with its first picture, so it never stands empty. */
+function FloatingView(props: ViewProps) {
+  const picture = usePicture(props.application.id);
+  return picture === null ? null : <Panel {...props} picture={picture} />;
+}
+
+function Panel({
+  application,
+  onClose,
+  picture,
+}: ViewProps & { readonly picture: FloatingPicture }) {
   const { t } = useTranslation();
-  const { id, role } = application;
-  const picture = usePicture(id);
+  const { role } = application;
   const view = useRef<HTMLElement>(null);
   const height = useHeight(view);
-  const { room, place, step, drag } = useMoves(height);
-  const { end, foot } = placeIn(place, room, height);
-  const shape = picture === undefined ? "4 / 3" : `${picture.width} / ${picture.height}`;
+  const room = useRoom();
+  const frame = sizeIn(room, picture);
+  const { now, step, drag } = useMoves(room, { width: frame.width, height });
+  const { end, foot } = now();
+  useRoomUnder(roomUnder({ end, foot }, height));
+  const closes = () => {
+    // The keyboard goes on from the page's title, as the button it was on goes with the view.
+    if (view.current?.contains(document.activeElement) === true)
+      document.querySelector("h1")?.focus();
+    onClose();
+  };
   return (
     <section
       ref={view}
       data-part="floating-tab"
       aria-label={t("floating.label", { role })}
       className="fixed z-10 flex flex-col overflow-hidden rounded-card border border-line-strong bg-raised shadow-menu"
-      style={{ width: widthIn(room), insetInlineEnd: end, bottom: foot }}
+      style={{ width: frame.width, insetInlineEnd: end, bottom: foot }}
     >
-      <Bar application={application} onClose={onClose} step={step} drag={drag} />
+      <Bar application={application} onClose={closes} step={step} drag={drag} />
       <div
-        className="relative max-h-80 min-h-0 overflow-hidden border-t border-line bg-sunken"
-        style={{ aspectRatio: shape }}
+        className="relative min-h-0 overflow-hidden border-t border-line bg-sunken"
+        style={{ height: frame.height }}
       >
-        {picture === undefined ? null : (
-          <img
-            src={picture.address}
-            alt={t("floating.picture", { role })}
-            draggable={false}
-            className="absolute inset-0 size-full object-contain"
-            onLoad={() => void window.applycalm.floatingSeen(picture.number)}
-          />
-        )}
+        {/* One of its own each, as two alike in a row would load once and end the pictures. */}
+        <img
+          key={picture.number}
+          src={picture.address}
+          alt={t("floating.picture", { role })}
+          draggable={false}
+          decoding="sync"
+          className="absolute inset-0 size-full object-contain"
+          onLoad={() => void window.applycalm.floatingSeen(picture.number)}
+        />
       </div>
     </section>
   );
@@ -229,8 +266,9 @@ export function FloatingTab({ open, shows }: FloatingTabProps) {
   const { workingOn } = useFrameData();
   const [closed, setClosed] = useState<string>();
   const working = workingOn.find((one) => "agentDriving" in one && one.agentDriving === true);
-  if (closed !== undefined && (working?.id !== closed || open === closed)) setClosed(undefined);
-  if (!floatTab || !shows || working === undefined || working.id === closed) return null;
+  const stillClosed = staysClosed(closed, working?.id, open);
+  if (closed !== stillClosed) setClosed(stillClosed);
+  if (!floatTab || !shows || working === undefined || working.id === stillClosed) return null;
   return (
     <FloatingView key={working.id} application={working} onClose={() => setClosed(working.id)} />
   );

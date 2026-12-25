@@ -4,6 +4,7 @@ import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
 import { createFileWriters } from "./file-writers.ts";
 import { markDrafts } from "./job-stash.ts";
+import { withRecordingsStill } from "./recording-files.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** True when `candidate` is equal to `base` or sits inside it. */
@@ -93,9 +94,11 @@ export async function exportMarked(
   },
   destination: string,
 ): Promise<string> {
-  const copy = await exportWorkspace(folder, destination, {
-    backupDb: (targetFile) => workspace(backupDatabase(targetFile)),
-  });
+  const copy = await withRecordingsStill(() =>
+    exportWorkspace(folder, destination, {
+      backupDb: (targetFile) => workspace(backupDatabase(targetFile)),
+    }),
+  );
   // The copy may hold a file as it was before a delete reached it.
   await markDrafts({ workspace, folder: copy, writers: createFileWriters() }).catch(failed);
   return copy;

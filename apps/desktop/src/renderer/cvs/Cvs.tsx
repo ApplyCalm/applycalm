@@ -163,7 +163,7 @@ function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
     <section
       data-part="record"
       aria-labelledby={id}
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="min-h-0 min-w-0 flex-1 page-scroll overflow-y-auto"
     >
       <header className="flex flex-col gap-3 border-b border-line px-6 pt-4 pb-4">
         <div className="flex items-start justify-between gap-4">
@@ -213,7 +213,7 @@ function CvRecord({ cv, choose, ownFile }: CvRecordProps) {
 function NoCvs() {
   const { t } = useTranslation();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 page-scroll overflow-y-auto">
       <div className="mx-auto flex max-w-2xl flex-col gap-2 px-6 py-6">
         <p className="text-body text-ink-muted">{t("cvs.intro")}</p>
         <p className="text-body text-ink-muted">{t("cvs.none")}</p>
@@ -277,7 +277,7 @@ function CvsBody({ view, readFailed, now, choose, ownFile }: Omit<CvsProps, "rou
     <div className="flex min-h-0 flex-1">
       <div
         data-part="list"
-        className="min-h-0 w-list-narrow shrink-0 overflow-y-auto border-e border-line wide:w-list"
+        className="min-h-0 w-list-narrow shrink-0 page-scroll overflow-y-auto border-e border-line wide:w-list"
       >
         <ul aria-label={t("cvs.list")} className="flex flex-col gap-0.5 p-4">
           {view.cvs.map((cv) => (

@@ -7,6 +7,7 @@ import {
 } from "../shared/floating-tab.ts";
 import {
   parseRecordedAddress,
+  parseRecordedOf,
   parseRecordedPictures,
   RECORDING_CHANNELS,
   type RecordingBridge,
@@ -19,6 +20,12 @@ export const tabPictureCalls: RecordingBridge & FloatingBridge = {
   recordedPicture: async (ask) =>
     parseRecordedAddress(await ipcRenderer.invoke(RECORDING_CHANNELS.picture, ask)),
   removeRecording: (application) => done(RECORDING_CHANNELS.remove, application),
+  onRecordingChanged: (hear) => {
+    const heard = (_event: IpcRendererEvent, application: unknown) =>
+      hear(parseRecordedOf(application));
+    ipcRenderer.on(RECORDING_CHANNELS.changed, heard);
+    return () => ipcRenderer.off(RECORDING_CHANNELS.changed, heard);
+  },
   watchFloating: (application) => done(FLOATING_CHANNELS.watch, application),
   floatingSeen: (number) => done(FLOATING_CHANNELS.seen, number),
   onFloatingPicture: (hear) => {

@@ -13,7 +13,10 @@ interface PageHeaderProps {
   readonly children?: ReactNode;
 }
 
-/** The header of a page in the frame: the sidebar button, the title and the main action. */
+/**
+ * The header of a page in the frame: the sidebar button, the title and the main action. The title
+ * takes the focus from something over the page that closed.
+ */
 export function PageHeader({ title, parent, children }: PageHeaderProps) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4">
@@ -29,7 +32,7 @@ export function PageHeader({ title, parent, children }: PageHeaderProps) {
           <Icon icon={ChevronRight} pointing className="text-ink-muted" />
         </>
       )}
-      <h1 className="min-w-0 flex-1 text-heading font-medium">
+      <h1 tabIndex={-1} className="min-w-0 flex-1 text-heading font-medium outline-none">
         <CutText text={title} className="block" />
       </h1>
       {children}
