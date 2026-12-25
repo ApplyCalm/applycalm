@@ -293,6 +293,8 @@ export const FeedEventSchema = Schema.Union([
     kind: Schema.Literal("tailor"),
     cv: Schema.Int,
     patches: Schema.Array(PatchSchema),
+    /** They came from a copy of the application, by its number (run-events.ts). */
+    brought: Schema.optionalKey(Schema.Struct({ fork: Schema.Int })),
     ...at,
   }),
   /** The person sent comments on the changes, each about a line of the card (run-events.ts). */

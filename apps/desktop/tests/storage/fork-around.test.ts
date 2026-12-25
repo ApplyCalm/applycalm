@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { statusOf } from "@applycalm/core/applications";
 import { deletedIn, deleteApplication } from "@applycalm/core/delete";
-import { familyOf, forkHold } from "@applycalm/core/fork-hold";
+import { familyOf } from "@applycalm/core/fork-hold";
 import { forkApplication, goOnPast } from "@applycalm/core/forks";
 import { PhoneJob } from "@applycalm/core/phone-link/job";
 import { backupDatabase } from "@applycalm/core/storage";
@@ -13,11 +14,13 @@ import { moveApplication } from "@applycalm/core/tracking";
 import { Schema } from "effect";
 import { listListedApplications, recordOf } from "../../src/main/applications-view.ts";
 import { phoneAsker, Refused, THE_PAGE } from "../../src/main/asker.ts";
+import { familyView } from "../../src/main/family-view.ts";
 import { sentIt } from "../../src/main/held-send.ts";
 import { type Caller, PhoneCalls } from "../../src/main/phone-calls.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
+import { sentForms } from "../../src/main/sent-forms.ts";
 import { exportWorkspace } from "../../src/main/workspace-export.ts";
-import { openWorkspace } from "../../src/main/workspace.ts";
+import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { HeldSendSchema } from "../../src/shared/job.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
@@ -32,6 +35,12 @@ const HOLDS: Caller["seat"] = {
   moves: () => Promise.resolve(true),
   givesBack: () => undefined,
   ownSetup: false,
+};
+
+/** The person presses Go on in the notice `application` shows. */
+const goOn = async (workspace: Workspace, application: number) => {
+  const family = await workspace(familyView(application, () => false));
+  await workspace(goOnPast(application, family?.notice?.key ?? "none"));
 };
 
 /** An application whose CV is approved, and its fork. */
@@ -61,8 +70,7 @@ void test("Send it sends no held form while the person was not told that another
   // The page reads the application again, which has the notice.
   assert.deepEqual([sent, told], [["one"], [first]]);
   await assert.rejects(press(phoneAsker(() => true, 1)), Refused);
-  const hold = await workspace(forkHold(first));
-  await workspace(goOnPast(first, hold?.key ?? ""));
+  await goOn(workspace, first);
   await press();
   assert.deepEqual(sent, ["one", "one"]);
 });
@@ -87,8 +95,7 @@ void test("a phone's Send it is refused as the page's is, until the person was t
   await workspace(moveApplication(made, "applied"));
   await assert.rejects(press(), Refused);
   assert.deepEqual(sent, []);
-  const hold = await workspace(forkHold(first));
-  await workspace(goOnPast(first, hold?.key ?? ""));
+  await goOn(workspace, first);
   await press();
   assert.deepEqual(sent, [form]);
 });
@@ -120,4 +127,27 @@ void test("a copy of the workspace keeps which applications belong together", as
     backupDb: (target) => workspace(backupDatabase(target)),
   });
   assert.deepEqual(await openWorkspace(copy)(familyOf(first)), await workspace(familyOf(first)));
+});
+
+void test("a form whose application was archived as it was on its way still tells the other one", async () => {
+  const { workspace, first, made } = await pair("fork-archived");
+  const settled = Promise.withResolvers<void>();
+  const watch = sentForms({
+    workspace,
+    settings: () => ({ language: "en", appearance: "system" }),
+    runs: () => ({
+      tabUser: () => first,
+      leaveWork: () => assert.fail("its status stays"),
+      moves: new Map(),
+    }),
+    changed: () => settled.resolve(),
+    failed: settled.reject,
+  });
+  const tell = watch.begins(3);
+  await workspace(moveApplication(first, "archived"));
+  tell?.({ outcome: "applied", site: new URL(ORCHARD).hostname, from: [ORCHARD], shownAt: [] });
+  await settled.promise;
+  assert.equal(await workspace(statusOf(first)), "archived");
+  const family = await workspace(familyView(made, () => false));
+  assert.deepEqual(family?.notice?.sent, [{ id: String(first), state: "maybe" }]);
 });

@@ -222,6 +222,7 @@ const jobFile = ({ company, role, description }: JobRecord) =>
 const Kept = Schema.Struct({
   workspaceDir: Schema.NullOr(Schema.String),
   createdAt: Schema.String,
+  chosen: Schema.NullOr(Schema.String),
 });
 
 /**
@@ -245,13 +246,14 @@ const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: J
       Request: Schema.Int,
       Result: Kept,
       execute: (key) => sql`
-        SELECT workspace_dir AS workspaceDir, created_at AS createdAt FROM applications
-        WHERE id = ${key}
+        SELECT workspace_dir AS workspaceDir, created_at AS createdAt,
+          CASE WHEN fit_summary_json IS NOT NULL THEN language END AS chosen
+        FROM applications WHERE id = ${key}
       `,
     });
     const found = yield* find(id);
     if (Option.isNone(found)) return yield* new ApplicationNotFound({ id });
-    const { workspaceDir, createdAt } = found.value;
+    const { workspaceDir, createdAt, chosen } = found.value;
     // The files are written without a turn of the event loop, so the transaction holds the
     // store for none.
     const dir =
@@ -262,7 +264,8 @@ const keepJob = (sql: SqlClient.SqlClient, workspace: string, id: number, job: J
     const columns = {
       company: job.company,
       role_title: job.role,
-      language: canonicalCode(job.language),
+      // Once a CV is proposed the person chooses the language, and a look for another site keeps it.
+      language: chosen ?? canonicalCode(job.language),
       workspace_dir: dir,
       updated_at: yield* now,
     };

@@ -83,8 +83,8 @@ const CvChanges = Schema.Struct({
   /** The places of the changes that are off. */
   off: Schema.Array(Schema.Int),
   /**
-   * How many times the agent proposed changes. The switches and the comments of one proposal stay
-   * when the CV changes under them, and start over with the next. An older computer sends none.
+   * A number each proposal of changes has for itself. The switches and the comments of one stay when
+   * the CV changes under them, and start over with the next. An older computer sends none.
    */
   proposal: Schema.optionalKey(Schema.Int),
   /** The person sent comments that the agent has not answered. */

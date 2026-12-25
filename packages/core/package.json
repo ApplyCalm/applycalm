@@ -78,6 +78,7 @@
     "./follow-ups": "./src/follow-ups.ts",
     "./calendar-day": "./src/calendar-day.ts",
     "./delete": "./src/delete.ts",
+    "./delivery": "./src/delivery.ts",
     "./pack": "./src/pack.ts",
     "./helpers": "./src/helpers.ts",
     "./helper-asks": "./src/helper-asks.ts",

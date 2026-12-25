@@ -7,6 +7,7 @@ import {
   type HeldForm,
   sendForm,
 } from "@applycalm/browser-engine/held";
+import { letGoAlone } from "@applycalm/core/delivery";
 import {
   type HeldRecord,
   noteHeld,
@@ -14,7 +15,6 @@ import {
   noteLetGo,
   takeBackLetGo,
 } from "@applycalm/core/held-forms";
-import { tabWithPerson } from "@applycalm/core/resume";
 import { Effect } from "effect";
 import {
   journal,
@@ -212,11 +212,11 @@ async function letGoOf(sending: Sending, { application, form, holds }: Asked): P
     // The note goes first, so a form on its way when the app quits says no answer, never unsent.
     const saved = await writes.inTurn(async () => {
       if (!eligible()) return false;
-      // With whose tab it is, so no press sends a form on a run that says the agent has it.
-      await options.workspace(
-        Effect.andThen(tabWithPerson(application), noteLetGo(application, form, pressed)),
-      );
-      return true;
+      // With whose tab it is, so no press sends a form on a run that says the agent has it. Another
+      // application for the job may have been sent since the press looked, which its notice says.
+      const kept = await options.workspace(letGoAlone(application, form, pressed));
+      if (!kept) options.changed(application);
+      return kept;
     });
     if (!saved) {
       letGo.delete(form);

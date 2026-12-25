@@ -11,10 +11,12 @@ import {
 } from "@applycalm/core/applications";
 import { Effect } from "effect";
 import { browserProfiles } from "../../src/main/browser-profiles.ts";
+import { forkSteps } from "../../src/main/fork-steps.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace } from "../../src/main/workspace.ts";
 import { profilesOf } from "../../src/shared/browser-profiles.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
 
 const all = testFolder("browser-profiles");
@@ -104,6 +106,28 @@ void test("one saved from the page of another begins in its profile, and leaves 
   await profiles.give(undefined, WORK);
   const other = await profiles.adds(addApplication(job("Painter")), plain);
   assert.deepEqual([profiles.of(other), profiles.of(undefined)], ["1", WORK]);
+});
+
+void test("a copy of an application opens in its profile at once, which then can't be removed", async () => {
+  const { data, profiles, workspace } = await started(work);
+  const folder = join(data, "workspace");
+  const first = await approvedFill(workspace, folder, [ORCHARD]);
+  await profiles.give(first, WORK);
+  const now = Object.assign(() => true, { unsent: () => true });
+  const { fork } = forkSteps(
+    {
+      workspace,
+      adds: profiles.adds,
+      changed: () => undefined,
+      files: { folder },
+      runs: { goingOn: () => false, working: () => false, stillCurrent: () => now },
+    },
+    () => assert.fail("nothing starts"),
+  );
+  const made = Number(await fork(String(first)));
+  assert.equal(profiles.of(made), WORK);
+  await profiles.give(first, "1");
+  assert.equal(await profiles.remove(WORK, () => Promise.resolve()), "busy");
 });
 
 void test("a new application that could not be kept keeps the pick, and leaves no other", async () => {

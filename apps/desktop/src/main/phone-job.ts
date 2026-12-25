@@ -10,6 +10,7 @@ import { waitingAsk } from "@applycalm/core/runs";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import { askedTailoring } from "@applycalm/core/tailor-ask";
 import { Effect } from "effect";
+import { proposalOf } from "../shared/cv-ask.ts";
 import type { FeedEvent, JobView } from "../shared/job.ts";
 import { phoneHistory } from "./phone-history.ts";
 import { onComputer } from "./phone-needs.ts";
@@ -109,7 +110,7 @@ function changesCard(
     language,
     sections,
     off: asked?.dropped ?? [],
-    proposal: events.filter(isOf("tailor")).length,
+    proposal: proposalOf(events),
     ...(asked === undefined ? {} : { asked: true as const, comments: ownWords(asked) }),
     pictured: true as const,
   };

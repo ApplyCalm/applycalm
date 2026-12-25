@@ -6,6 +6,7 @@ import { attentionOf } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { declineHelper } from "../src/helper-asks.ts";
+import { forkHold } from "../src/fork-hold.ts";
 import { goOnPast } from "../src/forks.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
@@ -160,7 +161,7 @@ void test("a fork whose form is not asked for waits on the computer, and one bes
     const made = await readyFork(folder, first);
     const waitsOnComputer = async (application: number) => ({
       kind: "agent",
-      key: `hold:${await holdKey(folder, application)}`,
+      key: `hold:${(await inStore(folder, forkHold(application)))?.key}`,
     });
     assert.deepEqual(await waits(folder, made), await waitsOnComputer(made));
     assert.equal(await waits(folder, first), undefined);

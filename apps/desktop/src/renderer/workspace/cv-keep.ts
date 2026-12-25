@@ -37,7 +37,7 @@ export const useCvKeep = () => useContext(CvKeepContext);
 interface Review {
   readonly offered: readonly number[];
   readonly revision: string | undefined;
-  /** How many times the agent proposed changes. A new proposal's switches and comments start over. */
+  /** Which proposal the changes are (cv-ask.ts). A new one's switches and comments start over. */
   readonly proposal: number;
   /** The changes the app keeps as off, once the person sent comments no turn has answered. */
   readonly off: readonly number[] | undefined;

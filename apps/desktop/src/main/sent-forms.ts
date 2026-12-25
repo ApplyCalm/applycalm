@@ -85,7 +85,10 @@ async function settle(
 ): Promise<void> {
   const { workspace } = options;
   const { application, latest, since } = left;
-  if (!AT_WORK.includes(await workspace(statusOf(application)))) return;
+  const status = await workspace(statusOf(application));
+  const atWork = AT_WORK.includes(status);
+  // One archived meanwhile moves nowhere, but the others for its job still tell that it may have gone.
+  if (!atWork && status !== "archived") return;
   const { sites } = await workspace(confirmedSite(application));
   const onSite = end.from.some((address) => onConfirmedSite(address, sites));
   const arrived = end.outcome === "applied";
@@ -93,7 +96,7 @@ async function settle(
   if (!onSite && !arrived) return;
   const own = onSite && !otherPosting([...end.from, ...end.shownAt], sites);
   const stands = since !== undefined && (await workspace(lastMoveOf(application))) === since;
-  if (arrived && own && stands)
+  if (atWork && arrived && own && stands)
     await moves(options, { application, site: end.site, since, latest });
   else await workspace(noteMaybeSent(application, end.site));
   options.changed(application);

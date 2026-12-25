@@ -36,6 +36,7 @@ async function forked(name: string) {
   const steps = forkSteps(
     {
       workspace,
+      adds: (adding) => workspace(adding),
       changed: (id) => void told.push(id),
       files: { folder },
       runs: { goingOn: (id) => busy.has(id), working: () => false, stillCurrent: () => now },

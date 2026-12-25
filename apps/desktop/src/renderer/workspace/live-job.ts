@@ -163,17 +163,11 @@ function noteOf(event: FeedEvent, feeding: Feeding): FeedItem[] {
   }
   if (event.kind === "pack")
     return [{ kind: "pack", at, file: event.file, answers: event.answers, note: event.note }];
-  if (event.kind === "emailDraft")
-    return [
-      {
-        kind: "emailDraft",
-        at,
-        to: event.to,
-        subject: event.subject,
-        body: event.body,
-        file: event.file,
-      },
-    ];
+  if (event.kind === "emailDraft") {
+    const { to, subject, body, file } = event;
+    const draft = { kind: "emailDraft", at, to, subject, body, file } as const;
+    return [beforeCard(event, view) ? { ...draft, earlier: true } : draft];
+  }
   return [];
 }
 
@@ -183,6 +177,12 @@ type FitAnswer =
   | { readonly reopened: true };
 
 const onCard = (event: FeedEvent) => ["fit", "cvChoice", "skip"].includes(event.kind);
+
+/** Whether the application was given another CV after `event`. */
+function beforeCard(event: FeedEvent, view: JobView): boolean {
+  const events = view.runs.flatMap((run) => run.events);
+  return events.indexOf(event) < events.findLastIndex(onCard);
+}
 
 /**
  * Whether the person's Skip leaves its card waiting: Skip archives the application, so an

@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import { choicesOf } from "../../shared/choices.ts";
+import { proposalOf } from "../../shared/cv-ask.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext, DialogOpenContext, useOpenDialogs } from "../frame/covered.ts";
@@ -21,7 +22,7 @@ import { DraftOwnerContext, useKept } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { ForkNotice } from "./ForkNotice.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { proposalsIn, turnedOff } from "./live-cv.ts";
+import { turnedOff } from "./live-cv.ts";
 import { StashControl } from "./StashControl.tsx";
 import { fillsAgain } from "./live-fill.ts";
 import { helperWorks } from "./live-helpers.ts";
@@ -210,7 +211,7 @@ const offeredBy = (view: JobView | undefined): number[] =>
 const reviewOf = (view: JobView | undefined) => ({
   offered: offeredBy(view),
   revision: view?.tailored?.revision,
-  proposal: proposalsIn(view),
+  proposal: proposalOf(view?.runs.flatMap((run) => run.events) ?? []),
   off: turnedOff(view),
   takesComments: view !== undefined && workOnIn(view),
   ownGoes: view?.tailored?.original?.goes,

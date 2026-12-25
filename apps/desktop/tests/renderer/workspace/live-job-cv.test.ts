@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { proposalsIn, turnedOff } from "../../../src/renderer/workspace/live-cv.ts";
+import { turnedOff } from "../../../src/renderer/workspace/live-cv.ts";
 import { applicationOf, workOnIn } from "../../../src/renderer/workspace/live-job.ts";
+import { proposalOf } from "../../../src/shared/cv-ask.ts";
+import type { JobView } from "../../../src/shared/job.ts";
 import { at, run, view, NOW, WORDS } from "./fill-view.ts";
 
 const TAILORED = { language: "en", name: "Rana Example", headline: "Engineer", sections: [] };
 const proposal = run([{ kind: "tailor", cv: 3, patches: [], at: at(28) }], "ended", 2);
+
+const eventsOf = (job: JobView) => job.runs.flatMap(({ events }) => events);
 
 void test("a withheld CV explains how to correct it without asking for approval", () => {
   const job = view([proposal], { fillDue: false, status: "needsYou" });
@@ -154,7 +158,7 @@ void test("the changes the agent proposed after the comments show on one card, i
     cards(shown).map((item) => item.at),
     [new Date(at(38))],
   );
-  assert.equal(proposalsIn(job), 2);
+  assert.equal(proposalOf(eventsOf(job)), 2);
 });
 
 void test("the comments show at their time as the person's, each with the line it is about", () => {
@@ -224,4 +228,42 @@ void test("the card takes comments only while a turn could answer them", () => {
   const closed = view([proposal], { status: "needsYou" });
   const application = { ...closed.application, postingClosedAt: at(40) };
   assert.equal(workOnIn({ ...closed, application }), false);
+});
+
+void test("a CV brought back starts its own review, whatever was brought back and given up before it", () => {
+  const brought = { fork: 2 };
+  const reviews = [30, 34].map((minute) =>
+    proposalOf([
+      { kind: "tailor", cv: 3, patches: [], at: at(28) },
+      { kind: "tailor", cv: 3, patches: [], brought, at: at(minute) },
+    ]),
+  );
+  const answered = proposalOf([
+    { kind: "tailor", cv: 3, patches: [], at: at(28) },
+    { kind: "tailor", cv: 3, patches: [], brought, at: at(30) },
+    { kind: "tailor", cv: 3, patches: [], at: at(32) },
+  ]);
+  assert.equal(new Set([1, 2, 3, answered, ...reviews]).size, 6);
+});
+
+const draft = (minute: number) =>
+  ({
+    kind: "emailDraft",
+    to: "jobs@kestrelmaps.example",
+    subject: "Map editor",
+    body: "Sample.",
+    file: "resume.pdf",
+    at: at(minute),
+  }) as const;
+
+void test("an email drafted for an earlier CV says that it is, and the one for the current CV doesn't", () => {
+  const runs = [
+    run([{ kind: "cvChoice", cv: 3, at: at(20) }, draft(21)], "ended", 2),
+    run([{ kind: "cvChoice", cv: 3, at: at(30) }, draft(31)], "ended", 3),
+  ];
+  const { feed } = applicationOf(view(runs, { fillDue: false }), WORDS, NOW);
+  assert.deepEqual(
+    feed.flatMap((item) => (item.kind === "emailDraft" ? [item.earlier] : [])),
+    [true, undefined],
+  );
 });

@@ -146,7 +146,7 @@ void test("the agent opens the form of a fork only once the person asks for it",
     const hold = await inStore(folder, forkHold(made));
     assert.deepEqual([hold?.form, hold?.sent], [true, []]);
 
-    assert.equal(await atTime(folder, NOW, goOnPast(made, hold?.key ?? "")), true);
+    assert.equal(await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made))), true);
     assert.equal(await inStore(folder, dueTurn(made)), "fill");
     assert.equal(await inStore(folder, statusOf(made)), "in_progress");
     assert.equal(await inStore(folder, forkHold(made)), undefined);
@@ -196,7 +196,7 @@ void test("once one is sent the others stop until their person says to go on", (
     assert.ok((await failure(folder, noOtherSent(made))) instanceof OtherSent);
     assert.equal(await inStore(folder, forkHold(id)), undefined);
 
-    assert.equal(await atTime(folder, NOW, goOnPast(made, hold?.key ?? "")), true);
+    assert.equal(await atTime(folder, NOW, goOnPast(made, await holdKey(folder, made))), true);
     assert.equal(await inStore(folder, dueTurn(made)), "fill");
     await inStore(folder, noOtherSent(made));
   }));
@@ -265,6 +265,18 @@ void test("a fork can start from another CV, which is tailored anew once chosen"
     assert.equal(await inStore(folder, statusOf(made)), "in_progress");
     // The first one keeps its CV, and its card is answered for good.
     assert.ok((await failure(folder, chooseAnother(id))) instanceof NotForkable);
+  }));
+
+void test("a fork past work or with a closed posting starts from no other CV", () =>
+  inFolder(async (folder) => {
+    const made = await fork(folder, await tailored(folder));
+    await yes(folder, made);
+    await atTime(folder, NOW, moveApplication(made, "applied"));
+    assert.ok((await failure(folder, chooseAnother(made))) instanceof NotForkable);
+    assert.equal(await inStore(folder, statusOf(made)), "applied");
+    await atTime(folder, NOW, moveApplication(made, "needs_you"));
+    await atTime(folder, NOW, keepPostingAnswer(made, "closed"));
+    assert.ok((await failure(folder, chooseAnother(made))) instanceof NotForkable);
   }));
 
 void test("only an application with a CV proposed and an open posting can be forked", () =>
