@@ -462,7 +462,6 @@ export function serveBrowser(
   });
   serveKeysTo(window, onShow);
   options.profiles.serve(profilePages({ ...onShow, states, byPerson }));
-  const { turned } = options;
   const liveTabs = tabsForPhone({ window, tabs, states, points, byPerson, turned });
   looksSmall = serveFloating(window, liveTabs);
   handle(window, CHANNELS.getTabState, Schema.Undefined, () => latest);

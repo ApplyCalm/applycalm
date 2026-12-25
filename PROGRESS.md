@@ -33,6 +33,10 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.
 - 2026-12-25 An application goes on by itself once a usage limit resets, by the person's yes. It takes its place in the waiting line, and starts nothing while the person has the tab or a form or question waits.
 - 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
+- 2026-12-25 While the agent works, a small view in a corner of Applications, My profile, CVs and Saved answers shows its tab. The person can move it, close it or open the Workspace from it, and Settings turns it off.
+- 2026-12-25 A recording leaves out a step with the person's details that a site shows for a moment and passes by itself, and a page whose field a read had found the person's before the site renamed it.
+- 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
+- 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
 - 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
 - 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
@@ -59,37 +63,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An agent whose site you take back just before it starts gets no profile either.
 - 2026-12-25 A mentioned entry or answer stays out when a longer sentence or a skill gives a password away as a plain word.
 - 2026-12-25 Taking a site back in Settings stops an agent that is still starting for it, so your profile and CV don't go to your AI provider. An agent that already has its task goes on, and may no longer act on that site.
-- 2026-12-25 Undo on a deleted draft waits while the drafts are read, so a press is never lost. A chip over the message box loses the name of what you deleted, and says why it sends nothing once you took the site back.
-- 2026-12-25 A draft loses the name of what you deleted as it is read, at the app's start and in an export, so a crash or a failed write leaves none behind. A draft is saved in one write, so trying again never saves it twice.
-- 2026-12-25 The private check reads each whole line of an entry and of a saved answer again, so a date of birth or a passport number after "no." is kept back. A round amount, a date or a line on password resets under a job title no longer keeps an entry out of the menu.
-- 2026-12-24 Let the agent look at your other applications and suggest a new one, off by default. After a look each step in the page asks you.
-- 2026-12-25 While the agent works, a small view in a corner of Applications, My profile, CVs and Saved answers shows its tab. The person can move it, close it or open the Workspace from it, and Settings turns it off.
-- 2026-12-25 A recording leaves out a step with the person's details that a site shows for a moment and passes by itself, and a page whose field a read had found the person's before the site renamed it.
-- 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
-- 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
-- 2026-12-24 More in the browser shows its tooltip again. A picker without a hint had cleared the title of its button.
-- 2026-12-24 Settings has browser profiles, so one site can stay signed in with two accounts. The person picks one for an application in the browser pane, and Remove deletes what the sites kept there.
-- 2026-12-24 An application can move to another browser profile, and a profile can be removed with everything the sites kept there. The agent and the phone never hear of a profile. No screen shows this yet.
-- 2026-12-24 The app keeps the browser profiles a person makes and which one each application is in. A removed profile's folder is deleted, at the next start if it could not be at once. No screen shows this yet.
-- 2026-12-24 The browser's tabs can open in more than one profile, each with its own sign-ins. A test compares every setting a new profile's session gets with the first one's.
-- 2026-12-24 The foot of the message box gives Drafts, the mode and the agent a room each. The agent picker had measured a shared one, and at some widths the whole page went blank.
-- 2026-12-24 A test shows that a phone that takes the tab while a step waits for a yes takes its card back as a no.
-- 2026-12-24 Turn a card's buttons off again for a second when the window comes back into sight.
-- 2026-12-24 Name an option with no words by its value on the card of a step, where it read as clearing the field.
-- 2026-12-24 Run on a yes only the steps its card showed, and hold a no to an option wherever the page moves it in its list.
-- 2026-12-24 Keep what the agent read of the page and its other frames when one frame loads another page, so an allowed step still runs.
-- 2026-12-24 Say in the specs what is read just before a yes is used, what a yes to an option covers and when a no comes back, with new pictures of the cards and the picker.
-- 2026-12-24 Say "Waiting for you" on the browser's bar while a card waits, name several steps and a refused one on their cards, and turn both buttons on once the window has shown the card for a second.
-- 2026-12-24 Run a step the person allowed once, write one that ran after its call left to the run's record, and hold a no in every way the step comes back.
-- 2026-12-24 Read the whole page anew just before the person is asked and again just before the act, so a yes cannot go to another field.
-- 2026-12-24 Find the option of a list before the person is asked about it, show its label on the card, and choose it only while its label, value and place are the same.
-- 2026-12-24 The agent also reads that its step may wait behind a card about a step it sent before, not only behind its own.
-- 2026-12-24 Say in the specs how Ask before each step works and what it keeps, with pictures of its card, its picker and its setting.
-- 2026-12-24 Add the picker of Ask before each step and Fill and ask when unsure, in the message box for one application and in Settings for the rest.
-- 2026-12-24 Ask the person on a card before each step of the agent in the page, when they chose that, and check the page again after their yes.
-- 2026-12-24 Let the app stop an act of the agent just before it changes the page, once the guard has allowed it.
-- 2026-12-24 Make every table of a new workspace in one go, so two connections of the app that open it at once no longer wait five seconds and fail.
-- 2026-12-24 Keep the mode the person picks for an application, Ask before each step or Fill and ask when unsure, in a column an older workspace gains empty.
-- 2026-12-24 Give the agent words to read when a step waits for the person's yes, gets a no or finds the page changed.
-- 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.
-- 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
