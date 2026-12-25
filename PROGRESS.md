@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone leads from a finished application to the next one that waits, and marks a ready form as applied. Its exit test finishes five local forms with the phone app's own code.
 - 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).
 - 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
+- 2026-12-25 Beside a provider's last answer the app keeps only a digest of what is typed for its tool.
 - 2026-12-25 A turn reads what is set for its provider once, so a save meanwhile counts from the next turn. On Windows, the folder field wins over the variable in any spelling.
 - 2026-12-25 What is set for an AI tool is saved whole or not at all, also for a tool that starts meanwhile. A file of locked values that can't be read stops only a provider that has one.
 - 2026-12-25 Codex's stop for a model outside its own list and its check on pictures stay, unless the person typed a model, a provider, a profile or a catalog.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What “Edit from here” set aside goes by a message's place among the agent's words, so no later turn, helper or search is told it.
 - 2026-12-25 A pencil beside a message the agent has read brings it back to the message box to be changed. Later turns are told the changed one in its place, and the feed keeps the old ones as set aside.
 - 2026-12-25 The store can set a message of the person's aside with all that was said after it, so that no later turn is told them. No screen does it yet.
-- 2026-12-25 A list of saved drafts the app can't read counts as an error of the page again, which main had lost with the commit that lets Undo wait for a read.
