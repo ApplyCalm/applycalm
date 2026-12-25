@@ -1,7 +1,7 @@
 // What a change of an application's browser profile closes and opens again (ARCHITECTURE §4.1). The
 // person is asked by the answer tested here, so every page that closes must count in it.
 import assert from "node:assert/strict";
-import { afterEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import { tabOwners } from "@applycalm/browser-engine/tab-owners";
 import type { ProfileKept } from "../../src/shared/profile-calls.ts";
 import { movesTabs, type TabSet } from "../../src/main/profile-tabs.ts";
@@ -17,11 +17,12 @@ interface Tab {
   readonly id: number;
   readonly address: string;
 }
-const used = new Set<number>();
-afterEach(() => {
-  for (const id of used) tabOwners.forget(id);
-  used.clear();
-});
+// The owners are the process's own, and another test file there can leave some on these tabs.
+const forgetTabs = () => {
+  for (const id of [1, 2, 3, 4, 5, 6]) tabOwners.forget(id);
+};
+beforeEach(forgetTabs);
+afterEach(forgetTabs);
 
 /** A browser whose sets hold `tabs`, by the application each set shows, with what it was told. */
 function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?: number }[]) {
@@ -39,7 +40,6 @@ function browserWith(sets: readonly { of?: number; tabs: readonly Tab[]; shown?:
     const set = setOf(tabs[0]?.id ?? 0);
     made.set(set, { tabs: tabs.map((tab) => ({ ...tab, title: "" })), shown });
     owned.set(of, set);
-    for (const { id } of tabs) used.add(id);
   }
   const fresh = setOf(999);
   const moves = movesTabs({
@@ -162,7 +162,6 @@ void test("a tab opened while the profile is written is asked about its form, an
     asked.sends = true;
     return () => Promise.resolve();
   };
-  used.add(6);
   const moved = await move(undefined, change, (sending) => {
     assert.equal(sending(), true);
     return null;
