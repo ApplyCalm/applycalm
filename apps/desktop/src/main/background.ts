@@ -1,10 +1,11 @@
 // The one place to ask whether ApplyCalm may do something by itself now (ARCHITECTURE §6.5).
-import { app, powerMonitor } from "electron";
-import { type PowerState, rulesOf, waitsNow } from "../shared/background.ts";
+import { app, net, powerMonitor } from "electron";
+import { rulesOf, waitsNow } from "../shared/background.ts";
 import { choicesOf } from "../shared/choices.ts";
 import type { Settings } from "../shared/settings.ts";
 import { lowPower } from "./low-power.ts";
 import { type PostingWatch, postingWatch, type PostingWatchOptions } from "./posting-watch.ts";
+import { type Computer, powerOf } from "./power-state.ts";
 import { powerByFile } from "./test-run.ts";
 
 // The posting watch looks for a job due each hour, so each is asked about on about its day.
@@ -14,18 +15,18 @@ const SWEEP_MS = 60 * 60 * 1000;
 // Linux, the system is asked, which right after an unlock can still answer "locked".
 let screenLocked: boolean | undefined;
 
-/** What the computer tells now, asked at the moment it matters, so nothing is polled. */
-async function powerState(): Promise<PowerState> {
-  // A test's computer is what the test says, whatever the one it runs on does.
-  if (APPLYCALM_TEST_BUILD) return powerByFile(app.getPath("userData"));
-  const heat = powerMonitor.getCurrentThermalState();
-  return {
-    locked: screenLocked ?? powerMonitor.getSystemIdleState(1) === "locked",
-    onBattery: powerMonitor.isOnBatteryPower(),
-    lowPower: await lowPower(process.platform),
-    hot: heat === "serious" || heat === "critical",
-  };
-}
+/** This computer, asked at the moment it matters, so nothing is polled. */
+const HERE: Computer = {
+  lowPower: () => lowPower(process.platform),
+  locked: () => screenLocked ?? powerMonitor.getSystemIdleState(1) === "locked",
+  onBattery: () => powerMonitor.isOnBatteryPower(),
+  heat: () => (process.platform === "darwin" ? powerMonitor.getCurrentThermalState() : "unknown"),
+  online: () => net.isOnline(),
+};
+
+// A test's computer is what the test says, whatever the one it runs on does.
+const powerState = async () =>
+  APPLYCALM_TEST_BUILD ? powerByFile(app.getPath("userData")) : powerOf(HERE);
 
 /**
  * Whether work that nobody waits for may run now, by what the person chose under Background
@@ -47,13 +48,14 @@ export function watchPostings(
     background: {
       mayRun: () => mayRunInBackground(settings()),
       checkDays: () => rulesOf(choicesOf(settings()).background).checkDays,
+      online: HERE.online,
     },
   });
   const look = () => void watch.sweep();
   look();
   setInterval(look, SWEEP_MS);
   powerMonitor.on("resume", look);
-  // Linux sends none of these, and there the hourly look finds what waited.
+  // Linux sends none of the three below, and there the hourly look finds what waited.
   powerMonitor.on("lock-screen", () => {
     screenLocked = true;
   });

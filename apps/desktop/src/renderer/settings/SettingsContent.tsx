@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { SettingsState } from "../use-settings.ts";
 import { BackgroundActivity } from "./BackgroundActivity.tsx";
 import { BrowserSettings } from "./BrowserSettings.tsx";
@@ -24,6 +24,33 @@ interface SettingsContentProps {
   readonly advanced: ReactNode;
 }
 
+/** General, which says that a choice was not saved once, where the person made it. */
+function General({ state }: { readonly state: SettingsState }) {
+  const [inBackground, setInBackground] = useState(false);
+  const partOf = (background: boolean): SettingsState => ({
+    settings: state.settings,
+    saveFailed: state.saveFailed && inBackground === background,
+    choose: (change) => {
+      setInBackground(background);
+      state.choose(change);
+    },
+    saveWith: (save) => {
+      setInBackground(background);
+      return state.saveWith(save);
+    },
+  });
+  const rest = partOf(false);
+  return (
+    <>
+      <GeneralSettings state={rest} />
+      <SettleAfter state={rest} />
+      <FollowUpAfter state={rest} />
+      <BackgroundActivity state={partOf(true)} />
+      <WhileWorking state={rest} />
+    </>
+  );
+}
+
 /** The content of every Settings section, of which only the section in the address shows. */
 export function SettingsContent(props: SettingsContentProps) {
   const { section, state } = props;
@@ -41,16 +68,7 @@ export function SettingsContent(props: SettingsContentProps) {
           <SaveFailed state={state} />
         </div>,
       )}
-      {part(
-        "general",
-        <>
-          <GeneralSettings state={state} />
-          <SettleAfter state={state} />
-          <FollowUpAfter state={state} />
-          <BackgroundActivity state={state} />
-          <WhileWorking state={state} />
-        </>,
-      )}
+      {part("general", <General state={state} />)}
       {part("shortcuts", <ShortcutsSettings state={state} />)}
       {part("browser", <BrowserSettings state={state} sites={props.sites} />)}
       {part("phones", props.phones)}

@@ -16,8 +16,9 @@ export function OnOffRow(props: {
   readonly off: string;
   readonly value: boolean;
   readonly onChange: (on: boolean) => void;
+  readonly disabled?: boolean;
 }) {
-  const { title, description, on, off, value, onChange } = props;
+  const { title, description, on, off, value, onChange, disabled = false } = props;
   return (
     <SettingsRow
       heading="h3"
@@ -27,6 +28,7 @@ export function OnOffRow(props: {
         <ChoiceGroup<"on" | "off">
           hideLabel
           label={title}
+          disabled={disabled}
           value={value ? "on" : "off"}
           choices={[
             { value: "on", label: on },

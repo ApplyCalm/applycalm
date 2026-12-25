@@ -18,14 +18,21 @@ const POWER: Readonly<Record<string, PowerState>> = {
   saving: { locked: false, onBattery: false, lowPower: true, hot: false },
   battery: { locked: false, onBattery: true, lowPower: false, hot: false },
   hot: { locked: false, onBattery: false, lowPower: false, hot: true },
+  offline: { locked: false, onBattery: false, lowPower: false, hot: false, offline: true },
 };
 const waitingOn = (rules: BackgroundRules) =>
   Object.keys(POWER).filter((name) => waitsNow(rules, POWER[name] ?? {}));
 
 void test("each profile waits where T3 Code's does, and Battery saver checks every third day", () => {
-  assert.deepEqual(waitingOn(rulesOf("performance")), ["locked", "hot"]);
-  assert.deepEqual(waitingOn(rulesOf("balanced")), ["locked", "saving", "hot"]);
-  assert.deepEqual(waitingOn(rulesOf("battery-saver")), ["locked", "saving", "battery", "hot"]);
+  assert.deepEqual(waitingOn(rulesOf("performance")), ["locked", "hot", "offline"]);
+  assert.deepEqual(waitingOn(rulesOf("balanced")), ["locked", "saving", "hot", "offline"]);
+  assert.deepEqual(waitingOn(rulesOf("battery-saver")), [
+    "locked",
+    "saving",
+    "battery",
+    "hot",
+    "offline",
+  ]);
   assert.deepEqual(
     (["performance", "balanced", "battery-saver"] as const).map((name) => rulesOf(name).checkDays),
     [1, 1, 3],
@@ -39,10 +46,10 @@ void test("what the computer does not tell holds nothing back", () => {
   assert.equal(waitsNow(rulesOf("performance"), partly), false);
 });
 
-void test("the person's own rules hold back what they say, but a computer too hot always waits", () => {
+void test("the person's own rules hold back what they say, but one too hot or offline always waits", () => {
   const never = { ...DAILY, locked: false, lowPower: false };
-  assert.deepEqual(waitingOn(never), ["hot"]);
-  assert.deepEqual(waitingOn({ ...never, battery: true }), ["battery", "hot"]);
+  assert.deepEqual(waitingOn(never), ["hot", "offline"]);
+  assert.deepEqual(waitingOn({ ...never, battery: true }), ["battery", "hot", "offline"]);
 });
 
 void test("rules that match a profile are kept as that profile, and others as they are", () => {

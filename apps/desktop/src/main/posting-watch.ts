@@ -11,11 +11,39 @@ import {
   postingToCheck,
 } from "@applycalm/core/postings";
 import { type Playbook, playbookFor } from "@applycalm/harness-bridge/playbooks";
-import { Effect } from "effect";
+import { Clock, Effect } from "effect";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { answerOf, requestable } from "./posting-request.ts";
 import { cleanup, turnFailure } from "./turn-ends.ts";
 import type { Workspace } from "./workspace.ts";
+
+// A site that stays silent this often in a row counts as checked, or it is asked each hour for ever.
+const MISSES = 3;
+// A wake, an unlock and a plug can each look within minutes. A site that gave no answer is left
+// alone this long, so only an hourly look, or the person, asks it again.
+const MISS_APART_MS = 30 * 60 * 1000;
+
+type By = "person" | "itself";
+
+/** The requests that no site answered, in memory alone, so a restart counts anew. */
+function missCounter() {
+  const misses = new Map<number, { readonly times: number; readonly at: number }>();
+  return {
+    answered: (application: number) => void misses.delete(application),
+    /** Whether the site gave no answer so shortly before `now` that it is left alone. */
+    recent: (application: number, now: number): boolean => {
+      const last = misses.get(application);
+      return last !== undefined && Math.abs(now - last.at) < MISS_APART_MS;
+    },
+    /** Whether this miss is the last one in a row. One for the person counts for nothing. */
+    lastMiss: (application: number, at: number, by: By): boolean => {
+      const times = (misses.get(application)?.times ?? 0) + (by === "itself" ? 1 : 0);
+      if (times < MISSES) misses.set(application, { times, at });
+      else misses.delete(application);
+      return times >= MISSES;
+    },
+  };
+}
 
 export interface PostingWatchOptions {
   readonly workspace: Workspace;
@@ -30,6 +58,8 @@ export interface PostingWatchOptions {
     readonly mayRun: () => Promise<boolean>;
     /** The days between two checks of a posting, or 0 for none but `opened`. */
     readonly checkDays: () => number;
+    /** False while the computer has no network, when no answer says nothing about the site. */
+    readonly online: () => boolean;
   };
 }
 
@@ -40,20 +70,54 @@ export interface PostingWatch {
   readonly sweep: () => Promise<void>;
 }
 
-export function postingWatch(options: PostingWatchOptions): PostingWatch {
-  const { workspace, background } = options;
+// The person can delete an application at any moment, and an old link can name one that is gone.
+const gone = () => Effect.succeed(undefined);
+
+/** Asks about one posting and keeps the answer, for the person who opened it or by itself. */
+function asker(options: PostingWatchOptions, misses: ReturnType<typeof missCounter>) {
+  const { workspace, playbooks, background } = options;
   // A posting asked about now is not asked about again until its answer is kept.
   const asking = new Set<number>();
-  const ask = async ({ application, address }: Posting) => {
+  const ask = async ({ application, address }: Posting, by: By) => {
     // A posting whose address is off the web is never asked about, so it stays unchecked.
     const request = requestable(address);
     if (request === undefined) return undefined;
+    const answer = await answerOf(request, playbookFor(playbooks, request));
+    if (answer !== undefined) misses.answered(application);
+    // With no answer the job was not checked, so it stays due and the next hour asks again.
+    else if (
+      !background.online() ||
+      !misses.lastMiss(application, await workspace(Clock.currentTimeMillis), by)
+    )
+      return undefined;
     return workspace(
-      keepPostingAnswer(
-        application,
-        await answerOf(request, playbookFor(options.playbooks, request)),
+      keepPostingAnswer(application, answer ?? "other").pipe(
+        Effect.catchTag("ApplicationNotFound", gone),
       ),
     );
+  };
+  return async (application: number, by: By, posting: () => Promise<Posting | undefined>) => {
+    if (asking.has(application)) return undefined;
+    asking.add(application);
+    try {
+      const found = await posting();
+      return found === undefined ? undefined : await ask(found, by);
+    } finally {
+      asking.delete(application);
+    }
+  };
+}
+
+export function postingWatch(options: PostingWatchOptions): PostingWatch {
+  const { workspace, background } = options;
+  const misses = missCounter();
+  const askOnce = asker(options, misses);
+  /** The posting of `application` while its check is due, by what the person chose last. */
+  const dueNow = async (application: number): Promise<Posting | undefined> => {
+    const days = background.checkDays();
+    if (days === 0) return undefined;
+    if (misses.recent(application, await workspace(Clock.currentTimeMillis))) return undefined;
+    return workspace(postingDue(application, days));
   };
   const notify = async (application: number, change: PostingChange | undefined) => {
     if (change === undefined || change === "kept") return;
@@ -63,16 +127,6 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
       () => (change === "settled" ? options.settle(application) : undefined),
     ]);
   };
-  const askOnce = async (application: number, posting: () => Promise<Posting | undefined>) => {
-    if (asking.has(application)) return undefined;
-    asking.add(application);
-    try {
-      const found = await posting();
-      return found === undefined ? undefined : await ask(found);
-    } finally {
-      asking.delete(application);
-    }
-  };
   const sweep = async () => {
     const days = background.checkDays();
     if (days === 0) return;
@@ -80,9 +134,11 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
     // A failed stop belongs to one job. If we cannot record answers, stop contacting sites.
     try {
       for (const { application } of await workspace(postingsDue(days))) {
-        // The screen may lock halfway. What is left stays due for the next check.
+        if ((await dueNow(application)) === undefined) continue;
+        // Asked for each, as the screen may lock halfway. What is left stays due for the next check.
         if (!(await background.mayRun())) break;
-        const change = await askOnce(application, () => workspace(postingDue(application, days)));
+        // The person may have opened, archived or deleted it while the computer was asked.
+        const change = await askOnce(application, "itself", () => dueNow(application));
         await notify(application, change).catch((error: unknown) => failures.push(error));
       }
     } catch (error) {
@@ -95,11 +151,10 @@ export function postingWatch(options: PostingWatchOptions): PostingWatch {
   const sweeps = oneAtATime();
   return {
     opened: async (application) => {
-      // An old link can open the list without a matching application.
       const posting = postingToCheck(application).pipe(
-        Effect.catchTag("ApplicationNotFound", () => Effect.succeed(undefined)),
+        Effect.catchTag("ApplicationNotFound", gone),
       );
-      await notify(application, await askOnce(application, () => workspace(posting)));
+      await notify(application, await askOnce(application, "person", () => workspace(posting)));
     },
     sweep: () => sweeps.inTurn(sweep),
   };
