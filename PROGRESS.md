@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Changes to a CV with no CV card before them that this build can read are read again, as they were before forks. The end-to-end test of unreadable CVs found it.
 - 2026-12-25 An application can be forked from its menu or its record, to try another CV for the same job. The sidebar, the list, the header and the record say which applications belong together, a strip over the message box says when another one was sent, and the CV of a fork can go back to the first.
 - 2026-12-25 The desktop app can fork an application, go on past the notice that another one was sent, bring a CV back and give it up again. Send it holds a form back while the person was not told of the other one. The screens for it come next.
 - 2026-12-25 The core can fork an application: a second one for the same job, with its CV, answers, agent and browser profile. It asks about its site again, and once one of them is sent, the others wait for the person. A fork's CV can come back to the first one as changes to approve. No screen shows it yet.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An application whose Codex account was removed starts on no other one, also from the waiting line, and its page says so. Before OpenCode takes over a search, the page names TinyFish. The fallback agent also counts a Codex sign-out, paid usage and a change made in Settings meanwhile.
 - 2026-12-25 "Continue with" the fallback agent works at its first press also for an application that started from words, its notice follows a job search whose agent changed, and both say in plain words who gets the details and that charges may apply.
 - 2026-12-25 A sign-in to another account, paid usage on top and a run that did its work since each end what ApplyCalm knows of a reached usage limit, also after a restart. Two Codex accounts in one folder count as one.
-- 2026-12-25 A workspace that is busy for a moment gives no error notice any more when an application changes just then. The watch on usage limits counts a second failure only after it waited.

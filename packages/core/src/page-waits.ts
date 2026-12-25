@@ -117,11 +117,15 @@ export const approvalWaits = (runs: readonly (ShownRun & { readonly state: strin
 
 const ON_CARD: readonly RunEvent["kind"][] = ["fit", "cvChoice", "skip"];
 
-/** The events of `runs` since the last word on the CV card, that word first. None before a card. */
+/** The events of `runs` since the last word on the CV card, that word first, or all with no card. */
 export function sinceCard(runs: readonly ShownRun[]): readonly RunEvent[] {
   const events = runs.flatMap((run) => run.events);
-  const card = events.findLastIndex((event) => ON_CARD.includes(event.kind));
-  return card === -1 ? [] : events.slice(card);
+  return events.slice(
+    Math.max(
+      0,
+      events.findLastIndex(({ kind }) => ON_CARD.includes(kind)),
+    ),
+  );
 }
 
 /** Where the CV stands: not proposed, to choose, to tailor, its changes to read, or approved. */
@@ -136,7 +140,7 @@ const STEP_OF = {
 export function cvStep(runs: readonly ShownRun[]): CvStep {
   const events = sinceCard(runs);
   const [card] = events;
-  if (card === undefined) return "unproposed";
+  if (card === undefined || !ON_CARD.includes(card.kind)) return "unproposed";
   if (card.kind !== "cvChoice") return "choice";
   const steps = events.flatMap(({ kind }) =>
     kind === "tailor" || kind === "tailorAsked" || kind === "tailorApproved" ? [STEP_OF[kind]] : [],
