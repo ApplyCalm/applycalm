@@ -174,11 +174,15 @@ void test(
       await app.close();
       // The tool then lists one model alone, which the person hid beside others.
       writeFileSync(join(providerRootOf(folder), "bin", "models"), "  * grok-two (default)\n");
-      app = await startApp(folder, options);
+      // It opens on the settings it saved, which name the two hidden models.
+      app = await startApp(folder);
       ({ page } = app);
       await page.goto("applycalm://app/index.html#workspace");
       await send(page, say, "https://sample.example/jobs/7");
-      assert.deepEqual(await inMenu(page), [second]);
+      // The last known list, which leaves that model out, shows until the tool has answered.
+      const answered = (popup: Locator) =>
+        shown(popup.getByRole("option").filter({ hasText: second }));
+      assert.deepEqual(await inMenu(page, answered), [second]);
     } finally {
       await app.close();
     }
