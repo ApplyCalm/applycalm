@@ -246,12 +246,11 @@ export async function followMarks(
     marked.tab = tab;
   }
   const missing = () => marked.marks.filter(({ refs }) => ![...refs].some((ref) => seen.has(ref)));
-  const others = () =>
-    [...seen].filter(
-      ([ref, { role }]) => FIELDS.has(role) && !marked.marks.some(({ refs }) => refs.has(ref)),
-    );
+  const fields = [...seen].filter(([, { role }]) => FIELDS.has(role));
+  const others = () => fields.filter(([ref]) => !marked.marks.some(({ refs }) => refs.has(ref)));
   if (missing().length === 0) return;
-  const news = others().filter(([ref]) => !marked.compared.has(ref));
+  // A ref one mark has may name the element of another too, as of a button that pauses.
+  const news = fields.filter(([ref]) => !marked.compared.has(ref));
   for (let start = 0; start < news.length; start += BATCH) {
     const gone = missing();
     const batch = news.slice(start, start + BATCH);

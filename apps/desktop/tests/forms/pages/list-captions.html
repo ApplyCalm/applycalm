@@ -164,6 +164,14 @@
         typed.setAttribute("aria-haspopup", "listbox");
         typed.setAttribute("aria-label", "Passport number 1971");
         document.querySelector("form").prepend(typed);
+        // The agent is refused on this one first, by its autocomplete, so it is the person's twice.
+        const refused = document.createElement("button");
+        refused.type = "button";
+        refused.setAttribute("aria-haspopup", "listbox");
+        refused.setAttribute("autocomplete", "bday-year");
+        refused.setAttribute("aria-label", "Office");
+        refused.innerHTML = '<span style="display: block">1962</span>';
+        document.querySelector("form").prepend(refused);
         let presses = 0;
         document.getElementById("another").onclick = () => {
           presses += 1;
@@ -177,12 +185,16 @@
             block.removeAttribute("aria-haspopup");
             block.setAttribute("aria-label", "Office");
             block.firstElementChild.textContent = "Loading";
+            for (const name of ["aria-haspopup", "autocomplete"]) refused.removeAttribute(name);
+            refused.setAttribute("aria-label", "Room");
+            refused.firstElementChild.textContent = "Loading";
             row.remove();
           } else if (presses === 2) {
             for (const one of document.querySelectorAll("h2, #place")) one.remove();
             town.textContent = "Checked: Town Hall";
             mill.textContent = "Checked: Mill Office";
             block.firstElementChild.textContent = "Grove Hall";
+            refused.firstElementChild.textContent = "1962";
             document.querySelector("form").append(row);
           }
         };

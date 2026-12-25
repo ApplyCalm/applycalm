@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-25 A list button that showed the answer to an ID question stays known while it shows something else for a moment or its page takes it away and puts it back, up to 20 such buttons. A field that opens a list too keeps its value hidden meanwhile. A "ja" after a document counts as a yes where the sentence is not in Finnish or Estonian.
+- 2026-12-25 A list button that showed the answer to an ID question stays known while it shows something else for a moment or its page takes it away and puts it back, up to 20 such buttons. A field that opens a list too keeps its value and its answer hidden meanwhile. A "ja" after a document counts as a yes where the sentence is not in Finnish or Estonian.
 - 2026-12-25 A yes that a site is no government portal allows no job board's form, which has a card of its own. That card comes again where the last yes on the site was to an employer's page. A phone's yes to a site takes no tab from the person who fills by hand at the computer.
 - 2026-12-25 A sentence that names two documents keeps the fields of the one it asks for with the person, also after a short yes and in languages that put no space between words. An answer that a list button shows for an ID stays hidden when the page gives the button another name, and the button goes back to the agent once it asks for something else or takes the form to its next step.
 - 2026-12-25 Kept paid usage in mind once the limit that told of it resets, so an earlier full limit of that account stays cleared.
