@@ -37,7 +37,7 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import type { PiCatalog } from "./pi-catalog.ts";
-import { codexEntry, toolTold } from "./known-entries.ts";
+import { codexEntry, signOutTold, toolTold } from "./known-entries.ts";
 import { serveKnownProviders } from "./known-ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
@@ -127,18 +127,6 @@ async function signInTold(
   return outcome;
 }
 
-/** Signs an account out, and keeps the check that ended it. */
-async function signedOut(
-  services: SettingsInfoServices,
-  request: typeof CodexLoginTargetSchema.Type,
-) {
-  const { account } = request;
-  const ended = await signOutOf(services, request);
-  if ("overview" in ended && ended.overview)
-    services.known.asking("codex", account)(codexEntry(account, ended.overview));
-  return ended;
-}
-
 function serveCodexSignIn(
   window: BrowserWindow,
   services: SettingsInfoServices,
@@ -212,7 +200,7 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
     });
   handle(window, CHANNELS.getCodexOverview, CodexAccountRefSchema, (account) => overview(account));
   handle(window, CHANNELS.signOutCodex, CodexLoginTargetSchema, (request) =>
-    signedOut(services, request),
+    signOutTold(services.known, request.account, () => signOutOf(services, request)),
   );
   handle(
     window,
@@ -294,7 +282,7 @@ function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
   });
   handle(window, CHANNELS.getProviders, Schema.UndefinedOr(ReturnScanSchema), (only) => {
     if (!only) models.invalidate();
-    if (only !== "others") piCatalog.retire();
+    if (only !== "others") piCatalog.renew();
     return scan(only);
   });
   handle(window, CHANNELS.installProvider, ProviderIdSchema, async (id) => {

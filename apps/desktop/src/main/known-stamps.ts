@@ -45,10 +45,28 @@ function realHome(path: string): string {
   }
 }
 
+// Where each tool's vendor keeps the sign-in, beside a folder variable of the tool's own.
+const PERSON = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
+
+/** The variables that reach each tool and lead it to its sign-in. Pi's own home is ApplyCalm's. */
+const FOLDERS: Record<Exclude<ProviderId, "codex">, readonly string[]> = {
+  claude: [...PERSON, "CLAUDE_CONFIG_DIR"],
+  antigravity: PERSON,
+  grok: [...PERSON, "GROK_HOME"],
+  kiro: PERSON,
+  opencode: [],
+  pi: [],
+};
+
 /** The home a provider's tool runs in, or undefined for a Codex account no longer in Settings. */
 function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
   const { searchRoots: roots, codexEnv, data } = place;
-  if (provider !== "codex") return [roots.home, roots.dataHome ?? ""].join("\n");
+  if (provider !== "codex")
+    return [
+      roots.home,
+      roots.dataHome ?? "",
+      ...FOLDERS[provider].flatMap((name) => (codexEnv[name] ? [`${name}=${codexEnv[name]}`] : [])),
+    ].join("\n");
   if (account === null) return realHome(codexEnv["CODEX_HOME"] || join(roots.home, ".codex"));
   const settings = place.settings();
   if (!settings.codexAccounts?.some(({ id }) => id === account)) return undefined;

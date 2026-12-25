@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { codexEntry, toolTold } from "../../src/main/known-entries.ts";
+import { codexEntry, signOutTold, toolTold } from "../../src/main/known-entries.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import { searchRoots } from "../../src/main/provider-find.ts";
@@ -226,6 +226,60 @@ void test("another version behind the same file takes the models of the old one 
   assert.deepEqual(names(store), ["tool grok", "models grok"]);
   toolTold(store, "grok")(tool("grok", "2.0.0"));
   assert.deepEqual(names(store), ["tool grok"]);
+});
+
+void test("a list read before the version check of an upgraded tool stays", () => {
+  const { start } = computer("upgraded");
+  const old = start();
+  toolTold(old, "grok")(tool("grok"));
+  old.asking("grok")(grok);
+  // The next start asks the tool for its models and its version at once, and the models come first.
+  const store = start();
+
+  const models = [{ id: "grok/new", name: "New" }];
+  store.asking("grok")({ ...grok, catalog: { state: "models", models } });
+  toolTold(store, "grok")(tool("grok", "2.0.0"));
+  assert.deepEqual(names(store), ["tool grok", "models grok"]);
+  assert.match(JSON.stringify(store.now()), /grok\/new/);
+  // Models from before that check are the old version's once the next check finds another one.
+  toolTold(store, "grok")(tool("grok", "3.0.0"));
+  assert.deepEqual(names(store), ["tool grok"]);
+});
+
+for (const [id, variable] of [
+  ["claude", "CLAUDE_CONFIG_DIR"],
+  ["grok", "GROK_HOME"],
+  ["kiro", "HOME"],
+  ["antigravity", "LOCALAPPDATA"],
+] as const)
+  void test(`another ${variable} is another home of ${id}`, () => {
+    const { place, homes, plant } = computer(`folder-${id}`);
+    plant({ claude: "claude", grok: "grok", kiro: "kiro-cli", antigravity: "agy" }[id]);
+    const at = (home: string) =>
+      knownProviders({
+        file: join(place.data, "provider-status.json"),
+        stampOf: stampIn({ ...place, codexEnv: { ...place.codexEnv, [variable]: home } }),
+        failed: (error) => assert.fail(String(error)),
+        quitting: new AbortController().signal,
+      });
+    const store = at(homes.work);
+    store.asking(id)({ ...grok, provider: id });
+    assert.deepEqual(names(at(homes.work)), [`models ${id}`]);
+    assert.deepEqual(names(at(homes.side)), []);
+  });
+
+void test("the check that ends a sign-out is about the Codex the sign-out began with", async () => {
+  const { start, plant } = computer("sign-out");
+  const store = start();
+  const overview: CodexOverview = { ...codex, state: "signedOut", signedIn: false };
+  const ended = { kind: "signedOut", overview } as const;
+  assert.equal(await signOutTold(store, null, () => Promise.resolve(ended)), ended);
+  assert.deepEqual(names(store), ["codex own"]);
+  await signOutTold(store, null, () => {
+    plant("codex", "echo another Codex by now");
+    return Promise.resolve(ended);
+  });
+  assert.deepEqual(names(store), []);
 });
 
 void test("a check the tool changed under, or the quit cut short, teaches nothing", () => {

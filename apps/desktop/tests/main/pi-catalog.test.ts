@@ -41,6 +41,42 @@ void test(
 );
 
 void test(
+  "a Pi read that a scan or a newer read cuts short answers all the same",
+  { timeout: 30_000 },
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "pi-renewed-"));
+    const catalog = piCatalog();
+    const stop = new AbortController();
+    const services = {
+      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      runsDir: home,
+      piKeys: { OPENAI_API_KEY: "synthetic" },
+    };
+    try {
+      const program = plantPi(home);
+      writeFileSync(program + ".ts.stall", "");
+      const first = catalog.read(services, stop.signal, "refresh");
+      await waitForCue(home, "pi.ts.waiting", 10_000);
+      rmSync(program + ".ts.stall");
+      catalog.renew();
+      const models = await first;
+      assert.equal(models[0]?.id, "openai/sample");
+      assert.ok(catalog.levels()?.get("openai/sample")?.includes("high"));
+      // Two pages ask at once. The newer read answers both, and neither starts the other again.
+      const [older, newer] = await Promise.all([
+        catalog.read(services, stop.signal, "refresh"),
+        catalog.read(services, stop.signal, "refresh"),
+      ]);
+      assert.deepEqual(older, models);
+      assert.deepEqual(newer, models);
+    } finally {
+      stop.abort();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+void test(
   "Pi's last list is kept through a check cut short, and until one fails",
   { timeout: 30_000 },
   async () => {
