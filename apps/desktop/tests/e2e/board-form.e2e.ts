@@ -267,4 +267,49 @@ for (const [language, appearance] of looks)
     },
   );
 
+void test(
+  "a yes to a board fills nothing on the employer's site its Apply leads to",
+  LIMIT,
+  async () => {
+    const link = `${OPEN_BOARD}&leaves`;
+    const press = "Press Apply on the employer's site, then press Hand back.";
+    const elsewhere = "This form is on another site. Fill it yourself, or give me its link.";
+    const app = await appWith("board-form-leaves", "en", [
+      importTurn("en"),
+      readTurn("en", link),
+      FIT_TURN,
+      TAILOR_TURN,
+      { calls: [read, handoff("button_needs_human", press)] },
+      { calls: [read, type("First name *", "Rana"), handoff("site_not_confirmed", elsewhere)] },
+    ]);
+    const say = messagesOf("en");
+    const before = submits();
+    try {
+      const { page, userData } = app;
+      await importCvs(page);
+      await send(page, say, link);
+      const card = await boardCard(page, say, link);
+      await card.getByRole("button", { name: say("site.boardConfirm") }).click();
+      await approve(page, say);
+      await said(page, press);
+      await untilEnded(page, "ended");
+      const form = new URL("/greenhouse", BOARD);
+      form.hostname = "localhost";
+      const tab = tabPage(app, link);
+      await tab.getByRole("link", { name: "Apply on the employer's site" }).click();
+      await shown(tab.locator("#first_name"), { timeout: STEP_MS });
+      await handBack(page, say);
+      await said(page, elsewhere);
+      assert.match(
+        JSON.stringify(heard(userData, "ac_browser_act")),
+        /site the person has not confirmed/,
+      );
+      assert.equal(await tabPage(app, form.href).locator("#first_name").inputValue(), "");
+      assert.equal(submits(), before);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
 void test("the app never came to the front while the tests ran", neverInFront);

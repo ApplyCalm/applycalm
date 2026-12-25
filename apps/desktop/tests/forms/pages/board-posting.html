@@ -29,6 +29,8 @@
         <p>Orchard Lane, Lisbon</p>
         <p>We make planning software for community gardens.</p>
         <p><button type="button" id="apply">Easy Apply</button></p>
+        <!-- With ?leaves, the application is on the employer's own site instead. -->
+        <p id="leaves" hidden><a href="/greenhouse">Apply on the employer's site</a></p>
       </main>
     </div>
     <dialog id="application" aria-label="Apply to Orchard Lane">
@@ -64,6 +66,13 @@
       const signedIn = document.cookie.split("; ").includes("session=made-up-session");
       const open = signedIn || new URLSearchParams(location.search).has("open");
       document.getElementById(open ? "board" : "wall").hidden = false;
+      if (new URLSearchParams(location.search).has("leaves")) {
+        const leaves = document.getElementById("leaves");
+        leaves.hidden = false;
+        // The tests' other site: the same server under another name.
+        leaves.firstElementChild.hostname = "localhost";
+        document.getElementById("apply").hidden = true;
+      }
       const dialog = document.getElementById("application");
       document.getElementById("apply").addEventListener("click", () => dialog.showModal());
       const steps = [...dialog.querySelectorAll("section")];

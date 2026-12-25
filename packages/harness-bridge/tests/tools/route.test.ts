@@ -5,8 +5,16 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { onConfirmedSite } from "@applycalm/browser-engine/guard/site";
 import { addApplication, listApplications } from "@applycalm/core/applications";
-import { confirmedHosts, runsOf, startRun } from "@applycalm/core/runs";
+import {
+  answerSite,
+  confirmedHosts,
+  confirmedSite,
+  runsOf,
+  startRun,
+  waitingAsk,
+} from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -139,6 +147,27 @@ void test("a job board's form is kept with its address, and its site card asks a
     const events = (await store(folder, runsOf(application))).flatMap((run) => run.events);
     const card = events.at(-1);
     assert.equal(card?.kind === "site" && card.board, true);
+  }));
+
+void test("a yes to a board covers that board's site, and no form it leads to elsewhere", () =>
+  withRun(async ({ server, folder, application }) => {
+    const domain = "jobs.pinboard.example";
+    await call(server, "ac_route_propose", ON_BOARD);
+    await call(server, "ac_site_confirm", { domain });
+    const asked = (await store(folder, waitingAsk(application)))?.ask.at ?? "";
+    assert.deepEqual((await store(folder, confirmedSite(application))).sites, []);
+    await store(folder, answerSite(application, { domain, asked, confirmed: true }));
+    const { sites } = await store(folder, confirmedSite(application));
+    // What the guard asks before it types, chooses, uploads or clicks (ARCHITECTURE §4.5, layer 6).
+    assert.equal(onConfirmedSite("https://jobs.pinboard.example/apply/4821", sites), true);
+    for (const other of [
+      "https://careers.kestrel-maps.example/apply",
+      "https://pinboard.example/apply/4821",
+      "https://apply.jobs.pinboard.example/4821",
+      "https://jobs.pinboard.example:8443/apply/4821",
+      "http://jobs.pinboard.example/apply/4821",
+    ])
+      assert.equal(onConfirmedSite(other, sites), false, other);
   }));
 
 void test("a route with no web address is refused and kept nowhere", () =>
