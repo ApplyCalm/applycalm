@@ -137,16 +137,20 @@ const command = (usage: string, ...says: readonly string[]) => [
 ];
 const code = (number: number, says: string) => `${number}  ${says}`;
 
-/** What the tool can do, with each command on a line of its own, which reads left to right. */
-export function helpLines({ t }: Speech): string[] {
+/**
+ * What the tool can do, with each command on a line of its own, which reads left to right. A
+ * terminal that `rereads` words gives a link and a text on standard input alone.
+ */
+export function helpLines({ t }: Speech, rereads: boolean): string[] {
   const product = t("product");
+  const wait = t("commandLine.wait");
   return [
     t("commandLine.about", { product }),
     ...command(USAGE.list, t("commandLine.list"), t("commandLine.json")),
     ...command(USAGE.show, t("commandLine.show"), t("commandLine.json")),
-    ...command(USAGE.start, t("commandLine.start"), t("commandLine.wait")),
-    ...command(USAGE.startInput, t("commandLine.startInput")),
-    ...command(USAGE.send, t("commandLine.send")),
+    ...(rereads ? [] : command(USAGE.start, t("commandLine.start"), wait)),
+    ...command(USAGE.startInput, t("commandLine.startInput"), ...(rereads ? [wait] : [])),
+    ...(rereads ? [] : command(USAGE.send, t("commandLine.send"))),
     ...command(USAGE.sendInput, t("commandLine.sendInput")),
     "",
     t("commandLine.codes"),

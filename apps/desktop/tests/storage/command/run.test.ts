@@ -260,3 +260,28 @@ void test("send refuses what is no message, before the app hears of it", soon, a
   assert.deepEqual(desk.handed, []);
   assert.ok("kept" in readMessage("1", "a".repeat(MESSAGE_MAX), 0));
 });
+
+void test("on Windows a link or a text is taken from standard input alone", soon, async () => {
+  const desk = new Desk("windows");
+  desk.rereads = true;
+  await desk.store(adding("Cartographer"));
+  desk.app = ({ application, text }) => {
+    desk.meanwhile = [() => desk.store(keepMessage(Number(application), text))];
+  };
+  for (const words of [
+    ["start", LINK],
+    ["start", LINK, "--wait"],
+    ["send", "1", "Lead with the map work."],
+  ]) {
+    assert.equal(await desk.run(...words), 4, words.join(" "));
+    assert.match(desk.said, /applycalm-cli start - < link\.txt/);
+  }
+  assert.deepEqual([desk.opened, desk.handed], [[], []]);
+  desk.given = LINK;
+  assert.equal(await desk.run("start", "-"), 0, desk.said);
+  desk.given = "Lead with the map work.";
+  assert.equal(await desk.run("send", "1", "-"), 0, desk.said);
+  assert.deepEqual([desk.opened.length, desk.handed.length], [1, 1]);
+  await desk.run("help");
+  assert.doesNotMatch(desk.printed, /start LINK|NUMBER TEXT/);
+});
