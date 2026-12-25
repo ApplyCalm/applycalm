@@ -7,7 +7,7 @@ This document says how ApplyCalm's own code is built, tested and reviewed. It co
 1. **Bun** replaces pnpm and, wherever possible, Node.
 2. **Effect 4** is used for the core and the main process.
 3. **Test-driven development** is enforced by checks, with end-to-end tests on every pull request.
-4. **An AI council** of models from different vendors reviews every code change for bugs and security problems.
+4. **An AI council** of models from different vendors reviews every pull request for bugs and security problems.
 
 Items marked _unverified_ are assumptions to test in Phase 0 (see the [roadmap](./ROADMAP.md)).
 
