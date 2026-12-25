@@ -20,12 +20,14 @@ interface AddressBarProps {
   readonly shown: PageShown;
   /** Whether the person can move the page now. */
   readonly drives: boolean;
+  /** Whether ApplyCalm holds a form of the page, which then stands still and never ends loading. */
+  readonly held: boolean;
   /** Opens the choice of its tabs. */
   readonly onTabs: () => void;
 }
 
 /** Where the page is, with its site in full, the tabs when there are several, and Reload. */
-export function AddressBar({ page, shown, drives, onTabs }: AddressBarProps) {
+export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProps) {
   const { t } = useTranslation();
   const colours = useColours();
   const { tabs = [], tab, bar } = shown;
@@ -67,7 +69,7 @@ export function AddressBar({ page, shown, drives, onTabs }: AddressBarProps) {
         <IconButton icon={Layers} label={t("browser.tabs")} onPress={onTabs} />
       ) : null}
       <Zoom page={page} off={shown.drawn === undefined} />
-      <Reload page={page} bar={bar} drives={drives} />
+      <Reload {...{ page, bar, drives, held }} />
     </View>
   );
 }
@@ -87,14 +89,15 @@ function Zoom({ page, off }: { readonly page: LivePage; readonly off: boolean })
   );
 }
 
-/** Reload, or a spinner in its place while the page loads. */
+/** Reload, or a spinner in its place while the page loads. It is off while a form waits. */
 function Reload({
   page,
   bar,
   drives,
-}: Pick<AddressBarProps, "page" | "drives"> & Pick<PageShown, "bar">) {
+  held,
+}: Pick<AddressBarProps, "page" | "drives" | "held"> & Pick<PageShown, "bar">) {
   const { t } = useTranslation();
-  if (bar?.loading === true)
+  if (bar?.loading === true && !held)
     return (
       <View
         accessible
@@ -109,7 +112,7 @@ function Reload({
     <IconButton
       icon={RotateCw}
       label={t("browser.reload")}
-      disabled={!drives || bar === undefined}
+      disabled={!drives || held || bar === undefined}
       onPress={() => void page.reload()}
     />
   );

@@ -117,6 +117,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
       <AddressBar
         {...{ page, shown }}
         drives={ready && shown.yours}
+        held={form !== undefined}
         onTabs={() => setOver("tabs")}
       />
       <PagePicture {...{ page, shown }} typing={keyboard.up || shown.typing !== undefined} />

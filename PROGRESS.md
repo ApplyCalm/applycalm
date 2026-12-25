@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
 - 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
 - 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.
 - 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
 - 2026-12-25 Settings says when each usage limit was told of where the times differ, and 99.6% shows as 99% instead of 100%. "Choose another agent" takes no press while another button at a usage limit saves.
 - 2026-12-25 A sign-in, a sign-out or a new key in the app also ends a turn that a yes at a usage limit just started, while its agent has no task yet. The agent then gets none of the person's details under the other account.
-- 2026-12-25 Start now works on an application that was to go on after a usage limit, also when another agent is picked by then. The page can call the continuing off until its run begins, and an application deleted meanwhile no longer keeps a sign-in from ending the others.
