@@ -128,7 +128,13 @@ export const Became = Schema.Literals([
   "gone",
 ]);
 export type Became = typeof Became.Type;
-const InputAnswer = Schema.Struct({ type: Schema.Literal("input"), id: Id, became: Became });
+const InputAnswer = Schema.Struct({
+  type: Schema.Literal("input"),
+  id: Id,
+  became: Became,
+  /** A text went in, and the field does not end with it, as one with a longest length does. */
+  kept: Schema.optionalKey(Schema.Literal(false)),
+});
 
 /** Whether the place last tapped takes text, so the phone's keyboard opens or closes. */
 const Field = Schema.Struct({

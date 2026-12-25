@@ -42,6 +42,11 @@ const SEEN = {
     value: "Mira صباح 大",
     never: "oldPicture",
   },
+  fields: {
+    kept: [true, true, false, false],
+    value: "Noor \u0635\u0628\u0627\u062dHa",
+    password: [true, true],
+  },
   ends: {
     unwatched: over("otherTab"),
     removed: over("otherTab"),

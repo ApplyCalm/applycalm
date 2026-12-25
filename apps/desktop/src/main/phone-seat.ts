@@ -83,8 +83,12 @@ const MARKS_KEPT = 8;
 /** More inputs than a person makes while one is under way. The next is refused. */
 const MOST_WAITING = 32;
 
+/** What the phone hears of an input. An "altered" text is "sent", and the field did not keep it. */
+type Ended = Became | "altered";
+
 const BECAME = {
   sent: "sent",
+  altered: "altered",
   unheard: "unheard",
   "not-ready": "notReady",
   "old-picture": "oldPicture",
@@ -93,7 +97,7 @@ const BECAME = {
   "tap-first": "tapFirst",
   "no-control": "noControl",
   gone: "gone",
-} as const satisfies Record<string, Became>;
+} as const satisfies Record<string, Ended>;
 
 export class PhoneSeat {
   readonly #live: PhoneLive;
@@ -293,13 +297,14 @@ export class PhoneSeat {
     this.#options.tell({ type: "box", tab, box: said });
   }
 
-  #say({ id }: Input, became: Became): void {
-    this.#options.tell({ type: "input", id, became });
+  #say({ id }: Input, became: Ended): void {
+    const altered = { type: "input", id, became: "sent", kept: false } as const;
+    this.#options.tell(became === "altered" ? altered : { type: "input", id, became });
   }
 
   /** Carries out `input`, says what became of it, and then what the page wants next. */
   async #answers(input: Input): Promise<void> {
-    let became: Became;
+    let became: Ended;
     try {
       became = await this.#became(input);
     } catch (error) {
@@ -317,7 +322,7 @@ export class PhoneSeat {
     this.#options.tell(takes === "password" ? { ...field, password: true } : field);
   }
 
-  async #became(input: Input): Promise<Became> {
+  async #became(input: Input): Promise<Ended> {
     const watched = this.#watched;
     if (watched?.tab !== input.tab || !this.isAt(watched)) return "otherTab";
     const locked = this.#live.locked();
@@ -342,7 +347,7 @@ export class PhoneSeat {
     return (await this.#live.take(this, watched)) ? "took" : "noControl";
   }
 
-  async #presses(watched: Watched, made: Picture, input: OnPicture): Promise<Became> {
+  async #presses(watched: Watched, made: Picture, input: OnPicture): Promise<Ended> {
     const sends = (what: RemoteInput) =>
       remotePress(watched.page, made, what, () => this.#has(watched));
     if (input.type === "text") return this.#said(await sends({ kind: "text", text: input.text }));
@@ -364,7 +369,7 @@ export class PhoneSeat {
   }
 
   /** What the phone hears of `answer`. */
-  #said(answer: RemoteAnswer | "gone"): Became {
+  #said(answer: RemoteAnswer | "gone"): Ended {
     return (answer === "no-control" ? this.#live.locked() : null) ?? BECAME[answer];
   }
 
@@ -372,7 +377,7 @@ export class PhoneSeat {
     watched: Watched,
     made: Picture,
     key: Extract<Input, { readonly type: "key" }>["key"],
-  ): Promise<Became> {
+  ): Promise<Ended> {
     const { page } = watched;
     const holds = () => this.#has(watched);
     const refused = keyRefused(page, made, key);
@@ -392,7 +397,7 @@ export class PhoneSeat {
   async #chooses(
     watched: Watched,
     { list: id, option }: Extract<Input, { readonly type: "choose" }>,
-  ): Promise<Became> {
+  ): Promise<Ended> {
     const { list, page } = watched;
     if (list?.id !== id) return "gone";
     this.#offers(watched, undefined);

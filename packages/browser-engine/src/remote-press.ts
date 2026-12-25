@@ -14,6 +14,7 @@ import {
   followedOf,
   type Frame,
   frameAt,
+  inFrame,
   listens,
   mainFrameOf,
   NotReady,
@@ -72,9 +73,11 @@ type InputOf<K extends RemoteInput["kind"]> = Extract<RemoteInput, { kind: K }>;
  * "other-tab" ask for a new picture, and the last two ask for a tap first. "agents-tab" is a tab the
  * agent drives, and "tap-first" one whose focus is in another site's frame that no tap put it in.
  * "no-control" is a phone that holds the tab no more, as one that left while the page drew.
+ * "altered" is a text that went in, and that its field does not end with.
  */
 export type RemoteAnswer =
   | "sent"
+  | "altered"
   | "unheard"
   | "not-ready"
   | "old-picture"
@@ -279,6 +282,26 @@ function strokeOf(character: string): Stroke {
 const inserts = (page: WebContents, { session }: Frame, text: string) =>
   goes(page, { method: "Input.insertText", params: { text }, session });
 
+const KEEPS = `(text) => {
+  let one = document.activeElement;
+  while (one?.shadowRoot?.activeElement) one = one.shadowRoot.activeElement;
+  const presses = /^(button|checkbox|color|file|image|radio|range|reset|submit)$/;
+  if (one?.tagName !== "TEXTAREA" && (one?.tagName !== "INPUT" || presses.test(one.type))) return true;
+  return one.value.slice(0, one.selectionStart ?? one.value.length).endsWith(text);
+}`;
+
+/** Whether the field with the focus has `text` right before its caret. One that cannot say has. */
+async function keeps(page: WebContents, text: string): Promise<boolean> {
+  try {
+    const args = [text.replaceAll(/\r\n?/gu, "\n")];
+    const asked = { script: KEEPS, args, gives: "value" } as const;
+    return (await inFrame(page, await focusedFrame(page), asked)).value !== false;
+  } catch (cause) {
+    if (cause instanceof NotReady) return true;
+    throw cause;
+  }
+}
+
 async function types(page: WebContents, made: Held, input: InputOf<"text">) {
   const frame = await focusedFrame(page);
   await drawn(page, frame);
@@ -301,7 +324,7 @@ async function types(page: WebContents, made: Held, input: InputOf<"text">) {
         : await inserts(page, focused, part);
     if (answer !== "sent") return answer;
   }
-  return "sent";
+  return (await keeps(page, text)) ? "sent" : "altered";
 }
 
 /** Sends `input` once the page is ready for it, or says why not. */

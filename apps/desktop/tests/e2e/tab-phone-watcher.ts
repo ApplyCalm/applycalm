@@ -85,6 +85,8 @@ export interface Watcher {
   readonly has: (type: Told["type"]) => boolean;
   /** What became of `input` on the picture `on`, or on the last one. */
   readonly makes: (input: Bare<Input>, on?: number) => Promise<string>;
+  /** Whether the field with the focus kept `text`, once it went in on the last picture. */
+  readonly keeps: (text: string) => Promise<boolean>;
   /** What `make` gives on the last picture, or on the next one while it is an old one. */
   readonly fresh: (make: (on: Of<"picture">) => Promise<string>) => Promise<string>;
   /** Taps what is at the place of the page that `where` gives. */
@@ -144,13 +146,20 @@ export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => tru
     if (last === undefined) throw new Error("No picture came");
     return last;
   };
-  const makes = async (input: Bare<Input>, on = picture().number) => {
+  const answerTo = async (input: Bare<Input>, on: number) => {
     id += 1;
     seat.hear(whole(input, { id, tab: page.id, picture: on }));
     for (;;) {
       const answer = await next("input");
-      if (answer.id === id) return answer.became;
+      if (answer.id === id) return answer;
     }
+  };
+  const makes: Watcher["makes"] = async (input, on = picture().number) =>
+    (await answerTo(input, on)).became;
+  const keeps: Watcher["keeps"] = async (text) => {
+    const { became, kept = true } = await answerTo({ type: "text", text }, picture().number);
+    if (became !== "sent") throw new Error(`The text is ${became}`);
+    return kept;
   };
   const after = async (number: number): Promise<void> => {
     if (picture().number > number) return;
@@ -170,5 +179,5 @@ export function watcherOf(live: PhoneLive, { page }: PhoneTab, still = () => tru
     );
   const taps: Watcher["taps"] = (script) => tapsOn(() => middleOf(page, script));
   seat.hear({ type: "watch", tab: page.id, ...PHONE });
-  return { seat, picture, next, has, makes, fresh, tapsOn, taps };
+  return { seat, picture, next, has, makes, keeps, fresh, tapsOn, taps };
 }

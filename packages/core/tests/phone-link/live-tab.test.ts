@@ -57,6 +57,7 @@ const FROM_COMPUTER: readonly FromComputer[] = [
     },
   },
   { type: "box", tab: 3, box: { id: 1, kind: "confirm", message: "Leave this page?" } },
+  { type: "input", id: 9, became: "sent", kept: false },
   { type: "box", tab: 3, box: { id: 2, kind: "alert", message: "Hi", site: "ads.example" } },
   { type: "box", tab: 3, box: null },
   ...Became.literals.map((became) => ({ type: "input", id: 7, became }) as const),

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.
 - 2026-12-25 A message on the phone names the site whose frame shows it, and no site when it has none, in place of the page around it.
 - 2026-12-25 A password typed on the phone has a field of its own there, so an iPhone keeps other makers' keyboards away and Android's learns nothing.
 - 2026-12-25 Hand back on the phone waits for the letters still on their way, and a person who left too soon reads that some may be missing.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A usage limit a tool wraps in another error keeps its reset time, and one that came without words quotes nothing.
 - 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.
 - 2026-12-25 An application goes on by itself once a usage limit resets, by the person's yes. It takes its place in the waiting line, and starts nothing while the person has the tab or a form or question waits.
-- 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
