@@ -33,12 +33,14 @@ const MINUTES = new Map([
   ["seven_day", 10080],
 ]);
 
-/** Whether the limit stops the turn. Usage the person pays for on top goes on past it. */
-function blocks(info: Info): boolean {
-  const paid =
-    info.overageStatus?.startsWith("allowed") || info.isUsingOverage || info.overageInUse;
-  return info.status === "rejected" && !paid;
-}
+/** Whether the person pays for usage on top of the plan, which goes on past the limit. */
+const paid = (info: Info): boolean =>
+  info.overageStatus?.startsWith("allowed") === true ||
+  info.isUsingOverage === true ||
+  info.overageInUse === true;
+
+/** Whether the limit stops the turn. */
+const blocks = (info: Info): boolean => info.status === "rejected" && !paid(info);
 
 function windowOf(info: Info): readonly LimitWindow[] {
   const minutes = MINUTES.get(info.rateLimitType ?? "");
@@ -46,7 +48,14 @@ function windowOf(info: Info): readonly LimitWindow[] {
   if (minutes === undefined || used === undefined) return [];
   const resetsAt = secondsAt(info.resetsAt);
   const usedPercent = Math.min(100, Math.max(0, used * 100));
-  return [{ minutes, usedPercent, ...(resetsAt === undefined ? {} : { resetsAt }) }];
+  return [
+    {
+      minutes,
+      usedPercent,
+      ...(resetsAt === undefined ? {} : { resetsAt }),
+      ...(paid(info) ? { goesOn: true as const } : {}),
+    },
+  ];
 }
 
 const REASONS: readonly unknown[] = [undefined, null, "api_error", "blocking_limit"];

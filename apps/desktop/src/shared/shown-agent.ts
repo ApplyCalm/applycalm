@@ -26,7 +26,7 @@ export const StartJobSchema = Schema.Struct({
 /** Where Save this job puts the shown page, and the fallback agent if the page names it. */
 export const SaveTabJobSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
-  to: Schema.NullOr(ToFallbackSchema),
+  to: Schema.optional(ToFallbackSchema),
 });
 export type StartJob = typeof StartJobSchema.Type;
 

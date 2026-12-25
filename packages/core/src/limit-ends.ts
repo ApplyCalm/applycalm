@@ -1,13 +1,16 @@
 // What the last runs say of the usage limits, so the app still knows of one after it started again.
-import { Effect, Option, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { AgentUsed } from "./run-events.ts";
 
-// Enough to find the last run of an account a person uses, without reading every run they made.
-const LATEST = 100;
+const PAGE = 100;
+// No plan counts a limit for longer than a month, so an older end says nothing of one that stands.
+const LONGEST_MS = 40 * 24 * 60 * 60_000;
 
 const Row = Schema.Struct({
+  id: Schema.Int,
   used: Schema.String,
+  startedAt: Schema.String,
   endedAt: Schema.String,
   /** When the usage limit it ended at resets, or null when it did its work. */
   resetsAt: Schema.NullOr(Schema.String),
@@ -15,32 +18,50 @@ const Row = Schema.Struct({
 const agentIn = Schema.decodeUnknownOption(Schema.fromJsonString(AgentUsed));
 
 /**
- * The latest runs that say how an account stands with its limit, the newest first: those that ended
- * at the limit with a time, and those that did their work. One that ended early for another reason
- * says nothing, as it may not have reached the AI.
+ * The runs that say how an account stands with its limit, the newest first: those that ended at
+ * the limit with a time, and those that did their work. One that ended early for another reason
+ * says nothing, as it may not have reached the AI. A download can follow the end in a run's events.
  */
-export const limitEnds = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const latest = SqlSchema.findAll({
-    Request: Schema.Void,
-    Result: Row,
-    execute: () => sql`
-      SELECT used, ended_at AS endedAt, last ->> 'resetsAt' AS resetsAt FROM (
-        SELECT id, state, ended_at, events_json -> '$[#-1]' AS last, (
-          SELECT value FROM json_each(events_json)
-          WHERE type = 'object' AND value ->> 'kind' = 'agentUsed' LIMIT 1
-        ) AS used
-        FROM agent_runs WHERE ended_at IS NOT NULL ORDER BY id DESC LIMIT ${LATEST}
-      )
-      WHERE used IS NOT NULL AND (
-        (last ->> 'reason' = 'usageLimit' AND last ->> 'resetsAt' IS NOT NULL)
-        OR (state = 'ended' AND last ->> 'kind' <> 'ended')
-      )
-      ORDER BY id DESC
-    `,
+const page = (before: number, since: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const event = (kind: string) => sql`(
+      SELECT value FROM json_each(events_json)
+      WHERE type = 'object' AND value ->> 'kind' = ${kind} LIMIT 1
+    )`;
+    const rows = SqlSchema.findAll({
+      Request: Schema.Void,
+      Result: Row,
+      execute: () => sql`
+        SELECT id, used, startedAt, endedAt, note ->> 'resetsAt' AS resetsAt FROM (
+          SELECT id, state, started_at AS startedAt, ended_at AS endedAt,
+            ${event("agentUsed")} AS used, ${event("ended")} AS note
+          FROM agent_runs WHERE id < ${before} AND ended_at > ${since}
+        )
+        WHERE used IS NOT NULL AND (
+          (note ->> 'reason' = 'usageLimit' AND note ->> 'resetsAt' IS NOT NULL)
+          OR (state = 'ended' AND note IS NULL)
+        )
+        ORDER BY id DESC LIMIT ${PAGE}
+      `,
+    });
+    return yield* rows();
   });
-  // An agent only a newer build knows runs none of this one's.
-  return (yield* latest()).flatMap(({ used, ...end }) =>
-    Option.match(agentIn(used), { onNone: () => [], onSome: (by) => [{ ...end, used: by }] }),
-  );
-});
+
+/** The newest of those runs whose agent `counts`, or nothing when none says how it stands. */
+export const lastLimitEnd = (counts: (used: AgentUsed) => boolean) =>
+  Effect.gen(function* () {
+    const since = new Date((yield* Clock.currentTimeMillis) - LONGEST_MS).toISOString();
+    let before = Number.MAX_SAFE_INTEGER;
+    for (;;) {
+      const rows = yield* page(before, since);
+      for (const { used, id: _id, ...end } of rows) {
+        // An agent only a newer build knows runs none of this one's.
+        const by = Option.getOrUndefined(agentIn(used));
+        if (by !== undefined && counts(by)) return { ...end, used: by };
+      }
+      const last = rows.at(-1);
+      if (last === undefined || rows.length < PAGE) return undefined;
+      before = last.id;
+    }
+  });

@@ -11,8 +11,9 @@ type Ended = Extract<RunEvent, { kind: "ended" }>;
 
 /** The end of the last of `runs` at a usage limit, or nothing when it ended another way. */
 export function limitEnd(runs: readonly Pick<StoredRun, "events">[]): Ended | undefined {
-  const last = runs.at(-1)?.events.at(-1);
-  return last?.kind === "ended" && last.reason === "usageLimit" ? last : undefined;
+  // A download that was still coming, or the person's word on a CV, can follow the end.
+  const end = runs.at(-1)?.events.findLast((event) => event.kind === "ended");
+  return end?.kind === "ended" && end.reason === "usageLimit" ? end : undefined;
 }
 
 export interface LimitWait {
