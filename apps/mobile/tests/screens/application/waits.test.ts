@@ -4,6 +4,7 @@ import {
   formReady,
   heldOn,
   inPage,
+  leadsOn,
   mainInPage,
   looksOnly,
   onComputerOnly,
@@ -177,4 +178,25 @@ void test("an application is quiet when nothing waits, runs or has stopped", () 
   assert.equal(quiet(JOB), false);
   for (const change of [{ waits: "form" }, { busy: true }, { ended }] as const)
     assert.equal(quiet({ ...FREE, ...change }), false);
+});
+
+void test("the next application comes once this one waits for nothing, its Continue among it", () => {
+  assert.equal(leadsOn(FREE), true);
+  // The agent works on it, and the person's own Stop leaves nothing to do.
+  assert.equal(leadsOn({ ...FREE, busy: true, turn: 4 }), true);
+  assert.equal(leadsOn({ ...FREE, ended: { reason: "byPerson" }, retry }), true);
+  for (const change of [
+    { waits: "question" },
+    { waits: "next", retry },
+    // Its next step stands since a moment ago, so the computer does not tell of it yet.
+    { retry },
+  ] as const)
+    assert.equal(leadsOn({ ...FREE, ...change }), false);
+});
+
+void test("a next step that nothing started has its Continue, or waits for the computer without", () => {
+  const next = { ...FREE, waits: "next" } as const;
+  assert.deepEqual([quiet({ ...next, retry }), onComputerOnly({ ...next, retry })], [false, false]);
+  assert.equal(stopped({ ...next, retry }), true);
+  assert.deepEqual([quiet(next), onComputerOnly(next)], [false, true]);
 });

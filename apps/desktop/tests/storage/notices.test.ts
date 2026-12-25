@@ -7,6 +7,7 @@ import { addApplication } from "@applycalm/core/applications";
 import { answerApproval, askApproval } from "@applycalm/core/approvals";
 import { agreeTo } from "@applycalm/core/helper-asks";
 import { startHelperRun } from "@applycalm/core/helpers";
+import { tabWithPerson } from "@applycalm/core/resume";
 import { askSite, endRun, proposeRoute, startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
 import { storageLayer } from "@applycalm/core/storage";
@@ -77,6 +78,7 @@ function deskOf(workspace: Workspace) {
     waits: waitsNow({
       workspace: failing,
       busy: (application) => state.busy.has(application),
+      persons: () => false,
       later: (then) => state.moments.push(then),
       changed: (application) => changes.push(kept.changed(application)),
     }),
@@ -251,6 +253,18 @@ void test("a next step is told of once it stood still, and never between two tur
     at.state.busy.add(application);
     await at.kept.changed(application);
     assert.deepEqual(at.state.closed, [application]);
+    assert.deepEqual(at.state.failures, []);
+  }));
+
+void test("a form whose page the person has already is not told of", () =>
+  desk("theirs", async (at) => {
+    const { application, run } = await asksSite(at, "one");
+    await at.workspace(answerCard(application, { domain: HOST, confirmed: true }));
+    await at.workspace(tabWithPerson(application));
+    await at.workspace(endRun(run, "ended"));
+    await at.kept.changed(application);
+    await at.moment();
+    assert.deepEqual(at.state.told, []);
     assert.deepEqual(at.state.failures, []);
   }));
 

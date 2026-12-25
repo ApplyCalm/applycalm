@@ -38,6 +38,7 @@ import { ToldBanner } from "./application/Told.tsx";
 import {
   type HasPage,
   inPage,
+  leadsOn,
   looksOnly,
   mainInPage,
   onComputerOnly,
@@ -324,7 +325,7 @@ function Opened({ route, navigation }: Props) {
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />
-      {waitsNow(job) === null ? <NextNeed after={job.application} onOpen={onNext} /> : null}
+      {leadsOn(job) ? <NextNeed after={job.application} onOpen={onNext} /> : null}
       {job.history === undefined ? null : <History past={job.history} />}
     </Page>
   );

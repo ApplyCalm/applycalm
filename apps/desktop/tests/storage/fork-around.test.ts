@@ -28,7 +28,7 @@ import { CHANNELS } from "../../src/shared/bridge.ts";
 import { HeldSendSchema } from "../../src/shared/job.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { testFolder } from "./folder.ts";
-import { NO_TAB, viewOf } from "./phone-view.ts";
+import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
 
 /** The seat of a phone that holds the tab it asks about. */
 const HOLDS: Caller["seat"] = {
@@ -94,7 +94,7 @@ void test("a phone's Send it is refused as the page's is, until the person was t
   );
   const caller: Caller = { asker: phoneAsker(() => true, 1), seat: HOLDS };
   const input = { application: String(first), form };
-  const press = () => calls.make({ name: "sendHeldForm", input }, caller, workspace);
+  const press = () => calls.make({ name: "sendHeldForm", input }, caller, readOf(workspace));
   await workspace(moveApplication(made, "applied"));
   await assert.rejects(press(), Refused);
   assert.deepEqual(sent, []);
@@ -116,10 +116,10 @@ void test("an application left alone after its fork was deleted belongs with no 
 void test("a phone reads a fork, and sends the person to the computer for its form", async () => {
   const { workspace, first, made } = await pair("fork-phone");
   await workspace(moveApplication(made, "applied"));
-  const job = await phoneJob(workspace, await viewOf(workspace, first), NO_TAB);
+  const job = await phoneJob(readOf(workspace), await viewOf(workspace, first), NO_TAB);
   assert.deepEqual(Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job))), job);
   assert.deepEqual([job.waits, job.onComputer], ["agent", true]);
-  const fork = await phoneJob(workspace, await viewOf(workspace, made), NO_TAB);
+  const fork = await phoneJob(readOf(workspace), await viewOf(workspace, made), NO_TAB);
   assert.deepEqual([job.role, fork.role], ["Support Engineer", "Support Engineer (2)"]);
   assert.equal(fork.waits, null);
 });

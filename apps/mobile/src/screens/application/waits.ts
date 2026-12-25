@@ -25,6 +25,12 @@ export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>
 export const sendsAgain = (job: PhoneJob): boolean =>
   stopped(job) && job.retry !== null && job.cvChanges?.asked === true;
 
+/** Whether to lead on to the next application, as nothing of this one waits for the person. */
+export function leadsOn(job: PhoneJob): boolean {
+  const goesOn = stopped(job) && job.ended === null;
+  return waitsNow(job) === null && !goesOn;
+}
+
 export type HeldForm = NonNullable<PhoneJob["forms"]>[number];
 
 /** The form the page of `tab` tried to send last, which waits for its Send it. */

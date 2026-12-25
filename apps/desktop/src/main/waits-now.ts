@@ -8,6 +8,8 @@ export interface WaitsOptions {
   readonly workspace: Workspace;
   /** Whether a turn of `application` is under way, also while it only starts or ends. */
   readonly busy: (application: number) => boolean;
+  /** Whether the person took the tab of `application` since its last turn, by more than their Stop. */
+  readonly persons: (application: number) => boolean;
   /** Runs `then` a moment later. */
   readonly later: (then: () => void) => void;
   /** Has everyone who tells of `application` ask again. */
@@ -16,7 +18,8 @@ export interface WaitsOptions {
 
 export type WaitsNow = (application: number) => Promise<Attention | undefined>;
 
-export function waitsNow({ workspace, busy, later, changed }: WaitsOptions): WaitsNow {
+export function waitsNow(options: WaitsOptions): WaitsNow {
+  const { workspace, busy, persons, later, changed } = options;
   // The next step each application stood at for a moment, by its key, and those watched for it.
   const stood = new Map<number, string>();
   const watched = new Map<number, string>();
@@ -32,8 +35,10 @@ export function waitsNow({ workspace, busy, later, changed }: WaitsOptions): Wai
     });
   };
   return async (application) => {
-    const waits = await workspace(waitsOrNext(application));
-    if (waits?.kind !== "next") {
+    const waits: Attention | undefined = await workspace(
+      waitsOrNext(application, persons(application)),
+    );
+    if (waits === undefined || !(waits.kind === "next" || waits.theirs)) {
       stood.delete(application);
       watched.delete(application);
       return waits;

@@ -38,6 +38,8 @@ export interface Attention {
   readonly pack?: true;
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
+  /** The person has the page already, so no notification tells them of it. */
+  readonly theirs?: true;
 }
 
 // The person's own ends, a closed posting, which the feed says, and the app's closing are no news.

@@ -1,4 +1,5 @@
 // What the page shows of an application, for the tests of what a phone gets of it.
+import { waitsOrNext } from "@applycalm/core/next-step";
 import type { i18n } from "i18next";
 import { listedOf } from "../../src/main/applications-view.ts";
 import { waitingCard } from "../../src/main/cv-approval.ts";
@@ -18,6 +19,12 @@ export const NO_TAB = {
   tabOf: () => undefined,
   locked: false,
 } as const;
+
+/** What waits in `workspace`, asked at once, as a next step stood its moment before. */
+export const readOf = (workspace: Workspace, persons = (_application: number) => false) => ({
+  workspace,
+  waits: (application: number) => workspace(waitsOrNext(application, persons(application))),
+});
 
 /** What the page shows of the application, as jobView in job-view.ts reads it with no window. */
 export async function viewOf(

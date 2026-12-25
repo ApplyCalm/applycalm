@@ -10,12 +10,13 @@ import { answerCard } from "../../../../packages/core/tests/site-card.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
 import { approvedFill, ORCHARD } from "./approved-fill.ts";
 import { inWorkspace } from "./job-run-setup.ts";
-import { NO_TAB, viewOf } from "./phone-view.ts";
+import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
 
 void test("a phone sees the pack ready again once the person goes back to filling the portal by hand", () =>
   inWorkspace(async (workspace, folder) => {
     const application = await approvedFill(workspace, folder, [ORCHARD]);
-    const seen = async () => phoneJob(workspace, await viewOf(workspace, application), NO_TAB);
+    const seen = async () =>
+      phoneJob(readOf(workspace), await viewOf(workspace, application), NO_TAB);
     const domain = new URL(ORCHARD).hostname;
     const change = async (confirmed: boolean) => {
       const events = (await workspace(runsOf(application))).flatMap((run) => run.events);

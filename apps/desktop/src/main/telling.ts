@@ -52,7 +52,9 @@ export interface TellingOptions {
   readonly settings: () => Settings;
   readonly text: i18n;
   /** The turns, once they are served. */
-  readonly runs: () => Pick<JobRuns, "anyWorking" | "goingOn" | "line"> | undefined;
+  readonly runs: () =>
+    | Pick<JobRuns, "anyWorking" | "goingOn" | "line" | "personHasTab">
+    | undefined;
   /** Whether a phone may call at any time, which it cannot do to a computer that sleeps. */
   readonly phonesOn: () => boolean;
   /** Brings the app's window to the front, as the person's press on a notification asks. */
@@ -70,6 +72,8 @@ export interface TellingOptions {
 export interface Telling {
   /** Tells the page, and the person, that `application` changed. */
   readonly changed: (application: number) => void;
+  /** Tells of `application` as the person puts it aside or takes it back, which is no news to them. */
+  readonly rested: (application: number) => void;
   /** Takes what waits as the app starts as seen, so no notification tells of it. */
   readonly seen: () => Promise<void>;
   /** Tells of the follow-up reminders that came due, from the time the page is up. */
@@ -135,6 +139,7 @@ const waitsIn = (
       const now = runs();
       return now?.goingOn(application) === true || now?.line?.atWork(application) === true;
     },
+    persons: (application) => runs()?.personHasTab(application) === true,
     // By then the app may have closed, with the workspace.
     later: (then) => void setTimeout(() => gone() || then(), STANDS_MS),
     changed,
@@ -184,6 +189,10 @@ export function telling(window: BrowserWindow, options: TellingOptions): Telling
   };
   return {
     changed,
+    rested: (application) => {
+      send(CHANNELS.jobChanged, String(application));
+      options.also(application);
+    },
     waits,
     seen: async () => {
       const applications = await workspace(listApplications);

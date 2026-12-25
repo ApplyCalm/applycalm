@@ -20,7 +20,7 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { formReady, heldOn } from "./application/waits.ts";
+import { formReady, heldOn, leadsOn } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
@@ -30,8 +30,13 @@ import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
 type Props = NativeStackScreenProps<Screens, "live">;
 
-/** The way back, and on to the next application that waits. */
-function NoPage({ gone, route, navigation }: Props & { readonly gone: boolean }) {
+interface NoPageProps extends Props {
+  readonly gone: boolean;
+  readonly job: PhoneJob | undefined;
+}
+
+/** The way back, and on to the next application that waits once this one does not. */
+function NoPage({ gone, job, route, navigation }: NoPageProps) {
   const { t } = useTranslation();
   return (
     <Page>
@@ -43,10 +48,12 @@ function NoPage({ gone, route, navigation }: Props & { readonly gone: boolean })
       >
         <Button label={t("live.back")} onPress={() => navigation.goBack()} />
       </Notice>
-      <NextNeed
-        after={route.params.application}
-        onOpen={(application) => navigation.popTo("application", { application })}
-      />
+      {job !== undefined && !leadsOn(job) ? null : (
+        <NextNeed
+          after={route.params.application}
+          onOpen={(application) => navigation.popTo("application", { application })}
+        />
+      )}
     </Page>
   );
 }
@@ -114,7 +121,7 @@ export function Live({ route, navigation }: Props) {
         <Away />
       </Page>
     );
-  if (empty) return <NoPage gone={shown.gone} {...{ route, navigation }} />;
+  if (empty) return <NoPage gone={shown.gone} {...{ job, route, navigation }} />;
   const ready = open && shown.asking === undefined;
   return (
     <View
