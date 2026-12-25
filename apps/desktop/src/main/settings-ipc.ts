@@ -37,7 +37,7 @@ import {
 } from "./codex-settings.ts";
 import { type CodexSignIns, openSignInPage } from "./codex-sign-ins.ts";
 import type { PiCatalog } from "./pi-catalog.ts";
-import { codexEntry, signOutTold, toolTold } from "./known-entries.ts";
+import { codexEntry, forgetUnreadable, signOutTold, toolTold } from "./known-entries.ts";
 import { serveKnownProviders } from "./known-ipc.ts";
 import type { KnownStore } from "./known-providers.ts";
 import type { CliCatalogs } from "./cli-catalog.ts";
@@ -48,7 +48,7 @@ import type { OwnTools } from "./own-tools.ts";
 import { serveToolSetups } from "./tool-setup-ipc.ts";
 import type { ToolSecrets } from "./tool-secrets.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
-import { checkProvider, providerInstalls } from "./provider-check.ts";
+import { checkProvider, providerInstalls, savedTool } from "./provider-check.ts";
 import { serveProviderSignIns } from "./provider-sign-in-ipc.ts";
 import type { SearchRoots } from "./provider-find.ts";
 import type { SignInChanged } from "./limit-sign-ins.ts";
@@ -234,10 +234,11 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const { searchRoots, installEnv, tools, known } = services;
   const check = async (id: ProviderId) => {
     const tell = toolTold(known, id);
-    const variables = () => tools.typed(id).variables;
-    const own = { path: tools.path(id), variables };
-    const env = id === "codex" ? tools.placed(id) : installEnv;
-    const overview = await checkProvider(PROVIDERS[id], searchRoots, env, own);
+    const now = tools.now();
+    const env = id === "codex" ? now.placed(id) : installEnv;
+    const overview = await checkProvider(PROVIDERS[id], searchRoots, env, savedTool(now, id));
+    // Codex's own check says what is left of its answers.
+    if (id !== "codex") forgetUnreadable(known, now, id);
     // Each row of the page changes as its own check ends, and waits for no other.
     tell(overview);
     return overview;

@@ -21,12 +21,24 @@ import { searchRoots } from "../../src/main/provider-find.ts";
 import { providerSignIns, runsFolder } from "../../src/main/provider-sign-ins.ts";
 import { CLOSED } from "../../src/main/vendor-sign-in.ts";
 import type { ProviderSignInPage } from "../../src/shared/providers.ts";
+import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "./tools-of.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-sign-ins-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 const COMMANDS = { claude: "claude", antigravity: "agy", grok: "grok", kiro: "kiro-cli" };
+
+/** The settings of `tool`, and how the person saves another place for it, where there is none. */
+function movable(folder: string, tool: CliProvider) {
+  let settings: Settings = { language: "en", appearance: "system" };
+  return {
+    now: () => settings,
+    moveTool: () => {
+      settings = { ...settings, tools: { [tool]: { path: join(folder, "no-tool") } } };
+    },
+  };
+}
 
 function computer(name: string, tool: CliProvider, limitMs?: number) {
   const folder = join(root, name);
@@ -43,10 +55,11 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
   const changed: string[] = [];
   const closed = new AbortController();
   const runs = runCounts();
+  const settings = movable(folder, tool);
   let heard: (() => void) | undefined;
   const signIns = providerSignIns({
     searchRoots: searchRoots({ path: "", home: "", providerRoot: folder, platform: "darwin" }),
-    tools: toolsOf({ PATH: process.env["PATH"] ?? "", OPENAI_API_KEY: "sample" }),
+    tools: toolsOf({ PATH: process.env["PATH"] ?? "", OPENAI_API_KEY: "sample" }, settings.now),
     runsDir,
     cliCatalog: cliCatalog(),
     runs,
@@ -74,6 +87,7 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
     closed,
     runs,
     signIns,
+    moveTool: settings.moveTool,
     /** The page the sign-in shows, once the tool gave it, with its code when it has one. */
     page: (withCode = false) =>
       new Promise<ProviderSignInPage>((resolve) => {
@@ -245,6 +259,16 @@ void test("a sign-in counts only once the tool answers for the account", async (
   assert.equal(await unlisted.signIns.run({ provider: "grok" }), "unconfirmed");
   const missing = computer("missing", "kiro");
   assert.equal(await missing.signIns.run({ provider: "grok" }), "missing");
+});
+
+void test("a sign-in is checked with the tool it began with, whatever is saved meanwhile", async () => {
+  const { signIns, page, cue, moveTool } = computer("moved", "grok");
+  const asked = signIns.run({ provider: "grok" });
+  await page();
+  moveTool();
+  cue("let-in");
+  assert.equal(await asked, "signedIn");
+  assert.equal(await signIns.run({ provider: "grok" }), "missing");
 });
 
 void test("a closed window ends the sign-in it started", async () => {
