@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -21,6 +22,7 @@ import { endRun, startRun } from "../src/runs.ts";
 import { atTime, NOW, tailored } from "./family.ts";
 import { inFolder } from "./folder.ts";
 
+const OUTSIDE = "A file outside the person's answers.";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** An application whose person answered two questions with a picture, and the folder of all files. */
@@ -48,6 +50,53 @@ const failing = (folder: string, id: number) =>
     `;
     return yield* Effect.exit(forkApplication(folder, id));
   });
+
+/** The files of the answers of `application`, by the rows that name them. */
+const rowsOf = (folder: string, application: number) =>
+  atTime(
+    folder,
+    NOW,
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const rows = yield* sql<{ id: number }>`
+        SELECT id FROM answer_files WHERE application_id = ${application} ORDER BY id
+      `;
+      return rows.map(({ id }) => `${String(id)}.png`);
+    }),
+  );
+
+void test("a fork gets each file of the answers, byte for byte", () =>
+  inFolder(async (folder) => {
+    const { id, all } = await withPictures(folder);
+    const made = await atTime(folder, NOW, forkApplication(folder, id));
+    const copies = await rowsOf(folder, made);
+    assert.equal(copies.length, 2);
+    assert.deepEqual(readdirSync(join(all, String(made))).toSorted(), copies.toSorted());
+    for (const name of copies)
+      assert.deepEqual(new Uint8Array(readFileSync(join(all, String(made), name))), PNG);
+  }));
+
+const REPLACED: Readonly<Record<string, (file: string, outside: string) => void>> = {
+  "a link": (file, outside) => symlinkSync(outside, file),
+  "a link that leads nowhere": (file, outside) => symlinkSync(`${outside}.gone`, file),
+  "a folder": (file) => mkdirSync(file),
+  nothing: () => undefined,
+};
+
+for (const [what, replace] of Object.entries(REPLACED))
+  void test(`with ${what} in a file's place, a fork keeps that file's row and copies the others`, () =>
+    inFolder(async (folder) => {
+      const { id, all } = await withPictures(folder);
+      const outside = join(folder, "outside.png");
+      writeFileSync(outside, OUTSIDE);
+      const [first = ""] = await rowsOf(folder, id);
+      rmSync(join(all, String(id), first));
+      replace(join(all, String(id), first), outside);
+      const made = await atTime(folder, NOW, forkApplication(folder, id));
+      const [, second] = await rowsOf(folder, made);
+      assert.deepEqual(readdirSync(join(all, String(made))), [second]);
+      assert.equal(readFileSync(outside, "utf8"), OUTSIDE);
+    }));
 
 void test("a fork that fails leaves a folder that was there before it, with its files", () =>
   inFolder(async (folder) => {

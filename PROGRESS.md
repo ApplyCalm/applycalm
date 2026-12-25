@@ -25,7 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-25 A copy shares its browser profile only once it is saved, keeps a government portal as one, and lets go of a step that turned out to be no application. A CV given up starts the turn that was due, and a pack made for an earlier CV can't be used.
-- 2026-12-25 Making a copy of an application never clears or removes a folder of files that was there before it, also when a file cannot be copied.
+- 2026-12-25 Making a copy of an application never clears or removes a folder of files that was there before it, also when a file cannot be copied. It opens each file before it judges it, so a link put in a file's place is never followed.
 - 2026-12-25 A second application for one job is called a copy on every screen. A button that can't be used says why, a step that failed says so, and a new end-to-end test asks the app from the page and from a phone to send a held form before the person was told.
 - 2026-12-25 A form held for Send it counts for the other copies of the application from the moment it leaves, also before its line is written and when its site gave no answer. One the person sent in the page counts once its page tells how it ended.
 - 2026-12-25 Two applications for one job are held apart on every path: before an email or a pack is written, after a handover, while a turn starts, and when one was archived as its form was on its way. A CV that was brought back can be given up without losing a change, and an application by email goes on after it.

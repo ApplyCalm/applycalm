@@ -1,6 +1,15 @@
 // The files that came with the person's answers, copied for a fork, which then keeps its own: either
 // application can be deleted, and the other loses none (answer-files.ts).
-import { lstatSync, readdirSync, readFileSync, rmdirSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+} from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
@@ -35,13 +44,29 @@ const Row = Schema.Struct({
   characters: Schema.Int,
 });
 
+const isLink = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ELOOP";
+
+/** Whether `file` is a plain file and the one open as `handle`. */
+function isOpenAs(file: string, handle: number): boolean {
+  const opened = fstatSync(handle);
+  // Windows has no O_NOFOLLOW and opens what a link leads to, so the name is read after it.
+  const named = lstatSync(file);
+  return opened.isFile() && named.isFile() && named.dev === opened.dev && named.ino === opened.ino;
+}
+
 /** The bytes of `file`, or undefined when it is gone or is no plain file. */
 function bytesOf(file: string): Uint8Array | undefined {
+  const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
+  let handle: number | undefined;
   try {
-    return lstatSync(file).isFile() ? readFileSync(file) : undefined;
+    handle = openSync(file, flags);
+    return isOpenAs(file, handle) ? readFileSync(handle) : undefined;
   } catch (error) {
-    if (isMissing(error)) return undefined;
+    if (isMissing(error) || isLink(error)) return undefined;
     throw error;
+  } finally {
+    if (handle !== undefined) closeSync(handle);
   }
 }
 

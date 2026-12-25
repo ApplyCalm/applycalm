@@ -42,7 +42,8 @@ export const turnsWith = (language: "en" | "ar", form: string, after: readonly o
 /** The name a fork of the test's job gets. */
 export const FORK = `${JOB.role} (2)`;
 
-const whole = (name: string) => new RegExp(`^${name.replaceAll(/[()]/gu, "\\$&")}$`, "u");
+const whole = (name: string) =>
+  new RegExp(`^${name.replaceAll(/[\\^$.*+?()[\]{}|]/gu, "\\$&")}$`, "u");
 
 /** The row whose whole name is `name`, as a copy's name begins with the first one's. */
 export const sidebarRow = (page: Page, name: string) =>
