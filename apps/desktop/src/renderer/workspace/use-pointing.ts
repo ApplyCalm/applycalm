@@ -11,6 +11,7 @@ import { withField } from "./field-draft.ts";
 import { useKept } from "./kept.ts";
 import { newAsk, startsPointing } from "./pointing-session.ts";
 import { edits } from "./queued-edit.ts";
+import { closeSide } from "./side-box.ts";
 
 interface Points {
   /** The application whose form this is about. */
@@ -92,6 +93,8 @@ function useSession(
         // The message may have been sent a moment before, and the next one names nothing yet.
         if (!takesFields(at)) return;
         picked = true;
+        // A side chat opened meanwhile would cover the message the field joins.
+        closeSide(at);
         boxes.change(at, (box) => withField(box, field));
         change((now) => ({ ...now, over: field, picked }));
       },
@@ -138,8 +141,10 @@ export function usePointing(
     fields,
     toggle: (keys) => {
       if (on) end();
-      else if (application !== undefined)
+      else if (application !== undefined) {
+        closeSide(application);
         setPoints({ at: application, ask: newAsk(application, accentNow()), byKeys: keys });
+      }
     },
     end,
     step: (by) => void window.applycalm.stepPoint(by).catch(onTrouble),
