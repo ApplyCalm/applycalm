@@ -167,6 +167,67 @@ void test("what is typed after a tap goes into the field it led to", LIMIT, () =
   }),
 );
 
+void test("the keyboard's end sends what was typed, and only a tap opens it again", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page, shown } = now;
+    page.types(`${START}c`);
+    page.types("");
+    page.types("");
+    page.stopsTyping();
+    assert.equal(page.shown().typing, undefined);
+    await says(guest, await hears(guest, "text"));
+    for (const count of [1, 2]) {
+      await says(guest, await hears(guest, "key", count));
+      // The computer says after each key whether the field takes text.
+      await takes(guest, true);
+    }
+    await pictures(now, guest, { number: 2 });
+    assert.equal(page.shown().typing, undefined);
+    page.types(`${START}d`);
+    assert.deepEqual(typed(guest), ["<tap>", "c", "<Backspace>", "<Backspace>"]);
+    await guest.end.send({
+      type: "choices",
+      tab: 5,
+      list: { id: 1, options: [{ label: "Cairo", disabled: false }], chosen: null, cut: false },
+    });
+    await shown(({ list }) => list !== undefined);
+    page.picks(0);
+    await says(guest, await hears(guest, "choose"));
+    await takes(guest, true);
+    await shown(({ typing }) => typing !== undefined);
+    page.stopsTyping();
+    await opens(now, 3, 2);
+  }),
+);
+
+void test("no letter goes into a page the person tapped nothing in", LIMIT, () =>
+  onField(async (now) => {
+    const { guest, page } = now;
+    page.types(`${START}Noor`);
+    await says(guest, await hears(guest, "text"));
+    page.presses("Enter");
+    const enter = await hears(guest, "key");
+    await says(guest, enter);
+    await pictures(now, guest, { number: 2, document: 2 });
+    assert.deepEqual([page.shown().typing, page.shown().told], [undefined, undefined]);
+    // The new page put its own field in use.
+    await takes(guest, true);
+    await pictures(now, guest, { number: 3, document: 2 });
+    assert.equal(page.shown().typing, undefined);
+    page.types(`${START}Noor Haddad`);
+    page.presses("Backspace");
+    await opens(now, 4, 2);
+    page.types(`${START}a`);
+    page.types(`${START}ab`);
+    const letter = await hears(guest, "text", 2);
+    await pictures(now, guest, { number: 5, document: 3 });
+    assert.deepEqual([page.shown().typing, page.shown().told], [undefined, "cut"]);
+    await says(guest, letter);
+    await opens(now, 6, 3);
+    assert.deepEqual(typed(guest), ["<tap>", "Noor", "<Enter>", "<tap>", "a", "<tap>"]);
+  }),
+);
+
 void test(
   "the keyboard closes with the field, with control and with a text that went wrong",
   LIMIT,
