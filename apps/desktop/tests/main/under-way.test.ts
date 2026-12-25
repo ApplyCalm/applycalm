@@ -8,6 +8,7 @@ import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
 import { OUTSIDE_CHANNELS } from "../../src/shared/outside-agents.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
+import { USAGE_CHANNELS } from "../../src/shared/usage.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
 import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
 
@@ -60,6 +61,10 @@ void test("a call that keeps the person's words is waited for, and a read is not
     OUTSIDE_CHANNELS.answer,
     LINE_CHANNELS.move,
     LINE_CHANNELS.leave,
+    USAGE_CHANNELS.clear,
+    USAGE_CHANNELS.keepFor,
+    USAGE_CHANNELS.setPrice,
+    USAGE_CHANNELS.dropPrice,
   ])
     assert.equal(workOf(channel), pageWork);
   for (const channel of [
@@ -67,6 +72,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     CHANNELS.chooseCvFiles,
     CHANNELS.sendHeldForm,
     LINE_CHANNELS.start,
+    USAGE_CHANNELS.get,
   ])
     assert.equal(workOf(channel), undefined);
 });

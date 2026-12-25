@@ -131,6 +131,7 @@ void test("a run records the account it used by id and name, and hands Codex its
   });
   assert.deepEqual(setupOf(agent), {
     home: workHome,
+    account: WORK.id,
     model: "gpt-settings",
     effort: "medium",
     serviceTier: "fast",

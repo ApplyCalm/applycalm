@@ -247,10 +247,16 @@ void test("a locked run refuses the same command and never asks, also when it co
 void test("a turn hears the tokens Codex counted, on the model it ran, and whether a key pays", async () => {
   mkdirSync(runs, { recursive: true });
   const folder = mkdtempSync(join(runs, "harness-usage-"));
-  const tokens = { input: 10, cacheRead: 30, cacheWrite: 0, output: 20 };
+  // This Codex tells nothing of a write to its cache, which is not the same as none.
+  const tokens = { input: 10, cacheRead: 30, output: 20 };
   const used = async (accountType: string) => {
     const told: (readonly ModelUse[])[] = [];
-    const env = { PATH: process.env["PATH"] ?? "", APPLYCALM_ACCOUNT_TYPE: accountType };
+    const env = {
+      PATH: process.env["PATH"] ?? "",
+      APPLYCALM_ACCOUNT_TYPE: accountType,
+      // Counting asks Codex nothing more than the check before the turn does.
+      APPLYCALM_ONE_ACCOUNT_READ: "1",
+    };
     const harness = codexHarness({ program: mockServer, ownSetup: true, env });
     const turn = { cwd: folder, prompt: "test", compactPrompt: "test", task: "say hi" };
     const usage = (now: readonly ModelUse[]) => told.push(now);

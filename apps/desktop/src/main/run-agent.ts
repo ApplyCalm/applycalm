@@ -153,6 +153,7 @@ export function setupOf(agent: RunAgent): PickedCodex {
   if (agent.cliModel) return { cliModel: agent.cliModel, ...effort };
   return {
     home: agent.home,
+    ...(agent.account === null ? {} : { account: agent.account }),
     ...(agent.model === null ? {} : { model: agent.model }),
     ...effort,
     ...(agent.serviceTier === null ? {} : { serviceTier: agent.serviceTier }),

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 Counts a person deleted stay deleted, also while a turn is at work. The app keeps only what a tool said, never a 0 in its place, and a run it closed on lasts until the last thing saved of it.
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
 - 2026-12-25 Each AI tool's client hands on what the tool itself says a turn used: tokens by kind and model, Kiro's credits, and a cost only where the tool names one. Nothing is reckoned or guessed. The first step of the Usage page.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 On the phone's waiting line, a move that found its place gone says so, the menu of a row that left closes for good, and the words over Continue hold for a line with newer entries too. A refused press no longer reads as lost once the connection ends.
 - 2026-12-25 A desktop notification of a failure goes once the application's next try waits in the line, and nothing tells of that failure again after a restart (council on `phone-line`).
 - 2026-12-25 Mark as applied stands on the phone for each form whose site did not say that it arrived, also one handed over at a code. The exit test goes on through the screens' own rules.
-- 2026-12-25 The phone's list, an application's screen and its Continue say the same of a next step that has not started. One whose page the person has waits there for their Hand back, and the list asks anew after a snooze, a settle and their end.

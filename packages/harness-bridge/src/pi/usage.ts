@@ -7,6 +7,7 @@ import {
   type HearsUsage,
   MaybeCounted,
   type Tokens,
+  tokensOf,
 } from "../token-usage.ts";
 
 const messages = Schema.decodeUnknownOption(
@@ -37,7 +38,7 @@ export function piUsage(hears: HearsUsage | undefined) {
     const read = Option.getOrUndefined(messages(message));
     if (read === undefined) return;
     const { input, output, cacheRead, cacheWrite, reasoning, cost } = read.usage;
-    const tokens = { input, output, cacheRead, cacheWrite };
+    const tokens = tokensOf({ input, output, cacheRead, cacheWrite, reasoning });
     const count = input + output + cacheRead + cacheWrite;
     if (count === 0) return;
     const model = read.responseModel ?? read.model;
@@ -45,7 +46,7 @@ export function piUsage(hears: HearsUsage | undefined) {
     // Pi says 0 for a model it has no price of.
     const known = cost && cost.total > 0 && !(before && before.costUsd === undefined);
     models.set(model, {
-      tokens: addTokens(before?.tokens, { ...tokens, ...(reasoning == null ? {} : { reasoning }) }),
+      tokens: addTokens(before?.tokens, tokens),
       costUsd: known ? cost.total + (before?.costUsd ?? 0) : undefined,
     });
     hears?.(

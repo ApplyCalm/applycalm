@@ -187,7 +187,10 @@ const modelOf = (client: CodexClient, named: string | null, ownPictures: boolean
     return yield* new NoModel();
   });
 
-/** Makes the handshake, checks the person is signed in, and answers the model a run uses. */
+/**
+ * Makes the handshake, checks the person is signed in, and answers the model a run uses, with
+ * `ownKey` when the sign-in it read is an API key of theirs.
+ */
 export const probeCodex = (
   client: CodexClient,
   cwd: string,
@@ -199,10 +202,11 @@ export const probeCodex = (
     const answer = yield* client.request("account/read", {}, AccountAnswer);
     if (answer.account === null && answer.requiresOpenaiAuth)
       return yield* Effect.fail(new CodexSignedOut({ inFile: yield* signInInFile(client, cwd) }));
+    const pays = answer.account?.type === "apiKey" ? { ownKey: true as const } : {};
     const chosen = preferredModel?.trim() ?? "";
-    if (chosen !== "") return yield* modelOf(client, chosen, ownPictures);
+    if (chosen !== "") return { model: yield* modelOf(client, chosen, ownPictures), ...pays };
     const read = yield* client.request("config/read", { cwd, includeLayers: false }, ModelConfig);
-    return yield* modelOf(client, read.config.model ?? null, ownPictures);
+    return { model: yield* modelOf(client, read.config.model ?? null, ownPictures), ...pays };
   });
 
 // Only compare the reported path. A harness cannot choose a folder for ApplyCalm to read.

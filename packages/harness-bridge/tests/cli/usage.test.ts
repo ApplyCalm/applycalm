@@ -98,8 +98,30 @@ void test("Grok Build's last line counts by model, or the turn as a whole", () =
   assert.deepEqual(grokHeard({ ...grokEnd, usage: null }), { kind: "ended" });
 });
 
+void test("Grok Build's cost counts where only the turn as a whole has one", () => {
+  const tokens = { input: 40, cacheRead: 500, cacheWrite: 0, output: 30, reasoning: 12 };
+  const total = { ...grokEnd, total_cost_usd: 0.02 };
+  assert.deepEqual(grokHeard(total), { kind: "usage", used: [{ tokens, costUsd: 0.02 }] });
+  const one = { inputTokens: 20, outputTokens: 15, cacheReadInputTokens: 250 };
+  const own = { input: 20, cacheRead: 250, output: 15 };
+  assert.deepEqual(grokHeard({ ...total, modelUsage: { "grok-sample": one } }), {
+    kind: "usage",
+    used: [{ model: "grok-sample", tokens, costUsd: 0.02 }],
+  });
+  // No one says which of two models cost how much, so the cost names neither.
+  const modelUsage = { "grok-sample": one, "grok-small": one };
+  assert.deepEqual(grokHeard({ ...total, modelUsage }), {
+    kind: "usage",
+    used: [
+      { model: "grok-sample", tokens: own },
+      { model: "grok-small", tokens: own },
+      { model: "", costUsd: 0.02 },
+    ],
+  });
+});
+
 void test("each tool's counts reach the turn, and a turn whose tool says nothing hears nothing", async () => {
-  const tokens = { input: 10, cacheRead: 30, cacheWrite: 0, output: 20 };
+  const tokens = { input: 10, cacheRead: 30, output: 20 };
   for (const provider of ["claude", "grok"] as const)
     await withTool(provider, async (tool) => {
       assert.equal(await tool.run("counted"), "completed");

@@ -31,6 +31,7 @@ const UsageRowSchema = Schema.Struct({
   credits: Schema.NullOr(Schema.Number),
   ownKey: Schema.Boolean,
 });
+export type UsageRow = typeof UsageRowSchema.Type;
 
 /** An application something was used for, and how long the agent worked on it in that time. */
 const WorkedOnSchema = Schema.Struct({
@@ -41,6 +42,7 @@ const WorkedOnSchema = Schema.Struct({
   status: StatusSchema,
   agentMs: Schema.Int,
 });
+export type WorkedOn = typeof WorkedOnSchema.Type;
 
 const Price = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }));
 
@@ -64,6 +66,7 @@ export type UsagePrice = typeof UsagePriceSchema.Type;
 /** How long the counts can be kept, in days, or null for no end. */
 export const KeptDaysSchema = Schema.NullOr(Schema.Literals([30, 92, 365]));
 export type KeptDays = typeof KeptDaysSchema.Type;
+export const USAGE_KEPT_DAYS: readonly KeptDays[] = [30, 92, 365, null];
 
 /** The time the page reads the counts from, in milliseconds. */
 export const UsageFromSchema = Schema.Int.check(
@@ -98,6 +101,6 @@ export interface UsageBridge {
   readonly clearUsage: () => Promise<void>;
   readonly setUsagePrice: (price: UsagePrice) => Promise<void>;
   readonly dropUsagePrice: (of: Priced) => Promise<void>;
-  /** Tells that a turn used more, or that the person changed what is kept. */
+  /** Tells that a turn used more, a tool told of a limit or the person changed what is kept. */
   readonly onUsageChanged: (listener: () => void) => () => void;
 }

@@ -67,7 +67,7 @@ async function testDirectRunRechecksKey() {
     // The task went out once, just after the turn started. The run refused at sign-in never started.
     assert.deepEqual(starts, ["auth\ninitialize\nsession/new\n"]);
     // OpenCode counts thinking apart from its output, on the person's own key.
-    const tokens = { input: 1, cacheRead: 0, cacheWrite: 0, output: 5, reasoning: 3 };
+    const tokens = { input: 1, output: 5, reasoning: 3 };
     assert.deepEqual(used, [[{ model: "openai/sample", ownKey: true, tokens }]]);
   } finally {
     await rm(root, { recursive: true, force: true });

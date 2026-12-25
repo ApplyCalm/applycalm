@@ -1,6 +1,6 @@
 // What the last line of Claude Code and of Grok Build says the turn used, model by model.
 import { Option, Schema } from "effect";
-import { Amount, Counted, MaybeCounted, type ModelUse } from "../token-usage.ts";
+import { Amount, Counted, MaybeCounted, type ModelUse, tokensOf } from "../token-usage.ts";
 
 const OfModel = Schema.Struct({
   inputTokens: Counted,
@@ -15,12 +15,12 @@ function modelsOf(told: unknown) {
   return Object.entries(Option.getOrElse(byModel(told), () => ({}))).map(([name, used]) => ({
     // Claude Code marks a model it runs with a longer memory, which is the same model.
     model: name.replace(/\[[^\]]*\]$/u, ""),
-    tokens: {
+    tokens: tokensOf({
       input: used.inputTokens,
-      cacheRead: used.cacheReadInputTokens ?? 0,
-      cacheWrite: used.cacheCreationInputTokens ?? 0,
+      cacheRead: used.cacheReadInputTokens,
+      cacheWrite: used.cacheCreationInputTokens,
       output: used.outputTokens,
-    },
+    }),
     ...(used.costUSD ? { costUsd: used.costUSD } : {}),
   }));
 }
@@ -64,21 +64,25 @@ const ofGrok = Schema.decodeUnknownOption(
 export function grokUsage(line: unknown) {
   const read = Option.getOrUndefined(ofGrok(line));
   if (read === undefined) return [];
-  const priced = typeof read.total_cost_usd === "number" && read.cost_is_partial !== true;
+  const { total_cost_usd: cost } = read;
+  const total = typeof cost === "number" && read.cost_is_partial !== true ? cost : 0;
   const models = modelsOf(read.modelUsage).map(({ costUsd, ...one }) => ({
     ...one,
-    ...(priced && costUsd !== undefined ? { costUsd } : {}),
+    ...(total > 0 && costUsd !== undefined ? { costUsd } : {}),
   }));
-  const { usage: whole } = read;
-  const tokens = {
-    input: whole.input_tokens,
-    cacheRead: whole.cache_read_input_tokens ?? 0,
-    cacheWrite: whole.cache_creation_input_tokens ?? 0,
-    output: whole.output_tokens,
-    ...(whole.reasoning_tokens == null ? {} : { reasoning: whole.reasoning_tokens }),
-  };
+  // A total no model has a share of is the whole turn's.
+  const unshared = models.every((one) => !("costUsd" in one));
+  const whole = total > 0 && unshared ? { costUsd: total } : {};
+  const { usage: counts } = read;
+  const tokens = tokensOf({
+    input: counts.input_tokens,
+    cacheRead: counts.cache_read_input_tokens,
+    cacheWrite: counts.cache_creation_input_tokens,
+    output: counts.output_tokens,
+    reasoning: counts.reasoning_tokens,
+  });
   const [only, another] = models;
-  if (only === undefined) return usage([{ tokens }]);
   // Only the turn as a whole says what was thinking, which is the model's where one did it all.
-  return usage(another === undefined ? [{ ...only, tokens }] : models);
+  if (another === undefined) return usage([{ ...only, tokens, ...whole }]);
+  return usage("costUsd" in whole ? [...models, { model: "", ...whole }] : models);
 }

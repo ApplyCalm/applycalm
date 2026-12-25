@@ -22,6 +22,7 @@ if (args[0] === "debug" && args[1] === "models") {
 }
 
 const accountType = process.env["APPLYCALM_ACCOUNT_TYPE"] ?? "chatgpt";
+let accountReads = 0;
 const signedOut = process.env["APPLYCALM_SIGNED_OUT"] === "1";
 const send = (message: unknown) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -100,6 +101,11 @@ function handleRequest(method: unknown, id: unknown) {
     return;
   }
   if (method === "account/read") {
+    accountReads += 1;
+    if (accountReads > 1 && process.env["APPLYCALM_ONE_ACCOUNT_READ"] === "1") {
+      send({ id, error: { code: -1, message: "The account was read already." } });
+      return;
+    }
     send({
       id,
       result: { account: signedOut ? null : { type: accountType }, requiresOpenaiAuth: true },

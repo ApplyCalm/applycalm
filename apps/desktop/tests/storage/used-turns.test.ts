@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
-import { type UsageRow, usageFrom } from "@applycalm/core/usage";
+import { clearUsage, type UsageRow, usageFrom } from "@applycalm/core/usage";
 import type { Harness, SearchTurn } from "@applycalm/harness-bridge/harness";
 import type { ModelUse } from "@applycalm/harness-bridge/token-usage";
 import { Effect, ManagedRuntime } from "effect";
@@ -38,16 +38,24 @@ const SEARCH: SearchTurn = {
 interface Script {
   readonly told?: readonly (readonly ModelUse[])[];
   readonly ends?: Effect.Effect<string, Error>;
-  readonly starts?: boolean;
+  /** Waited for after the first of `told`. */
+  readonly between?: () => Promise<void>;
+  /** How often it says that it started, as Claude Code can say so again in one turn. */
+  readonly starts?: number;
 }
 
 /** A harness whose turn starts, then tells `told` one after another, and ends as `ends` says. */
-function telling({ told = [], ends = Effect.succeed("completed"), starts = true }: Script) {
+function telling(script: Script) {
+  const { told = [], ends = Effect.succeed("completed"), starts = 1, between } = script;
   const run = ({ started, usage }: Pick<SearchTurn, "started" | "usage">) =>
-    Effect.suspend(() => {
-      if (starts) started?.();
-      for (const used of told) usage?.(used);
-      return ends;
+    Effect.gen(function* () {
+      if (starts > 0) started?.();
+      for (const [at, used] of told.entries()) {
+        usage?.(used);
+        if (at === 0 && between !== undefined) yield* Effect.promise(between);
+        if (at + 1 < starts) started?.();
+      }
+      return yield* ends;
     });
   return (): Harness<unknown> => ({ runTurn: run, runSearch: run });
 }
@@ -85,7 +93,7 @@ void test("a turn keeps the last it told of each model, with who ran it and for 
     ];
     const { harness } = counting(setupOf(telling({ told: [[{ tokens: TOKENS }], last] })), counts);
     await search(
-      harness(undefined, false, { home: work.home, model: "made-up-small" }, { application: id }),
+      harness(undefined, false, { account: "work", model: "made-up-small" }, { application: id }),
     );
     const rows = await kept(workspace);
     const of = { turn: rows[0]?.turn, at: new Date(NOON).toISOString(), application: id };
@@ -111,6 +119,38 @@ void test("a turn keeps the last it told of each model, with who ran it and for 
       },
     ]);
     assert.ok(told > 0);
+  }));
+
+void test("counts deleted while a turn works stay deleted, though it goes on telling", () =>
+  inWorkspace(async (workspace) => {
+    const heard = Promise.withResolvers<void>();
+    const told = async () => {
+      if ((await kept(workspace))[0]?.input === TOKENS.input) heard.resolve();
+    };
+    const between = async () => {
+      await heard.promise;
+      await workspace(clearUsage);
+    };
+    const counts = { workspace, failed: never, told: () => void told() };
+    const later = [[{ tokens: TOKENS }], [{ tokens: { ...TOKENS, output: 90 } }]];
+    const { harness } = counting(setupOf(telling({ told: later, between, starts: 2 })), counts);
+    await search(harness(undefined));
+    assert.deepEqual(await kept(workspace), []);
+  }));
+
+void test("each of two accounts that share a home keeps its own counts", () =>
+  inWorkspace(async (workspace) => {
+    const twins = [work, { ...work, id: "second", name: "Second" }];
+    const setup = {
+      ...setupOf(telling({})),
+      settings: () => ({ ...SETTINGS, codexAccounts: twins }),
+    };
+    const { harness } = counting(setup, { workspace, failed: never, told: () => undefined });
+    for (const account of ["work", "second"])
+      await search(harness(undefined, false, { home: work.home, account }));
+    await search(harness(undefined, false, { home: undefined }));
+    const accounts = (await kept(workspace)).map(({ account }) => account);
+    assert.deepEqual([accounts.length, new Set(accounts)], [3, new Set(["work", "second", null])]);
   }));
 
 void test("a turn whose tool tells nothing is kept without a number", () =>
@@ -142,7 +182,7 @@ void test("a turn that never started keeps nothing, and one that failed keeps wh
   inWorkspace(async (workspace) => {
     const counts = { workspace, failed: never, told: () => undefined };
     const fails = Effect.fail(new Error("made up"));
-    const unstarted = counting(setupOf(telling({ ends: fails, starts: false })), counts);
+    const unstarted = counting(setupOf(telling({ ends: fails, starts: 0 })), counts);
     assert.equal((await search(unstarted.harness(undefined))).toString().includes("made up"), true);
     assert.deepEqual(await kept(workspace), []);
     const failed = counting(

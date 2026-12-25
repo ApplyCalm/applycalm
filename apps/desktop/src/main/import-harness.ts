@@ -232,6 +232,8 @@ export function chosenSetup(choice: CodexChoice) {
 
 /** The account and traits an application picked, which a run uses in place of Settings'. */
 export type PickedCodex = Omit<CodexChoice, "program" | "env" | "args"> & {
+  /** The account's id in the app, left out for the person's own, as two accounts can share a home. */
+  readonly account?: string;
   readonly openCode?: OpenCodeChoice;
   readonly piModel?: string;
   readonly cliModel?: string;

@@ -18,7 +18,6 @@ import {
   turnStartParams,
 } from "./session.ts";
 import { codexUsage } from "./usage.ts";
-import { AccountAnswer } from "./provider.ts";
 import { besidesTyped, type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
 import { isTyped, namesModels, typedSettings } from "./typed.ts";
 
@@ -45,9 +44,7 @@ const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
       const asksPictures = withPictures && (codex.ownSetup === true || namesModels(typed));
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      const model = yield* probeCodex(client, cwd, picked, asksPictures);
-      const { account } = yield* client.request("account/read", {}, AccountAnswer);
-      return { model, ...(account?.type === "apiKey" ? { ownKey: true as const } : {}) };
+      return yield* probeCodex(client, cwd, picked, asksPictures);
     }),
   );
 
