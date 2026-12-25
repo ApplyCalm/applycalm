@@ -178,6 +178,9 @@ function lineKept(
   };
   /** The line as kept. An application the person moved, settled or snoozed left it since. */
   const line = async () => {
+    // What a phone's Continue woke waits for the person's own again, once they removed the phone.
+    for (const [application, { pressed }] of asked)
+      if (pressed?.() === false && asked.delete(application)) changed(application);
     const [before, over] = [[...asked.keys()], [...unstarted]];
     const entries = await workspace(waitingLine);
     const waiting = new Set(entries.map((one) => one.application));
@@ -196,6 +199,13 @@ function lineKept(
   return { drop, line };
 }
 
+/** Ends the yes for a reset of `one`, which stays whose it was. A press starts it without one. */
+async function endsYes(workspace: Workspace, { limit, ...one }: Waiting): Promise<Waiting> {
+  const { application, phone } = one;
+  if (limit !== undefined) await workspace(joinLine(application, phone ? { phone } : {}));
+  return one;
+}
+
 /** Who is at work and who waits: the line as kept, and what is known of it. */
 function lineEntries(options: LineOptions) {
   const { workspace, kept, changed } = options;
@@ -210,15 +220,18 @@ function lineEntries(options: LineOptions) {
     const before = await entry(application);
     const phones = asks.phone !== undefined;
     // What the person asked for at the computer stays theirs, whatever a phone asks since.
-    const theirs = phones && before?.phone === undefined && asked.has(application);
+    const was = asked.get(application);
+    const theirs = phones && before?.phone === undefined && was && !was.pressed;
     const yes = before?.limit === undefined ? {} : { limit: before.limit };
     const given: Asks = theirs ? yes : asks;
     await workspace(joinLine(application, joinsAs(given, before)));
     const one = await entry(application);
     // They ask for it at the computer now, so nothing a phone asked for counts any more.
-    const phoned = before?.phone !== undefined || asked.get(application)?.phone !== undefined;
+    const phoned = before?.phone !== undefined || was?.phone !== undefined;
     const taken = !phones && phoned;
-    if (one !== undefined) await wake(one, given, taken ? "drop" : "keep");
+    // Whoever asks now asks for the turn itself, whichever phone woke the entry before.
+    const wakesIt: Asks = { ...given, pressed: undefined };
+    if (one !== undefined) await wake(one, wakesIt, taken ? "drop" : "keep");
     changed(application);
   };
   /** Keeps a request that still stands. One of a phone that may do nothing more leaves Try again. */
@@ -399,25 +412,27 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         if (one === undefined || chains.has(application) || !kept.room(application)) return false;
         // Whoever asked for it stays the one who did, as a phone may be removed before it starts.
         if (asker.phone !== undefined) {
-          begin(one);
+          asked.set(application, { ...asked.get(application), pressed: asker.still });
+          begin(await endsYes(options.workspace, one));
           return true;
         }
         // They press for it at the computer now, so it is no phone's any more. It also needs no yes
         // for a reset, which holds for one agent only.
         const { phone, limit: _yes, ...theirs } = one;
         await entries.takeOver(application);
-        if (phone?.again === true)
-          asked.set(application, { ...asked.get(application), again: true });
+        const { pressed: _phones, ...asks } = asked.get(application) ?? {};
+        asked.set(application, phone?.again === true ? { ...asks, again: true } : asks);
         begin(theirs);
         return true;
       });
     },
     goOn: async (asker = THE_PAGE) => {
+      const woken: Asks = asker.phone === undefined ? {} : { pressed: asker.still };
       await steps.inTurn(async () => {
         checkStill(asker);
         for (const one of await entries.line()) {
           if (asked.has(one.application) || chains.has(one.application)) continue;
-          await entries.wake(one, {});
+          await entries.wake(one, woken);
           // While another turn works none starts yet, and the page says they wait for it.
           changed(one.application);
         }

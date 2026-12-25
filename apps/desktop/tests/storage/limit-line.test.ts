@@ -10,6 +10,7 @@ import { endYes, limitYesOf } from "@applycalm/core/limit-yes";
 import { addRunEvent, endRun, runsOf, startRun } from "@applycalm/core/runs";
 import { waitingLine } from "@applycalm/core/waiting-line";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
+import { phoneAsker, THE_PAGE } from "../../src/main/asker.ts";
 import { askCvChanges } from "../../src/main/cv-ask.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
 import { limitShown } from "../../src/main/job-view.ts";
@@ -177,15 +178,20 @@ const CHANGES = {
       }),
     ),
 };
-for (const [how, change] of Object.entries(CHANGES))
-  void test(`Start now is the person's own ask, for an agent ${how}`, LIMIT, async (t) => {
+const PRESSES = [
+  ["the computer", "changed as the default", THE_PAGE],
+  ["the computer", "picked for it", THE_PAGE],
+  ["a phone", "changed as the default", phoneAsker(() => true, 9)],
+] as const;
+for (const [where, how, asker] of PRESSES)
+  void test(`Start now on ${where} is an ask of its own, for an agent ${how}`, LIMIT, async (t) => {
     const at = await app(t.signal);
     const { going } = await at.busy();
     await at.goesOn();
-    await change(at);
+    await CHANGES[how](at);
     const { line } = at.jobs;
     assert.ok(line);
-    const starting = line.startNow(at.application);
+    const starting = line.startNow(at.application, asker);
     // The one at work gives way, so its agent may end.
     at.release();
     assert.equal(await starting, true);
