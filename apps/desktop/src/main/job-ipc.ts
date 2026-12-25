@@ -211,11 +211,13 @@ function serveMessages(window: BrowserWindow, services: JobServices, ordered: Or
   const said = (message: AgentMessage) =>
     ordered(message.application, (current) => messaged(services, message, current));
   handle(window, CHANNELS.sendJobMessage, AgentMessageSchema, said);
-  // A message from the command line tool goes the same way, and a failure of it shows here.
-  handovers.serve(({ application, text }) => {
-    untilOver(workOf(CHANNELS.sendJobMessage), said({ application, text })).catch(
-      services.actionFailed,
-    );
+  // A message from the command line tool goes the same way, and a failure of it shows here. One
+  // whose turn comes after the tool said that it did not arrive is not kept.
+  handovers.serve(({ application, text }, inTime) => {
+    const keeping = ordered(application, async (current) => {
+      if (inTime()) await messaged(services, { application, text }, current);
+    });
+    untilOver(workOf(CHANNELS.sendJobMessage), keeping).catch(services.actionFailed);
   });
   // A message whose pictures are refused is no message at all, and nothing follows it.
   handle(window, CHANNELS.sendJobPictures, PicturedMessageSchema, (message) =>

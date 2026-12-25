@@ -13,6 +13,7 @@ import { sentJob } from "../../shared/sent-job.ts";
 import { startMainI18n } from "../main-i18n.ts";
 import { peekSettings } from "../settings-store.ts";
 import { listEntries, showEntry, VERSION } from "./entries.ts";
+import { TAKEN_MS } from "./handover.ts";
 import {
   CODES,
   helpLines,
@@ -23,7 +24,7 @@ import {
   stageLines,
 } from "./lines.ts";
 import { asJson, inLine } from "./plain.ts";
-import { startedFrom } from "./stage.ts";
+import { isEnd, type Stage, startedFrom } from "./stage.ts";
 import { type Command, type Handover, readMessage, readWords, type WrongText } from "./words.ts";
 
 /** What a command reaches outside the workspace: its terminal, the app and the clock. */
@@ -54,12 +55,13 @@ interface Run extends Outside {
 
 const POLL_MS = 1000;
 /**
- * How long an application stays the same with no turn before the wait ends. The workspace does not
- * say whether a turn that ended leads to another, and the app takes a few seconds to start one.
+ * How long an application stays the same with no turn at work before the wait ends. The workspace
+ * does not say whether a turn that ended leads to another, which the app starts in a few seconds,
+ * nor whether the app opens again and takes up a turn it closed on, which takes longer.
  */
-const IDLE_MS = 10_000;
-/** How long the open app has to keep a message it was handed. */
-const KEEP_MS = 10_000;
+const LIMITS_MS: Readonly<Partial<Record<Stage, number>>> = { idle: 10_000, cutOff: 60_000 };
+/** How long the app has to keep a message, with time to write one it took at the last moment. */
+const KEEP_MS = TAKEN_MS + 10_000;
 
 const read = <A, E>(
   { data }: Outside,
@@ -131,8 +133,8 @@ async function ended(run: Run, id: number, before?: Seen): Promise<number> {
   }
   const as = JSON.stringify(entry);
   const ms = before?.as === as ? before.ms + POLL_MS : 0;
-  const stage = entry.stage === "idle" && ms >= IDLE_MS ? "needsYou" : entry.stage;
-  if (stage === "goingOn" || stage === "idle") {
+  const stage = ms >= (LIMITS_MS[entry.stage] ?? Infinity) ? "needsYou" : entry.stage;
+  if (!isEnd(stage)) {
     await run.pause(POLL_MS);
     return ended(run, id, { as, ms });
   }
@@ -143,7 +145,8 @@ async function ended(run: Run, id: number, before?: Seen): Promise<number> {
 async function start(run: Run, words: string, wait: boolean): Promise<number> {
   const { t } = run.speech;
   const given = words === "-" ? await run.input() : { text: words };
-  const job = sentJob("text" in given ? given.text : "");
+  // Another program may put blank lines around it, which are no part of its length.
+  const job = sentJob("text" in given ? given.text.trim() : "");
   const link = job.kind === "link" ? linkTo(job.link) : undefined;
   if (job.kind !== "link" || link === undefined || readJobLink(link).kind !== "address")
     throw new NotDone(t("commandLine.notLink"));
@@ -164,27 +167,35 @@ function wrongText({ t }: Speech, wrong: WrongText): NotDone {
   return new NotDone(t("commandLine.notPlain"));
 }
 
-/** Whether the app kept `message` since `since`, asked until it did or its time is over. */
-async function isKept(run: Run, message: Handover, since: number): Promise<boolean> {
-  const from = new Date(since).toISOString();
-  const all = await read(run, messagesOf(Number(message.application)));
+/** The messages of `application`, or none while the app puts a restored workspace in place. */
+async function messagesNow(run: Run, application: string) {
+  try {
+    return await read(run, messagesOf(Number(application)));
+  } catch (error) {
+    if (error instanceof WorkspaceUnread) return [];
+    throw error;
+  }
+}
+
+/** Whether the app kept `message`, asked until it did or its time is over. */
+async function isKept(run: Run, message: Handover): Promise<boolean> {
+  const from = new Date(message.at).toISOString();
+  const all = await messagesNow(run, message.application);
   if (all.some(({ text, sentAt }) => text === message.text && sentAt >= from)) return true;
-  if (run.now() - since > KEEP_MS) return false;
+  if (run.now() - message.at > KEEP_MS) return false;
   await run.pause(POLL_MS / 5);
-  return isKept(run, message, since);
+  return isKept(run, message);
 }
 
 async function send(run: Run, application: string, words: string): Promise<number> {
   const { t } = run.speech;
   const given = words === "-" ? await run.input() : { text: words };
-  const message = "wrong" in given ? given : readMessage(application, given.text);
+  const message = "wrong" in given ? given : readMessage(application, given.text, run.now());
   if ("wrong" in message) throw wrongText(run.speech, message.wrong);
   await read(run, statusOf(Number(application)));
-  const since = run.now();
   const product = t("product");
   if (!run.handOver(message.kept)) throw new NotDone(t("commandLine.closed", { product }));
-  if (!(await isKept(run, message.kept, since)))
-    throw new NotDone(t("commandLine.unsure", { product }));
+  if (!(await isKept(run, message.kept))) throw new NotDone(t("commandLine.notArrived"));
   await say(run, t("commandLine.kept", { number: application }));
   return CODES.ready;
 }

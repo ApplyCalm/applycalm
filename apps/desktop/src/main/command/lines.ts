@@ -84,6 +84,8 @@ export const listLines = (speech: Speech, entries: readonly Entry[]): string[] =
 /** How far `entry` has come, where neither its status nor what it needs says so. */
 function stageWords({ t }: Speech, { stage, status, needs }: ShownEntry): string[] {
   if (stage === "goingOn" && status === "inProgress") return [t("commandLine.working")];
+  if (stage === "waits") return [t("line.waits")];
+  if (stage === "cutOff") return [t("run.endedWhy.cutOff")];
   if (stage === "stopped") return [t("commandLine.stopped")];
   if (stage !== "needsYou" || needs !== null) return [];
   return [t("commandLine.standsStill", { product: t("product") })];

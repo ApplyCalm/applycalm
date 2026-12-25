@@ -111,7 +111,7 @@ export function linedTurns(runs: Runs, starting: OneAtATime) {
     });
   const turns = nextTurnsOf(runs, starting, line?.up);
   const { unlessAtWork } = turns;
-  const resumes = resumed(runs, turns);
+  const resumes = resumed(runs, { ...turns, line });
   const { stillCurrent } = resumes;
   const waits = (application: number) => line?.waits(application) === true;
   const noted = noting(runs, {

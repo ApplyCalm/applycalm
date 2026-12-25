@@ -79,8 +79,9 @@ const HandoverSchema = Schema.Struct({
   command: Schema.Literal("send"),
   application: AgentMessageSchema.fields.application,
   text: AgentMessageSchema.fields.text.check(Schema.makeFilter(isPlain)),
+  at: Schema.Int,
 });
-/** A message the tool hands to the open app: its application and its words, and nothing else. */
+/** A message the tool hands to the open app: its application, its words and when it did so. */
 export type Handover = typeof HandoverSchema.Type;
 
 const readHandover = Schema.decodeUnknownOption(HandoverSchema);
@@ -91,14 +92,18 @@ export const handoverIn = (data: unknown): Handover | undefined =>
 
 export type WrongText = "noText" | "tooLong" | "notPlain";
 
-/** The message `given` is for `application`, trimmed as the message box trims it, or why not. */
+/**
+ * The message `given` is for `application`, handed over `at` a time and trimmed as the message box
+ * trims it, or why it is none.
+ */
 export function readMessage(
   application: string,
   given: string,
+  at: number,
 ): { readonly kept: Handover } | { readonly wrong: WrongText } {
   const text = given.replace(/\r\n?/g, "\n").trim();
   if (text === "") return { wrong: "noText" };
   if (text.length > MESSAGE_MAX) return { wrong: "tooLong" };
-  const kept = handoverIn({ command: "send", application, text });
+  const kept = handoverIn({ command: "send", application, text, at });
   return kept === undefined ? { wrong: "notPlain" } : { kept };
 }

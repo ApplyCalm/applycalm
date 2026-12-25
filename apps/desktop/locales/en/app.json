@@ -2270,7 +2270,7 @@
     "newer": "A newer version of {{product}} saved your applications. Use the command that came with that version.",
     "noApplication": "No application has the number {{number}}.",
     "closed": "{{product}} is not open, so the message was not sent. Open it, then send the message again.",
-    "unsure": "{{product}} did not say that it kept the message. Look in the application before you send it again.",
+    "notArrived": "Your message did not arrive. Look up the number of the application again, as a restored backup can change it. Then send the message once more.",
     "broke": "This did not work. The reason:",
     "empty": "You have no applications yet.",
     "kept": "Your message is in application {{number}}.",

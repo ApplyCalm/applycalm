@@ -4,6 +4,7 @@ import type { DueTurn } from "@applycalm/core/fit";
 import { type GoesOn, goesOn } from "@applycalm/core/resume";
 import { goOn, type NextTurns } from "./job-next.ts";
 import type { goingTurns } from "./job-going.ts";
+import type { JobLine } from "./job-line.ts";
 import type { ReaderManager } from "./job-readers.ts";
 import type { Current, JobRunOptions } from "./job-run.ts";
 import type { Workspace } from "./workspace.ts";
@@ -13,7 +14,8 @@ export interface Resumed {
    * Goes on with the applications the app closed on (resume.ts), one after another, each only while
    * no turn is at work, so a turn the person started since keeps the tab. One the person moved,
    * snoozed or went on with while it waited is left as it is. Once a fill has a form in the tab, no
-   * other application's turn takes the tab from it, and the rest wait for Continue.
+   * other application's turn takes the tab from it, and the rest wait for Continue. The line starts
+   * nothing from this call on until the last is over, so whatever is asked for meanwhile waits.
    */
   readonly goOnAfterRestart: (going: readonly GoesOn[]) => Promise<void>;
   /** Whether the person asked anything of `application`, or a run of it started, since the start. */
@@ -24,6 +26,8 @@ export interface Resumed {
 
 interface Turns {
   readonly next: NextTurns;
+  /** The line the other applications wait in. None with one tab for all. */
+  readonly line?: Pick<JobLine, "holds"> | undefined;
   readonly stillCurrent: (application: number) => Current;
 }
 
@@ -37,7 +41,7 @@ interface Started {
 }
 
 /** What goes on after a start, and `kept`, which keeps a word of the person's on an application. */
-export function resumed(runs: Started, { next, stillCurrent }: Turns) {
+export function resumed(runs: Started, { next, stillCurrent, line }: Turns) {
   const { workspace, takeFailed, changed } = runs.options;
   // The applications the person asked something of since the app started.
   const requested = new Set<number>();
@@ -56,13 +60,26 @@ export function resumed(runs: Started, { next, stillCurrent }: Turns) {
     asks: { atOnce: true },
     runTurn: (scope) => next.runIfIdle({ ...scope, stands: () => goes(scope.application) }),
   };
+  /** Holds the line for `one`, if there is one, until the call this gives back. */
+  const holds = (one: GoesOn | undefined) =>
+    (one && line?.holds(one.application)) ?? (() => undefined);
   const resumes: Resumed = {
     goOnAfterRestart: async (going) => {
-      for (const { application, link } of going)
-        if (await goes(application))
-          await runs.going
-            .through(application, () => goOn(alone, application, link))
-            .catch(takeFailed);
+      let release = holds(going[0]);
+      try {
+        for (const [at, { application, link }] of going.entries()) {
+          if (await goes(application))
+            await runs.going
+              .through(application, () => goOn(alone, application, link))
+              .catch(takeFailed);
+          // The next one holds the line before this one lets go, so no other starts in between.
+          const before = release;
+          release = holds(going[at + 1]);
+          before();
+        }
+      } finally {
+        release();
+      }
     },
     touched: (application) => requested.has(application) || runs.latestRun.has(application),
     stillCurrent: (application) => {
