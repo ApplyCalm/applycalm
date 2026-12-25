@@ -25,6 +25,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 ## Log
 
 - 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. A program the tool leaves behind can't keep the turn waiting.
+- 2026-12-25 A kept answer of a provider goes with the version it is of. Sign in in the agent menu and Install wait for this visit’s check, and Check again starts a new one after any still under way.
 - 2026-12-25 The tests of Change account and of the menu's models wait for the tool's own answer, and the menu's test restarts on the settings the app saved.
 - 2026-12-25 Settings' Providers tells an old answer from a new one, with a loader on a slow row and words in the header. Check again asks the open tool for its models, and Sign in, Sign out and the set-up wait for this visit's answer.
 - 2026-12-25 The field for the OpenAI API key takes the keyboard as it opens, so an Enter pressed at once counts, and its tests no longer race a short message.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone's page of an application whose page is gone has a button back to the application.
 - 2026-12-25 The four sheets of the phone's live page share one inset, and at large text the title and Cancel of a list scroll with its rows.
 - 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
-- 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.

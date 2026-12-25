@@ -632,3 +632,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 705. Done. The field for the OpenAI API key could lose the keyboard to Add account's dialog a few milliseconds after it opened, so an Enter pressed at once did nothing. The field now takes the keyboard as it opens.
 706. Done. `key-dialog.e2e.ts` waited for a message that stood for about 330 ms and missed it on a busy computer. The stand-in now holds its next read until the test has seen the message.
+
+## What the providers said last
+
+707. Ask Pi for its models again when the API keys it can use have changed since the last answer.
+708. End a run whose agent no longer has the picked model with words that say to pick another one, as a dropped reasoning level does. Claude Code, Antigravity, Grok Build, Kiro, OpenCode and Pi only say that they couldn’t finish the step and to choose another agent. It needs a run-end reason of its own, which an older build can’t read, in both languages and on the phone.

@@ -18,16 +18,19 @@ interface StatusProps {
 export function CliStatusLine({
   provider,
   state,
+  waiting = false,
   empty = false,
 }: Pick<NonNullable<ModelBrowser["directStatus"]["cli"]>, "provider" | "state"> & {
+  /** Whether `state` is the last visit's answer, on which no sign-in starts. */
+  readonly waiting?: boolean;
   readonly empty?: boolean;
 }) {
   const { t } = useTranslation();
   const words = cliWords(t, provider);
   // Where the line stands under the account's own row, that row has the sign-in.
   const again = asksSignIn(useProviderSignIn(provider).state) && !empty;
-  if (state === "failed" && again) return <ToolSignIn provider={provider} told />;
-  if (state === "signedOut") return <ToolSignIn provider={provider} />;
+  if (state === "failed" && again) return <ToolSignIn provider={provider} waiting={waiting} told />;
+  if (state === "signedOut") return <ToolSignIn provider={provider} waiting={waiting} />;
   if (state === "failed") return <p>{t("settings.providers.cli.failed", words)}</p>;
   if (state === "missing") return <p>{t("settings.providers.cli.missing", words)}</p>;
   return empty ? <p>{t("settings.providers.cli.empty", words)}</p> : null;

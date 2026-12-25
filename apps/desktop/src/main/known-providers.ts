@@ -22,7 +22,12 @@ export const StampSchema = Schema.Struct({
 });
 export type Stamp = typeof StampSchema.Type;
 
-const Kept = Schema.Struct({ stamp: StampSchema, entry: KnownEntrySchema });
+const Kept = Schema.Struct({
+  stamp: StampSchema,
+  entry: KnownEntrySchema,
+  /** The version of the tool the answer is of, once a check said it. */
+  version: Schema.optionalKey(Schema.String),
+});
 type Kept = typeof Kept.Type;
 const FileSchema = Schema.Struct({ version: Schema.Literal(1), kept: Schema.Array(Kept) });
 const readFileJson = Schema.decodeUnknownOption(Schema.fromJsonString(FileSchema));
@@ -47,16 +52,16 @@ function providerOf(entry: KnownEntry): ProviderId {
 const accountIn = (entry: KnownEntry): CodexAccountRef =>
   entry.kind === "codex" ? entry.account : null;
 
-const keyOf = (entry: KnownEntry) =>
-  [entry.kind, providerOf(entry), accountIn(entry) ?? ""].join("\n");
+const keyFor = (kind: KnownEntry["kind"], provider: ProviderId, account: CodexAccountRef = null) =>
+  [kind, provider, account ?? ""].join("\n");
+
+const keyOf = (entry: KnownEntry) => keyFor(entry.kind, providerOf(entry), accountIn(entry));
+
+const sameFile = (one: Stamp, other: Stamp) =>
+  one.tool === other.tool && one.changed === other.changed && one.size === other.size;
 
 const same = (one: Stamp | undefined, other: Stamp | undefined) =>
-  one !== undefined &&
-  other !== undefined &&
-  one.tool === other.tool &&
-  one.changed === other.changed &&
-  one.size === other.size &&
-  one.home === other.home;
+  one !== undefined && other !== undefined && sameFile(one, other) && one.home === other.home;
 
 function saved({ file, failed }: KnownOptions): readonly Kept[] {
   try {
@@ -82,31 +87,41 @@ function save({ file, failed }: KnownOptions, kept: readonly Kept[]): void {
 export type Told = (entry: KnownEntry | undefined) => void;
 
 /**
- * The keys of what an older version of `entry`'s tool said. A tool behind an unchanged file, such
- * as a version manager's, can still be another version. `newer` holds what was read since the tool
- * last said its version, so it may be the new version's.
+ * Keeps an answer with the version it is of. A tool behind an unchanged file, such as a version
+ * manager's, can still be another version, and what the older one said goes.
  */
-function outdated(all: ReadonlyMap<string, Kept>, newer: Set<string>, entry: KnownEntry) {
-  const own = keyOf(entry);
-  if (entry.kind !== "tool") {
-    newer.add(own);
-    return [];
-  }
-  const last = all.get(own)?.entry;
-  const read = [...all].flatMap(([key, kept]) =>
-    key !== own && providerOf(kept.entry) === entry.overview.id ? key : [],
-  );
-  const old = read.filter((key) => !newer.has(key));
-  for (const key of read) newer.delete(key);
-  const upgraded = last?.kind === "tool" && last.overview.version !== entry.overview.version;
-  return upgraded ? old : [];
+function byVersion(all: Map<string, Kept>) {
+  let turn = 0;
+  const cameAt = new Map<string, number>();
+  /** `version` answered a check from turn `began`, so what came since then is that version's. */
+  const found = (tool: ProviderId, version: string, began: number) => {
+    for (const [key, kept] of all) {
+      if (kept.entry.kind === "tool" || providerOf(kept.entry) !== tool) continue;
+      const since = (cameAt.get(key) ?? 0) > began;
+      if (since || kept.version === undefined) all.set(key, { ...kept, version });
+      else if (kept.version !== version) all.delete(key);
+    }
+  };
+  return {
+    begin: () => ++turn,
+    keep: (stamp: Stamp, entry: KnownEntry, began: number) => {
+      const own = keyOf(entry);
+      const said = entry.kind === "tool" ? entry.overview.version : "";
+      const last = all.get(keyFor("tool", providerOf(entry)));
+      // A check that could not read the version leaves the one from before, of the same file.
+      const version = said || (last && sameFile(last.stamp, stamp) ? last.version : undefined);
+      if (said !== "") found(providerOf(entry), said, began);
+      all.set(own, { stamp, entry, ...(version === undefined ? {} : { version }) });
+      cameAt.set(own, ++turn);
+    },
+  };
 }
 
 export function knownProviders(options: KnownOptions) {
   const { stampOf, quitting } = options;
   const all = new Map(saved(options).map((kept) => [keyOf(kept.entry), kept]));
   const listeners = new Set<(known: KnownProviders) => void>();
-  const newer = new Set<string>();
+  const versions = byVersion(all);
 
   /** The answers that still hold. The others leave the memory, and the file with its next write. */
   const now = (): KnownProviders => {
@@ -133,14 +148,14 @@ export function knownProviders(options: KnownOptions) {
     /** Notes which tool and home a check asks, for what it answers. */
     asking: (provider: ProviderId, account: CodexAccountRef = null): Told => {
       const stamp = stampOf(provider, account);
+      const began = versions.begin();
       return (entry) => {
         if (quitting.aborted) return;
         if (entry === undefined || stamp === undefined) return;
         // The tool or the account changed while the check ran, so its answer is about neither, and
         // what was known of the old one goes.
         if (!same(stamp, stampOf(provider, account))) return changed();
-        for (const key of outdated(all, newer, entry)) all.delete(key);
-        all.set(keyOf(entry), { stamp, entry });
+        versions.keep(stamp, entry, began);
         changed();
       };
     },

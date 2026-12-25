@@ -21,12 +21,12 @@ export function useCliPicker(props: ModelProps, open: boolean) {
 export type CliPicker = ReturnType<typeof useCliPicker>;
 
 /** What the person sees of a provider in its own tab. No other tab waits for it. */
-export function cliStatus(view: string, { providers, viewOf, retry }: CliPicker) {
+export function cliStatus(view: string, { providers, viewOf, waiting, retry }: CliPicker) {
   const provider = providers.find((id) => id === view);
   if (!provider) return undefined;
   const catalog = viewOf(provider);
   const state = catalog === "loading" ? catalog : catalog.state;
-  return { provider, state, retry: () => retry(provider) };
+  return { provider, state, waiting: waiting(provider), retry: () => retry(provider) };
 }
 
 /**

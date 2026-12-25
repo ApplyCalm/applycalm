@@ -94,19 +94,51 @@ void test("a tool that is missing or signed out says which, and is asked again n
   assert.equal(calls(), 2);
 });
 
+void test("a new check starts after one already under way, whose answer may be older", async () => {
+  const { bin, services, calls } = computer("under-way");
+  plantCli(bin, "grok");
+  const catalogs = cliCatalog();
+  const { signal } = new AbortController();
+  const first = catalogs.read(services, signal, { provider: "grok" });
+  const again = [1, 2].map(() =>
+    catalogs.read(services, signal, { provider: "grok", fresh: true }),
+  );
+  const [old, ...anew] = await Promise.all([first, ...again]);
+  assert.equal(calls(), 2, "both new checks share one read, after the first");
+  assert.equal(anew[0], anew[1]);
+  assert.notEqual(old, anew[0]);
+});
+
+/** One start of the app on the computer whose tools are in `bin`. */
+const startIn = (bin: string, quitting: AbortSignal) => {
+  const known = knownProviders({
+    file: join(bin, "known.json"),
+    stampOf: () => ({ tool: null, changed: 0, size: 0, home: bin }),
+    failed: (error) => assert.fail(String(error)),
+    quitting,
+  });
+  return { known, catalogs: cliCatalog(Date.now, known) };
+};
+
+void test("a list that failed is not known at the next start, and takes the last one along", async () => {
+  const { bin, services } = computer("failed");
+  plantCli(bin, "grok");
+  const { signal } = new AbortController();
+  const { known, catalogs } = startIn(bin, signal);
+  await catalogs.read(services, signal, { provider: "grok" });
+  assert.equal(known.now().length, 1);
+  writeFileSync(join(bin, "models"), "  - ~odd\n");
+  const { state } = await catalogs.read(services, signal, { provider: "grok", fresh: true });
+  assert.equal(state, "failed");
+  assert.deepEqual(known.now(), []);
+  assert.deepEqual(startIn(bin, signal).known.now(), []);
+});
+
 void test("the next start lists the models the last one read, and asks the tool anew", async () => {
   const { bin, services, calls } = computer("restart");
   plantCli(bin, "grok");
   const { signal } = new AbortController();
-  const start = () => {
-    const known = knownProviders({
-      file: join(bin, "known.json"),
-      stampOf: () => ({ tool: null, changed: 0, size: 0, home: bin }),
-      failed: (error) => assert.fail(String(error)),
-      quitting: signal,
-    });
-    return { known, catalogs: cliCatalog(Date.now, known) };
-  };
+  const start = () => startIn(bin, signal);
   const catalog = await start().catalogs.read(services, signal, { provider: "grok" });
   const { known, catalogs } = start();
   assert.deepEqual(known.now(), [{ kind: "cli", provider: "grok", catalog }]);
