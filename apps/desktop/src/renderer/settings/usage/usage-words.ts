@@ -1,0 +1,89 @@
+// The words of the Usage page, each from a message key written out in full.
+import type { TFunction } from "i18next";
+import type { CodexAccount, Language } from "../../../shared/settings.ts";
+import type { UsageRow, WorkedOn } from "../../../shared/usage.ts";
+import { clock, compact, count, dayMonth, dollars, listed, type Locale } from "../../format.ts";
+import { providerName } from "../providers/provider-words.ts";
+import type { Bucket, Figures, Kinds, Measure, Period } from "./figures.ts";
+
+export interface Speak {
+  readonly t: TFunction;
+  readonly locale: Locale;
+  readonly language: Language;
+}
+
+/** How much was used: tokens, Kiro's credits, or both beside each other. */
+export function amountWords({ t, locale, language }: Speak, { tokens, credits }: Figures): string {
+  const told = [
+    ...(tokens === null ? [] : [compact(tokens, locale)]),
+    ...(credits === null
+      ? []
+      : [t("usage.credits", { count: credits, n: count(credits, locale) })]),
+  ];
+  return told.length === 0 ? t("usage.untold") : listed(told, language);
+}
+
+/** What was paid on the person's own keys, or why there is no figure. */
+export function paidWords({ t, locale }: Speak, { paid, unpriced }: Figures): string {
+  if (paid === null) return unpriced > 0 ? t("usage.noPrice") : t("usage.none");
+  return unpriced > 0 ? t("usage.atLeast", { cost: dollars(paid, locale) }) : dollars(paid, locale);
+}
+
+export const measureWords = (speak: Speak, figures: Figures, measure: Measure): string =>
+  measure === "tokens" ? amountWords(speak, figures) : paidWords(speak, figures);
+
+/** The hour or the day of a column, as short as an axis needs. */
+export const bucketWords = ({ from }: Bucket, days: Period, locale: Locale): string =>
+  days === 1 ? clock(new Date(from), locale) : dayMonth(new Date(from), locale);
+
+export function periodWords(t: TFunction, days: Period): string {
+  const words: Record<Period, string> = {
+    1: t("usage.period.day"),
+    7: t("usage.period.week"),
+    30: t("usage.period.month"),
+    90: t("usage.period.quarter"),
+  };
+  return words[days];
+}
+
+/** The kinds of tokens, each with what it means, in the order a turn uses them. */
+export const kindWords = (
+  t: TFunction,
+): readonly { readonly kind: keyof Kinds; readonly name: string }[] => [
+  { kind: "input", name: t("usage.kinds.input") },
+  { kind: "cacheRead", name: t("usage.kinds.cacheRead") },
+  { kind: "cacheWrite", name: t("usage.kinds.cacheWrite") },
+  { kind: "thinking", name: t("usage.kinds.thinking") },
+  { kind: "written", name: t("usage.kinds.written") },
+];
+
+export const modelWords = (t: TFunction, model: string): string =>
+  model === "" ? t("usage.unnamedModel") : model;
+
+/** The account a row is of: a Codex account by the person's name for it, else the provider. */
+export function accountWords(
+  t: TFunction,
+  { provider, account }: Pick<UsageRow, "provider" | "account">,
+  accounts: readonly CodexAccount[],
+): string {
+  const name = providerName(t, provider);
+  if (account === null) return name;
+  const known = accounts.find(({ id }) => id === account);
+  return t("settings.providers.accountTitle", {
+    provider: name,
+    name: known?.name ?? t("usage.removedAccount"),
+  });
+}
+
+/** What a row was used for: an application by its role and company, or the reading of the CVs. */
+export function workWords(
+  t: TFunction,
+  { work, application }: Pick<UsageRow, "work" | "application">,
+  worked: readonly WorkedOn[],
+): string {
+  if (work === "cv") return t("usage.readingCvs");
+  if (application === null) return t("usage.deletedApplications");
+  const { company, role } = worked.find(({ id }) => id === application) ?? {};
+  if (company && role) return t("usage.roleAt", { role, company });
+  return role || company || t("usage.unnamedApplication");
+}

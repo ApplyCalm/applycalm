@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { AgentUsed } from "@applycalm/core/run-events";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import type { Harness } from "@applycalm/harness-bridge/harness";
@@ -13,6 +14,7 @@ import { heardLimits, hearing } from "../../src/main/heard-limits.ts";
 import { fakeTurns, importHarness, type PickedCodex } from "../../src/main/import-harness.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { signInChanged } from "../../src/main/limit-sign-ins.ts";
+import { type UsageState, watchUsage } from "../../src/renderer/settings/usage/use-usage.ts";
 import { sameLimit } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { toolsOf } from "./tools-of.ts";
@@ -77,6 +79,37 @@ void test("each account's limits are kept apart, one told of at a time beside th
     { provider: "codex", account: "work", windows: [{ ...FIVE_HOURS, heardAt: at(0) }] },
     { provider: "claude", account: null, windows: claude },
   ]);
+});
+
+void test("the Usage page shows a limit as soon as a tool told of it, though no count came with it", async () => {
+  const providers = { data: DATA };
+  const app = hearing({ harness: tellsWeek, providers, settings: () => SETTINGS }, () => NOON);
+  const states: UsageState[] = [];
+  const stop = watchUsage(
+    {
+      getUsage: async () => ({ rows: [], applications: [], prices: [], keptDays: 92 }),
+      // As usage-ipc.ts tells the page.
+      onUsageChanged: (listener) => {
+        app.onHeard(listener);
+        return () => undefined;
+      },
+      getLimits: async () => app.heard(),
+      onLimitsChanged: () => () => undefined,
+    },
+    7,
+    (state) => states.push(state),
+  );
+  const limits = () => {
+    const state = states.at(-1);
+    return typeof state === "object" ? state.limits : state;
+  };
+  await setImmediate();
+  assert.deepEqual(limits(), []);
+  await Effect.runPromise(app.harness(undefined, false, undefined).runSearch(SEARCH));
+  await setImmediate();
+  stop();
+  const week = { ...WEEK, heardAt: at(0) };
+  assert.deepEqual(limits(), [{ provider: "codex", account: null, windows: [week] }]);
 });
 
 void test("a limit is forgotten once it reset, and one of a removed account is not shown", () => {

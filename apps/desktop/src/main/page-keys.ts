@@ -15,6 +15,7 @@ import {
   PREVIOUS_APPLICATION,
   SETTINGS,
   SIDEBAR_TOGGLE,
+  USAGE,
 } from "../shared/chords.ts";
 import { WIDE } from "../shared/browser.ts";
 
@@ -23,6 +24,7 @@ const CHORDS = [
   PALETTE,
   SIDEBAR_TOGGLE,
   SETTINGS,
+  USAGE,
   PREVIOUS_APPLICATION,
   NEXT_APPLICATION,
   ADDRESS,

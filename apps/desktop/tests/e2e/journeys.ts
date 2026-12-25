@@ -101,6 +101,10 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
     file: "workspace-read.e2e.ts",
     title: "a failed refresh after Settings keeps the feed and offers retry in ${language}",
   },
+  "settings/usage": {
+    file: "usage.e2e.ts",
+    title: "in ${language}, what an agent used is counted for its application, priced and cleared",
+  },
   "settings/shortcuts": {
     file: "app-shortcuts.e2e.ts",
     title: "a web page gives the app its shortcuts and keeps its own keys (${language})",

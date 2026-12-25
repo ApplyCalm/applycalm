@@ -35,6 +35,8 @@ export const EFFORT: Chord = { letter: "e", shift: true };
 export const SIDEBAR_TOGGLE: Chord = { letter: "b", shift: false };
 /** `mod+,`, where a Mac's apps and T3 Code's menu open their settings. */
 export const SETTINGS: Chord = { letter: ",", shift: false, place: "Comma" };
+/** T3 Code's `mod+u`, which opens the Usage page. */
+export const USAGE: Chord = { letter: "u", shift: false };
 /** T3 Code's `mod+shift+[` and `mod+shift+]`, the thread before and after, here the application. */
 export const PREVIOUS_APPLICATION: Chord = { letter: "[", shift: true, place: "BracketLeft" };
 export const NEXT_APPLICATION: Chord = { letter: "]", shift: true, place: "BracketRight" };
