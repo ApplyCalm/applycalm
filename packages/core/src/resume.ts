@@ -84,6 +84,13 @@ export const goesOn = Effect.gen(function* () {
   return going;
 });
 
+/** Whether a turn of any application is at work, as the workspace has it. */
+export const anyAtWork = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const working = yield* sql`SELECT 1 FROM agent_runs WHERE state = 'working' LIMIT 1`;
+  return working.length > 0;
+});
+
 interface WorkingRow {
   readonly id: number;
   readonly application: number;

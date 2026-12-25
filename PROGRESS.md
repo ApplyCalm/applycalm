@@ -43,6 +43,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The first test of the job words stands below the constants it reads, so it runs again.
 - 2026-12-24 In a narrow menu of models, the note for screen readers on the picked model stays inside its row.
 - 2026-12-24 In a narrow window the buttons of an error stand under its words, which had little room since the button Open Your data came.
+- 2026-12-25 A message from `applycalm-cli send` that comes as the app starts waits for the turns the app goes on with. It is dropped when that start restores a backup, and `send` says so. `start --wait` ends one minute after a quit when nobody opens the app again, and `start -` takes a link with blank lines around it.
 - 2026-12-25 A message from `applycalm-cli send` that comes while the app still starts waits until the app takes messages, and is not lost. At most 20 wait, in their order.
 - 2026-12-25 `applycalm-cli start -` reads a link from standard input, the way to give one on Windows, where a terminal can cut it at `&` and run the rest. `start` opens nothing when a newer version saved the workspace, and says that it gave the link to the app.
 - 2026-12-25 The wait of `applycalm-cli start --wait` ends when nothing more happens by itself: the person took the application out of the line, its posting closed, or its turn led to no other. It goes on after a quit when the app takes the work up again.
@@ -72,4 +73,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Run on a yes only the steps its card showed, and hold a no to an option wherever the page moves it in its list.
 - 2026-12-24 Keep what the agent read of the page and its other frames when one frame loads another page, so an allowed step still runs.
 - 2026-12-24 Say in the specs what is read just before a yes is used, what a yes to an option covers and when a no comes back, with new pictures of the cards and the picker.
-- 2026-12-24 Say "Waiting for you" on the browser's bar while a card waits, name several steps and a refused one on their cards, and turn both buttons on once the window has shown the card for a second.

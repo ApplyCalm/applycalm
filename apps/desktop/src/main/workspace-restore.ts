@@ -398,11 +398,12 @@ async function putBack(
  * The workspace's folder in `data`. When the person chose a copy to restore, the present workspace
  * moves aside first and the copy takes its place. When a start could not make both moves, or never
  * got to `keepRestored`, the next one opens the workspace of before, and `undone` hears where the
- * restored one is.
+ * restored one is. `swaps` is called right before another workspace takes the place of the one there.
  */
 export async function workspaceFolder(
   data: string,
   undone: (kept: string) => void = () => undefined,
+  swaps: () => void = () => undefined,
 ): Promise<string> {
   const folder = join(data, WORKSPACE);
   const names = await readdir(data);
@@ -417,10 +418,12 @@ export async function workspaceFolder(
   const tried = triedAside(data);
   const moved = tried !== undefined && existsSync(folder) && existsSync(join(data, tried));
   if (tried !== undefined && (staged === undefined || !moved)) {
+    if (existsSync(join(data, tried))) swaps();
     await putBack(data, tried, staged, undone);
     return folder;
   }
   if (staged === undefined) return folder;
+  swaps();
   if (existsSync(folder)) {
     const aside = free(asideOf(data, STAGED.exec(staged)?.[1] ?? ""));
     await writePrivateFile(join(data, TRIED), basename(aside), { flush: true });

@@ -12,11 +12,13 @@ import { setSnoozed } from "@applycalm/core/threads";
 import { moveApplication } from "@applycalm/core/tracking";
 import { ManagedRuntime } from "effect";
 import { goingTurns } from "../../src/main/job-going.ts";
+import { jobLine } from "../../src/main/job-line.ts";
 import type { NextTurns } from "../../src/main/job-next.ts";
 import { dueShown, resumed } from "../../src/main/job-resume.ts";
 import type { AnyScope } from "../../src/main/job-run.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { testFolder } from "./folder.ts";
+import { LIMIT } from "./job-line-setup.ts";
 
 const folder = testFolder("job-resume");
 
@@ -155,6 +157,93 @@ void test("a turn that waits to start does not once the person snoozed or settle
     await goOnAfterRestart(await workspace(goesOn));
     assert.deepEqual(steps, wholeTurns(last));
   }));
+
+/** The app after a start with its line, where a turn starts only while no other works. */
+function linedApp(workspace: Workspace) {
+  const steps: string[] = [];
+  const working = new Set<number>();
+  const ended = new Map<number, () => void>();
+  const during = new Map<number, () => void>();
+  const turn = async (application: number) => {
+    if (working.size > 0) return false;
+    working.add(application);
+    steps.push(`starts ${String(application)}`);
+    const run = await workspace(startRun(application, "codex"));
+    during.get(application)?.();
+    await workspace(endRun(run, "ended"));
+    steps.push(`ends ${String(application)}`);
+    working.delete(application);
+    ended.get(application)?.();
+    return false;
+  };
+  const line = jobLine({
+    workspace,
+    kept: { room: () => true, waiting: () => 0 },
+    changed: () => undefined,
+    failed: takeFailed,
+    quitting: { now: false },
+    latestRun: () => undefined,
+    refused: async () => undefined,
+    start: async ({ application }) => {
+      await turn(application);
+    },
+  });
+  const next: NextTurns = {
+    workspace,
+    folder,
+    changed: () => undefined,
+    playbooks: [],
+    appLanguage: () => "en",
+    line: line.up,
+    runTurn: ({ application }) => turn(application),
+    runIfIdle: ({ application }) => turn(application),
+  };
+  const { goOnAfterRestart } = resumed(
+    {
+      options: { workspace, takeFailed, changed: () => undefined },
+      latestRun: new Map(),
+      going: goingTurns(() => undefined),
+      control: new Map(),
+      readers: { currentApplication: () => undefined },
+    },
+    { next, stillCurrent: () => Object.assign(() => true, { unsent: () => true }), line },
+  );
+  /** Asks for a turn of `application`, as a message does, and answers once that turn is over. */
+  const message = (application: number) => {
+    const over = new Promise<void>((done) => ended.set(application, done));
+    return Promise.all([
+      line.up(application, {}, async () => {
+        await turn(application);
+      }),
+      over,
+    ]);
+  };
+  return { steps, during, goOnAfterRestart, message };
+}
+
+void test(
+  "a message sent as the app starts takes the place of no turn the app closed on",
+  LIMIT,
+  () =>
+    restarted("message-first", async ({ workspace }) => {
+      const first = await cutOffJob(workspace, "first");
+      const last = await cutOffJob(workspace, "last");
+      await workspace(endWorkingRuns);
+      const early = await cutOffJob(workspace, "early");
+      const meanwhile = await cutOffJob(workspace, "meanwhile");
+      await workspace(endWorkingRuns);
+      const { steps, during, goOnAfterRestart, message } = linedApp(workspace);
+      const going = (await workspace(goesOn)).slice(0, 2);
+      const sent: Promise<unknown>[] = [];
+      // One message comes right as the app is open, and one between the two turns.
+      during.set(first, () => void sent.push(message(meanwhile)));
+      const resumes = goOnAfterRestart(going);
+      sent.push(message(early));
+      await resumes;
+      await Promise.all(sent);
+      assert.deepEqual(steps, wholeTurns(first, last, early, meanwhile));
+    }),
+);
 
 void test("an application in the line offers no Continue, and offers Continue once it leaves", () => {
   const due = { due: "job", left: true } as const;

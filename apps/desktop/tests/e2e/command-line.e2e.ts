@@ -9,8 +9,10 @@ import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { addApplication } from "@applycalm/core/applications";
+import { runsOf, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { Effect, Schema } from "effect";
+import type { SqlClient } from "effect/sql";
 import { MESSAGE_MAX } from "../../src/shared/job.ts";
 import { startFormServer } from "../forms/server.ts";
 import {
@@ -139,21 +141,41 @@ async function withOpened(userData: string, work: () => Promise<void>): Promise<
   }
 }
 
+const adding = (roleTitle: string, sourceUrl: string) => {
+  const { company } = JOB;
+  return addApplication({
+    company,
+    roleTitle,
+    location: null,
+    sourceUrl,
+    status: "in_progress",
+  });
+};
+
 void test(
-  "a link opens the closed app, which keeps a message from its first moment",
+  "a link opens the closed app, which keeps an early message and first goes on with its own turn",
   LIMIT,
   async () => {
     const userData = freshFolder("command-line-closed");
     const workspace = join(userData, "workspace");
     mkdirSync(workspace, { recursive: true });
-    const { company, role: roleTitle } = JOB;
-    const saved = { company, roleTitle, location: null, sourceUrl: LINK, status: "ready" } as const;
-    await Effect.runPromise(addApplication(saved).pipe(Effect.provide(storageLayer(workspace))));
+    const store = <A, E>(work: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+      Effect.runPromise(work.pipe(Effect.provide(storageLayer(workspace))));
+    const messaged = await store(adding(JOB.role, LINK));
+    // The app closed on a turn of the other one, which goes on by itself at the next start.
+    const cutOff = await store(adding("Baker", FORM));
+    await store(startRun(cutOff, "codex"));
     const { code, said } = await tool(userData, ["start", LINK]);
     assert.equal(code, 0, said);
     await withOpened(userData, async () => {
-      const early = await tool(userData, ["send", "1", "Lead with the map work."]);
+      const early = await tool(userData, ["send", String(messaged), "Lead with the map work."]);
       assert.equal(early.code, 0, early.said);
+      const begun = await until(
+        "turn of the message",
+        async () => (await store(runsOf(messaged)))[0],
+      );
+      const [, wentOn] = await store(runsOf(cutOff));
+      assert.ok(wentOn && wentOn.id < begun.id, "the turn the app closed on went on first");
     });
   },
 );

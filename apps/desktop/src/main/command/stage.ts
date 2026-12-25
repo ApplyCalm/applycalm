@@ -7,7 +7,7 @@ import {
 } from "@applycalm/core/applications";
 import { type Attention, attentionOf } from "@applycalm/core/attention";
 import { closedBeforeApplying } from "@applycalm/core/postings";
-import { cutOff, goesOn } from "@applycalm/core/resume";
+import { anyAtWork, cutOff, goesOn } from "@applycalm/core/resume";
 import { runsOf } from "@applycalm/core/runs";
 import { waitsInLine } from "@applycalm/core/waiting-line";
 import { Effect } from "effect";
@@ -15,10 +15,14 @@ import { Effect } from "effect";
 /** Where the wait ends. Each has an exit code of its own (run.ts). */
 export type EndStage = "ready" | "failed" | "needsYou" | "stopped";
 /**
- * `goingOn` while a turn works, waits in the line or goes on after a quit. `idle` while none does
- * and nothing says whose move it is: the app starts the next turn in seconds, or never.
+ * `goingOn` while a turn of it works. `waits` while it waits its turn, in the line or behind the one
+ * the app took up first after a quit. `cutOff` while the app is to take its turn up after a quit,
+ * and `idle` while nothing says whose move it is: the app then starts a turn soon, or never.
  */
-export type Stage = EndStage | "goingOn" | "idle";
+export type Stage = EndStage | "goingOn" | "waits" | "cutOff" | "idle";
+
+const ENDS: ReadonlySet<string> = new Set<EndStage>(["ready", "failed", "needsYou", "stopped"]);
+export const isEnd = (stage: Stage): stage is EndStage => ENDS.has(stage);
 
 interface Come {
   readonly stage: Stage;
@@ -33,12 +37,15 @@ const come = (stage: Stage, needs?: Attention): Come =>
 const quietStage = (application: number, status: ApplicationStatus) =>
   Effect.gen(function* () {
     const last = (yield* runsOf(application)).at(-1);
-    if (last?.state === "working" || (yield* waitsInLine(application))) return "goingOn";
-    // The app takes most of these up again when it opens, and leaves the others to Continue.
-    if (cutOff(last) !== undefined)
-      return (yield* goesOn).some((one) => one.application === application)
-        ? "goingOn"
-        : "needsYou";
+    if (last?.state === "working") return "goingOn";
+    if (yield* waitsInLine(application)) return "waits";
+    // The app takes most of these up when it opens, one after another, and leaves the others to
+    // Continue.
+    if (cutOff(last) !== undefined) {
+      const goes = (yield* goesOn).some((one) => one.application === application);
+      if (!goes) return "needsYou";
+      return (yield* anyAtWork) ? "waits" : "cutOff";
+    }
     if (last?.events.at(-1)?.kind === "ended") return "stopped";
     // Their answer or request ends this status at once, so here no turn comes by itself.
     return status === "needs_you" ? "needsYou" : "idle";

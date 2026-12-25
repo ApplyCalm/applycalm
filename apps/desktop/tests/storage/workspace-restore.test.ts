@@ -161,6 +161,26 @@ void test("a start that fails on the restored workspace brings the one of before
   assert.equal((await links(openWorkspace(join(data, FAILED)))).length, 1);
 });
 
+void test("a start says that another workspace takes the place of the one before, and only then", async () => {
+  const { data, copy } = await exported();
+  // Which workspace is in place at each swap, seen before it moves.
+  const swaps: number[] = [];
+  const start = () =>
+    workspaceFolder(data, undefined, () => {
+      swaps.push(readdirSync(data).filter((name) => name.startsWith("workspace")).length);
+    });
+  await start();
+  assert.deepEqual(swaps, []);
+  await stageBackup(data, copy, TIME);
+  await start();
+  assert.equal(swaps.length, 1);
+  // That start failed, so this one puts the workspace of before back.
+  await start();
+  assert.equal(swaps.length, 2);
+  await start();
+  assert.equal(swaps.length, 2);
+});
+
 void test("a restored workspace is kept once the start's own steps worked on it, and not before", async () => {
   const { data, folder, copy } = await exported();
   await stageBackup(data, copy, TIME);

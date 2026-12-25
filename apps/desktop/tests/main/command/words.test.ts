@@ -61,14 +61,15 @@ void test("words no command takes are refused", () => {
     assert.equal(readWords(words), undefined, words.join(" ").slice(0, 60));
 });
 
-const sent = (text: string) => readMessage("3", text);
+const AT = 1_800_000_000_000;
+const sent = (text: string) => readMessage("3", text, AT);
 
 void test("a message is plain text within the box's own limit", () => {
   assert.deepEqual(sent("  Use the shop CV.\r\nThanks\t:) \n"), {
-    kept: { command: "send", application: "3", text: "Use the shop CV.\nThanks\t:)" },
+    kept: { command: "send", application: "3", text: "Use the shop CV.\nThanks\t:)", at: AT },
   });
   assert.deepEqual(sent("مرحبًا بك"), {
-    kept: { command: "send", application: "3", text: "مرحبًا بك" },
+    kept: { command: "send", application: "3", text: "مرحبًا بك", at: AT },
   });
   assert.deepEqual(sent(" \n "), { wrong: "noText" });
   assert.deepEqual(sent("a".repeat(MESSAGE_MAX + 1)), { wrong: "tooLong" });
@@ -78,7 +79,7 @@ void test("a message is plain text within the box's own limit", () => {
 });
 
 void test("the app takes a message only in the shape the tool hands over", () => {
-  const given = { command: "send", application: "3", text: "Use the shop CV." };
+  const given = { command: "send", application: "3", text: "Use the shop CV.", at: AT };
   assert.deepEqual(handoverIn(given), given);
   for (const other of [
     undefined,
@@ -86,6 +87,8 @@ void test("the app takes a message only in the shape the tool hands over", () =>
     { ...given, command: "submit" },
     { ...given, application: "3 OR 1" },
     { ...given, text: "" },
+    { ...given, at: undefined },
+    { ...given, at: "soon" },
     { ...given, text: "a".repeat(MESSAGE_MAX + 1) },
     { ...given, text: `a${String.fromCodePoint(27)}[2J` },
   ])

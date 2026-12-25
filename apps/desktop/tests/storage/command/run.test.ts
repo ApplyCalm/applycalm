@@ -1,95 +1,20 @@
 // The command line tool on a real workspace, with a stand-in for its terminal, its clock and the
 // app it hands things to. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { addApplication } from "@applycalm/core/applications";
-import { deleteApplication } from "@applycalm/core/delete";
-import { handOff } from "@applycalm/core/fill";
-import { leaveLine } from "@applycalm/core/leave-line";
 import { keepMessage } from "@applycalm/core/messages";
-import { keepPostingAnswer } from "@applycalm/core/postings";
 import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { changeStatus, endRun, startRun } from "@applycalm/core/runs";
-import { storageLayer } from "@applycalm/core/storage";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { joinLine } from "@applycalm/core/waiting-line";
 import { Effect, Schema } from "effect";
-import type { SqlClient } from "effect/sql";
-import { type Outside, runCommand } from "../../../src/main/command/run.ts";
-import { type Handover, readMessage } from "../../../src/main/command/words.ts";
+import { readMessage } from "../../../src/main/command/words.ts";
 import { readJobLink } from "../../../src/shared/job-link.ts";
 import { MESSAGE_MAX } from "../../../src/shared/job.ts";
-import { testFolder } from "../folder.ts";
-
-const folder = testFolder("command-run");
-const LINK = "https://jobs.orchard-lane.example/12";
-const soon = { timeout: 20_000 };
-/** Longer than any command of these tests has to wait, by the stand-in clock. */
-const TOO_LONG_MS = 120_000;
-
-/** A data folder of its own, and what a command did beside reading it. */
-class Desk implements Outside {
-  readonly data: string;
-  readonly systemLanguages = ["en-GB"];
-  printed = "";
-  said = "";
-  readonly opened: string[] = [];
-  readonly handed: Handover[] = [];
-  /** What the open app does with a message. Undefined while none is open. */
-  app: ((message: Handover) => void) | undefined;
-  /** What happens in the app at each pause of a command that waits. */
-  meanwhile: (() => Promise<unknown>)[] = [];
-  given = "";
-  #time = Date.now();
-  readonly #from = this.#time;
-
-  constructor(name: string) {
-    this.data = join(folder, name);
-    mkdirSync(join(this.data, "workspace"), { recursive: true });
-  }
-
-  /** Runs `work` on the workspace, as the app would. */
-  readonly store = <A, E>(work: Effect.Effect<A, E, SqlClient.SqlClient>): Promise<A> =>
-    Effect.runPromise(work.pipe(Effect.provide(storageLayer(join(this.data, "workspace")))));
-
-  readonly run = async (...words: readonly string[]) => {
-    this.printed = "";
-    this.said = "";
-    return runCommand(words, this);
-  };
-  readonly print = async (text: string) => {
-    this.printed += text;
-  };
-  readonly say = async (text: string) => {
-    this.said += text;
-  };
-  readonly input = async () => ({ text: this.given });
-  readonly open = async (link: string) => {
-    this.opened.push(link);
-  };
-  readonly handOver = (message: Handover) => {
-    this.handed.push(message);
-    this.app?.(message);
-    return this.app !== undefined;
-  };
-  readonly now = () => this.#time;
-  readonly pause = async (ms: number) => {
-    this.#time += ms;
-    if (this.#time - this.#from > TOO_LONG_MS) throw new Error("The command waits without end.");
-    await this.meanwhile.shift()?.();
-  };
-}
-
-const adding = (roleTitle: string, sourceUrl = LINK) =>
-  addApplication({
-    company: "Orchard Lane",
-    roleTitle,
-    location: "Leeds",
-    sourceUrl,
-    status: "in_progress",
-  });
+import { SENT_MAX } from "../../../src/shared/sent-job.ts";
+import { adding, cutOff, Desk, LINK, ready, soon } from "./desk.ts";
 
 void test("the list and one application read as a person reads them", soon, async () => {
   const desk = new Desk("reads");
@@ -238,6 +163,10 @@ void test("start reads a link from another program, with every character of it",
   assert.equal(await desk.run("start", "-"), 4);
   assert.match(desk.said, /not a link to a job's page/);
   assert.equal(desk.opened.length, 1);
+  // A program may put any number of blank lines around it.
+  desk.given = `${"\n".repeat(SENT_MAX)}${LINK}${" ".repeat(SENT_MAX)}\n`;
+  assert.equal(await desk.run("start", "-"), 0, desk.said);
+  assert.deepEqual(desk.opened.slice(1).map(readJobLink), [{ kind: "address", address: LINK }]);
 });
 
 void test("start opens no app that cannot read the workspace of a newer one", soon, async () => {
@@ -251,125 +180,23 @@ void test("start opens no app that cannot read the workspace of a newer one", so
   assert.deepEqual(desk.opened, []);
 });
 
-void test("start --wait ends with a code for how the application came out", soon, async () => {
-  const outcomes = {
-    ready: [0, (run: number) => handOff(run, { reason: "ready_to_submit", message: "" })],
-    needsYou: [2, (run: number) => askQuestion(run, { question: "When?" })],
-    failed: [1, (run: number) => endRun(run, "failed", { kind: "ended", reason: "stopped" })],
-    stopped: [3, (run: number) => endRun(run, "ended", { kind: "ended", reason: "byPerson" })],
-  } as const;
-  const waited = Object.entries(outcomes).map(async ([name, [code, outcome]]) => {
-    const desk = new Desk(`wait-${name}`);
-    let run = 0;
-    desk.meanwhile = [
-      // The app opens on a new workspace, the person presses Send, and the agent works.
-      () => desk.store(Effect.void),
-      () => desk.store(adding("Another", `${LINK}/other`)),
-      async () => {
-        run = await desk.store(Effect.flatMap(adding("Baker"), (id) => startRun(id, "codex")));
-      },
-      () => desk.store(Effect.asVoid(outcome(run))),
-    ];
-    assert.equal(await desk.run("start", LINK, "--wait"), code, name);
-    assert.match(desk.said, /Application 2 started\.\n$/);
-    assert.equal(desk.meanwhile.length, 0, name);
-    return desk.printed.split("\n")[0];
-  });
-  assert.deepEqual(await Promise.all(waited), [
-    "2  Baker, Orchard Lane",
-    "2  Baker, Orchard Lane",
-    "2  Baker, Orchard Lane",
-    "The work on this application was stopped",
-  ]);
-});
-
-/** A desk whose person starts `LINK`, after which `steps` happen a second apart. */
-function waitingDesk(
-  name: string,
-  steps: readonly Effect.Effect<unknown, unknown, SqlClient.SqlClient>[],
-) {
-  const desk = new Desk(name);
-  desk.meanwhile = [adding("Baker"), ...steps].map((step) => () => desk.store(step));
-  return desk;
-}
-/** Seconds in which nothing happens. */
-const quiet = (seconds: number) => Array.from({ length: seconds }, () => Effect.void);
-const ready = (run: number) => handOff(run, { reason: "ready_to_submit", message: "" });
-
-void test("start --wait ends when nothing more happens by itself", soon, async () => {
-  const home = join(folder, "ends-deleted");
-  const deleting = deleteApplication(join(home, "workspace"), 1, join(home, "aside"));
-  const ends = {
-    "out-of-line": [
-      2,
-      [
-        joinLine(1, {}),
-        ...quiet(20),
-        Effect.andThen(leaveLine(1), changeStatus(1, "needs_you", ["in_progress"])),
-      ],
-    ],
-    "nothing-more": [2, [startRun(1, "codex"), endRun(1, "ended")]],
-    closed: [3, [keepPostingAnswer(1, "closed")]],
-    deleted: [3, [startRun(1, "codex"), deleting]],
-  } as const;
-  const waited = Object.entries(ends).map(async ([name, [code, steps]]) => {
-    const desk = waitingDesk(`ends-${name}`, steps);
-    assert.equal(await desk.run("start", LINK, "--wait"), code, `${name}: ${desk.said}`);
-    assert.equal(desk.meanwhile.length, 0, name);
-    return desk.printed;
-  });
-  const more = "   The agent does no more until you go on with it in ApplyCalm\n";
-  const stopped = "The work on this application was stopped\n";
-  assert.deepEqual(await Promise.all(waited), [
-    `1  Baker, Orchard Lane\n   Needs you\n${more}`,
-    `1  Baker, Orchard Lane\n   In progress\n${more}`,
-    stopped,
-    stopped,
-  ]);
-});
-
-void test("start --wait goes on in the line, between two turns and past a quit", soon, async () => {
-  const cutOff = { kind: "ended", reason: "stopped", cutOff: "agent" } as const;
-  const goesOn = {
-    line: [joinLine(1, {}), ...quiet(30), startRun(1, "codex"), ready(1)],
-    between: [
-      startRun(1, "codex"),
-      endRun(1, "ended"),
-      ...quiet(5),
-      startRun(1, "codex"),
-      endRun(2, "ended"),
-      ...quiet(5),
-      startRun(1, "codex"),
-      ready(3),
-    ],
-    quit: [
-      startRun(1, "codex"),
-      endRun(1, "failed", cutOff),
-      ...quiet(30),
-      startRun(1, "codex"),
-      ready(2),
-    ],
-  };
-  await Promise.all(
-    Object.entries(goesOn).map(async ([name, steps]) => {
-      const desk = waitingDesk(`goes-on-${name}`, steps);
-      assert.equal(await desk.run("start", LINK, "--wait"), 0, `${name}: ${desk.said}`);
-      assert.equal(desk.meanwhile.length, 0, name);
-    }),
-  );
-});
-
-void test("show says that the agent works only while it does or waits its turn", soon, async () => {
+void test("show says that the agent works only while it does", soon, async () => {
   const desk = new Desk("show-works");
-  const works = async () => {
+  const says = async () => {
     assert.equal(await desk.run("show", "1"), 0);
-    return /The agent is working/.test(desk.printed);
+    return desk.printed.split("\n")[2]?.trim();
   };
   await desk.store(adding("Baker"));
+  await desk.store(joinLine(1, {}));
+  assert.equal(await says(), "Waits its turn");
   await desk.store(startRun(1, "codex"));
-  assert.equal(await works(), true);
-  await desk.store(endRun(1, "ended"));
-  assert.equal(await works(), false);
+  assert.equal(await says(), "The agent is working");
+  await desk.store(endRun(1, "failed", cutOff));
+  const closed = "ApplyCalm closed before the agent finished. Your saved work is still here.";
+  assert.equal(await says(), closed);
+  await desk.store(startRun(1, "codex"));
+  await desk.store(endRun(2, "ended"));
+  assert.equal(await says(), "Location: Leeds");
 });
 
 void test("send hands the open app a message and waits until it is kept", soon, async () => {
@@ -384,11 +211,38 @@ void test("send hands the open app a message and waits until it is kept", soon, 
   assert.equal(await desk.run("send", "1", "-"), 0);
   assert.equal(desk.said, "Your message is in application 1.\n");
   const text = "First line\nSecond line";
-  assert.deepEqual(desk.handed.at(-1), { command: "send", application: "1", text });
+  const [message] = desk.handed.slice(-1);
+  assert.deepEqual(message, { command: "send", application: "1", text, at: message?.at });
   desk.app = () => {};
   assert.equal(await desk.run("send", "1", "Another one"), 4);
-  assert.match(desk.said, /did not say that it kept the message/);
+  assert.match(desk.said, /^Your message did not arrive/);
 });
+
+void test(
+  "send says that a message did not arrive when the app starts on a restored backup",
+  soon,
+  async () => {
+    const text = "Use the short CV";
+    const backup = new Desk("send-restored-backup");
+    // Another job has the number there, and the same words from before.
+    await backup.store(Effect.andThen(adding("Cook"), keepMessage(1, text)));
+    const desk = new Desk("send-restored");
+    await desk.store(adding("Baker"));
+    await desk.pause(1000);
+    const workspace = join(desk.data, "workspace");
+    desk.app = () => {
+      // For a moment the folder is in neither place.
+      desk.meanwhile = [
+        async () => renameSync(workspace, join(desk.data, "aside")),
+        async () => {},
+        async () => renameSync(join(backup.data, "workspace"), workspace),
+      ];
+    };
+    assert.equal(await desk.run("send", "1", text), 4);
+    assert.equal(desk.meanwhile.length, 0);
+    assert.match(desk.said, /^Your message did not arrive/);
+  },
+);
 
 void test("send refuses what is no message, before the app hears of it", soon, async () => {
   const desk = new Desk("wrong-text");
@@ -404,5 +258,5 @@ void test("send refuses what is no message, before the app hears of it", soon, a
   assert.equal(await desk.run("send", "4", "Hello"), 4);
   assert.match(desk.said, /No application has the number 4/);
   assert.deepEqual(desk.handed, []);
-  assert.ok("kept" in readMessage("1", "a".repeat(MESSAGE_MAX)));
+  assert.ok("kept" in readMessage("1", "a".repeat(MESSAGE_MAX), 0));
 });

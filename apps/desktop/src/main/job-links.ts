@@ -87,7 +87,7 @@ function keysInApp(): KeysInApp {
  * Hears links from now on. macOS sends one before the app is ready when the link started it, so
  * this runs as the main file loads. Windows and Linux start a program with the link among its
  * `words`, and Electron hands the words of a second start to the first. So does a message of the
- * command line tool, which waits here until the app serves messages.
+ * command line tool, which waits until the app is open.
  */
 export function hearJobLinks(words: readonly string[]): JobLinks {
   // The link the page has not taken, which waits for a window or a reload.

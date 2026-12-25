@@ -53,6 +53,7 @@ import {
   importHarness,
 } from "./import-harness.ts";
 import { handle } from "./ipc.ts";
+import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
@@ -88,7 +89,6 @@ import { SMALLEST } from "./window-place.ts";
 import type { ActiveTime } from "./active-time.ts";
 import { watchActive } from "./watch-active.ts";
 import { openWorkspace, type Workspace } from "./workspace.ts";
-import { refuseNewer, workspaceFolder } from "./workspace-restore.ts";
 
 const keys = takePiKeys(process.env);
 const here = import.meta.dirname;
@@ -385,8 +385,7 @@ async function start(): Promise<void> {
   const window = await openWindow();
   caught.serve(window);
   if (fail === "moves") failOnMoves(window.webContents);
-  const folder = await workspaceFolder(app.getPath("userData"), caught.restoreUndone);
-  refuseNewer(folder);
+  const folder = await folderAtStart(app.getPath("userData"), caught.restoreUndone);
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
@@ -435,7 +434,7 @@ async function start(): Promise<void> {
   // A page that crashes before this is a start that failed, which says so itself.
   recoverWindow(window, text, caught.windowCrashed);
   void tell.started();
-  void runs.goOnAfterRestart(going).catch(caught.actionFailed);
+  goOnAtStart(runs, going, caught.actionFailed);
 }
 
 quitAfter(stops, (stopping) => finishForms?.(stopping) ?? stopping);

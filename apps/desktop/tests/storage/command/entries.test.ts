@@ -60,7 +60,7 @@ void test("an application is followed from its start to a ready form", () =>
       // Its first turn has not begun, and nothing says that it will.
       assert.equal(yield* stage(id), "idle");
       yield* joinLine(id, {});
-      assert.equal(yield* stage(id), "goingOn");
+      assert.equal(yield* stage(id), "waits");
       const reading = yield* startRun(id, "codex");
       assert.equal(yield* stage(id), "goingOn");
       yield* endRun(reading, "ended");
@@ -100,8 +100,11 @@ void test("a turn the app closed on goes on by itself, or waits for the person's
     "cut-off",
     Effect.gen(function* () {
       const cut = { reason: "stopped", cutOff: "agent" } as const;
-      assert.equal(yield* ending("failed", cut), "goingOn");
+      assert.equal(yield* ending("failed", cut), "cutOff");
       assert.equal(yield* ending("failed", { ...cut, cutOff: "person" }), "needsYou");
+      // The app takes them up one after another, so this one waits for the one at work.
+      yield* startRun(yield* adding("Cook"), "codex");
+      assert.equal(yield* ending("failed", cut), "waits");
     }),
   ));
 
