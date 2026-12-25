@@ -45,7 +45,7 @@ Some changes can't have a failing test, such as a rename or a fix to a sentence.
 
 Never weaken a test or a check to turn a job green. If you think one is wrong, say so in the pull request.
 
-A maintainer runs the rest of the end-to-end tests, in Arabic and English, and the long safety tests when you touched the action guard. AI models from three vendors review every pull request. Each finding is fixed or answered there, and you need no account with any of them. The owner reads and merges a change to the guard, the agent's tools, the harness lockdown, Electron's security settings, the database or the checks. [ENGINEERING §6](./docs/ENGINEERING.md) has the full list of gates.
+A maintainer runs the rest of the end-to-end tests, in Arabic and English, and the long safety tests when you touched the action guard. AI models from three vendors review every pull request. Each finding is fixed or answered there, and you need no account with any of them. The owner reads and merges a change to the guard, the agent's tools, the harness lockdown, Electron's security settings, the database or the checks. Until the roadmap is built, the owner's agent may merge one and the owner reads it later. [ENGINEERING §6](./docs/ENGINEERING.md) has the full list of gates.
 
 ## Write a playbook
 

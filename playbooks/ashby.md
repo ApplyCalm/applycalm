@@ -41,7 +41,7 @@ Ashby postings usually render the job overview and the application tab at `jobs.
 
 - A CAPTCHA or similar challenge appears.
 - An emailed verification code is requested.
-- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+- A required question needs something a question card cannot take, such as a file other than the CV. Any other question the profile and the saved answers leave open goes to `ac_ask_user` instead.
 - A field asks for a government ID number, date of birth or bank details.
 
 ## Before handing over for submission

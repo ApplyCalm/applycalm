@@ -1058,3 +1058,8 @@ Claude's choices under Question 68:
 - An application whose Codex account the person removed, on 2026-12-25: "Stop and ask me (Recommended)". This replaces the choice of 2026-12-07, by which it went on with the person's own Codex. Its run ends before anything is sent, and the person picks another agent.
 - The providers' own settings, on 2026-12-25. The owner wants ApplyCalm to put no limit on the launch arguments and variables a person types for an AI tool. Claude reads it as: each reaches the tool as typed, for all seven providers, and wins over the lockdown. Only what the connection needs stays ApplyCalm's, nothing changes for a person who types nothing, and the documents say that the promise about Submit then covers ApplyCalm's browser only. This replaces the earlier "No" for launch arguments and free variables in the feature map.
 - The colour of the main button in the new look, on 2026-12-25 with pictures of blue, green and violet. The owner chose "Yes, blue (Recommended)". The main button is blue in light and in dark, surfaces stay neutral, and colour is on icons, buttons, links, switches, badges and status marks only. The owner had refused four looks with tinted grounds before it.
+
+On 2026-12-26 the owner had the texts for agents checked for stale and contradicting lines, and settled two of them.
+
+- Merging. Until every phase of the roadmap is built, the agent merges the changes of AGENTS.md, rule 31, too. After that the split of 2026-12-22 holds again.
+- T3 Code's features. The pause of 2026-12-21 is over, as finishing the roadmap includes them.

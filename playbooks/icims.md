@@ -37,7 +37,7 @@ iCIMS asks for an email address first. A new person then fills a profile with a 
 - The page asks for a password, a code from an email, or to sign in.
 - A CAPTCHA or an anti-bot challenge appears.
 - A field asks for a government ID number, date of birth or bank details.
-- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+- A required question needs something a question card cannot take, such as a file other than the CV. Any other question the profile and the saved answers leave open goes to `ac_ask_user` instead.
 
 ## Before handing over for submission
 

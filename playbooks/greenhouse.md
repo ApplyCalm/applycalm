@@ -25,7 +25,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 ## Reading the job description
 
 - The description usually sits above the form on the same page.
-- The form is usually on the page already, under the heading **Apply for this job**. If a button hides it, read the full description first, then hand over with `ac_handoff(reason: "button_needs_human")`. ApplyCalm lets you press no button on Greenhouse.
+- The form is usually on the page already, under the heading **Apply for this job**. If a button hides it, read the full description first, then hand over with `ac_handoff(reason: "button_needs_human")`. That button is the person's to press.
 - If the form is embedded in a frame on the employer's site, make sure `ac_browser_snapshot` includes the frame's content.
 
 ## Form quirks
@@ -44,7 +44,7 @@ Greenhouse forms are usually a single page, either on a Greenhouse-hosted board 
 
 - A CAPTCHA or similar challenge appears.
 - An emailed verification code is requested.
-- A required question cannot be answered from `ac_profile_get`, `ac_experience_search` or `ac_qa_lookup`.
+- A required question needs something a question card cannot take, such as a file other than the CV. Any other question the profile and the saved answers leave open goes to `ac_ask_user` instead.
 - A field asks for a government ID number, date of birth or bank details.
 
 ## Before handing over for submission

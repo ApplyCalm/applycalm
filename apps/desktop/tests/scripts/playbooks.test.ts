@@ -81,6 +81,20 @@ void test("Greenhouse, Lever, and Ashby playbooks ship their facts, guard fields
   );
 });
 
+void test("a playbook sends an open question to a card, and none says that no button is pressed", () => {
+  // The fill prompt asks on a card what nothing answers, so no playbook hands that over.
+  for (const { id, guidance } of readPlaybooks()) {
+    assert.ok(
+      guidance.includes(
+        "Any other question the profile and the saved answers leave open goes to `ac_ask_user` instead.",
+      ),
+      id,
+    );
+    assert.ok(!guidance.includes("question cannot be answered from"), id);
+    assert.ok(!guidance.includes("press no button"), id);
+  }
+});
+
 void test("a community playbook is a draft that gives its form's shape and no button to press", () => {
   const shipped = readPlaybooks();
   const community = shipped.filter((playbook) => playbook.tier === "community");

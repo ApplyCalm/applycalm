@@ -212,7 +212,7 @@ Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bu
 - **Every pull request,** as the owner chose on 2026-12-25. From 2026-12-21 until then it read only the security-sensitive ones, which [AGENTS.md](../AGENTS.md), rule 31, lists. Run at most two rounds, one on the finished change and one on the fixes. After that, only a confirmed serious bug reopens the change, as the owner chose on 2026-12-22.
 - **Keep pull request stacks to one or two levels.** Avoid deep stacks that force repeated rebases and checks across unrelated branches.
 - **Before every release,** over everything that changed since the last one.
-- **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself.
+- **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself. While the exception in gate 8 of §6 holds, that review may come after the merge.
 
 ### 4.6 Where it runs
 
@@ -279,19 +279,10 @@ A pull request merges only when all of these hold:
 5. The guard release suite passes, if the change touches the guard.
 6. `bun audit`, secret scanning, CodeQL, the workflow check and the dependency review pass.
 7. Every council finding is confirmed and fixed, or dismissed in writing.
-8. The owner reads and merges a pull request that changes anything listed in [AGENTS.md](../AGENTS.md), rule 31, or under guard-related changes in §4.5. An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
+8. The owner reads and merges a pull request that changes anything listed in [AGENTS.md](../AGENTS.md), rule 31, or under guard-related changes in §4.5. An agent may merge any other once gates 1 to 7 pass, as the owner chose on 2026-12-22. Until every phase of the [roadmap](./ROADMAP.md) is built, an agent may merge these too, by the exception in AGENTS.md. A second person's approval becomes required for guard-related changes as soon as there is a second maintainer.
 
 ---
 
 ## 7. Rules for coding agents
 
-Much of ApplyCalm will be written with AI coding agents. Since 2026-11-30 the full rules are in [AGENTS.md](../AGENTS.md), which every agent reads first. The eight rules below were the first draft, and AGENTS.md holds each of them.
-
-1. Write the test first. Run it and show the failing output before writing the code.
-2. For a bug, first write a test that reproduces it.
-3. Never weaken, skip or delete a test to make a change pass. If a test is wrong, say so and stop.
-4. Never change the guard, the tool definitions or the lockdown as a side effect of another task.
-5. No interface text in code, and no left or right styles.
-6. No `bun:*` imports or `Bun.*` calls in shipped code.
-7. A new dependency needs a reason, and approval before it is added.
-8. State what was run and what the result was. Do not report a test as passing without running it.
+Every agent reads [AGENTS.md](../AGENTS.md) first. It holds all the rules.
