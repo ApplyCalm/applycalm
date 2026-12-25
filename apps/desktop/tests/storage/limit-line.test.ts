@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
+import { chooseAgent } from "@applycalm/core/agent-choices";
 import { statusOf } from "@applycalm/core/applications";
 import { keepWait, limitLapsed } from "@applycalm/core/limit-waits";
 import { endYes, limitYesOf } from "@applycalm/core/limit-yes";
@@ -11,9 +12,11 @@ import { waitingLine } from "@applycalm/core/waiting-line";
 import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { askCvChanges } from "../../src/main/cv-ask.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
+import { limitShown } from "../../src/main/job-view.ts";
 import type { KeptPages } from "../../src/main/kept-tabs.ts";
 import { atResetOf } from "../../src/main/limit-stands.ts";
 import { agentUsed, runAgent } from "../../src/main/run-agent.ts";
+import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { link, waiting } from "./cv-changes.ts";
@@ -43,6 +46,16 @@ async function limited(workspace: Workspace, application: number) {
   await workspace(keepWait({ application, afterRun: run, dueAt }));
   return run;
 }
+
+interface Looked extends Pick<JobRunOptions, "workspace" | "agentOf"> {
+  readonly application: number;
+}
+
+/** What a test reads of the application with the yes. */
+const looksOf = ({ workspace, agentOf, application }: Looked) => ({
+  /** What the page says of the yes. */
+  shown: async () => limitShown({ workspace, agentOf }, await workspace(storedJob(application))),
+});
 
 /**
  * The app with one application at work until `release`, and `limited`, whose reset came, with its
@@ -93,6 +106,7 @@ async function app(signal: AbortSignal, change: Partial<JobRunOptions> = {}) {
     },
     goesOn: () => jobs.goOnAtReset({ application, link, atReset }, async () => true),
     restarted: () => jobRuns(options),
+    ...looksOf({ ...options, workspace, application }),
     began: async () => (await workspace(runsOf(application))).at(-1)?.id !== afterRun,
     /** Nothing started, and the page offers Continue and says why. */
     leftToPerson: async () => {
@@ -134,6 +148,67 @@ void test("a default agent changed while it waits in the line starts nothing", L
   await at.until(async () => (await at.jobs.line?.view())?.running === null);
   assert.equal(at.state.turns, 1);
   await at.leftToPerson();
+});
+
+type App = Awaited<ReturnType<typeof app>>;
+const CHANGES = {
+  "changed as the default": async ({ state }: App) => {
+    state.settings = CLAUDE;
+  },
+  "picked for it": ({ workspace, application }: App) =>
+    workspace(
+      chooseAgent(application, {
+        account: null,
+        model: null,
+        effort: null,
+        serviceTier: null,
+        cliModel: "claude/opus",
+      }),
+    ),
+};
+for (const [how, change] of Object.entries(CHANGES))
+  void test(`Start now is the person's own ask, for an agent ${how}`, LIMIT, async (t) => {
+    const at = await app(t.signal);
+    const { going } = await at.busy();
+    await at.goesOn();
+    await change(at);
+    const { line } = at.jobs;
+    assert.ok(line);
+    const starting = line.startNow(at.application);
+    // The one at work gives way, so its agent may end.
+    at.release();
+    assert.equal(await starting, true);
+    await going;
+    await at.until(async () => (await at.began()) && !at.jobs.goingOn(at.application));
+    assert.equal(at.state.turns, 2);
+    const events = (await at.workspace(runsOf(at.application))).at(-1)?.events;
+    assert.equal(events?.find((event) => event.kind === "agentUsed")?.cli, "claude");
+  });
+
+void test("the page can call it off until its turn in the line has a run", LIMIT, async (t) => {
+  let press: (() => Promise<void>) | undefined;
+  const at = await app(t.signal, {
+    signedInSince: async () => {
+      await press?.();
+      return false;
+    },
+  });
+  const { going } = await at.busy();
+  await at.goesOn();
+  let offered: string | undefined;
+  press = async () => {
+    offered = (await at.shown()).limitWait;
+    await at.workspace(endYes(at.application));
+  };
+  at.release();
+  await going;
+  await at.until(() => offered !== undefined || at.state.turns === 2);
+  await at.until(async () => (await at.jobs.line?.view())?.running === null);
+  assert.notEqual(offered, undefined, "the page offers to call it off");
+  assert.equal(at.state.turns, 1);
+  assert.equal(await at.began(), false);
+  assert.equal(await at.workspace(statusOf(at.application)), "needs_you");
+  assert.equal(await at.workspace(limitLapsed(at.application)), false, "the person ended it");
 });
 
 void test("a restart keeps whom the yes in the line is for", LIMIT, async (t) => {

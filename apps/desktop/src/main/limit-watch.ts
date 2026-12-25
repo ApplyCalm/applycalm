@@ -5,7 +5,7 @@ import { dueTurn } from "@applycalm/core/fit";
 import { type LimitWait, limitWaitOf, limitWaits, waitForReset } from "@applycalm/core/limit-waits";
 import { endYes, lapseYes, limitYeses } from "@applycalm/core/limit-yes";
 import type { AgentUsed } from "@applycalm/core/run-events";
-import { Clock } from "effect";
+import { Clock, Effect } from "effect";
 import { LONGEST_WAIT_MS } from "./follow-up-watch.ts";
 import type { GoesOnAtReset } from "./job-resume.ts";
 import type { JobRunOptions } from "./job-run.ts";
@@ -57,6 +57,10 @@ export interface LimitWatch {
 
 type Starts = Pick<LimitWait, "application" | "afterRun">;
 
+/** The application `id` as stored, or nothing once it was deleted. */
+const jobOf = (id: number) =>
+  Effect.catchTag(storedJob(id), "ApplicationNotFound", () => Effect.succeed(undefined));
+
 /** What each act asks of a wait, and how a yes ends by itself. */
 function asksOf(options: LimitWatchOptions) {
   const { workspace, agentOf, tabNow, changed } = options;
@@ -84,8 +88,8 @@ function asksOf(options: LimitWatchOptions) {
       return holds(one);
     },
     alike: async ({ application }: Starts) => {
-      const job = await workspace(storedJob(application));
-      return agentStands(options, job, agentOf(job.picked));
+      const job = await workspace(jobOf(application));
+      return job !== undefined && agentStands(options, job, agentOf(job.picked));
     },
     end: async (one: Starts) => {
       // One that joined the line since has its yes there, which the line ends itself.
@@ -154,7 +158,8 @@ function waitActs(options: LimitWatchOptions, again: () => Promise<void>) {
     },
     signInChanged: async (ofAccount: (used: AgentUsed) => boolean) => {
       for (const one of await workspace(limitYeses)) {
-        const used = lastAgent(await workspace(storedJob(one.application)));
+        const job = await workspace(jobOf(one.application));
+        const used = job === undefined ? undefined : lastAgent(job);
         if (used !== undefined && ofAccount(used)) await lapses(one);
       }
     },
