@@ -627,3 +627,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 ## The score on saved forms
 
 745. When two boxes wait for the same button, count only the one the form needs. A copy made before its page's language was passed on is served again, so delete it before you copy the form anew.
+
+## Signing in to Codex with a key
+
+705. Done. The field for the OpenAI API key could lose the keyboard to Add account's dialog a few milliseconds after it opened, so an Enter pressed at once did nothing. The field now takes the keyboard as it opens.
+706. Done. `key-dialog.e2e.ts` waited for a message that stood for about 330 ms and missed it on a busy computer. The stand-in now holds its next read until the test has seen the message.

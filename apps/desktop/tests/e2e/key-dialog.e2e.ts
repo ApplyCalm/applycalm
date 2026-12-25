@@ -66,7 +66,10 @@ async function chooseKey(page: Page, step: Locator, say: Say, label: string) {
   await option.click();
   await step.getByRole("button", { name: say("settings.providers.signIn"), exact: true }).click();
   const field = step.getByLabel(say("settings.providers.apiKeyLabel"));
-  await shown(field);
+  // The person types at once, and nothing takes the keyboard from the field.
+  await shown(field.and(page.locator(":focus")));
+  await page.keyboard.type("made-up-key-0001");
+  assert.equal(await field.inputValue(), "made-up-key-0001");
   assert.equal(await field.getAttribute("type"), "password");
   await page.screenshot({ path: join(shots, `${label}-field.png`) });
   await step.getByRole("button", { name: say("settings.providers.cancelSignIn") }).click();
@@ -149,6 +152,7 @@ void test(
     const { app, home, status, say } = await sharedHome("key-check", false);
     try {
       writeFileSync(join(home, "lose-reply"), "");
+      writeFileSync(join(home, "hold-later"), "");
       const { page } = app;
       await page.goto(`applycalm://app/index.html#settings/codex/${work}`);
       const side = page.locator(`a[href$="settings/codex/${sideId}"]`);
@@ -170,6 +174,7 @@ void test(
         1,
       );
       await status.screenshot({ path: join(shots, "unconfirmed.png") });
+      unlinkSync(join(home, "before-read"));
       await side.click();
       await shown(page.getByRole("heading", { name: "Side", exact: true }));
       await shown(status.getByText(say("settings.providers.checking")), { state: "hidden" });
@@ -343,11 +348,13 @@ for (const row of ["default", "named"]) {
       try {
         writeFileSync(join(home, "test-login"), "chatgpt");
         writeFileSync(join(home, "lose-reply"), "");
+        writeFileSync(join(home, "hold-later"), "");
         const path = row === "default" ? "codex" : `codex/${work}`;
         await app.page.goto(`applycalm://app/index.html#settings/${path}`);
         await shown(status.getByText(say("settings.providers.state.codexReadyChatGpt")));
         await beginKey(app.page, status, say);
         await shown(status.getByText(say("settings.providers.signInFailed")));
+        unlinkSync(join(home, "before-read"));
         await shown(status.getByText(say("settings.providers.state.codexReadyApiKey")), {
           timeout: 5000,
         });
