@@ -286,11 +286,10 @@ export interface JobRuns
 
 /** Starts the turn's run, tools and fiber. A step that fails ends the run before it rises. */
 async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
-  const { options } = runs;
-  const { workspace, changed } = options;
-  const run = await runKept(workspace, scope, agent);
-  if (run === undefined) return undefined;
+  const { workspace, changed, runs: folder } = runs.options;
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
+  const run = await runKept(runs, scope, made, agent);
+  if (run === undefined) return undefined;
   const turnOver = new AbortController();
   closeQuestion(runs, scope.application);
   try {
@@ -298,7 +297,7 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
     changed(scope.application);
     await workspace(addRunEvent(run, agentUsed(agent)));
     const asks = await ownSetupAsks(runs, scope, { run, agent, ended: turnOver.signal });
-    const cwd = await mkdtemp(join(options.runs, "job-"));
+    const cwd = await mkdtemp(join(folder, "job-"));
     made.cwd = cwd;
     const turnRun = { ...scope, run, cwd, ended: turnOver.signal, agent };
     const fiber = await launchTurn(runs, turnRun, made, { over: turnOver, asks });

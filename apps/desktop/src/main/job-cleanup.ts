@@ -20,6 +20,7 @@ import { type ClosedOn, stopNote, stoppedFor } from "./job-turn-end.ts";
 import type { OneAtATime } from "./one-at-a-time.ts";
 import { cleanup, type Step, type TurnFiber } from "./turn-ends.ts";
 import { allOver } from "./under-way.ts";
+import { leavesUntold } from "./untold-turns.ts";
 
 /** Keep listening for input while the app checks whether an answer starts another fill. */
 export interface FillSequence {
@@ -170,12 +171,15 @@ export async function endHelpers(
 
 // The pending fill refreshes the page when it releases the tab.
 export function lastSteps(
-  { options, ownSetups, quitting }: Pick<Runs, "options" | "ownSetups" | "quitting">,
+  runs: Pick<Runs, "options" | "ownSetups" | "quitting" | "untold">,
   scope: AnyScope,
   run: number,
-  made: Pick<Made, "cwd" | "heard">,
+  made: Pick<Made, "cwd" | "heard" | "untold">,
 ): Step[] {
+  const { options, ownSetups, quitting } = runs;
   return [
+    // A start can fail before its launch, which leaves this otherwise.
+    () => leavesUntold(runs, scope.application, made),
     // An agent that never heard its task read nothing, so what its run took is queued again. The
     // steps are listed before the turn ends, so this looks once it is over.
     () =>

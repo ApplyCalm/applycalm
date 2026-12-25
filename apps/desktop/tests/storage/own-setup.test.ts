@@ -187,6 +187,7 @@ void test("a turn counts from before its agent starts until its last step, also 
     const options = { ...made.options, ownSetup: () => set.on, changed: () => undefined };
     const runs = {
       ownSetups: new Set<number>(),
+      untold: new Map(),
       quitting: {
         now: false,
         turns: new Set<Promise<unknown>>(),
