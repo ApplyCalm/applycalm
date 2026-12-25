@@ -3,6 +3,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Effect } from "effect";
 import { steersOf } from "../steer.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
+import type { ModelUse } from "../token-usage.ts";
 import type { Limit, LimitWindow } from "../usage-limits.ts";
 import { CliFailure, type CliProvider, type CliTurn } from "./provider.ts";
 
@@ -26,6 +27,7 @@ export type Heard =
   | { readonly kind: "cut" }
   | { readonly kind: "ended" }
   | { readonly kind: "limits"; readonly windows: readonly LimitWindow[] }
+  | { readonly kind: "usage"; readonly used: readonly ModelUse[] }
   | { readonly kind: "failed"; readonly step: string; readonly limit?: Limit | undefined };
 
 const STOP_MS = 2000;
@@ -172,10 +174,9 @@ export const runLines = (
     // The workspace can fail to keep the words, which is no failure of the tool.
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw fail(heard.step, heard.limit);
-      if (heard.kind === "limits") {
-        turn.limits?.(heard.windows);
-        return undefined;
-      }
+      if (heard.kind === "limits") turn.limits?.(heard.windows);
+      if (heard.kind === "usage") turn.usage?.(heard.used);
+      if (heard.kind === "limits" || heard.kind === "usage") return undefined;
       const words = steers.heed(heard);
       if (words === "over") throw fail(started ? "prompt" : "lockdown");
       if (words === "goes on") return undefined;

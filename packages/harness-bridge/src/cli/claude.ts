@@ -24,6 +24,7 @@ import {
   takesEffort,
   withInstructions,
 } from "./provider.ts";
+import { claudeUsage } from "./usage.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "claude", step });
 const OURS = "mcp__applycalm";
@@ -169,6 +170,8 @@ const event = Schema.decodeUnknownSync(
       terminal_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
       command_uuid: Schema.optionalKey(Schema.NullOr(Schema.String)),
       state: Schema.optionalKey(Schema.NullOr(Schema.String)),
+      apiKeySource: Schema.optionalKey(Schema.Unknown),
+      modelUsage: Schema.optionalKey(Schema.Unknown),
       user_message_uuid: Schema.optionalKey(Schema.NullOr(Schema.String)),
       user_message_uuids: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
     }),
@@ -226,11 +229,12 @@ const CUT = ["aborted_streaming", "aborted_tools"];
 export const claudeReader = (search: boolean, typed = false) => {
   const reads = { search, typed };
   const limits = claudeLimits();
+  const usage = claudeUsage();
   return (line: string): readonly Heard[] => {
     const read = event(line);
     const windows = limits.hear(read);
     const told: readonly Heard[] = windows.length > 0 ? [{ kind: "limits", windows }] : [];
-    return [...sentWords(read), ...told, ...turnLine(read, reads, limits)];
+    return [...sentWords(read), ...told, ...usage(read), ...turnLine(read, reads, limits)];
   };
 };
 

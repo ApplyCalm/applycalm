@@ -5,7 +5,9 @@ import * as acp from "@agentclientprotocol/sdk";
 import { Data, Effect, Exit, Option } from "effect";
 import { choices, levelsOf, listOf, type Options } from "./options.ts";
 import { searchResults } from "./search.ts";
-import { acpSteers, type Asks, type SteersBy } from "./steer.ts";
+import { bounded, prompting, type Session } from "./prompting.ts";
+import type { SteersBy } from "./steer.ts";
+import { acpUsage, type Counts } from "./usage.ts";
 import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
 import { type Limit, limitOfError } from "../usage-limits.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
@@ -29,6 +31,8 @@ export interface AcpCommand {
   readonly levels?: string;
   /** The level the turn runs at, or undefined for the agent's own. */
   readonly effort?: string | undefined;
+  /** How the agent counts what a turn used, where that differs from the protocol's own words. */
+  readonly counts?: Counts;
   /** How the agent of this version takes words while it works, when it does. */
   readonly steers?: (version: string | undefined) => SteersBy | undefined;
 }
@@ -119,7 +123,6 @@ function start(command: AcpCommand, hears: Hears, told: ToldPrograms | undefined
 }
 
 const LOCKDOWN = "lockdown";
-const bounded = { stopWaitingOnCancel: true };
 const within = (timeout: AbortSignal) => (signal: AbortSignal) => ({
   ...bounded,
   cancellationSignal: AbortSignal.any([signal, timeout]),
@@ -204,23 +207,6 @@ export function acceptsSelection(
       choices(only.options).some((choice) => choice.value === value)
     );
   });
-}
-
-function content(turn: HarnessTurn | SearchTurn): acp.ContentBlock[] {
-  const prompt: acp.ContentBlock[] = [{ type: "text", text: "ApplyCalm task:\n" + turn.task }];
-  for (const picture of "pictures" in turn ? (turn.pictures ?? []) : [])
-    prompt.push({
-      type: "image",
-      mimeType: `image/${picture.kind}`,
-      data: Buffer.from(picture.bytes).toString("base64"),
-    });
-  return prompt;
-}
-
-interface Session {
-  readonly agent: acp.ClientContext;
-  readonly opened: acp.NewSessionResponse;
-  readonly version: string | undefined;
 }
 
 function withSession<A>(
@@ -362,39 +348,6 @@ function callsOf({ allows }: AcpCommand) {
   };
 }
 
-/** Sends the turn's task, and the person's words while the agent works on it. */
-function prompting(command: AcpCommand, turn: HarnessTurn | SearchTurn, at: Session) {
-  let steers: ReturnType<typeof acpSteers> | undefined;
-  let working = false;
-  return {
-    hear(update: acp.SessionUpdate) {
-      steers?.hear(update);
-      // The agent can take prompts in any order, so no words go before it is at work on the task.
-      if (!working) steers?.open();
-      working = true;
-    },
-    async run(cancellationSignal: AbortSignal) {
-      const { sessionId } = at.opened;
-      const limits = { ...bounded, cancellationSignal };
-      const ask = (prompt: acp.ContentBlock[]) =>
-        at.agent.request(session.prompt, { sessionId, prompt }, limits);
-      const asks: Asks = {
-        prompt: (text) => ask([{ type: "text", text }]),
-        request: (method, params) => at.agent.request(method, { sessionId, ...params }, limits),
-      };
-      const by = command.steers?.(at.version);
-      if (by && "takesWords" in turn) steers = acpSteers(by, asks, turn.takesWords);
-      try {
-        const { stopReason } = await ask(content(turn));
-        if (stopReason !== "end_turn" || !steers) return stopReason;
-        return await steers.settled();
-      } finally {
-        steers?.end();
-      }
-    },
-  };
-}
-
 export const runAcp = (
   command: AcpCommand,
   turn: HarnessTurn | SearchTurn,
@@ -404,6 +357,7 @@ export const runAcp = (
   Effect.suspend(() => {
     let active: string | undefined;
     const answers = replies(turn);
+    const usage = acpUsage(turn.usage, model, command.counts ?? {});
     let prompts: ReturnType<typeof prompting> | undefined;
     const locked = new AbortController();
     const allowed = callsOf(command);
@@ -411,6 +365,7 @@ export const runAcp = (
       if (sessionId !== active || locked.signal.aborted) return true;
       if (allowed(update)) {
         answers.receive(update);
+        usage.hear(update);
         prompts?.hear(update);
       } else locked.abort();
       return !locked.signal.aborted;
@@ -429,7 +384,7 @@ export const runAcp = (
           }
           active = opened.sessionId;
           turn.started?.();
-          const asked = prompting(command, turn, at);
+          const asked = prompting(command, turn, at, usage);
           prompts = asked;
           const result = yield* call("prompt", (signal) =>
             asked.run(AbortSignal.any([signal, locked.signal])),

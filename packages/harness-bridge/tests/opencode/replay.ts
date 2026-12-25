@@ -96,7 +96,11 @@ function set(params: unknown, asked: Asked) {
 function answer(method: string, asked: Asked, params: unknown) {
   if (method === "initialize") return hello;
   if (method === "session/delete") return deleted;
-  if (method === "session/prompt") return { stopReason: "end_turn" };
+  if (method === "session/prompt")
+    return {
+      stopReason: "end_turn",
+      usage: { inputTokens: 1, outputTokens: 2, thoughtTokens: 3, totalTokens: 6 },
+    };
   if (method === "session/set_config_option") return set(params, asked);
   if (method !== "session/new") throw new Error(method);
   return { ...opened, configOptions: withLevels(begun(asked.selected), asked) };

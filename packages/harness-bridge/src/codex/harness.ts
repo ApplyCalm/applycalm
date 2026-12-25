@@ -17,6 +17,8 @@ import {
   turnParamsFor,
   turnStartParams,
 } from "./session.ts";
+import { codexUsage } from "./usage.ts";
+import { AccountAnswer } from "./provider.ts";
 import { besidesTyped, type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
 import { isTyped, namesModels, typedSettings } from "./typed.ts";
 
@@ -30,7 +32,7 @@ export type CodexSetup = Pick<
 > &
   ChosenTraits & { readonly model?: string | undefined };
 
-/** The model the person's Codex runs, from a probe that starts no thread. */
+/** The model the person's Codex runs and whose key pays, from a probe that starts no thread. */
 const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -43,7 +45,9 @@ const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
       const asksPictures = withPictures && (codex.ownSetup === true || namesModels(typed));
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      return yield* probeCodex(client, cwd, picked, asksPictures);
+      const model = yield* probeCodex(client, cwd, picked, asksPictures);
+      const { account } = yield* client.request("account/read", {}, AccountAnswer);
+      return { model, ...(account?.type === "apiKey" ? { ownKey: true as const } : {}) };
     }),
   );
 
@@ -64,14 +68,14 @@ const startFor = (run: LockedCodex, chosen: ChosenTraits) =>
 const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
+      const uses = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
       const { effort, serviceTier, ...setup } = codex;
       const chosen = besidesTyped({ effort, serviceTier }, codex.args);
-      const started = yield* startFor({ ...setup, ...turn, model }, chosen);
+      const started = yield* startFor({ ...setup, ...turn, model: uses.model }, chosen);
       const { client } = started;
       const told = { ...turn, task: taskWith(turn, codex) };
       const work = runTurn(client, turnParamsFor(started, told), turn);
-      return yield* hearingLimits(client, turn.limits, work);
+      return yield* hearingLimits(client, turn.limits, work, codexUsage(turn.usage, uses));
     }),
   );
 
@@ -80,15 +84,16 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
 const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const model = yield* modelFor(codex, turn.cwd);
+      const uses = yield* modelFor(codex, turn.cwd);
       const { effort, serviceTier, ...setup } = codex;
-      const started = yield* startSearchCodex({ ...setup, ...turn, model });
+      const started = yield* startSearchCodex({ ...setup, ...turn, model: uses.model });
       const chosen = besidesTyped({ effort, serviceTier }, codex.args);
       const choice = offeredChoice(started.traits, chosen);
       const task = taskWith(turn, codex.args === undefined ? {} : { args: codex.args });
       const params = turnStartParams(started.threadId, task, choice);
       const { client } = started;
-      return yield* hearingLimits(client, turn.limits, runTurn(client, params, turn));
+      const work = runTurn(client, params, turn);
+      return yield* hearingLimits(client, turn.limits, work, codexUsage(turn.usage, uses));
     }),
   );
 

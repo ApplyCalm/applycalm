@@ -17,6 +17,7 @@ const say = (text: string) =>
   print({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
 
 const LIMIT = "You've hit your session limit · resets 3pm";
+const COUNTED = { inputTokens: 10, outputTokens: 20, cacheReadInputTokens: 30 };
 /** Claude Code tells of the limit, then says so in the place of a reply. */
 function limited() {
   const info = { rateLimitType: "five_hour", utilization: 1, resetsAt: 1_800_000_000 };
@@ -77,6 +78,7 @@ async function claude() {
       subtype: "success",
       is_error: model === "error" || model === "limit",
       ...(model === "limit" ? { api_error_status: 429, result: LIMIT } : {}),
+      ...(model === "counted" ? { modelUsage: { counted: COUNTED } } : {}),
     });
 }
 
@@ -133,7 +135,9 @@ async function grok() {
   say("Filled");
   const refused = { subtype: "error", is_error: true, result: "429 Too Many Requests" };
   const ended = model === "limit" ? refused : { subtype: "success", is_error: false };
-  print({ type: "result", ...ended });
+  const usage = { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 30 };
+  const counted = model === "counted" ? { usage, modelUsage: { counted: COUNTED } } : {};
+  print({ type: "result", ...ended, ...counted });
 }
 
 const option = (id: string, currentValue: string, values: readonly string[]) => ({
@@ -241,7 +245,9 @@ async function agent() {
     });
     const content = { type: "text", text: "Filled" };
     tell({ sessionUpdate: "agent_message_chunk", messageId: "m", content });
-    answer({ stopReason: "end_turn" });
+    const counted = existsSync(join(folder, "counted"));
+    const usage = { inputTokens: 10, outputTokens: 20, cachedReadTokens: 30, totalTokens: 60 };
+    answer({ stopReason: "end_turn", ...(counted ? { usage } : {}) });
   }
 }
 

@@ -13,6 +13,7 @@ import {
   ServerNameTaken,
 } from "../../src/codex/lockdown.ts";
 import { CodexSignedOut } from "../../src/codex/probe.ts";
+import type { ModelUse } from "../../src/token-usage.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const runs = join(here, "..", "runs");
@@ -241,4 +242,26 @@ void test("a locked run refuses the same command and never asks, also when it co
     asked: [],
     answer: { id: "ask-1", result: { decision: "decline" } },
   });
+});
+
+void test("a turn hears the tokens Codex counted, on the model it ran, and whether a key pays", async () => {
+  mkdirSync(runs, { recursive: true });
+  const folder = mkdtempSync(join(runs, "harness-usage-"));
+  const tokens = { input: 10, cacheRead: 30, cacheWrite: 0, output: 20 };
+  const used = async (accountType: string) => {
+    const told: (readonly ModelUse[])[] = [];
+    const env = { PATH: process.env["PATH"] ?? "", APPLYCALM_ACCOUNT_TYPE: accountType };
+    const harness = codexHarness({ program: mockServer, ownSetup: true, env });
+    const turn = { cwd: folder, prompt: "test", compactPrompt: "test", task: "say hi" };
+    const usage = (now: readonly ModelUse[]) => told.push(now);
+    const run = harness.runTurn({ ...turn, server: SERVER, usage });
+    assert.equal(await Effect.runPromise(run), "completed");
+    return told;
+  };
+  try {
+    assert.deepEqual(await used("chatgpt"), [[{ model: "gpt-6.2-sol", tokens }]]);
+    assert.deepEqual(await used("apiKey"), [[{ model: "gpt-6.2-sol", ownKey: true, tokens }]]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

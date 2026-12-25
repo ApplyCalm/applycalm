@@ -6,6 +6,7 @@ import { type Steers, steersOf } from "../steer.ts";
 import { type Limit, limitOfError } from "../usage-limits.ts";
 import { spawnTold, type ToldPrograms, TurnPrograms } from "../turn-programs.ts";
 import type { PiModel } from "./lockdown.ts";
+import { piUsage } from "./usage.ts";
 import { piThinkingLevels } from "./model-options.ts";
 
 interface Command {
@@ -209,6 +210,7 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers:
   let limit: Limit | undefined;
   let acknowledged = false;
   const task = { begun: false };
+  const usage = piUsage(turn.usage);
   for await (const event of rpc.events) {
     if (heedSteers(rpc, steers, task, event)) continue;
     if (event.type === "response") {
@@ -231,6 +233,7 @@ async function settled(rpc: Rpc, turn: HarnessTurn, signal: AbortSignal, steers:
     }
     if (event.type !== "message_end") continue;
     if (role(event.message).role !== "assistant") continue;
+    usage(event.message);
     const reply = message(event.message);
     reason = reply.stopReason;
     limit = reason === "error" ? limitOfError(reply.errorMessage) : undefined;

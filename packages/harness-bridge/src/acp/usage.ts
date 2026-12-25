@@ -1,0 +1,105 @@
+// What an agent of the Agent Client Protocol says a turn used: tokens as it answers a prompt, the
+// session's cost as it works, and Kiro's credits as it ends a reply.
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
+import { Option, Schema } from "effect";
+import {
+  addTokens,
+  Amount,
+  Counted,
+  type HearsUsage,
+  MaybeCounted,
+  type ModelUse,
+  type Tokens,
+} from "../token-usage.ts";
+
+/** How an agent counts, where the protocol leaves it open. */
+export interface Counts {
+  readonly ownKey?: true;
+  /** Its output leaves out the thinking, which it tells of apart. */
+  readonly thoughtsApart?: true;
+}
+
+const answers = Schema.decodeUnknownOption(
+  Schema.Struct({
+    usage: Schema.Struct({
+      inputTokens: Counted,
+      outputTokens: Counted,
+      thoughtTokens: MaybeCounted,
+      cachedReadTokens: MaybeCounted,
+      cachedWriteTokens: MaybeCounted,
+    }),
+  }),
+);
+const costs = Schema.decodeUnknownOption(
+  Schema.Struct({
+    sessionUpdate: Schema.Literal("usage_update"),
+    cost: Schema.Struct({ amount: Amount, currency: Schema.Literal("USD") }),
+  }),
+);
+const summary = Schema.Struct({ unit: Schema.String, usage: Amount });
+const credited = Schema.decodeUnknownOption(
+  Schema.Struct({
+    sessionUpdate: Schema.Literal("session_info_update"),
+    _meta: Schema.Struct({
+      kiro: Schema.Struct({
+        kind: Schema.Literal("turn_completion"),
+        promptTurnSummaries: Schema.Array(summary),
+      }),
+    }),
+  }),
+);
+
+/** The credits a reply of Kiro used, or none when the update tells of none. */
+function creditsIn(update: SessionUpdate): number {
+  const told = Option.getOrUndefined(credited(update));
+  if (told === undefined) return 0;
+  const { _meta: meta } = told;
+  const spent = meta.kiro.promptTurnSummaries.filter(({ unit }) => unit === "credit");
+  return spent.reduce((total, { usage }) => total + usage, 0);
+}
+
+/** Counts one turn, in which the agent can answer several prompts. */
+export function acpUsage(
+  hears: HearsUsage | undefined,
+  model: string,
+  { ownKey, thoughtsApart }: Counts,
+) {
+  let tokens: Tokens | undefined;
+  let costUsd = 0;
+  let credits = 0;
+  const tell = () => {
+    const used: ModelUse = {
+      model,
+      ...(ownKey ? { ownKey } : {}),
+      ...(tokens ? { tokens } : {}),
+      // The agent tells 0 for a model it has no price of.
+      ...(costUsd > 0 ? { costUsd } : {}),
+      ...(credits > 0 ? { credits } : {}),
+    };
+    if (tokens || costUsd > 0 || credits > 0) hears?.([used]);
+  };
+  return {
+    answered(response: unknown) {
+      const usage = Option.getOrUndefined(answers(response))?.usage;
+      if (usage === undefined) return;
+      const reasoning = usage.thoughtTokens ?? undefined;
+      tokens = addTokens(tokens, {
+        input: usage.inputTokens,
+        cacheRead: usage.cachedReadTokens ?? 0,
+        cacheWrite: usage.cachedWriteTokens ?? 0,
+        output: usage.outputTokens + (thoughtsApart ? (reasoning ?? 0) : 0),
+        ...(reasoning === undefined ? {} : { reasoning }),
+      });
+      tell();
+    },
+    hear(update: SessionUpdate) {
+      const cost = Option.getOrUndefined(costs(update))?.cost.amount;
+      const spent = creditsIn(update);
+      if (cost === undefined && spent === 0) return;
+      // The cost is the session's so far, and the credits are those of one reply.
+      costUsd = cost ?? costUsd;
+      credits += spent;
+      tell();
+    },
+  };
+}

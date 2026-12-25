@@ -28,7 +28,10 @@ function reply(text: string, stopReason: string) {
   const content = [{ type: "text", text }];
   const errorMessage = scenario === "limit" ? "429 You exceeded your current quota." : "Failed";
   const failed = stopReason === "error" ? { errorMessage } : {};
-  answer({ type: "message_end", message: { role: "assistant", content, stopReason, ...failed } });
+  const counts = { input: 1, output: 2, cacheRead: 3, cacheWrite: 4, cost: { total: 0.25 } };
+  const counted = scenario === "counted" ? { model: "scripted", usage: counts } : {};
+  const message = { role: "assistant", content, stopReason, ...counted, ...failed };
+  answer({ type: "message_end", message });
 }
 
 if (scenario === "catalog" && process.argv[3] === "--version") {

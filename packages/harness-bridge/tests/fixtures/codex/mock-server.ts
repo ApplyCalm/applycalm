@@ -21,6 +21,7 @@ if (args[0] === "debug" && args[1] === "models") {
   process.exit(0);
 }
 
+const accountType = process.env["APPLYCALM_ACCOUNT_TYPE"] ?? "chatgpt";
 const signedOut = process.env["APPLYCALM_SIGNED_OUT"] === "1";
 const send = (message: unknown) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -51,6 +52,11 @@ function emitTurn(id: unknown) {
       turnId: "turn-1",
       item: { type: "agentMessage", id: "msg-1", text: "Hi there.", phase: "final_answer" },
     },
+  });
+  const total = { totalTokens: 60, inputTokens: 40, cachedInputTokens: 30, outputTokens: 20 };
+  send({
+    method: "thread/tokenUsage/updated",
+    params: { threadId: "thread-1", turnId: "turn-1", tokenUsage: { total } },
   });
   send({
     method: "turn/completed",
@@ -96,7 +102,7 @@ function handleRequest(method: unknown, id: unknown) {
   if (method === "account/read") {
     send({
       id,
-      result: { account: signedOut ? null : { type: "chatgpt" }, requiresOpenaiAuth: true },
+      result: { account: signedOut ? null : { type: accountType }, requiresOpenaiAuth: true },
     });
     return;
   }
