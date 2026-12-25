@@ -12,6 +12,15 @@ type Bare<Kind extends Input["type"]> = Kind extends unknown
 /** What has an answer of its own: a letter, a key, a choice, or OK on a page's message. */
 export type Asks = Bare<"text" | "key" | "choose" | "answerBox">;
 
+/** Hears what became of an input, and whether a field has the text as it was typed. */
+export type Answered = (became: Became, kept: boolean) => void;
+
+interface Answer {
+  readonly id: number;
+  readonly became: Became;
+  readonly kept?: false;
+}
+
 /** The furthest one message scrolls. */
 const FURTHEST = 100_000;
 
@@ -38,7 +47,7 @@ export class Inputs {
   #tap: number | undefined;
   #scroll: number | undefined;
   #waiting: Scrolling | undefined;
-  readonly #asked = new Map<number, (became: Became) => void>();
+  readonly #asked = new Map<number, Answered>();
 
   constructor(tools: Tools) {
     this.#tools = tools;
@@ -57,20 +66,20 @@ export class Inputs {
   }
 
   /** Sends `input` once, whatever waits before it. */
-  asks(input: Asks, answered: (became: Became) => void): void {
+  asks(input: Asks, answered: Answered): void {
     const id = Inputs.#next();
     this.#asked.set(id, answered);
     this.#tools.tell({ ...input, id });
   }
 
-  answered({ id, became }: { readonly id: number; readonly became: Became }): void {
+  answered({ id, became, kept }: Answer): void {
     if (id === this.#tap) {
       this.#tap = undefined;
       this.#tools.tapped(became);
     }
     const asked = this.#asked.get(id);
     this.#asked.delete(id);
-    asked?.(became);
+    asked?.(became, kept !== false);
     if (id !== this.#scroll) return;
     this.#scroll = undefined;
     if (became === "sent" && this.#waiting !== undefined) this.#scrolls(this.#waiting);

@@ -95,6 +95,29 @@ const uses = (opening: Opening) =>
     };
   });
 
+/** What the phone hears of a field that keeps its text, of one that cuts it, and of a password. */
+const fields = (opening: Opening) =>
+  seated(opening, async (tab) => {
+    const { page, phone } = tab;
+    await holds(tab);
+    await phone.taps(NAME);
+    await phone.next("field");
+    const kept = [await phone.keeps("Noor "), await phone.keeps("\u0635\u0628\u0627\u062d")];
+    await inPage(page, `${NAME}.maxLength = 11; null`);
+    kept.push(await phone.keeps("Haddad"));
+    const value = await inPage(page, `${NAME}.value`);
+    // The page writes what it gets in its own way.
+    await inPage(
+      page,
+      `${NAME}.value = ""; ${NAME}.oninput = ({ target }) => (target.value = target.value.toUpperCase()); null`,
+    );
+    kept.push(await phone.keeps("mira"));
+    await inPage(page, `${NAME}.type = "password"; null`);
+    await phone.taps(NAME);
+    const { takesText, password } = await phone.next("field");
+    return { kept, value, password: [takesText, password] };
+  });
+
 /**
  * Takes the tab, runs `end`, and gives what the phone heard, what a tap then gets, whether the page
  * heard it, and the width of the tab.
@@ -341,6 +364,7 @@ export async function phoneSeatOfTab({ page: address, result }: Run): Promise<vo
   const opening: Opening = { address, place: "never-shown", reader: "later" };
   const seen = {
     uses: await uses(opening),
+    fields: await fields(opening),
     ends: await ends(opening),
     points: await points(opening),
     presses: await presses(opening),

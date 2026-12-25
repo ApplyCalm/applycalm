@@ -2,10 +2,11 @@
 // in as they type, and each part only once the page has the one before, so letters keep their order
 // and the computer never has more of them waiting than it takes. It stays here until it is in.
 import type { Became } from "@applycalm/core/phone-link/live-tab";
+import type { Answered } from "./inputs.ts";
 import { afterEmptied, changeTo, type RemoteKey, START, type Strike, unitsOf } from "./typed.ts";
 
 interface Does {
-  readonly strikes: (strike: Strike, answered: (became: Became) => void) => void;
+  readonly strikes: (strike: Strike, answered: Answered) => void;
   readonly changed: () => void;
   /** Some of what was typed is not in the page. The keyboard is closed by then. */
   readonly failed: (became: Became) => void;
@@ -21,7 +22,9 @@ export class Typing {
   readonly #does: Does;
   /** What the phone's field holds, or undefined while its keyboard is closed. */
   #value: string | undefined;
-  /** What the page's field ends with of it. */
+  /** How it begins, which the page has in its own way, so nothing of it can be put right there. */
+  #fixed = START;
+  /** What the page's field ends with of the rest. */
   #there: readonly string[] = [];
   #steps: readonly Step[] = [];
   /** How many strikes have no answer yet. Those of an earlier round get none here. */
@@ -54,6 +57,7 @@ export class Typing {
     this.#tap = undefined;
     if (this.#value === undefined && this.#may) {
       this.#value = START;
+      this.#fixed = START;
       this.#does.changed();
     }
     this.#goes();
@@ -77,6 +81,7 @@ export class Typing {
       this.#value = before;
       return this.strikes("Tab");
     }
+    if (!this.#value.startsWith(this.#fixed)) this.#unfixes(before, this.#value);
     this.#does.changed();
     this.#goes();
   }
@@ -142,13 +147,35 @@ export class Typing {
   }
 
   #typed(): readonly string[] {
-    return unitsOf(this.#value?.slice(START.length) ?? "");
+    return unitsOf(this.#value?.slice(this.#fixed.length) ?? "");
+  }
+
+  /** The field went from `before` to `value`, which changes what the page has in its own way. One
+   * Backspace is all that is safe there, and the person sees what it took. */
+  #unfixes(before: string, value: string): void {
+    const rest = before.slice(this.#fixed.length);
+    const most = unitsOf(this.#fixed).length;
+    if (this.#fixed.startsWith(value)) {
+      this.#steps = [...this.#steps, { text: [], next: "Backspace" }];
+      this.#fixed = value;
+    } else if (value.endsWith(rest)) this.#fixed = value.slice(0, value.length - rest.length);
+    else this.#fixed = unitsOf(value).slice(0, most).join("");
+  }
+
+  /** The field does not end with what went in last, so it counts as no text to put right. */
+  #fixes(): void {
+    const { length } = this.#there;
+    this.#there = [];
+    const [step, ...later] = this.#steps;
+    if (step === undefined) this.#fixed += this.#typed().slice(0, length).join("");
+    else this.#steps = [{ ...step, text: step.text.slice(length) }, ...later];
   }
 
   /** What was typed until now goes in, and then what `next` says. The field begins anew. */
   #cuts(next: Step["next"], value: string | undefined): void {
     this.#steps = [...this.#steps, { text: this.#typed(), next }];
     this.#value = value;
+    this.#fixed = START;
     this.#does.changed();
     this.#goes();
   }
@@ -178,9 +205,10 @@ export class Typing {
     const round = this.#round;
     this.#way += strikes.length;
     for (const strike of strikes)
-      this.#does.strikes(strike, (became) => {
+      this.#does.strikes(strike, (became, kept) => {
         if (round !== this.#round) return;
         this.#way -= 1;
+        if (!kept) this.#fixes();
         if (became === "sent") return this.#goes();
         this.ends();
         this.#does.failed(became);

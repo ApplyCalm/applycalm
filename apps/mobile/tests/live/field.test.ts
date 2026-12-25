@@ -50,3 +50,63 @@ void test(
       assert.equal(guest.heard.filter(({ type }) => type === "key").length, 1);
     }),
 );
+
+/** What went into the page, in its order. */
+const typed = ({ heard }: Guest) =>
+  heard.flatMap((one) => {
+    if (one.type === "text") return [one.text];
+    return one.type === "key" ? [`<${one.key}>`] : [];
+  });
+
+/** The field took the text `count` its own way, as one with a longest length does. */
+const alters = async (guest: Guest, count = 1) => {
+  const { id } = await hears(guest, "text", count);
+  await guest.end.send({ type: "input", id, became: "sent", kept: false });
+};
+
+void test("a correction takes back nothing of a field that did not keep the text", LIMIT, () =>
+  onField(async ({ guest, page }) => {
+    page.types(`${START}Noora`);
+    await alters(guest);
+    page.types(`${START}Noora H`);
+    await says(guest, await hears(guest, "text", 2));
+    // The page ends with " H" alone, so that much can be put right.
+    page.types(`${START}Noora K`);
+    await says(guest, await hears(guest, "key"));
+    await says(guest, await hears(guest, "text", 3));
+    // This keyboard changes the word before too, which the page has in its own way.
+    page.types(`${START}Nour K`);
+    page.types(`${START}Nour Ka`);
+    await says(guest, await hears(guest, "text", 4));
+    assert.deepEqual(typed(guest), ["Noora", " H", "<Backspace>", "K", "a"]);
+    assert.equal(page.shown().typing, `${START}Nour Ka`);
+  }),
+);
+
+void test("Backspace in a field that did not keep the text takes one letter each time", LIMIT, () =>
+  onField(async ({ guest, page, shown }) => {
+    page.types(`${START}Noora`);
+    page.types(`${START}Noora H`);
+    await alters(guest);
+    await says(guest, await hears(guest, "text", 2));
+    page.types(`${START}Noora`);
+    page.types(`${START}Noor`);
+    await says(guest, await hears(guest, "key"));
+    await says(guest, await hears(guest, "key", 2));
+    await says(guest, await hears(guest, "key", 3));
+    page.types("");
+    await says(guest, await hears(guest, "key", 4));
+    const back = "<Backspace>";
+    assert.deepEqual(typed(guest), ["Noora", " H", back, back, back, back]);
+    page.types(`${START}Mira`);
+    page.presses("Tab");
+    page.types(`${START}x`);
+    await alters(guest, 3);
+    await says(guest, await hears(guest, "key", 5));
+    await says(guest, await hears(guest, "text", 4));
+    page.types(START);
+    await says(guest, await hears(guest, "key", 6));
+    assert.deepEqual(typed(guest).slice(-4), ["Mira", "<Tab>", "x", back]);
+    assert.equal((await shown(({ typing }) => typing === START)).told, undefined);
+  }),
+);

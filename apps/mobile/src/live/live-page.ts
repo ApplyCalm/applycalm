@@ -5,7 +5,7 @@ import type { FromComputer } from "@applycalm/core/phone-link/messages";
 import type { Clock } from "../link/clock.ts";
 import type { PhoneLink } from "../link/phone-link.ts";
 import { Fingers, type Shows } from "./fingers.ts";
-import { Inputs } from "./inputs.ts";
+import { type Answered, Inputs } from "./inputs.ts";
 import type { Point, Size } from "./lie.ts";
 import { type Asked, NEW_TAB, NOTHING, type PageShown, type Told } from "./page-shown.ts";
 import type { LiveTab, LiveTabs, TabBar } from "./tabs.ts";
@@ -341,9 +341,9 @@ export class LivePage {
   }
 
   /** Sends what the person typed on the picture they see now. */
-  #strikes(strike: Strike, answered: (became: Became) => void): void {
+  #strikes(strike: Strike, answered: Answered): void {
     const { tab, drawn } = this.#shown;
-    if (tab === undefined || drawn === undefined) return answered("oldPicture");
+    if (tab === undefined || drawn === undefined) return answered("oldPicture", true);
     // Any other key can lead to a field that lies elsewhere.
     if (strike.type === "key" && strike.key !== "Backspace") this.#at = undefined;
     this.#inputs.asks({ ...strike, tab: tab.id, picture: drawn.picture.number }, answered);
