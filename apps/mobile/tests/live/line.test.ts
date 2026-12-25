@@ -39,6 +39,8 @@ void test("a page's own message is said to whoever has yet to take the page", ()
   const box = { id: 1, kind: "alert", message: "Saved" } as const;
   assert.equal(lineOf({ ...NOW, box, working: true }), "message");
   assert.equal(lineOf({ ...NOW, box, yours: true }), "yours");
+  // A page that waits for its answer sends no picture, and Take control is off without one.
+  assert.equal(lineOf({ ...NOW, box, drawn: false }), "messageThere");
 });
 
 void test("a page that did not open or stopped working is named, whoever drives", () => {

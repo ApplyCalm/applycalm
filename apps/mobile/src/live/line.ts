@@ -12,6 +12,7 @@ export type Line =
   | "crashedThere"
   | "asks"
   | "message"
+  | "messageThere"
   | "held"
   | "takeToSend"
   | "stands"
@@ -64,7 +65,7 @@ export function lineOf(now: Now): Line | undefined {
   const page = locked ?? (ended === "crashed" ? end : (told ?? end));
   if (page !== undefined) return page;
   // Whoever has the page reads its message over it.
-  if (box !== undefined && !yours) return "message";
+  if (box !== undefined && !yours) return now.drawn ? "message" : "messageThere";
   if (held) return yours ? "held" : "takeToSend";
   if (yours) return now.review ? "review" : "yours";
   if (working) return "working";
