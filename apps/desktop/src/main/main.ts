@@ -56,7 +56,7 @@ import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
 import { type JobRunOptions, type JobRuns, jobRuns } from "./job-run.ts";
-import { postingWatch, watchDaily } from "./posting-watch.ts";
+import { watchPostings } from "./background.ts";
 import { serveScout } from "./scout-ipc.ts";
 import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
@@ -134,6 +134,7 @@ const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.qu
 let finishForms: HeldLines["quit"] | undefined;
 let phones: PhonesAway | undefined;
 let limits: ServedLimits | undefined;
+let postings: ReturnType<typeof watchPostings> | undefined;
 const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
@@ -279,7 +280,6 @@ function serveJobRuns(
   print: PrintSetup,
 ): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
-  const { changed, playbooks } = setup;
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
   const runs = jobRuns({
     ...setup,
@@ -295,8 +295,8 @@ function serveJobRuns(
     pageUsed: (application) => void limits?.used(application),
   });
   const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
-  const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
-  const served = { ...setup, runs, watch, workspace, folder, files };
+  postings = watchPostings({ ...setup, workspace, settle: runs.settle });
+  const served = { ...setup, runs, watch: postings, workspace, folder, files };
   serveJobs(window, {
     ...served,
     directModels: setup.providers.directModels,
@@ -313,8 +313,7 @@ function serveJobRuns(
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     takes(fill).catch(caught.takeFailed),
   );
-  watchDaily(watch);
-  serveScout(window, { workspace, start: runs.start, changed });
+  serveScout(window, { workspace, start: runs.start, changed: setup.changed });
   return runs;
 }
 
@@ -331,6 +330,8 @@ const tellingIn = (
     also: (application) => {
       phones?.jobChanged(application);
       void limits?.look();
+      // A choice in Settings may end what the check of the postings waited for.
+      if (application === undefined) void postings?.sweep();
     },
     draw: inBackground ? noticesByFile(app.getPath("userData")) : undefined,
   });

@@ -52,10 +52,22 @@ void test("a posting is due when it was never checked, or last checked a day ago
   inFolder(async (folder) => {
     const application = await atTime(folder, NOW, addApplication(job("in_progress")));
     const posting = { application, address: LINK };
-    assert.deepEqual(await atTime(folder, NOW, postingsDue), [posting]);
+    assert.deepEqual(await atTime(folder, NOW, postingsDue(1)), [posting]);
     await atTime(folder, NOW, keepPostingAnswer(application, "other"));
-    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR - MINUTE, postingsDue), []);
-    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingsDue), [posting]);
+    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR - MINUTE, postingsDue(1)), []);
+    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingsDue(1)), [posting]);
+  }));
+
+void test("a posting is due after as many days as the person chose", () =>
+  inFolder(async (folder) => {
+    const application = await atTime(folder, NOW, addApplication(job("in_progress")));
+    const posting = { application, address: LINK };
+    await atTime(folder, NOW, keepPostingAnswer(application, "other"));
+    const early = NOW + 72 * HOUR - MINUTE;
+    assert.deepEqual(await atTime(folder, early, postingsDue(3)), []);
+    assert.equal(await atTime(folder, early, postingDue(application, 3)), undefined);
+    assert.deepEqual(await atTime(folder, NOW + 72 * HOUR, postingsDue(3)), [posting]);
+    assert.deepEqual(await atTime(folder, NOW + 72 * HOUR, postingDue(application, 3)), posting);
   }));
 
 void test("one application's posting is due on its own just when the list holds it", () =>
@@ -63,17 +75,17 @@ void test("one application's posting is due on its own just when the list holds 
     const application = await atTime(folder, NOW, addApplication(job("in_progress")));
     const archived = await atTime(folder, NOW, addApplication(job("archived")));
     const posting = { application, address: LINK };
-    assert.deepEqual(await atTime(folder, NOW, postingDue(application)), posting);
-    assert.equal(await atTime(folder, NOW, postingDue(archived)), undefined);
-    assert.equal(await atTime(folder, NOW, postingDue(99)), undefined);
+    assert.deepEqual(await atTime(folder, NOW, postingDue(application, 1)), posting);
+    assert.equal(await atTime(folder, NOW, postingDue(archived, 1)), undefined);
+    assert.equal(await atTime(folder, NOW, postingDue(99, 1)), undefined);
     await atTime(folder, NOW, keepPostingAnswer(application, "other"));
     assert.equal(
-      await atTime(folder, NOW + 24 * HOUR - MINUTE, postingDue(application)),
+      await atTime(folder, NOW + 24 * HOUR - MINUTE, postingDue(application, 1)),
       undefined,
     );
-    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingDue(application)), posting);
+    assert.deepEqual(await atTime(folder, NOW + 24 * HOUR, postingDue(application, 1)), posting);
     await atTime(folder, NOW + 24 * HOUR, keepPostingAnswer(application, "closed"));
-    assert.equal(await atTime(folder, NOW + 48 * HOUR, postingDue(application)), undefined);
+    assert.equal(await atTime(folder, NOW + 48 * HOUR, postingDue(application, 1)), undefined);
   }));
 
 void test("a posting with no link, of an archived application, or found closed is never due", () =>
@@ -83,7 +95,7 @@ void test("a posting with no link, of an archived application, or found closed i
     const closed = await atTime(folder, NOW, addApplication(job("inbox")));
     await atTime(folder, NOW, keepPostingAnswer(closed, "closed"));
     const sent = await atTime(folder, NOW, addApplication(job("applied")));
-    assert.deepEqual(await atTime(folder, NOW + 48 * HOUR, postingsDue), [
+    assert.deepEqual(await atTime(folder, NOW + 48 * HOUR, postingsDue(1)), [
       { application: sent, address: LINK },
     ]);
   }));

@@ -10,6 +10,7 @@ import type {
   OpenDialogReturnValue,
   Shell,
 } from "electron";
+import { type PowerState, readPower } from "../shared/background.ts";
 import type { ShowIcon } from "./app-icon.ts";
 import type { DrawBanner } from "./telling.ts";
 import type { Encryption } from "./tool-secrets.ts";
@@ -66,6 +67,15 @@ export function folderByFile(folder: string) {
     if (!existsSync(file)) return { canceled: true, filePaths: [] };
     return { canceled: false, filePaths: [readFileSync(file, "utf8")] };
   };
+}
+
+/**
+ * What a test's computer tells of its power (background.ts): what the test wrote in power.json of
+ * `folder`, or nothing. So no test waits because the owner's screen locked meanwhile.
+ */
+export function powerByFile(folder: string): PowerState {
+  const file = join(folder, "power.json");
+  return existsSync(file) ? readPower(JSON.parse(readFileSync(file, "utf8"))) : {};
 }
 
 interface SystemParts {

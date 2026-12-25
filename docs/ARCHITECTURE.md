@@ -799,7 +799,7 @@ Sensitive values (government ID, date of birth, bank details, passwords) are nev
 ApplyCalm follows each job's posting, as T3 Code follows a pull request, and the owner chose on 2026-12-01 what a closed posting does (PRD, Journey B, step 10).
 
 - **No AI.** The main process checks the posting itself. No harness runs and no tokens are spent.
-- **When.** When the user opens the application, and once a day while ApplyCalm runs.
+- **When.** When the user opens the application, and once a day while ApplyCalm runs. The daily check waits, or comes every 3 days, as the user chose under Background activity (§6.5). Opening the application always asks.
 - **How.** On any site a posting counts as closed when the job's address answers 404 or 410. The playbook of the job's system can name more answers of a closed posting, in its `posting_closed` field ([ATS_PLAYBOOKS](./ATS_PLAYBOOKS.md)): a status, a redirect or words the page shows, which leaves out what its HTML hides. A page that opens leaves the posting open, and any other answer leaves the state as it was. A redirect is followed once, and only from one of the system's own addresses to another, as Greenhouse moves `boards.greenhouse.io` to `job-boards.greenhouse.io`. The page is read only for a playbook that names words, up to a million characters, and nothing of it is kept.
 - **What it sends.** One request for the job's address, with no cookies and no personal data. The browser's profile is not used. It says what Node's `fetch` said before it: `node` as its user agent, and `fetch`'s accept, language, fetch-mode and encoding headers, which ask for brotli over https alone. Unlike `fetch`, it asks the site to close the connection after it, as the connection is its own.
 - **Where it never looks.** A posting whose address is not on the public web gets no request and stays as it was: one on this computer or the person's own network, written as one or by a name that resolves to one, as §4.4 judges the agent's pages. The request connects only to an address that lookup passed, so a name that answers otherwise a second time is not followed. An address that is not http or https, that holds a name or a password, which the request would send, or that names a port the Fetch standard keeps requests off, or port 0, gets no request either, as `fetch` refused them. A site that ends the connection with no answer has given no answer, and so has one that switches to another protocol, whose connection the request closes. A name whose lookup gives a public address and one inside gets no request, since each address it gives must be public. On a computer with no IPv6 address of its own, the lookup leaves out a name's IPv6 addresses, as Node's does, so such a name is asked at its public IPv4 address alone. A VPN or proxy app that answers every name with an address of 198.18.0.0/15 leaves every posting addressed by a name with no answer. An address in a network of this computer's own interfaces gets no request either, as §4.4 judges it. One case stays open: an address that is public by its number but that the person's own network routes to a machine of its own, as the router's public IPv4 address, which no check of the address can tell.
@@ -820,6 +820,38 @@ The user follows an employer, and ApplyCalm shows the jobs that employer adds to
 - **When a list cannot be read.** A missing list, a refusal, no answer, an answer that is no list and one that is too long are each kept and said in plain words. After no answer the next request waits 6 hours, then 12, then 24. After any other problem it waits 2 days, then 4. No wait is longer than 7 days. When a system refuses one list, the same round asks it for no other.
 - **What starts.** Nothing by itself. Start gives the job's address to the same code as a pasted link, with the agent from Settings.
 - **In a test build** a server on this computer answers for every system, and with none set nothing is asked.
+
+### 6.5 Background activity
+
+Settings lets the user pick when ApplyCalm does by itself what nobody waits for, with T3 Code's three profiles and its switches. Claude chose the details on 2026-12-25, and the owner has not seen them.
+
+| Profile            | A saved job is checked | The check waits while                                                    |
+| :----------------- | :--------------------- | :----------------------------------------------------------------------- |
+| Balanced (default) | Every day              | the screen is locked or low power mode is on                             |
+| Performance        | Every day              | the screen is locked                                                     |
+| Battery saver      | Every 3 days           | the screen is locked, low power mode is on or the computer is on battery |
+
+Details offers each switch on its own, and every day, 3 days, 7 days or only when the user opens the application. Rules that match a profile count as that profile. No choice checks a posting more than once a day, so ApplyCalm goes easy on the sites. A Mac whose heat is serious or critical makes every profile wait, as in T3 Code.
+
+- **What goes by it.** The daily check of the postings (§6.3) alone, today. When it waits, the user learns later that a job closed.
+- **One function to ask.** `mayRunInBackground(settings)` in `apps/desktop/src/main/background.ts`. New work that runs by itself asks it right before each piece, and never for something the user asked for. Work that already started is not stopped.
+- **What the computer tells.** Electron says whether the screen is locked, whether the computer is on battery and how hot a Mac is. Low power mode comes from `/usr/bin/pmset -g` on macOS and from `/sys/firmware/acpi/platform_profile` on Linux. Windows is not read, and Settings says so there. What is not known holds nothing back. ApplyCalm asks at the moment it matters and polls nothing.
+- **After a wait.** The check looks again at once when the computer wakes, the screen unlocks, the power is plugged in or a choice in Settings changes. Everything else, such as the end of low power mode, is noticed at the next hourly look.
+- **In a test build** the computer tells what the test wrote in `power.json` of the data folder, or nothing.
+
+This is the rest of what ApplyCalm does by itself, which no profile slows:
+
+| Work                                                                  | When                                     | What a wait would cost the user                                                   |
+| :-------------------------------------------------------------------- | :--------------------------------------- | :-------------------------------------------------------------------------------- |
+| The lists of followed employers (§6.4)                                | Each about once a day, looked for hourly | A new job is seen a day later, which can lose the head start the user follows for |
+| Follow-up reminders and the end of a snooze                           | At their time                            | The user is told too late                                                         |
+| Going on once a usage limit resets, and the waiting line              | At the reset, or when a turn ends        | An application the user asked for stands still                                    |
+| Phone access: the look at this computer's addresses, every 10 seconds | While it is on                           | A phone cannot reach the computer after its network changes                       |
+| Keeping the computer awake, recordings and the small view of the tab  | While the agent works                    | The user's own running work breaks off or is not shown                            |
+| Quiet applications move to Settled                                    | Hourly, in the workspace alone           | The sidebar is out of date. It asks no site and takes no measurable power         |
+| Old recordings are deleted                                            | Daily, on this computer alone            | Pictures stay longer than the 30 days ApplyCalm promises                          |
+
+Providers' tools are checked as a page that shows them opens, when the user comes back to the window, or at a press. No timer asks them.
 
 ---
 

@@ -9,7 +9,7 @@ import { SettingsRow } from "./providers/SettingsRow.tsx";
 import { SettingsSection } from "./SettingsSection.tsx";
 
 /** A row whose control is On or Off. */
-function OnOffRow(props: {
+export function OnOffRow(props: {
   readonly title: string;
   readonly description: string;
   readonly on: string;

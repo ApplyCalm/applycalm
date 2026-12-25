@@ -101,7 +101,7 @@ ApplyCalm comes with a small command line tool for developers. It does nothing u
 
 The built-in browser loads pages as any browser does, and an employer's site gets what is typed into its form. Some sites save a form before you press Submit.
 
-ApplyCalm checks whether a job is still open when you open its application, and once a day while the app runs. It sends one request to the job's address. The request carries no cookies and nothing about you, though the site sees your internet address as with any visit.
+ApplyCalm checks whether a job is still open when you open its application, and once a day while the app runs. Background activity in Settings can make that every 3 or 7 days, or only when you open the application. It sends one request to the job's address. The request carries no cookies and nothing about you, though the site sees your internet address as with any visit.
 
 When you follow an employer, ApplyCalm asks for its public job list right away, and then about once a day while the app runs. When a system does not answer, ApplyCalm tries again after 6 hours, and then waits longer each time. The request goes to the system that holds the list: `boards-api.greenhouse.io`, `api.lever.co`, `api.eu.lever.co` or `api.ashbyhq.com`. It names the employer, and carries no cookies and nothing about you. The system sees your internet address, so it can tell that someone there follows this employer. With nobody followed, ApplyCalm asks none of them.
 
