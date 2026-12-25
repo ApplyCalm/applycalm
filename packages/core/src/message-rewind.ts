@@ -30,7 +30,6 @@ export const rewindTo = (application: number, of: QueuedMessage) =>
       yield* statusOf(application);
       const runs = yield* runsOf(application);
       if (yield* busy(application, runs)) return false;
-      // One an earlier version kept has no place among the agent's words, so its whole run goes.
       const [from] = yield* sql<{ run: number; nth: number; words: number }>`
         SELECT read_run AS run, COALESCE(steered_nth, 0) AS nth, COALESCE(steered_words, 0) AS words
         FROM messages
@@ -49,12 +48,14 @@ export const rewindTo = (application: number, of: QueuedMessage) =>
           from_words: from.words,
         })} RETURNING id
       `;
-      // The order of the feed: by run, then by its turn among those sent into it, then as sent.
+      // The one order of messages, which the feed has too (live-messages.ts): by run, by how often
+      // its agent had spoken, by its turn among those sent into it, and then as sent.
       yield* sql`
         UPDATE messages SET clear_id = ${rewind?.id ?? null}, read_run = COALESCE(read_run, ${SET_ASIDE})
         WHERE application_id = ${application} AND clear_id IS NULL AND (
           read_run IS NULL
-          OR (read_run, COALESCE(steered_nth, 0), id) >= (${from.run}, ${from.nth}, ${of.message})
+          OR (read_run, COALESCE(steered_words, 0), COALESCE(steered_nth, 0), id)
+            >= (${from.run}, ${from.words}, ${from.nth}, ${of.message})
         )
       `;
       return true;

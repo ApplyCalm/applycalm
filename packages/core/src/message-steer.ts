@@ -41,10 +41,18 @@ export const steeredInto = (run: number) =>
     return found?.words ?? 0;
   });
 
-/** The words an agent has, the run it has them in, and when it got them, in milliseconds. */
+/** How often the agent of run `run` of `application` has spoken by now. */
+export const wordsSaid = (application: number, run: number) =>
+  Effect.map(runsOf(application), (runs) => wordsIn(runs.find(({ id }) => id === run)).length);
+
+/**
+ * The words an agent has, the run it has them in, how often it had `said` something as they were
+ * sent to it, and when it got them, in milliseconds.
+ */
 export interface Steered extends QueuedMessage {
   readonly text: string;
   readonly run: number;
+  readonly said: number;
   readonly at: number;
 }
 
@@ -64,7 +72,8 @@ const wordsBefore = (run: StoredRun | undefined, at: string): number => {
 /**
  * Keeps that the run at work read a queued message, and says whether it did. One whose words
  * changed on the way stays queued, as the agent has the old ones. An agent can say late that it
- * read them, so one it got before the person's clear is cleared too.
+ * read them, so one it got before the person's clear is cleared too. All it had said as the words
+ * were sent stands before them, whatever the clock says.
  */
 export const keepSteered = (application: number, of: Steered) =>
   Effect.gen(function* () {
@@ -72,9 +81,11 @@ export const keepSteered = (application: number, of: Steered) =>
     const at = new Date(of.at).toISOString();
     const keeping = Effect.gen(function* () {
       const run = (yield* runsOf(application)).find(({ id }) => id === of.run);
+      const words = Math.max(of.said, wordsBefore(run, at));
+      const nth = (yield* steeredInto(of.run)) + 1;
       const read = yield* sql`
         UPDATE messages SET read_run = ${of.run}, steered_at = ${at},
-          steered_words = ${wordsBefore(run, at)}, steered_nth = ${(yield* steeredInto(of.run)) + 1},
+          steered_words = ${words}, steered_nth = ${nth},
           clear_id = ${yield* clearOf(application, of.run, at)}
         WHERE id = ${of.message} AND application_id = ${application} AND sent_at = ${of.sentAt}
           AND text = ${of.text} AND read_run IS NULL

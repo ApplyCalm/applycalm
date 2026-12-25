@@ -94,7 +94,7 @@ void test("a message sent into a turn waits until the agent has it, and no later
     const [run] = await workspace(runsOf(application));
     const [message] = await app.shown();
     assert.equal(message?.run, run?.id);
-    assert.equal(typeof message?.steeredAt, "string");
+    assert.equal(typeof message?.steered?.at, "string");
     assert.deepEqual(steers.activity(application), {
       working: false,
       drives: false,
@@ -121,7 +121,7 @@ void test("a turn that ends before its agent has the message leaves it queued, a
     assert.equal(timesTold(app.told), 0);
     await app.turn();
     assert.equal(timesTold(app.told), 1);
-    assert.equal((await app.shown())[0]?.steeredAt, undefined);
+    assert.equal((await app.shown())[0]?.steered, undefined);
   }));
 
 void test("a turn stopped or failed with a message on its way leaves it queued", () =>

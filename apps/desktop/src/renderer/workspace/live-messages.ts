@@ -2,7 +2,8 @@
 // before the run that read it, one sent into a run at work stands where that run read it, and a
 // queued one stands at the end until a run takes it. The person's clears, "Edit from here" among them,
 // split the feed into parts.
-// A time places nothing across a clear's line, as the clock can be set back.
+// Within one, messages stand in the order the store sets them aside in (core message-rewind.ts): by
+// the run, how often its agent had spoken, and their turn. A time decides only between two words.
 import type { JobView } from "../../shared/job.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
 import type { FeedItem } from "../preview/model.ts";
@@ -17,21 +18,38 @@ export interface Placed {
   readonly shown: number;
 }
 
-/** A place in the feed: how many clears stand before it, and its time. */
-export interface FeedPlace {
-  readonly part: number;
-  readonly at: string;
+/** Where a run read a message: after how many of its agent's words, and its turn among such ones. */
+interface ReadAt {
+  readonly run: number;
+  readonly words: number;
+  readonly nth: number;
 }
 
 /**
- * A message, or the line of a clear, and where it stands. A message that `opens` a run stands
- * before that run's line. The line of a clear, and what stands right over it, `closes` its part.
+ * A message, or the line of a clear, and where it stands: how many clears stand before it, its time
+ * and, for a message, where it was `read`. The line of a clear, and what stands right over it, has
+ * no such place and closes its part.
  */
-export interface MessageAt extends FeedPlace {
+export interface MessageAt {
+  readonly part: number;
+  readonly at: string;
   readonly item: FeedItem;
-  readonly opens: boolean;
-  readonly closes: boolean;
+  readonly read?: ReadAt;
 }
+
+/**
+ * Where an entry of `run` stands: its part, and how many of the agent's words stand before it, or
+ * whether it is the next of them. A helper has no part, and a clear's line goes by its time there.
+ */
+export interface EntryPlace {
+  readonly run: number;
+  readonly part?: number | undefined;
+  readonly words: number;
+  readonly speaks: boolean;
+}
+
+/** The words before a run's own line, so that only the messages the run began with come first. */
+const OPENING = -1;
 
 /** The part of the feed the line of `run` stands in. */
 export const partOf = (clears: readonly Clear[], run: Pick<Run, "id">): number =>
@@ -56,13 +74,30 @@ export function partsOf(clears: readonly Clear[], run: Run): number[] {
   return events.map((_, index) => before + lines.filter((line) => line <= index).length);
 }
 
-/** The part an entry of `run` stands in. A helper has none and stands by its time alone. */
-export function partIn(clears: readonly Clear[], run: Run): (entry: object) => number | undefined {
+/** The place of the line of `run`. */
+export const lineAt = (clears: readonly Clear[], run: Pick<Run, "id">): EntryPlace => ({
+  run: run.id,
+  part: partOf(clears, run),
+  words: OPENING,
+  speaks: false,
+});
+
+/** The place of each of `entries`, the events of `run` with its helpers among them. */
+export function entriesAt(
+  clears: readonly Clear[],
+  run: Run,
+  entries: readonly object[],
+): EntryPlace[] {
   const parts = partsOf(clears, run);
-  const places = new Map<object, number | undefined>(
-    run.events.map((event, index) => [event, parts[index]]),
-  );
-  return (entry) => places.get(entry);
+  const events = new Map<object, number>(run.events.map((event, index) => [event, index]));
+  let words = 0;
+  return entries.map((entry) => {
+    const index = events.get(entry) ?? -1;
+    const speaks = run.events[index]?.kind === "agent";
+    const place = { run: run.id, part: parts[index], words, speaks };
+    if (speaks) words += 1;
+    return place;
+  });
 }
 
 /**
@@ -89,6 +124,21 @@ function partFor(clears: readonly Clear[], { clear, run }: Sent): number {
   return Math.min(clears.length, ...[taken, after].filter((part) => part !== -1));
 }
 
+/** Where a run read a message, and when. One that names no run stands where it was sent. */
+function readAt(runs: readonly JobView["runs"][number][], message: Sent) {
+  const { run, sentAt, steered } = message;
+  if (run !== undefined) {
+    const { words, nth, at } = steered ?? { words: OPENING, nth: 0, at: undefined };
+    const reader = runs.find(({ id }) => id === run);
+    return { at: at ?? reader?.startedAt ?? sentAt, read: { run, words, nth } };
+  }
+  const started = runs.filter(({ startedAt }) => startedAt <= sentAt);
+  const going = started.find(({ events }) => events.some(({ at }) => at > sentAt));
+  const around = going ?? started.at(-1);
+  const said = around?.events.filter(({ kind, at }) => kind === "agent" && at <= sentAt) ?? [];
+  return { at: sentAt, read: { run: around?.id ?? 0, words: said.length, nth: 0 } };
+}
+
 /**
  * The messages but the first `words`, each at its place in the feed with the clears among them, and
  * none that is queued.
@@ -100,26 +150,28 @@ export function placesOf(
   const placed = messages.slice(words).flatMap((message): MessageAt[] => {
     if (message.queued !== undefined) return [];
     const item = { ...personItem(message), ...rewindOf(clears, message) };
-    const of = { item, part: partFor(clears, message), closes: false };
+    const of = { item, part: partFor(clears, message) };
     // One still queued as it was set aside stood at the end, so it stays over the rewind's line.
     if (item.aside !== undefined && message.run === undefined)
-      return [{ ...of, at: message.sentAt, opens: false, closes: true }];
-    if (message.steeredAt !== undefined) return [{ ...of, at: message.steeredAt, opens: false }];
-    const reader = runs.find((run) => run.id === message.run);
-    return [{ ...of, at: reader?.startedAt ?? message.sentAt, opens: reader !== undefined }];
+      return [{ ...of, at: message.sentAt }];
+    return [{ ...of, ...readAt(runs, message) }];
   });
   const lines = clears.map(({ id, at, from }, part): MessageAt => {
     const rewind = from === undefined ? {} : { rewind: id };
     const item: FeedItem = { kind: "cleared", at: new Date(at), ...rewind };
-    return { item, part, at, opens: false, closes: true };
+    return { item, part, at };
   });
+  // What closes a part is in order as it comes, and so are the messages one run began with.
   return [...placed, ...lines].toSorted(
-    (one, other) =>
-      one.part - other.part ||
-      Number(one.closes) - Number(other.closes) ||
-      // The messages that close a part are in order, and its line comes after them.
-      (one.closes || one.at === other.at ? 0 : one.at < other.at ? -1 : 1),
+    (one, other) => one.part - other.part || byRead(one.read, other.read),
   );
+}
+
+/** The order of two places in one part. What was read nowhere closes the part. */
+function byRead(one: ReadAt | undefined, other: ReadAt | undefined): number {
+  if (one === undefined || other === undefined)
+    return Number(one === undefined) - Number(other === undefined);
+  return one.run - other.run || one.words - other.words || one.nth - other.nth;
 }
 
 /** A message as the feed draws it. */
@@ -128,7 +180,7 @@ export function personItem(
   steering: readonly number[] = [],
 ): Extract<FeedItem, { kind: "person" }> {
   const { text, sentAt, pictures, documents, otherFiles, fields, mentions } = message;
-  const { queued, steeredAt } = message;
+  const { queued, steered } = message;
   const onItsWay = queued !== undefined && steering.includes(queued);
   return {
     kind: "person",
@@ -142,7 +194,7 @@ export function personItem(
     ...(queued === undefined
       ? {}
       : { queued: { message: queued, sentAt, ...(onItsWay ? { steering: true } : {}) } }),
-    ...(steeredAt === undefined ? {} : { steered: true }),
+    ...(steered === undefined ? {} : { steered: true }),
   };
 }
 
@@ -155,22 +207,29 @@ export const queuedItems = ({
     .filter(({ queued }) => queued !== undefined)
     .map((message) => personItem(message, steering));
 
+/** Whether a message or a clear's line stands before the entry at `at`, by its place if it has one. */
+function standsBefore(of: MessageAt, at: string, entry?: EntryPlace): boolean {
+  const { part, read } = of;
+  if (entry?.part !== undefined && (read === undefined || part !== entry.part))
+    return part < entry.part;
+  if (entry === undefined || read === undefined) return of.at < at;
+  if (read.run !== entry.run) return read.run < entry.run;
+  if (read.words !== entry.words) return read.words < entry.words;
+  return read.words === OPENING || entry.speaks || of.at < at;
+}
+
 /**
- * `placed` with the messages of `places` it does not show yet that stand before `before`, or, as a
- * run's line comes, that stand right before it. A place with no part stands by its time alone.
+ * `placed` with the messages of `places` it does not show yet that stand before `before`, an entry
+ * of a run or, with no place, a time alone. Without it, with all of them.
  */
 export function withMessages(
   places: readonly MessageAt[],
   placed: Placed,
-  before?: { readonly part?: number | undefined; readonly at: string },
-  line = false,
+  before?: { readonly at: string; readonly place?: EntryPlace | undefined },
 ): Placed {
-  const stands = ({ part, at, opens, closes }: MessageAt) => {
-    if (before === undefined) return true;
-    if (before.part !== undefined && (closes || part !== before.part)) return part < before.part;
-    return at < before.at || (line && opens && at === before.at);
-  };
-  const later = places.findIndex((place, index) => index >= placed.shown && !stands(place));
+  const waits = (of: MessageAt) =>
+    before !== undefined && !standsBefore(of, before.at, before.place);
+  const later = places.findIndex((of, index) => index >= placed.shown && waits(of));
   const shown = later === -1 ? places.length : later;
   const sent = places.slice(placed.shown, shown).map(({ item }) => item);
   return { items: [...placed.items, ...sent], shown };

@@ -117,7 +117,7 @@ const reading = async (folder: string) => {
   const run = await atTime(folder, NOW, startRun(application, "codex"));
   await atTime(folder, NOW, takeMessages(application));
   const message = await atTime(folder, NOW + 1, keepMessage(application, SHORT));
-  const of = { message, sentAt: iso(NOW + 1), text: SHORT, run };
+  const of = { message, sentAt: iso(NOW + 1), text: SHORT, run, said: 0 };
   return { application, run, of };
 };
 

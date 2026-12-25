@@ -34,7 +34,7 @@ void test("a message the run at work has read is queued no more, and is not new 
     const { application, run, of } = await atWork(folder, LEAD);
     assert.deepEqual(await inStore(folder, lastQueued(application, LEAD)), of);
     assert.equal(await inStore(folder, wordsToSteer(application, of)), LEAD);
-    const read = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    const read = { ...of, text: LEAD, run, said: 0, at: NOW + MINUTE };
     assert.equal(await inStore(folder, keepSteered(application, read)), true);
     assert.deepEqual(await inStore(folder, shownMessages(application)), [
       {
@@ -42,7 +42,7 @@ void test("a message the run at work has read is queued no more, and is not new 
         sentAt: of.sentAt,
         pictures: [],
         run,
-        steeredAt: iso(NOW + MINUTE),
+        steered: { at: iso(NOW + MINUTE), words: 0, nth: 1 },
         editFrom: of.message,
       },
     ]);
@@ -57,7 +57,7 @@ void test("a run counts the messages that went into it while it worked, and none
   inFolder(async (folder) => {
     const { application, run, of } = await atWork(folder, LEAD);
     assert.equal(await inStore(folder, steeredInto(run)), 0);
-    const read = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    const read = { ...of, text: LEAD, run, said: 0, at: NOW + MINUTE };
     await inStore(folder, keepSteered(application, read));
     await atTime(folder, NOW + 2 * MINUTE, keepMessage(application, SHORT));
     assert.equal(await inStore(folder, steeredInto(run)), 1);
@@ -66,7 +66,7 @@ void test("a run counts the messages that went into it while it worked, and none
 void test("a message read after its run handed the tab over is new to the turn that answers it", () =>
   inFolder(async (folder) => {
     const { application, run, of } = await atWork(folder, LEAD);
-    const before = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    const before = { ...of, text: LEAD, run, said: 0, at: NOW + MINUTE };
     assert.equal(await inStore(folder, keepSteered(application, before)), true);
     const ready = { reason: "ready_to_submit", message: "Read it, then submit." } as const;
     await atTime(folder, NOW + 2 * MINUTE, handOff(run, ready));
@@ -76,6 +76,7 @@ void test("a message read after its run handed the tab over is new to the turn t
       sentAt: iso(NOW + 3 * MINUTE),
       text: SHORT,
       run,
+      said: 0,
       at: NOW + 4 * MINUTE,
     };
     assert.equal(await inStore(folder, keepSteered(application, after)), true);
@@ -92,7 +93,7 @@ void test("a message whose words changed on the way stays queued with its new wo
   inFolder(async (folder) => {
     const { application, run, of } = await atWork(folder, LEAD);
     await inStore(folder, editMessage(application, { ...of, text: SHORT }));
-    const read = { ...of, text: LEAD, run, at: NOW + MINUTE };
+    const read = { ...of, text: LEAD, run, said: 0, at: NOW + MINUTE };
     assert.equal(await inStore(folder, keepSteered(application, read)), false);
     assert.deepEqual(await inStore(folder, queuedMessages(application)), [of.message]);
     assert.deepEqual((await inStore(folder, toldMessages(application))).newMessages, [SHORT]);

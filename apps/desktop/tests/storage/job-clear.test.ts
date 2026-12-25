@@ -59,10 +59,10 @@ void test("what the feed shows above the line is what no later turn is told, how
     const early = await queue("Sent in before.");
     assert.equal(await clearSaid(services, String(application)), true);
     const { at: line = "" } = (await workspace(storedJob(application))).clears[0] ?? {};
-    await workspace(keepSteered(application, { ...early, run, at: Date.parse(line) - 1 }));
+    await workspace(keepSteered(application, { ...early, run, said: 0, at: Date.parse(line) - 1 }));
     await messagesTo(next, application);
     const late = await queue("Sent in after.");
-    await workspace(keepSteered(application, { ...late, run, at: Date.parse(line) + 1 }));
+    await workspace(keepSteered(application, { ...late, run, said: 0, at: Date.parse(line) + 1 }));
     await workspace(endRun(run, "ended"));
     const stored = await workspace(storedJob(application));
     const feed = placesOf(stored, 0).map(({ item }) => (item.kind === "person" ? item.text : ""));
