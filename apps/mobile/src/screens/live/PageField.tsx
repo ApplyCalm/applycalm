@@ -44,6 +44,8 @@ function OwnField({ page, typing, secret = false }: OwnFieldProps) {
   const { t } = useTranslation();
   const field = useRef<ComponentRef<typeof TextInput>>(null);
   const first = useRef(true);
+  const key = useRef<string>(undefined);
+  const empties = secret && Platform.OS === "ios";
   const open = typing !== undefined;
   useEffect(() => {
     if (open) field.current?.focus();
@@ -57,8 +59,12 @@ function OwnField({ page, typing, secret = false }: OwnFieldProps) {
       importantForAccessibility={open ? "yes" : "no-hide-descendants"}
       value={typing ?? ""}
       onChangeText={(value) => {
-        page.types(value, secret && first.current);
-        first.current = false;
+        page.types(value, empties && first.current ? { key: key.current } : undefined);
+        if (value !== "") first.current = false;
+        key.current = undefined;
+      }}
+      onKeyPress={({ nativeEvent }) => {
+        key.current = nativeEvent.key;
       }}
       onSubmitEditing={() => page.presses("Enter")}
       // The other one takes over at times, and the keyboard stays.

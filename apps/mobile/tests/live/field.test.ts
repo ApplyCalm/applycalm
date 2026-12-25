@@ -34,13 +34,17 @@ void test(
     onField(async ({ guest, page, shown }) => {
       await takes(guest, true);
       await shown(({ secret }) => secret);
-      page.types("h", true);
+      // It tells of the emptying on its own, and of the letter after that.
+      page.types("", { key: "h" });
+      page.types("h", { key: "h" });
       assert.equal(page.shown().typing, `${START}h`);
       await says(guest, await hears(guest, "text"));
-      page.types("ush", true);
+      // Pasted, so there was no key.
+      page.types("", { key: undefined });
+      page.types("ush", { key: undefined });
       assert.equal(page.shown().typing, `${START}hush`);
       await says(guest, await hears(guest, "text", 2));
-      page.types("", true);
+      page.types("", { key: "Backspace" });
       assert.equal(page.shown().typing, `${START}hus`);
       await says(guest, await hears(guest, "key"));
       assert.deepEqual(

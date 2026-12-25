@@ -22,8 +22,14 @@ const UNIT = new RegExp(
 /** What each Backspace takes of `text`, in its order. */
 export const unitsOf = (text: string): readonly string[] => text.match(UNIT) ?? [];
 
-/** The phone's field with `value` in place of all it held. An iPhone empties a field for a password
- * at the first key in it, and `before` is what it held, which the person took nothing of. */
+/** An iPhone empties a field for a password at the first key in it. `key` is the last one the person
+ * pressed there, or undefined for a text they pasted. */
+export interface Emptied {
+  readonly key: string | undefined;
+}
+
+/** The phone's field with `value` in place of all it held. `before` is what it held as the iPhone
+ * emptied it, which the person took nothing of. */
 export function afterEmptied(before: string, value: string): string {
   if (value !== "") return before + value;
   return before === START

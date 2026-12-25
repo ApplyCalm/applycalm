@@ -3,7 +3,15 @@
 // and the computer never has more of them waiting than it takes. It stays here until it is in.
 import type { Became } from "@applycalm/core/phone-link/live-tab";
 import type { Answered } from "./inputs.ts";
-import { afterEmptied, changeTo, type RemoteKey, START, type Strike, unitsOf } from "./typed.ts";
+import {
+  afterEmptied,
+  changeTo,
+  type Emptied,
+  type RemoteKey,
+  START,
+  type Strike,
+  unitsOf,
+} from "./typed.ts";
 
 interface Does {
   readonly strikes: (strike: Strike, answered: Answered) => void;
@@ -68,10 +76,13 @@ export class Typing {
     this.#may = true;
   }
 
-  /** The phone's field holds `now`. `first` is the first change since the field is in use. */
-  types(now: string, first = false): void {
+  /** The phone's field holds `now`. `emptied` comes while an iPhone may have emptied it. */
+  types(now: string, emptied?: Emptied): void {
     if (this.#value === undefined || now === this.#value) return;
-    const value = first && !now.startsWith(START) ? afterEmptied(this.#value, now) : now;
+    // The iPhone tells of that on its own, and then of what the person typed.
+    if (now === "" && emptied !== undefined && emptied.key !== "Backspace") return;
+    const value =
+      emptied !== undefined && !now.startsWith(START) ? afterEmptied(this.#value, now) : now;
     // An empty field had all it held taken out at once, and with nothing typed, one mark of the page.
     if (value === "" && this.#value === START) return this.strikes("Backspace");
     const before = this.#value;
