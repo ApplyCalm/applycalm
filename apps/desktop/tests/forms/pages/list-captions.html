@@ -35,7 +35,18 @@
       </div>
       <div class="more" hidden>
         <span>Issued by</span>
-        <button id="step" type="button" aria-haspopup="listbox">Ferry Desk</button>
+        <button id="step" type="button" aria-haspopup="listbox">Next Desk</button>
+      </div>
+      <div class="more" hidden>
+        <button id="block" type="button" aria-haspopup="listbox" aria-label="Passport number">
+          <span style="display: block">Grove Hall</span>
+        </button>
+      </div>
+      <div class="more" hidden>
+        <span id="where">Place of issue</span>
+        <button id="nest" type="button" aria-haspopup="listbox" aria-labelledby="where nest">
+          <span style="display: block">Quay House</span>
+        </button>
       </div>
       <h2 id="training">Your last training</h2>
       <div>
@@ -69,7 +80,7 @@
         1985
       </button>
       <button type="button" style="pointer-events: none">Save draft</button>
-      <button type="button">Add another</button>
+      <button id="another" type="button">Add another</button>
       <button>Submit</button>
     </form>
     <script>
@@ -90,21 +101,30 @@
           checked.textContent = "Checked: Orchard Lane";
           return {};
         };
-      // Pages with one button more.
+      // Pages with more buttons.
       if (location.hash === "#next" || location.hash === "#labels")
-        document.querySelector(".more").hidden = false;
+        for (const one of document.querySelectorAll(".more")) one.hidden = false;
       // A page that, after the first reads, asks for no ID and names a button by its label alone.
       if (location.hash === "#labels")
         window.kept = () => {
           for (const one of document.querySelectorAll("h2, [role=group]")) one.remove();
-          const [town, step] = [document.getElementById("town"), document.getElementById("step")];
+          const [town, step, block, nest] = ["town", "step", "block", "nest"].map((id) =>
+            document.getElementById(id),
+          );
           town.setAttribute("aria-labelledby", "place");
+          // These two say no more that they open a list, and name what they ask in other words.
+          for (const one of [block, nest]) one.removeAttribute("aria-haspopup");
+          block.setAttribute("aria-label", "Office");
+          nest.setAttribute("aria-labelledby", "where");
           step.setAttribute("aria-label", "Select who issued it");
           return {};
         };
-      // A page that, after the first reads, asks something else on the same buttons.
+      // A page that, once a button is pressed, asks something else on the same buttons.
+      let isAsked = false;
       if (location.hash === "#next")
-        window.kept = () => {
+        document.getElementById("another").onclick = () => {
+          if (isAsked) return;
+          isAsked = true;
           const [school, town, mill] = ["Orchard Lane", "Town Hall", "Mill Office"].map((shown) =>
             [...document.querySelectorAll("button")].find(
               (one) => one.textContent.trim() === shown,
@@ -124,7 +144,8 @@
           step.removeAttribute("aria-haspopup");
           step.textContent = "Next";
           document.getElementById("training").after(town.parentElement, mill.parentElement, next);
-          return {};
+          step.onclick = () => (step.dataset.pressed = "yes");
+          window.kept = () => ({ pressed: step.dataset.pressed ?? "no" });
         };
       // A page that draws a button anew while the read asks for its labels.
       if (location.hash === "#redraws") {

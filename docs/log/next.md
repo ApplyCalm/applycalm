@@ -682,4 +682,4 @@ The number 675 is not used.
 ## Left by the reviews of 25 December
 
 796. Tell the person when a pasted job link already belongs to another application.
-797. Read a Japanese sentence that says a document need not be handed in, as "の提出は不要", as asking for none. The fields under it stay with the person now.
+797. Give a list button that showed an ID answer back to the agent once the page asks an ordinary question on it with an answer already picked. It stays with the person now, unless it says to choose.

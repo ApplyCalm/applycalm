@@ -198,10 +198,14 @@ async function keepCaptions(tab: Page, captions: readonly Field[], found: Found)
     const lookups = await Promise.all(
       captions
         .slice(start, start + BATCH)
-        .flatMap(({ ref, seen }) =>
+        .flatMap(({ ref, seen, hides }) =>
           ref === undefined
             ? []
-            : [withElement(tab, ref, (element) => markCaption(found, [ref, seen], element))],
+            : [
+                withElement(tab, ref, (element) =>
+                  markCaption(found, { ref, seen, answers: new Set(hides) }, element),
+                ),
+              ],
         ),
     );
     if (lookups.some(({ gone }) => gone)) return false;

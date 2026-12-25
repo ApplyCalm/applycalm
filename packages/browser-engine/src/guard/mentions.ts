@@ -103,15 +103,18 @@ const PART_WORDS = 3;
 const RUN_LETTERS = Array.from({ length: 13 }, (_, at) => at + 2);
 // A letter with the marks written on it, which no name starts or ends between.
 const LETTER = /\P{M}\p{M}*/gu;
+const NO_LETTER = /[^\p{L}\p{M}\p{N}]+/u;
 
 /** Whether `run`, which has no spaces between its words, names a part of an ID somewhere. */
 function partIn(run: string): boolean {
-  const letters = run.match(LETTER) ?? [];
-  return letters.some((_, at) =>
-    RUN_LETTERS.some(
-      (many) => at + many <= letters.length && isPartOfId(letters.slice(at, at + many).join("")),
-    ),
-  );
+  return run.split(NO_LETTER).some((words) => {
+    const letters = words.match(LETTER) ?? [];
+    return letters.some((_, at) =>
+      RUN_LETTERS.some(
+        (many) => at + many <= letters.length && isPartOfId(letters.slice(at, at + many).join("")),
+      ),
+    );
+  });
 }
 
 /** Whether `words` name something an ID says: its details, or a part of it, as a number or a date. */
@@ -150,18 +153,22 @@ function piecesOf(words: string): string[] {
   return pieces.map((piece) => piece.join(" "));
 }
 
+// More letters than a line has that says a name is as in a document.
+const LONGEST_LINE = 150;
+
 /**
  * Whether `words` say that something is as in a document, and name neither one before they say so
  * nor what of it. A line that ends in a colon says so of the fields under it.
  */
 function saysAsIn(words: string): boolean {
-  if (COLON.test(words) || holdsDetails(fold(words))) return false;
+  if (words.length > LONGEST_LINE || COLON.test(words) || holdsDetails(fold(words))) return false;
   if (holdsAsAfter(fold(words))) return !namesAPart(words);
   const each = words.split(/\s+/);
   const at = each.findIndex((_, place) => startsAs(fold(each.slice(place).join(" "))));
   if (at === -1) return false;
   const [before, after] = [each.slice(0, at).join(" "), each.slice(at).join(" ")];
-  if (headsPrivate(before) || namesAPart(before)) return false;
+  // Chinese "和" and "与" also join what isn't needed to what is.
+  if (headsPrivate(before) || namesAPart(before) || holdsDenial(fold(before))) return false;
   // Where no space tells where the document's name ends, a part may stand anywhere after it.
   return UNSPACED.test(after) ? !namesAPart(after) : !piecesOf(after).slice(1).some(namesAPart);
 }
