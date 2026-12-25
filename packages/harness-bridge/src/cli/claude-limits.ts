@@ -50,6 +50,7 @@ function windowOf(info: Info): readonly LimitWindow[] {
 }
 
 const REASONS: readonly unknown[] = [undefined, null, "api_error", "blocking_limit"];
+const isRefusal = (line: LimitLine) => line.type === "assistant" && line.error === "rate_limit";
 const isBusy = (status: unknown) => status === 429;
 
 export function claudeLimits() {
@@ -62,12 +63,14 @@ export function claudeLimits() {
   };
   const resets = () => latestOf([...known.values()].filter(blocks).map((info) => info.resetsAt));
   return {
-    /** The limits `line` tells of. */
-    hear: (line: LimitLine) => (line.type === "rate_limit_event" ? keep(line) : []),
+    /** The limits `line` tells of, which a refused reply can hold too. */
+    hear(line: LimitLine): readonly LimitWindow[] {
+      if (line.type === "rate_limit_event") return keep(line);
+      return isRefusal(line) ? keep(line.api_error_params) : [];
+    },
     /** Whether the reply `words` is Claude Code's own note that the limit is reached. */
     refuses(line: LimitLine, words: string): boolean {
-      refused = line.error === "rate_limit" ? words : undefined;
-      if (refused !== undefined) keep(line.api_error_params);
+      refused = isRefusal(line) ? words : undefined;
       return refused !== undefined;
     },
     /** The limit the turn ended at by its last `line`, or nothing when none did. */

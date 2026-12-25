@@ -26,10 +26,13 @@ const heard = (...lines: readonly object[]) => {
   const read = claudeReader(false);
   return lines.flatMap((line) => read(JSON.stringify(line)));
 };
-const failed = (said: string, resetsAt?: string) => ({
+const failed = (said: string | undefined, resetsAt?: string) => ({
   kind: "failed",
   step: "prompt",
-  limit: { said, ...(resetsAt === undefined ? {} : { resetsAt }) },
+  limit: {
+    ...(said === undefined ? {} : { said }),
+    ...(resetsAt === undefined ? {} : { resetsAt }),
+  },
 });
 
 const window = (minutes: number, usedPercent: number) => ({
@@ -59,16 +62,16 @@ void test("a turn that ends at a limit says so in Claude Code's words, with the 
   // The reply can hold the limit itself, and the last line can miss that the turn failed.
   const inside = { api_error_params: { rate_limit_info: full } };
   const own = reply(words, { error: "rate_limit", ...inside });
-  assert.deepEqual(heard(own, ends({ is_error: false })), [failed(words, AT)]);
+  assert.deepEqual(heard(own, ends({ is_error: false })), [window(300, 100), failed(words, AT)]);
   assert.deepEqual(heard(ends({ api_error_status: 429, result: words })), [failed(words)]);
 });
 
 void test("with two limits reached the later reset counts, and with one unknown none does", () => {
   const week = { ...full, rateLimitType: "seven_day", resetsAt: LATER };
   const both = heard(limit(week), limit(full), ends()).at(-1);
-  assert.deepEqual(both, failed("", "2027-01-16T08:00:00.000Z"));
+  assert.deepEqual(both, failed(undefined, "2027-01-16T08:00:00.000Z"));
   const unknown = heard(limit({ ...week, resetsAt: null }), limit(full), ends()).at(-1);
-  assert.deepEqual(unknown, failed(""));
+  assert.deepEqual(unknown, failed(undefined));
 });
 
 void test("a limit the turn went on past, or that no longer holds, is not why it failed", () => {

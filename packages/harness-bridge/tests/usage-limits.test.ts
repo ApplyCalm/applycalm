@@ -32,13 +32,20 @@ void test("an error that holds another names the limit the inner one names, or t
     { result: null, error: { type: "error", error: { message: said } } },
   ])
     assert.deepEqual(limitOfError(held), { said });
+  // The words that tell the time say more than the ones above them.
+  const timed = "Usage limit reached. Resets at 2027-01-05T15:00:00Z.";
+  assert.deepEqual(limitOfError({ message: said, data: { message: timed } }), {
+    said: timed,
+    resetsAt: "2027-01-05T15:00:00.000Z",
+  });
+  assert.deepEqual(limitOfError({ status: 429 }), {}, "no words are no quote");
   assert.deepEqual(limitOfError({ error: "Busy", data: { statusCode: 429 } }), { said: "Busy" });
   for (const none of [undefined, null, 429, {}, { message: "Failed", status: 402 }])
     assert.equal(limitOfError(none), undefined);
 });
 
 void test("very long words of a tool are cut", () => {
-  assert.equal(limitIn(`Rate limit ${"x".repeat(5000)}`)?.said.length, 1000);
+  assert.equal(limitIn(`Rate limit ${"x".repeat(5000)}`)?.said?.length, 1000);
 });
 
 const at = (...local: [number, number, number, number, number]) => new Date(...local).toISOString();
