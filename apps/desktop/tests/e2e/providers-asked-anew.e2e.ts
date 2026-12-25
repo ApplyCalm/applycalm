@@ -1,11 +1,11 @@
-// What the last checks said shows at once, and nothing acts on it: Check again asks each tool for
-// its models, a cut-short read is no failure, and an account waits for this visit's answer.
+// What the last checks said shows at once, and no sign-in or install acts on it: Check again asks each
+// tool for its models, a cut-short read is no failure, and an account waits for this visit's answer.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
-import { LIMIT, setPageSize, shown, watchFront } from "./app.ts";
+import { freshFolder, LIMIT, setPageSize, shown, startApp, watchFront } from "./app.ts";
 import {
   comeBack,
   computer,
@@ -18,6 +18,7 @@ import {
   timesAsked,
   until,
 } from "./held-tools.ts";
+import { send } from "./job-steps.ts";
 import { messagesOf } from "./messages.ts";
 import { detailOf, rowOf } from "./provider-steps.ts";
 import { aiCard, button, onStep } from "./setup-steps.ts";
@@ -183,6 +184,75 @@ void test("Sign in and Sign out wait for this visit's answer", LIMIT, async () =
   }
 });
 
+void test("Sign in of the agent menu waits for this visit's answer too", LIMIT, async () => {
+  const made = computer("anew-menu");
+  writeFileSync(join(made.real, "kiro-signed-out"), "");
+  const first = await open(made, look);
+  try {
+    await pageOf(first.page, "kiro");
+    await shown(accountOf(first.page).getByRole("button"));
+    await shown(first.page.getByText(now));
+  } finally {
+    await first.close();
+  }
+  hold(made, "kiro", "models");
+  const app = await open(made, look);
+  const { page } = app;
+  try {
+    await setPageSize(page, { width: 1280, height: 800 });
+    await shown(page.getByText(say("start.named")));
+    await send(page, say, "https://sample.example/jobs/7");
+    await page.locator("[data-part=agent-picker]").click();
+    const popup = page.locator("[data-part=agent-popup]");
+    const name = say("settings.providers.names.kiro");
+    await popup.getByRole("button", { name, exact: true }).click();
+    const part = popup.locator("[data-part=tool-sign-in]");
+    const press = part.getByRole("button", { name: say("settings.providers.signIn"), exact: true });
+    await shown(press.and(page.locator("[aria-disabled=true]")));
+    await press.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await part.getByRole("button").count(), 1);
+    release(made, "kiro", "models");
+    await shown(press.and(page.locator("[aria-disabled=false]")));
+  } finally {
+    await app.close();
+  }
+});
+
+void test("Install waits for this visit's check of Codex", LIMIT, async () => {
+  const folder = freshFolder("anew-install");
+  const install = say("settings.providers.install");
+  const first = await startApp(folder, look);
+  try {
+    await first.page.goto("applycalm://app/index.html#settings/codex");
+    await shown(detailOf(first.page).getByRole("button", { name: install }));
+    await shown(first.page.getByText(now));
+  } finally {
+    await first.close();
+  }
+  const app = await startApp(folder, look);
+  const { page } = app;
+  try {
+    // A missing Codex is found missing at once, so the page notes each state the button had.
+    await page.evaluate((name) => {
+      const states: string[] = [];
+      Object.assign(window, { installStates: states });
+      new MutationObserver(() => {
+        const buttons = document.querySelectorAll("[data-part=provider-detail] button");
+        const found = [...buttons].find(({ textContent }) => textContent === name);
+        const held = String(found?.getAttribute("aria-disabled"));
+        if (found && held !== states.at(-1)) states.push(held);
+      }).observe(document.body, { childList: true, subtree: true, attributes: true });
+      location.hash = "settings/codex";
+    }, install);
+    await shown(page.getByText(now));
+    const states = await page.evaluate((): unknown => Reflect.get(window, "installStates"));
+    assert.deepEqual(states, ["true", "false"]);
+  } finally {
+    await app.close();
+  }
+});
+
 void test(
   "a return to the window says that it checks, and keeps Check again at hand",
   LIMIT,
@@ -198,14 +268,15 @@ void test(
       const error = say("settings.providers.status.error");
       const openCode = rowOf(page, say, "opencode");
       await shown(openCode.getByText(error));
-      hold(made, "opencode", "version");
+      // A row that shows an old answer makes the header say that it updates.
+      for (const tool of ["opencode", "grok"] as const) hold(made, tool, "version");
       await comeBack(page);
       await shown(page.getByText(updating));
       // "Not answering" may be over by now, so the row and the page say that they look.
       await shown(openCode.getByText(say("settings.providers.status.checking")));
       const refresh = page.getByRole("button", { name: say("settings.providers.refresh") });
       assert.ok(await refresh.isEnabled());
-      release(made, "opencode", "version");
+      for (const tool of ["opencode", "grok"] as const) release(made, tool, "version");
       await shown(openCode.getByText(error));
       await shown(page.getByText(now));
     } finally {

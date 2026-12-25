@@ -235,15 +235,89 @@ void test("a list read before the version check of an upgraded tool stays", () =
   old.asking("grok")(grok);
   // The next start asks the tool for its models and its version at once, and the models come first.
   const store = start();
-
+  const versionTold = toolTold(store, "grok");
   const models = [{ id: "grok/new", name: "New" }];
   store.asking("grok")({ ...grok, catalog: { state: "models", models } });
-  toolTold(store, "grok")(tool("grok", "2.0.0"));
+  versionTold(tool("grok", "2.0.0"));
   assert.deepEqual(names(store), ["tool grok", "models grok"]);
   assert.match(JSON.stringify(store.now()), /grok\/new/);
   // Models from before that check are the old version's once the next check finds another one.
   toolTold(store, "grok")(tool("grok", "3.0.0"));
   assert.deepEqual(names(store), ["tool grok"]);
+});
+
+void test("models read before a check began that finds another version are the old one's", () => {
+  const { start } = computer("read-before");
+  const store = start();
+  toolTold(store, "grok")(tool("grok"));
+  // The agent menu reads these with no version check, and the tool is upgraded after.
+  store.asking("grok")(grok);
+  toolTold(start(), "grok")(tool("grok", "2.0.0"));
+  assert.deepEqual(names(start()), ["tool grok"]);
+  toolTold(store, "grok")(tool("grok", "2.0.0"));
+  assert.deepEqual(names(store), ["tool grok"]);
+});
+
+void test("models a new program file gave stay when its version is checked later", () => {
+  const { start, plant } = computer("new-file");
+  const store = start();
+  toolTold(store, "grok")(tool("grok"));
+  plant("grok", "echo another 2.0.0");
+  store.asking("grok")(grok);
+  toolTold(store, "grok")(tool("grok", "2.0.0"));
+  assert.deepEqual(names(store), ["models grok", "tool grok"]);
+});
+
+void test("a check that could not read the version drops nothing, and forgets no version", () => {
+  const { start } = computer("no-version");
+  const store = start();
+  toolTold(store, "grok")(tool("grok"));
+  store.asking("grok")(grok);
+  const silent = { ...tool("grok", ""), state: "error" } as const;
+  toolTold(store, "grok")(silent);
+  assert.deepEqual(names(store), ["tool grok", "models grok"]);
+  toolTold(store, "grok")(tool("grok"));
+  assert.deepEqual(names(store), ["tool grok", "models grok"]);
+  toolTold(store, "grok")(silent);
+  toolTold(start(), "grok")(tool("grok", "2.0.0"));
+  assert.deepEqual(names(start()), ["tool grok"]);
+});
+
+void test("the default Codex home is the one Codex takes, which on Windows is the profile's", () => {
+  const { place, homes } = computer("windows-home");
+  const homeOn = (platform: NodeJS.Platform, home: string) =>
+    stampIn({
+      ...place,
+      codexEnv: { HOME: home },
+      searchRoots: { ...place.searchRoots, home, platform },
+    })("codex", null)?.home;
+  assert.equal(homeOn("win32", homes.work), homeOn("win32", homes.side));
+  assert.equal(homeOn("darwin", homes.work), join(homes.work, ".codex"));
+  const relative = {
+    ...place,
+    codexEnv: { CODEX_HOME: "not\\whole" },
+    searchRoots: { ...place.searchRoots, platform: "win32" as const },
+  };
+  assert.equal(stampIn(relative)("codex", null)?.home, "not\\whole");
+});
+
+void test("Pi's answers on Windows are about the file Node runs, which an update writes anew", () => {
+  const { place, bin } = computer("windows-pi");
+  const dist = join(bin, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "bundle");
+  mkdirSync(dist, { recursive: true });
+  for (const file of [join(bin, "pi.cmd"), join(bin, "node.exe"), join(dist, "cli.js")])
+    writeFileSync(file, "one");
+  const roots = { ...place.searchRoots, pathDirs: [bin], platform: "win32" } as const;
+  const store = knownProviders({
+    file: join(bin, "known.json"),
+    stampOf: stampIn({ ...place, searchRoots: roots }),
+    failed: (error) => assert.fail(String(error)),
+    quitting: new AbortController().signal,
+  });
+  store.asking("pi")({ kind: "pi", models: [] });
+  assert.deepEqual(names(store), ["pi"]);
+  writeFileSync(join(dist, "cli.js"), "another");
+  assert.deepEqual(names(store), []);
 });
 
 for (const [id, variable] of [

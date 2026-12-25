@@ -176,7 +176,11 @@ export function ToolSignInButtons({ view, waiting = false }: ButtonsProps) {
 }
 
 /** The whole sign-in in one block, where no row holds its parts. */
-export function ToolSignIn({ provider, told }: Pick<WordsProps, "provider" | "told">) {
+export function ToolSignIn({
+  provider,
+  told,
+  waiting = false,
+}: Pick<WordsProps, "provider" | "told"> & Pick<ButtonsProps, "waiting">) {
   const { t } = useTranslation();
   const view = useProviderSignIn(provider);
   const { words, part } = useKeptFocus();
@@ -196,7 +200,7 @@ export function ToolSignIn({ provider, told }: Pick<WordsProps, "provider" | "to
       </div>
       {done ? null : (
         <div className="flex flex-wrap items-center gap-2">
-          <ToolSignInButtons view={view} />
+          <ToolSignInButtons view={view} waiting={waiting} />
         </div>
       )}
     </div>

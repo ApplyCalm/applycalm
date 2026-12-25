@@ -1,15 +1,15 @@
 // Which tool stands behind a provider now, and in which home it runs, so an answer kept from before
 // a new version, another path or another home is not shown as this one's.
 import { realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
 import type { ProviderId } from "../shared/providers.ts";
 import type { CodexAccountRef, Settings } from "../shared/settings.ts";
 import { accountUse } from "./codex-accounts.ts";
 import { codexConfig } from "./codex-overview.ts";
+import { homePath, UnusableHome } from "./codex-sessions.ts";
 import { isFileError } from "./file-errors.ts";
 import type { Stamp } from "./known-providers.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { findTool, type SearchRoots } from "./provider-find.ts";
+import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 
 export interface Place {
   readonly data: string;
@@ -45,6 +45,16 @@ function realHome(path: string): string {
   }
 }
 
+/** The home Codex takes by itself, or the name of one that Codex cannot use. */
+function ownHome({ searchRoots, codexEnv }: Place): string {
+  try {
+    return homePath(codexEnv, searchRoots.platform);
+  } catch (error) {
+    if (error instanceof UnusableHome) return codexEnv["CODEX_HOME"] ?? "";
+    throw error;
+  }
+}
+
 // Where each tool's vendor keeps the sign-in, beside a folder variable of the tool's own.
 const PERSON = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 
@@ -67,11 +77,20 @@ function homeOf(place: Place, provider: ProviderId, account: CodexAccountRef) {
       roots.dataHome ?? "",
       ...FOLDERS[provider].flatMap((name) => (codexEnv[name] ? [`${name}=${codexEnv[name]}`] : [])),
     ].join("\n");
-  if (account === null) return realHome(codexEnv["CODEX_HOME"] || join(roots.home, ".codex"));
+  if (account === null) return realHome(ownHome(place));
   const settings = place.settings();
   if (!settings.codexAccounts?.some(({ id }) => id === account)) return undefined;
   const { home } = accountUse(data, settings, account);
   return home === undefined ? undefined : realHome(home);
+}
+
+/** The file that says which version of the tool runs. */
+function programOf(place: Place, provider: ProviderId): string | null | undefined {
+  if (provider === "codex") return codexConfig(place).binaryPath;
+  if (provider !== "pi") return findTool(PROVIDERS[provider], place.searchRoots, null)?.path;
+  // On Windows Node runs a file of Pi's package, and an update can leave the command file as it was.
+  const pi = piInstallation(PROVIDERS.pi, place.searchRoots);
+  return pi?.cli ?? pi?.program;
 }
 
 export const stampIn =
@@ -79,9 +98,5 @@ export const stampIn =
   (provider: ProviderId, account: CodexAccountRef): Stamp | undefined => {
     const home = homeOf(place, provider, account);
     if (home === undefined) return undefined;
-    const path =
-      provider === "codex"
-        ? codexConfig(place).binaryPath
-        : findTool(PROVIDERS[provider], place.searchRoots, null)?.path;
-    return { ...fileAt(path), home };
+    return { ...fileAt(programOf(place, provider)), home };
   };

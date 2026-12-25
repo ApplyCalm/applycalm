@@ -56,19 +56,34 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
     const models = Result.isSuccess(answer) ? answer.success.filter(isCliModel) : [];
     const catalog: CliCatalog = { state: models.length > 0 ? "models" : failed, models };
     kept.set(provider, { at: now(), catalog });
-    told?.({ kind: "cli", provider, catalog });
+    // A failed list says nothing at the next start, as Pi's and OpenCode's.
+    if (catalog.state === "failed") known?.forget(provider, "cli");
+    else told?.({ kind: "cli", provider, catalog });
     return catalog;
   };
 
-  const read = (services: CliServices, signal: AbortSignal, { provider, fresh }: CliRead) => {
-    const last = kept.get(provider);
-    if (!fresh && last?.catalog.state === "models" && now() - last.at < GOOD_MS)
-      return Promise.resolve(last.catalog);
+  /** The answer on its way, or a new one. */
+  const joined = (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
     const running = pending.get(provider);
     if (running) return running;
     const next = ask(provider, services, signal).finally(() => pending.delete(provider));
     pending.set(provider, next);
     return next;
+  };
+
+  /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
+  const recheck = async (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
+    await Promise.race([Promise.allSettled([pending.get(provider)]), aborted(signal)]);
+    signal.throwIfAborted();
+    return joined(services, signal, provider);
+  };
+
+  const read = (services: CliServices, signal: AbortSignal, { provider, fresh }: CliRead) => {
+    if (fresh) return recheck(services, signal, provider);
+    const last = kept.get(provider);
+    return last?.catalog.state === "models" && now() - last.at < GOOD_MS
+      ? Promise.resolve(last.catalog)
+      : joined(services, signal, provider);
   };
 
   /** `model` in the last answer of its provider. */
@@ -80,12 +95,7 @@ export function cliCatalog(now: () => number = Date.now, known?: KnownStore) {
 
   return {
     read,
-    /** Asks the tool now, after any answer still on its way, which may be from before a sign-in. */
-    recheck: async (services: CliServices, signal: AbortSignal, provider: CliProvider) => {
-      await Promise.race([Promise.allSettled([pending.get(provider)]), aborted(signal)]);
-      signal.throwIfAborted();
-      return read(services, signal, { provider, fresh: true });
-    },
+    recheck,
     found: (services: CliServices) =>
       cliProviders.filter((provider) => cliSetup(provider, services) !== undefined),
     /** Whether the last answer of its provider lists `model`. */

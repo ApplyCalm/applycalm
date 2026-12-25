@@ -77,6 +77,35 @@ void test(
 );
 
 void test(
+  "a Pi read cut short does not begin again once its page is gone",
+  { timeout: 20_000 },
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), "pi-gone-"));
+    const catalog = piCatalog();
+    const stop = new AbortController();
+    const services = {
+      searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      runsDir: home,
+      piKeys: { OPENAI_API_KEY: "synthetic" },
+    };
+    try {
+      const program = plantPi(home);
+      writeFileSync(program + ".ts.stall", "");
+      const read = assert.rejects(catalog.read(services, stop.signal, "refresh"));
+      await waitForCue(home, "pi.ts.waiting", 10_000);
+      rmSync(program + ".ts.stall");
+      catalog.renew();
+      catalog.retire();
+      await read;
+      assert.equal(catalog.levels(), undefined);
+    } finally {
+      stop.abort();
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+void test(
   "Pi's last list is kept through a check cut short, and until one fails",
   { timeout: 30_000 },
   async () => {

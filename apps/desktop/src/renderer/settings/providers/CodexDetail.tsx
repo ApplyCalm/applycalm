@@ -178,6 +178,7 @@ function statusControl(
     return (
       <InstallButtons
         installable={installing || provider.installable}
+        checking={props.checking === true}
         installing={installing}
         onInstall={actions.onInstall}
         onCancel={actions.onCancelInstall}

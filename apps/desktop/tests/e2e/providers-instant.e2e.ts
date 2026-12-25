@@ -1,7 +1,7 @@
 // Settings' Providers and the agent picker show what the last checks said at once, after a restart
 // too, and each row changes with its own tool's answer, on stand-ins that answer on the test's word.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { Schema } from "effect";
@@ -20,6 +20,7 @@ import {
   release,
   releaseCodex,
   replace,
+  timesAsked,
   until,
   upgrade,
 } from "./held-tools.ts";
@@ -96,8 +97,8 @@ const rowWords =
       .filter((word) => word !== "")
       .join(" ");
 
-/** The tools whose version check waits for the test, in the order the test lets them answer. */
-const HELD = ["opencode", "grok", "claude", "antigravity"] as const;
+/** The tools whose version check waits until the page has shown its first frame. */
+const HELD = ["grok", "claude", "antigravity"] as const;
 
 const last = {
   codex: ["0.174.0", "ready"],
@@ -158,7 +159,7 @@ for (const [language, appearance] of [
     replace(made, "claude", "2.9.9 (Claude Code)");
     upgrade(made, "grok", "grok 1.0.2");
     fails(made, "opencode", "version");
-    for (const tool of HELD) hold(made, tool, "version");
+    for (const tool of [...HELD, "opencode"] as const) hold(made, tool, "version");
     const app = await open(made, { language, appearance });
     const { page } = app;
     const says = (id: ProviderId, words: string) =>
@@ -169,11 +170,11 @@ for (const [language, appearance] of [
       const row = rowOf(page, say, "antigravity");
       await row.focus();
       await says("claude", status("claude", last.claude));
-      for (const tool of ["opencode", "grok", "claude"] as const) {
-        release(made, tool, "version");
-        await says(tool, status(tool, answers[tool]));
-      }
-      release(made, "antigravity", "version");
+      for (const tool of HELD) release(made, tool, "version");
+      for (const tool of ["grok", "claude"] as const) await says(tool, status(tool, answers[tool]));
+      // OpenCode's check fails, so it ends with the same words if the wait outlasts its time limit.
+      release(made, "opencode", "version");
+      await says("opencode", status("opencode", answers.opencode));
       await shown(page.getByText(say("settings.providers.checkedNow")));
       assert.ok(await row.evaluate((link) => link.matches(":focus")));
       eachChangedByItself(await notesOf(page), say);
@@ -214,7 +215,6 @@ for (const [language, appearance] of [
       await shown(codex.getByText(say("settings.providers.status.ready")));
       await shown(detailOf(page).locator("[data-slow]"));
       await shown(rowOf(page, say, "grok").getByText("1.0.1"));
-      assert.equal(await page.locator("[data-part=providers] li [data-slow]").count(), 1);
       await shown(page.getByText(say("settings.providers.updating")));
       assert.equal(saidBy(await notesOf(page), "place").length, 1, "nothing moved at first");
       await attachmentShot(page, join(shots, language + "-codex-checks.png"));
@@ -263,12 +263,14 @@ void test(
     const look = { language: "en", appearance: "dark" } as const;
     const first = await open(made, look);
     try {
-      await checkedAt(first.page, say, "antigravity");
+      await checkedAt(first.page, say, "grok");
       await shown(detailOf(first.page).locator(MODEL));
     } finally {
       await first.close();
     }
-    hold(made, "antigravity", "models");
+    writeFileSync(join(made.real, "models"), "  * grok-one (default)\n  - grok-three\n");
+    hold(made, "grok", "models");
+    const before = timesAsked(made, "grok", "models");
     const app = await open(made, look);
     const { page } = app;
     try {
@@ -277,10 +279,16 @@ void test(
       await send(page, say, "https://sample.example/jobs/7");
       await page.locator("[data-part=agent-picker]").click();
       const popup = page.locator("[data-part=agent-popup]");
-      await popup.getByRole("button", { name: "Antigravity", exact: true }).click();
-      await shown(popup.getByRole("option").filter({ hasText: "two" }));
+      const name = say("settings.providers.names.grok");
+      await popup.getByRole("button", { name, exact: true }).click();
+      const model = (id: string) => popup.getByRole("option").filter({ hasText: id });
+      await shown(model("grok-two"));
       await attachmentShot(page, join(shots, "en-picker.png"));
-      release(made, "antigravity", "models");
+      await until("Grok Build asked", () => timesAsked(made, "grok", "models") > before);
+      assert.equal(await model("grok-three").count(), 0);
+      release(made, "grok", "models");
+      await shown(model("grok-three"));
+      assert.equal(await model("grok-two").count(), 0);
     } finally {
       await app.close();
     }

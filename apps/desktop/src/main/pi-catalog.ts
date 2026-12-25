@@ -14,6 +14,8 @@ interface PiServices {
 /** Why a read ended that the page still waits for. */
 const REPLACED = new Error("Another check of Pi took this one's place");
 
+const PAGE_GONE = new Error("The page that asked for Pi's models is gone");
+
 /**
  * Answers a read with `ask`. One that a scan cuts short asks again, and one that a newer read
  * replaced waits for that read's answer.
@@ -37,6 +39,8 @@ function newestRead() {
 
 export function piCatalog(known?: KnownStore) {
   let pending: AbortController | undefined;
+  // Counts the pages that went, whose reads must not begin again.
+  let gone = 0;
   const newest = newestRead();
   // A finished check can leave no levels. Until it finishes, a pick must not erase saved effort.
   let levels: ReadonlyMap<string, readonly string[]> | undefined;
@@ -44,6 +48,11 @@ export function piCatalog(known?: KnownStore) {
     pending?.abort(why);
     pending = undefined;
     levels = undefined;
+  }
+
+  function retire() {
+    gone += 1;
+    end();
   }
 
   async function ask(services: PiServices, closed: AbortSignal, refresh: boolean) {
@@ -78,18 +87,21 @@ export function piCatalog(known?: KnownStore) {
 
   function read(services: PiServices, closed: AbortSignal, mode?: "refresh" | "retire") {
     if (mode === "retire") {
-      end();
+      retire();
       return Promise.resolve([]);
     }
     if (mode === "refresh") end(REPLACED);
     else pending?.abort(REPLACED);
-    return newest(() => ask(services, closed, mode === "refresh"));
+    const page = gone;
+    return newest(() =>
+      page === gone ? ask(services, closed, mode === "refresh") : Promise.reject(PAGE_GONE),
+    );
   }
 
   return {
     read,
     /** Ends the read of a page that is gone. */
-    retire: () => end(),
+    retire,
     /** Begins a read under way again, as the tools are looked for anew. */
     renew: () => end(REPLACED),
     levels: () => levels,
