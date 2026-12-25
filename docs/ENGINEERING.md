@@ -165,7 +165,7 @@ No tool can prove the order in which code was typed. The checks below prove what
 
 ### 4.1 What it is
 
-A review process for ApplyCalm's own code. Several AI reviewers, from different vendors, read each security-sensitive change and look for bugs and security problems. They work independently, and a person decides what happens with their findings.
+A review process for ApplyCalm's own code. Several AI reviewers, from different vendors, read each pull request and look for bugs and security problems. They work independently, and a person decides what happens with their findings.
 
 **The council advises.** No council result approves or merges anything by itself. [AGENTS.md](../AGENTS.md) says who merges.
 
@@ -216,7 +216,7 @@ Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bu
 | Stage                          | How                                                                                                                                                                                                     | Pays with                                                                                                                                                                                                                                                                                       |
 | :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Phase 1, the author alone**  | From the author's own machine, using harnesses the author is signed in to. T3 Code hands each read-only review to another provider in shared mode with no new worktree. Findings go on the pull request | The author's existing subscriptions                                                                                                                                                                                                                                                             |
-| **Phase 2, public repository** | In CI                                                                                                                                                                                                   | API keys, with a cost per pull request. A CI job has no person to sign in, and Anthropic's page says developers building products "should use API key authentication" ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). Each vendor's terms for automated use must be read before its reviewer is added |
+| **Phase 2, public repository** | In CI, set up when the first pull request from outside comes, as the owner chose on 2026-12-25                                                                                                          | API keys, with a cost per pull request. A CI job has no person to sign in, and Anthropic's page says developers building products "should use API key authentication" ([ARCHITECTURE §3.5](./ARCHITECTURE.md)). Each vendor's terms for automated use must be read before its reviewer is added |
 
 **Rules for outside pull requests:**
 

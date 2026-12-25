@@ -2,7 +2,7 @@
 
 ## Now
 
-Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `thread-tools`, `phone-live-app`, `usage-limits`, `tab-recordings`, `board-advice`, `side-chats` and `forks`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
+Finish the [roadmap](./docs/ROADMAP.md) (the owner, 2026-12-22). Until the app is built the agent merges everything, rule 31 too. In work: `thread-tools`, `phone-live-app`, `usage-limits`, `tab-recordings`, `board-advice` (only its rule that a yes covers one site, as the advice on terms waits), `side-chats` and `forks`. The roadmap says under each open item what is missing. Next action: merge each as it finishes, then start the next set in `dist/finish/STATE.md`.
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Every document says that the council reads each pull request, and Next has the route by hand for government portals.
 - 2026-12-25 On Windows `applycalm-cli` shows a command with a file that works in the command prompt and in PowerShell. `send` refuses a message whose letters arrived as question marks, as Windows PowerShell 5.1 does to Arabic, and no longer says it was sent.
 - 2026-12-25 The owner chose that the council reads every pull request, refused the Ember look for one with more colour, and put job boards' terms off so that work goes to sites of every country.
 - 2026-12-25 On Windows `applycalm-cli start` and `send` take a link or a text on standard input alone. The terminal there can run a part of an argument as a command, so nobody can build on that form.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 A mention in the box that sends nothing has a warning icon and says why. The "@" menu searches each group by itself, lists the profile over the models, and lists no model once the message holds a mention.
 - 2026-12-24 Deleting an application or a profile entry takes its name out of the messages and drafts that mention it. Their chips say it was deleted, and a new entry never gets a removed one's number.
 - 2026-12-24 What a message mentions is read again as the last step before the agent gets its task, and none of it goes once the person took the site back. The private check now reads every line of an entry with its title, and a saved answer's own words.
-- 2026-12-24 “@” in the message box lists the other applications and the entries of the profile beside the models. A pick stands over the box as a chip, a press on it shows what the agent gets, and drafts and the feed keep it (PRD §7, T3_FEATURES §3).

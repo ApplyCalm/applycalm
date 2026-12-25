@@ -521,8 +521,9 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 585. Keep the label of the option a list chose as the filled value. `keptOf` in `job-fill.ts` keeps the words the agent sent, which can be the page's own value, such as 1 for "0" (builder of `ask-each-step`).
 586. Bring the chips back when Up brings back a message, and let an edit of a waiting message change its chips. Both change the words alone today.
 
-The numbers from 586 to 589 are left for other branches.
+The numbers from 586 to 588 are left for other branches.
 
+589. Prepare an application on a government portal by hand, as the owner chose on 2026-12-25: a tailored CV and the answers, and the person fills the portal. The agent has to know such a portal by its signs, such as a sign-in with a national digital identity, never by a list of names. Today it takes the route of an employer's own site and fills it (`job-task.ts`).
 590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
 591. Offer the 58 further languages, such as Tibetan, Swiss German and Kashmiri, on the desktop and the phone from one table of names. Both offer 150 today, as Electron has no name for the others.
 592. Answer an act on a field of a frame that is gone with "unknown element", as for any field that is gone. The agent gets a general error today (builder of `ask-each-step`).
@@ -548,7 +549,7 @@ The numbers from 586 to 589 are left for other branches.
 484. Keep a tool's model when one of its reasoning levels has a name over 40 characters. `apps/desktop/src/shared/settings.ts` then drops the whole model, and OpenCode's whole list. Leave out the level alone.
 485. Move the focus to the reasoning levels of a tool's model picked before its list was read. `AgentPicker.tsx` looks once, before the column is there, and the focus stays on the model.
 486. Tell a screen reader that a CV template's card is being drawn again. Its picture keeps the old lines until the new ones come, and `aria-busy` stays false (`TemplatePicker.tsx`, council on `release-suite`).
-487. The owner refused Ember on 2026-12-25 and asked for more colour. Show three looks as pictures of the real app, with no dark words on an orange button and each choice traced to a study, build the one the owner picks, then replace the pictures in `docs/design/approved/`. Until then the measured pass finds every one of them changed.
+487. The owner refused Ember on 2026-12-25 and asked for more colour. Show three looks as pictures of the real app, with no dark words on an orange main button. Each choice names the study it rests on, or says that it is taste. Build the one the owner picks, then replace the pictures in `docs/design/approved/`. Until then the measured pass finds every one of them changed.
 488. Check that a tool opened the model and the mode it was asked for before its reasoning level is set. Today `settled` in `acp/client.ts` sets the level first, so when a tool falls back to another model the person is told to pick another level, and the model was the fault (council on `effort-every-provider`).
 489. Refuse an empty reasoning level in the settings file and in `settings:change`. `Effort` in `apps/desktop/src/shared/settings.ts` lets one through, and each run then stops while Settings shows Default. The app itself never saves one (council on `effort-every-provider`).
 490. Keep a cleared message from later turns when the computer's clock goes back between an Antigravity reply and the `/clear`. `clearOf` in `packages/core/src/message-reads.ts` compares the two by time, and the message is told to the same agent once more (council on `slash-commands`).
