@@ -56,7 +56,10 @@ export class LivePage {
     this.#tools = tools;
     this.#inputs = new Inputs({
       tell: tools.link.tell,
-      tapped: (became) => this.#became(became),
+      tapped: (became) => {
+        this.#typing.tapped(became === "sent");
+        this.#became(became);
+      },
       stopped: () => this.fingers.halt(),
     });
     this.#typing = new Typing({
@@ -295,10 +298,15 @@ export class LivePage {
   #wants(message: Extract<FromComputer, { readonly tab: number }>): void {
     if (message.type === "choices") this.#shows({ list: message.list ?? undefined });
     if (message.type === "box") this.#shows({ box: message.box ?? undefined, answering: false });
-    if (message.type !== "field") return;
-    if (!message.takesText || !this.#shown.yours) return this.#typing.ends();
+    if (message.type !== "field" || this.#typing.tapping) return;
+    if (!message.takesText || !this.#shown.yours) return this.#stopsTyping();
     this.#typing.opens();
     this.fingers.keeps(this.#at);
+  }
+
+  /** What the person typed has no field any more, and they read when not all of it is in one. */
+  #stopsTyping(): void {
+    if (this.#typing.ends()) this.#shows({ told: "cut" });
   }
 
   /** Sends what the person typed on the picture they see now. */
@@ -313,9 +321,10 @@ export class LivePage {
   #taps(picture: Shows, place: Point): void {
     if (this.#shown.old || picture.tab !== this.#watching) return;
     this.#newer = false;
-    this.#typing.moves();
-    this.#at = place;
-    this.#inputs.tap(picture, place);
+    this.#typing.taps(() => {
+      this.#at = place;
+      this.#inputs.tap(picture, place);
+    });
   }
 
   /** The line stays until now, as its room is the page's too, and a tap needs the page as it was. */

@@ -1,6 +1,6 @@
 // What the person types with the phone's own keyboard, on its way into the field they tapped. It goes
-// in as they type, and each part only once the page has the one before, so letters keep their order.
-// It stays here until a key, a tap or the keyboard's end, and nowhere longer.
+// in as they type, and each part only once the page has the one before, so letters keep their order
+// and the computer never has more of them waiting than it takes. It stays here until it is in.
 import type { Became } from "@applycalm/core/phone-link/live-tab";
 import { changeTo, type RemoteKey, START, type Strike, unitsOf } from "./typed.ts";
 
@@ -11,10 +11,10 @@ interface Does {
   readonly failed: (became: Became) => void;
 }
 
-/** What was typed before a key, and that key. */
+/** What was typed before a key, a tap elsewhere in the page or the keyboard's end, and which. */
 interface Step {
   readonly text: readonly string[];
-  readonly key: RemoteKey;
+  readonly next: RemoteKey | (() => void) | "ends";
 }
 
 export class Typing {
@@ -26,7 +26,11 @@ export class Typing {
   #steps: readonly Step[] = [];
   /** How many strikes have no answer yet. Those of an earlier round get none here. */
   #way = 0;
+  /** Whether those are part of a text, and no key the person pressed. */
+  #text = false;
   #round = 0;
+  /** What the person types waits for the answer to their tap, and then for the word of its place. */
+  #tap: "asked" | "sent" | undefined;
 
   constructor(does: Does) {
     this.#does = does;
@@ -36,11 +40,19 @@ export class Typing {
     return this.#value;
   }
 
+  /** Whether the last tap has no answer yet, so what the page says of a field is of one before. */
+  get tapping(): boolean {
+    return this.#tap === "asked";
+  }
+
   /** The place the person tapped takes text. */
   opens(): void {
-    if (this.#value !== undefined) return;
-    this.#value = START;
-    this.#does.changed();
+    this.#tap = undefined;
+    if (this.#value === undefined) {
+      this.#value = START;
+      this.#does.changed();
+    }
+    this.#goes();
   }
 
   /** The phone's field holds `value` now. */
@@ -60,61 +72,70 @@ export class Typing {
 
   /** The person pressed `key`, after what they typed until now. */
   strikes(key: RemoteKey): void {
-    if (this.#value === undefined) return;
-    this.#steps = [...this.#steps, { text: this.#typed(), key }];
-    this.#value = START;
-    this.#does.changed();
-    this.#goes();
+    if (this.#value !== undefined) this.#cuts(key, START);
   }
 
-  /** The person goes on elsewhere in the page. What they typed goes in first. */
-  moves(): void {
-    while (this.#next());
-    this.#there = [];
-    if (this.#value === undefined || this.#value === START) return;
-    this.#value = START;
-    this.#does.changed();
+  /** The person tapped elsewhere in the page. `goes` sends the tap, once all they typed is in. */
+  taps(goes: () => void): void {
+    const idle = this.#value === undefined && this.#way === 0 && this.#steps.length === 0;
+    if (idle) goes();
+    else this.#cuts(goes, this.#value && START);
+  }
+
+  /** What became of the last tap. The place under one that went wrong is not what it was. */
+  tapped(sent: boolean): void {
+    if (!sent) this.ends();
+    else if (this.#tap === "asked") this.#tap = "sent";
   }
 
   /** The person closed the keyboard. */
   closes(): void {
-    if (this.#value === undefined) return;
-    this.moves();
-    this.#value = undefined;
-    this.#does.changed();
+    if (this.#value !== undefined) this.#cuts("ends", undefined);
   }
 
-  /** Nothing more can go in. */
-  ends(): void {
+  /** Nothing more can go in. Says whether some of what the person typed may not be in the page. */
+  ends(): boolean {
+    const typed = this.#typed().join("") !== this.#there.join("");
+    const lost = typed || this.#steps.length > 0 || (this.#way > 0 && this.#text);
     this.#round += 1;
     this.#way = 0;
     this.#there = [];
     this.#steps = [];
-    if (this.#value === undefined) return;
-    this.#value = undefined;
-    this.#does.changed();
+    this.#tap = undefined;
+    if (this.#value !== undefined) {
+      this.#value = undefined;
+      this.#does.changed();
+    }
+    return lost;
   }
 
   #typed(): readonly string[] {
     return unitsOf(this.#value?.slice(START.length) ?? "");
   }
 
-  #goes(): void {
-    if (this.#way === 0) this.#next();
+  /** What was typed until now goes in, and then what `next` says. The field begins anew. */
+  #cuts(next: Step["next"], value: string | undefined): void {
+    this.#steps = [...this.#steps, { text: this.#typed(), next }];
+    this.#value = value;
+    this.#does.changed();
+    this.#goes();
   }
 
-  /** Sends the next part of what the person typed, and says whether there was one. */
-  #next(): boolean {
+  /** Sends the next part of what the person did, once the page has the one before. */
+  #goes(): void {
+    if (this.#way > 0 || this.#tap !== undefined) return;
     const [step, ...later] = this.#steps;
     const { strikes, there } = changeTo(this.#there, step?.text ?? this.#typed());
     this.#there = there;
-    if (strikes.length > 0) this.#sends(strikes);
-    else if (step !== undefined) {
-      this.#steps = later;
-      this.#there = [];
-      this.#sends([{ type: "key", key: step.key }]);
-    }
-    return strikes.length > 0 || step !== undefined;
+    this.#text = strikes.length > 0;
+    if (this.#text) return this.#sends(strikes);
+    if (step === undefined) return;
+    this.#steps = later;
+    this.#there = [];
+    if (step.next === "ends") return this.#goes();
+    if (typeof step.next === "string") return this.#sends([{ type: "key", key: step.next }]);
+    this.#tap = "asked";
+    step.next();
   }
 
   #sends(strikes: readonly Strike[]): void {

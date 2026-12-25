@@ -47,9 +47,23 @@ export const hears = <Type extends Told["type"]>(guest: Guest, type: Type, count
 export const holds = (guest: Guest, yours: boolean, tab = 5) =>
   guest.end.send({ type: "control", tab, yours, locked: null });
 
-/** The computer says what became of what the phone sent as `id`. */
-export const says = (guest: Guest, { id }: { readonly id: number }, became: Became = "sent") =>
-  guest.end.send({ type: "input", id, became });
+/** The last picture each phone was sent, and the last one before an input went into the page. */
+const made = new WeakMap<Guest, { newest: number; changed: number }>();
+const madeFor = (guest: Guest) => made.get(guest) ?? { newest: 0, changed: 0 };
+
+/** The computer says what became of `input`. As the real one does, it refuses a tap on a picture
+ * from before the last input that went in. */
+export function says(
+  guest: Guest,
+  { id, type, picture = Infinity }: { id: number; type?: string; picture?: number },
+  wanted: Became = "sent",
+) {
+  const now = madeFor(guest);
+  const old = type === "tap" && picture <= now.changed;
+  const became = wanted === "sent" && old ? "oldPicture" : wanted;
+  if (became === "sent" && type !== "answerBox") made.set(guest, { ...now, changed: now.newest });
+  return guest.end.send({ type: "input", id, became });
+}
 
 /** The computer sends picture `number`, and the phone draws it. */
 export async function pictures(
@@ -59,6 +73,7 @@ export async function pictures(
 ): Promise<void> {
   const jpeg = new Uint8Array([1, 2, 3]);
   const picture = { type: "picture", number: 1, tab: 5, document: 1, ...SIZE, jpeg } as const;
+  made.set(guest, { ...madeFor(guest), newest: change.number ?? 1 });
   await guest.end.send({ ...picture, ...change });
   const { coming } = await shown((now) => now.coming !== undefined);
   if (coming !== undefined) page.drew(coming.key);
