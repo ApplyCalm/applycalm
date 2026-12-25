@@ -235,3 +235,11 @@ speedTest(
     }
   },
 );
+
+void test("a name as it is on an ID is the person's under a heading that names a document", () => {
+  const name = "Nama Sesuai KTP";
+  assert.deepEqual(theirsIn(FORM, heading("Data diri"), ...row(name), ...row("Email")), []);
+  assert.deepEqual(theirsIn(FORM, ...flat(name), ...flat("Email")), []);
+  for (const drawn of [row, flat])
+    assert.deepEqual(theirsIn(FORM, heading("Kartu identitas"), ...drawn(name)), [name]);
+});

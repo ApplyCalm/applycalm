@@ -2,11 +2,15 @@
 
 ## Now
 
-Merge the fix for the four end-to-end files that fail on main: `composer-documents`, `draft-room`, `drafts` and `pseudo`. The provider settings are on main since [#525](https://github.com/ApplyCalm/applycalm/pull/525).
+The agent fills a name asked for "as on the ID card", in every language of the word lists, as the owner chose. An address, a number or a former name "as on the ID" stays with the person.
 
-Next, integrate the three guard rules. The second test audit waits on `tests/halve-suite` until they are merged, as the owner chose on 2026-12-26.
+Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
+
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
+
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 
