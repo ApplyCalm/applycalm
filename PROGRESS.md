@@ -36,6 +36,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone leads from a finished application to the next one that waits, and marks a ready form as applied. Its exit test finishes five local forms with the phone app's own code.
 - 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).
 - 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
+- 2026-12-25 What is set for an AI tool is saved whole or not at all, also for a tool that starts meanwhile. A file of locked values that can't be read stops only a provider that has one.
 - 2026-12-25 Codex's stop for a model outside its own list and its check on pictures stay, unless the person typed a model, a provider, a profile or a catalog.
 - 2026-12-25 What a person types can't cut the connection of Antigravity, Kiro or OpenCode, and an argument that only prints something is left out for every tool. Pi gets the key of the provider that counts at the end, and words after `--` name none. On Windows, names that differ in case alone are one variable.
 - 2026-12-25 README and the documents say that with launch arguments or variables of the person's own, the promise about Submit covers ApplyCalm's browser only.
@@ -65,4 +66,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The store can set a message of the person's aside with all that was said after it, so that no later turn is told them. No screen does it yet.
 - 2026-12-25 A list of saved drafts the app can't read counts as an error of the page again, which main had lost with the commit that lets Undo wait for a read.
 - 2026-12-25 A list button that showed the answer to an ID question stays known while it shows something else for a moment or its page takes it away and puts it back, up to 20 such buttons. A field that opens a list too keeps its value and its answer hidden meanwhile. A "ja" after a document counts as a yes where the sentence is not in Finnish or Estonian.
-- 2026-12-25 A yes that a site is no government portal allows no job board's form, which has a card of its own. That card comes again where the last yes on the site was to an employer's page. A phone's yes to a site takes no tab from the person who fills by hand at the computer.

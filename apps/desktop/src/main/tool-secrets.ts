@@ -6,6 +6,7 @@ import { isMissing, writePrivateFile } from "@applycalm/core/private-file";
 import { Option, Schema } from "effect";
 import type { SafeStorage } from "electron";
 import type { ProviderId } from "../shared/providers.ts";
+import { isFileError } from "./file-errors.ts";
 
 /** Electron's `safeStorage`, or a test's stand-in. Encrypted text is base64. */
 export interface Encryption {
@@ -45,7 +46,9 @@ const FileSchema = Schema.Struct({
 });
 const readFileJson = Schema.decodeUnknownOption(Schema.fromJsonString(FileSchema));
 
-function savedIn(file: string): Readonly<Record<string, Values>> {
+type Kept = Readonly<Record<string, Values>>;
+
+function savedIn(file: string): Kept {
   try {
     // The settings still name what a damaged file held, so each start and the page say it is gone.
     return Option.getOrUndefined(readFileJson(readFileSync(file, "utf8")))?.kept ?? {};
@@ -59,34 +62,93 @@ const same = (one: Values, other: Values) =>
   Object.keys(one).length === Object.keys(other).length &&
   Object.entries(one).every(([name, value]) => other[name] === value);
 
+/** The values of one reading of the file, or null where it can't be read. */
+const valuesIn = (kept: () => Kept | null, { decrypt }: Pick<Encryption, "decrypt">) => ({
+  /** The encrypted values of `provider`, by the variable's name, or null where nothing reads them. */
+  of: (provider: ProviderId): Values | null => {
+    const all = kept();
+    return all && (all[provider] ?? {});
+  },
+  /** The value of one variable, for a start of the tool. */
+  open: (provider: ProviderId, name: string): string => {
+    try {
+      const value = kept()?.[provider]?.[name];
+      if (value === undefined) throw new Error("No value is saved");
+      return decrypt(value);
+    } catch (cause) {
+      throw new SecretUnreadable(name, { cause });
+    }
+  },
+});
+export type SecretValues = ReturnType<typeof valuesIn>;
+
 export function toolSecrets(file: string, encryption: Encryption) {
-  let read: Readonly<Record<string, Values>> | undefined;
+  let read: Kept | undefined;
   const all = () => (read ??= savedIn(file));
-  const of = (provider: ProviderId): Values => all()[provider] ?? {};
+  // A file nobody can read, as one of another user, stops only the start that needs a value of it.
+  const readable = () => {
+    try {
+      return all();
+    } catch (error) {
+      if (isFileError(error)) return null;
+      throw error;
+    }
+  };
+  const write = async (kept: Kept) => {
+    const next = `${file}.next`;
+    await writePrivateFile(next, `${JSON.stringify({ version: 1, kept })}\n`, { flush: true });
+    await rename(next, file);
+  };
+  // The file may still hold a value that a save took away.
+  let owed = false;
+  const settle = async () => {
+    if (!owed) return;
+    try {
+      await write(all());
+      owed = false;
+    } catch (error) {
+      // The save itself counts, and the next one writes the file again.
+      if (!isFileError(error)) throw error;
+    }
+  };
+  const { of, open } = valuesIn(readable, encryption);
   return {
     available: encryption.available,
     encrypt: encryption.encrypt,
-    /** The encrypted values of `provider`, by the variable's name. */
     of,
-    /** The value of one variable, for a start of the tool. */
-    open: (provider: ProviderId, name: string): string => {
-      try {
-        const value = of(provider)[name];
-        if (value === undefined) throw new Error("No value is saved");
-        return encryption.decrypt(value);
-      } catch (cause) {
-        throw new SecretUnreadable(name, { cause });
-      }
+    open,
+    /** Takes a value out of the file that a save before this one could not. */
+    settle,
+    /** The values as they are now, whatever is saved later. */
+    now: (): SecretValues => {
+      const kept = readable();
+      return valuesIn(() => kept, encryption);
     },
-    /** Saves `values`, already encrypted, as all that `provider` has. */
-    set: async (provider: ProviderId, values: Values): Promise<void> => {
-      if (same(of(provider), values)) return;
-      const { [provider]: _before, ...others } = all();
-      const kept = Object.keys(values).length === 0 ? others : { ...others, [provider]: values };
-      const next = `${file}.next`;
-      await writePrivateFile(next, `${JSON.stringify({ version: 1, kept })}\n`, { flush: true });
-      await rename(next, file);
-      read = kept;
+    /**
+     * Keeps `values`, already encrypted, as all that `provider` has, once `save` has saved the
+     * settings that name them. Both are in the file by then, and a reader gets the new ones from
+     * the moment the settings `stand`. When `save` fails, the ones before stay.
+     */
+    set: async (
+      provider: ProviderId,
+      values: Values,
+      save: (stand: () => void) => Promise<unknown> = (stand) => Promise.resolve(stand()),
+    ): Promise<void> => {
+      const { [provider]: before = {}, ...others } = all();
+      if (same(before, values)) {
+        await save(() => {});
+        await settle();
+        return;
+      }
+      await write({ ...others, [provider]: { ...before, ...values } });
+      try {
+        await save(() => {
+          read = Object.keys(values).length === 0 ? others : { ...others, [provider]: values };
+        });
+      } finally {
+        owed = true;
+        await settle();
+      }
     },
   };
 }

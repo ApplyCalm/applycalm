@@ -1,5 +1,5 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -52,6 +52,32 @@ void test("a value that is gone, damaged or from another computer says so", asyn
   throws(() => next.open("claude", "TOKEN"), SecretUnreadable);
   await next.set("claude", { TOKEN: next.encrypt("typed again") });
   equal(next.open("claude", "TOKEN"), "typed again");
+});
+
+void test("a reading keeps the values it found, whatever is saved after it", async (context) => {
+  const secrets = toolSecrets(await fileIn(context), mirrored);
+  await secrets.set("claude", { TOKEN: secrets.encrypt("one") });
+  const now = secrets.now();
+  await secrets.set("claude", { TOKEN: secrets.encrypt("two") });
+  equal(now.open("claude", "TOKEN"), "one");
+  equal(secrets.open("claude", "TOKEN"), "two");
+});
+
+void test("a removed value leaves the file at the next save when it could not at its own", async (context) => {
+  const file = await fileIn(context);
+  const secrets = toolSecrets(file, mirrored);
+  const sealed = secrets.encrypt("made-up-value");
+  await secrets.set("claude", { TOKEN: sealed });
+  // A folder where the next write puts its file makes that write fail once the settings are saved.
+  await secrets.set("claude", {}, async (stand) => {
+    stand();
+    await mkdir(`${file}.next`);
+  });
+  deepEqual(secrets.of("claude"), {});
+  equal((await readFile(file, "utf8")).includes(sealed), true);
+  await rmdir(`${file}.next`);
+  await secrets.set("claude", {});
+  equal((await readFile(file, "utf8")).includes(sealed), false);
 });
 
 void test("nothing is written while nothing changes", async (context) => {

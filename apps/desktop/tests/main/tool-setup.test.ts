@@ -5,6 +5,8 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
+  rmdirSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,9 +14,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ownTools } from "../../src/main/own-tools.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
-import { toolSecrets } from "../../src/main/tool-secrets.ts";
+import { SecretUnreadable, toolSecrets } from "../../src/main/tool-secrets.ts";
 import { checkTool, saveTool, type ToolSetupServices } from "../../src/main/tool-setup.ts";
 import { encryptionByFile } from "../../src/main/test-run.ts";
+import { showsDetails } from "../../src/shared/settings.ts";
 
 function computer() {
   const data = mkdtempSync(join(tmpdir(), "tool-setup-"));
@@ -30,7 +33,8 @@ function computer() {
     secrets,
     tools: ownTools({ env: { HOME: data }, settings: keeper.current, secrets }),
     cliCatalog: { setAnew: (provider) => void told.push(`anew ${provider}`) },
-    signInChanged: async (provider) => void told.push(`account ${provider}`),
+    signInChanged: async (provider, account) =>
+      void told.push(["account", provider, account].filter(Boolean).join(" ")),
   };
   return { data, file, services, told };
 }
@@ -93,9 +97,109 @@ void test("settings that can't be saved leave the values as they were", async ()
   assert.equal(services.tools.typed("pi").variables[TOKEN.name], "first");
 });
 
-void test("arguments and a path change no account", async () => {
+void test("a start under way with a save has all of the save or nothing of it", async () => {
+  const { services } = computer();
+  const { tools } = services;
+  const values = () => tools.now().typed("pi").variables;
+  await saveTool(services, { provider: "pi", variables: [{ ...TOKEN, value: "first" }] });
+  const seen: ReturnType<typeof values>[] = [];
+  const change = {
+    provider: "pi",
+    variables: [
+      { ...TOKEN, value: "second" },
+      { name: "BASE_URL", sensitive: false, value: "https://ai.example.com" },
+    ],
+  } as const;
+  const failing = async () => {
+    seen.push(values());
+    return editSettings();
+  };
+  await assert.rejects(saveTool({ ...services, editSettings: failing }, change), /disk/);
+  await saveTool(
+    {
+      ...services,
+      editSettings: (apply, stands) => {
+        seen.push(values());
+        return services.editSettings(apply, () => {
+          stands?.();
+          seen.push(values());
+        });
+      },
+    },
+    change,
+  );
+  const first = { [TOKEN.name]: "first" };
+  assert.deepEqual(seen, [
+    first,
+    first,
+    { [TOKEN.name]: "second", BASE_URL: "https://ai.example.com" },
+  ]);
+});
+
+void test("a locked variable sent with no value is refused where none is saved for it", async () => {
+  const { services } = computer();
+  const renamed = { name: "OTHER", sensitive: true };
+  await saveTool(services, { provider: "pi", variables: [{ ...renamed, value: "typed" }] });
+  // The page can still send the name from before a save that was on its way.
+  await assert.rejects(saveTool(services, { provider: "pi", variables: [TOKEN] }), /No value/);
+  assert.deepEqual(services.tools.typed("pi").variables, { OTHER: "typed" });
+});
+
+void test("values nobody can read stop only the provider that has one", async () => {
+  const { data, services } = computer();
+  await saveTool(services, { provider: "claude", variables: [{ ...TOKEN, value: "kept" }] });
+  await saveTool(services, { provider: "grok", args: "--first" });
+  const file = join(data, "provider-secrets.json");
+  const kept = join(data, "kept.json");
+  renameSync(file, kept);
+  // A folder in its place can't be read as a file, whoever asks.
+  mkdirSync(file);
+  const secrets = toolSecrets(file, encryptionByFile(data));
+  const tools = ownTools({ env: { HOME: data }, settings: services.settings, secrets });
+  const next = { ...services, secrets, tools };
+  const now = tools.now();
+  assert.deepEqual(now.typed("grok").args, ["--first"]);
+  assert.equal(now.mark("grok"), services.tools.mark("grok"));
+  assert.notEqual(now.mark("claude"), "");
+  assert.throws(() => now.typed("claude"), SecretUnreadable);
+  assert.deepEqual(checkTool(next, "claude").unreadable, [TOKEN.name]);
+  const variables = [{ name: "BASE_URL", sensitive: false, value: "https://ai.example.com" }];
+  assert.equal((await saveTool(next, { provider: "grok", variables })).kind, "saved");
+  assert.equal((await saveTool(next, { provider: "claude", args: "--chrome" })).kind, "saved");
+  // A new value would take the place of every other one, so it waits until the file is back.
+  await assert.rejects(
+    saveTool(next, { provider: "claude", variables: [{ ...TOKEN, value: "again" }] }),
+  );
+  rmdirSync(file);
+  renameSync(kept, file);
+  assert.equal(tools.typed("claude").variables[TOKEN.name], "kept");
+});
+
+void test("a value the file could not let go leaves it with the next thing saved", async () => {
+  const { data, services } = computer();
+  const file = join(data, "provider-secrets.json");
+  await saveTool(services, { provider: "claude", variables: [{ ...TOKEN, value: "kept" }] });
+  const sealed = services.secrets.of("claude")?.[TOKEN.name] ?? "";
+  const blocked: ToolSetupServices = {
+    ...services,
+    editSettings: async (apply, stand) => {
+      const settings = await services.editSettings(apply, stand);
+      // The next write of the file fails on a folder that stands where it begins.
+      mkdirSync(`${file}.next`);
+      return settings;
+    },
+  };
+  const removed = await saveTool(blocked, { provider: "claude", variables: [] });
+  assert.equal(removed.kind, "saved");
+  assert.equal(readFileSync(file, "utf8").includes(sealed), true);
+  rmdirSync(`${file}.next`);
+  await saveTool(services, { provider: "grok", args: "--first" });
+  assert.equal(readFileSync(file, "utf8").includes(sealed), false);
+});
+
+void test("a path changes no account", async () => {
   const { services, told } = computer();
-  await saveTool(services, { provider: "claude", args: "--chrome", path: "~/bin/claude" });
+  await saveTool(services, { provider: "claude", path: "~/bin/claude" });
   assert.equal(services.tools.path("claude"), join(services.searchRoots.home, "bin", "claude"));
   assert.deepEqual(told, ["anew claude"]);
   // A reset names every field, and says nothing of an account when its folder and values stay.
@@ -104,7 +208,7 @@ void test("arguments and a path change no account", async () => {
   assert.equal(services.settings().tools, undefined);
 });
 
-void test("another folder, value or variable can be another account", async () => {
+void test("another folder, argument, value or variable can be another account", async () => {
   const { services, told } = computer();
   const accounts = async (change: Omit<Parameters<typeof saveTool>[1], "provider">) => {
     told.length = 0;
@@ -117,6 +221,35 @@ void test("another folder, value or variable can be another account", async () =
   assert.equal(await accounts({ variables: [TOKEN] }), 0);
   assert.equal(await accounts({ variables: [{ ...TOKEN, value: "second" }] }), 1);
   assert.equal(await accounts({ variables: [] }), 1);
+  assert.equal(await accounts({ args: "--settings one.json" }), 1);
+  assert.equal(await accounts({ args: "--settings one.json" }), 0);
+});
+
+void test("what is typed for Codex hides the email and plan of each account it starts with", async () => {
+  const { services, told } = computer();
+  const work = "codex-00000000-0000-4000-8000-000000000001";
+  const shown = async () => {
+    await services.editSettings((now) => ({
+      ...now,
+      ownCodex: { showDetails: true },
+      codexAccounts: [{ id: work, name: "Work", showDetails: true }],
+    }));
+    told.length = 0;
+  };
+  const asks = () => [null, work].map((account) => showsDetails(services.settings(), account));
+  await shown();
+  assert.deepEqual(asks(), [true, true]);
+  await saveTool(services, {
+    provider: "codex",
+    args: "-c cli_auth_credentials_store=keyring",
+  });
+  assert.deepEqual(asks(), [false, false]);
+  assert.deepEqual(told, ["account codex", "account codex " + work]);
+  await shown();
+  // The folder is the person's own Codex's. Each account that was added has its own.
+  await saveTool(services, { provider: "codex", home: "/made/up/home" });
+  assert.deepEqual(asks(), [false, true]);
+  assert.deepEqual(told, ["account codex"]);
 });
 
 void test("the check names each field that can't work on this computer", async () => {
