@@ -8,6 +8,7 @@ import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
 import { OUTSIDE_CHANNELS } from "../../src/shared/outside-agents.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
+import { TWO_MODEL_CHANNELS } from "../../src/shared/two-models.ts";
 import { USAGE_CHANNELS } from "../../src/shared/usage.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
 import { RENAME_PHONE, START_LINK } from "../../src/main/phone-calls.ts";
@@ -50,6 +51,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     PROFILE_CHANNELS.give,
     FOLLOW_UP_CHANNELS.set,
     ...Object.values(FORK_CHANNELS),
+    TWO_MODEL_CHANNELS.tailorWithTwo,
     SCOUT_CHANNELS.follow,
     SCOUT_CHANNELS.followFrom,
     SCOUT_CHANNELS.changeWords,
@@ -72,6 +74,7 @@ void test("a call that keeps the person's words is waited for, and a read is not
     assert.equal(workOf(channel), pageWork);
   for (const channel of [
     CHANNELS.getJob,
+    TWO_MODEL_CHANNELS.compareCvs,
     CHANNELS.chooseCvFiles,
     CHANNELS.sendHeldForm,
     LINE_CHANNELS.start,

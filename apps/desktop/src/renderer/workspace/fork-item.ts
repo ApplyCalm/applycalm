@@ -58,4 +58,9 @@ export interface ForkCv {
   readonly chooseAnother?: true;
   /** The changes came from a fork, which is named while it is kept. */
   readonly brought?: { readonly from?: Relative };
+  /** Another model tailored the same CV in `other`, whose version is made, or not yet. */
+  readonly compare?: {
+    readonly state: "ready" | "making" | "waiting";
+    readonly other: Relative;
+  };
 }

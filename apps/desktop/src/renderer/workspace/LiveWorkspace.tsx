@@ -17,6 +17,7 @@ import { AgentHeader } from "./AgentHeader.tsx";
 import { AttachmentPreview } from "./AttachmentPreview.tsx";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
+import { Comparing } from "./CompareCvs.tsx";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
@@ -34,6 +35,7 @@ import { RunActionsContext } from "./run-actions.ts";
 import { sendTo } from "./send-files.ts";
 import { sides } from "./side-box.ts";
 import { SideRoom } from "./SideRoom.tsx";
+import { TwoModelsContext, useTwoModels } from "./two-models.ts";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
 import { SideChatContext, useSideChat } from "./use-side-chat.ts";
 import { keepClear } from "./second-click.ts";
@@ -308,6 +310,7 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
   const dialogs = useOpenDialogs();
+  const twoModels = useTwoModels(view, state.settings);
   const questions = useSideChat(id);
   const [{ deleting = false }] = useKept(sides, id);
   const handBack = activity === undefined && application?.handBack === true;
@@ -323,7 +326,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
               <SideChatContext value={questions}>
                 <DialogOpenContext value={dialogs.opens}>
-                  <LiveAgentPane {...{ id, state, job, application, preview }} />
+                  <TwoModelsContext value={twoModels}>
+                    <Comparing key={id} application={id}>
+                      <LiveAgentPane {...{ id, state, job, application, preview }} />
+                    </Comparing>
+                  </TwoModelsContext>
                 </DialogOpenContext>
               </SideChatContext>
               <LiveBrowserPane

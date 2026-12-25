@@ -36,6 +36,8 @@
     "./forks": "./src/forks.ts",
     "./fork-hold": "./src/fork-hold.ts",
     "./bring-back": "./src/bring-back.ts",
+    "./compare-cvs": "./src/compare-cvs.ts",
+    "./two-models": "./src/two-models.ts",
     "./frame-ask": "./src/frame-ask.ts",
     "./portal": "./src/portal.ts",
     "./fill": "./src/fill.ts",

@@ -82,6 +82,14 @@ void test("changes that came from a fork say which, also once that fork is delet
   assert.deepEqual(forkIn(forkOf(events, { brought: { from: "9" } })), { brought: {} });
 });
 
+void test("the card says how the version of the other model stands", () => {
+  for (const state of ["ready", "making", "waiting"] as const) {
+    const job = forkOf([FIT, CHOICE, TAILOR], { compare: { with: "3", state } });
+    assert.deepEqual(forkIn(job), { compare: { state, other: TO_ORIGIN } });
+  }
+  assert.equal(forkIn(forkOf([FIT], { compare: { with: "3", state: "ready" } })), undefined);
+});
+
 void test("another CV asked for leaves the changes made for the first one out, and blames no entry", () => {
   const again = { ...forkOf([FIT, CHOICE, TAILOR, { ...FIT, at: at(9) }]), tailored: null };
   assert.deepEqual(kinds(again), ["forked", "fit", "fit"]);

@@ -10,6 +10,7 @@ import { SIDE_CHANNELS } from "../shared/side-chat.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
 import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
+import { TWO_MODEL_CHANNELS } from "../shared/two-models.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 import { RENAME_PHONE, START_LINK } from "./phone-calls.ts";
@@ -78,6 +79,7 @@ const KEEPS: ReadonlySet<string> = new Set([
   FORK_CHANNELS.chooseAnotherCv,
   FORK_CHANNELS.bringCvBack,
   FORK_CHANNELS.keepOwnCv,
+  TWO_MODEL_CHANNELS.tailorWithTwo,
   CHANNELS.setPinned,
   CHANNELS.setSnoozed,
   CHANNELS.setSettled,

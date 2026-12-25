@@ -1,0 +1,42 @@
+// The site a yes is for, on the card that asks about it and where one press says that yes for a copy.
+import { FOCUS, Icon } from "@applycalm/ui";
+import { TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+interface SiteAddressProps {
+  readonly host: string | undefined;
+  readonly address: string;
+}
+
+/** The host whole, where no scroll hides its end, and the address of the form on it. */
+export function SiteAddress({ host, address }: SiteAddressProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-body font-medium break-all">
+        <bdi>{host}</bdi>
+      </p>
+      {/* A long address scrolls inside, so the buttons stay close under the host. */}
+      <div
+        role="region"
+        aria-label={t("site.address")}
+        tabIndex={0}
+        dir="ltr"
+        className={`max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all ${FOCUS}`}
+      >
+        {address}
+      </div>
+    </div>
+  );
+}
+
+/** What a yes to a job board's own form can cost the person there. */
+export function BoardRisk() {
+  const { t } = useTranslation();
+  return (
+    <p className="flex gap-2 text-body">
+      <Icon icon={TriangleAlert} className="mt-1 text-attention" />
+      <span className="min-w-0 text-pretty">{t("site.boardRisk")}</span>
+    </p>
+  );
+}

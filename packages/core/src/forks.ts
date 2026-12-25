@@ -7,7 +7,7 @@ import { addApplication, AT_WORK, NewApplication, recordJob, storedRoute } from 
 import { dueByAnswers, recordedJob } from "./fit.ts";
 import { copyAnswerFiles, type Made, takeBack, writeMade } from "./fork-files.ts";
 import { familyOf, knownNow, type Member, noticeOf, siteWaits, siteWords } from "./fork-hold.ts";
-import { forkFeed } from "./fork-start.ts";
+import { forkFeed, siteCard } from "./fork-start.ts";
 import { countedRuns, cvStep } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { givenAnswers } from "./questions.ts";
@@ -83,6 +83,13 @@ const originOf = (id: number) =>
     return found.value;
   });
 
+/** The site card a fork of application `id` would wait on, or null when it would ask about none. */
+export const siteFor = (id: number) =>
+  Effect.gen(function* () {
+    const card = siteCard(yield* runsOf(id), yield* originOf(id), yield* now).at(-1);
+    return card?.kind === "site" ? card : null;
+  });
+
 /** Copies what the row of `from` and its own settings say of the job to `to`. */
 const copyRow = (from: number, to: number) =>
   Effect.gen(function* () {
@@ -155,11 +162,16 @@ const addFeed = (from: number, to: number, events: ReturnType<typeof forkFeed>["
   });
 
 /**
- * Makes a fork of application `id` in `workspace`, and answers its number. It asks about its site
- * again, holds no messages, and is made all or none. It reads a file before its own transaction, so
- * run it in no other: what else writes would then stand still until that read is over (storage.ts).
+ * Makes a fork of application `id` in `workspace`, does `also` with it, and answers its number. It
+ * asks about its site again, holds no messages, and is made all or none, with what `also` keeps. It
+ * reads a file before its own transaction, so run it in no other: what else writes would then stand
+ * still until that read is over (storage.ts).
  */
-export const forkApplication = (workspace: string, id: number) =>
+export const forkWith = <E>(
+  workspace: string,
+  id: number,
+  also: (fork: number) => Effect.Effect<void, E, SqlClient.SqlClient>,
+) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* originOf(id);
@@ -181,6 +193,7 @@ export const forkApplication = (workspace: string, id: number) =>
       yield* copyAnswerFiles(workspace, { from: id, to: fork }, numbers, made);
       const answers = Buffer.from(answersText(yield* givenAnswers(fork)));
       yield* Effect.sync(() => writeMade(made, join(dir, "answers.json"), answers));
+      yield* also(fork);
       yield* copyProfile(id, fork);
       return fork;
     });
@@ -190,6 +203,10 @@ export const forkApplication = (workspace: string, id: number) =>
       Effect.provideService(Scheduler.PreventSchedulerYield, true),
     );
   });
+
+/** Makes a fork of application `id` in `workspace`, and answers its number. */
+export const forkApplication = (workspace: string, id: number) =>
+  forkWith(workspace, id, () => Effect.void);
 
 /** What holds the application is not what its notice said, so the person reads it again first. */
 export class HoldChanged extends Data.TaggedError("HoldChanged")<{ readonly id: number }> {}

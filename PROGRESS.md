@@ -2,7 +2,7 @@
 
 ## Now
 
-A copy of an application leaves out the file of an answer that has a second name on the disk, as the app opens no such file.
+One press has two models tailor the same CV, each in an application of its own. The person reads the two versions side by side, keeps one, and can delete the copy with one press.
 
 Next, integrate the bug report, provider settings and the three guard rules. The second test audit waits on `tests/halve-suite` until those are merged, as the owner chose on 2026-12-26.
 

@@ -45,7 +45,7 @@ export function turnedOff(view: JobView | undefined): readonly number[] | undefi
 type Card = NonNullable<JobView["tailored"]>;
 
 /** The tailored CV's card, each change kept until the person drops it on the card. */
-function cvCard(at: Date, card: Card, language: Language): CvItem {
+export function cvCard(at: Date, card: Card, language: Language): CvItem {
   const sections: CvSection[] = card.sections.map(({ heading, lines }) => ({
     heading,
     lines: lines.map(({ text, was, change }) => ({

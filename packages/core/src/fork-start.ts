@@ -76,7 +76,11 @@ function cards(runs: readonly StoredRun[], at: string): NewRunEvent[] {
  * portal stays one, and one the person fills by hand stays with them (portal.ts), as a job board's
  * card in its place would offer to fill it. Once they said that it is none, it is like any site.
  */
-function siteCard(runs: readonly StoredRun[], { route, address }: Way, at: string): NewRunEvent[] {
+export function siteCard(
+  runs: readonly StoredRun[],
+  { route, address }: Way,
+  at: string,
+): NewRunEvent[] {
   const words = siteWords(runs.flatMap((run) => run.events));
   const last = words.findLast((event) => event.kind === "site");
   const answer = words.at(-1);

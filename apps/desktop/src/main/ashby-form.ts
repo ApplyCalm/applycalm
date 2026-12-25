@@ -4,7 +4,7 @@ import { type Playbook, playbookFor } from "@applycalm/harness-bridge/playbooks"
 import type { FeedEvent } from "../shared/job.ts";
 
 /** Whether `address` is on Ashby, with or without the final dot of a fully written host. */
-function onAshby(playbooks: readonly Playbook[], address: string): boolean {
+export function onAshby(playbooks: readonly Playbook[], address: string): boolean {
   const url = URL.parse(address);
   if (url === null) return false;
   url.hostname = url.hostname.replace(/\.$/, "");
