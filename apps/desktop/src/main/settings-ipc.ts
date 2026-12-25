@@ -44,6 +44,7 @@ import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
 import { serveProviderSignIns } from "./provider-sign-in-ipc.ts";
 import type { SearchRoots } from "./provider-find.ts";
+import type { SignInChanged } from "./limit-sign-ins.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { buildDiagnostics, defaultCodexVersion, readCodexStatus } from "./settings-info.ts";
@@ -72,6 +73,7 @@ export interface SettingsInfoServices {
   readonly editSettings: SettingsKeeper["edit"];
   /** The one Codex sign-in at a time, which Remove ends too. */
   readonly signIns: CodexSignIns;
+  readonly signInChanged: SignInChanged;
   /** The person took a confirmed site back, so no run on it goes on with their own setup's requests. */
   readonly siteTakenBack: () => Promise<void>;
 }
@@ -104,6 +106,19 @@ async function loginEnv(
   if (account === null && !matches(home)) return undefined;
   if (account !== null && env["CODEX_HOME"] !== home) return undefined;
   return { ...env, CODEX_HOME: home };
+}
+
+/** Signs in, and tells what follows the sign-in of `account` that another one may stand there now. */
+async function signInTold(
+  { signInChanged }: SettingsInfoServices,
+  account: CodexAccountRef,
+  options: Parameters<typeof runCodexSignIn>[0],
+): ReturnType<typeof runCodexSignIn> {
+  const outcome = await runCodexSignIn(options);
+  // Codex may have kept a key though the call failed.
+  if (outcome === "signedIn" || options.login.kind === "apiKey")
+    await signInChanged("codex", account);
+  return outcome;
 }
 
 function serveCodexSignIn(
@@ -147,7 +162,7 @@ function serveCodexSignIn(
               open: opened,
               tell: (wasOpened) => tell({ account, opened: wasOpened }),
             });
-          return runCodexSignIn({
+          return signInTold(services, account, {
             binaryPath: codexConfig(services).binaryPath,
             env,
             runsDir: services.runsDir,

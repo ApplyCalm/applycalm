@@ -14,8 +14,14 @@ interface Teller {
   readonly home: string | undefined;
 }
 
+interface Told {
+  readonly by: Teller;
+  readonly windows: Map<number | null, LimitWindow>;
+  at: number;
+}
+
 export function heardLimits(now: () => number = Date.now) {
-  const heard: { readonly by: Teller; readonly windows: Map<number | null, LimitWindow> }[] = [];
+  let heard: Told[] = [];
   const of = ({ provider, home }: Teller) =>
     heard.find(({ by }) => by.provider === provider && by.home === home);
   const stands = ({ resetsAt }: LimitWindow) =>
@@ -23,14 +29,19 @@ export function heardLimits(now: () => number = Date.now) {
   return {
     /** Keeps the limits `by` told of. A tool can tell of one at a time, so the others stay. */
     hears: (by: Teller, windows: readonly LimitWindow[]): void => {
-      const known = of(by)?.windows ?? new Map<number | null, LimitWindow>();
-      if (of(by) === undefined) heard.push({ by, windows: known });
-      for (const window of windows) known.set(window.minutes, window);
+      const known: Told = of(by) ?? { by, windows: new Map(), at: now() };
+      if (of(by) === undefined) heard.push(known);
+      for (const window of windows) known.windows.set(window.minutes, window);
+      known.at = now();
+    },
+    /** Forgets what the accounts of `provider` told of, as `home` picks them by their home. */
+    forgets: (provider: HarnessId, home: (of: string | undefined) => boolean): void => {
+      heard = heard.filter(({ by }) => by.provider !== provider || !home(by.home));
     },
     /** What each account told of the limits that did not reset since, the shortest first. */
     listed: (data: string, settings: Settings): readonly AccountLimits[] => {
       const accounts = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
-      return heard.flatMap(({ by: { provider, home }, windows }) => {
+      return heard.flatMap(({ by: { provider, home }, windows, at }) => {
         const standing = [...windows.values()]
           .filter(stands)
           .toSorted((one, other) => (one.minutes ?? Infinity) - (other.minutes ?? Infinity));
@@ -39,7 +50,8 @@ export function heardLimits(now: () => number = Date.now) {
           provider === "codex"
             ? accounts.filter((id) => accountUse(data, settings, id).home === home)
             : [null];
-        return theirs.map((account) => ({ provider, account, windows: standing }));
+        const heardAt = new Date(at).toISOString();
+        return theirs.map((account) => ({ provider, account, windows: standing, heardAt }));
       });
     },
   };
@@ -53,6 +65,8 @@ const providerOf = (picked: PickedCodex | undefined): HarnessId => {
 /** What Settings shows of the limits (limits-ipc.ts). */
 export interface HeardLimits {
   readonly heard: () => readonly AccountLimits[];
+  /** Forgets them for `accounts` of `provider`, which someone signed in to or out of. */
+  readonly forgetsLimits: (provider: HarnessId, accounts: readonly (string | null)[]) => void;
 }
 
 interface Hearable extends Pick<JobRunOptions, "harness"> {
@@ -75,5 +89,13 @@ export function hearing<T extends Hearable>(setup: T, now?: () => number): T & H
       runSearch: (turn) => made.runSearch({ ...turn, limits }),
     };
   };
-  return { ...setup, harness, heard: () => heard.listed(providers.data, settings()) };
+  return {
+    ...setup,
+    harness,
+    heard: () => heard.listed(providers.data, settings()),
+    forgetsLimits: (provider, accounts) =>
+      heard.forgets(provider, (home) =>
+        accounts.some((id) => accountUse(providers.data, settings(), id).home === home),
+      ),
+  };
 }

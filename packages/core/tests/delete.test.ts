@@ -74,7 +74,11 @@ async function full(folder: string): Promise<number> {
     NOW,
     endRun(run, "failed", { kind: "ended", reason: "usageLimit", resetsAt }),
   );
-  assert.equal(await atTime(folder, NOW, waitForReset(id)), true, "a helper's run ends no wait");
+  assert.equal(
+    await atTime(folder, NOW, waitForReset(id, run)),
+    true,
+    "a helper's run ends no wait",
+  );
   await atTime(folder, NOW, moveApplication(id, "applied", "2026-12-10"));
   await atTime(folder, NOW, joinLine(id, {}));
   await atTime(folder, NOW, giveProfile(id, "1"));

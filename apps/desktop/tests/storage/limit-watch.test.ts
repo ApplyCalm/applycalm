@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chooseAgent } from "@applycalm/core/agent-choices";
 import { addApplication, statusOf } from "@applycalm/core/applications";
-import { limitWaitOf, waitForReset } from "@applycalm/core/limit-waits";
+import { limitLapsed, limitWaitOf, waitForReset } from "@applycalm/core/limit-waits";
+import { limitYesOf, startAtReset } from "@applycalm/core/limit-yes";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { storageLayer } from "@applycalm/core/storage";
 import { setSnoozed } from "@applycalm/core/threads";
-import { joinLine } from "@applycalm/core/waiting-line";
 import { Layer, ManagedRuntime } from "effect";
 import { TestClock } from "effect/testing";
 import { limitWatch, type LimitWatchOptions } from "../../src/main/limit-watch.ts";
@@ -61,19 +61,24 @@ const freshState = () => ({
   persons: [] as readonly number[],
   gone: false,
   broken: 0,
+  /** Whether someone signed in to the agent's tool since a time. */
+  signedIn: false,
   /** What a turn that goes on does, once it may start. */
-  turn: undefined as ((application: number) => Promise<void>) | undefined,
+  turn: undefined as
+    | ((application: number, starts: () => Promise<unknown>) => Promise<void>)
+    | undefined,
 });
 
 /** The applications of `run`, whose runs end at the limit of the agent `agentOf` gives. */
 function applications(run: Workspace, agentOf: LimitWatchOptions["agentOf"]) {
   /** Ends a run of `id` at the limit, on the agent it is due to run with. */
-  const reaches = async (id: number, resetsAt = RESET) => {
+  const reaches = async (id: number, resetsAt = RESET): Promise<number> => {
     const turn = await run(startRun(id, "codex"));
     await run(addRunEvent(turn, agentUsed(agentOf(undefined))));
     const said = "You've hit your usage limit.";
     const note = { kind: "ended", reason: "usageLimit", said, resetsAt: iso(resetsAt) } as const;
     await run(endRun(turn, "failed", note));
+    return turn;
   };
   const link = (name: string) =>
     run(
@@ -88,8 +93,7 @@ function applications(run: Workspace, agentOf: LimitWatchOptions["agentOf"]) {
   /** An application at its limit, which waits for the reset by the person's yes. */
   const waiting = async (name: string, resetsAt = RESET) => {
     const id = await link(name);
-    await reaches(id, resetsAt);
-    assert.equal(await run(waitForReset(id)), true);
+    assert.equal(await run(waitForReset(id, await reaches(id, resetsAt))), true);
     return id;
   };
   return { reaches, link, waiting };
@@ -101,10 +105,12 @@ function deskOf(run: Workspace, at: string, setTime: (time: number) => Promise<v
   const agentOf: LimitWatchOptions["agentOf"] = (picked) => runAgent(at, state.settings, picked);
   // Each turn that goes on, to its end, which the watch does not wait for.
   const turns: Promise<void>[] = [];
-  const goes: LimitWatchOptions["goOn"] = async ({ application }, stands) => {
+  const goes: LimitWatchOptions["goOn"] = async ({ application, atReset }, stands) => {
     if (!(await stands())) return;
     state.went.push(application);
-    await state.turn?.(application);
+    await state.turn?.(application, () =>
+      run(startAtReset(application, atReset.afterRun, "codex")),
+    );
   };
   const watch = limitWatch({
     workspace: async (effect) => {
@@ -113,6 +119,7 @@ function deskOf(run: Workspace, at: string, setTime: (time: number) => Promise<v
       throw new Error("The workspace is busy");
     },
     agentOf,
+    signedInSince: async () => state.signedIn,
     tabNow: () => ({
       user: undefined,
       formHeld: false,
@@ -152,6 +159,7 @@ async function desk(name: string, body: (at: Desk) => Promise<void>) {
 const leftToPerson = async ({ run, state }: Desk, id: number) => {
   assert.equal(await run(limitWaitOf(id)), undefined);
   assert.equal(await run(statusOf(id)), "needs_you");
+  assert.equal(await run(limitLapsed(id)), true, "the page says that it ended by itself");
   assert.ok(state.changed.includes(id));
 };
 
@@ -161,8 +169,8 @@ void test("one timer waits for the first reset, and each application goes on onc
     const first = await at.waiting("Kestrel");
     await at.watch.start();
     assert.deepEqual(at.waits(), [3 * HOUR + MARGIN]);
-    at.state.turn = async (id) => {
-      await at.run(startRun(id, "codex"));
+    at.state.turn = async (_id, starts) => {
+      await starts();
     };
     await at.setTime(RESET + MARGIN);
     await at.ring();
@@ -184,9 +192,9 @@ void test("a turn that waits for its tab goes on once, however often the watch l
     const id = await at.waiting("Kestrel");
     await at.watch.start();
     const tab = Promise.withResolvers<void>();
-    at.state.turn = async (one) => {
+    at.state.turn = async (_id, starts) => {
       await tab.promise;
-      await at.run(startRun(one, "codex"));
+      await starts();
     };
     await at.setTime(RESET + MARGIN);
     await at.ring();
@@ -196,19 +204,6 @@ void test("a turn that waits for its tab goes on once, however often the watch l
     await at.settled();
     await at.watch.look();
     assert.deepEqual(at.state.went, [id]);
-  }));
-
-void test("one that joins the line at its reset leaves its place there alone", () =>
-  desk("line", async (at) => {
-    const id = await at.waiting("Kestrel");
-    await at.watch.start();
-    at.state.turn = (one) => at.run(joinLine(one, {}));
-    await at.setTime(RESET + MARGIN);
-    await at.ring();
-    await at.settled();
-    await at.watch.look();
-    assert.deepEqual(at.state.went, [id]);
-    assert.equal(await at.run(statusOf(id)), "in_progress");
   }));
 
 void test("a reset that passed while the app was closed starts nothing, and the person is told", () =>
@@ -222,6 +217,16 @@ void test("a reset that passed while the app was closed starts nothing, and the 
     await leftToPerson(at, passed);
     assert.deepEqual(at.waits(), [HOUR + MARGIN]);
     assert.equal((await at.run(limitWaitOf(stands)))?.dueAt, iso(RESET + 2 * HOUR));
+    assert.deepEqual(at.state.went, []);
+  }));
+
+void test("a reset that came within the margin before the app opened starts nothing either", () =>
+  desk("closed-just-before", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.setTime(RESET + 2000);
+    await at.watch.start();
+    assert.deepEqual(at.waits(), []);
+    await leftToPerson(at, id);
     assert.deepEqual(at.state.went, []);
   }));
 
@@ -240,14 +245,17 @@ void test("a computer that slept past the reset goes on, but not after a day", (
 void test("calling it off and another agent end the wait, and a snooze moves it", () =>
   desk("called-off", async (at) => {
     const off = await at.link("Kestrel");
-    await at.reaches(off);
-    assert.equal(await at.watch.wait(off), true);
-    assert.deepEqual(at.state.changed, [off]);
+    const limit = await at.reaches(off);
+    assert.equal(await at.watch.wait(off, limit + 1), false, "the page showed another run");
+    assert.equal(await at.watch.wait(off, limit), true);
+    assert.deepEqual(at.state.changed, [off, off]);
     const other = await at.waiting("Orchard");
     const snoozed = await at.waiting("Tidewater");
     await at.watch.start();
     await at.watch.callOff(off);
-    await leftToPerson(at, off);
+    assert.equal(await at.run(limitYesOf(off)), undefined);
+    assert.equal(await at.run(statusOf(off)), "needs_you");
+    assert.equal(await at.run(limitLapsed(off)), false, "the person ended it themselves");
     await at.run(chooseAgent(other, { ...CODEX_PICK, ...CLAUDE }));
     await at.run(setSnoozed(snoozed, iso(RESET + HOUR)));
     await at.watch.look();
@@ -255,6 +263,37 @@ void test("calling it off and another agent end the wait, and a snooze moves it"
     assert.deepEqual(at.waits(), [4 * HOUR + MARGIN]);
     await at.setTime(RESET + MARGIN);
     await at.watch.look();
+    assert.deepEqual(at.state.went, []);
+  }));
+
+void test("a snooze that ends early goes on at once when its reset passed meanwhile", () =>
+  desk("woken", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    await at.run(setSnoozed(id, iso(RESET + 2 * HOUR)));
+    await at.watch.look();
+    await at.setTime(RESET + HOUR);
+    await at.watch.look();
+    assert.deepEqual(at.state.went, []);
+    await at.run(setSnoozed(id, null));
+    await at.watch.look();
+    await at.settled();
+    assert.deepEqual(at.state.went, [id]);
+  }));
+
+void test("a sign-in ends each yes for that account, and nothing starts on the new one", () =>
+  desk("signed-in", async (at) => {
+    const id = await at.waiting("Kestrel");
+    await at.watch.start();
+    await at.watch.signInChanged(({ account }) => account === "work");
+    assert.notEqual(await at.run(limitWaitOf(id)), undefined);
+    await at.watch.signInChanged(({ account }) => account === null);
+    await leftToPerson(at, id);
+    const outside = await at.waiting("Orchard");
+    at.state.signedIn = true;
+    await at.setTime(RESET + MARGIN);
+    await at.watch.look();
+    await leftToPerson(at, outside);
     assert.deepEqual(at.state.went, []);
   }));
 
@@ -273,17 +312,26 @@ void test("another default agent in Settings ends the wait of an application tha
 void test("nothing waits for the limit of an agent the person left", () =>
   desk("left-agent", async (at) => {
     const id = await at.link("Kestrel");
-    await at.reaches(id);
+    const limit = await at.reaches(id);
     await at.run(chooseAgent(id, { ...CODEX_PICK, ...CLAUDE }));
-    assert.equal(await at.watch.wait(id), false);
+    assert.equal(await at.watch.wait(id, limit), false);
     assert.equal(await at.run(limitWaitOf(id)), undefined);
+  }));
+
+void test("a fill whose page the person has cannot wait, as its turn could not start", () =>
+  desk("persons-before", async (at) => {
+    const id = await approvedFill(at.run, at.folder, [ORCHARD]);
+    const limit = await at.reaches(id);
+    at.state.persons = [id];
+    assert.equal(await at.watch.wait(id, limit), false);
+    at.state.persons = [];
+    assert.equal(await at.watch.wait(id, limit), true);
   }));
 
 /** An application whose fill is due and waits for the reset. */
 async function waitingFill(at: Desk) {
   const id = await approvedFill(at.run, at.folder, [ORCHARD]);
-  await at.reaches(id);
-  assert.equal(await at.run(waitForReset(id)), true);
+  assert.equal(await at.run(waitForReset(id, await at.reaches(id))), true);
   await at.watch.start();
   return id;
 }
@@ -320,17 +368,21 @@ void test("a turn that never began leaves the application to the person", () =>
     await leftToPerson(at, id);
   }));
 
-void test("a look that fails runs again, and one that fails twice is told", () =>
+void test("looks that fail go on, further and further apart, and the person is told once", () =>
   desk("fails", async (at) => {
     const id = await at.waiting("Kestrel");
-    at.state.broken = 1;
+    at.state.broken = 9;
     await at.watch.start();
     assert.deepEqual(at.state.failures, []);
-    assert.deepEqual(at.waits(), [5000]);
-    at.state.broken = 1;
-    await at.ring();
+    const pauses = [...at.waits()];
+    while (at.state.broken > 0) {
+      await at.ring();
+      pauses.push(...at.waits());
+    }
+    const seconds = pauses.map((ms) => ms / 1000);
+    assert.deepEqual(seconds, [5, 10, 20, 40, 80, 160, 320, 600, 600]);
     assert.equal(at.state.failures.length, 1);
-    await at.watch.look();
+    await at.ring();
     assert.deepEqual(at.waits(), [3 * HOUR + MARGIN]);
     at.state.gone = true;
     await at.setTime(RESET + MARGIN);

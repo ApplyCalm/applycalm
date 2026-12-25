@@ -39,6 +39,7 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
   cue(`${tool}-signed-out`);
   const pages: ProviderSignInPage[] = [];
   const opened: string[] = [];
+  const changed: string[] = [];
   const closed = new AbortController();
   const runs = runCounts();
   let heard: (() => void) | undefined;
@@ -57,6 +58,9 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
       pages.push(page);
       heard?.();
     },
+    signInChanged: async (provider) => {
+      changed.push(provider);
+    },
     ...(limitMs === undefined ? {} : { limitMs }),
   });
   return {
@@ -65,6 +69,7 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
     cue,
     pages,
     opened,
+    changed,
     closed,
     runs,
     signIns,
@@ -252,9 +257,10 @@ void test("a closed window ends the sign-in it started", async () => {
 });
 
 void test("signing out is refused while the tool works, and is checked with the tool", async () => {
-  const { signIns, runs, cue, read, page, pages } = computer("out", "claude");
+  const { signIns, runs, cue, read, page, pages, changed } = computer("out", "claude");
   cue("let-in");
   assert.equal(await signIns.run({ provider: "claude" }), "signedIn");
+  assert.deepEqual(changed, ["claude"], "the limits of the account before are forgotten");
   const turn = Promise.withResolvers<string>();
   const harness = runs.counting("claude", {
     runTurn: () => Effect.promise(() => turn.promise),
@@ -281,12 +287,14 @@ void test("signing out is refused while the tool works, and is checked with the 
     }),
   );
   assert.equal(await signIns.signOut("claude"), "busy");
+  assert.deepEqual(changed, ["claude"]);
   turn.resolve("completed");
   await busy;
   cue("keep-account");
   assert.equal(await signIns.signOut("claude"), "failed");
   rmSync(join(root, "out", "bin", "keep-account"));
   assert.equal(await signIns.signOut("claude"), "signedOut");
+  assert.equal(changed.length, 3);
   assert.match(read("calls"), /\["claude","auth","logout"\]/u);
   pages.length = 0;
   const again = signIns.run({ provider: "claude" });
@@ -294,6 +302,7 @@ void test("signing out is refused while the tool works, and is checked with the 
   assert.equal(await signIns.signOut("claude"), "busy");
   signIns.cancel("claude");
   assert.equal(await again, "cancelled");
+  assert.equal(changed.length, 3, "a sign-in nobody finished leaves the account as it is");
 });
 
 const TURN = {

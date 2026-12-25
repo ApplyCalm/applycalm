@@ -25,12 +25,15 @@ import { handle } from "./ipc.ts";
 import type { Telling } from "./telling.ts";
 import type { Workspace } from "./workspace.ts";
 
-/** Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6). */
+/**
+ * Serves the Applications page, search, and thread state from the workspace (ARCHITECTURE §6).
+ * `rested` hears of each snooze and settle and of their end, which can move when one goes on.
+ */
 export function serveApplications(
   window: BrowserWindow,
   workspace: Workspace,
   folder: string,
-  changed: Telling["changed"],
+  { changed, rested }: Pick<Telling, "changed"> & { readonly rested: () => void },
 ): void {
   handle(window, CHANNELS.listApplications, Schema.Undefined, () =>
     workspace(listListedApplications),
@@ -56,10 +59,12 @@ export function serveApplications(
   });
   handle(window, CHANNELS.setSnoozed, SnoozeInputSchema, async ({ application, until }) => {
     await workspace(setSnoozed(Number(application), until));
+    rested();
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
   });
   handle(window, CHANNELS.setSettled, SettleInputSchema, async ({ application, settled }) => {
     await workspace(setSettled(Number(application), settled));
+    rested();
     if (!window.isDestroyed()) window.webContents.send(CHANNELS.jobChanged, application);
   });
   handle(window, FOLLOW_UP_CHANNELS.set, FollowUpInputSchema, async ({ application, day }) => {

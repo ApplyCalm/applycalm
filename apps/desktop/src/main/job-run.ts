@@ -82,7 +82,7 @@ import type { AskedSteps, StepWork } from "./step-asks.ts";
 import type { SettingsRead, TurnLooks } from "./turn-looks.ts";
 import { type OwnSetups, ownSetupAsks, ownSetupsOf } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
-import { agentUsed, type HandoverChecks, harnessOf, type RunAgent } from "./run-agent.ts";
+import { agentUsed, type HandoverChecks, type RunAgent } from "./run-agent.ts";
 import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
@@ -121,6 +121,8 @@ export interface JobRunOptions
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
   /** What a quit waits for besides the turns, which the page's calls add to. */
   readonly underWay?: UnderWay;
+  /** Whether the sign-in `agent` runs with changed since `at` (signed-in-since.ts). */
+  readonly signedInSince?: (agent: RunAgent, at: string) => Promise<boolean>;
   /** What tells from now on whether the person allows the paired `phone`, or nothing once not. */
   readonly phoneAllowed?: (phone: number) => Promise<(() => boolean) | undefined>;
 }
@@ -286,8 +288,7 @@ export interface JobRuns
 async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
   const { options } = runs;
   const { workspace, changed } = options;
-  const harnessId = harnessOf(agent);
-  const run = await runKept(workspace, scope, harnessId);
+  const run = await runKept(workspace, scope, agent);
   if (run === undefined) return undefined;
   const made: Made = "handBack" in scope && scope.handBack ? { owner: scope.handBack } : {};
   const turnOver = new AbortController();

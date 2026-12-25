@@ -355,21 +355,29 @@ export const showAccountDetails = (settings: Settings, { account, show }: CodexA
 const loginHome = (data: string, { home, id }: CodexAccount) => home ?? madeHome(data, id);
 
 /**
+ * `id`, or null for the person's own Codex, and each other account on the same sign-in. `own` is
+ * the default Codex folder, when it is there.
+ */
+export function sharingAccounts(
+  settings: Settings,
+  id: string | null,
+  { data, own }: { readonly data: string; readonly own: string | undefined },
+): readonly (string | null)[] {
+  const home = id === null ? own : loginHome(data, accountIn(settings, id));
+  const sharing = accountsOf(settings).filter((item) => loginHome(data, item) === home);
+  return [...(id === null || own === home ? [null] : []), ...sharing.map((item) => item.id)];
+}
+
+/**
  * The settings with the email and plan hidden for `id`, or for the person's own Codex when null,
  * and for each account on the same sign-in. `own` is the default Codex folder, when it is there.
  */
 export function hideAccountDetails(
   settings: Settings,
   id: string | null,
-  { data, own }: { readonly data: string; readonly own: string | undefined },
+  homes: Parameters<typeof sharingAccounts>[2],
 ): Settings {
-  const home = id === null ? own : loginHome(data, accountIn(settings, id));
-  const sharing = accountsOf(settings).filter((item) => loginHome(data, item) === home);
-  const hidden = [
-    ...(id === null || own === home ? [null] : []),
-    ...sharing.map((item) => item.id),
-  ];
-  return hidden
+  return sharingAccounts(settings, id, homes)
     .filter((account) => showsDetails(settings, account))
     .reduce<Settings>(
       (current, account) => showAccountDetails(current, { account, show: false }),

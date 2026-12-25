@@ -11,6 +11,7 @@ import type {
 } from "../shared/providers.ts";
 import { type CliCatalogs, type CliServices, cliSetup } from "./cli-catalog.ts";
 import type { RunCounts } from "./cli-runs.ts";
+import type { SignInChanged } from "./limit-sign-ins.ts";
 import {
   catchesLink,
   CLOSED,
@@ -31,6 +32,7 @@ const QUIT_MS = 5_000;
 export interface SignInServices extends CliServices {
   readonly cliCatalog: CliCatalogs;
   readonly runs: RunCounts;
+  readonly signInChanged: SignInChanged;
   /** Aborts with `CLOSED` as the window closes, which ends every sign-in it started. */
   readonly closed: AbortSignal;
   readonly open: (link: string) => Promise<boolean>;
@@ -95,6 +97,7 @@ async function signIn(
     }),
   );
   if (!ended) return stop.aborted ? "cancelled" : limit.aborted ? "expired" : "failed";
+  await services.signInChanged(provider);
   // The tool's word is not enough. Only a tool that answers for the account counts as signed in.
   const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
   if (state === "models") return "signedIn";
@@ -118,6 +121,7 @@ async function signOut(
       signal: AbortSignal.any([giveUp, AbortSignal.timeout(SIGN_OUT_MS)]),
     }),
   );
+  await services.signInChanged(provider);
   if (services.closed.aborted) return "failed";
   const { state } = await services.cliCatalog.recheck(services, services.checking, provider);
   return state === "signedOut" ? "signedOut" : "failed";

@@ -20,7 +20,7 @@ The folder holds:
 - the drafts you save in an application. Your AI provider gets one only after you put it back in the message box and send it, and deleting the application deletes them
 - the PDF or Word file each CV came from, unchanged
 - a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one
-- when an application goes on by itself after a usage limit, if you asked for that, and what your AI tool said as it reached the limit
+- when an application goes on by itself after a usage limit, if you asked for that, whether that ended early, and what your AI tool said as it reached the limit
 - the day of each follow-up reminder. Its notification names no company or role
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed
 - the steps the agent took on each application, by name, without what it typed
@@ -37,7 +37,7 @@ The folder holds:
 
 Settings can also show the email and plan of your ChatGPT account. ApplyCalm asks Codex for them only after you press “Show email and plan” on that account's page, and asks you again after you sign out or sign in there. Hiding them, or signing out or in, counts for every account in ApplyCalm that uses the same sign-in. It holds them in memory while the app is open and writes them to no file.
 
-The usage limits in Settings come from what your AI tool says while the agent works. ApplyCalm asks no one for them, holds them in memory while the app is open and writes them to no file.
+The usage limits in Settings come from what your AI tool says while the agent works. ApplyCalm asks no one for them, holds them in memory while the app is open and writes them to no file. It forgets an account's limits when you sign in or out there. Before an application goes on by itself, ApplyCalm also checks when Codex's sign-in file last changed. It does not open the file for this.
 
 On macOS and Linux, other users of the computer cannot open the folder. On Windows, it sits inside your own user folder. ApplyCalm does not encrypt the files, so a program that runs as you can read them. Turning on your system's disk encryption protects them if the computer is lost.
 

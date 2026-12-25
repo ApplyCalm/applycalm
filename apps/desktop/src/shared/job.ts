@@ -479,6 +479,10 @@ export const JobViewSchema = Schema.Struct({
   waitsInLine: Schema.optionalKey(Schema.Literal(true)),
   /** When the application goes on by itself, as its usage limit has reset by then (shared/limits.ts). */
   limitWait: Schema.optionalKey(Schema.String),
+  /** Whether it was to go on by itself and no longer will, as the person's yes held no more. */
+  limitLapsed: Schema.optionalKey(Schema.Literal(true)),
+  /** Whether it can go on by itself, with the agent and the sign-in that reached the limit. */
+  limitGoesOn: Schema.optionalKey(Schema.Literal(true)),
   /**
    * What the person wrote to the agent, the first first, each with when they sent it and the
    * files they attached to it.

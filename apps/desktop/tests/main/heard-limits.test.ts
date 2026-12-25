@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import type { AgentUsed } from "@applycalm/core/run-events";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import type { LimitWindow } from "@applycalm/harness-bridge/usage-limits";
@@ -11,11 +12,13 @@ import { Effect } from "effect";
 import { heardLimits, hearing } from "../../src/main/heard-limits.ts";
 import { fakeTurns, importHarness, type PickedCodex } from "../../src/main/import-harness.ts";
 import type { JobRunOptions } from "../../src/main/job-run.ts";
+import { signInChanged } from "../../src/main/limit-sign-ins.ts";
 import { sameLimit } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 
 const NOON = Date.UTC(2026, 11, 3, 12);
-const at = (hours: number) => new Date(NOON + hours * 3_600_000).toISOString();
+const HOUR = 3_600_000;
+const at = (hours: number) => new Date(NOON + hours * HOUR).toISOString();
 const DATA = "/made-up/data";
 const work = { id: "work", name: "Work", home: "/made-up/work" };
 const SETTINGS: Settings = { language: "en", appearance: "light", codexAccounts: [work] };
@@ -31,6 +34,15 @@ const telling = (windows: readonly LimitWindow[]): Harness<unknown> => {
     });
   return { runTurn: run, runSearch: run };
 };
+const tellsWeek: JobRunOptions["harness"] = () => telling([WEEK]);
+const used = (account: string | null, by: Pick<AgentUsed, "cli" | "pi" | "openCode"> = {}) => ({
+  account,
+  accountName: null,
+  model: null,
+  effort: null,
+  serviceTier: null,
+  ...by,
+});
 const SEARCH = {
   cwd: "/made-up",
   prompt: "",
@@ -44,7 +56,8 @@ void test("each account's limits are kept apart, one told of at a time beside th
   const providers = { data: DATA };
   const made: JobRunOptions["harness"] = () => telling(tells);
   const setup = { harness: made, providers, settings: () => SETTINGS };
-  const { harness, heard } = hearing(setup, () => NOON);
+  let now = NOON;
+  const { harness, heard } = hearing(setup, () => now);
   const turn = (picked: PickedCodex | undefined, windows: readonly LimitWindow[]) => {
     tells = windows;
     return Effect.runPromise(harness(undefined, false, picked).runSearch(SEARCH));
@@ -53,11 +66,13 @@ void test("each account's limits are kept apart, one told of at a time beside th
   await turn({ home: work.home }, [FIVE_HOURS]);
   await turn({ cliModel: "claude/opus" }, [WEEK]);
   await turn({ cliModel: "claude/opus" }, [FIVE_HOURS]);
+  now += HOUR;
   await turn({ cliModel: "claude/opus" }, [{ ...FIVE_HOURS, usedPercent: 91 }]);
+  const claude = [{ ...FIVE_HOURS, usedPercent: 91 }, WEEK];
   assert.deepEqual(heard(), [
-    { provider: "codex", account: null, windows: [WEEK] },
-    { provider: "codex", account: "work", windows: [FIVE_HOURS] },
-    { provider: "claude", account: null, windows: [{ ...FIVE_HOURS, usedPercent: 91 }, WEEK] },
+    { provider: "codex", account: null, windows: [WEEK], heardAt: at(0) },
+    { provider: "codex", account: "work", windows: [FIVE_HOURS], heardAt: at(0) },
+    { provider: "claude", account: null, windows: claude, heardAt: at(1) },
   ]);
 });
 
@@ -66,12 +81,46 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
   const heard = heardLimits(() => now);
   heard.hears({ provider: "claude", home: undefined }, [FIVE_HOURS, WEEK]);
   heard.hears({ provider: "codex", home: "/made-up/gone" }, [WEEK]);
-  now += 3 * 3_600_000;
+  now += 3 * HOUR;
   assert.deepEqual(heard.listed(DATA, SETTINGS), [
-    { provider: "claude", account: null, windows: [WEEK] },
+    { provider: "claude", account: null, windows: [WEEK], heardAt: at(0) },
   ]);
-  now += 100 * 3_600_000;
+  now += 100 * HOUR;
   assert.deepEqual(heard.listed(DATA, SETTINGS), []);
+});
+
+void test("a new sign-in forgets the limits of the account it took the place of alone", async () => {
+  const data = mkdtempSync(join(tmpdir(), "applycalm-sign-in-"));
+  const providers = { data, codexEnv: { CODEX_HOME: join(data, "main") } };
+  const setup = { harness: tellsWeek, providers, settings: () => SETTINGS };
+  const app = hearing(setup, () => NOON);
+  const turn = (picked: PickedCodex) =>
+    Effect.runPromise(app.harness(undefined, false, picked).runSearch(SEARCH));
+  await turn({ home: undefined });
+  await turn({ home: work.home });
+  await turn({ cliModel: "claude/opus" });
+  const left = () => app.heard().map(({ provider, account }) => account ?? provider);
+  const ended: ((used: AgentUsed) => boolean)[] = [];
+  const watch = { signInChanged: async (of: (used: AgentUsed) => boolean) => void ended.push(of) };
+  const changed = signInChanged(app, watch);
+  await changed("claude");
+  assert.deepEqual(left(), ["codex", "work"]);
+  await changed("codex", "work");
+  assert.deepEqual(left(), ["codex"]);
+  const agents = [
+    used(null),
+    used("work"),
+    used(null, { cli: "claude" }),
+    used(null, { pi: true }),
+    used(null, { openCode: true }),
+  ];
+  assert.deepEqual(
+    ended.map((of) => agents.map(of)),
+    [
+      [false, false, true, false, false],
+      [false, true, false, false, false],
+    ],
+  );
 });
 
 void test("two agents share a limit when they use one account, whatever its model", () => {

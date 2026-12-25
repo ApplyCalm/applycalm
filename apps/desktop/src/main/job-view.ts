@@ -1,15 +1,31 @@
 // The view of an application that the Workspace draws, read from what is stored with its runs.
 import { languageGoingOut } from "@applycalm/core/fit";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
-import { limitWaitOf } from "@applycalm/core/limit-waits";
+import { limitEnd, limitLapsed, limitWaitOf } from "@applycalm/core/limit-waits";
 import type { JobView } from "../shared/job.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
 import { tailoredView } from "./cv-approve.ts";
 import type { JobServices } from "./job-ipc.ts";
+import { agentStands } from "./limit-stands.ts";
 import { dueShown } from "./job-resume.ts";
 import { shownAgent } from "./run-agent.ts";
-import { storedJob } from "./stored-job.ts";
+import { type StoredJob, storedJob } from "./stored-job.ts";
+
+/** What the page says of the usage limit the last run ended at, and of going on at its reset. */
+async function limitShown(services: JobServices, stored: StoredJob) {
+  const { workspace, agentOf } = services;
+  const { id } = stored.application;
+  if (limitEnd(stored.runs) === undefined) return {};
+  const wait = await workspace(limitWaitOf(id));
+  const lapsed = await workspace(limitLapsed(id));
+  const goesOn = await agentStands(services, stored, agentOf(stored.picked));
+  return {
+    ...(wait === undefined ? {} : { limitWait: wait.dueAt }),
+    ...(lapsed ? { limitLapsed: true as const } : {}),
+    ...(goesOn ? { limitGoesOn: true as const } : {}),
+  };
+}
 
 /** What the Workspace shows of the application `id`. */
 export async function jobView(services: JobServices, id: number): Promise<JobView> {
@@ -22,7 +38,6 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const asked = runs.waitingApprovals(id);
   // Read before `goingOn` below, as it forgets an entry the application left since.
   const place = await runs.line?.placeOf(id);
-  const wait = await workspace(limitWaitOf(id));
   const agent = shownAgent(services.agentOf(stored.picked));
   // A job an earlier build recorded keeps no language, and only the fit card shows one.
   const kept = stored.application.language;
@@ -51,7 +66,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),
-    ...(wait === undefined ? {} : { limitWait: wait.dueAt }),
+    ...(await limitShown(services, stored)),
     messages: stored.messages,
     ...(stored.clears.length === 0 ? {} : { clears: stored.clears }),
     canClear: stored.canClear,

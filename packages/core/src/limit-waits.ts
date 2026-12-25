@@ -58,6 +58,7 @@ export const limitWaits = Effect.gen(function* () {
       MAX(w.due_at, COALESCE(s.snoozed_until, w.due_at)) AS dueAt,
       w.after_run AS afterRun
     FROM limit_waits w LEFT JOIN thread_state s ON s.application_id = w.application_id
+    WHERE w.lapsed = 0
     ORDER BY dueAt, w.after_run
   `;
 });
@@ -65,46 +66,50 @@ export const limitWaits = Effect.gen(function* () {
 export const limitWaitOf = (application: number) =>
   Effect.map(limitWaits, (waits) => waits.find((one) => one.application === application));
 
+/** Whether the wait of `application` ended by itself, and nothing was asked of it since. */
+export const limitLapsed = (application: number) =>
+  Effect.gen(function* () {
+    yield* dropOver;
+    const sql = yield* SqlClient.SqlClient;
+    const lapsed = yield* sql`
+      SELECT 1 FROM limit_waits WHERE application_id = ${application} AND lapsed = 1
+    `;
+    return lapsed.length > 0;
+  });
+
+/** Keeps the wait of `application` for the reset at `dueAt` of the limit `afterRun` ended at. */
+export const keepWait = ({ application, afterRun, dueAt }: LimitWait, lapsed = false) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO limit_waits ${sql.insert({
+        application_id: application,
+        after_run: afterRun,
+        due_at: dueAt,
+        lapsed: lapsed ? 1 : 0,
+      })}
+      ON CONFLICT(application_id) DO UPDATE SET
+        after_run = excluded.after_run, due_at = excluded.due_at, lapsed = excluded.lapsed
+    `;
+  });
+
 /**
- * Keeps the person's yes to go on with `application` by itself at the reset its last run named,
- * and answers whether it waits. It does not once a turn began or the reset is over.
+ * Keeps the person's yes to go on with `application` by itself at the reset `run` named, the run
+ * their page showed, and answers whether it waits. It does not once a later one began or the reset
+ * is over.
  */
-export const waitForReset = (application: number) =>
+export const waitForReset = (application: number, run: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const waiting = Effect.gen(function* () {
       const runs = yield* runsOf(application);
-      const resetsAt = limitEnd(runs)?.resetsAt;
-      const last = runs.at(-1);
-      if (last === undefined || resetsAt === undefined || resetsAt <= (yield* isoNow)) return false;
+      const dueAt = limitEnd(runs)?.resetsAt;
+      if (runs.at(-1)?.id !== run || dueAt === undefined || dueAt <= (yield* isoNow)) return false;
       yield* sql`UPDATE thread_state SET settled_at = NULL WHERE application_id = ${application}`;
-      yield* sql`
-        INSERT INTO limit_waits ${sql.insert({
-          application_id: application,
-          after_run: last.id,
-          due_at: resetsAt,
-        })}
-        ON CONFLICT(application_id) DO UPDATE SET
-          after_run = excluded.after_run, due_at = excluded.due_at
-      `;
+      yield* keepWait({ application, afterRun: run, dueAt });
       if ((yield* limitWaitOf(application)) === undefined) return false;
       yield* changeStatus(application, "in_progress", ["needs_you"]);
       return true;
     });
     return yield* sql.withTransaction(waiting);
-  });
-
-/**
- * Ends the wait of `application`, if it still waits, and leaves it to the person: they called it off,
- * or it can't go on by itself any more. Its turn stays due.
- */
-export const endWait = (application: number) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const ending = Effect.gen(function* () {
-      if ((yield* limitWaitOf(application)) === undefined) return;
-      yield* sql`DELETE FROM limit_waits WHERE application_id = ${application}`;
-      yield* changeStatus(application, "needs_you", ["in_progress"]);
-    });
-    yield* sql.withTransaction(ending);
   });

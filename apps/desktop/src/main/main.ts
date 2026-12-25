@@ -56,8 +56,8 @@ import {
 import { handle } from "./ipc.ts";
 import { folderAtStart, goOnAtStart } from "./command/at-start.ts";
 import { hearJobLinks } from "./job-links.ts";
-import type { LimitWatch } from "./limit-watch.ts";
-import { serveLimits } from "./limits-ipc.ts";
+import { type ServedLimits, serveLimits } from "./limits-ipc.ts";
+import { signedInSince } from "./signed-in-since.ts";
 import { startMainI18n } from "./main-i18n.ts";
 import { serveDelete } from "./job-delete.ts";
 import { serveJobs } from "./job-ipc.ts";
@@ -142,7 +142,7 @@ const quitting = new AbortController();
 const stops: (() => Promise<void>)[] = [async () => quitting.abort(), signIns.quit];
 let finishForms: HeldLines["quit"] | undefined;
 let phones: PhonesAway | undefined;
-let limits: LimitWatch | undefined;
+let limits: ServedLimits | undefined;
 const forTabs = { pressReader, turned: () => phones?.tabsChanged() };
 const faces = facesIn(join(here, "fonts"));
 // The language of the system's box, should the start fail: the person's, once it is read.
@@ -250,8 +250,11 @@ async function runSetup(
       piCatalog: piCatalog(),
       cliCatalog: cliCatalog(),
       searchRoots: roots,
+      signInChanged: async (...of: Parameters<ServedLimits["signInChanged"]>) =>
+        limits?.signInChanged(...of),
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
+    signedInSince: signedInSince(env),
     settings: currentSettings,
     recipientRevision,
     playbooks,
@@ -285,7 +288,7 @@ function serveJobRuns(
   print: PrintSetup,
 ): JobRuns {
   const folder = join(app.getPath("userData"), "workspace");
-  const { changed } = setup;
+  const { changed, playbooks } = setup;
   const checkActivity = APPLYCALM_TEST_BUILD ? activityCheck(userData) : undefined;
   const runs = jobRuns({
     ...setup,
@@ -301,10 +304,8 @@ function serveJobRuns(
     pageUsed: (application) => void limits?.used(application),
   });
   const files = { workspace, folder, ...print, drawing: join(here, "pdf-page") };
-  const { agentOf, settings, tab, pages, currentTab, openJob, held, playbooks } = setup;
   const watch = postingWatch({ workspace, playbooks, settle: runs.settle, changed });
-  const browser = { tab, currentTab, openJob, held, playbooks };
-  const served = { runs, watch, workspace, agentOf, settings, files, changed, ...browser };
+  const served = { ...setup, runs, watch, workspace, folder, files };
   serveJobs(window, {
     ...served,
     directModels: setup.providers.directModels,
@@ -314,10 +315,10 @@ function serveJobRuns(
     counted: () => setup.active.kept().catch(caught.actionFailed),
     actionFailed: caught.actionFailed,
   });
-  limits = serveLimits(window, { ...served, ...setup, runs, failed: caught.actionFailed });
-  serveDelete(window, { ...served, folder, pages, failed: caught.actionFailed });
+  limits = serveLimits(window, { ...served, failed: caught.actionFailed });
+  serveDelete(window, { ...served, failed: caught.actionFailed });
   // Electron returns a rejected call to the page without raising the app's error notice.
-  const takes = takeOnShow(openJob, runs.takeControl);
+  const takes = takeOnShow(setup.openJob, runs.takeControl);
   handle(window, CHANNELS.takeControl, FillTurnSchema, (fill) =>
     takes(fill).catch(caught.takeFailed),
   );
@@ -409,7 +410,7 @@ async function start(): Promise<void> {
   const imports = importFlow({ ...setup, workspace, folder });
   serveCvImport(window, text, imports);
   serveCvs(window, { workspace, folder, messages: text, faces, failed: caught.actionFailed });
-  serveApplications(window, workspace, folder, changed);
+  serveApplications(window, workspace, folder, { changed, rested: () => void limits?.look() });
   serveAnswers(window, workspace);
   const going = await settleStart(last, tell, settings.current);
   const { endVendors, targets } = serveProviders(window, {

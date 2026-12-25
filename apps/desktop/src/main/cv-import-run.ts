@@ -29,7 +29,12 @@ import { SignInLocked } from "./sign-in-file.ts";
 export type FindOutcome =
   | { readonly kind: "found"; readonly proposal: ImportProposal }
   | { readonly kind: "nothing" }
-  | { readonly kind: "refused"; readonly reason: RefusedReason }
+  | {
+      readonly kind: "refused";
+      readonly reason: RefusedReason;
+      /** For `usageLimit`: when the limit resets, where the tool said. */
+      readonly resetsAt?: string;
+    }
   /** The person's Codex sends runs to a provider they have not confirmed (ARCHITECTURE §3.3). */
   | { readonly kind: "provider"; readonly provider: ConfirmedProvider }
   /** The person pressed Stop. */
@@ -192,7 +197,9 @@ export async function findEntries<E>(
       if (failure instanceof ProviderNotConfirmed) {
         return { kind: "provider", provider: providerAsked(failure) };
       }
-      return { kind: "refused", reason: reasonOf(failure) };
+      const resetsAt = limitReached(failure)?.resetsAt;
+      const reason = reasonOf(failure);
+      return { kind: "refused", reason, ...(resetsAt === undefined ? {} : { resetsAt }) };
     }
     return ended.success === "completed"
       ? { kind: "nothing" }

@@ -4,18 +4,18 @@ import { CHANNELS } from "../shared/bridge.ts";
 import { ProviderSignInSchema } from "../shared/providers.ts";
 import { CliProviderSchema } from "../shared/settings.ts";
 import type { CodexSignInLinkResult } from "../shared/settings-info.ts";
-import type { CliCatalogs, CliServices } from "./cli-catalog.ts";
+import type { CliServices } from "./cli-catalog.ts";
 import { cliRuns } from "./cli-runs.ts";
 import { handle } from "./ipc.ts";
 import { copied, opened } from "./open-link.ts";
-import { providerSignIns } from "./provider-sign-ins.ts";
+import { providerSignIns, type SignInServices } from "./provider-sign-ins.ts";
 import { signInLimit } from "./test-run.ts";
 import { CLOSED } from "./vendor-sign-in.ts";
 
 /** Serves them, and answers how the app's quit ends those still running. */
 export function serveProviderSignIns(
   window: BrowserWindow,
-  services: CliServices & { readonly cliCatalog: CliCatalogs },
+  services: CliServices & Pick<SignInServices, "cliCatalog" | "signInChanged">,
 ): () => Promise<void> {
   const closed = new AbortController();
   window.once("closed", () => closed.abort(CLOSED));
