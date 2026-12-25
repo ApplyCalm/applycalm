@@ -161,7 +161,7 @@ const RUN_ASKING = [
   "ใส่, ป้อน, เลือก",
 ];
 /** Those, and Arabic's, whose words no table holds. */
-export const MORE_ASKING = [
+const MORE_ASKING = [
   ...phrases(RUN_ASKING, true),
   ...phrases(
     ["يرجى, الرجاء, رجاء, من, فضلك, ادخل, ادخال, اكتب, كتابه, حدد, تحديد, اختر, اختيار"],
