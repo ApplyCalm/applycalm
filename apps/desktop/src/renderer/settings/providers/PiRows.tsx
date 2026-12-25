@@ -82,14 +82,19 @@ function LoadedPi(props: LoadedProps) {
   const title = t("settings.providers.modelRow");
   const selected = models.find((m) => m.id === choice);
   const model = selected?.id;
-  const modelId = model ? (
+  const modelId = !model ? (
+    choice && t("settings.providers.pi.unavailable", { model: choice })
+  ) : props.checking ? (
+    t("settings.providers.checking")
+  ) : (
     <bdi dir="ltr" className="wrap-anywhere">
       {model}
     </bdi>
-  ) : choice ? (
-    t("settings.providers.pi.unavailable", { model: choice })
-  ) : undefined;
+  );
   const active = model && model === piModel;
+  const none = props.checking
+    ? t("settings.providers.checking")
+    : t("settings.providers.openCode.chooseModel");
   const picker = (
     <ChoicePicker
       label={title}
@@ -99,11 +104,7 @@ function LoadedPi(props: LoadedProps) {
       selected={model ?? null}
       onPick={(value) => setDraft({ saved: piModel, choice: value })}
       choices={models.map(({ id, name }) => ({ value: id, label: name, fromCodex: true }))}
-      {...(props.checking
-        ? { shown: { value: "", label: t("settings.providers.checking") } }
-        : model
-          ? {}
-          : { shown: { value: "", label: t("settings.providers.openCode.chooseModel") } })}
+      {...(model ? {} : { shown: { value: "", label: none } })}
     />
   );
   const effort = active ? piEffort : pending?.effort;

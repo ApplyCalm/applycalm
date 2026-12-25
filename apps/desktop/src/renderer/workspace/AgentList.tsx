@@ -206,6 +206,7 @@ function FavoriteStatus({
     browser.view === "favorites" &&
     !searching &&
     browser.status === undefined &&
+    !browser.directStatus.checkingCodex &&
     retained.length < favorites.entries.length;
   return (
     <>

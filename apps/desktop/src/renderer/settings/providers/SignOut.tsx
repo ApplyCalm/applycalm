@@ -34,7 +34,7 @@ export function SignOut({
         icon={LogOut}
         pointing
         className="disabled:bg-sunken disabled:text-ink-muted"
-        disabled={props.busy !== "none"}
+        disabled={props.busy !== "none" || props.checking === true}
         onClick={() => {
           confirmed.current = false;
           setOpen(true);

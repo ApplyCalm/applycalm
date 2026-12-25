@@ -139,7 +139,9 @@ void test(
       const claude = say("settings.providers.names.claude");
       const installed = app.page.getByText(say("settings.providers.installed", { name: claude }));
       await waitForCue(bin, "checking-version", STEP_MS);
-      await shown(detailOf(app.page).getByText(say("settings.providers.checking")).first());
+      // The page says what the install found, while the check of every tool is still under way.
+      const checking = app.page.getByRole("status").getByText(say("settings.providers.checking"));
+      await shown(checking);
       const announced = await installed.isVisible();
       writeFileSync(join(bin, "version-released"), "");
       assert.ok(announced);

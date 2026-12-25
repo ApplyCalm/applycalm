@@ -196,6 +196,7 @@ function viewStatus(
   return {
     codex: account.codex,
     firstRead: account.firstRead,
+    checkingCodex: account.checking,
     homeChanged: account.homeChanged,
     accountFolderChanged: account.accountFolderChanged,
     folderUnusable: account.folderUnusable,

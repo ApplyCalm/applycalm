@@ -15,7 +15,7 @@ import type { CodexView, ProvidersRead } from "./provider-status.ts";
 import type { ProviderNotice } from "./ProviderDetail.tsx";
 import { checkedAtOf, ProvidersSection, type ProvidersSectionProps } from "./ProvidersSection.tsx";
 import { ResetFocus } from "./reset-focus.ts";
-import { currentNotices, useInstallations } from "./use-installations.ts";
+import { type Notify, useProviderNotices } from "./use-provider-notices.ts";
 import { useSignOut } from "./use-sign-out.ts";
 import { signInProgress } from "./sign-in-progress.ts";
 import { signInTurns } from "./sign-in-turns.ts";
@@ -28,9 +28,6 @@ import {
   useAccountViews,
   withoutHidden,
 } from "./use-codex-accounts.ts";
-
-/** Tells the row `key`, a provider's id or a Codex account's, what it last did. */
-type Notify = (key: string, notice: ProviderNotice) => void;
 
 async function readProviders(): Promise<ProvidersRead> {
   try {
@@ -353,17 +350,6 @@ function useSignInOverview(
   );
 }
 
-function useProviderNotices(checks: Checks, visible: boolean) {
-  const { installations, others } = useInstallations(checks.read, visible, checks.generation);
-  const [notices, setNotices] = useState<Partial<Record<string, ProviderNotice>>>({});
-  const kept = currentNotices(notices, others);
-  if (kept !== notices) setNotices(kept);
-  const notify = useCallback<Notify>((key, notice) => {
-    setNotices((current) => ({ ...current, [key]: notice }));
-  }, []);
-  return { installations, notices, setNotices, notify };
-}
-
 const agentChoices = ({ settings, choose }: SettingsState) => ({
   piModel: settings.piModel,
   piEffort: settings.piEffort,
@@ -388,18 +374,18 @@ export function useLiveProviders({
   const list = settings.codexAccounts ?? NO_ACCOUNTS;
   const checks = useChecks(settings.ownCodex);
   const accountViews = useAccountViews(list);
-  const { installations, notices, setNotices, notify } = useProviderNotices(checks, visible);
+  const rows = useProviderNotices(checks, visible, settings, accountViews.known.views);
   const show = useSignInOverview(list, checks, accountViews);
-  const installs = useInstall(checks, accountViews.checkAll, notify);
+  const installs = useInstall(checks, accountViews.checkAll, rows.notify);
   const defaultId = typeof checks.codex === "string" ? undefined : checks.codex.defaultId;
-  const signIns = useSignIn(show, notify, defaultId);
-  const { onSignOut, signingOut } = useSignOut(show, setNotices);
+  const signIns = useSignIn(show, rows.notify, defaultId);
+  const { onSignOut, signingOut } = useSignOut(show, rows.setNotices);
   const accountActions = useAccountActions(state, signIns.actions.onSignIn, checks.checkCodex);
-  const notice = notices["codex"];
+  const notice = rows.notices["codex"];
   const checking = notice === "signInChecking" || notice === "signInCancelling";
   return {
     read: checks.read,
-    installations,
+    ...rows.shown,
     now: useCheckedNow(checks.read),
     selected,
     selectedAccount,
@@ -415,7 +401,7 @@ export function useLiveProviders({
     signingOut,
     signInPage: signIns.signInPage,
     installing: installs.installing,
-    notices: visibleNotices(notices, installs.installing),
+    notices: visibleNotices(rows.notices, installs.installing),
     actions: {
       onRefresh: () => {
         checks.checkProviders();

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { PiModels } from "../../../shared/settings.ts";
+import { knownPi, useKnownProviders } from "../../known-providers.ts";
 
 export function usePiModels(enabled: boolean, model?: string, paused = false, visit = 0) {
   // Settings can replace Pi while the workspace stays mounted behind it.
   const key = useMemo(() => ({ model, paused, visit }), [model, paused, visit]);
   const [attempt, retry] = useState(0);
+  const last = knownPi(useKnownProviders());
   const request = useMemo(() => ({ enabled, attempt }), [enabled, attempt]);
   const [answer, setAnswer] = useState<{
     request: typeof request;
@@ -25,7 +27,7 @@ export function usePiModels(enabled: boolean, model?: string, paused = false, vi
     };
   }, [request, key, cached]);
   return {
-    previous: answer?.models !== "failed" ? answer?.models : undefined,
+    previous: answer === undefined ? last : answer.models === "failed" ? undefined : answer.models,
     models:
       cached || (answer?.request === request && answer.key === key)
         ? answer.models
