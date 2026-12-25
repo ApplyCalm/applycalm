@@ -90,7 +90,7 @@ ApplyCalm has less to carry. Each turn starts a new harness thread from the appl
 | Voice dictation | Answer question cards by voice | **P3** |
 | Remember last provider and model, and a default model and effort in Settings | Each application keeps its own choice. Settings holds the default for new applications | **P1** |
 | Reasoning menu: effort, Fast and context size, per model | Effort for every provider, plus Fast for Codex, only where the harness itself lists them for the model. A default in Settings and a choice per application. Chosen by the owner on 2026-12-06 | **P1** |
-| Fallback model while the default provider is out of usage | Same, once a second account or provider runs | **P3** |
+| Fallback model while the default provider is out of usage | Same, for a new application. The page names who gets the person's details before Send. An application that already started changes agent only when the person presses that | **P3** |
 | Favourite, hide and reorder models | The owner asked for favourites by provider and account on 2026-12-19. Each provider's page in Settings hides and orders its models in the agent menu, with buttons to move one up or down. A model in use, the default and a favourite always show | **P1** favourites, **P3** hide and reorder |
 | Long pastes become a text attachment; locked PDF attachments unlock | Paste a long job description; open a locked certificate | **P2** |
 | Structured results: a message asks for data in a schema (`t3_submit_output`) | The `ac_*` tools already take checked data, such as the fit and the CV changes | **P1** |
