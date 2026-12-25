@@ -4,7 +4,11 @@ import { test } from "node:test";
 import { createInstance } from "i18next";
 import ar from "../../../../locales/ar/app.json" with { type: "json" };
 import en from "../../../../locales/en/app.json" with { type: "json" };
-import { limitWords, windowsAt } from "../../../../src/renderer/settings/providers/limit-words.ts";
+import {
+  heardWords,
+  limitWords,
+  windowsAt,
+} from "../../../../src/renderer/settings/providers/limit-words.ts";
 
 const i18n = createInstance();
 await i18n.init({
@@ -38,6 +42,10 @@ void test("what the tool left out stays out", () => {
   assert.equal(limitWords(t, { minutes: null, usedPercent: 100 }, "en", NOW), "Limit: 100% used.");
 });
 
+void test("a limit that is not reached never says 100%", () => {
+  assert.equal(limitWords(t, { minutes: null, usedPercent: 99.6 }, "en", NOW), "Limit: 99% used.");
+});
+
 void test("Arabic takes the digits the person chose", () => {
   const words = limitWords(
     i18n.getFixedT("ar"),
@@ -54,4 +62,15 @@ void test("a limit past its reset is left out, as its use began again", () => {
   const ahead = { minutes: 10_080, usedPercent: 41, resetsAt: later(1) };
   const untold = { minutes: null, usedPercent: 12 };
   assert.deepEqual(windowsAt([over, ahead, untold], NOW), [ahead, untold]);
+});
+
+const told = (hours: number) => ({ minutes: 300, usedPercent: 62, heardAt: later(hours) });
+void test("limits told at one time say it once, and at different times each say theirs", () => {
+  const once = heardWords(t, [told(-1), told(-1)], "en", NOW);
+  assert.match(once.all ?? "", /^As of 11:00\sAM, when the agent last worked\.$/u);
+  assert.equal(once.each, undefined);
+  const apart = heardWords(t, [told(-1), told(-24)], "en", NOW);
+  assert.equal(apart.all, undefined);
+  assert.match(apart.each?.[0] ?? "", /^As of 11:00\sAM\.$/u);
+  assert.match(apart.each?.[1] ?? "", /^As of .+ at 12:00\sPM\.$/u);
 });

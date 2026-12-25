@@ -9,8 +9,7 @@ import { Icon } from "@applycalm/ui";
 import { useLocale } from "../../i18n.ts";
 import { latestReads } from "../../latest.ts";
 import { useNowUntil } from "../../use-now-until.ts";
-import { whenWords } from "../../when-words.ts";
-import { limitWords, windowsAt } from "./limit-words.ts";
+import { heardWords, limitWords, windowsAt } from "./limit-words.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 
@@ -56,11 +55,11 @@ function Heard({ own, none }: { readonly own: AccountLimits; readonly none: stri
   );
   const windows = windowsAt(own.windows, now);
   if (windows.length === 0) return none;
-  const { point } = whenWords(t, new Date(own.heardAt), now, locale);
+  const { all, each } = heardWords(t, windows, locale, now);
   return (
     <>
       <ul className="flex flex-col gap-0.5 text-ink">
-        {windows.map((window) => (
+        {windows.map((window, place) => (
           <li key={window.minutes} className="flex flex-wrap items-center gap-x-2">
             {window.usedPercent < 100 ? null : (
               <span className="inline-flex items-center gap-2 font-medium">
@@ -69,10 +68,11 @@ function Heard({ own, none }: { readonly own: AccountLimits; readonly none: stri
               </span>
             )}
             <span>{limitWords(t, window, locale, now)}</span>
+            {each === undefined ? null : <span className="text-ink-muted">{each[place]}</span>}
           </li>
         ))}
       </ul>
-      <p className="mt-1">{t("limits.asOf", { point })}</p>
+      {all === undefined ? null : <p className="mt-1">{all}</p>}
     </>
   );
 }

@@ -44,9 +44,11 @@ interface FixButtonProps {
   readonly menu: boolean;
   /** The agent that failed, which the list of the others leaves shut. */
   readonly failed: ProviderId | undefined;
+  /** Off for a moment, while a press beside it is saved. */
+  readonly off: boolean;
 }
 
-function FixButton({ fix, menu, failed }: FixButtonProps) {
+function FixButton({ fix, menu, failed, off }: FixButtonProps) {
   const { t } = useTranslation();
   if (fix.kind === "install" || fix.kind === "open") {
     const name = providerName(t, fix.provider);
@@ -65,7 +67,7 @@ function FixButton({ fix, menu, failed }: FixButtonProps) {
     return <SettingsLink icon={Bot} page={page} words={t("run.fix.all")} />;
   }
   return (
-    <Button size="small" icon={Bot} onClick={openAgentMenu}>
+    <Button size="small" icon={Bot} aria-disabled={off} onClick={off ? undefined : openAgentMenu}>
       {fix.kind === "agent" ? t("run.fix.agent") : t("run.fix.menu")}
     </Button>
   );
@@ -73,16 +75,17 @@ function FixButton({ fix, menu, failed }: FixButtonProps) {
 
 type RunFixesProps = Parameters<typeof fixesOf>[1] & {
   readonly reason: Parameters<typeof fixesOf>[0];
+  readonly off?: boolean;
 };
 
-export function RunFixes({ reason, ...ended }: RunFixesProps) {
+export function RunFixes({ reason, off = false, ...ended }: RunFixesProps) {
   const fixes = fixesOf(reason, ended);
   if (fixes.length === 0) return null;
   const failed = fixes.find((fix) => "provider" in fix)?.provider;
   return (
     <div className="flex flex-wrap items-center gap-2" data-part="run-fixes">
       {fixes.map((fix) => (
-        <FixButton key={fix.kind} fix={fix} menu={ended.menu} failed={failed} />
+        <FixButton key={fix.kind} fix={fix} menu={ended.menu} failed={failed} off={off} />
       ))}
     </div>
   );

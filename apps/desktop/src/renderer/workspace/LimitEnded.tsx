@@ -202,7 +202,7 @@ function Ways({ does, standing, before }: WaysProps) {
           </Act>
         ) : null}
         <Snoozing {...standing} off={off} press={press} />
-        <RunFixes menu reason="usageLimit" />
+        <RunFixes menu reason="usageLimit" off={off} />
         {small ? (
           <Act size="small" icon={RotateCcw} off={off} press={() => tryAgain?.()}>
             {t("limits.tryNow")}

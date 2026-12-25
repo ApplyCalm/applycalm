@@ -520,9 +520,8 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 584. Split `preload.ts`, `main.ts` and `shared/job.ts` before the next call or setting goes in. Each stands at the limit of 400 lines, so `run-settings.ts` and `askFields` hold what did not fit (builder of `ask-each-step`).
 585. Keep the label of the option a list chose as the filled value. `keptOf` in `job-fill.ts` keeps the words the agent sent, which can be the page's own value, such as 1 for "0" (builder of `ask-each-step`).
 586. Bring the chips back when Up brings back a message, and let an edit of a waiting message change its chips. Both change the words alone today.
-
-The numbers from 586 to 588 are left for other branches.
-
+587. At a usage limit the header says “In progress” when the limit is reached and “Needs you” once it has reset. Say “Needs you” from the end of the run, and “In progress” only while the application goes on by itself.
+588. While an application waits for a usage limit to reset, show in the sidebar the time it will continue in place of its age.
 589. Prepare an application on a government portal by hand, as the owner chose on 2026-12-25: a tailored CV and the answers, and the person fills the portal. The agent has to know such a portal by its signs, such as a sign-in with a national digital identity, never by a list of names. Today it takes the route of an employer's own site and fills it (`job-task.ts`).
 590. Tell the person in the application itself when a force stop failed. Programs of the agent may still run then. The page shows only the general notice of an error, and the log file names the cause (builder of `force-stop`).
 591. Offer the 58 further languages, such as Tibetan, Swiss German and Kashmiri, on the desktop and the phone from one table of names. Both offer 150 today, as Electron has no name for the others.

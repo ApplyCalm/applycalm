@@ -68,11 +68,13 @@ void test("each account's limits are kept apart, one told of at a time beside th
   await turn({ cliModel: "claude/opus" }, [FIVE_HOURS]);
   now += HOUR;
   await turn({ cliModel: "claude/opus" }, [{ ...FIVE_HOURS, usedPercent: 91 }]);
-  const claude = [{ ...FIVE_HOURS, usedPercent: 91 }, WEEK];
+  // Each keeps the time it was told, as the week's figure is no newer for the hours'.
+  const week = { ...WEEK, heardAt: at(0) };
+  const claude = [{ ...FIVE_HOURS, usedPercent: 91, heardAt: at(1) }, week];
   assert.deepEqual(heard(), [
-    { provider: "codex", account: null, windows: [WEEK], heardAt: at(0) },
-    { provider: "codex", account: "work", windows: [FIVE_HOURS], heardAt: at(0) },
-    { provider: "claude", account: null, windows: claude, heardAt: at(1) },
+    { provider: "codex", account: null, windows: [week] },
+    { provider: "codex", account: "work", windows: [{ ...FIVE_HOURS, heardAt: at(0) }] },
+    { provider: "claude", account: null, windows: claude },
   ]);
 });
 
@@ -83,7 +85,7 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
   heard.hears({ provider: "codex", home: "/made-up/gone" }, [WEEK]);
   now += 3 * HOUR;
   assert.deepEqual(heard.listed(DATA, SETTINGS), [
-    { provider: "claude", account: null, windows: [WEEK], heardAt: at(0) },
+    { provider: "claude", account: null, windows: [{ ...WEEK, heardAt: at(0) }] },
   ]);
   now += 100 * HOUR;
   assert.deepEqual(heard.listed(DATA, SETTINGS), []);
