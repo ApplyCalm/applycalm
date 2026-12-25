@@ -24,7 +24,7 @@ import { statusOf } from "./applications.ts";
 import { withoutCameraNotes } from "./camera-notes.ts";
 import { readyForCv } from "./fit.ts";
 import { fromColumn, type Written } from "./message-fields.ts";
-import { isKept, isPersons, MessageRead, readColumns, shownRead } from "./message-reads.ts";
+import { isKept, isPersons, ShownRead, shownColumns, shownRead } from "./message-reads.ts";
 import { keepMessage, type QueuedMessage, MessageRow, readerOf, takeMessages } from "./messages.ts";
 import {
   DOCUMENT_TEXT_MAX,
@@ -385,7 +385,7 @@ export const removeMessage = (workspace: string, application: number, of: Queued
     return removed;
   });
 
-const Sent = Schema.Struct({ id: Schema.Int, ...MessageRow.fields, ...MessageRead.fields });
+const Sent = Schema.Struct({ id: Schema.Int, ...MessageRow.fields, ...ShownRead.fields });
 const Named = Schema.Struct({ message: Schema.Int, ...AttachedRow.fields });
 
 /**
@@ -400,7 +400,7 @@ export const shownMessages = (application: number) =>
       Request: Schema.Int,
       Result: Sent,
       execute: (key) => sql`
-        SELECT id, text, sent_at AS sentAt, fields, ${readColumns(sql)}
+        SELECT id, text, sent_at AS sentAt, fields, ${shownColumns(sql)}
         FROM messages WHERE application_id = ${key} AND ${isPersons(sql)} ORDER BY id
       `,
     });

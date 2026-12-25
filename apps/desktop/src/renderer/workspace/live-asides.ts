@@ -20,7 +20,7 @@ export function wordAside({ clears = [] }: Rewinds, run: Run, said: FeedEvent): 
 export function runAside({ clears = [], messages }: Rewinds, { id }: Run): Mark {
   // One sent into the run leaves the run itself, as it began before.
   const opens = (clear: number) =>
-    messages.some((one) => one.clear === clear && one.run === id && one.steeredAt === undefined);
+    messages.some((one) => one.clear === clear && one.run === id && one.steered === undefined);
   return marked(
     clears.find(
       ({ id: clear, run: last, from }) =>

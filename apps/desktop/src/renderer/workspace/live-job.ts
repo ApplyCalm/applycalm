@@ -27,10 +27,11 @@ import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
 import {
+  type EntryPlace,
+  entriesAt,
+  lineAt,
   type MessageAt,
   type Placed,
-  partIn,
-  partOf,
   placesOf,
   queuedItems,
   rewindOf,
@@ -344,19 +345,20 @@ function feedOf(
   const workOn = workOnIn(view);
 
   // A message sent after the closing waits for it, though the stopped turn's end comes later.
-  const upTo = (at: string, part?: number) =>
-    closing !== undefined && closing < at ? { at: closing } : { at, part };
+  const upTo = (at: string, place?: EntryPlace) =>
+    closing !== undefined && closing < at ? { at: closing } : { at, place };
   const clears = view.clears ?? [];
   const start = startOf(view);
   const places = placesOf(view, start.words);
   const placed = view.runs.reduce<Placed>(
     (kept, run, index) => {
       const feeding = { view, language, last, unanswered, retryRefusal, ...ranWith(run), workOn };
-      const partAt = partIn(clears, run);
-      const before = withMessages(places, kept, upTo(run.startedAt, partOf(clears, run)), true);
-      const events = withHelpers(view, run).reduce<Placed>(
-        (withRun, event) => {
-          const place = upTo(placedAt(event), partAt(event));
+      const before = withMessages(places, kept, upTo(run.startedAt, lineAt(clears, run)));
+      const entries = withHelpers(view, run);
+      const at = entriesAt(clears, run, entries);
+      const events = entries.reduce<Placed>(
+        (withRun, event, nth) => {
+          const place = upTo(placedAt(event), at[nth]);
           const { items, shown } = withMessages(places, withRun, place);
           if ("startedAt" in event) return { items: [...items, helperNote(event, now)], shown };
           return { items: withEvent(items, event, feeding), shown };

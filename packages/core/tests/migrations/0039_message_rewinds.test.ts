@@ -51,22 +51,42 @@ const sent = (id: number, steered_at: string | null) =>
     yield* sql`INSERT INTO messages ${sql.insert(row)}`;
   });
 
-void test("messages sent into a run before keep the order the run got them in", () =>
+const said = (at: string) => ({ kind: "agent", text: "Hi", at });
+/** Run 3, whose agent spoke at the two times, with a step between them. */
+const worked = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const events = [
+    said("2026-12-01T09:00:00.000Z"),
+    { kind: "step", step: "readPage", at: "2026-12-01T09:01:00.000Z" },
+    said("2026-12-01T09:03:00.000Z"),
+  ];
+  const row = { id: 3, application_id: 1, harness_id: "codex", state: "ended", started_at: AT };
+  yield* sql`INSERT INTO agent_runs ${sql.insert({ ...row, events_json: JSON.stringify(events) })}`;
+});
+
+void test("messages sent into a run before keep their place among the agent's words, and their order", () =>
   inFolder(async (folder) => {
     const earlier = Effect.gen(function* () {
       yield* kept;
+      yield* worked;
       yield* sent(1, null);
       yield* sent(2, "2026-12-01T09:05:00.000Z");
       yield* sent(3, "2026-12-01T09:01:00.000Z");
     });
     await run(layerOf(folder, EARLIER), earlier);
-    const nths = Effect.flatMap(
+    const places = Effect.flatMap(
       SqlClient.SqlClient,
-      (sql) => sql<{ nth: number | null }>`SELECT steered_nth AS nth FROM messages ORDER BY id`,
+      (sql) => sql<{ words: number | null; nth: number | null }>`
+        SELECT steered_words AS words, steered_nth AS nth FROM messages ORDER BY id
+      `,
     );
     const after = layerOf(folder, { ...EARLIER, "0039_message_rewinds": messageRewinds });
     assert.deepEqual(
-      (await run(after, nths)).map(({ nth }) => nth),
-      [null, 2, 1],
+      (await run(after, places)).map(({ words, nth }) => [words, nth]),
+      [
+        [null, null],
+        [2, 2],
+        [1, 1],
+      ],
     );
   }));

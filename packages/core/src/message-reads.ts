@@ -47,6 +47,21 @@ export const suggestedAt = (application: number) =>
 export const readColumns = (sql: SqlClient.SqlClient) =>
   sql`read_run AS run, steered_at AS steeredAt, clear_id AS clear`;
 
+/**
+ * A `MessageRead` with the place of a message sent into its run, or nulls: how often the agent had
+ * spoken by then, and its turn among such messages. Its feed and "Edit from here" go by it
+ * (message-rewind.ts).
+ */
+export const ShownRead = Schema.Struct({
+  ...MessageRead.fields,
+  words: Schema.NullOr(Schema.Int),
+  nth: Schema.NullOr(Schema.Int),
+});
+
+/** The columns of `messages` a `ShownRead` comes from. */
+export const shownColumns = (sql: SqlClient.SqlClient) =>
+  sql`${readColumns(sql)}, steered_words AS words, steered_nth AS nth`;
+
 /** Whether no "Edit from here" set aside the row `m` of `messages`, as SQL. */
 export const isKept = (sql: SqlClient.SqlClient) => sql`NOT EXISTS (
   SELECT 1 FROM message_clears c WHERE c.id = m.clear_id AND c.from_run IS NOT NULL
@@ -54,13 +69,18 @@ export const isKept = (sql: SqlClient.SqlClient) => sql`NOT EXISTS (
 
 /**
  * What became of `message`, as its feed shows it. A queued one gives the number it is changed or
- * taken back by. One read gives its run, with when, if it was sent into it, and the clear that took
- * it or the number it can be edited from by (message-rewind.ts).
+ * taken back by. One read gives its run, with when and where, if it was sent into it, and the clear
+ * that took it or the number it can be edited from by (message-rewind.ts).
  */
-export const shownRead = (message: number, { run, steeredAt, clear }: MessageRead) => ({
+export const shownRead = (
+  message: number,
+  { run, steeredAt, clear, words, nth }: typeof ShownRead.Type,
+) => ({
   ...(run === null ? { queued: message } : {}),
   ...(run !== null && run > 0 ? { run } : {}),
-  ...(steeredAt === null ? {} : { steeredAt }),
+  ...(steeredAt === null || words === null || nth === null
+    ? {}
+    : { steered: { at: steeredAt, words, nth } }),
   ...(clear === null ? {} : { clear }),
   ...(run !== null && clear === null ? { editFrom: message } : {}),
 });

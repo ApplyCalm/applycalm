@@ -65,8 +65,8 @@ void test("a queued message on its way into the run at work says so, and the oth
 
 void test("a message the run at work read stands where the run read it, with its mark, and joins none", () => {
   const messages = [
-    wrote("One.", 5, { run: 1, steeredAt: at(9) }),
-    wrote("Two.", 6, { run: 1, steeredAt: at(9) }),
+    wrote("One.", 5, { run: 1, steered: { at: at(9), words: 0, nth: 1 } }),
+    wrote("Two.", 6, { run: 1, steered: { at: at(9), words: 0, nth: 2 } }),
   ];
   const feed = feedOf([run([], "working")], messages);
   const steered = feed.flatMap((item) => (item.kind === "person" ? [item.steered] : []));
@@ -249,7 +249,7 @@ void test("a queued message an edit set aside stands right over its line, and no
   // The person queued two messages, and sent the second into the turn first.
   const messages = [
     wrote("In Lisbon.", 11, { clear: 1 }),
-    wrote("In May.", 12, { run: 2, steeredAt: at(20), clear: 1 }),
+    wrote("In May.", 12, { run: 2, steered: { at: at(20), words: 1, nth: 1 }, clear: 1 }),
   ];
   const second = { ...later(2, 10), events: [says("Before.", 15), says("After.", 25)] };
   const runs = [run([says("One.", 5)]), second];
@@ -268,6 +268,73 @@ void test("a queued message an edit set aside stands right over its line, and no
   // The clock went back before the person did.
   const early = [{ ...clears[0], ...clear(1, 1, 2, 2), from: { run: 2, words: 1 } }];
   assert.deepEqual(marksOf({ ...view(runs), messages, clears: early }).slice(1), marks);
+});
+
+/** The feed of a turn that says "One." and "Two.", with an edit from `from` words on, if any. */
+const crossing = (messages: readonly Message[], from?: number) => {
+  const runs = [{ ...run([says("One.", 13), says("Two.", 16)]), startedAt: at(10) }];
+  const clears =
+    from === undefined ? [] : [{ ...clear(1, 45, 1, 2), from: { run: 1, words: from } }];
+  return marksOf({ ...view(runs), messages: [...messages], clears }).slice(1);
+};
+
+void test("messages sent into a turn stand by the agent's words, as the store sets them aside", () => {
+  // The agent showed first that it had read the message it got last.
+  const lisbon = { run: 1, steered: { at: at(15), words: 1, nth: 2 } };
+  const short = { run: 1, steered: { at: at(19), words: 2, nth: 1 } };
+  assert.deepEqual(crossing([wrote("In Lisbon.", 11, lisbon), wrote("Shorter.", 12, short)]), [
+    "run",
+    "One.",
+    "In Lisbon.",
+    "Two.",
+    "Shorter.",
+  ]);
+  const last = [wrote("In Lisbon.", 11, lisbon), wrote("Shorter.", 12, { ...short, clear: 1 })];
+  assert.deepEqual(crossing(last, 2), [
+    "run",
+    "One.",
+    "In Lisbon.",
+    "Two.",
+    "Shorter. 1",
+    "line 1",
+  ]);
+  const both = [
+    wrote("In Lisbon.", 11, { ...lisbon, clear: 1 }),
+    wrote("Shorter.", 12, { ...short, clear: 1 }),
+  ];
+  assert.deepEqual(crossing(both, 1), [
+    "run",
+    "One.",
+    "In Lisbon. 1",
+    "Two. 1",
+    "Shorter. 1",
+    "line 1",
+  ]);
+});
+
+void test("two messages between the same words stand in the turn's order, whatever the clock said", () => {
+  const short = { run: 1, steered: { at: at(19), words: 1, nth: 1 } };
+  const lisbon = { run: 1, steered: { at: at(5), words: 1, nth: 2 } };
+  const sent = [wrote("In Lisbon.", 11, lisbon), wrote("Shorter.", 12, short)];
+  assert.deepEqual(crossing(sent), ["run", "One.", "Shorter.", "In Lisbon.", "Two."]);
+  const last = [wrote("In Lisbon.", 11, { ...lisbon, clear: 1 }), wrote("Shorter.", 12, short)];
+  assert.equal(crossing(last, 1).indexOf("Shorter."), 2);
+});
+
+void test("messages stand with the run that read them though the clock went back between two runs", () => {
+  const messages = [wrote("Lead with maps.", 1, { run: 1 }), wrote("In May.", 4, { run: 2 })];
+  const runs = [
+    { ...run([says("One.", 20)]), startedAt: at(10) },
+    { ...later(2, 5), events: [says("Two.", 6)] },
+  ];
+  assert.deepEqual(marksOf({ ...view(runs), messages }).slice(1), [
+    "Lead with maps.",
+    "run",
+    "One.",
+    "In May.",
+    "run",
+    "Two.",
+  ]);
 });
 
 void test("an edit marks the runs its message began and what they said, as the store leaves them out", () => {

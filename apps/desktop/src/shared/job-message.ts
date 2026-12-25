@@ -28,9 +28,15 @@ export const ShownMessageSchema = Schema.Struct({
   ...MessageNames,
   /** The number a queued one is changed or taken back by, while no turn has read it. */
   queued: Schema.optionalKey(Schema.Int),
-  /** The run that read it, and when, if it was sent into that run. */
+  /** The run that read it. */
   run: Schema.optionalKey(Schema.Int),
-  steeredAt: Schema.optionalKey(Schema.String),
+  /**
+   * For one sent into that run: when its agent got it, how often the agent had spoken by then, and
+   * its turn among such messages. The store goes by the last two as well (core message-rewind.ts).
+   */
+  steered: Schema.optionalKey(
+    Schema.Struct({ at: Schema.String, words: Schema.Int, nth: Schema.Int }),
+  ),
   /** The clear that took it, by its number, for one no later turn is told. */
   clear: Schema.optionalKey(Schema.Int),
   /** The number "Edit from here" names it by, for one a turn read and no clear took. */

@@ -136,7 +136,11 @@ void test("a message sent into a turn keeps the words the agent had said before 
     await atTime(folder, NOW, takeMessages(application));
     await atTime(folder, NOW + 1000, addRunEvent(run, { kind: "agent", text: "Before." }));
     const short = await sent(folder, application, SHORT, NOW + 2000);
-    await atTime(folder, NOW + 3000, keepSteered(application, { ...short, run, at: NOW + 3000 }));
+    await atTime(
+      folder,
+      NOW + 3000,
+      keepSteered(application, { ...short, run, said: 0, at: NOW + 3000 }),
+    );
     await atTime(folder, NOW + 4000, addRunEvent(run, { kind: "agent", text: "After." }));
     await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
     assert.equal(await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short)), true);
@@ -145,7 +149,10 @@ void test("a message sent into a turn keeps the words the agent had said before 
   }));
 
 /** A turn whose agent says each of `words`, with `SHORT` read after the first, at the times given. */
-const steered = async (folder: string, at: { said: number[]; read: number; kept?: number }) => {
+const steered = async (
+  folder: string,
+  at: { said: number[]; read: number; kept?: number; held?: number },
+) => {
   const application = await atTime(folder, NOW, addApplication(JOB));
   await sent(folder, application, LEAD, NOW);
   const run = await atTime(folder, NOW, startRun(application, "codex"));
@@ -160,7 +167,7 @@ const steered = async (folder: string, at: { said: number[]; read: number; kept?
   // An agent can show late that it read the message, after more of its words.
   const kept = at.kept ?? 1;
   await say(0, kept);
-  const read = { ...short, run, at: NOW + at.read };
+  const read = { ...short, run, said: at.held ?? 0, at: NOW + at.read };
   await atTime(folder, NOW + (at.said[kept - 1] ?? 0), keepSteered(application, read));
   await say(kept);
   await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
@@ -204,11 +211,68 @@ void test("a message read into the turn later goes too, whatever the clock said"
     // The person sent the second one into the turn first.
     const lisbon = await sent(folder, application, LISBON, NOW + 1000);
     const short = await sent(folder, application, SHORT, NOW + 2000);
-    await atTime(folder, NOW, keepSteered(application, { ...short, run, at: NOW + 9000 }));
-    await atTime(folder, NOW, keepSteered(application, { ...lisbon, run, at: NOW + 5000 }));
+    await atTime(folder, NOW, keepSteered(application, { ...short, run, said: 0, at: NOW + 9000 }));
+    await atTime(
+      folder,
+      NOW,
+      keepSteered(application, { ...lisbon, run, said: 0, at: NOW + 5000 }),
+    );
     await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
     await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
     assert.deepEqual(await told(folder, application), [LEAD]);
+  }));
+
+/**
+ * A turn whose agent shows first that it read `SHORT`, after both its words, and then that it had
+ * read `LISBON` after the first of them, as one does whose answer to the second message ends first.
+ */
+const crossed = async (folder: string) => {
+  const application = await atTime(folder, NOW, addApplication(JOB));
+  await sent(folder, application, LEAD, NOW);
+  const run = await atTime(folder, NOW, startRun(application, "codex"));
+  await atTime(folder, NOW, takeMessages(application));
+  const lisbon = await sent(folder, application, LISBON, NOW + 1000);
+  const short = await sent(folder, application, SHORT, NOW + 2000);
+  for (const [text, at] of [["One.", 3000] as const, ["Two.", 6000] as const])
+    await atTime(folder, NOW + at, addRunEvent(run, { kind: "agent", text }));
+  const read = { run, said: 0 };
+  await atTime(folder, NOW, keepSteered(application, { ...short, ...read, at: NOW + 9000 }));
+  await atTime(folder, NOW, keepSteered(application, { ...lisbon, ...read, at: NOW + 5000 }));
+  await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
+  return { application, short, lisbon };
+};
+
+void test("of two messages sent into a turn, one read after more of its words stands below the other", () =>
+  inFolder(async (folder) => {
+    const { application, short } = await crossed(folder);
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await told(folder, application), [LEAD, LISBON]);
+    assert.deepEqual(await said(folder, application), ["One.", "Two."]);
+  }));
+
+void test("and goes with the other, as the feed shows both under it", () =>
+  inFolder(async (folder) => {
+    const { application, lisbon } = await crossed(folder);
+    const shown = await inStore(folder, shownMessages(application));
+    assert.deepEqual(
+      shown.map(({ text, steered: place }) => [text, place?.words, place?.nth]),
+      [
+        [LEAD, undefined, undefined],
+        [LISBON, 1, 2],
+        [SHORT, 2, 1],
+      ],
+    );
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, lisbon));
+    assert.deepEqual(await told(folder, application), [LEAD]);
+    assert.deepEqual(await said(folder, application), ["One."]);
+  }));
+
+void test("a clock set back before a message was sent in takes no reply said before it", () =>
+  inFolder(async (folder) => {
+    const at = { said: [1000, 500, 900], read: 700, kept: 2, held: 2 };
+    const { application, short } = await steered(folder, at);
+    await atTime(folder, NOW + 2 * MINUTE, rewindTo(application, short));
+    assert.deepEqual(await said(folder, application), ["Word 1.", "Word 2."]);
   }));
 
 void test("a queued message goes with what it stands under, and makes no turn due", () =>
