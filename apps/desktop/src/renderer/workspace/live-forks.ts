@@ -62,13 +62,17 @@ function bringBackIn(family: Family, untitled: string): BringBack | undefined {
 /** What the CV card of `view` offers beside its approval, or nothing for one with no relatives. */
 export function forkCvOf({ family }: JobView, untitled: string): { readonly fork?: ForkCv } {
   if (family === undefined) return {};
-  const { chooseAnother, brought } = family;
+  const { chooseAnother, brought, compare } = family;
   const bringBack = bringBackIn(family, untitled);
   const from = relativeIn(family, brought?.from, untitled);
+  const other = relativeIn(family, compare?.with, untitled);
   const fork: ForkCv = {
     ...(bringBack === undefined ? {} : { bringBack }),
     ...(chooseAnother ? { chooseAnother } : {}),
     ...(brought === undefined ? {} : { brought: from === undefined ? {} : { from } }),
+    ...(compare === undefined || other === undefined
+      ? {}
+      : { compare: { state: compare.state, other } }),
   };
   return Object.keys(fork).length === 0 ? {} : { fork };
 }

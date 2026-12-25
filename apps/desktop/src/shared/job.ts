@@ -10,7 +10,7 @@ import type { HelperCalls } from "./helper-calls.ts";
 import { HelperSchema } from "./helpers.ts";
 import { ApprovalEventSchema, askFields } from "./approvals.ts";
 import { DownloadEventSchema } from "./download-event.ts";
-import { FamilySchema } from "./forks.ts";
+import { FamilySchema, TwoModelsOfferSchema } from "./forks.ts";
 import { FormEventSchema } from "./sent-form.ts";
 import { RunEndSchema } from "./run-end.ts";
 import { clearFields, MessageNames, ShownFilesSchema, ShownMessageSchema } from "./job-message.ts";
@@ -475,6 +475,8 @@ export const JobViewSchema = Schema.Struct({
   ),
   /** The applications for the same job, once one of them is a fork. */
   family: Schema.optionalKey(FamilySchema),
+  /** The waiting CV card offers to have two models tailor the CV. */
+  twoModels: Schema.optionalKey(TwoModelsOfferSchema),
   /** Whether the fill turn is due, which Hand back starts while no turn works. */
   fillDue: Schema.Boolean,
   /** Whether any turn is due, which Try again starts while no turn works. */

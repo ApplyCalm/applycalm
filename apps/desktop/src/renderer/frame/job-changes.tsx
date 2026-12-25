@@ -40,7 +40,7 @@ export async function archive({ id, role }: NamedJob, address: PageAddress) {
   offerArchive({ id, role }, address, open);
 }
 
-async function deleteJob({ id }: NamedJob, address: PageAddress) {
+export async function deleteJob({ id }: Pick<NamedJob, "id">, address: PageAddress) {
   // The page leaves the application first, so no screen reads one that is gone.
   if (["#workspace/" + id, "#applications/" + id].includes(address.current()))
     address.go("#applications");

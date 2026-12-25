@@ -16,6 +16,7 @@ import { dueShown } from "./job-resume.ts";
 import { pickedAgent } from "./run-agent.ts";
 import { type StandIns, standsInFor } from "./stand-in.ts";
 import { type StoredJob, storedJob } from "./stored-job.ts";
+import { twoModelsOffer } from "./two-models.ts";
 
 /** What the page says of the usage limit the last run ended at, and of going on at its reset. */
 export async function limitShown(
@@ -65,6 +66,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
   const kept = stored.application.language;
   const derives = kept === null && stored.fit !== null;
   const family = await workspace(familyView(id, (one) => runs.goingOn(one) || runs.working(one)));
+  const twoModels = await twoModelsOffer(services, id);
   return {
     application: listedOf(stored.application),
     appliedAt: stored.appliedAt,
@@ -83,6 +85,7 @@ export async function jobView(services: JobServices, id: number): Promise<JobVie
     cvs: stored.cvs,
     tailored: await tailoredView(files, id, sinceCard(stored.runs)),
     ...(family === undefined ? {} : { family }),
+    ...(twoModels === undefined ? {} : { twoModels }),
     ...runs.activity(id),
     ...dueShown(stored, runs.touched(id), place),
     goingOn: runs.goingOn(id),

@@ -2,29 +2,15 @@
 // goes back to the application it came from, or makes way for another. Where a CV came back to, the
 // person can keep the one they had.
 import { Button, ConfirmDialog } from "@applycalm/ui";
-import type { TFunction } from "i18next";
 import { CornerUpLeft, FileStack, FileText } from "lucide-react";
 import { use, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isolated } from "../format.ts";
 import { CommandDismissed, CoversPage } from "../frame/covered.ts";
 import type { BringBack, ForkCv } from "./fork-item.ts";
+import { whyNot } from "./fork-words.ts";
 import { useRunActions } from "./run-actions.ts";
 import { lastCard, OFF, useAction } from "./use-action.ts";
-
-type Refusal = NonNullable<BringBack["refused"]>;
-
-function whyNot(t: TFunction, reason: Refusal, name: string): string {
-  const words: Record<Refusal, string> = {
-    sent: t("fork.refusedSent", { name }),
-    maybeSent: t("fork.refusedMaybe", { name }),
-    archived: t("fork.refusedArchived", { name }),
-    closed: t("fork.refusedClosed", { name }),
-    working: t("fork.refusedWorking", { name }),
-    form: t("fork.refusedForm", { name }),
-  };
-  return words[reason];
-}
 
 function Failed() {
   const { t } = useTranslation();

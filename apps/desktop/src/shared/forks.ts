@@ -46,7 +46,7 @@ const NoticeSchema = Schema.Struct({
 export type ForkNotice = typeof NoticeSchema.Type;
 
 /** Why a CV can't go back, as `NoBringBack` in core's bring-back.ts names it. */
-const NoBringBackSchema = Schema.Literals(["sent", "archived", "closed", "working", "form"]);
+export const NoBringBackSchema = Schema.Literals(["sent", "archived", "closed", "working", "form"]);
 export type NoBringBack = typeof NoBringBackSchema.Type;
 
 /** What the Workspace shows of an application's family. The record shows its members alone. */
@@ -67,8 +67,30 @@ export const FamilySchema = Schema.Struct({
   chooseAnother: Schema.optionalKey(Schema.Literal(true)),
   /** The changes that wait came from this fork, by its id. */
   brought: Schema.optionalKey(Schema.Struct({ from: ListedApplicationSchema.fields.id })),
+  /** Two models tailored one CV, here and in the application `with`, whose version is as it says. */
+  compare: Schema.optionalKey(
+    Schema.Struct({
+      with: ListedApplicationSchema.fields.id,
+      state: Schema.Literals(["ready", "making", "waiting"]),
+    }),
+  ),
 });
 export type Family = typeof FamilySchema.Type;
+
+/** What the CV card tells the person before two models tailor the CV (shared/two-models.ts). */
+export const TwoModelsOfferSchema = Schema.Struct({
+  /** The form the agent of the copy would fill, or null where it fills none. */
+  site: Schema.NullOr(
+    Schema.Struct({
+      address: Schema.String,
+      /** It is a job board's own form. */
+      board: Schema.Boolean,
+      /** It is on Ashby, as on a site card (main/ashby-form.ts). */
+      ashby: Schema.optionalKey(Schema.Literal(true)),
+    }),
+  ),
+});
+export type TwoModelsSite = NonNullable<typeof TwoModelsOfferSchema.Type.site>;
 
 export const GoOnPastSchema = Schema.Struct({
   application: Schema.String.check(Schema.isPattern(/^[1-9]\d*$/)),

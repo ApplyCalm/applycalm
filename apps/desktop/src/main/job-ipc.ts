@@ -85,6 +85,7 @@ import { serveMentions } from "./mention-ipc.ts";
 import { serveSideChat } from "./side-chat-ipc.ts";
 import { serveStash } from "./stash-ipc.ts";
 import { storedJob } from "./stored-job.ts";
+import { serveTwoModels } from "./two-model-ipc.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface JobServices extends Pick<StandIns, "signedInSince" | "heard" | "providers"> {
@@ -466,6 +467,7 @@ export function serveJobs(window: BrowserWindow, services: JobServices): void {
   const goesOn = (id: number, current: Current) => againUnlessAtWork(services, id, current);
   serveTailored(window, services, ordered, goesOn);
   serveForks(window, services, ordered, goesOn);
+  serveTwoModels(window, services, ordered, goesOn);
   const answered = (given: Reply, asker: Asker) =>
     ordered(
       given.application,

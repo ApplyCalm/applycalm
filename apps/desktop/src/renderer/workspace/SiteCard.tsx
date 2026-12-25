@@ -1,11 +1,12 @@
 // The card that asks about the site of the form the agent is about to fill, and the line it becomes.
-import { Check, FilePen, ShieldCheck, TriangleAlert, UserPen, X } from "lucide-react";
+import { Check, FilePen, ShieldCheck, UserPen, X } from "lucide-react";
 import { type ComponentProps, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FOCUS, Icon } from "@applycalm/ui";
+import { Button, Icon } from "@applycalm/ui";
 import type { FeedItem } from "../preview/model.ts";
 import { CARD, HEADING } from "./Cards.tsx";
 import { useRunActions } from "./run-actions.ts";
+import { BoardRisk, SiteAddress } from "./SiteAddress.tsx";
 import { When } from "./When.tsx";
 import { siteWords } from "./words.ts";
 
@@ -21,10 +22,9 @@ function BoardWords() {
   return (
     <>
       <p className="mt-3 text-body text-pretty">{t("site.board")}</p>
-      <p className="mt-3 flex gap-2 text-body">
-        <Icon icon={TriangleAlert} className="mt-1 text-attention" />
-        <span className="min-w-0 text-pretty">{t("site.boardRisk")}</span>
-      </p>
+      <div className="mt-3">
+        <BoardRisk />
+      </div>
     </>
   );
 }
@@ -147,19 +147,8 @@ export function SiteCard({ item }: SiteProps) {
   return (
     <article className={CARD} data-part="site-ask">
       <h2 className={HEADING}>{siteWords(t, item).question}</h2>
-      {/* The host the person confirms shows whole, where no scroll hides its end. */}
-      <p className="mt-3 text-body font-medium break-all">
-        <bdi>{item.domain}</bdi>
-      </p>
-      {/* A long address scrolls inside, so the buttons stay close under the host. */}
-      <div
-        role="region"
-        aria-label={t("site.address")}
-        tabIndex={0}
-        dir="ltr"
-        className={`mt-2 max-h-32 overflow-y-auto rounded-control bg-sunken px-3 py-2 text-small break-all ${FOCUS}`}
-      >
-        {item.address}
+      <div className="mt-3">
+        <SiteAddress host={item.domain} address={item.address} />
       </div>
       {item.portal ? <p className="mt-3 text-body text-pretty">{t("site.portal")}</p> : null}
       {item.board && !item.portal ? <BoardWords /> : null}

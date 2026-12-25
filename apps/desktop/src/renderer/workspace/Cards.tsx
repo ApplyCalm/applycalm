@@ -25,6 +25,7 @@ import { lineDirection } from "@applycalm/resume-engine/line-direction";
 import { ChosenLanguage, LanguagePick } from "./ApplicationLanguage.tsx";
 import { FormPicture } from "./FormPicture.tsx";
 import { useRunActions } from "./run-actions.ts";
+import { TwoModels } from "./TwoModels.tsx";
 
 export const CARD = "rounded-card border border-line bg-raised p-4";
 export const HEADING = "text-heading font-medium";
@@ -250,17 +251,18 @@ function FitButtons({ item, chosen }: Omit<FitChoiceProps, "choose">) {
   const { t } = useTranslation();
   const actions = useRunActions();
   const { cv, language } = chosen;
-  const offered = item.cvs.some((other) => other.id === cv && other.removed !== true);
+  const offered = item.cvs.find((other) => other.id === cv && other.removed !== true);
   const tailor =
     actions === undefined || language === undefined
       ? undefined
       : () => actions.chooseCv(cv, language);
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button kind="main" icon={FilePen} onClick={tailor} disabled={!offered}>
+      <Button kind="main" icon={FilePen} onClick={tailor} disabled={offered === undefined}>
         {t("fit.tailor")}
       </Button>
       <Button onClick={actions?.skip}>{t("fit.skip")}</Button>
+      <TwoModels cv={offered} language={language} />
     </div>
   );
 }
