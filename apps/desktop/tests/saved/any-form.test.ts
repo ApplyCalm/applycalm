@@ -85,6 +85,12 @@ void test("a mark belongs to the question it stands with", () => {
     '- textbox "Nickname" [ref=e2]',
   );
   assert.deepEqual(required(heading), ["Name *"]);
+  const named = read(
+    '- heading "Name *" [level=3] [ref=e5]',
+    '- textbox "Name" [ref=e1]',
+    '- textbox "Nickname" [ref=e2]',
+  );
+  assert.deepEqual(required(named), ["Name"]);
 });
 
 void test("a mark on the heading of a part, or on a label under its field, still counts", () => {
@@ -122,21 +128,47 @@ void test("a CV goes in no field that asks for another paper or reads a CV in", 
     '- button "Choose File" [ref=e2]',
   );
   assert.deepEqual(twice, ["e1", "e2"]);
+  const onFile = files(
+    "- paragraph: We already have your CV on file",
+    '- button "Upload cover letter" [ref=e1]',
+  );
+  assert.deepEqual(onFile, []);
+  const readsAbove = files(
+    '- heading "Autofill from resume" [level=2] [ref=e5]',
+    '- button "Upload" [ref=e1]',
+    "- text: Resume *",
+    '- button "Choose File" [ref=e2]',
+  );
+  assert.deepEqual(readsAbove, ["e2"]);
 });
 
 void test("words of another language answer no English or Arabic question", () => {
   const long = writtenFor("Tell us about yourself");
   assert.equal(writtenFor("Do you have experience with data pipelines?"), long);
   assert.equal(writtenFor("Alternative contact"), long);
+  assert.equal(writtenFor("Data pipeline experience"), long);
   const arabic = writtenFor("حدثنا عن نفسك");
-  for (const label of ["برنامج الدراسة", "المعدل التراكمي", "كم أشهر عملت في آخر عمل؟"])
+  for (const label of [
+    "برنامج الدراسة",
+    "المعدل التراكمي",
+    "كم أشهر عملت في آخر عمل؟",
+    "كم شهر عملت",
+    "معدل التخرج",
+  ])
     assert.equal(writtenFor(label), arabic, label);
-  assert.equal(writtenFor("نام و نام خانوادگی"), "Haddad");
+  assert.equal(writtenFor("معدل"), "18");
+  assert.equal(writtenFor("عنوان شغلی"), "Support engineer");
+  assert.equal(writtenFor("xxx@xxx.xx.jp"), "rana.haddad@example.com");
   assert.equal(writtenFor("شهر محل سکونت"), "Dublin");
   assert.equal(writtenFor("Data di nascita"), "2026-06-01");
 });
 
-void test("a German form gets each part of the name in its own field", () => {
+void test("each part of the name goes in its own field, and the whole name in one for both", () => {
+  for (const whole of ["نام و نام خانوادگی", "Imię i nazwisko", "Nombre y apellidos"])
+    assert.equal(writtenFor(whole), "Rana Haddad", whole);
+  assert.equal(writtenFor("Vor- und Nachname"), "Rana Haddad");
+  for (const given of ["Prénom", "Voornaam", "Imię"]) assert.equal(writtenFor(given), "Rana");
+  assert.equal(writtenFor("نام خانوادگی"), "Haddad");
   assert.equal(writtenFor("Nachname"), "Haddad");
   assert.equal(writtenFor("Familienname *"), "Haddad");
   assert.equal(writtenFor("Vorname"), "Rana");
@@ -155,13 +187,22 @@ void test("an amount may show its thousands apart, but not as a fraction in a nu
   assert.equal(holdsAny(number, "4000", "14000"), false);
   assert.equal(holdsAny(text, "4000", "14,000"), false);
   assert.equal(holdsAny(text, "4000", "4000 EUR"), true);
+  assert.equal(holdsAny(text, "*I agree (yes)", "*I agree (yes)"), true);
+  assert.equal(holdsAny(text, "4000", "4,000.00"), true);
+  assert.equal(holdsAny(text, "4000", "4,000.50"), false);
+  assert.equal(holdsAny(text, "4000", "4,000.5"), false);
 });
 
 void test("a step that asks the same words in another kind of field is a new step", () => {
   const typed = read('- textbox "Location" [ref=e1]');
   const listed = read('- combobox "Location" [ref=e2]');
   assert.equal(asksTheSame(typed, listed), false);
-  assert.equal(asksTheSame(typed, read('- textbox "Location Fill this in" [ref=e3]')), true);
+  assert.equal(asksTheSame(typed, read('- textbox "Location Fill this in" [ref=e1]')), true);
+  assert.equal(asksTheSame(typed, read('- textbox "Location" [ref=e3]')), true);
+  assert.equal(asksTheSame(typed, read('- textbox "Location of referee" [ref=e3]')), false);
+  const two = read('- textbox "Name" [ref=e1]', '- textbox "Email" [ref=e2]');
+  const drawnAnew = read('- textbox "Name" [ref=e8]', '- textbox "Email Fill this in" [ref=e9]');
+  assert.equal(asksTheSame(two, drawnAnew), true);
 });
 
 /** What a page requires that says `words` over a field with no mark. */
@@ -171,6 +212,21 @@ const says = (words: string) =>
 void test("a page that requires only what it marks leaves the rest to choice", () => {
   assert.deepEqual(says("Todos los campos marcados con * son obligatorios"), []);
   assert.deepEqual(says("Todos los campos son obligatorios"), ["Mensaje"]);
+  for (const note of [
+    "Все поля, отмеченные звёздочкой, обязательны",
+    "Alle Felder mit Sternchen sind Pflichtfelder",
+    "No todos los campos son obligatorios",
+  ])
+    assert.deepEqual(says(note), [], note);
+  for (const note of ["Fields marked with * are required", "* Pflichtfelder"]) {
+    const under = read(
+      `- heading "${note}" [level=2] [ref=e5]`,
+      "- text: Name *",
+      '- textbox "Name" [ref=e1]',
+      '- textbox "Nickname" [ref=e2]',
+    );
+    assert.deepEqual(required(under), ["Name"], note);
+  }
 });
 
 void test("a question about nationality in Japanese gets no country", () => {

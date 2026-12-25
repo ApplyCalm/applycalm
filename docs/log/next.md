@@ -623,3 +623,7 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 
 685. Show the side chat on a linked phone. It is on the computer only.
 686. Say in the side chat and on a helper's card that the AI account has reached its usage limit, and when it resets. Both say only that the answer did not come.
+
+## The score on saved forms
+
+745. When two boxes wait for the same button, count only the one the form needs. A copy made before its page's language was passed on is served again, so delete it before you copy the form anew.

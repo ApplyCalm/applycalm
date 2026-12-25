@@ -34,6 +34,10 @@ export const NEXT_ABROAD =
 export const ALL_ABROAD =
   /todos los campos[^.*]*obligatorios|todos os campos[^.*]*obrigatórios|tous les champs[^.*]*obligatoires|alle felder[^.*]*pflicht|tutti i campi[^.*]*obbligatori|все поля[^.*]*обязательн|усі поля[^.*]*обов|所有[^。*]*必填/iu;
 
+/** What such a line says when it means the fields with a star alone, or not all of them. */
+export const SOME_ABROAD =
+  /зв[её]здоч|зірочк|sternchen|asteris|astérisque|\b(no todos|nem todos|non tutti|pas tous|nicht alle)\b/iu;
+
 /** A note that says what a star stands for, which marks no field. */
 export const STAR_NOTE_ABROAD = /(?:campos|champs|felder|campi|поля)[^.]*\*[^.]*\p{L}/iu;
 
@@ -46,6 +50,11 @@ export const REQUIRED_ABROAD =
 /** The CV, by the names the forms call it and the papers that hold it. */
 export const CV_ABROAD = anyOf(
   "lebenslauf, bewerbungsdokumente, bewerbungsunterlagen, curriculum, currículo, özgeçmiş, życiorys, zyciorys, резюме, 履歴書, 이력서, 简历, เรซูเม่, קורות חיים, رزومه",
+);
+
+/** A letter beside the CV, which has a field of its own. */
+export const LETTER = anyOf(
+  "cover letter, covering letter, motivation letter, anschreiben, motivationsschreiben, lettre, carta, lettera, list motywacyjny, motivatiebrief, ön yazı, сопроводительное, супровідний, خطاب",
 );
 
 /** A button that takes a file. */
@@ -66,7 +75,7 @@ type Told = readonly [asks: RegExp, answer: string];
 export const TOLD_ABROAD: readonly Told[] = [
   [
     anyOf(
-      "correo, courriel, e-posta, eposta, adresse mail, mail, почт, メール, xxx@, 이메일, 邮箱, 邮件, อีเมล, דואר אלקטרוני, אימייל, ایمیل",
+      "correo, courriel, e-posta, eposta, adresse mail, mail, почт, メール, xxx@xxx, 이메일, 邮箱, 邮件, อีเมล, דואר אלקטרוני, אימייל, ایمیل",
     ),
     "rana.haddad@example.com",
   ],
@@ -85,7 +94,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   [anyOf("line id"), "rana-haddad"],
   [anyOf("زبان"), "English"],
   [anyOf("نسبت"), "Friend"],
-  [anyOf("مدت دوره, معدل"), "18"],
+  [/^\P{L}*معدل\P{L}*$|مدت دوره/u, "18"],
   [anyOf("عنوان دوره"), "First aid"],
   [/\(سال\)/, "2026"],
   [
@@ -115,7 +124,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   ],
   [
     anyOf(
-      "wohnort, ort, ciudad, localidad, ville, cidade, comune, miasto, miejscowość, şehir, ilçe, thành phố, kota, kabupaten, woonplaats, plaats, город, місто, 市区町村, 市, 城市, จังหวัด, יישוב, עיר, شهر, محل صدور, محل تولد, населений пункт",
+      "wohnort, ort, ciudad, localidad, ville, cidade, comune, miasto, miejscowość, şehir, ilçe, thành phố, kota, kabupaten, woonplaats, plaats, город, місто, 市区町村, 市, 城市, จังหวัด, יישוב, עיר, شهر محل, محل صدور, محل تولد, населений пункт",
     ),
     "Dublin",
   ],
@@ -144,7 +153,7 @@ export const TOLD_ABROAD: readonly Told[] = [
   ],
   [
     anyOf(
-      "asunto, puesto, vacante, cargo, stelle, poste, stanowisko, pozisyon, vị trí, posisi, functie, должность, вакансия, посада, 職種, 希望職, 지원분야, 직무, 职位, 岗位, ตำแหน่ง, משרה, شغل, سمت",
+      "asunto, puesto, vacante, cargo, stelle, poste, stanowisko, pozisyon, vị trí, posisi, functie, должность, вакансия, посада, 職種, 希望職, 지원분야, 직무, 职位, 岗位, ตำแหน่ง, משרה, شغل, شغلی, سمت",
     ),
     "Support engineer",
   ],
@@ -154,6 +163,12 @@ export const TOLD_ABROAD: readonly Told[] = [
     ),
     "Orchard Lane",
   ],
+  [
+    anyOf(
+      "نام و نام خانوادگی, imię i nazwisko, nombre y apellido, nome e cognome, nome e sobrenome, nom et prénom, voornaam en achternaam, фамилия имя, имя и фамилия, ad soyad, vor- und nachname",
+    ),
+    "Rana Haddad",
+  ],
   [anyOf("セイ, 姓.*カナ"), "ハダド"],
   [anyOf("メイ, フリガナ, ふりがな, カナ"), "ラナ"],
   [
@@ -162,9 +177,10 @@ export const TOLD_ABROAD: readonly Told[] = [
     ),
     "Haddad",
   ],
+  [anyOf("prénom, voornaam, imię"), "Rana"],
   [
     anyOf(
-      "nombre, vorname, prénom, nome, ad soyad, adınız, họ và tên, họ tên, nama, imię, naam, voornaam, ad, имя, фио, піб, ім, iм, по батькові, 氏名, 名, 이름, 성명, ชื่อ, שם, نام",
+      "nombre, nome, adınız, họ và tên, họ tên, nama, naam, ad, имя, фио, піб, ім, iм, по батькові, 氏名, 名, 이름, 성명, ชื่อ, שם, نام",
     ),
     "Rana Haddad",
   ],

@@ -15,6 +15,7 @@ import {
   REQUIRED_ABROAD,
   STAR_NOTE_ABROAD,
   SENDS_ABROAD,
+  SOME_ABROAD,
 } from "./any-words.ts";
 import { depthOf } from "./questions.ts";
 
@@ -42,6 +43,9 @@ const OPTIONAL = /\boptional\b|اختياري/i;
 const LIST_BUTTON = /\brequired$|\b(select|choose) (one|an option)$/i;
 // A part of a date says which part it is, and its group says which date.
 const PART = /^(day|month|year)$/i;
+// A note that says what a star stands for marks no field.
+const STAR_NOTE =
+  /^\s*[*✱].*(\bfields?\b|felder|campos|champs|campi|поля)|\bfields\b[^.]*[*✱][^.]*\p{L}/iu;
 const REQUIRED = /^\s*[*✱]|[*✱]\s*$|\brequired\b|^\(?مطلوب\)?$|\((مطلوب|إلزامي)\)/i;
 
 const sends = (name: string) =>
@@ -50,12 +54,22 @@ const mayWait = (words: string) => OPTIONAL.test(words) || OPTIONAL_ABROAD.test(
 // In many languages the words for optional hold the one for required.
 const requires = (words: string) =>
   !mayWait(words) &&
+  !STAR_NOTE.test(words) &&
+  !SOME_ABROAD.test(words) &&
   (REQUIRED.test(words) || (REQUIRED_ABROAD.test(words) && !STAR_NOTE_ABROAD.test(words)));
 
 interface Read {
   readonly lines: readonly string[];
   readonly found: readonly ElementLine[];
 }
+
+/** Whether a page says that it requires every field: one that names a star requires those alone. */
+const requiresAll = (tree: string) =>
+  ALL.test(tree) ||
+  tree.split("\n").some((line) => ALL_ABROAD.test(line) && !SOME_ABROAD.test(line));
+
+/** `words` without the mark of a required field. */
+const unmarked = (words: string) => squashed(words.replace(/\(?(required|مطلوب)\)?\s*$/i, ""));
 
 /** The place after the last line under the line at `at`. */
 function endOf(lines: readonly string[], at: number): number {
@@ -211,14 +225,14 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
   );
   const all = gathered(read);
   const lastField = all.findLastIndex(({ controls }) => controls[0].seen.role !== "checkbox");
-  const labels = new Set(all.map(labelOf));
+  const labels = new Set(all.map((each) => unmarked(labelOf(each))));
   const questions = all.map((each, at) => {
     const label = labelOf(each);
     const past = endOf(lines, each.controls[0].index);
     const after = lines.slice(past, each.to).flatMap((line) => wordsOf(line, undefined));
     const marks = markedBy(each, label, after);
     // A heading that names one field marks that field alone.
-    const under = each.under.some((one) => !labels.has(one));
+    const under = each.under.some((one) => !labels.has(unmarked(one)));
     const says = each.controls.some(
       ({ index, seen }) =>
         (lines[index] ?? "").includes("[required]") || requires(seen.groups?.at(-1) ?? ""),
@@ -230,9 +244,7 @@ export function anyQuestionsIn(tree: string): AnyQuestion[] {
   });
   // A page that marks what may be left out, or says that nothing may, marks nothing else.
   const allMarked =
-    ALL.test(tree) ||
-    ALL_ABROAD.test(tree) ||
-    (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
+    requiresAll(tree) || (questions.some(({ spare }) => spare) && !questions.some((q) => q.marked));
   return questions.map(({ each, label, marked, held, spare }) => {
     const [{ index }] = each.controls;
     const listed = read.found.filter((one) => one.index > index && one.index < endOf(lines, index));

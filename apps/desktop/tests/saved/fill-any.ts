@@ -126,9 +126,11 @@ export function holdsAny(question: AnyQuestion, asked: string, shows: string): b
   const number = /^\d+$/.test(asked);
   const parts = number && question.controls[0].seen.role !== "spinbutton";
   const plain = parts ? shows.replaceAll(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "") : shows;
-  // 14,000 is not 4000.
+  // 14,000 is not 4000, and neither is 4000.50.
   const holds = (words: string) =>
-    number ? words.split(/\D+/).includes(asked) : words.includes(asked);
+    number
+      ? new RegExp(`(?<!\\d|\\d[.,])${asked}(?!\\d|[.,]0*[1-9])`).test(words)
+      : words.includes(asked);
   return holds(plain) || holds(question.shows);
 }
 
@@ -178,13 +180,22 @@ async function addEach(scope: FillScope): Promise<FieldScore[]> {
   return refused;
 }
 
-/** Whether `after` asks what `before` asked, with no more than an error put behind a label. */
-export const asksTheSame = (before: readonly AnyQuestion[], after: readonly AnyQuestion[]) =>
-  before.length === after.length &&
-  before.every(({ label, controls: [{ seen }] }, at) => {
-    const now = after[at];
-    return now?.label.startsWith(label) === true && now.controls[0].seen.role === seen.role;
-  });
+/**
+ * Whether `after` asks what `before` asked, with no more than errors behind the labels. A page can
+ * draw its fields anew with the errors, and then another field's label tells that they are the same.
+ */
+export function asksTheSame(before: readonly AnyQuestion[], after: readonly AnyQuestion[]) {
+  const pairs = before.map((was, at) => [was, after[at]] as const);
+  const goesOn = pairs.every(
+    ([was, now]) =>
+      now?.label.startsWith(was.label) === true &&
+      now.controls[0].seen.role === was.controls[0].seen.role,
+  );
+  const known = pairs.some(
+    ([was, now]) => now?.label === was.label || now?.controls[0].ref === was.controls[0].ref,
+  );
+  return before.length === after.length && goesOn && (known || before.length === 0);
+}
 
 /** Presses the button to the next step as the agent does, or says why the form ends here. */
 async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
@@ -198,6 +209,18 @@ async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
     : { label: next.name, answer };
 }
 
+/** Counts a box that waited for the CV, when the CV turned on the button that sends. */
+async function withCv(scope: FillScope, scores: readonly FieldScore[]): Promise<FieldScore[]> {
+  if (!scores.some(waitsForCv)) return [...scores];
+  const now = anyQuestionsIn(await treeOf(scope.reader));
+  const isOn = ({ label }: FieldScore) =>
+    now.some((one) => one.label === label && !one.held && one.shows.includes("[checked]"));
+  return scores.map((one) => (waitsForCv(one) && isOn(one) ? { ...one, filled: true } : one));
+}
+
+const waitsForCv = ({ role, filled, answer }: FieldScore) =>
+  role === "checkbox" && !filled && typeof answer !== "string" && "acted" in answer;
+
 /** Fills the form step by step, until it has no next one or the next one is the person's. */
 export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   const scores: FieldScore[] = [];
@@ -206,11 +229,11 @@ export async function fillAny(scope: AnyScope): Promise<AnyFill> {
   let attached = false;
   for (let step = 0; step < MOST_STEPS; step += 1) {
     if (adds) scores.push(...(await addEach(scope)));
-    scores.push(...(await fillStep(scope)));
+    const filled = await fillStep(scope);
     // The CV comes last: a page can answer it with a dialog over the rest of the form.
     const cv: FieldScore | undefined = attached ? undefined : await attachAnyCv(scope);
     attached ||= cv !== undefined;
-    if (cv !== undefined) scores.push(cv);
+    scores.push(...(cv === undefined ? filled : [...(await withCv(scope, filled)), cv]));
     const went = await goOn(scope);
     if (went === "went") continue;
     const persons = left.shift();

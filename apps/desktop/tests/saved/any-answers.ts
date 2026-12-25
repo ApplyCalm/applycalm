@@ -33,6 +33,7 @@ const TEXTS: readonly Said[] = [
   [/specialit|discipline|qualification|التخصص/i, "Computer science", "علوم الحاسب"],
   [/المؤهل/, "بكالوريوس"],
   [/grade|level/i, "2:1"],
+  [/vor- und nachname|first and last name/i, "Rana Haddad"],
   [/vorname|first name|given name|الاسم الأول/i, "Rana", "رنا"],
   [/nachname|familienname|last name|surname|family name|اسم العائلة/i, "Haddad", "حداد"],
   [/name|الاسم|اسمك/i, "Rana Haddad", "رنا سمير نبيل حداد"],
@@ -47,7 +48,7 @@ const LONG: Said = [
 const inArabic = (words: string) => /\p{Script=Arabic}/u.test(words);
 
 // Words of an English question, some of which look like a word of another language, such as "data".
-const ENGLISH = /\b(the|you|your|have|with|what|which|how|please)\b/i;
+const ENGLISH = /\b(the|you|your|have|with|what|which|how|please|experience)\b/i;
 
 /** What the made-up person writes for a question that says `label`. */
 export function writtenFor(label: string): string {
