@@ -97,7 +97,7 @@ Each rule ends with the check that enforces it, or with "by eye". Before each co
 
 ### Tests and checks
 
-16. **Write the test first.** Run it and see it fail for the expected reason before you write the code. A bug fix starts with a test that reproduces the bug ([ENGINEERING §3](./docs/ENGINEERING.md)). The jobs of `.github/workflows/tests-first.yml` check that a test changed with the code and that a changed unit test fails without the change. The order, and the failure of an end-to-end test, are by eye.
+16. **Write the test first.** Run it and see it fail for the expected reason before you write the code. A bug fix starts with a test that reproduces the bug ([ENGINEERING §3](./docs/ENGINEERING.md)). The jobs of `.github/workflows/tests-first.yml` check it as far as `docs/CHECKS.md` says. The rest is by eye.
 17. **Put a test where its code is.** Each package keeps its tests in its own tests folder. The test of `<package>/<path>.ts` is `<package>/tests/<path>.test.ts`. By eye.
 18. **Make a test give the same answer every time.** Never skip a test, run one alone, retry one or wait a fixed time. Checked by `bun run check` in the tests of `apps/` and `packages/`.
 19. **Test the real code.** Never replace a module of this project in a test. Run real SQLite and real files in a temporary folder. Only the harness and the clock get a stand-in, and each has one. The relay's own unit tests also script the tab's debugger, as the owner allowed on 2026-12-02. By eye.

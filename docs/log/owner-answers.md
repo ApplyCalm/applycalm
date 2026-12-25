@@ -1061,5 +1061,5 @@ Claude's choices under Question 68:
 
 On 2026-12-26 the owner had the texts for agents checked for stale and contradicting lines, and settled two of them.
 
-- Merging. Until every phase of the roadmap is built, the agent merges the changes of AGENTS.md, rule 31, too. After that the split of 2026-12-22 holds again.
+- Merging. Until every phase of the roadmap is built, the agent merges every pull request, those of AGENTS.md, rule 31, included. After that the split of 2026-12-22 holds again.
 - T3 Code's features. The pause of 2026-12-21 is over, as finishing the roadmap includes them.
