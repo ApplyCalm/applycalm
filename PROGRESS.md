@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The phone's page of an application whose page is gone has a button back to the application.
 - 2026-12-25 The four sheets of the phone's live page share one inset, and at large text the title and Cancel of a list scroll with its rows.
 - 2026-12-25 Open the page stands in the card about the form on the phone, and under the one that sends the person to the computer.
 - 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 While the agent works, a small view in a corner of Applications, My profile, CVs and Saved answers shows its tab. The person can move it, close it or open the Workspace from it, and Settings turns it off.
 - 2026-12-25 A recording leaves out a step with the person's details that a site shows for a moment and passes by itself, and a page whose field a read had found the person's before the site renamed it.
 - 2026-12-25 Settings can record the agent's work, off until the person turns it on. An application's record plays its pictures and deletes them. They stay on the computer, for 30 days and up to 100 MB an application.
-- 2026-12-25 The app can keep pictures of an application's tab while the agent works in it, and leaves out a page that asks for what only the person fills. Nothing turns this on yet.
