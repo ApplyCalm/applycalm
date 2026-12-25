@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A field takes one direction from its first letter, so in Arabic the caret stands at the right on the empty line after a quote.
 - 2026-12-25 A handover brief follows the stage of its application by one rule, which helpers and the side chat share.
 - 2026-12-25 The person opens an application's side chat with "/side", "/btw" or the button in its header, asks beside the agent's work, and brings an answer back to the message box as a quote. End-to-end tests in English and Arabic pass; the visual pass fails on its old approved pictures alone, as on `main`.
 - 2026-12-25 A question in the side chat gets its answer from a session of its own, which reads the job, the CV and the saved answers and changes nothing. No screen asks one yet.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Send it is on the phone, for a form ApplyCalm held. A page that did not open or stopped working says there what to do.
 - 2026-12-25 A person with a screen reader reads on the phone that it cannot read the page, and a double tap on the picture presses nothing.
 - 2026-12-25 A button beside Reload shows the page on the phone at twice its size and back, also at the place the person types in.
-- 2026-12-25 A phone's card sends the person to the computer for a ready form too, while the agent runs with their own setup.
