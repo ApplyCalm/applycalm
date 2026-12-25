@@ -5,7 +5,7 @@ import { pageWaitsAfter } from "@applycalm/core/page-waits";
 import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { leftToPerson } from "@applycalm/core/resume";
 import type { JobView } from "../shared/job.ts";
-import { linkOnly } from "../shared/shown-agent.ts";
+import { linkOnly, searchModelOf } from "../shared/shown-agent.ts";
 import { Refused } from "./asker.ts";
 import type { HeldLines } from "./held-lines.ts";
 import type { Asked } from "./fill-control.ts";
@@ -83,7 +83,7 @@ export async function phoneRetry(
   if (noLink && linkOnly(agent)) return null;
   const id = Number(application.id);
   if ((await takesTab(workspace, id)) && (await takesFromPerson(workspace, id, tab))) return null;
-  return { searchModel: noLink && (agent.openCode || agent.cli) ? agent.model : null };
+  return { searchModel: searchModelOf(agent, application.sourceUrl) };
 }
 
 /**

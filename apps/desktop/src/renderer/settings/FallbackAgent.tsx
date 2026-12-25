@@ -47,10 +47,13 @@ export function FallbackAgent({ state, visible }: FallbackAgentProps) {
             settingsOpen={!visible}
             none={fallback === undefined ? t("settings.fallback.none") : null}
             applies={t("settings.fallback.applies")}
+            name={t("settings.fallback.label")}
             onPick={(change) => save((from) => pickedOn(shownIn(from), change))}
           />
           {fallback === undefined ? null : (
-            <Button onClick={() => void remove()}>{t("settings.fallback.remove")}</Button>
+            <Button size="small" className="h-9" onClick={() => void remove()}>
+              {t("settings.fallback.remove")}
+            </Button>
           )}
         </div>
         {same ? (

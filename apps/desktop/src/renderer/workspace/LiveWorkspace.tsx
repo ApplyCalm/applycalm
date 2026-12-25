@@ -6,9 +6,6 @@ import { choicesOf } from "../../shared/choices.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
 import { CoveredContext } from "../frame/covered.ts";
-import { type Changed, offerArchive, snooze } from "../frame/job-saves.ts";
-import { type PageAddress, PageAddressContext } from "../frame/page-address.ts";
-import { undos } from "../frame/undo.ts";
 import { useLanguage } from "../i18n.ts";
 import { latestReads } from "../latest.ts";
 import { useShownAgent } from "../menu-models.ts";
@@ -17,7 +14,6 @@ import type { SettingsState } from "../use-settings.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { AgentHeader } from "./AgentHeader.tsx";
 import { AttachmentPreview } from "./AttachmentPreview.tsx";
-import type { Preview } from "./attachment-preview.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
@@ -29,12 +25,11 @@ import { StashControl } from "./StashControl.tsx";
 import { fillsAgain } from "./live-fill.ts";
 import { helperWorks } from "./live-helpers.ts";
 import { applicationOf, workOnIn } from "./live-job.ts";
-import type { AttachmentBlock } from "./picture-draft.ts";
 import { QueuedComposer } from "./QueuedComposer.tsx";
-import { atWork } from "../applications/live-record.ts";
-import type { Application, Status } from "../preview/model.ts";
-import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
-import { sentAnswer, sendTo } from "./send-files.ts";
+import type { Application } from "../preview/model.ts";
+import { useRunActionsFor } from "./live-actions.ts";
+import { RunActionsContext } from "./run-actions.ts";
+import { sendTo } from "./send-files.ts";
 import { sides } from "./side-box.ts";
 import { SideRoom } from "./SideRoom.tsx";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
@@ -158,76 +153,6 @@ function useNow(ticking: boolean, readAt: Date | undefined): Date {
   return readAt && readAt > now ? readAt : now;
 }
 
-const actionsFor = (
-  { id: application, role }: Changed,
-  address: PageAddress,
-  searchModel: string | null,
-): RunActions => ({
-  searchModel,
-  answerSite: (answer) => {
-    void window.applycalm.answerSite({ application, ...answer });
-  },
-  tryAgain: () => {
-    void window.applycalm.tryJobAgain(application, searchModel);
-  },
-  sendToProvider: () => {
-    void window.applycalm.confirmJobProvider(application);
-  },
-  chooseCv: (cv, language) => {
-    void window.applycalm.chooseCv({ application, cv, language });
-  },
-  skip: () => {
-    void window.applycalm.skipJob(application);
-  },
-  answerQuestion: (number, text, save, files) =>
-    sentAnswer({ application, number, text, save }, files),
-  answerChoice: (number, choice, save) =>
-    window.applycalm.answerQuestion({ application, number, choice, save }),
-  answerApproval: (given) => window.applycalm.answerApproval(application, given),
-  move: (status) => {
-    void moved({ id: application, role }, status, address);
-  },
-  reviewForm: () => window.applycalm.reviewForm(application),
-  stopHelper: (helper) => window.applycalm.stopHelper(application, helper),
-  answerHelper: (helper, allow) => window.applycalm.answerHelper({ application, helper, allow }),
-  openSearchLink: (link) => window.applycalm.openSearchLink({ application, link }),
-  sendHeldForm: (form) => {
-    void window.applycalm.sendHeldForm({ application, form });
-  },
-  showCvFile: () => window.applycalm.showCvFile(application),
-  openEmailDraft: () => window.applycalm.openEmailDraft(application),
-  steerQueued: (of) => window.applycalm.steerJobMessage({ application, ...of }),
-  removeQueued: (of) => window.applycalm.removeJobMessage({ application, ...of }),
-  limits: {
-    application,
-    wait: (run) => window.applycalm.waitForReset({ application, run }),
-    callOff: () => window.applycalm.callOffWait(application),
-    goOnWith: (run, fallback) => window.applycalm.goOnWith({ application, run, fallback }),
-    snooze: (until, before) =>
-      snooze({ id: application, role }, until?.toISOString() ?? null, before),
-  },
-  documentText: (id, copy) =>
-    window.applycalm.jobDocument({
-      application,
-      document: id,
-      ...(copy === undefined ? {} : { copy }),
-    }),
-  picture: (id) => window.applycalm.jobPicture({ application, picture: id }),
-  formPicture: (run, handoff) => window.applycalm.formPicture({ application, run, handoff }),
-});
-
-/**
- * Keeps the person's move. An application moved out of work opens its record (Questions 16),
- * unless a later move of theirs stood in its place.
- */
-async function moved(job: Changed, status: Status, address: PageAddress): Promise<void> {
-  const kept = await window.applycalm.moveApplication({ application: job.id, status });
-  if (!kept) return;
-  if (status === "archived") offerArchive(job, address, true);
-  else undos.forget(job.id);
-  if (!atWork(status)) address.go(`#applications/${job.id}`);
-}
-
 /** Whether the message box holds a message the main process takes (Questions 19). */
 const sendable = (text: string): boolean => {
   const length = text.trim().length;
@@ -302,39 +227,6 @@ function useLiveApplication(
   const language = useLanguage();
   const words = { newApplication: t("start.newApplication"), language, detailed };
   return view === undefined ? undefined : applicationOf(view, words, stale ? null : now);
-}
-
-/** The run actions of application `id`, where `handBack` says the browser pane offers Hand back. */
-function useRunActionsFor(
-  id: string,
-  view: JobView | undefined,
-  handBack: boolean,
-  files: { readonly attach: "on" | AttachmentBlock; readonly open: (file: Preview) => void },
-) {
-  const { attach, open } = files;
-  const address = useContext(PageAddressContext);
-  const searchModel =
-    view?.application.sourceUrl === null && (view.agent.openCode || view.agent.cli)
-      ? view.agent.model
-      : null;
-  const retryOff = view !== undefined && retryOffFor(view);
-  const agentWanted = view !== undefined && agentWantedFor(view);
-  const takesWords = view?.takesWords === true;
-  const { t } = useTranslation();
-  const role = view?.application.role ?? t("start.newApplication");
-  return useMemo<RunActions>(() => {
-    const { steerQueued, ...actions } = actionsFor({ id, role }, address, searchModel);
-    return {
-      ...actions,
-      ...(takesWords && steerQueued ? { steerQueued } : {}),
-      retryOff,
-      agentWanted,
-      handBackOff: !handBack,
-      openPictures: (pictures, at) => open({ sent: pictures, at }),
-      attach,
-      openPreview: open,
-    };
-  }, [id, role, address, searchModel, retryOff, agentWanted, handBack, takesWords, attach, open]);
 }
 
 /** How far the turn at work has come with the stop it was told of. */

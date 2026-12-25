@@ -46,6 +46,15 @@ export function agentName(t: TFunction, agent: NamedAgent): string {
     : t("settings.providers.accountTitle", { provider, name: agent.accountName });
 }
 
+/** A model as its provider's tool takes it. The provider is named beside it. */
+export const shownModel = ({
+  cli,
+  model,
+}: {
+  readonly cli?: CliProvider | undefined;
+  readonly model: string | null;
+}) => (cli && model ? model.slice(cli.length + 1) : model);
+
 /** What the words about a provider name: the tool, and who gets the data. */
 export function cliWords(t: TFunction, id: CliProvider) {
   const vendors: Record<CliProvider, string> = {

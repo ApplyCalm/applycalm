@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 "Continue with" the fallback agent works at its first press also for an application that started from words, its notice follows a job search whose agent changed, and both say in plain words who gets the details and that charges may apply.
 - 2026-12-25 A sign-in to another account, paid usage on top and a run that did its work since each end what ApplyCalm knows of a reached usage limit, also after a restart. Two Codex accounts in one folder count as one.
 - 2026-12-25 A workspace that is busy for a moment gives no error notice any more when an application changes just then. The watch on usage limits counts a second failure only after it waited.
 - 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone's Send it sheet says what goes out and when to read it on the computer, and Reload is off while a form waits.
 - 2026-12-25 At large text the bars of the phone's live page leave the page more room, and the keys over the keyboard read Next and Done.
 - 2026-12-25 The picture an iPhone keeps for its app switcher covers an open sheet too.
-- 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.

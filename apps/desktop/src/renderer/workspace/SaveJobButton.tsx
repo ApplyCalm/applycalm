@@ -18,7 +18,7 @@ function useSaveJob(onTrouble: () => void): {
   const address = use(PageAddressContext);
   const known = useKnownSearch();
   // On a new application it starts with the agent the page names, as Send does.
-  const fallback = use(StandInContext);
+  const to = use(StandInContext);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -28,16 +28,13 @@ function useSaveJob(onTrouble: () => void): {
     };
   }, []);
   const save = useCallback(() => {
-    if (inFlight.current) return;
+    if (inFlight.current || to === "reading") return;
     inFlight.current = true;
     setSaving(true);
     const from = address.current();
     void (async () => {
       try {
-        const result = await window.applycalm.saveTabJob(
-          known(searchOfNew(from)),
-          fallback && { fallback },
-        );
+        const result = await window.applycalm.saveTabJob(known(searchOfNew(from)), to);
         if (!mounted.current || address.current() !== from) return;
         if (result.kind === "started") address.go(`#workspace/${result.application}`);
       } catch {
@@ -47,8 +44,8 @@ function useSaveJob(onTrouble: () => void): {
         if (mounted.current) setSaving(false);
       }
     })();
-  }, [address, known, fallback, onTrouble]);
-  return { saving, save };
+  }, [address, known, to, onTrouble]);
+  return { saving: saving || to === "reading", save };
 }
 
 /** Toolbar button that saves the open job page without interrupting a working turn. */

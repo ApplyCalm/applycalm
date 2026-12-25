@@ -15,6 +15,8 @@ interface SettingsAgentPickerProps {
   readonly settingsOpen?: boolean;
   /** For a setting that can name no agent: the button's words then, or null while it names one. */
   readonly none?: string | null;
+  /** What the setting is called, where the picker stands for more than an application's agent. */
+  readonly name?: string;
 }
 
 /** The agent picker with the accounts and providers Settings has. */
