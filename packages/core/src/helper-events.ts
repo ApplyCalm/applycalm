@@ -15,14 +15,16 @@ const TaskGiven = Schema.Struct({
 export const isTask = Schema.is(TaskGiven);
 
 /**
- * Why a helper failed: it ran out of time, its AI ended without an answer or could not start, or
- * the provider would have sent what it is told somewhere other than the person agreed to.
+ * Why a helper failed: it ran out of time, its AI ended without an answer or could not start, the
+ * provider would have sent what it is told somewhere other than the person agreed to, or the person
+ * took back the site whose details it was about to get.
  */
 export const HelperFailure = Schema.Literals([
   "outOfTime",
   "noAnswer",
   "notReady",
   "providerChanged",
+  "siteTakenBack",
 ]);
 export type HelperFailure = typeof HelperFailure.Type;
 

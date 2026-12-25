@@ -100,7 +100,9 @@ async function siteTakenBack(runs: Runs): Promise<void> {
     await stopTurn(runs, application, "siteTakenBack");
   };
   // All at once, as an agent can get its task while another turn takes seconds to end.
-  const others = [runs.approvals.siteTakenBack(), runs.side.siteTakenBack()];
+  const others = [runs.approvals, runs.side, runs.beside, ...runs.helpers.values()].map((one) =>
+    one.siteTakenBack(),
+  );
   const begun = [...[...runs.untold].map(ends), ...others];
   await Promise.allSettled(begun);
   await cleanup(begun.map((each) => () => each));

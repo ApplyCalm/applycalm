@@ -4,14 +4,11 @@ import { agreedTo, agreeTo, declineHelper } from "@applycalm/core/helper-asks";
 import type { NewHelperRun } from "@applycalm/core/helper-events";
 import {
   agentOf,
-  buildHandoverBrief,
-  failHelperRun,
   HelperLimitReached,
   HelperNotFound,
   HelpersBusy,
   helperRunStatus,
   NestedHelperRefused,
-  saveHandoverBrief,
   startHelperRun,
   stopHelperRun,
 } from "@applycalm/core/helpers";
@@ -25,7 +22,7 @@ import type {
 } from "@applycalm/harness-bridge/tools/helpers";
 import { recipientUsed } from "../shared/helper-recipient.ts";
 import { type OneAtATime, oneAtATime } from "./one-at-a-time.ts";
-import { type HelperSessions, runHelperSession } from "./helper-session.ts";
+import { type HelperAtWork, type HelperSessions, runHelperSession } from "./helper-session.ts";
 import { type AskedTarget, type Recipient, recipientOf, type Refused } from "./helper-targets.ts";
 import { harnessOf, namedAgent, type RunAgent } from "./run-agent.ts";
 
@@ -71,6 +68,8 @@ export interface ManagedHelperRunner extends HelperRunner {
    * helper that waits for the same one, and changes none that waits no more.
    */
   readonly answer: (taskId: number, allow: boolean) => Promise<void>;
+  /** Ends each helper whose agent was about to get what a site just taken back gave. */
+  readonly siteTakenBack: () => Promise<void>;
 }
 
 /** What a helper is asked, and who does it. */
@@ -91,7 +90,7 @@ interface Asking {
 /** The helpers of one runner. */
 interface Helpers {
   readonly options: HelperRunnerOptions;
-  readonly live: Map<number, { person: AbortController; session: Promise<void> }>;
+  readonly live: Map<number, { person: AbortController; session: HelperAtWork }>;
   readonly asking: Map<number, Asking>;
   /** Who the person kept from the application's details, for as long as this runner's turn. */
   readonly saidNo: Set<string>;
@@ -144,30 +143,23 @@ async function keepStart(
   }
 }
 
-/** Keeps what the helper is given, read as it starts. */
-async function giveBrief({ workspace, application }: HelperRunnerOptions, childId: number) {
-  try {
-    const brief = await workspace(buildHandoverBrief(application));
-    await workspace(saveHandoverBrief(childId, brief));
-    return brief;
-  } catch (error) {
-    await workspace(failHelperRun(childId, "noAnswer")).catch(() => undefined);
-    throw error;
-  }
-}
-
 /** Starts the work of the kept helper `childId`, which may tell its provider. */
-async function launch(helpers: Helpers, childId: number, work: Work): Promise<void> {
+function launch(helpers: Helpers, childId: number, work: Work): void {
   const { task, agent, recipient } = work;
   const { options, live, stoppedEarly, closing } = helpers;
-  const brief = await giveBrief(options, childId);
   const person = new AbortController();
   if (stoppedEarly.has(childId)) person.abort();
-  const signals = { byPerson: person.signal, closing: closing.signal };
-  const given = { childId, brief, task, agent, to: recipient?.to };
-  const session = runHelperSession({ options, ...signals, ...given });
+  const session = runHelperSession({
+    options,
+    childId,
+    task,
+    agent,
+    to: recipient?.to,
+    byPerson: person.signal,
+    closing: closing.signal,
+  });
   live.set(childId, { person, session });
-  void session.then(() => live.delete(childId));
+  void session.over.then(() => live.delete(childId));
 }
 
 /**
@@ -219,7 +211,7 @@ async function start(helpers: Helpers, work: Work): Promise<DelegateReply> {
   if ("refused" in kept) return { ok: false, message: kept.refused };
   const taskId = kept.childId;
   if (kept.asks) return { ok: true, taskId, status: "waitingForPerson" };
-  await launch(helpers, taskId, work);
+  launch(helpers, taskId, work);
   return { ok: true, taskId, status: "working" };
 }
 
@@ -274,10 +266,7 @@ async function agree(helpers: Helpers, taskId: number): Promise<void> {
     const ids = await options.workspace(agreeTo(options.application, taskId));
     return ids.map((id) => ({ id, asked: answered(helpers, id) }));
   });
-  const starts = agreed.map(async ({ id, asked }) => {
-    if (asked !== undefined) await launch(helpers, id, asked.work);
-  });
-  await Promise.all(starts);
+  for (const { id, asked } of agreed) if (asked !== undefined) launch(helpers, id, asked.work);
 }
 
 async function decline(helpers: Helpers, taskId: number): Promise<void> {
@@ -344,7 +333,7 @@ async function stopOne(helpers: Helpers, taskId: number): Promise<void> {
   if (!(await stopAsking(helpers, taskId, "byPerson"))) {
     const helper = live.get(taskId);
     helper?.person.abort();
-    await helper?.session;
+    await helper?.session.over;
     // A helper that is over and still kept as working ended with an end the app could not save.
     const kept = await statusOf(options, taskId);
     if (!kept.ok || (kept.status !== "working" && kept.status !== "waitingForPerson")) return;
@@ -359,7 +348,7 @@ async function stopAll(helpers: Helpers): Promise<void> {
   await Promise.allSettled(starting);
   await Promise.allSettled([
     ...[...asking.keys()].map((id) => stopAsking(helpers, id, "turn")),
-    ...[...live.values()].map(({ session }) => session),
+    ...[...live.values()].map(({ session }) => session.over),
   ]);
 }
 
@@ -388,5 +377,9 @@ export function createHelperRunner(options: HelperRunnerOptions): ManagedHelperR
     stop: () => stopAll(helpers),
     stopOne: (taskId) => stopOne(helpers, taskId),
     answer: (taskId, allow) => answer(helpers, taskId, allow),
+    siteTakenBack: async () => {
+      const ends = [...helpers.live.values()].map(({ session }) => session.siteTakenBack());
+      await Promise.all(ends);
+    },
   };
 }

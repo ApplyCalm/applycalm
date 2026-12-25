@@ -21,6 +21,7 @@ export function answerOf(t: TFunction, { result, why }: HelperRow): string | und
     noAnswer: t("feed.helper.noAnswer"),
     notReady: t("feed.helper.notReady"),
     providerChanged: t("feed.helper.providerChanged"),
+    siteTakenBack: t("feed.helper.siteTakenBack"),
   };
   return words[why];
 }
