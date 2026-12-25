@@ -11,6 +11,7 @@ import { endedOf, lineOf } from "../live/line.ts";
 import type { PageShown } from "../live/page-shown.ts";
 import { landing } from "../phone.ts";
 import { Banner } from "../parts/Banner.tsx";
+import { Button } from "../parts/Button.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { useKeyboard } from "../parts/use-keyboard.ts";
@@ -26,7 +27,12 @@ import { PageField } from "./live/PageField.tsx";
 import { PagePicture } from "./live/PagePicture.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
-function NoPage({ gone }: { readonly gone: boolean }) {
+interface NoPageProps {
+  readonly gone: boolean;
+  readonly onBack: () => void;
+}
+
+function NoPage({ gone, onBack }: NoPageProps) {
   const { t } = useTranslation();
   return (
     <Page>
@@ -35,7 +41,9 @@ function NoPage({ gone }: { readonly gone: boolean }) {
         tone="inkMuted"
         title={gone ? t("live.gone") : t("browser.noPage")}
         help={gone ? t("live.goneHelp") : t("live.noneHelp")}
-      />
+      >
+        <Button label={t("live.back")} onPress={onBack} />
+      </Notice>
     </Page>
   );
 }
@@ -73,7 +81,7 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
 }
 
 /** One application's page, live from the computer, which the person can take and use. */
-export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
+export function Live({ route, navigation }: NativeStackScreenProps<Screens, "live">) {
   const { t } = useTranslation();
   const colours = useColours();
   const view = useLink();
@@ -103,7 +111,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
         <Away />
       </Page>
     );
-  if (empty) return <NoPage gone={shown.gone} />;
+  if (empty) return <NoPage gone={shown.gone} onBack={() => navigation.goBack()} />;
   const ready = open && shown.asking === undefined;
   return (
     <View

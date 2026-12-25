@@ -333,6 +333,7 @@
     "noneHelp": "When the agent opens a page for this application, it shows here.",
     "gone": "This page is no longer open here",
     "goneHelp": "If you sent the form, look on your computer to see whether it arrived.",
+    "back": "Back to the application",
     "old": "Not connected. This is the page as it was, and nothing on it can be pressed.",
     "free": "Take control to use this page.",
     "held": "ApplyCalm held this form and has not sent it. Read it, then press Send it.",
