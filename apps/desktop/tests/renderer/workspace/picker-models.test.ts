@@ -33,6 +33,11 @@ void test("choosing the displayed model leaves the application following Setting
   });
 });
 
+void test("a setting that names no agent yet takes the agent its picker starts from", () => {
+  assert.deepEqual(changeFor(agent, model, undefined, true), { account: null, model: "sol" });
+  assert.equal(changeFor(agent, model, agent, true), undefined);
+});
+
 void test("the current direct model needs no save, even if Settings no longer offers it", () => {
   for (const kind of ["pi", "openCode"] as const) {
     const direct = { ...model, kind, source: { id: kind, name: kind, kind } };

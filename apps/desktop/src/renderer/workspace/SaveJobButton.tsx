@@ -7,6 +7,7 @@ import { searchOfNew } from "../applications/search-route.ts";
 import { useKnownSearch } from "../applications/use-known-search.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { canSavePage } from "./save-page.ts";
+import { StandInContext } from "./stand-in.ts";
 
 /** Saves the current tab as a job, at most one save in flight, without overriding navigation. */
 function useSaveJob(onTrouble: () => void): {
@@ -16,6 +17,8 @@ function useSaveJob(onTrouble: () => void): {
   const [saving, setSaving] = useState(false);
   const address = use(PageAddressContext);
   const known = useKnownSearch();
+  // On a new application it starts with the agent the page names, as Send does.
+  const fallback = use(StandInContext);
   const inFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -31,7 +34,10 @@ function useSaveJob(onTrouble: () => void): {
     const from = address.current();
     void (async () => {
       try {
-        const result = await window.applycalm.saveTabJob(known(searchOfNew(from)));
+        const result = await window.applycalm.saveTabJob(
+          known(searchOfNew(from)),
+          fallback && { fallback },
+        );
         if (!mounted.current || address.current() !== from) return;
         if (result.kind === "started") address.go(`#workspace/${result.application}`);
       } catch {
@@ -41,7 +47,7 @@ function useSaveJob(onTrouble: () => void): {
         if (mounted.current) setSaving(false);
       }
     })();
-  }, [address, known, onTrouble]);
+  }, [address, known, fallback, onTrouble]);
   return { saving, save };
 }
 

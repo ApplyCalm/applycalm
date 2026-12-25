@@ -1,7 +1,7 @@
 // What the live run's buttons do. The preview's drawings give none, so their buttons do nothing.
 import { createContext, useContext } from "react";
 import type { ApprovalGiven } from "../../shared/approval-answer.ts";
-import type { JobView, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
+import type { JobView, NamedAgent, OpenEmailResult, SiteAnswer } from "../../shared/job.ts";
 import type { QueuedMessage } from "../../shared/job-queued.ts";
 import { linkOnly } from "../../shared/shown-agent.ts";
 import { pageWaits } from "./live-fill.ts";
@@ -77,6 +77,8 @@ export interface RunActions {
     /** The person's yes to go on by itself at the reset that `run` named. False when nothing waits. */
     readonly wait: (run: number) => Promise<boolean>;
     readonly callOff: () => Promise<void>;
+    /** Makes `fallback` the application's agent after `run`. False when Settings names another. */
+    readonly goOnWith: (run: number, fallback: NamedAgent) => Promise<boolean>;
     /** Snoozes until a time, or no more. `before` is the snooze that stood there, for its undo. */
     readonly snooze: (until: Date | null, before: string | null) => Promise<void>;
   };

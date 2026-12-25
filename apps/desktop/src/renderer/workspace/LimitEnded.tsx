@@ -8,7 +8,7 @@ import { Button } from "@applycalm/ui";
 import { useFrameData } from "../frame/frame-data.ts";
 import { useLocale } from "../i18n.ts";
 import type { FeedItem } from "../preview/model.ts";
-import { providerName } from "../settings/providers/provider-words.ts";
+import { agentName, providerName, sharingWords } from "../settings/providers/provider-words.ts";
 import { useNowUntil } from "../use-now-until.ts";
 import { whenWords } from "../when-words.ts";
 import { EndLine, Said, SearchedWith } from "./EndLine.tsx";
@@ -166,6 +166,25 @@ const Problem = ({ words }: { readonly words: string }) => (
   </p>
 );
 
+interface FallbackWayProps {
+  readonly fallback: NonNullable<LimitNow["fallback"]>;
+  readonly off: boolean;
+  readonly press: () => void;
+}
+
+/** Goes on with the fallback agent, and says who gets the details, as this press is the yes to it. */
+function FallbackWay({ fallback, off, press }: FallbackWayProps) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-start gap-1" data-part="limit-fallback">
+      <Act icon={Play} off={off} press={press}>
+        {t("limits.fallback", { name: agentName(t, fallback) })}
+      </Act>
+      <p className="text-small text-ink-muted">{sharingWords(t, fallback)}</p>
+    </div>
+  );
+}
+
 interface WaysProps {
   readonly does: Limits;
   readonly standing: Standing;
@@ -178,13 +197,24 @@ function Ways({ does, standing, before }: WaysProps) {
   const { t } = useTranslation();
   const tryAgain = useRunActions()?.tryAgain;
   const [refused, setRefused] = useState(false);
+  const [changed, setChanged] = useState(false);
   const { step, at, snoozed, now } = standing;
+  // Once the limit has reset, the agent itself goes on.
+  const fallback = step === "reset" || step === "soon" ? undefined : now.fallback;
   const when = useWhen(at);
   const canWait = step === "ahead" && now.canWait === true && !refused;
   const { row, save, failed, off } = useLimitSaves(
-    `${step} ${String(canWait)} ${String(snoozed !== undefined)}`,
+    // A press meant for one fallback agent must not reach another that took its name's place.
+    [step, canWait, snoozed !== undefined, JSON.stringify(fallback)].join(" "),
   );
   const press = pressesOf(does, now, { save, before, refuse: () => setRefused(true) });
+  const goOnWith = (next: NonNullable<LimitNow["fallback"]>) =>
+    save(async () => {
+      const kept = await does.goOnWith(now.run, next);
+      setChanged(!kept);
+      if (kept) tryAgain?.();
+      return undefined;
+    });
   const waits = step === "waits" || step === "soon";
   // Beside a way that waits, the one that tries at once is small, as it meets the limit again.
   const small = waits || canWait;
@@ -193,8 +223,12 @@ function Ways({ does, standing, before }: WaysProps) {
       {refused && step === "ahead" && now.resetsAt ? (
         <Problem words={t("limits.notWaiting", { point: when(now.resetsAt).point })} />
       ) : null}
+      {changed ? <Problem words={t("limits.fallbackChanged")} /> : null}
       {failed ? <Problem words={t("limits.notSaved")} /> : null}
       {canWait || step === "reset" ? <Lead {...standing} off={off} goOn={press.goOn} /> : null}
+      {fallback ? (
+        <FallbackWay fallback={fallback} off={off} press={() => void goOnWith(fallback)} />
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {waits ? (
           <Act act="callOff" size="small" icon={X} off={off} press={press.callOff}>

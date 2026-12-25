@@ -1,6 +1,6 @@
 import { BookmarkPlus, Building2, Link } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { use, useEffect, useRef } from "react";
+import { type ReactNode, use, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon, SidebarButton } from "@applycalm/ui";
 import { SENT_MAX, sentJob } from "../../shared/sent-job.ts";
@@ -11,7 +11,13 @@ import { useFrameData } from "../frame/frame-data.ts";
 import { AgentPane } from "./AgentPane.tsx";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { cliOf } from "../../shared/settings.ts";
-import { linkOnly, shownAgentOf, type StartsWith, startsWith } from "../../shared/shown-agent.ts";
+import {
+  linkOnly,
+  shownAgentOf,
+  type StartsWith,
+  startsWith,
+  startsWithAgent,
+} from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
@@ -20,6 +26,8 @@ import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { TrainingNote } from "./TrainingNote.tsx";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
+import { StandInContext, useStandIn } from "./stand-in.ts";
+import { StandInNotice } from "./StandInNotice.tsx";
 
 interface NewWorkspaceProps {
   readonly route: string;
@@ -75,11 +83,14 @@ function AgentNote({ live, settings }: { readonly live: boolean; readonly settin
   );
 }
 
-/**
- * Where the feed will be: the ways to add a job, what the agent does first, and what a personal
- * ChatGPT plan may do with what Codex sends.
- */
-function AddJob({ live, settings }: { readonly live: boolean; readonly settings: StartsWith }) {
+interface AddJobProps {
+  readonly links: boolean;
+  /** Who gets what the agent sends, or nothing where a notice over the box says it. */
+  readonly note: ReactNode;
+}
+
+/** Where the feed will be: the ways to add a job, and what the agent does first. */
+function AddJob({ links, note }: AddJobProps) {
   const { t } = useTranslation();
   return (
     <section
@@ -91,25 +102,17 @@ function AddJob({ live, settings }: { readonly live: boolean; readonly settings:
       </h2>
       <ul className="flex flex-col gap-3 text-body">
         <Way icon={Link} text={t("start.link")} />
-        {onlyLinks(settings) ? null : <Way icon={Building2} text={t("start.named")} />}
+        {links ? null : <Way icon={Building2} text={t("start.named")} />}
         <Way icon={BookmarkPlus} text={t("start.browse")} />
       </ul>
       <p className="text-small text-ink-muted">{t("start.next")}</p>
-      <AgentNote live={live} settings={settings} />
+      {note}
     </section>
   );
 }
 
-/** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
-export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
-  const { t } = useTranslation();
-  const search = useKnownSearch()(at.search ?? null);
-  const { searches } = useFrameData();
-  const agent = startsWith(
-    state.settings,
-    searches?.find(({ id }) => id === search),
-  );
-  const links = onlyLinks(agent);
+/** Starts what the box sends, in `search`, for as long as the page shows it. */
+function useStarter(search: string | null) {
   const starter = useRef<LinkStarter | undefined>(undefined);
   // Under Settings the job opens behind it, so Close goes back to the application.
   const address = use(PageAddressContext);
@@ -126,6 +129,25 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
       current.leave();
     };
   }, [address, search]);
+  return starter;
+}
+
+/** The Workspace with no application open, waiting for a job (PRD, Journey B step 1). */
+export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspaceProps) {
+  const { t } = useTranslation();
+  const search = useKnownSearch()(at.search ?? null);
+  const { searches } = useFrameData();
+  const { standIn, now, refuse } = useStandIn(search, state.settings, live);
+  const fallback = standIn?.fallback;
+  const agent = fallback
+    ? startsWithAgent(fallback)
+    : startsWith(
+        state.settings,
+        searches?.find(({ id }) => id === search),
+      );
+  const links = onlyLinks(agent);
+  const note = <AgentNote live={live} settings={agent} />;
+  const starter = useStarter(search);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
       <AgentPane>
@@ -136,7 +158,12 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
             <h1 className="text-title leading-snug font-semibold">{t("start.newApplication")}</h1>
           </div>
         </header>
-        <AddJob live={live} settings={agent} />
+        <AddJob links={links} note={standIn ? null : note} />
+        {standIn ? (
+          <StandInNotice standIn={standIn} now={now} onRefuse={refuse}>
+            {note}
+          </StandInNotice>
+        ) : null}
         {/* A link written and not sent is there when the person comes back (kept.ts). */}
         <DraftOwnerContext value={live ? "new" : undefined}>
           <Composer
@@ -151,13 +178,16 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
                     return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
-                  onSend: async (text: string) => starter.current?.send(text, shownAgentOf(agent)),
+                  onSend: async (text: string) =>
+                    starter.current?.send(text, fallback ? { fallback } : shownAgentOf(agent)),
                 }
               : {})}
           />
         </DraftOwnerContext>
       </AgentPane>
-      {live ? <LiveBrowserPane settings={state.settings} /> : <NewBrowserPane />}
+      <StandInContext value={fallback}>
+        {live ? <LiveBrowserPane settings={state.settings} /> : <NewBrowserPane />}
+      </StandInContext>
     </AppFrame>
   );
 }

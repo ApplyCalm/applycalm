@@ -202,6 +202,7 @@ const actionsFor = (
     application,
     wait: (run) => window.applycalm.waitForReset({ application, run }),
     callOff: () => window.applycalm.callOffWait(application),
+    goOnWith: (run, fallback) => window.applycalm.goOnWith({ application, run, fallback }),
     snooze: (until, before) =>
       snooze({ id: application, role }, until?.toISOString() ?? null, before),
   },
