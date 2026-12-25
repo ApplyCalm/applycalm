@@ -273,6 +273,8 @@ export const NewRunEvent = Schema.Union([
     domain: Schema.String,
     /** The form is a job board's own. */
     board: Schema.optionalKey(Schema.Literal(true)),
+    /** It is a government job portal, which the person fills unless they say otherwise (portal.ts). */
+    portal: Schema.optionalKey(Schema.Literal(true)),
     /** The address is a frame's inside the form's page, on another site (frame-ask.ts). */
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** On a frame's card, as on a question (below). */

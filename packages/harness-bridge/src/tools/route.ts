@@ -1,7 +1,7 @@
 // The tools that find the way to apply (ARCHITECTURE §3.6 and §5): the route, and the site the
 // person confirms. A change here is the owner's to read line by line (AGENTS.md, rule 28).
+import { askSiteSeen, PortalSign } from "@applycalm/core/portal";
 import {
-  askSite,
   proposeRoute,
   RouteNeedsAddress,
   RouteProposal,
@@ -30,8 +30,11 @@ const RouteTool = Tool.make("ac_route_propose", {
 // It asks the person, so it is not read-only. The person's answer, not this call, confirms the site.
 const SiteTool = Tool.make("ac_site_confirm", {
   description:
-    "Ask the person about the site of the address you gave ac_route_propose, before anything goes into its fields: whether it is the employer's, or, for board_form, whether to fill the form on that job board. Name that address's host, such as apply.example.com. ApplyCalm shows the person the address and answers at once: end your turn then. The person answers in the app, and their answer starts your next turn. Fails on a host that is not the host of the address you gave ac_route_propose with employer_site or board_form, and while the person has a site question to answer.",
-  parameters: Schema.Struct({ domain: Schema.String.check(Schema.isMaxLength(253)) }),
+    "Ask the person about the site of the address you gave ac_route_propose, before anything goes into its fields: whether it is the employer's, or, for board_form, whether to fill the form on that job board. Name that address's host, such as apply.example.com. A person fills a government job portal by hand, so give portalSigns with each sign of one you saw on the site, in whatever language, and leave it out when you saw none. national_sign_in: the only way in to apply is a sign-in with a national digital identity, the login a country gives its people for public services; it is no sign when the form also opens without it or with an account of the site's own. national_number: the site asks for a national identity or citizen's number before it shows the form; a field for one inside the form is no sign. state_portal: the site says it is the state's, a ministry's or the public employment service's portal for the jobs of many employers; the careers page of one public employer, such as a hospital, a university or a city, is no such portal. ApplyCalm shows the person the address and answers at once: end your turn then. The person answers in the app, and their answer starts your next turn. Fails on a host that is not the host of the address you gave ac_route_propose with employer_site or board_form, and while the person has a site question to answer.",
+  parameters: Schema.Struct({
+    domain: Schema.String.check(Schema.isMaxLength(253)),
+    portalSigns: Schema.optionalKey(Schema.Array(PortalSign)),
+  }),
   success: Schema.Struct({ asked: Schema.Literal(true) }),
   failure: ToolFailure,
   failureMode: "return",
@@ -72,8 +75,8 @@ export const routeHandlers = (run: number) =>
       return {
         ac_route_propose: (route) =>
           kept(proposeRoute(run, route)).pipe(Effect.as(SAVED), Effect.catch(refusal)),
-        ac_site_confirm: ({ domain }) =>
-          kept(askSite(run, domain)).pipe(Effect.as(ASKED), Effect.catch(refusal)),
+        ac_site_confirm: ({ domain, portalSigns = [] }) =>
+          kept(askSiteSeen(run, domain, portalSigns)).pipe(Effect.as(ASKED), Effect.catch(refusal)),
       };
     }),
   );

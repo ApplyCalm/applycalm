@@ -32,6 +32,7 @@
     "./tailor-ask": "./src/tailor-ask.ts",
     "./fit": "./src/fit.ts",
     "./frame-ask": "./src/frame-ask.ts",
+    "./portal": "./src/portal.ts",
     "./fill": "./src/fill.ts",
     "./page-waits": "./src/page-waits.ts",
     "./step-mode": "./src/step-mode.ts",

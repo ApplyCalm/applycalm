@@ -3,7 +3,7 @@
 // these while the owner was away (PROGRESS, Questions 14).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { endRun, runsOf } from "@applycalm/core/runs";
+import { endRun, proposeRoute, runsOf } from "@applycalm/core/runs";
 import { serveTools, type ToolServer, workspaceTools } from "../../src/tools/server.ts";
 import {
   call,
@@ -54,6 +54,26 @@ void test("a handoff for another reason makes the application wait on the person
   withFill(async ({ server, folder }) => {
     const next = { reason: "button_needs_human", message: "Press Next to see the last questions." };
     assert.equal((await call(server, "ac_handoff", next))?.isError, false);
+    assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
+  }));
+
+void test("a handoff at a government portal's sign-in gives the tab over and asks how to go on", () =>
+  withFill(async ({ server, folder, application, run, handed }) => {
+    const url = "https://vacancies.qz.example/jobs/4821";
+    const route = { kind: "employer_site" as const, url, evidence: "The ministry lists it here." };
+    await store(folder, proposeRoute(run, route));
+    const message = "Sign in with your national account, then hand the tab back.";
+    const portal = { reason: "government_portal", message };
+    const result = await call(server, "ac_handoff", portal);
+    assert.deepEqual(result?.structuredContent, { handedOver: true });
+    assert.equal(handed(), 1);
+    const events = (await store(folder, runsOf(application))).flatMap((one) => one.events);
+    const [handoff, card] = events.slice(-2);
+    assert.deepEqual(handoff?.kind === "handoff" ? [handoff.reason, handoff.message] : [], [
+      "login_required",
+      message,
+    ]);
+    assert.deepEqual(card?.kind === "site" ? [card.address, card.portal] : [], [url, true]);
     assert.deepEqual(await statuses(folder), ["needs_you", "in_progress"]);
   }));
 

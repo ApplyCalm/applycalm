@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { fillTurn, jobTurn, lookAgainTurn, type ToldMessages } from "../../src/tools/job-task.ts";
+import {
+  fillTurn,
+  jobTurn,
+  lookAgainTurn,
+  packTurn,
+  type ToldMessages,
+} from "../../src/tools/job-task.ts";
 
 // Made-up data only (AGENTS.md, rule 8).
 const LINK = "https://harbor-jobs.example/view/4012";
@@ -69,4 +75,13 @@ void test("a form behind an Apply button is the person's to open, and the fill t
   const read = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
   const { pictures: _, ...data } = told;
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), { ...data, board: true });
+});
+
+void test("the turns that find and fill a form are told of a government portal, and the pack turn of both", async () => {
+  assert.match(jobTurn(LINK, NONE).prompt, /portalSigns/);
+  const told = { job: JOB, cv: "resume.pdf", ...NOTHING };
+  assert.match(fillTurn({ ...told, form: FORM, answers: [] }).prompt, /government_portal/);
+  const { prompt, task } = await packTurn({ ...told, savedAnswers: [], kept: null });
+  assert.match(prompt, /by hand, on a job board or a government job portal/);
+  assert.match(task, /^Prepare the application pack for this job\.$/m);
 });
