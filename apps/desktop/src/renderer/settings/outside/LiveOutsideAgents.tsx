@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { Button } from "@applycalm/ui";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OutsideAgentsView } from "../../../shared/outside-agents.ts";
 import { latestReads } from "../../latest.ts";
@@ -12,9 +13,11 @@ const readView = (): Promise<OutsideAgentsView | "failed"> =>
 export function LiveOutsideAgents() {
   const { t } = useTranslation();
   const [view, setView] = useState<OutsideAgentsView | "failed" | undefined>(undefined);
+  const again = useRef<() => void>(undefined);
   useEffect(() => {
     const reader = latestReads(setView);
     const load = () => void reader.read(readView);
+    again.current = load;
     load();
     const stop = window.applycalm.onOutsideAgentsChanged(load);
     return () => {
@@ -29,9 +32,14 @@ export function LiveOutsideAgents() {
         title={t("settings.outside.section")}
         description={t("settings.outside.sectionDescription")}
       >
-        <p role="alert" className="px-4 py-3 text-small text-danger">
-          {t("settings.outside.loadFailed")}
-        </p>
+        <div className="flex flex-col items-start gap-3 px-4 py-3">
+          <p role="alert" className="text-small text-danger">
+            {t("settings.outside.loadFailed")}
+          </p>
+          <Button size="small" onClick={() => again.current?.()}>
+            {t("settings.outside.tryAgain")}
+          </Button>
+        </div>
       </SettingsSection>
     );
   return <OutsideAgents view={view} actions={window.applycalm} />;

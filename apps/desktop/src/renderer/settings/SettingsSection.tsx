@@ -37,7 +37,7 @@ export function SettingsSection({
           {action}
         </div>
         {description === undefined ? null : (
-          <p className="text-small text-ink-muted">{description}</p>
+          <p className="text-small text-pretty text-ink-muted">{description}</p>
         )}
       </div>
       <div className="flex flex-col divide-y divide-line rounded-card border border-line bg-raised">

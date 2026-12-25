@@ -116,9 +116,8 @@ export const JOURNEYS: Readonly<Record<string, Journey>> = {
       "in ${language}, a phone pairs once the person allows it, is known after a restart, and is cut off by Remove",
   },
   "settings/outside": {
-    file: "outside-agents.e2e.ts",
-    title:
-      "in ${language}, Outside agents is off until the person turns it on, and Revoke cuts off every agent",
+    file: "outside-settings.e2e.ts",
+    title: "in ${language}, the key shows only when the person asks, and the text can be read",
   },
   "settings/data": LIVE_SETTINGS,
   "settings/advanced": {

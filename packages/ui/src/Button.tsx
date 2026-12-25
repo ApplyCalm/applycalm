@@ -7,7 +7,8 @@ export type ButtonKind = "main" | "quiet" | "plain" | "remove" | "danger";
 const KINDS: Record<ButtonKind, string> = {
   // An off main action loses its accent, as the message box's off send button does.
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
-  quiet: "border border-line-strong bg-raised text-ink hover:bg-lit",
+  quiet:
+    "border border-line-strong bg-raised text-ink hover:bg-lit disabled:text-line-strong disabled:hover:bg-raised",
   plain: "text-ink hover:bg-lit",
   // A Remove that asks first, at the foot of a form.
   remove: "border border-line-strong bg-raised text-danger hover:bg-lit",

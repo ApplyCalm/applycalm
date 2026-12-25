@@ -77,6 +77,8 @@ interface SidebarProps {
     readonly drop?: RowDrop | undefined;
     readonly menu?: RowMenu;
   };
+  /** What asks the person something, under Working on and over what a search found. */
+  readonly asks?: ReactNode;
   /** The applications that wait for their turn, under Working on. */
   readonly waiting?: ReactNode;
   /** The applications settled, under Working on. A preview page has none. */
@@ -340,15 +342,19 @@ export function Sidebar(props: SidebarProps) {
       {search === undefined ? null : <SidebarSearchField search={search} />}
       <NavigationList navigation={navigation} onPick={onPick} />
       {searching(search) ? (
-        <SearchResults
-          menu={workingOn.menu}
-          search={search}
-          openId={workingOn.openId}
-          onPick={onPick}
-        />
+        <>
+          <div className="shrink-0 has-[section]:mt-5">{props.asks}</div>
+          <SearchResults
+            menu={workingOn.menu}
+            search={search}
+            openId={workingOn.openId}
+            onPick={onPick}
+          />
+        </>
       ) : (
         <>
           <WorkingOn workingOn={workingOn} newApplication={newApplication} onPick={onPick} />
+          {props.asks}
           {props.waiting}
           {props.settled === undefined ? null : (
             <SettledGroup
