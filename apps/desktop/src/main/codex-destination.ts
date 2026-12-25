@@ -16,10 +16,17 @@ import type { SettingsInfoServices } from "./settings-ipc.ts";
 // As long as Settings waits for its own check of a Codex.
 const READ_MS = 15_000;
 
-const readAt = (program: string, cwd: string, env: Readonly<Record<string, string>>) =>
+interface Start {
+  readonly program: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+const readAt = ({ program, args, cwd, env }: Start) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const transport = yield* startCodex({ program, args: probeLaunchArguments(), cwd, env });
+      const transport = yield* startCodex({ program, args: probeLaunchArguments(args), cwd, env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
       return yield* readDestination(client, { cwd, env });
     }),
@@ -27,7 +34,7 @@ const readAt = (program: string, cwd: string, env: Readonly<Record<string, strin
 
 type Services = Pick<
   SettingsInfoServices,
-  "data" | "settings" | "codexEnv" | "searchRoots" | "runsDir" | "quitting"
+  "data" | "settings" | "tools" | "searchRoots" | "runsDir" | "quitting"
 > & { readonly signIns: Pick<SettingsInfoServices["signIns"], "sessions"> };
 
 /** Where the Codex of `account` sends its runs. It fails when that Codex does not say. */
@@ -50,7 +57,8 @@ export async function codexDestination(
   try {
     const signal = AbortSignal.any([services.quitting, stopped]);
     const home = folder.missing ? {} : { CODEX_HOME: folder.home };
-    const read = readAt(binaryPath, cwd, { ...profile, ...home });
+    const { args } = services.tools.typed("codex");
+    const read = readAt({ program: binaryPath, args, cwd, env: { ...profile, ...home } });
     const { sessions } = services.signIns;
     return await Effect.runPromise(sessions.during(folder.home, read), { signal });
   } finally {

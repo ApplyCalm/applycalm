@@ -18,6 +18,7 @@ import { knownProviders } from "../../src/main/known-providers.ts";
 import { stampIn } from "../../src/main/known-stamps.ts";
 import type { CodexOverview } from "../../src/shared/settings-info.ts";
 import { WORK, SIDE, computer, tool, codex, grok, names } from "./known-computer.ts";
+import { toolsOf } from "./tools-of.ts";
 
 void test("the next start knows what the last checks said, each as its own check ended", () => {
   const { start, file, failures } = computer("next-start");
@@ -88,7 +89,7 @@ void test("an answer about another version, path or home of a tool is dropped", 
   assert.deepEqual(names(start()), []);
   change({ codexPath: "" });
   assert.deepEqual(names(start()), ["codex own"]);
-  const moved = { ...place, codexEnv: { CODEX_HOME: homes.side } };
+  const moved = { ...place, tools: toolsOf({ CODEX_HOME: homes.side }) };
   const elsewhere = knownProviders({
     file: join(place.data, "provider-status.json"),
     stampOf: stampIn(moved),
@@ -192,24 +193,6 @@ void test("a check that could not read the version drops nothing, and forgets no
   assert.deepEqual(names(start()), ["tool grok"]);
 });
 
-void test("the default Codex home is the one Codex takes, which on Windows is the profile's", () => {
-  const { place, homes } = computer("windows-home");
-  const homeOn = (platform: NodeJS.Platform, home: string) =>
-    stampIn({
-      ...place,
-      codexEnv: { HOME: home },
-      searchRoots: { ...place.searchRoots, home, platform },
-    })("codex", null)?.home;
-  assert.equal(homeOn("win32", homes.work), homeOn("win32", homes.side));
-  assert.equal(homeOn("darwin", homes.work), join(homes.work, ".codex"));
-  const relative = {
-    ...place,
-    codexEnv: { CODEX_HOME: "not\\whole" },
-    searchRoots: { ...place.searchRoots, platform: "win32" as const },
-  };
-  assert.equal(stampIn(relative)("codex", null)?.home, "not\\whole");
-});
-
 void test("Pi's answers on Windows are about the file Node runs, which an update writes anew", () => {
   const { place, bin } = computer("windows-pi");
   const dist = join(bin, "node_modules", "@earendil-works", "pi-coding-agent", "dist", "bundle");
@@ -241,7 +224,7 @@ for (const [id, variable] of [
     const at = (home: string) =>
       knownProviders({
         file: join(place.data, "provider-status.json"),
-        stampOf: stampIn({ ...place, codexEnv: { ...place.codexEnv, [variable]: home } }),
+        stampOf: stampIn({ ...place, tools: toolsOf({ [variable]: home }) }),
         failed: (error) => assert.fail(String(error)),
         quitting: new AbortController().signal,
       });

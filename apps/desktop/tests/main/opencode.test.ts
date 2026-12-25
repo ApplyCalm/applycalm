@@ -11,6 +11,7 @@ import {
 import { importHarness } from "../../src/main/import-harness.ts";
 import { knownProviders } from "../../src/main/known-providers.ts";
 import { openCodeReads } from "../../src/main/opencode.ts";
+import { toolsOf } from "./tools-of.ts";
 const TURN = {
   cwd: tmpdir(),
   prompt: "",
@@ -51,10 +52,11 @@ void test("machine-wide OpenCode settings outrank the run folder, so discovery s
     const program = join(home, "opencode");
     const settings = join(home, "system");
     const roots = { home, platform: process.platform, appDirs: [], pathDirs: [home] };
+    const place = { searchRoots: roots, tools: toolsOf({}) };
     writeFileSync(program, "", { mode: 0o700 });
-    assert.equal(openCodeInstallation(roots, [settings])?.program, program);
+    assert.equal(openCodeInstallation(place, [settings])?.program, program);
     mkdirSync(settings);
-    assert.equal(openCodeInstallation(roots, [settings]), undefined);
+    assert.equal(openCodeInstallation(place, [settings]), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -74,6 +76,7 @@ function setupChecks() {
   const checks = openCodeReads(
     {
       searchRoots: { home, platform: process.platform, appDirs: [], pathDirs: [home] },
+      tools: toolsOf({}),
       runsDir: home,
       directModels,
       deletionFailed: () => assert.fail("unexpected session deletion failure"),

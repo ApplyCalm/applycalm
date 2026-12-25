@@ -7,8 +7,16 @@ import {
   parseKnownProviders,
 } from "../shared/known-providers.ts";
 import { parseProvidersOverview } from "../shared/providers.ts";
+import {
+  parseToolCheck,
+  parseToolSaved,
+  TOOL_CHANNELS,
+  type ToolSetupBridge,
+} from "../shared/tool-calls.ts";
 
-export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> & KnownProvidersBridge = {
+export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> &
+  KnownProvidersBridge &
+  ToolSetupBridge = {
   getProviders: async (only) =>
     parseProvidersOverview(await ipcRenderer.invoke(CHANNELS.getProviders, only)),
   getKnownProviders: async () => parseKnownProviders(await ipcRenderer.invoke(KNOWN_CHANNELS.get)),
@@ -17,4 +25,7 @@ export const providerCalls: Pick<ApplyCalmBridge, "getProviders"> & KnownProvide
     ipcRenderer.on(KNOWN_CHANNELS.changed, receive);
     return () => ipcRenderer.off(KNOWN_CHANNELS.changed, receive);
   },
+  changeTool: async (change) =>
+    parseToolSaved(await ipcRenderer.invoke(TOOL_CHANNELS.change, change)),
+  checkTool: async (id) => parseToolCheck(await ipcRenderer.invoke(TOOL_CHANNELS.check, id)),
 };

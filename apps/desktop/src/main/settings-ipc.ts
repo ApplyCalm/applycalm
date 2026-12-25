@@ -27,7 +27,7 @@ import {
   type ExportResult,
   SiteIdSchema,
 } from "../shared/settings-info.ts";
-import { codexConfig, envOf, overviewOf, signOutOf } from "./codex-overview.ts";
+import { codexConfig, envOf, overviewOf, signOutOf, startOf } from "./codex-overview.ts";
 import { folderOf, forgetDetails } from "./codex-sessions.ts";
 import {
   checkedSignIn,
@@ -44,6 +44,9 @@ import type { CliCatalogs } from "./cli-catalog.ts";
 import { openCodeReads } from "./opencode.ts";
 import { handle } from "./ipc.ts";
 import { copied, opened } from "./open-link.ts";
+import type { OwnTools } from "./own-tools.ts";
+import { serveToolSetups } from "./tool-setup-ipc.ts";
+import type { ToolSecrets } from "./tool-secrets.ts";
 import { CODEX_DATA_CONTROLS, PROVIDERS } from "./provider-catalog.ts";
 import { checkProvider, providerInstalls } from "./provider-check.ts";
 import { serveProviderSignIns } from "./provider-sign-in-ipc.ts";
@@ -66,7 +69,11 @@ export interface SettingsInfoServices {
   readonly deletionFailed: () => void;
   /** Reports what an export left in a draft. */
   readonly failed: (error: unknown) => void;
-  readonly codexEnv: Readonly<Record<string, string>>;
+  /** What the person set for each tool, over the computer's own environment. */
+  readonly tools: OwnTools;
+  readonly secrets: ToolSecrets;
+  /** The environment a vendor's install script starts from. */
+  readonly installEnv: Readonly<Record<string, string>>;
   readonly directModels: { ids?: ReadonlyMap<string, readonly string[] | undefined> };
   readonly piCatalog: PiCatalog;
   readonly cliCatalog: CliCatalogs;
@@ -103,6 +110,8 @@ async function loginEnv(
   { account, defaultId }: typeof CodexLoginTargetSchema.Type,
   signal: AbortSignal,
 ) {
+  // Pressing Sign in leaves the field typed in last, which saves it.
+  await services.tools.saving.idle();
   const env = await envOf(services, account);
   if (!env) return undefined;
   const matches = (home: string) => services.signIns.sessions.defaultId(home) === defaultId;
@@ -169,9 +178,8 @@ function serveCodexSignIn(
               tell: (wasOpened) => tell({ account, opened: wasOpened }),
             });
           return signInTold(services, account, {
-            binaryPath: codexConfig(services).binaryPath,
+            ...startOf(services),
             env,
-            runsDir: services.runsDir,
             login:
               apiKey === undefined
                 ? { kind: "chatgpt", openBrowser }
@@ -207,7 +215,10 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
     CHANNELS.chooseCodexBinary,
     Schema.Undefined,
     async (): Promise<CodexBinaryChoice> => {
-      const picked = await dialog.showOpenDialog(window, { properties: ["openFile"] });
+      // Many tools are in a hidden folder, such as ~/.local/bin.
+      const picked = await dialog.showOpenDialog(window, {
+        properties: ["openFile", "showHiddenFiles"],
+      });
       const chosen = picked.filePaths[0];
       return picked.canceled || chosen === undefined
         ? { kind: "cancelled" }
@@ -220,10 +231,13 @@ function serveCodexSetup(window: BrowserWindow, services: SettingsInfoServices):
 
 function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
   const checking = oneAtATime();
-  const { searchRoots, codexEnv, known } = services;
-  const check = async (id: ProviderId, configured: string | null) => {
+  const { searchRoots, installEnv, tools, known } = services;
+  const check = async (id: ProviderId) => {
     const tell = toolTold(known, id);
-    const overview = await checkProvider(PROVIDERS[id], searchRoots, codexEnv, configured);
+    const variables = () => tools.typed(id).variables;
+    const own = { path: tools.path(id), variables };
+    const env = id === "codex" ? tools.placed(id) : installEnv;
+    const overview = await checkProvider(PROVIDERS[id], searchRoots, env, own);
     // Each row of the page changes as its own check ends, and waits for no other.
     tell(overview);
     return overview;
@@ -236,11 +250,8 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
     const scan = checking.inTurn(async () => {
       if (only && queued.get(only) === scan) queued.delete(only);
       closed.throwIfAborted();
-      const configured = only ? null : codexConfig(services).configuredPath;
       const ids = only === "others" ? others : only ? [only] : PROVIDER_IDS;
-      const providers = await Promise.all(
-        ids.map((id) => check(id, id === "codex" ? configured : null)),
-      );
+      const providers = await Promise.all(ids.map((id) => check(id)));
       return { providers, checkedAt: new Date().toISOString() };
     });
     // Returns can share a scan until it starts reading the installation.
@@ -251,12 +262,13 @@ function providerScans(services: SettingsInfoServices, closed: AbortSignal) {
 }
 
 function serveProviders(window: BrowserWindow, services: SettingsInfoServices) {
-  const { searchRoots, codexEnv } = services;
+  const { searchRoots, installEnv } = services;
   serveKnownProviders(window, services.known);
+  serveToolSetups(window, services);
   // A closed window stops the install it started, with every program its script started.
   const closed = new AbortController();
   window.once("closed", () => closed.abort());
-  const installs = providerInstalls(searchRoots, codexEnv, closed.signal);
+  const installs = providerInstalls(searchRoots, installEnv, closed.signal);
   const scan = providerScans(services, closed.signal);
   const { piCatalog } = services;
   const mode = Schema.UndefinedOr(Schema.Literals(["refresh", "retire"]));
@@ -310,7 +322,7 @@ export function serveSettingsInfo(window: BrowserWindow, services: SettingsInfoS
     probing.inTurn(async (): Promise<CodexStatus> => {
       const found = codexConfig(services).binaryPath;
       if (found === null) return { kind: "missing" };
-      return readCodexStatus(() => defaultCodexVersion(services.codexEnv, found));
+      return readCodexStatus(async () => defaultCodexVersion(services.tools.codexEnv(), found));
     });
   handle(window, CHANNELS.getCodexStatus, Schema.Undefined, probe);
   serveCodexSetup(window, services);

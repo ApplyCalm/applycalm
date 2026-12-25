@@ -90,6 +90,8 @@ export interface ProbeOverviewInput {
   readonly configuredPath: string | null;
   readonly selectedModel: string | null;
   readonly env: Readonly<Record<string, string>>;
+  /** The launch arguments the person typed for Codex. */
+  readonly args?: readonly string[];
   readonly runsDir: string;
   readonly signal?: AbortSignal;
   readonly expectedHome?: string;
@@ -265,7 +267,7 @@ function inspectHome(
         return undefined;
       const transport = yield* startCodex({
         program: binaryPath,
-        args: probeLaunchArguments(),
+        args: probeLaunchArguments(input.args),
         cwd,
         env: input.env,
       });
@@ -371,6 +373,7 @@ export type CodexLogin =
 export interface SignInCodexInput {
   readonly binaryPath: string | null;
   readonly env: LoginEnv;
+  readonly args?: readonly string[];
   readonly runsDir: string;
   readonly login: CodexLogin;
   readonly signal: AbortSignal;
@@ -390,7 +393,7 @@ export async function runCodexSignOut(
       Effect.gen(function* () {
         const transport = yield* startCodex({
           program: binaryPath,
-          args: probeLaunchArguments(),
+          args: probeLaunchArguments(input.args),
           cwd,
           env: input.env,
         });
@@ -423,7 +426,7 @@ export async function runCodexSignIn(
     Effect.gen(function* () {
       const transport = yield* startCodex({
         program: binaryPath,
-        args: probeLaunchArguments(),
+        args: probeLaunchArguments(input.args),
         cwd,
         env: input.env,
       });

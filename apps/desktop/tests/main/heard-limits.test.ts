@@ -15,6 +15,7 @@ import type { JobRunOptions } from "../../src/main/job-run.ts";
 import { signInChanged } from "../../src/main/limit-sign-ins.ts";
 import { sameLimit } from "../../src/shared/limits.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const NOON = Date.UTC(2026, 11, 3, 12);
 const HOUR = 3_600_000;
@@ -93,7 +94,7 @@ void test("a limit is forgotten once it reset, and one of a removed account is n
 
 void test("a new sign-in forgets the limits of the account it took the place of alone", async () => {
   const data = mkdtempSync(join(tmpdir(), "applycalm-sign-in-"));
-  const providers = { data, codexEnv: { CODEX_HOME: join(data, "main") } };
+  const providers = { data, tools: toolsOf({ CODEX_HOME: join(data, "main") }) };
   const setup = { harness: tellsWeek, providers, settings: () => SETTINGS };
   const app = hearing(setup, () => NOON);
   const turn = (picked: PickedCodex) =>

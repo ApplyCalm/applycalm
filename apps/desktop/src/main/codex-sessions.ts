@@ -12,6 +12,7 @@ import {
   within,
 } from "./codex-accounts.ts";
 import { isFileError, isMissing } from "./file-errors.ts";
+import type { OwnTools } from "./own-tools.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
 import { takesFiles } from "./takes-files.ts";
 
@@ -124,20 +125,20 @@ export async function folderOf(
 export async function defaultHolderOf(place: {
   readonly data: string;
   readonly settings: () => Settings;
-  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly tools: Pick<OwnTools, "placed">;
 }): Promise<string | null> {
   // A missing or unreadable default folder holds no sign-in for Remove to take with it. One Codex
   // can't save in still can.
-  const own = (await unlessUnusable(codexFolder(place.codexEnv)))?.home;
+  const own = (await unlessUnusable(codexFolder(place.tools.placed("codex"))))?.home;
   return own === undefined ? null : defaultHolder(place.data, place.settings(), own);
 }
 
 const loginHomes = async (place: {
   readonly data: string;
-  readonly codexEnv: Readonly<Record<string, string>>;
+  readonly tools: Pick<OwnTools, "placed">;
 }) => ({
   data: await realpath(place.data),
-  own: (await signOutFolderOf(place.codexEnv))?.home,
+  own: (await signOutFolderOf(place.tools.placed("codex")))?.home,
 });
 
 /** `account`, and each other one on the same sign-in. */
@@ -153,7 +154,7 @@ export const onSameSignIn = async (
 export async function forgetDetails(
   place: {
     readonly data: string;
-    readonly codexEnv: Readonly<Record<string, string>>;
+    readonly tools: Pick<OwnTools, "placed">;
     readonly editSettings: SettingsKeeper["edit"];
   },
   account: CodexAccountRef,

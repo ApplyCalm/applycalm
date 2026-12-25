@@ -15,8 +15,7 @@ import {
   type TargetSources,
 } from "./helper-targets.ts";
 import { openCodeModels } from "./opencode.ts";
-import { PROVIDERS } from "./provider-catalog.ts";
-import { piInstallation } from "./provider-find.ts";
+import { piSetup } from "./pi-catalog.ts";
 import { harnessOf } from "./run-agent.ts";
 import { serveSettingsInfo, type SettingsInfoServices } from "./settings-ipc.ts";
 
@@ -30,7 +29,7 @@ async function codexModels(services: Services, account: string | null): Promise<
 }
 
 async function piModels(services: Services): Promise<HelperModel[]> {
-  const setup = piInstallation(PROVIDERS.pi, services.searchRoots);
+  const setup = piSetup(services);
   if (setup === undefined) throw new Error("Pi is missing");
   const check = inspectPi(setup, services.piKeys, services.runsDir);
   const models = parsePiModels(await Effect.runPromise(check, { signal: services.quitting }));

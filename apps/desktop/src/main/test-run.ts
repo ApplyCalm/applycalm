@@ -12,6 +12,7 @@ import type {
 } from "electron";
 import type { ShowIcon } from "./app-icon.ts";
 import type { DrawBanner } from "./telling.ts";
+import type { Encryption } from "./tool-secrets.ts";
 
 // Activity is held in memory, so a broken workspace cannot interrupt this read.
 export function activityCheck(userData: string | undefined) {
@@ -135,6 +136,24 @@ export function iconByFile(folder: string): ShowIcon {
         rmSync(shown);
       },
     };
+  };
+}
+
+const inKey = (bytes: Buffer) => Buffer.from(bytes.map((byte) => byte ^ 0x5a));
+
+/**
+ * Stands in for the system's key store in a hidden run, which must not open the owner's. A file named
+ * "no-encryption" in `folder` takes it away, and what it encrypts opens only while it is there.
+ */
+export function encryptionByFile(folder: string): Encryption {
+  const available = () => !existsSync(join(folder, "no-encryption"));
+  const needed = () => {
+    if (!available()) throw new Error("No encryption");
+  };
+  return {
+    available,
+    encrypt: (text) => (needed(), inKey(Buffer.from(text)).toString("base64")),
+    decrypt: (text) => (needed(), inKey(Buffer.from(text, "base64")).toString("utf8")),
   };
 }
 

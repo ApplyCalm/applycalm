@@ -29,6 +29,7 @@ import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { lockedOut } from "./sign-in-file.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
@@ -196,6 +197,10 @@ const noCodex: Harness<CodexNotFound> = { runTurn: () => missing, runSearch: () 
 /** The Codex Settings finds, or null when it finds none, and the model, effort and speed saved. */
 export interface CodexChoice {
   readonly program: string | null;
+  /** The environment of its runs, or undefined for the app's own. */
+  readonly env?: Readonly<Record<string, string>> | undefined;
+  /** The launch arguments the person typed. */
+  readonly args?: readonly string[] | undefined;
   /** The Codex account's home, or undefined for the person's own. */
   readonly home?: string | undefined;
   readonly model?: string | undefined;
@@ -221,7 +226,7 @@ export function chosenSetup(choice: CodexChoice) {
 }
 
 /** The account and traits an application picked, which a run uses in place of Settings'. */
-export type PickedCodex = Omit<CodexChoice, "program"> & {
+export type PickedCodex = Omit<CodexChoice, "program" | "env" | "args"> & {
   readonly openCode?: OpenCodeChoice;
   readonly piModel?: string;
   readonly cliModel?: string;
@@ -313,6 +318,7 @@ function codexOf(
     program,
     env: envFor(env, choice.home),
     ownSetup,
+    ...(choice.args === undefined ? {} : { args: choice.args }),
     ...chosenSetup(choice),
     ...(confirmed === undefined ? {} : { confirmedProvider: confirmed }),
   });
@@ -347,6 +353,23 @@ function fakeEnd(script: Omit<FakeTurn, "calls">, quitting: AbortSignal | undefi
   return { ...end, ...cue, ...taking, cued: fileAppears, ...late, ...hold, ...failed };
 }
 
+/** An application's pick names its own home, undefined for the person's own, and its traits. */
+const choiceOf = (settings: CodexChoice | undefined, picked: PickedCodex | undefined) =>
+  settings === undefined || picked === undefined
+    ? settings
+    : { ...picked, program: settings.program, env: settings.env, args: settings.args };
+
+/** A start that finds a saved value it cannot read fails as a turn does, and starts nothing. */
+function unlessUnreadable(make: () => Harness<unknown>): Harness<unknown> {
+  try {
+    return make();
+  } catch (error) {
+    if (!(error instanceof SecretUnreadable)) throw error;
+    const failed = Effect.fail(error);
+    return { runTurn: () => failed, runSearch: () => failed };
+  }
+}
+
 /**
  * The harness of each turn: the fake's next turn when `turns` is given, which hands its task to
  * `told` and each call's reply to `heard`, otherwise the selected OpenCode or Codex installation. A missing
@@ -374,7 +397,11 @@ export function importHarness(
     const end = { ...fakeEnd(script, callbacks.quitting), ownSetup };
     return fakeHarness(calls, end, callbacks.told, callbacks.heard);
   };
-  return (confirmed, ownSetup = false, picked) => {
+  const harnessFor = (
+    confirmed: ConfirmedProvider | undefined,
+    ownSetup: boolean,
+    picked: PickedCodex | undefined,
+  ): Harness<unknown> => {
     if (picked?.piModel) {
       const access = callbacks.pi?.();
       const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel, picked.effort);
@@ -383,8 +410,9 @@ export function importHarness(
       return { runTurn: fake.runTurn, runSearch: pi.runSearch };
     }
     if (picked?.cliModel) {
-      const cli = cliHarness((id) => callbacks.cli?.(id), picked.cliModel, picked.effort);
       const provider = cliOf(picked.cliModel);
+      const setup = provider && callbacks.cli?.(provider);
+      const cli = cliHarness(() => setup, picked.cliModel, picked.effort);
       if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
       return cliRuns.counting(provider, turns ? nextFake(turns) : cli);
     }
@@ -395,17 +423,15 @@ export function importHarness(
         ? nextFake(turns)
         : openCodeHarness(callbacks.openCode?.(), choice, callbacks.deletionFailed);
     }
-    const settings = callbacks.codex?.();
-    // An application's pick names its own home, undefined for the person's own, and its traits.
-    const choice =
-      settings === undefined || picked === undefined
-        ? settings
-        : { ...picked, program: settings.program };
+    const choice = choiceOf(callbacks.codex?.(), picked);
     if (!turns && !choice?.program?.trim()) return noCodex;
+    const own = choice?.env ?? env;
     const make = () =>
-      turns === undefined ? codexOf(env, choice, confirmed, ownSetup) : nextFake(turns, ownSetup);
+      turns === undefined ? codexOf(own, choice, confirmed, ownSetup) : nextFake(turns, ownSetup);
     // A home that no longer holds gets no check file, so its own check comes first.
-    const checked = () => sessionChecked(make(), env, callbacks.sessions, choice?.home);
+    const checked = () => sessionChecked(make(), own, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);
   };
+  return (confirmed, ownSetup = false, picked) =>
+    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked));
 }

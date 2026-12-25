@@ -114,8 +114,6 @@ export interface JobRunOptions
   readonly changed: (application: number) => void;
   /** The playbooks the app ships, which a fill turn's agent reads (ATS_PLAYBOOKS §1). */
   readonly playbooks: readonly Playbook[];
-  /** Whether the person explicitly opted into "Run this AI with my own setup" (§3.3). */
-  readonly ownSetup?: () => boolean;
   /** The forms on `application`'s line, on the tab `tabId` if given, which leaving work drops. */
   readonly heldForms: (application: number, tabId?: number) => ReadonlySet<string>;
   /** What a quit waits for besides the turns, which the page's calls add to. */

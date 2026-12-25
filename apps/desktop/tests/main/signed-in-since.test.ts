@@ -9,6 +9,7 @@ import { runAgent } from "../../src/main/run-agent.ts";
 import { settingsKeeper, readSettings } from "../../src/main/settings-store.ts";
 import { signedInSince } from "../../src/main/signed-in-since.ts";
 import type { Settings } from "../../src/shared/settings.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const home = mkdtempSync(join(tmpdir(), "applycalm-signed-in-"));
 after(() => rmSync(home, { recursive: true, force: true }));
@@ -20,7 +21,7 @@ const SETTINGS: Settings = {
   appearance: "light",
   signedIn: { claude: SIGNED_IN },
 };
-const since = signedInSince({ CODEX_HOME: home }, () => SETTINGS);
+const since = signedInSince(toolsOf({ CODEX_HOME: home }), () => SETTINGS);
 const WORK = "codex-0d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
 const OWN = { account: null, model: null, effort: null, serviceTier: null };
 const agentOf = (cliModel?: string) =>
@@ -47,7 +48,7 @@ void test("a sign-in of a Codex that keeps no file counts for its account alone"
   const codexAccounts = [{ id: WORK, name: "Work", home: empty }];
   const signedInTo = (signedIn: Record<string, string>) => {
     const settings: Settings = { ...SETTINGS, codexAccounts, signedIn };
-    const asks = signedInSince({ CODEX_HOME: empty }, () => settings);
+    const asks = signedInSince(toolsOf({ CODEX_HOME: empty }), () => settings);
     const of = (account: string | null) => runAgent(home, settings, { ...OWN, account });
     return Promise.all([asks(of(null), BEFORE), asks(of(WORK), BEFORE), asks(of(WORK), LATER)]);
   };

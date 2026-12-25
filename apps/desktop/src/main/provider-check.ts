@@ -4,18 +4,22 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type PiSetup, withoutPiKeys } from "@applycalm/harness-bridge/pi/harness";
+import { type Typed, withVariables } from "@applycalm/harness-bridge/typed";
 import type { ProviderId, ProviderInstallResult, ProviderOverview } from "../shared/providers.ts";
 import { scriptEnv, toolPaths } from "./provider-install-env.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { endGroup } from "./program-group.ts";
 import type { ProviderEntry } from "./provider-catalog.ts";
 import {
+  type Found,
   findTool,
   hasDesktopApp,
   piInstallation,
   readToolVersion,
   type SearchRoots,
+  type VersionRead,
 } from "./provider-find.ts";
+import { SecretUnreadable } from "./tool-secrets.ts";
 import { powershell } from "./windows-tools.ts";
 
 const INSTALL_TIMEOUT_MS = 5 * 60_000;
@@ -27,10 +31,11 @@ export function installScriptFor(entry: ProviderEntry, platform: NodeJS.Platform
 }
 
 // Pi 1.10.0 reads global settings before it handles --version.
-async function piVersion(pi: PiSetup) {
+async function piVersion(pi: PiSetup, variables: Typed["variables"]) {
   const home = await mkdtemp(join(tmpdir(), "applycalm-pi-"));
   try {
-    const env = { PATH: pi.path, PI_OFFLINE: "1", HOME: home, USERPROFILE: home };
+    const ours = { PATH: pi.path, PI_OFFLINE: "1", HOME: home, USERPROFILE: home };
+    const env = withVariables(ours, variables);
     return await readToolVersion(pi.program, env, pi.cli, home);
   } finally {
     await rm(home, { recursive: true, force: true });
@@ -48,14 +53,47 @@ function versionEnv(
   return { ...toolPaths(env, platform), MISE_OFFLINE: "1" };
 }
 
-/** Finds provider `entry`'s tool and reads its version. Codex takes the path the person set. */
+/** What the person set for a tool. Reading its variables can throw `SecretUnreadable`. */
+export interface OwnTool {
+  readonly path: string | null;
+  readonly variables: () => Typed["variables"];
+}
+const NOTHING_SET: OwnTool = { path: null, variables: () => ({}) };
+
+interface Checked {
+  readonly entry: ProviderEntry;
+  readonly platform: NodeJS.Platform;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** The version `found` prints when it starts with what the person set. */
+async function versionOf(
+  { entry, platform, env }: Checked,
+  found: Found,
+  pi: PiSetup | undefined,
+  own: OwnTool,
+): Promise<VersionRead> {
+  try {
+    const variables = own.variables();
+    if (pi) return await piVersion(pi, variables);
+    const start = withVariables(versionEnv(entry, env, platform), variables, platform);
+    return await readToolVersion(found.path, start);
+  } catch (error) {
+    // The page says which value it is. No start of the tool gets past it either.
+    if (error instanceof SecretUnreadable) return { kind: "error" };
+    throw error;
+  }
+}
+
+/** Finds provider `entry`'s tool, at the path the person set if any, and reads its version. */
 export async function checkProvider(
   entry: ProviderEntry,
   roots: SearchRoots,
   env: Readonly<Record<string, string>>,
-  configured: string | null,
+  set: OwnTool | null,
 ): Promise<ProviderOverview> {
-  const found = findTool(entry, roots, configured);
+  const own = set ?? NOTHING_SET;
+  const found = findTool(entry, roots, own.path);
   const known = {
     id: entry.id,
     desktopApp: hasDesktopApp(entry, roots),
@@ -74,9 +112,7 @@ export async function checkProvider(
       foundIn: found.foundIn,
     };
   }
-  const read = pi
-    ? await piVersion(pi)
-    : await readToolVersion(found.path, versionEnv(entry, env, roots.platform));
+  const read = await versionOf({ entry, platform: roots.platform, env }, found, pi, own);
   if (read.kind === "missing") {
     return { ...known, state: "missing", version: "", binaryPath: null, foundIn: null };
   }

@@ -21,6 +21,7 @@ import { searchRoots } from "../../src/main/provider-find.ts";
 import { providerSignIns, runsFolder } from "../../src/main/provider-sign-ins.ts";
 import { CLOSED } from "../../src/main/vendor-sign-in.ts";
 import type { ProviderSignInPage } from "../../src/shared/providers.ts";
+import { toolsOf } from "./tools-of.ts";
 
 const root = mkdtempSync(join(tmpdir(), "applycalm-provider-sign-ins-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -45,7 +46,7 @@ function computer(name: string, tool: CliProvider, limitMs?: number) {
   let heard: (() => void) | undefined;
   const signIns = providerSignIns({
     searchRoots: searchRoots({ path: "", home: "", providerRoot: folder, platform: "darwin" }),
-    codexEnv: { PATH: process.env["PATH"] ?? "", OPENAI_API_KEY: "sample" },
+    tools: toolsOf({ PATH: process.env["PATH"] ?? "", OPENAI_API_KEY: "sample" }),
     runsDir,
     cliCatalog: cliCatalog(),
     runs,

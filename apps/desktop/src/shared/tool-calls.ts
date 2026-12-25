@@ -1,0 +1,38 @@
+// The page's calls for what the person sets for a provider's own tool.
+import { Schema } from "effect";
+import type { ProviderId } from "./providers.ts";
+import { SettingsSchema } from "./settings.ts";
+import type { ToolChange } from "./tool-setup.ts";
+
+/** What became of a change: the settings with it, or no change where nothing can encrypt a value. */
+const ToolSavedSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("saved"), settings: SettingsSchema }),
+  Schema.Struct({ kind: Schema.Literal("noEncryption") }),
+]);
+export type ToolSaved = typeof ToolSavedSchema.Type;
+export const parseToolSaved = Schema.decodeUnknownSync(ToolSavedSchema);
+
+/** What is wrong with a provider's saved fields on this computer now. */
+const ToolCheckSchema = Schema.Struct({
+  path: Schema.optionalKey(Schema.Literals(["noFile", "notRunnable"])),
+  home: Schema.optionalKey(Schema.Literals(["notWhole", "noFolder", "notFolder"])),
+  /** The sensitive variables whose saved value cannot be read, by name. */
+  unreadable: Schema.Array(Schema.String),
+  /** Whether this computer can encrypt a value. Without it, none is stored as sensitive. */
+  encrypts: Schema.Boolean,
+});
+export type ToolCheck = typeof ToolCheckSchema.Type;
+export const parseToolCheck = Schema.decodeUnknownSync(ToolCheckSchema);
+
+/** The IPC channels behind `ToolSetupBridge`. */
+export const TOOL_CHANNELS = {
+  change: "settings:tool-change",
+  check: "settings:tool-check",
+} as const;
+
+export interface ToolSetupBridge {
+  /** Saves the fields given for one provider. Each start of its tool from then on uses them. */
+  readonly changeTool: (change: ToolChange) => Promise<ToolSaved>;
+  /** Looks at what is saved for provider `id`. It starts nothing. */
+  readonly checkTool: (id: ProviderId) => Promise<ToolCheck>;
+}

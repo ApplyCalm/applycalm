@@ -20,9 +20,9 @@ import type { SettingsInfoServices } from "./settings-ipc.ts";
 
 /** Codex's environment in `account`'s home, the person's own when null, checked just before use. */
 export const envOf = (
-  services: Pick<SettingsInfoServices, "data" | "settings" | "codexEnv">,
+  services: Pick<SettingsInfoServices, "data" | "settings" | "tools">,
   account: CodexAccountRef,
-) => accountEnv(services.data, services.settings(), account, services.codexEnv);
+) => accountEnv(services.data, services.settings(), account, services.tools.codexEnv());
 
 /** The Codex Settings and the runs use: the path the person set, or the one ApplyCalm finds. */
 export function codexConfig(services: Pick<SettingsInfoServices, "settings" | "searchRoots">) {
@@ -32,6 +32,15 @@ export function codexConfig(services: Pick<SettingsInfoServices, "settings" | "s
   const found = findTool(PROVIDERS.codex, services.searchRoots, configuredPath);
   return { binaryPath: found?.path ?? null, configuredPath, selectedModel };
 }
+
+/** What each start of Codex from Settings takes. It throws `SecretUnreadable`. */
+export const startOf = (
+  services: Pick<SettingsInfoServices, "settings" | "searchRoots" | "tools" | "runsDir">,
+) => ({
+  binaryPath: codexConfig(services).binaryPath,
+  args: services.tools.typed("codex").args,
+  runsDir: services.runsDir,
+});
 
 /**
  * A default folder ApplyCalm can't use, with the sign-in Codex still reads there. Removing a sign-in
@@ -82,6 +91,7 @@ async function checkedOverview(
     homeStillMatches,
     ...cfg,
     env: folder.missing ? profile : { ...env, CODEX_HOME: folder.home },
+    args: services.tools.typed("codex").args,
     runsDir: services.runsDir,
     details: showsDetails(services.settings(), account),
     signal: verification?.signal ?? services.quitting,
@@ -93,7 +103,8 @@ async function checkedOverview(
   const overview = id === undefined ? found : { ...found, defaultId: id };
   if (!services.settings().codexAccounts?.length) return overview;
   // A broken default folder has no usable login to share with an account.
-  const own = account === null ? folder.home : (await folderOf(services.codexEnv))?.home;
+  const own =
+    account === null ? folder.home : (await folderOf(services.tools.placed("codex")))?.home;
   if (own === undefined) return overview;
   const aliases = await defaultAliases(services.data, services.settings(), own);
   return { ...overview, defaultAliases: aliases };
@@ -116,6 +127,7 @@ export async function signOutOf(
 ): Promise<CodexSignOutResult> {
   try {
     return await services.signIns.signOut(async (signal): Promise<CodexSignOutResult> => {
+      await services.tools.saving.idle();
       const cfg = codexConfig(services);
       const env = await envOf(services, account);
       if (env === undefined) return { kind: "homeChanged", overview: homeChangedOverview(cfg) };
@@ -136,9 +148,8 @@ export async function signOutOf(
           await Promise.allSettled([forgetDetails(services, account)]);
           const confirmed = await runCodexSignOut(
             {
-              binaryPath: cfg.binaryPath,
+              ...startOf(services),
               env: { ...env, CODEX_HOME: home },
-              runsDir: services.runsDir,
               signal,
             },
             home,

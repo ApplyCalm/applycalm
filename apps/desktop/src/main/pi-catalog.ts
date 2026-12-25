@@ -1,14 +1,26 @@
 import { Effect } from "effect";
-import { inspectPi } from "@applycalm/harness-bridge/pi/harness";
+import { inspectPi, type PiSetup } from "@applycalm/harness-bridge/pi/harness";
 import { parsePiModels, type PiModels } from "../shared/settings.ts";
 import type { KnownStore } from "./known-providers.ts";
+import type { OwnTools } from "./own-tools.ts";
 import { PROVIDERS } from "./provider-catalog.ts";
-import { piInstallation, type SearchRoots } from "./provider-find.ts";
+import { findTool, piInstallation, type SearchRoots } from "./provider-find.ts";
 
-interface PiServices {
+interface PiPlace {
   readonly searchRoots: SearchRoots;
+  readonly tools: Pick<OwnTools, "path" | "typed">;
+}
+
+interface PiServices extends PiPlace {
   readonly piKeys: Readonly<Record<string, string>>;
   readonly runsDir: string;
+}
+
+/** The Pi each start runs, with what the person typed for it. */
+export function piSetup({ searchRoots, tools }: PiPlace): PiSetup | undefined {
+  const found = findTool(PROVIDERS.pi, searchRoots, tools.path("pi"));
+  const pi = piInstallation(PROVIDERS.pi, searchRoots, found);
+  return pi && { ...pi, typed: tools.typed("pi") };
 }
 
 /** Why a read ended that the page still waits for. */
@@ -56,7 +68,7 @@ export function piCatalog(known?: KnownStore) {
   }
 
   async function ask(services: PiServices, closed: AbortSignal, refresh: boolean) {
-    const setup = piInstallation(PROVIDERS.pi, services.searchRoots);
+    const setup = piSetup(services);
     if (!setup) {
       // A standalone probe can miss Pi while a job still uses its warm menu.
       if (refresh) levels = new Map();

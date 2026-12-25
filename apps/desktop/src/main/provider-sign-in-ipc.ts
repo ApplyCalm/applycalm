@@ -15,7 +15,7 @@ import { CLOSED } from "./vendor-sign-in.ts";
 /** Serves them, and answers how the app's quit ends those still running. */
 export function serveProviderSignIns(
   window: BrowserWindow,
-  services: CliServices & Pick<SignInServices, "cliCatalog" | "signInChanged">,
+  services: CliServices & Pick<SignInServices, "cliCatalog" | "signInChanged" | "tools">,
 ): () => Promise<void> {
   const closed = new AbortController();
   window.once("closed", () => closed.abort(CLOSED));

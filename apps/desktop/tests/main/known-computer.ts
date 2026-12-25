@@ -9,6 +9,7 @@ import { searchRoots } from "../../src/main/provider-find.ts";
 import type { ProviderId, ProviderOverview } from "../../src/shared/providers.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import type { CodexOverview } from "../../src/shared/settings-info.ts";
+import { toolsOf } from "./tools-of.ts";
 
 export const root = mkdtempSync(join(tmpdir(), "applycalm-known-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -35,7 +36,7 @@ export function computer(name: string) {
       providerRoot: join(data, "providers"),
       platform: "darwin",
     }),
-    codexEnv: { CODEX_HOME: homes.own },
+    tools: toolsOf({ CODEX_HOME: homes.own }, () => settings),
     settings: (): Settings => settings,
   };
   let settings: Settings = {
