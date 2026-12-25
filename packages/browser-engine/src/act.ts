@@ -25,6 +25,7 @@ import {
   type Element as Control,
   type GuardPlaybook,
   listButton,
+  onlyTheirs,
   pressedByBrowser,
 } from "./guard/act.ts";
 import { controlOfRef } from "./labelled-control.ts";
@@ -281,7 +282,11 @@ async function readControl(element: ElementHandle, on: OnElement): Promise<Contr
   const read = await controlOfRef(on.tab, on.act.ref, element, on.seen);
   const control = { ...read, persons: on.persons };
   if (on.act.kind !== "select" || !listButton(control)) return control;
-  return { ...control, ...(await wordsAtButton(on.tab, on.all, on.act.ref)) };
+  const { asks = control.name, ...words } = await wordsAtButton(on.tab, on.all, on.act.ref);
+  const asked = { ...control, ...words };
+  // An answer in its name may hide what it asks, as in "Number 5", so its label is judged too.
+  const persons = onlyTheirs({ ...asked, name: asks, role: "combobox" });
+  return persons ? { ...asked, persons } : asked;
 }
 
 /** An element, the frame that holds it, and the address whose site it is on (frame-site.ts). */

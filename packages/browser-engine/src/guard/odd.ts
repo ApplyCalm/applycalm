@@ -123,13 +123,16 @@ const latinOf = (text: string): string =>
     return LATIN.test(plain) ? plain : char;
   }).join("");
 
+// ASCII but its controls, none of which any rule above takes for odd, so most words are read once.
+const PLAIN = /^[\t\n\r -~]*$/;
+
 /**
  * Whether `text` holds an odd character as the page wrote it, in the form NFKC gives it, as
  * "𝐈𝐁" reads "IB", or with its letters NFKC makes Latin written so. A pile is found first, as NFKC
  * takes a time that grows with a pile's square.
  */
 export const holdsOdd = (text: string): boolean =>
-  oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text));
+  !PLAIN.test(text) && (oddIn(text) || oddIn(text.normalize("NFKC")) || oddIn(latinOf(text)));
 
 /**
  * Whether the name of a button that gives an answer holds an odd character or a word of two scripts,

@@ -221,6 +221,7 @@ export async function hideValues(
     guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
   const captions = await captionsOf(tab, tree, shown);
+  if (captions === undefined) return undefined;
   guarded.push(...captions);
   const theirs = [...withHolders(fields, marked), ...captions];
   const unchosen = await unchosenOf(tab, theirs);

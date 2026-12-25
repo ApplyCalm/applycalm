@@ -10,16 +10,23 @@ import { actsReadInHost } from "./tab-host-run.ts";
 const forms = await startFormServer();
 after(() => forms.close());
 
-const ORDINARY = ["Open School", "Colour Red", "Add another", "Submit"];
+const HIDDEN = ["[hidden]", "Place of issue [hidden]", "Authority [hidden]", "Select", "[hidden]"];
+const ORDINARY = ["Open School", "Colour Red"];
+// The agent was refused here, so what the button shows stays hidden, picked or not.
+const REFUSED = "Number [hidden]";
+const LAST = ["Add another", "Submit"];
 
 /** The names of the buttons the read of `address` shows, after the agent tried to pick in one. */
 async function buttonsIn(name: string, hash = "") {
   const { answers, tree } = await actsReadInHost(
     freshFolder(name),
     `${forms.pageUrl("list-captions")}${hash}`,
-    [{ kind: "select", role: "button", name: "[hidden]", option: "Mill Office" }],
+    [
+      { kind: "select", role: "button", name: "[hidden]", option: "Mill Office" },
+      { kind: "select", role: "button", name: "Number Select", option: "5" },
+    ],
   );
-  for (const picked of ["Orchard Lane", "Town Hall", "Mill Office"])
+  for (const picked of ["Orchard Lane", "Town Hall", "Mill Office", "Harbour House", "1990"])
     assert.ok(
       !tree.replace("Gardener - Orchard Lane", "").includes(picked),
       `${picked} in ${tree}`,
@@ -33,8 +40,8 @@ void test(
   LIMIT,
   async () => {
     assert.deepEqual(await buttonsIn("list-captions"), {
-      answers: [{ refused: "sensitive_field" }],
-      names: ["[hidden]", "Place of issue [hidden]", "Authority [hidden]", "Select", ...ORDINARY],
+      answers: [{ refused: "sensitive_field" }, { refused: "sensitive_field" }],
+      names: [...HIDDEN, ...ORDINARY, REFUSED, ...LAST],
     });
   },
 );
@@ -44,6 +51,15 @@ void test(
   LIMIT,
   async () => {
     const { names } = await buttonsIn("list-captions-broken", "#broken");
-    assert.deepEqual(names, ["[hidden]", "[hidden]", "[hidden]", "Select", ...ORDINARY]);
+    // No label is told apart from the answer there, so the names are hidden whole.
+    const whole = [...HIDDEN, ...ORDINARY, REFUSED, ...LAST].map((shown) =>
+      shown.includes("[hidden]") ? "[hidden]" : shown,
+    );
+    assert.deepEqual(names, whole);
   },
 );
+
+void test("a button drawn anew while its answer is judged is read again", LIMIT, async () => {
+  const { names } = await buttonsIn("list-captions-redraws", "#redraws");
+  assert.deepEqual(names, [...HIDDEN, ...ORDINARY, REFUSED, "[hidden]", ...LAST]);
+});

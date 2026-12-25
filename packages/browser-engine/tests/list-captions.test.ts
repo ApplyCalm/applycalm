@@ -58,6 +58,21 @@ void test("a button with nothing picked in it hides nothing", () => {
   assert.deepEqual(answerIn("Issued by", undefined), []);
 });
 
+void test("an answer a name holds beside what the button shows is hidden, picked or not", () => {
+  for (const [name, said] of [
+    ["Issued by Town Hall", marks("Issued by")],
+    ["Issued by Town Hall Select", marks("Select", "Issued by")],
+    ["Town Hall Select", marks("Select")],
+  ] as const)
+    assert.deepEqual(answerIn(name, said), [name], name);
+  for (const [name, said] of [
+    ["Passport number Select", marks("Select", "Passport number")],
+    ["Where was it issued? Select", marks("Select", "Where was it issued?")],
+    ["Issued by Select", marks("Select")],
+  ] as const)
+    assert.deepEqual(answerIn(name, said), [], name);
+});
+
 void test("an answer beside a question that names what it asks is hidden with it", () => {
   for (const name of ["Month of birth May", "May Month of birth", "Date of birth 17 May"])
     assert.deepEqual(answerIn(name, marks(name)), [name], name);

@@ -27,6 +27,12 @@
         <span>Series</span>
         <button type="button" aria-haspopup="listbox">Select</button>
       </div>
+      <div>
+        <span>Issued by</span>
+        <button type="button" aria-haspopup="listbox" style="pointer-events: none">
+          Harbour House
+        </button>
+      </div>
       <h2>Your last training</h2>
       <div>
         <span>Issued by</span>
@@ -38,13 +44,45 @@
           Red
         </button>
       </div>
+      <div role="group" aria-label="Passport">
+        <span id="number">Number</span>
+        <button id="five" type="button" aria-haspopup="listbox" aria-labelledby="number five">
+          Select
+        </button>
+        <ul role="listbox" hidden>
+          <li role="option">5</li>
+        </ul>
+      </div>
+      <button id="year" type="button" aria-haspopup="listbox" autocomplete="bday-year" hidden>
+        1990
+      </button>
       <button type="button">Add another</button>
       <button>Submit</button>
     </form>
     <script>
+      window.kept = () => ({});
       // A page whose own code leaves the guard no way to ask a button for its labels.
       if (location.hash === "#broken") delete HTMLButtonElement.prototype.labels;
-      window.kept = () => ({});
+      // A page that draws a button anew while the read asks for its labels.
+      if (location.hash === "#redraws") {
+        const labels = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "labels");
+        let isDrawn = true;
+        window.kept = () => {
+          document.getElementById("year").hidden = false;
+          isDrawn = false;
+          return {};
+        };
+        Object.defineProperty(HTMLButtonElement.prototype, "labels", {
+          ...labels,
+          get() {
+            if (this.id === "year" && !isDrawn) {
+              isDrawn = true;
+              setTimeout(() => this.replaceWith(this.cloneNode(true)));
+            }
+            return labels.get.call(this);
+          },
+        });
+      }
     </script>
   </body>
 </html>
