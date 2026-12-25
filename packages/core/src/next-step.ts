@@ -6,6 +6,7 @@ import { type DueTurn, dueTurn } from "./fit.ts";
 import { leftToPerson } from "./resume.ts";
 import { leftUndone, runsOf } from "./runs.ts";
 import { resting } from "./settle.ts";
+import { askedTailoring } from "./tailor-ask.ts";
 import { waitsInLine } from "./waiting-line.ts";
 
 /** The turns that use the tab. The search goes on to a turn that opens the page it found. */
@@ -33,8 +34,19 @@ export const nextStep = (application: number, persons = false) =>
     return waits;
   });
 
+/** Whether the turn that `application` waits in the line for is what the person answered `waits` with:
+ * a retry of what stopped the agent, or their comments on its changes to the CV. */
+const answered = (application: number, { kind }: Attention) =>
+  Effect.gen(function* () {
+    if (!(yield* waitsInLine(application))) return false;
+    if (kind === "failed" || kind === "agent") return true;
+    return kind === "cvChanges" && (yield* askedTailoring(application)) !== undefined;
+  });
+
 /** What `application` waits on the person for now, a next step that has not started among it. */
 export const waitsOrNext = (application: number, persons = false) =>
   Effect.gen(function* () {
-    return (yield* attentionOf(application)) ?? (yield* nextStep(application, persons));
+    const waits = yield* attentionOf(application);
+    if (waits === undefined) return yield* nextStep(application, persons);
+    return (yield* answered(application, waits)) ? undefined : waits;
   });

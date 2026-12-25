@@ -4,12 +4,14 @@ import { test } from "node:test";
 import { addApplication } from "../src/applications.ts";
 import { chooseCv, proposeCv } from "../src/fit.ts";
 import { leaveLine } from "../src/leave-line.ts";
-import { nextStep } from "../src/next-step.ts";
+import { nextStep, waitsOrNext } from "../src/next-step.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import type { RunEndNote } from "../src/run-events.ts";
 import { tabWithPerson } from "../src/resume.ts";
 import { endRun, runsOf, startRun } from "../src/runs.ts";
 import { setSettled } from "../src/settle.ts";
+import { askForChanges } from "../src/tailor-ask.ts";
+import { keepTailoring } from "../src/tailor.ts";
 import { setSnoozed } from "../src/threads.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { joinLine } from "../src/waiting-line.ts";
@@ -92,6 +94,33 @@ void test("a step in the line or of an application put aside waits on purpose", 
     assert.deepEqual(await next(folder, application, NOW + 11 * MINUTE), waits);
     await inStore(folder, setSettled(application, true));
     assert.equal(await next(folder, application, NOW + 11 * MINUTE), undefined);
+  }));
+
+void test("what the person asked the next turn for waits on them no more while it stands in the line", () =>
+  inFolder(async (folder) => {
+    const asks = (application: number) => inStore(folder, waitsOrNext(application));
+    const failed = await approved(folder);
+    const run = await inStore(folder, startRun(failed, "codex"));
+    await inStore(folder, endRun(run, "failed", { kind: "ended", reason: "stopped" }));
+    assert.equal((await asks(failed))?.kind, "failed");
+    await inStore(folder, joinLine(failed, {}));
+    assert.equal(await asks(failed), undefined);
+    await inStore(folder, leaveLine(failed));
+    assert.equal((await asks(failed))?.kind, "failed");
+
+    const { application } = await chosen(folder);
+    const tailors = await atTime(folder, NOW, startRun(application, "codex"));
+    const patches = [{ kind: "replace_summary" as const, text: "Draws maps.", cites: [1] }];
+    await inStore(folder, keepTailoring(tailors, patches));
+    await inStore(folder, endRun(tailors, "ended"));
+    // A turn on something else leaves the changes to the person.
+    await inStore(folder, joinLine(application, {}));
+    assert.equal((await asks(application))?.kind, "cvChanges");
+    const comments = [{ index: 0, line: "Draws maps.", text: "Shorter" }];
+    await inStore(folder, askForChanges(application, { comments, dropped: [] }));
+    assert.equal(await asks(application), undefined);
+    await inStore(folder, leaveLine(application));
+    assert.equal((await asks(application))?.kind, "cvChanges");
   }));
 
 void test("no step waits before a first turn, once the job is closed or after the person applied", () =>
