@@ -11,7 +11,7 @@ export const SLOVAK: LanguageWords = {
     "kreditná karta, kreditnej karty, platobná karta, platobnej karty, debetná karta, číslo karty, držiteľ karty",
   ],
   documents:
-    "=pas, pasu, cestovný pas, občiansky preukaz, občianskeho preukazu, vodičský preukaz, vodičského preukazu, povolenie na pobyt, povolenia na pobyt, doklad totožnosti, dokladu totožnosti, cestovný doklad, cestovného dokladu",
+    "=pas, pasu, cestovný pas, občiansky preukaz, občianskeho preukazu, vodičský preukaz, vodičského preukazu, povolenie na pobyt, povolenia na pobyt, doklad totožnosti, dokladu totožnosti, cestovný doklad, cestovného dokladu, doklad preukazujúci totožnosť, preukaz totožnosti, preukazu totožnosti",
   accounts: "účet, účtu, karta, karty",
   numbers: "číslo, čísla, č, čís",
   endings: [

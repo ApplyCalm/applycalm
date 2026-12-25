@@ -11,7 +11,7 @@ export const CROATIAN: LanguageWords = {
     "kreditna kartica, kreditne kartice, debitna kartica, debitne kartice, bankovna kartica, broj kartice, vlasnik kartice",
   ],
   documents:
-    "putovnic*, osobna iskaznica, osobne iskaznice, vozačka dozvola, vozačke dozvole, dozvola boravka, dozvole boravka, boravišna dozvola, boravišne dozvole, putna isprava, putne isprave",
+    "putovnic*, osobna iskaznica, osobne iskaznice, vozačka dozvola, vozačke dozvole, dozvola boravka, dozvole boravka, boravišna dozvola, boravišne dozvole, putna isprava, putne isprave, isprava kojom se dokazuje identitet, dokument kojim se dokazuje identitet, osobna isprava, osobne isprave, identifikacijska isprava, identifikacijske isprave, identifikacijski dokument",
   accounts: "račun, računa, kartica, kartice",
   numbers: "broj, br",
   endings: [

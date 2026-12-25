@@ -15,6 +15,7 @@ testLanguage(DANISH, {
     "ID card number: ID-kortnummer | Identitetskortets nummer | Legitimationsnummer",
     "driving licence number: Kørekortnummer",
     "residence permit number: Nummer på opholdstilladelse | Opholdskortnummer | Rejsedokumentnummer",
+    "document that proves who a person is: Nummer < Identitetsbevis | Nummer < Identitetsdokument | Nummer < ID bevis",
   ],
   ordinary: [
     "name: Fornavn | Efternavn | Navn",

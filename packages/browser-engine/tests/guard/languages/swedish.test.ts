@@ -16,6 +16,7 @@ testLanguage(SWEDISH, {
     "driving licence number: Körkortsnummer",
     "residence permit number: Nummer på uppehållstillstånd | Uppehållskortets nummer | Resedokumentets nummer",
     "personal number: Personnumret",
+    "document that proves who a person is: Nummer < Identitetshandling | Nummer < Identitetsdokument | Nummer < ID handling",
   ],
   ordinary: [
     "name: Förnamn | Efternamn | Namn",

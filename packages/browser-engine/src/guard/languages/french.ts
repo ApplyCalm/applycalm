@@ -13,7 +13,7 @@ export const FRENCH: LanguageWords = {
   ],
   capitals: "NIR, NAS, RIB, CNI, NISS",
   documents:
-    "passeport*, carte d'identité, carte nationale d'identité, pièce d'identité, document d'identité, permis de conduire, titre de séjour, carte de séjour, carte de résident, document de voyage",
+    "passeport*, carte d'identité, carte nationale d'identité, pièce d'identité, document d'identité, permis de conduire, titre de séjour, carte de séjour, carte de résident, document de voyage, justificatif d'identité, pièce justificative d'identité, preuve d'identité, document attestant de l'identité, document justifiant de l'identité",
   accounts: "compte, carte",
   numbers: "numéro, nr, num",
   endings: ["s, x, e, es"],

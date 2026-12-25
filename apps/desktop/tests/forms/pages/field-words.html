@@ -12,6 +12,8 @@
     <script>
       const COUNTRIES = ["Andorra", "Jordan", "Oman"];
       const field = (label) => `<p><label>${label} <input /></label></p>`;
+      const group = (title) =>
+        `<fieldset><legend>${title}</legend>${field("Number")}${field("Date")}</fieldset>`;
       // A list no label names, right after another field.
       const list = (first, others, chosen = first) =>
         `<p><select>${[first, ...others]
@@ -36,6 +38,9 @@
           list("Select country of birth", COUNTRIES, "Jordan"),
         ],
         passport: () => [field("Passport number"), list("Select country", COUNTRIES)],
+        id: () => [group("ID")],
+        proof: () => [group("Документ, що посвідчує особу")],
+        job: () => [group("Job ID")],
       };
       const show = new URLSearchParams(location.search).get("show");
       document.querySelector("form").innerHTML = SHOWN[show]().join("");

@@ -13,7 +13,7 @@ export const SWEDISH: LanguageWords = {
     "passnummer*",
   ],
   documents:
-    "=pass, passet, id kort*, identitetskort*, legitimation*, körkort*, uppehållstillstånd*, uppehållskort*, resedokument*",
+    "=pass, passet, id kort*, identitetskort*, legitimation*, körkort*, uppehållstillstånd*, uppehållskort*, resedokument*, identitetshandling*, identitetsdokument*, id handling*",
   accounts: "konto, kontot, kontots, kortet",
   numbers: "nummer*, numret, nr",
   endings: ["en, et, er, erna, n, t, na, or, orna, ar, arna", "s"],

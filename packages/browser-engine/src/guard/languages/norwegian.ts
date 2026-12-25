@@ -13,7 +13,7 @@ export const NORWEGIAN: LanguageWords = {
     "passnummer*",
   ],
   documents:
-    "=pass, passet, id kort*, identitetskort*, legitimasjon*, førerkort*, oppholdstillatelse*, oppholdskort*, reisedokument*",
+    "=pass, passet, id kort*, identitetskort*, legitimasjon*, førerkort*, oppholdstillatelse*, oppholdskort*, reisedokument*, identitetsbevis*, identitetsdokument*, id bevis*",
   accounts: "konto, kontoen, kortet",
   numbers: "nummer*, nr",
   endings: ["en, et, er, ene, n, t, e", "s"],

@@ -12,7 +12,7 @@ export const DANISH: LanguageWords = {
     "kreditkort*, betalingskort*, dankort*, bankkort*, kortnummer*, kortholder*",
   ],
   documents:
-    "=pas, passet, id kort*, identitetskort*, legitimation*, kørekort*, opholdstilladelse*, opholdskort*, rejsedokument*",
+    "=pas, passet, id kort*, identitetskort*, legitimation*, kørekort*, opholdstilladelse*, opholdskort*, rejsedokument*, identitetsbevis*, identitetsdokument*, id bevis*",
   accounts: "konto, kontoen, kortet",
   numbers: "nummer*, nr",
   endings: ["en, et, er, erne, n, t, e", "s"],

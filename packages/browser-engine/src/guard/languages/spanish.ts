@@ -13,7 +13,7 @@ export const SPANISH: LanguageWords = {
   ],
   capitals: "DNI, NIE, NIF, RFC, RUT, NSS",
   documents:
-    "pasaporte*, carnet de conducir, carné de conducir, permiso de conducir, licencia de conducir, carnet de identidad, permiso de residencia, tarjeta de residencia, documento de viaje",
+    "pasaporte*, carnet de conducir, carné de conducir, permiso de conducir, licencia de conducir, carnet de identidad, permiso de residencia, tarjeta de residencia, documento de viaje, documento de identidad, documento de identificación, documento acreditativo de identidad, documento que acredite la identidad, documento que acredite su identidad, prueba de identidad",
   accounts: "cuenta, cta, tarjeta",
   numbers: "número, núm, nro, nr",
   endings: ["s, es"],

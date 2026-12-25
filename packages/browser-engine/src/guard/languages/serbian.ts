@@ -15,7 +15,7 @@ export const SERBIAN: LanguageWords = {
     "kreditna kartica, platna kartica, broj kartice, vlasnik kartice",
   ],
   documents:
-    "пасош*, личне карте, лична карта, возачке дозволе, возачка дозвола, боравишне дозволе, боравишна дозвола, путне исправе, pasoš*, lične karte, lična karta, vozačke dozvole, vozačka dozvola, boravišne dozvole, boravišna dozvola, putne isprave",
+    "пасош*, личне карте, лична карта, возачке дозволе, возачка дозвола, боравишне дозволе, боравишна дозвола, путне исправе, pasoš*, lične karte, lična karta, vozačke dozvole, vozačka dozvola, boravišne dozvole, boravišna dozvola, putne isprave, документ којим се доказује идентитет, лични документ, лична исправа, личне исправе, идентификациони документ, dokument kojim se dokazuje identitet, lični dokument, lična isprava, lične isprave, identifikacioni dokument",
   accounts: "рачун, рачуна, картица, картице, račun, računa, kartica, kartice",
   numbers: "број, бр, broj, br",
   endings: [

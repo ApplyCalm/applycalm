@@ -15,6 +15,7 @@ testLanguage(FRENCH, {
     "ID card number: Numéro de votre carte d'identité | N° de carte nationale d’identité | Numéro de pièce d'identité | Numéro du document d'identité | CNI",
     "driving licence number: Numéro de permis de conduire | N° < Permis de conduire",
     "residence permit number: Numéro de titre de séjour | N° de la carte de séjour | N° de carte de résident | Numéro du document de voyage",
+    "document that proves who a person is: Numéro < Justificatif d'identité | Numéro < Pièce justificative d'identité | Numéro < Preuve d'identité | Numéro < Document attestant de l'identité | Numéro < Document justifiant de l'identité",
   ],
   ordinary: [
     "a number in a group that holds the word for not: Numéro < Si vous n'avez pas de poste précis",

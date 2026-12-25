@@ -14,6 +14,7 @@ testLanguage(MALAY, {
     "passport number: Nombor pasport | No. pasport | No pasport | Nombor < Pasport",
     "driving licence number: Nombor lesen memandu",
     "residence permit number: Nombor permit pemastautin | Nombor pas pekerjaan",
+    "document that proves who a person is: Nombor < Dokumen pengenalan | Nombor < Bukti pengenalan | Nombor < Dokumen pengenalan diri",
   ],
   ordinary: [
     "name: Nama penuh | Nama pertama | Nama keluarga",

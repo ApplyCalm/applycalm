@@ -16,6 +16,7 @@ testLanguage(SPANISH, {
     "passport number: Número de pasaporte | Nro. de pasaporte | Pasaporte n.º | Núm. de pasaporte | Número < Pasaporte",
     "driving licence number: Número del carnet de conducir | Número de carné de conducir | Número del permiso de conducir | Número de licencia de conducir",
     "ID card or residence number: Número de carnet de identidad | Número de permiso de residencia | Número de tarjeta de residencia | Número del documento de viaje",
+    "document that proves who a person is: Número < Documento de identificación | Número < Documento de identidad | Número < Documento acreditativo de identidad | Número < Documento que acredite la identidad | Número < Documento que acredite su identidad | Número < Prueba de identidad",
   ],
   ordinary: [
     "patent number: Número de patente",

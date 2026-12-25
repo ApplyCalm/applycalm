@@ -12,7 +12,7 @@ export const DUTCH: LanguageWords = {
     "creditcard*, kredietkaart*, betaalkaart*, bankpas*, kaartnummer*, kaarthouder*, pasnummer*",
   ],
   documents:
-    "paspoort*, identiteitskaart*, identiteitsbewijs*, id kaart, rijbewijs*, verblijfsvergunning*, verblijfsdocument*, reisdocument*, legitimatie*",
+    "paspoort*, identiteitskaart*, identiteitsbewijs*, id kaart, rijbewijs*, verblijfsvergunning*, verblijfsdocument*, reisdocument*, legitimatie*, identiteitsdocument*",
   accounts: "rekening, rek, kaart",
   numbers: "nummer*, nr",
   endings: ["s, en, n, e, je, jes"],

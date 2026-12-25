@@ -13,6 +13,7 @@ testLanguage(ESTONIAN, {
     "passport number: Passi number | Number < Pass | Passi nr",
     "ID card or licence number: ID-kaardi number | Isikutunnistuse number | Juhiloa number | Number < Juhiluba",
     "residence permit number: Elamisloa number | Number < Elamisluba | Reisidokumendi number",
+    "document that proves who a person is: Number < Isikut tõendav dokument | Number < Isikut tõendava dokumendi",
   ],
   ordinary: [
     "name: Eesnimi | Perekonnanimi | Nimi",

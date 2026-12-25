@@ -13,7 +13,7 @@ export const PORTUGUESE: LanguageWords = {
   ],
   capitals: "RG, NIF, NISS, NIB, CTPS, BI",
   documents:
-    "passaporte*, carteira de motorista, carteira de habilitação, cnh, carteira de trabalho, carteira de identidade, carta de condução, autorização de residência, título de residência, documento de viagem",
+    "passaporte*, carteira de motorista, carteira de habilitação, cnh, carteira de trabalho, carteira de identidade, carta de condução, autorização de residência, título de residência, documento de viagem, documento de identidade, documento de identificação, comprovante de identidade, comprovativo de identidade, prova de identidade",
   accounts: "conta, cartão, cartões",
   numbers: "número, núm, nro, nr",
   endings: ["s, es"],

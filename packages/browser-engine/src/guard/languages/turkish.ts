@@ -12,7 +12,7 @@ export const TURKISH: LanguageWords = {
     "kredi kart*, banka kart*, kart numara*, kart no, kart sahib*, son kullanma tarihi",
   ],
   documents:
-    "pasaport*, nüfus cüzdan*, kimlik kart*, kimlik belge*, sürücü belge*, ehliyet*, ikamet izni*, oturum izni*, oturma izni*, seyahat belge*",
+    "pasaport*, nüfus cüzdan*, kimlik kart*, kimlik belge*, sürücü belge*, ehliyet*, ikamet izni*, oturum izni*, oturma izni*, seyahat belge*, kimliği kanıtlayan belge*, kimliği ispatlayan belge*, kimlik kanıt*",
   accounts: "hesap, hesab*, kart, kartın*",
   numbers: "numara*, seri no",
   endings: [

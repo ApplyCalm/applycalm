@@ -14,7 +14,7 @@ export const GERMAN: LanguageWords = {
     "passnummer*",
   ],
   documents:
-    "=pass, zum pass, passes, reisepass*, personalausweis*, ausweis*, führerschein*, fuehrerschein*, aufenthaltstitel*, aufenthaltserlaubnis*, aufenthaltsgenehmigung*, reisedokument*",
+    "=pass, zum pass, passes, reisepass*, personalausweis*, ausweis*, führerschein*, fuehrerschein*, aufenthaltstitel*, aufenthaltserlaubnis*, aufenthaltsgenehmigung*, reisedokument*, identitätsnachweis*, identitätsdokument*, legitimationsdokument*",
   accounts: "konto, kontos, karte",
   numbers: "nummer*, nr",
   endings: ["s, es, e, en, n, em, er, ern"],

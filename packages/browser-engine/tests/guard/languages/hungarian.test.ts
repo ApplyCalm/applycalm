@@ -16,6 +16,7 @@ testLanguage(HUNGARIAN, {
     "driving licence number: Jogosítvány száma | Vezetői engedély száma",
     "residence permit number: Tartózkodási engedély száma | Úti okmány száma",
     "forms with an ending: Születési idejét | Számlájának a száma | Kártyájának a száma",
+    "document that proves who a person is: Szám < Személyazonosságot igazoló okmány | Szám < Személyazonosságot igazoló dokumentum | Szám < Személyazonosító okmány | Szám < Személyi okmány",
   ],
   ordinary: [
     "name: Keresztnév | Vezetéknév | Teljes név",

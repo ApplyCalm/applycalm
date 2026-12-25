@@ -12,7 +12,7 @@ export const LATVIAN: LanguageWords = {
     "kredītkart*, debetkart*, bankas kart*, maksājumu kart*, kartes numur*, kartes īpašniek*",
   ],
   documents:
-    "=pase, pases, personas apliecīb*, vadītāja apliecīb*, autovadītāja apliecīb*, uzturēšanās atļauj*, ceļošanas dokument*",
+    "=pase, pases, personas apliecīb*, vadītāja apliecīb*, autovadītāja apliecīb*, uzturēšanās atļauj*, ceļošanas dokument*, personu apliecinošs dokuments, personu apliecinoša dokumenta",
   accounts: "konts, konta, kontu, karte, kartes",
   numbers: "numur*, nr",
   asking: "lūdzu, ievadiet, ievadi, jūsu, savu, norādiet",

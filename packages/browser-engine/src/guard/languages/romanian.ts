@@ -12,7 +12,7 @@ export const ROMANIAN: LanguageWords = {
   ],
   capitals: "CNP, CIF, CI, NIF",
   documents:
-    "pașaport*, carte de identitate, cartea de identitate, cărții de identitate, act de identitate, actului de identitate, buletin*, permis de conducere, permisul de conducere, permisului de conducere, permis de ședere, permisului de ședere",
+    "pașaport*, carte de identitate, cartea de identitate, cărții de identitate, act de identitate, actului de identitate, buletin*, permis de conducere, permisul de conducere, permisului de conducere, permis de ședere, permisului de ședere, document de identitate, documentul de identitate, documentului de identitate, dovada identității",
   accounts: "cont, contul, contului, cardul, cardului",
   numbers: "număr, numărul, nr, seria și numărul, seria",
   endings: ["a, e, i, ei, ii, le, ele, elor, lor, lui, ul, ului, uri, urile, urilor, ile, ilor, l"],

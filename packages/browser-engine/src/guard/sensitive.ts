@@ -57,7 +57,7 @@ const NUMBER_NAME =
 const SHORT_NAME =
   /^(?:number|num|no\.|nr\.?|#|id|code|date|day|month|year|holder|name|routing|account|answer|branch(?: (?:code|number))?|dd|mm|yy(?:yy)?|expiry(?: date)?|expiration(?: date)?|exp\.?(?: date)?|valid (?:thru|through|until)|mm yy(?:yy)?|(?:تاريخ )?(?:ال)?انتهاء(?: (?:ال)?صلاحيه)?|(?:تاريخ )?(?:ال)?صلاحيه|رقم|الرقم|تاريخ|التاريخ|يوم|اليوم|شهر|الشهر|سنه|السنه|اسم|الاسم|اجابه|الاجابه)$/;
 const DOCUMENT =
-  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|travel document|(?<!\b(?:employee|staff|student|member|badge|library) )(?:id|identity) (?:card|document))\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
+  /\b(?:passport|driv(?:er'?s?|ing) licen[cs]e|residence permit|travel document|(?<!\b(?:employee|staff|student|member|badge|library) )(?:(?:id|identity) (?:card|document)|photo id)|identification document|proof of (?:your )?(?:id|identity|identification)|document (?:proving|confirming|certifying|verifying) (?:your |the )?identity)\b|جواز|هويه(?! (?:الموظف|الطالب))|رخصه (?:ال)?(?:قياده|سياقه|سواقه|سائق)|^(?:ال)?اقامه$|(?:تصريح|بطاقه|بيانات|معلومات|تفاصيل) (?:ال)?اقامه/;
 
 // A question whether the person holds the thing, as "Do you hold a passport?" or "هل لديك جواز
 // سفر؟" is, asks for no number when a choice of yes or no answers it.

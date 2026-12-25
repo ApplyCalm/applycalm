@@ -12,6 +12,7 @@ testLanguage(AZERBAIJANI, {
     "bank card: Kredit kartı | Debet kartı | Bank kartı | Kart nömrəsi | Kart sahibi",
     "passport number: Pasport nömrəsi | Pasportun nömrəsi | Nömrə < Pasport",
     "ID card or licence number: Şəxsiyyət vəsiqəsinin nömrəsi | Sürücülük vəsiqəsinin nömrəsi | Yaşayış icazəsinin nömrəsi",
+    "document that proves who a person is: Nömrə < Şəxsiyyəti təsdiq edən sənəd | Nömrə < Şəxsiyyətini təsdiq edən sənəd",
   ],
   ordinary: [
     "name: Ad | Soyad | Ata adı",

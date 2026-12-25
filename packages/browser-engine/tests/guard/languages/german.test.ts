@@ -16,6 +16,7 @@ testLanguage(GERMAN, {
     "driving licence number: Führerscheinnummer | Fuehrerscheinnummer | Nummer des Führerscheins",
     "residence permit number: Nummer des Aufenthaltstitels | Nummer der Aufenthaltserlaubnis | Nummer der Aufenthaltsgenehmigung | Reisedokument Nummer",
     "plurals: Geburtsdaten | Bankkonten",
+    "document that proves who a person is: Nummer < Identitätsnachweis | Nummer < Identitätsdokument | Nummer < Legitimationsdokument",
   ],
   ordinary: [
     "how problems are solved: Wie gehen Sie vor, wenn Sie Probleme lösen?",

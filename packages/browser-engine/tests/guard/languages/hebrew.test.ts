@@ -15,6 +15,7 @@ testLanguage(HEBREW, {
     "driving licence number: מספר רישיון נהיגה | מספר רישיון הנהיגה | מספר רשיון נהיגה",
     "residence permit number: מספר אשרת שהייה | מספר אשרת השהייה | מספר מסמך נסיעה",
     "forms with a possessive: תאריך לידתך | סיסמתך",
+    "document that proves who a person is: מספר < תעודה מזהה | מספר < תעודת זיהוי | מספר < מסמך מזהה",
   ],
   ordinary: [
     "name: שם פרטי | שם משפחה | שם מלא",

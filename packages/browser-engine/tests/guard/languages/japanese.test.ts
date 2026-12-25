@@ -15,6 +15,7 @@ testLanguage(JAPANESE, {
     "driving licence number: 運転免許証番号 | 免許証番号",
     "residence or identity card number: 在留カード番号 | 身分証番号 | 保険証番号",
     "name of the bank: 銀行の名前",
+    "document that proves who a person is: 番号 < 本人確認書類",
   ],
   ordinary: [
     "confidentiality agreement: 機密保持契約",

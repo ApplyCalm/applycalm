@@ -16,6 +16,7 @@ testLanguage(DUTCH, {
     "driving licence number: Rijbewijsnummer | Nummer van het rijbewijs",
     "residence permit number: Nummer verblijfsvergunning | Nummer verblijfsdocument | Reisdocumentnummer",
     "dates of birth: Geboortedata",
+    "document that proves who a person is: Nummer < Identiteitsdocument",
   ],
   ordinary: [
     "name: Voornaam | Achternaam | Naam | Tussenvoegsel | Meisjesnaam",

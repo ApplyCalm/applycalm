@@ -12,7 +12,8 @@ export const INDONESIAN: LanguageWords = {
     "no paspor, no sim",
   ],
   capitals: "NIK",
-  documents: "paspor*, kartu identitas, surat izin mengemudi, sim, izin tinggal, kitas",
+  documents:
+    "paspor*, kartu identitas, surat izin mengemudi, sim, izin tinggal, kitas, bukti identitas, dokumen identitas, tanda pengenal",
   accounts: "rekening, kartu",
   numbers: "nomor, nomer",
   endings: ["ku, mu, nya"],

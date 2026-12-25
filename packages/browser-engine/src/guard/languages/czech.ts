@@ -11,7 +11,7 @@ export const CZECH: LanguageWords = {
     "kreditní karta, kreditní karty, platební karta, platební karty, debetní karta, debetní karty, číslo karty, držitel karty",
   ],
   documents:
-    "=pas, pasu, cestovní pas, občanský průkaz, občanského průkazu, řidičský průkaz, řidičského průkazu, povolení k pobytu, průkaz totožnosti, průkazu totožnosti, doklad totožnosti, dokladu totožnosti, cestovní doklad, cestovního dokladu",
+    "=pas, pasu, cestovní pas, občanský průkaz, občanského průkazu, řidičský průkaz, řidičského průkazu, povolení k pobytu, průkaz totožnosti, průkazu totožnosti, doklad totožnosti, dokladu totožnosti, cestovní doklad, cestovního dokladu, doklad prokazující totožnost, průkaz prokazující totožnost",
   accounts: "účet, účtu, karta, karty",
   numbers: "číslo, čísla, č, čís",
   endings: [

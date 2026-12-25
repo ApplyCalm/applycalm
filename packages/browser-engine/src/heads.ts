@@ -2,7 +2,7 @@
 // group is a part of (ARCHITECTURE §4.4). The read is gone through once, from its top, and each
 // block of it keeps the headings that hold there. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
-import { asksForOne, headsPrivate, isPartOfId, namesATopic } from "./guard/id-parts.ts";
+import { asksForOne, headsPrivate, isIdAlone, isPartOfId, namesATopic } from "./guard/id-parts.ts";
 import { answerEachOther, asksForParts, namesAJob, onlyMentions } from "./guard/mentions.ts";
 import { UNSPACED } from "./guard/private-words.ts";
 
@@ -255,7 +255,7 @@ interface Said {
 function reader(): (words: string) => Said {
   const known = new Map<string, Said>();
   return (words) => {
-    const heads = known.has(words) || headsPrivate(words);
+    const heads = known.has(words) || isIdAlone(words) || headsPrivate(words);
     const said = known.get(words) ?? {
       heads,
       asksOne: asksForOne(words),

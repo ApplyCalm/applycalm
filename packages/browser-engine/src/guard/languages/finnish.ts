@@ -12,7 +12,7 @@ export const FINNISH: LanguageWords = {
     "luottokort*, pankkikort*, maksukort*, korttinumero*, kortin numero, kortinhaltija*",
   ],
   documents:
-    "=passi, passin, henkilökort*, henkilöllisyystodistu*, ajokort*, oleskeluluva*, oleskelulupa*, matkustusasiakirja*",
+    "=passi, passin, henkilökort*, henkilöllisyystodistu*, ajokort*, oleskeluluva*, oleskelulupa*, matkustusasiakirja*, henkilöllisyyden todistava asiakirja, henkilöllisyyden osoittava asiakirja, henkilöasiakirja*",
   accounts: "tili, tilin, tilisi, kortti, kortin, korttisi",
   numbers: "numero*, nro",
   endings: [

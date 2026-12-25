@@ -13,7 +13,7 @@ export const ITALIAN: LanguageWords = {
   ],
   capitals: "CIN, SPID, CF",
   documents:
-    "passaporto*, carta d'identità, carta di identità, documento d'identità, documento di identità, =patente, patente di guida, permesso di soggiorno, carta di soggiorno, documento di viaggio",
+    "passaporto*, carta d'identità, carta di identità, documento d'identità, documento di identità, =patente, patente di guida, permesso di soggiorno, carta di soggiorno, documento di viaggio, documento di riconoscimento, documento attestante l'identità, prova d'identità",
   accounts: "conto, carta",
   numbers: "numero, num, nro, nr",
   endings: ["i, e, a, o, he, hi"],

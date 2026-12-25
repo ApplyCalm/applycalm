@@ -2,11 +2,15 @@
 
 ## Now
 
-A list that nothing names right after a birth date takes its question from its first option, such as "Select country of birth", as the owner chose. After an ID or a passport number it stays with the person.
+Fields under "ID" alone, or under a document that proves who the person is in any language of the word lists, stay with the person. "Job ID" and "Requisition ID" are ordinary words as before.
 
 Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
+
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
+
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 

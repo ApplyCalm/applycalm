@@ -16,6 +16,7 @@ testLanguage(TURKISH, {
     "driving licence number: Sürücü belgesi numarası | Sürücü belgesi no | Ehliyet numarası | Ehliyet no",
     "residence permit number: İkamet izni numarası | Oturum izni numarası | Oturma izni numarası | Seyahat belgesi numarası",
     "number with a possessive: Kimliğinizin numarası | TC kimliğiniz",
+    "document that proves who a person is: Numara < Kimliği kanıtlayan belge | Numara < Kimliği ispatlayan belge | Numara < Kimlik kanıt",
   ],
   ordinary: [
     "name: Ad | Soyad | Ad Soyad",

@@ -17,6 +17,7 @@ testLanguage(PORTUGUESE, {
     "driving licence number: Número da carteira de motorista | Número da carteira de habilitação | Número da CNH | Número da carta de condução",
     "ID card or residence number: Número da carteira de identidade | Número da carteira de trabalho | Número da autorização de residência | Número do título de residência | Número do documento de viagem",
     "cards: Cartões de crédito | Cartões de débito",
+    "document that proves who a person is: Número < Comprovante de identidade | Número < Documento de identidade | Número < Documento de identificação | Número < Comprovativo de identidade | Número < Prova de identidade",
   ],
   ordinary: [
     "name: Nome | Sobrenome | Apelido | Nome completo",

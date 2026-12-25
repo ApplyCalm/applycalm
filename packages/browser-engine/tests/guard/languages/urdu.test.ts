@@ -15,6 +15,7 @@ testLanguage(URDU, {
     "driving licence number: ڈرائیونگ لائسنس نمبر",
     "residence permit number: رہائشی اجازت نامہ نمبر | سفری دستاویز نمبر",
     "date of birth: پیدائشی تاریخ",
+    "document that proves who a person is: نمبر < شناختی دستاویز | نمبر < شناختی دستاویزات | نمبر < شناخت کا ثبوت",
   ],
   ordinary: [
     "name: نام | پہلا نام | خاندانی نام",

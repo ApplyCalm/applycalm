@@ -15,6 +15,7 @@ testLanguage(ROMANIAN, {
     "ID card number: Seria și numărul cărții de identitate | Seria carte de identitate | Număr < Cartea de identitate | Număr act de identitate | Numărul actului de identitate | Nr. buletin | CI",
     "driving licence number: Număr permis de conducere | Număr < Permisul de conducere | Numărul permisului de conducere",
     "residence permit number: Număr permis de ședere | Numărul permisului de ședere",
+    "document that proves who a person is: Număr < Document de identitate | Număr < Documentul de identitate | Număr < Documentului de identitate | Număr < Dovada identității",
   ],
   ordinary: [
     "name: Prenume | Nume | Nume de familie",
