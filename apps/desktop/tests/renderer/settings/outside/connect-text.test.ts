@@ -63,4 +63,9 @@ for (const [language, app] of Object.entries({ en, ar }))
     for (const tool of ["ac_application_propose", "ac_application_state"])
       assert.ok(text.includes(tool), tool);
     assert.doesNotMatch(text, /settings\.outside|\{\{/);
+    // Beside Arabic letters a path and a bracket are drawn the wrong way round.
+    const lines = text.split("\n");
+    const path = lines.findIndex((line) => line.includes("~/.codex/config.toml"));
+    if (language === "ar")
+      assert.deepEqual(lines.slice(path, path + 2), ["~/.codex/config.toml", ""]);
   });

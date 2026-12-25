@@ -101,9 +101,13 @@ interface AddJobProps {
   readonly note: ReactNode;
 }
 
-/** Where the feed will be: the ways to add a job, and what the agent does first. */
+/**
+ * Where the feed will be: the ways to add a job, and what the agent does first. A job that waits
+ * for an answer has their room.
+ */
 function AddJob({ links, note }: AddJobProps) {
   const { t } = useTranslation();
+  const waits = useFrameData().outside?.job !== undefined;
   return (
     <section
       aria-labelledby="add-job"
@@ -113,12 +117,16 @@ function AddJob({ links, note }: AddJobProps) {
       <h2 id="add-job" className="text-heading font-medium">
         {t("start.title")}
       </h2>
-      <ul className="flex flex-col gap-3 text-body">
-        <Way icon={Link} text={t("start.link")} />
-        {links ? null : <Way icon={Building2} text={t("start.named")} />}
-        <Way icon={BookmarkPlus} text={t("start.browse")} />
-      </ul>
-      <p className="text-small text-ink-muted">{t("start.next")}</p>
+      {waits ? null : (
+        <>
+          <ul className="flex flex-col gap-3 text-body">
+            <Way icon={Link} text={t("start.link")} />
+            {links ? null : <Way icon={Building2} text={t("start.named")} />}
+            <Way icon={BookmarkPlus} text={t("start.browse")} />
+          </ul>
+          <p className="text-small text-ink-muted">{t("start.next")}</p>
+        </>
+      )}
       {note}
     </section>
   );

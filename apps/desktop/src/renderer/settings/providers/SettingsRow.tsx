@@ -45,7 +45,7 @@ export function SettingsRow(props: SettingsRowProps) {
             {title}
           </Title>
           {description === undefined ? null : (
-            <div className="text-small text-ink-muted">{description}</div>
+            <div className="text-small text-pretty text-ink-muted">{description}</div>
           )}
         </div>
         {control === undefined ? null : (

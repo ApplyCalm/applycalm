@@ -16,7 +16,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ComponentProps, type ReactNode, use, useCallback, useEffect, useState } from "react";
+import { type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { hrefOf } from "../applications/live-record.ts";
@@ -157,9 +157,11 @@ const isToggle = (event: KeyboardEvent): boolean =>
   !heldOrComposing(event) && pressedChord(event, onMac(), SIDEBAR_TOGGLE) && !popupOverApp();
 
 /** The sidebar's buttons' names, each with the shortcut its hover shows. */
-function useSidebarNames() {
+function useSidebarNames(byCard: boolean) {
   const { t } = useTranslation();
-  const waits = useFrameData().outside?.job && t("notice.outsideJob");
+  const job = useFrameData().outside?.job;
+  // On the page with the card there is nothing the sidebar could add.
+  const waits = job === undefined || byCard ? undefined : t("notice.outsideJob");
   const show = waits === undefined ? t("frame.showSidebar") : t("outsideJob.showSidebar");
   const hide = t("frame.hideSidebar");
   return {
@@ -302,14 +304,6 @@ function FrameNotices({ saves }: { readonly saves: ReactNode }) {
   );
 }
 
-/** What waits under Working on: a job from outside the app, and the line. */
-const Waiting = (line: ComponentProps<typeof WaitingLine>) => (
-  <>
-    <OutsideRow onPick={line.onPick} />
-    <WaitingLine {...line} />
-  </>
-);
-
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -335,31 +329,32 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
     current,
     state.settings,
   );
+  // The page of a new application, where the card of a job from outside stands.
+  const onNew = current === "workspace" && openId === undefined;
   const pages = destinations(t, base);
   const actions = { current: active, pages, close: commands.close, jobs, searches };
   const settled = useSettled();
   const listed = shownOrder(workingOn.rows, workingOn.folders, openId);
   useAppKeys({ base, rows: listed, openId });
   const search = useSidebarSearchWords();
-  const undo = useUndo();
-  const copiedId = useCopiedId();
+  const foot = { undo: useUndo(), said: useCopiedId() };
   const sidebar = (onPick?: () => void) => (
     <Sidebar
       product={t("product")}
       navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={workingOn}
-      waiting={<Waiting {...line} onPick={onPick} />}
+      asks={<OutsideRow here={onNew} onPick={onPick} />}
+      waiting={<WaitingLine {...line} onPick={onPick} />}
       settled={settled}
       newApplication={newApplication}
       search={search}
       person={<Person state={state} />}
-      undo={undo}
-      said={copiedId}
+      {...foot}
       onPick={onPick}
     />
   );
   const dock = useDock();
-  const names = useSidebarNames();
+  const names = useSidebarNames(onNew);
   const [dragging, setDragging] = useState(false);
   // Around the whole frame, since the sidebar's handles stand the tab down as the agent pane's do.
   return (

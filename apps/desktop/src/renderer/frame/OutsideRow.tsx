@@ -6,7 +6,13 @@ import { useTranslation } from "react-i18next";
 import { plainName } from "../workspace/approval-text.ts";
 import { useFrameData } from "./frame-data.ts";
 
-export function OutsideRow({ onPick }: { readonly onPick: (() => void) | undefined }) {
+interface OutsideRowProps {
+  /** The page with its card is the one on show. */
+  readonly here: boolean;
+  readonly onPick: (() => void) | undefined;
+}
+
+export function OutsideRow({ here, onPick }: OutsideRowProps) {
   const { t } = useTranslation();
   const { base, outside } = useFrameData();
   const job = outside?.job;
@@ -20,8 +26,9 @@ export function OutsideRow({ onPick }: { readonly onPick: (() => void) | undefin
           </p>
           <a
             href={`${base}workspace/new`}
+            aria-current={here ? "page" : undefined}
             onClick={onPick}
-            className={`flex min-h-11 items-start gap-2 rounded-control px-2 py-1.5 text-small hover:bg-lit ${FOCUS}`}
+            className={`flex min-h-11 items-start gap-2 rounded-control px-2 py-1.5 text-small hover:bg-lit aria-[current=page]:bg-lit ${FOCUS}`}
           >
             <Icon icon={FilePlus} className="mt-0.5 text-attention" />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
