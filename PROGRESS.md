@@ -24,7 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
-- 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. A program the tool leaves behind can't keep the turn waiting.
+- 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. When its input fails, a program it leaves behind holds the answer up for two seconds at most.
 - 2026-12-25 A kept answer of a provider goes with the version it is of. Sign in in the agent menu and Install wait for this visit’s check, and Check again starts a new one after any still under way.
 - 2026-12-25 The tests of Change account and of the menu's models wait for the tool's own answer, and the menu's test restarts on the settings the app saved.
 - 2026-12-25 Settings' Providers tells an old answer from a new one, with a loader on a slow row and words in the header. Check again asks the open tool for its models, and Sign in, Sign out and the set-up wait for this visit's answer.
