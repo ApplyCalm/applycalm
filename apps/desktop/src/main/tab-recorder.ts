@@ -1,10 +1,12 @@
 // The recording of an application's tab (T3_FEATURES §7), off until the person turns it on. It takes
 // pictures of the tab only while the agent works there. Each waits in memory until a look at the
-// page, before the agent's next step, finds nothing only the person fills, such as a password or a
-// code. A picture of any other page, or of one the person used, is never written.
+// page, before the agent's next step, finds the same fields in it and none that only the person
+// fills, such as a password or a code. A picture of any other page, or of one the person used, is
+// never written.
 import { asksPerson } from "@applycalm/browser-engine/asks-person";
 import { personsUses } from "@applycalm/browser-engine/box-owner";
-import { watchTab } from "@applycalm/browser-engine/pictures";
+import { fieldsShown } from "@applycalm/browser-engine/fields-shown";
+import { type TabPicture, watchTab } from "@applycalm/browser-engine/pictures";
 import type { PageReader } from "@applycalm/browser-engine/snapshot";
 import { keepRecorded } from "@applycalm/core/recordings";
 import type { WebContents } from "electron";
@@ -14,7 +16,7 @@ import type { TabRun } from "./job-browser.ts";
 /** A turn at work in the tab `page`. */
 export interface RecordedTurn {
   readonly page: WebContents;
-  readonly reader: Pick<PageReader, "inRead" | "aside">;
+  readonly reader: Pick<PageReader, "inRead" | "aside" | "foundPersons">;
   /** The engine's pictures of a tab, which the phone's live tab is made of too. A test listens in. */
   readonly watch?: typeof watchTab;
   /** Aborted once the turn has ended. */
@@ -34,6 +36,8 @@ interface Shot {
 /** At most one picture a second, and the last minute of them until a read tells of the page. */
 const EVERY_MS = 1000;
 const MOST_WAITING = 60;
+/** How soon another picture is made in place of one of a page that changed its fields meanwhile. */
+const AGAIN_MS = 100;
 
 /** The document a tab shows. */
 interface Shown {
@@ -62,45 +66,61 @@ function shownBy(page: WebContents): Shown {
   return shown;
 }
 
+/** The document `page` shows, by its number, and the fields in it, or nothing while they change. */
+async function stateOf(page: WebContents, shown: Shown): Promise<string | undefined> {
+  const { number } = shown;
+  const fields = await fieldsShown(page);
+  return fields === undefined || number !== shown.number ? undefined : `${number} ${fields}`;
+}
+
 interface Waiting extends Shot {
-  readonly document: number;
+  /** What the page was in as it was made, as `stateOf` says. */
+  readonly state: string;
   /** Its place among the pictures that came. */
   readonly nth: number;
 }
 
-/** Says of each picture whether it differs from the two before, as a caret that blinks does not. */
-function differing() {
-  let last: readonly Uint8Array[] = [];
-  return (jpeg: Uint8Array) => {
-    const same = last.some((one) => Buffer.from(one).equals(jpeg));
-    if (!same) last = [...last.slice(-1), jpeg];
-    return !same;
-  };
-}
-
 /** The pictures of the last minute that wait for a look at their page, the oldest first. */
 function waitingPictures() {
-  let waiting: Waiting[] = [];
+  let waiting: readonly Waiting[] = [];
+  // The two before, as a caret that blinks gives the same two in turn.
+  let last: readonly Waiting[] = [];
   let came = 0;
-  const differs = differing();
   return {
     came: () => came,
     any: () => waiting.length > 0,
-    add: (document: number, jpeg: Uint8Array) => {
-      if (!differs(jpeg)) return;
-      const picture = { document, nth: came++, at: Date.now(), jpeg };
+    add: (state: string, jpeg: Uint8Array) => {
+      if (last.some((one) => one.state === state && Buffer.from(one.jpeg).equals(jpeg))) return;
+      const picture = { state, nth: came++, at: Date.now(), jpeg };
       waiting = [...waiting.slice(1 - MOST_WAITING), picture];
+      last = [...last.slice(-1), picture];
     },
-    /** Takes out the first `before` that came, and gives those of `document`. */
-    take: (document: number, before: number): readonly Shot[] => {
-      const taken = waiting.filter((one) => one.nth < before && one.document === document);
+    /** Takes out the first `before` that came. Gives those of `state`, and whether others went. */
+    take: (state: string | undefined, before: number) => {
+      const taken = waiting.filter((one) => one.nth < before);
       waiting = waiting.filter((one) => one.nth >= before);
-      return taken;
+      const told: readonly Shot[] = taken.filter((one) => one.state === state);
+      const lost = taken.filter((one) => one.state !== state);
+      last = last.filter((one) => !lost.includes(one));
+      return { told, lost: lost.length > 0 };
     },
     drop: () => {
       waiting = [];
     },
   };
+}
+
+/** What a look at the page found: whether it asks for the person's, and the state it was in. */
+interface Found {
+  readonly asks: boolean;
+  readonly state: string | undefined;
+}
+
+/** A look, for the first `before` pictures, that began with the page in the state `from`. */
+interface Look {
+  readonly found: Promise<Found | undefined>;
+  readonly from: Promise<string | undefined>;
+  readonly before: number;
 }
 
 /** What a recording does as the agent works. */
@@ -113,10 +133,11 @@ interface Recording {
 
 /** Records the tab until the turn ends or the person uses the tab. */
 function records(turn: RecordedTurn): Recording {
-  const { page, reader, ended } = turn;
+  const { page, reader, ended, watch = watchTab } = turn;
   const shown = shownBy(page);
   const uses = personsUses(page);
   const waiting = waitingPictures();
+  const stateNow = () => stateOf(page, shown);
   let next: ReturnType<typeof setTimeout> | undefined;
   let looks = 0;
   const agents = () =>
@@ -128,53 +149,55 @@ function records(turn: RecordedTurn): Recording {
     ended.removeEventListener("abort", stop);
     viewer.leave();
   };
-  /** Keeps the first `before` pictures once `asks` says that their page asks for nothing. */
-  const judge = async (asks: Promise<boolean | undefined>, before: number) => {
+  /** Keeps the pictures of the page a look saw, once it says that the page asks for nothing. */
+  const judge = async ({ found, from, before }: Look) => {
     const { number } = shown;
-    const said = await asks;
+    const [saw, began] = await Promise.all([found, from]);
     if (!agents()) return stop();
     if (number !== shown.number) return;
-    shown.asks ||= said === true;
-    const told = waiting.take(number, before);
+    shown.asks ||= saw?.asks === true;
+    // A page that changed its fields as it was looked at tells of none of the pictures.
+    const { told, lost } = waiting.take(saw?.state === began ? began : undefined, before);
     // Without a read nothing is known of what these pictures show.
-    if (said === undefined) return;
-    if (!shown.drawn) {
-      shown.drawn = true;
-      viewer.renew();
-    }
+    if (saw === undefined) return;
+    if (!shown.drawn || lost) viewer.renew();
+    shown.drawn = true;
     if (told.length > 0 && mayKeep()) await turn.keep(told);
   };
   // The agent hears nothing of the recording, and no failure of it ends its turn.
-  const judged = async (asks: Promise<boolean | undefined>, before: number) => {
+  const judged = async (look: Look) => {
     looks += 1;
-    await judge(asks, before).catch(turn.failed);
+    await judge(look).catch(turn.failed);
     looks -= 1;
   };
   const look = () => {
-    if (waiting.any()) void judged(looksNow(reader, ended), waiting.came());
+    if (!waiting.any()) return;
+    const [from, before] = [stateNow(), waiting.came()];
+    void judged({ found: looksNow(reader, stateNow, ended), from, before });
   };
-  const { watch = watchTab } = turn;
-  const viewer = watch<number>(page, {
-    mark: async () => shown.number,
-    picture: ({ number, mark, jpeg }) => {
-      if (!agents()) return stop();
-      if (mark !== shown.number) {
-        // The tab moved on while it was made. A page that draws nothing more gives no other one.
-        viewer.renew();
-        return viewer.seen(number);
-      }
-      if (shown.drawn && mayKeep()) waiting.add(mark, jpeg);
-      next = setTimeout(() => {
+  /** Has `picture` wait for a look, unless the page changed its fields as it was made. */
+  const takes = async ({ number, mark, jpeg }: TabPicture<string>) => {
+    const same = (await stateNow()) === mark;
+    if (!agents()) return stop();
+    // A page that draws nothing more gives no other one.
+    if (!same) viewer.renew();
+    else if (shown.drawn && mayKeep()) waiting.add(mark, jpeg);
+    next = setTimeout(
+      () => {
         // No step of the agent's came, as at the end of a turn, so nothing else looks.
         if (looks === 0) look();
         viewer.seen(number);
-      }, EVERY_MS);
-    },
-    ended: stop,
-  });
+      },
+      same ? EVERY_MS : AGAIN_MS,
+    );
+  };
+  const viewer = watch(page, { mark: stateNow, picture: (made) => void takes(made), ended: stop });
   ended.addEventListener("abort", stop);
-  const reads = (before: number) => (tree: string) => void judged(asksIn(reader, tree), before);
-  return { look, reads: () => reads(waiting.came()) };
+  const reads = () => {
+    const [from, before] = [stateNow(), waiting.came()];
+    return (tree: string) => void judged({ found: asksIn(reader, stateNow, tree), from, before });
+  };
+  return { look, reads };
 }
 
 /** `browser`, the tab's tools of `turn`, with a recording of the tab while recordings are on. */
@@ -201,7 +224,7 @@ export function recorded(browser: TabRun, turn: RecordedTurn): TabRun {
 }
 
 /** What `look` finds, or nothing when the page moves on as it is looked at. */
-async function unlessMoved(look: () => Promise<boolean | undefined>): Promise<boolean | undefined> {
+async function unlessMoved(look: () => Promise<Found | undefined>): Promise<Found | undefined> {
   try {
     return await look();
   } catch (cause) {
@@ -210,19 +233,29 @@ async function unlessMoved(look: () => Promise<boolean | undefined>): Promise<bo
   }
 }
 
-/** Whether the page of the read that gave `tree` asks for anything only the person fills. */
-const asksIn = (reader: RecordedTurn["reader"], tree: string) =>
-  unlessMoved(() =>
-    reader.inRead(
-      async (tab, _seen, _page, found) => found.theirs.size > 0 || (await asksPerson(tab, tree)),
-    ),
-  );
+/** The state of the tab, told in its own turn, so no step of the agent's comes in between. */
+type StateNow = () => Promise<string | undefined>;
 
-/** Whether the page does so as it is now, in a read the agent hears nothing of. */
-const looksNow = (reader: RecordedTurn["reader"], ended: AbortSignal) =>
+/** What the page of the read that gave `tree` asks for, and its state right after. */
+const saysOf = async (
+  reader: RecordedTurn["reader"],
+  stateNow: StateNow,
+  tab: Parameters<typeof asksPerson>[0],
+  tree: string,
+) => {
+  const asks = (await asksPerson(tab, tree)) || reader.foundPersons();
+  return { asks, state: await stateNow() };
+};
+
+/** What the agent's read that gave `tree` says of its page. */
+const asksIn = (reader: RecordedTurn["reader"], stateNow: StateNow, tree: string) =>
+  unlessMoved(() => reader.inRead((tab) => saysOf(reader, stateNow, tab, tree)));
+
+/** What the page says as it is now, in a read the agent hears nothing of. */
+const looksNow = (reader: RecordedTurn["reader"], stateNow: StateNow, ended: AbortSignal) =>
   unlessMoved(async () => {
-    const asks = await reader.aside((tab, { tree }) => asksPerson(tab, tree), ended);
-    return "refused" in asks ? undefined : asks.value;
+    const read = await reader.aside((tab, { tree }) => saysOf(reader, stateNow, tab, tree), ended);
+    return "refused" in read ? undefined : read.value;
   });
 
 /** Keeps the pictures of run `run` in the files of `application`, unless it was deleted. */

@@ -100,6 +100,8 @@ export interface PageReader {
    * is stopped. Only a frame that shows another document since takes its part of that read along.
    */
   readonly aside: ReadsAside;
+  /** Whether a read or the guard found a field of the tab's document that only the person fills. */
+  readonly foundPersons: () => boolean;
   /** Whether a box that waits for the person holds the reads and the acts of the tab. */
   readonly boxWaits: () => boolean;
   /**
@@ -532,6 +534,7 @@ export function pageReaderFor(
       }),
     shownNow: nowOf(last, limit, async (tab) => (await readLabelled(tab, state.seen)).seen),
     aside: asideOf({ inTurn, read: reads.aside, connected: playwright.current, limit }),
+    foundPersons: () => state.found.theirs.size > 0,
     boxWaits: held,
     links: () => state.links,
     namedHosts: () => [...named],
