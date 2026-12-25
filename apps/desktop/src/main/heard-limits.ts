@@ -80,6 +80,8 @@ export const providerOf = (picked: PickedCodex | undefined): HarnessId => {
 /** What Settings shows of the limits (limits-ipc.ts). */
 export interface HeardLimits {
   readonly heard: () => readonly AccountLimits[];
+  /** Calls `listener` each time a tool told of one, as it can with nothing else to tell. */
+  readonly onHeard: (listener: () => void) => void;
   /** Forgets them for `accounts` of `provider`, which someone signed in to or out of. */
   readonly forgetsLimits: (provider: HarnessId, accounts: readonly (string | null)[]) => void;
 }
@@ -94,11 +96,15 @@ interface Hearable extends Pick<JobRunOptions, "harness"> {
 export function hearing<T extends Hearable>(setup: T, now?: () => number): T & HeardLimits {
   const { settings, providers } = setup;
   const heard = heardLimits(now);
+  const listeners: (() => void)[] = [];
   const harness: JobRunOptions["harness"] = (confirmed, ownSetup, picked, of) => {
     const made = setup.harness(confirmed, ownSetup, picked, of);
     const home = picked === undefined ? runAccount(providers.data, settings()).home : picked.home;
     const by = { provider: providerOf(picked), home };
-    const limits: HearsLimits = (windows) => heard.hears(by, windows);
+    const limits: HearsLimits = (windows) => {
+      heard.hears(by, windows);
+      for (const listener of listeners) listener();
+    };
     return {
       runTurn: (turn) => made.runTurn({ ...turn, limits }),
       runSearch: (turn) => made.runSearch({ ...turn, limits }),
@@ -108,6 +114,7 @@ export function hearing<T extends Hearable>(setup: T, now?: () => number): T & H
     ...setup,
     harness,
     heard: () => heard.listed(providers.data, settings()),
+    onHeard: (listener) => void listeners.push(listener),
     forgetsLimits: (provider, accounts) =>
       heard.forgets(provider, (home) =>
         accounts.some((id) => accountUse(providers.data, settings(), id).home === home),

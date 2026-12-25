@@ -175,7 +175,8 @@ export const runLines = (
     const heed = async (heard: Heard) => {
       if (heard.kind === "failed") throw fail(heard.step, heard.limit);
       if (heard.kind === "limits") turn.limits?.(heard.windows);
-      if (heard.kind === "usage") turn.usage?.(heard.used);
+      // A turn that ends before its tools are known never began, so it counts nothing.
+      if (heard.kind === "usage" && started) turn.usage?.(heard.used);
       if (heard.kind === "limits" || heard.kind === "usage") return undefined;
       const words = steers.heed(heard);
       if (words === "over") throw fail(started ? "prompt" : "lockdown");

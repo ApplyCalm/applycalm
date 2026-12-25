@@ -10,6 +10,7 @@ import { SIDE_CHANNELS } from "../shared/side-chat.ts";
 import { PHONE_CHANNELS } from "../shared/phones.ts";
 import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
+import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
@@ -119,6 +120,10 @@ const KEEPS: ReadonlySet<string> = new Set([
   OUTSIDE_CHANNELS.otherPort,
   OUTSIDE_CHANNELS.revoke,
   OUTSIDE_CHANNELS.answer,
+  USAGE_CHANNELS.clear,
+  USAGE_CHANNELS.keepFor,
+  USAGE_CHANNELS.setPrice,
+  USAGE_CHANNELS.dropPrice,
 ]);
 
 /** The work a call of the page on `channel` counts among, if it keeps something. */

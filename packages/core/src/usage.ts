@@ -63,35 +63,40 @@ export const usageDays = Effect.gen(function* () {
   return rows[0]?.days ?? null;
 });
 
-/** Drops the counts older than the person keeps them. */
+/**
+ * Drops the counts older than the person keeps them, and says whether any went, as `wipeDeleted`
+ * then has to take them out of the file written ahead too.
+ */
 export const dropOldUsage = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const days = yield* usageDays;
-  if (days === null) return;
+  if (days === null) return false;
   const now = yield* Clock.currentTimeMillis;
-  yield* sql`DELETE FROM usage_counts WHERE at < ${isoAt(now - days * DAY)}`;
+  const gone = yield* sql`
+    DELETE FROM usage_counts WHERE at < ${isoAt(now - days * DAY)} RETURNING turn_id
+  `;
+  return gone.length > 0;
 });
 
-/** Keeps counts for `days` from now on, and drops the older ones at once. */
+/** Keeps counts for `days` from now on, and drops the older ones at once, as `dropOldUsage` does. */
 export const keepUsageFor = (days: number | null) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE usage_keeping SET days = ${days}`;
-    yield* dropOldUsage;
+    return yield* dropOldUsage;
   });
 
-/** Forgets every count. The prices the person set stay. */
+/** Forgets every count, and stops the count of each turn at work. The prices the person set stay. */
 export const clearUsage = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`DELETE FROM usage_counts`;
 });
 
-/** Keeps `counts` as all that `turn` used so far, in place of what was kept of it before. */
-export const keepUsage = (turn: UsedTurn, counts: readonly ModelCounts[]) =>
+const addCounts = (turn: UsedTurn, one: ModelCounts) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const work = turn.application === undefined ? "cv" : "application";
-    const add = (one: ModelCounts) => sql`
+    yield* sql`
       INSERT INTO usage_counts (
         turn_id, model, at, provider, account, work, application_id,
         input, cache_read, cache_write, output, reasoning, cost_usd, credits, own_key
@@ -102,10 +107,37 @@ export const keepUsage = (turn: UsedTurn, counts: readonly ModelCounts[]) =>
         ${one.costUsd}, ${one.credits}, ${one.ownKey ? 1 : 0}
       )
     `;
+  });
+
+const UNTOLD = {
+  input: null,
+  cacheRead: null,
+  cacheWrite: null,
+  output: null,
+  reasoning: null,
+  costUsd: null,
+  credits: null,
+  ownKey: false,
+};
+
+/** Counts `turn` from its start on, without a number until its tool tells one. */
+export const startUsage = (turn: UsedTurn, model: string) => addCounts(turn, { ...UNTOLD, model });
+
+/**
+ * Keeps `counts` as all that `turn` used so far, in place of what was kept of it before. A turn
+ * whose counts the person deleted as it worked is counted no more, as each telling holds them all.
+ */
+export const keepUsage = (turn: UsedTurn, counts: readonly ModelCounts[]) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    if (counts.length === 0) return;
     yield* sql.withTransaction(
       Effect.gen(function* () {
-        yield* sql`DELETE FROM usage_counts WHERE turn_id = ${turn.turn}`;
-        for (const one of counts) yield* add(one);
+        const had = yield* sql`
+          DELETE FROM usage_counts WHERE turn_id = ${turn.turn} RETURNING turn_id
+        `;
+        if (had.length === 0) return;
+        for (const one of counts) yield* addCounts(turn, one);
       }),
     );
   });
@@ -133,7 +165,9 @@ const WorkedOn = Schema.Struct({
   /** The person's own name for it, else the role. */
   role: Schema.NullOr(Schema.String),
   status: ApplicationStatus,
-  /** How long the agent's turns took. Its helpers worked beside them, so they add nothing. */
+  /**
+   * How long the agent's turns took. Its helpers worked beside them, so they add nothing.
+   */
   agentMs: Schema.Int,
 });
 export type WorkedOn = typeof WorkedOn.Type;
@@ -142,6 +176,16 @@ export type WorkedOn = typeof WorkedOn.Type;
 export const workedOnFrom = (from: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const cutOff = sql`(
+      SELECT MIN(key) FROM json_each(events_json) WHERE value ->> 'cutOff' IS NOT NULL
+    )`;
+    // After a crash, the next start gives the turn its end and leaves its requests unanswered. A quit
+    // saves the same in its own time and nothing tells the two apart, so both last until the last
+    // thing saved before that: a little short after a quit, and never days too long.
+    const lasted = sql`CASE WHEN ${cutOff} IS NULL THEN ended_at ELSE COALESCE((
+      SELECT MAX(value ->> 'at') FROM json_each(events_json)
+      WHERE key < ${cutOff} AND value ->> 'answer' IS NOT 'unanswered'
+    ), started_at) END`;
     const find = SqlSchema.findAll({
       Request: Schema.String,
       Result: WorkedOn,
@@ -149,7 +193,7 @@ export const workedOnFrom = (from: string) =>
         SELECT id, company, status, COALESCE(
           (SELECT name FROM thread_state WHERE application_id = applications.id), role_title
         ) AS role, (
-          SELECT CAST(ROUND(COALESCE(SUM(julianday(ended_at) - julianday(started_at)), 0) * ${DAY})
+          SELECT CAST(ROUND(COALESCE(SUM(julianday(${lasted}) - julianday(started_at)), 0) * ${DAY})
             AS INTEGER)
           FROM agent_runs
           WHERE application_id = applications.id AND parent_run_id IS NULL

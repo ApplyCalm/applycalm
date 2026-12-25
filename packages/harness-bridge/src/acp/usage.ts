@@ -10,6 +10,7 @@ import {
   MaybeCounted,
   type ModelUse,
   type Tokens,
+  tokensOf,
 } from "../token-usage.ts";
 
 /** How an agent counts, where the protocol leaves it open. */
@@ -82,14 +83,16 @@ export function acpUsage(
     answered(response: unknown) {
       const usage = Option.getOrUndefined(answers(response))?.usage;
       if (usage === undefined) return;
-      const reasoning = usage.thoughtTokens ?? undefined;
-      tokens = addTokens(tokens, {
+      const { thoughtTokens: reasoning } = usage;
+      const answer = tokensOf({
         input: usage.inputTokens,
-        cacheRead: usage.cachedReadTokens ?? 0,
-        cacheWrite: usage.cachedWriteTokens ?? 0,
+        cacheRead: usage.cachedReadTokens,
+        cacheWrite: usage.cachedWriteTokens,
         output: usage.outputTokens + (thoughtsApart ? (reasoning ?? 0) : 0),
-        ...(reasoning === undefined ? {} : { reasoning }),
+        reasoning,
       });
+      // Each answer counts its own prompt alone, as T3 Code found, whatever the protocol's words.
+      tokens = addTokens(tokens, answer);
       tell();
     },
     hear(update: SessionUpdate) {

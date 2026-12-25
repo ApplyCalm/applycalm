@@ -3,8 +3,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
+import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
+import { endTurn } from "../src/approvals.ts";
 import { deleteApplication } from "../src/delete.ts";
 import { endHelperRun, startHelperRun } from "../src/helpers.ts";
+import { endWorkingRuns } from "../src/resume.ts";
 import { endRun, startRun } from "../src/runs.ts";
 import { renameApplication } from "../src/threads.ts";
 import {
@@ -15,6 +19,7 @@ import {
   keepUsageFor,
   type ModelCounts,
   setUsagePrice,
+  startUsage,
   usageDays,
   usageFrom,
   usagePrices,
@@ -45,18 +50,24 @@ const turn = (more: Partial<UsedTurn> = {}): UsedTurn => ({
   account: null,
   ...more,
 });
+/** Keeps `used` of a turn that has just started. */
+const started = (of: UsedTurn, used: readonly ModelCounts[]) =>
+  Effect.andThen(startUsage(of, "sample"), keepUsage(of, used));
 const rowsOf = (folder: string, from = NOW - 400 * DAY) => inStore(folder, usageFrom(iso(from)));
 
 void test("a turn's later counts stand in for its earlier ones, by model", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
     const none = { input: null, cacheRead: null, cacheWrite: null, output: null };
-    await inStore(folder, keepUsage(turn({ application }), [counts(none)]));
+    await inStore(folder, startUsage(turn({ application }), "sample"));
+    // From its start on, also where its tool never says a number.
+    const [begun] = await rowsOf(folder);
+    assert.partialDeepStrictEqual(begun, { application, ...counts(none) });
     const later = [counts(), counts({ model: "small", ownKey: true, costUsd: 0.25 })];
     await inStore(folder, keepUsage(turn({ application }), later));
     await inStore(
       folder,
-      keepUsage(turn({ turn: "two", at: iso(NOW + MINUTE), account: "work" }), [
+      started(turn({ turn: "two", at: iso(NOW + MINUTE), account: "work" }), [
         counts({ credits: 0.5 }),
       ]),
     );
@@ -74,10 +85,10 @@ void test("a turn's later counts stand in for its earlier ones, by model", () =>
 void test("the counts of a deleted application stay, and name it no more", () =>
   inFolder(async (folder) => {
     const application = await approved(folder);
-    await inStore(folder, keepUsage(turn({ application }), [counts()]));
+    await inStore(folder, started(turn({ application }), [counts()]));
     await inStore(folder, deleteApplication(folder, application, join(folder, "aside")));
     // A turn that ends after the delete names nothing that a later application could be.
-    await inStore(folder, keepUsage(turn({ turn: "late", application }), [counts()]));
+    await inStore(folder, started(turn({ turn: "late", application }), [counts()]));
     const kept = (await rowsOf(folder)).map((row) => [row.work, row.application, row.output]);
     assert.deepEqual(kept, [
       ["application", null, 20],
@@ -92,7 +103,7 @@ for (const gone of ["the first", "the copy"] as const)
       const first = await tailored(folder);
       const run = await atTime(folder, NOW, startRun(first, "codex"));
       await atTime(folder, NOW + MINUTE, endRun(run, "ended"));
-      await inStore(folder, keepUsage(turn({ application: first }), [counts()]));
+      await inStore(folder, started(turn({ application: first }), [counts()]));
       const copy = await fork(folder, first);
       // The copy takes no counts and none of the agent's time along.
       assert.deepEqual(
@@ -100,7 +111,7 @@ for (const gone of ["the first", "the copy"] as const)
         [first],
       );
       const own = turn({ turn: "two", at: iso(NOW + MINUTE), application: copy });
-      await inStore(folder, keepUsage(own, [counts({ output: 5 })]));
+      await inStore(folder, started(own, [counts({ output: 5 })]));
       const job = "Frontend Engineer, Maps";
       const worked = async () =>
         (await inStore(folder, workedOnFrom(iso(NOW)))).map((one) => [
@@ -132,13 +143,15 @@ for (const gone of ["the first", "the copy"] as const)
 void test("counts are kept 92 days, or as long as the person says, and all of them can go", () =>
   inFolder(async (folder) => {
     const ago = (days: number) =>
-      keepUsage(turn({ turn: String(days), at: iso(NOW - days * DAY) }), [counts()]);
+      started(turn({ turn: String(days), at: iso(NOW - days * DAY) }), [counts()]);
     for (const days of [100, 91, 20]) await inStore(folder, ago(days));
     const left = async () => (await rowsOf(folder)).map((row) => row.turn);
     assert.equal(await inStore(folder, usageDays), 92);
-    await atTime(folder, NOW, dropOldUsage);
+    // It says whether any went, as their words then have to leave the file written ahead too.
+    assert.equal(await atTime(folder, NOW, dropOldUsage), true);
+    assert.equal(await atTime(folder, NOW, dropOldUsage), false);
     assert.deepEqual(await left(), ["91", "20"]);
-    await atTime(folder, NOW, keepUsageFor(30));
+    assert.equal(await atTime(folder, NOW, keepUsageFor(30)), true);
     assert.deepEqual(await left(), ["20"]);
     await atTime(folder, NOW, keepUsageFor(null));
     await atTime(folder, NOW + 900 * DAY, dropOldUsage);
@@ -146,6 +159,55 @@ void test("counts are kept 92 days, or as long as the person says, and all of th
     await inStore(folder, clearUsage);
     assert.deepEqual(await left(), []);
   }));
+
+void test("counts the person deleted stay deleted, whatever a turn at work tells after", () =>
+  inFolder(async (folder) => {
+    const working = turn({ turn: "working" });
+    await inStore(folder, started(working, [counts()]));
+    await inStore(folder, clearUsage);
+    await inStore(folder, keepUsage(working, [counts({ output: 90 })]));
+    assert.deepEqual(await rowsOf(folder), []);
+    // The next turn counts again.
+    await inStore(folder, started(turn({ turn: "next" }), [counts()]));
+    assert.deepEqual(
+      (await rowsOf(folder)).map((row) => row.turn),
+      ["next"],
+    );
+  }));
+
+const said = { kind: "agent", text: "Reading it.", at: iso(NOW + MINUTE) };
+const asks = { kind: "approval", number: 1, asks: "command", at: iso(NOW + MINUTE) };
+// The next start of the app ends a turn a crash cut off, and a quit ends its turns as it closes.
+const crash = { at: NOW + 2 * DAY, end: () => endWorkingRuns };
+const quit = {
+  at: NOW + 3 * MINUTE,
+  end: (id: number) =>
+    endTurn(id, "failed", { kind: "ended", reason: "stopped", cutOff: "agent" as const }),
+};
+
+for (const [closed, saved, by, minutes] of [
+  ["crashed on with something saved", [said], crash, 1],
+  ["crashed on with nothing saved", [], crash, 0],
+  ["crashed on with a request waiting", [said, asks], crash, 1],
+  ["quit on", [said], quit, 1],
+  ["quit on with a request waiting", [said, asks], quit, 1],
+] as const)
+  void test(`a turn the app ${closed} lasts until the last thing saved of it`, () =>
+    inFolder(async (folder) => {
+      const application = await approved(folder);
+      const id = await atTime(folder, NOW, startRun(application, "codex"));
+      const keep = Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`
+          UPDATE agent_runs SET events_json = ${JSON.stringify(saved)} WHERE id = ${id}
+        `,
+      );
+      await inStore(folder, keep);
+      await atTime(folder, by.at, by.end(id));
+      await inStore(folder, started(turn({ application }), [counts()]));
+      const [worked] = await inStore(folder, workedOnFrom(iso(NOW - 1)));
+      assert.equal(worked?.agentMs, minutes * MINUTE);
+    }));
 
 void test("an application says how long its agent worked, without the helpers beside it", () =>
   inFolder(async (folder) => {
@@ -156,7 +218,7 @@ void test("an application says how long its agent worked, without the helpers be
     await atTime(folder, NOW + DAY + 90_000, endRun(run, "ended"));
     await atTime(folder, NOW + DAY + 2 * MINUTE, startRun(application, "codex"));
     const at = iso(NOW + DAY);
-    await inStore(folder, keepUsage(turn({ application, at }), [counts()]));
+    await inStore(folder, started(turn({ application, at }), [counts()]));
     const worked = await inStore(folder, workedOnFrom(iso(NOW + DAY - 1)));
     const job = { company: "Kestrel Maps", role: "Frontend Engineer, Maps" };
     const row = { id: application, ...job, agentMs: 90_000 };

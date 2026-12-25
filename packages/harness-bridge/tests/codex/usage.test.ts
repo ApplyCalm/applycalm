@@ -43,3 +43,10 @@ void test("Codex counts cached tokens inside its input, and each thread's last t
     [counted(220, 60, 20, 50)],
   ]);
 });
+
+void test("a count Codex leaves out is left out, and never told as none", () => {
+  const { told, hears } = kept();
+  const usage = codexUsage(hears, { model: "sample-model" });
+  usage(codexTold("one", { totalTokens: 120, inputTokens: 100, outputTokens: 20 }));
+  assert.deepEqual(told, [[{ model: "sample-model", tokens: { input: 100, output: 20 } }]]);
+});

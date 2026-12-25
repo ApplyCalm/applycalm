@@ -19,13 +19,14 @@ void test("an agent of the Agent Client Protocol counts each prompt, which add u
   usage.answered(answer({ ...spent, totalTokens: 130 }));
   usage.answered(answer({ ...spent, totalTokens: 130, thoughtTokens: null }));
   usage.answered(answer());
-  const tokens = { input: 10, cacheRead: 100, cacheWrite: 0, output: 20, reasoning: 5 };
+  // Neither prompt told of a write to the cache, which is not the same as none.
+  const tokens = { input: 10, cacheRead: 100, output: 20, reasoning: 5 };
   assert.deepEqual(told, [
     [{ model: "sample", tokens }],
     [
       {
         model: "sample",
-        tokens: { input: 20, cacheRead: 200, cacheWrite: 0, output: 40, reasoning: 5 },
+        tokens: { input: 20, cacheRead: 200, output: 40, reasoning: 5 },
       },
     ],
   ]);
@@ -45,7 +46,7 @@ void test("OpenCode counts reasoning apart from output, and tells the session's 
       model: "openai/sample",
       ownKey: true,
       costUsd: 0.03,
-      tokens: { input: 10, cacheRead: 100, cacheWrite: 0, output: 25, reasoning: 5 },
+      tokens: { input: 10, cacheRead: 100, output: 25, reasoning: 5 },
     },
   ]);
   // OpenCode says 0 for a model it has no price of.

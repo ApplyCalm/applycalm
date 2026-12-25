@@ -5,6 +5,7 @@ import { backupDatabase, DATABASE_FILE } from "@applycalm/core/storage";
 import { createFileWriters } from "./file-writers.ts";
 import { markDrafts } from "./job-stash.ts";
 import { withRecordingsStill } from "./recording-files.ts";
+import { dropOld } from "./usage-forget.ts";
 import type { Workspace } from "./workspace.ts";
 
 /** True when `candidate` is equal to `base` or sits inside it. */
@@ -80,7 +81,10 @@ export async function exportWorkspace(
   return target;
 }
 
-/** Copies the workspace as `exportWorkspace` does, and takes deleted names out of the copy's drafts. */
+/**
+ * Copies the workspace as `exportWorkspace` does, without the counts of what the AI used that are
+ * past their time, and takes deleted names out of the copy's drafts.
+ */
 export async function exportMarked(
   {
     workspace,
@@ -89,11 +93,13 @@ export async function exportMarked(
   }: {
     readonly workspace: Workspace;
     readonly folder: string;
-    /** Reports a draft that may still name what was deleted. */
+    /** Reports a draft or a file of the database that may still hold what was deleted. */
     readonly failed: (error: unknown) => void;
   },
   destination: string,
 ): Promise<string> {
+  // They may have run out since anything last looked, and the copy keeps what it takes along.
+  await dropOld({ workspace, failed });
   const copy = await withRecordingsStill(() =>
     exportWorkspace(folder, destination, {
       backupDb: (targetFile) => workspace(backupDatabase(targetFile)),

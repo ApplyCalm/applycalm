@@ -13,13 +13,30 @@ export const MaybeCounted = Schema.optionalKey(Schema.NullOr(Count));
 const TokensSchema = Schema.Struct({
   /** Read for the first time, so neither from a cache nor into one. */
   input: Count,
-  cacheRead: Count,
-  cacheWrite: Count,
   output: Count,
-  /** Left out by a tool that does not tell thinking from the rest of its output. */
+  // Each of these is left out by a tool that does not tell of it, as that is not the same as 0.
+  cacheRead: Schema.optionalKey(Count),
+  cacheWrite: Schema.optionalKey(Count),
   reasoning: Schema.optionalKey(Count),
 });
 export type Tokens = typeof TokensSchema.Type;
+
+type Told<Kinds extends keyof Tokens> = { readonly [Kind in Kinds]?: number | null | undefined };
+
+/** The counts a tool told, without those it left out or sent as null. */
+export const tokensOf = ({
+  input,
+  output,
+  cacheRead,
+  cacheWrite,
+  reasoning,
+}: Pick<Tokens, "input" | "output"> & Told<"cacheRead" | "cacheWrite" | "reasoning">): Tokens => ({
+  input,
+  output,
+  ...(cacheRead == null ? {} : { cacheRead }),
+  ...(cacheWrite == null ? {} : { cacheWrite }),
+  ...(reasoning == null ? {} : { reasoning }),
+});
 
 /** What a turn used of one model. A part the tool said nothing of is left out. */
 export const ModelUseSchema = Schema.Struct({
@@ -46,13 +63,11 @@ export function sum(one: number | undefined, two: number | undefined): number | 
   return one + two;
 }
 
-export const addTokens = (one: Tokens | undefined, two: Tokens): Tokens => {
-  const reasoning = sum(one?.reasoning, two.reasoning);
-  return {
+export const addTokens = (one: Tokens | undefined, two: Tokens): Tokens =>
+  tokensOf({
     input: two.input + (one?.input ?? 0),
-    cacheRead: two.cacheRead + (one?.cacheRead ?? 0),
-    cacheWrite: two.cacheWrite + (one?.cacheWrite ?? 0),
     output: two.output + (one?.output ?? 0),
-    ...(reasoning === undefined ? {} : { reasoning }),
-  };
-};
+    cacheRead: sum(one?.cacheRead, two.cacheRead),
+    cacheWrite: sum(one?.cacheWrite, two.cacheWrite),
+    reasoning: sum(one?.reasoning, two.reasoning),
+  });

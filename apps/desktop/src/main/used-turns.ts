@@ -1,17 +1,17 @@
 // Keeps what each turn of the person's AI used, as the tools tell it in messages they send anyway:
 // who, when, for what and how much, and no word of the turn itself (T3_FEATURES §8).
 import { randomUUID } from "node:crypto";
-import { dropOldUsage, keepUsage, type ModelCounts } from "@applycalm/core/usage";
+import { keepUsage, type ModelCounts, startUsage } from "@applycalm/core/usage";
 import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import { addTokens, type ModelUse, sum } from "@applycalm/harness-bridge/token-usage";
 import { Effect } from "effect";
 import type { Settings } from "../shared/settings.ts";
-import { accountUse, runAccount } from "./codex-accounts.ts";
+import { runAccount } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { providerOf } from "./heard-limits.ts";
 import type { PickedCodex } from "./import-harness.ts";
 import type { HarnessFor } from "./typed-turns.ts";
-import type { Workspace } from "./workspace.ts";
+import { dropOld, type Forgetting } from "./usage-forget.ts";
 
 export interface Counted {
   readonly harness: HarnessFor<ConfirmedProvider | undefined>;
@@ -20,10 +20,8 @@ export interface Counted {
   readonly providers: { readonly data: string };
 }
 
-export interface Keeping {
-  readonly workspace: Workspace;
-  /** Hears of counts that could not be kept, which end no turn. */
-  readonly failed: (error: unknown) => void;
+/** Its `failed` hears of counts that could not be kept too, which end no turn. */
+export interface Keeping extends Forgetting {
   /** Hears that the counts changed. */
   readonly told: () => void;
   readonly now?: () => number;
@@ -32,9 +30,7 @@ export interface Keeping {
 /** The id of the Codex account a turn runs with, or null for the person's own. */
 function accountOf({ settings, providers: { data } }: Counted, picked: PickedCodex | undefined) {
   if (providerOf(picked) !== "codex") return null;
-  if (picked === undefined) return runAccount(data, settings()).id;
-  const ids = (settings().codexAccounts ?? []).map(({ id }) => id);
-  return ids.find((id) => accountUse(data, settings(), id).home === picked.home) ?? null;
+  return picked === undefined ? runAccount(data, settings()).id : (picked.account ?? null);
 }
 
 /** The model the person picked, without its provider's name, or nothing where the tool chooses. */
@@ -90,7 +86,7 @@ export function counting<T extends Counted>(setup: T, keeping: Keeping): T {
         Effect.suspend(() => {
           const turn = { ...by, turn: randomUUID(), at: new Date(now()).toISOString() };
           let latest: readonly ModelUse[] = [];
-          let kept = workspace(dropOldUsage).catch(failed);
+          let kept = dropOld(keeping).catch(failed);
           // A tool can tell its counts many times in a turn, and the last one holds them all.
           const keep = (used: readonly ModelUse[]) => {
             latest = used;
@@ -101,9 +97,15 @@ export function counting<T extends Counted>(setup: T, keeping: Keeping): T {
             };
             kept = kept.then(write).catch(failed);
           };
+          let begun = false;
           const started = () => {
-            // Without a number, so a turn whose tool tells nothing still counts as a turn.
-            keep([{}]);
+            // Once, as a tool can say it again, and a turn whose counts were deleted starts no new ones.
+            if (!begun)
+              kept = kept
+                .then(() => workspace(startUsage(turn, model)))
+                .then(told)
+                .catch(failed);
+            begun = true;
             asked.started?.();
           };
           const ended = Effect.promise(() => kept);

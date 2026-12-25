@@ -83,7 +83,7 @@ void test("an explicit empty input list blocks pictures in own setup", async () 
 void test("a model that takes pictures or omits its input kinds still runs", async () => {
   for (const inputs of [["text", "image"], undefined, "unknown"]) {
     const result = await ownPictures("chosen", inputs);
-    assert.ok(Result.isSuccess(result) && result.success === "gpt-6.2-astra");
+    assert.ok(Result.isSuccess(result) && result.success.model === "gpt-6.2-astra");
   }
 });
 
@@ -136,13 +136,14 @@ void test("a Codex with no sign-in is refused before any model is chosen", async
 });
 
 void test("the model the person's config names is the one a run uses", async () => {
-  const model = await onSession("probe-config-model", (client) => probeCodex(client, HOME));
+  const { model } = await onSession("probe-config-model", (client) => probeCodex(client, HOME));
   assert.equal(model, "gpt-6.2-astra");
 });
 
 void test("with no model in the config, a run uses the one Codex marks its default", async () => {
-  const model = await onSession("probe-default-model", (client) => probeCodex(client, HOME));
-  assert.equal(model, "gpt-6.2-sol");
+  const uses = await onSession("probe-default-model", (client) => probeCodex(client, HOME));
+  // The same check tells that an API key pays for the turn.
+  assert.deepEqual(uses, { model: "gpt-6.2-sol", ownKey: true });
 });
 
 void test("probeCodex honors an explicit preferred model when signed in, and still refuses when signed out", async () => {
@@ -158,13 +159,14 @@ void test("probeCodex honors an explicit preferred model when signed in, and sti
           },
         ]);
         const client = yield* makeCodexClient(replay.transport);
-        const model = yield* probeCodex(client, HOME, "gpt-6.2-astra");
+        const uses = yield* probeCodex(client, HOME, "gpt-6.2-astra");
         yield* replay.finished;
-        return model;
+        return uses;
       }),
     ),
   );
-  assert.equal(chosen, "gpt-6.2-astra");
+  // A subscription pays for this one, so no key is named.
+  assert.deepEqual(chosen, { model: "gpt-6.2-astra" });
 
   const refused = await onSession(SIGNED_OUT, (client) =>
     Effect.flip(probeCodex(client, HOME, "gpt-6.2-astra")),

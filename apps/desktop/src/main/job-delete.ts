@@ -9,6 +9,7 @@ import { familyOf } from "@applycalm/core/fork-hold";
 import { type BrowserWindow, type WebContents, webContents } from "electron";
 import { CHANNELS } from "../shared/bridge.ts";
 import { ApplicationIdSchema } from "../shared/job.ts";
+import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { downloadingIn } from "./downloads.ts";
 import { fileWriters } from "./file-writers.ts";
 import type { HeldLines } from "./held-lines.ts";
@@ -75,6 +76,8 @@ export function serveDelete(window: BrowserWindow, services: DeleteServices): vo
       // The page reads its drafts again as it hears of the delete, so they are marked by then.
       await markDrafts({ workspace, folder, writers: fileWriters }).catch(failed);
       for (const application of new Set([id, ...naming, ...family])) changed(application);
+      // Its counts lost their name with it.
+      if (!window.isDestroyed()) window.webContents.send(USAGE_CHANNELS.changed);
       await rm(aside, { recursive: true, force: true }).catch(failed);
       await workspace(wipeDeleted).catch(failed);
       // A CV the person removed before goes with the last application that used it, and so its file.
