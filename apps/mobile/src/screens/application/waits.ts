@@ -14,8 +14,9 @@ export function waitsNow(job: PhoneJob): PhoneJob["waits"] {
   return askedOn(waits, inLine) || (waits === "cvChanges" && revising(job)) ? null : waits;
 }
 
-/** Whether a filled form is ready to read and send, and no pack for one the person fills. */
-export const formReady = (job: PhoneJob): boolean => waitsNow(job) === "ready" && !job.pack;
+/** Whether a filled form is ready to read and send, and no email or pack. */
+export const formReady = (job: PhoneJob): boolean =>
+  waitsNow(job) === "ready" && job.made === undefined;
 
 /** Whether to say that the agent stopped, and why. */
 export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>

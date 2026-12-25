@@ -40,8 +40,8 @@ export interface Attention {
   readonly request?: true;
   /** The site to confirm is a job board's or a frame's, so no card calls it the employer's own. */
   readonly otherSite?: true;
-  /** What is ready is the pack for a form the person fills, and no form. */
-  readonly pack?: true;
+  /** What stands ready in place of a filled-in form: the email's draft, or the CV and answers. */
+  readonly made?: "email" | "pack";
   /** The request is about a new application the agent suggested, so its words ask for no permission. */
   readonly suggestion?: true;
   /** The page to go on in is the person's already. One they took themselves is no news to them. */
@@ -116,7 +116,7 @@ function ofRuns(runs: readonly StoredRun[], due: boolean) {
   if (made !== undefined) {
     const pack = made.events.some((event) => event.kind === "pack");
     const key = `made:${String(made.id)}`;
-    return { kind: "ready" as const, key, ...(pack ? { pack } : {}) };
+    return { kind: "ready" as const, key, made: pack ? ("pack" as const) : ("email" as const) };
   }
   const kind = run.state === "working" ? undefined : endKind(run.events.at(-1));
   return kind === undefined ? undefined : { kind, key: `ended:${String(run.id)}` };

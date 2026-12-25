@@ -2,7 +2,7 @@
 // answer to each card has to name. It is apart from the desktop's own view, so that one can change
 // without breaking a phone.
 import { Schema } from "effect";
-import { NeedKind } from "./messages.ts";
+import { MadeKind, NeedKind } from "./messages.ts";
 
 const Texts = Schema.Array(Schema.String);
 
@@ -219,10 +219,15 @@ export const PhoneJob = Schema.Struct({
   role: Schema.NullOr(Schema.String),
   /** What it waits on the person for, as the "Needs you" list names it. */
   waits: Schema.NullOr(NeedKind),
-  /** What is ready is the pack for a form the person fills, and no form. An older computer sends none. */
-  pack: Schema.optionalKey(Schema.Literal(true)),
   /** No call of a phone answers what waits, as the "Needs you" list says. */
   onComputer: Schema.optionalKey(Schema.Literal(true)),
+  /** What stands ready in place of a filled-in form. A computer from before this leaves it out. */
+  made: Schema.optionalKey(MadeKind),
+  /**
+   * The step in hand of the four of an application on a form. Those before it are done. It is left
+   * out for one that takes other steps, and by a computer from before this.
+   */
+  step: Schema.optionalKey(Schema.Literals(["site", "cv", "form", "submit"])),
   /** Whether the agent works on it now, is about to, or has it in the line. */
   busy: Schema.Boolean,
   /** Whether it waits in the line for the application the agent works on. */

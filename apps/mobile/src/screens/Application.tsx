@@ -155,7 +155,7 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
         {applied}
       </GoOn>
     );
-  const atPack = ready && job.pack === true ? t("job.packReady") : undefined;
+  const atPack = ready && job.made === "pack" ? t("job.packReady") : undefined;
   if (looksOnly(job, hasPage))
     return (
       <>

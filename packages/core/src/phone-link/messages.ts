@@ -79,6 +79,9 @@ export const NeedKind = Schema.Literals([
   "next",
 ]);
 
+/** What stands ready where no form is filled in, as `Attention` in attention.ts names it. */
+export const MadeKind = Schema.Literals(["email", "pack"]);
+
 /** An application as a list names it. */
 const Named = Schema.Struct({
   application: Application,
@@ -116,6 +119,8 @@ const NeedsYou = Schema.Struct({
       onComputer: Schema.optionalKey(Schema.Literal(true)),
       /** The site to confirm is a job board's or a frame's. A computer from before leaves it out. */
       otherSite: Schema.optionalKey(Schema.Literal(true)),
+      /** What stands ready in place of a filled-in form. A computer from before leaves it out. */
+      made: Schema.optionalKey(MadeKind),
     }),
   ),
   /** Those that wait for the agent. Left out while none does. */

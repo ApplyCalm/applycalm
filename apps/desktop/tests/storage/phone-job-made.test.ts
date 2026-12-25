@@ -1,0 +1,43 @@
+// What a phone gets of an application that has something ready and no form. Made-up data only
+// (AGENTS.md, rule 8).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { PhoneJob } from "@applycalm/core/phone-link/job";
+import { readFromComputer, writeFromComputer } from "@applycalm/core/phone-link/messages";
+import { moveApplication } from "@applycalm/core/tracking";
+import { Schema } from "effect";
+import { phoneJob } from "../../src/main/phone-job.ts";
+import { PhoneNeeds } from "../../src/main/phone-needs.ts";
+import { JOB } from "./approved-fill.ts";
+import { inWorkspace } from "./job-run-setup.ts";
+import { emailMade } from "./made.ts";
+import { NO_TAB, readOf, viewOf } from "./phone-view.ts";
+
+void test("a phone hears that an email is ready on the computer, and of no step of a form", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await emailMade(workspace, folder);
+    const seen = async () => {
+      const job = await phoneJob(readOf(workspace), await viewOf(workspace, application), NO_TAB);
+      return Schema.decodeUnknownSync(PhoneJob)(JSON.parse(JSON.stringify(job)));
+    };
+    const ready = await seen();
+    assert.deepEqual([ready.waits, ready.made, ready.onComputer], ["ready", "email", true]);
+    assert.equal(ready.step, undefined);
+    await workspace(moveApplication(application, "applied"));
+    const sent = await seen();
+    assert.deepEqual([sent.waits, sent.made, sent.step], [null, undefined, undefined]);
+  }));
+
+const NO_LINE = { line: () => Promise.resolve(undefined), tabLocked: () => false };
+
+void test("the list says that an email stands ready, which only the computer sends", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application, run } = await emailMade(workspace, folder);
+    const list = await new PhoneNeeds({ ...readOf(workspace), ...NO_LINE }).look();
+    const named = { application: String(application), company: JOB.company, role: JOB.role };
+    const ready = { kind: "ready", key: `made:${run}`, onComputer: true, made: "email" };
+    assert.deepEqual(readFromComputer(writeFromComputer(list)), {
+      type: "needsYou",
+      waiting: [{ ...named, ...ready }],
+    });
+  }));

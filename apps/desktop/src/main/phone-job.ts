@@ -16,6 +16,7 @@ import type { FeedEvent, JobView } from "../shared/job.ts";
 import { phoneHistory } from "./phone-history.ts";
 import { onComputer } from "./phone-needs.ts";
 import { phoneRetry, type TabNow } from "./phone-retry.ts";
+import { phoneStep } from "./phone-step.ts";
 import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -29,12 +30,15 @@ const NO_CARDS = {
 } as const;
 
 /** What waits on the person, as the phone's list of it says. */
-const waitsOf = (waits: Attention | undefined, tabLocked: boolean) =>
+const waitsOf = (
+  waits: Attention | undefined,
+  tabLocked: boolean,
+): Pick<PhoneJob, "waits" | "made" | "onComputer"> =>
   waits === undefined
     ? { waits: null }
     : {
         waits: waits.kind,
-        ...(waits.pack === true ? { pack: true as const } : {}),
+        ...(waits.made === undefined ? {} : { made: waits.made }),
         ...onComputer(waits, tabLocked),
       };
 
@@ -174,6 +178,17 @@ function endedOf(last: FeedEvent | undefined): PhoneJob["ended"] {
   return { reason: last.reason, ...(last.said === undefined ? {} : { said: last.said }) };
 }
 
+/** The step in hand of the application `waiting` is of. One out of work has none. */
+function stepNow(
+  { application: { route } }: JobView,
+  events: readonly FeedEvent[],
+  { waits, made, atWork }: ReturnType<typeof waitsOf> & Pick<Cards, "atWork">,
+): Pick<PhoneJob, "step"> {
+  const { cvSaved } = approvedCv(events);
+  const step = atWork ? phoneStep(events, { route, waits, made, cvSaved }) : undefined;
+  return step === undefined ? {} : { step };
+}
+
 /** Where what waits on the person is read: the same answer for the phone's list and its cards. */
 export interface JobRead {
   readonly workspace: Workspace;
@@ -200,6 +215,7 @@ export async function phoneJob(
     company: application.company,
     role: kin.get(id)?.name ?? application.role,
     ...waiting,
+    ...stepNow(view, events, { ...waiting, atWork: cards.atWork }),
     busy,
     ...(inLine ? { inLine } : {}),
     turn: (view.working ? turnId : undefined) ?? null,

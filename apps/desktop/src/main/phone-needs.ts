@@ -26,15 +26,18 @@ const ON_COMPUTER: Readonly<Record<AttentionKind, boolean>> = {
 };
 
 /**
- * Whether only the computer answers what waits. A question of the agent's own setup is one too, and
- * so is a form in the tab, also one that is ready, while `tabLocked` says that no phone may touch it.
+ * Whether only the computer answers what waits. A question of the agent's own setup is one too, as
+ * is an email, which opens there alone. A pack is for a form the person may fill in the tab. What
+ * the tab holds is the computer's alone while `tabLocked` says that no phone may touch it.
  */
 export function onComputer(
-  { kind, request }: Attention,
+  { kind, request, made }: Attention,
   tabLocked: boolean,
 ): { readonly onComputer?: true } {
   const locked = tabLocked && (kind === "form" || kind === "ready");
-  return request === true || locked || ON_COMPUTER[kind] ? { onComputer: true } : {};
+  return request === true || made === "email" || locked || ON_COMPUTER[kind]
+    ? { onComputer: true }
+    : {};
 }
 
 export interface NeedsOptions {
@@ -111,9 +114,12 @@ export class PhoneNeeds {
       if (inLine.has(named.application)) continue;
       const waits = await this.#waitsOf(id);
       if (waits !== undefined) {
-        const { kind, key, otherSite } = waits;
-        const site = otherSite === true ? { otherSite } : {};
-        waiting.push({ ...named, kind, key, ...onComputer(waits, tabLocked()), ...site });
+        const { kind, key, otherSite, made } = waits;
+        const about = {
+          ...(otherSite === true ? { otherSite } : {}),
+          ...(made === undefined ? {} : { made }),
+        };
+        waiting.push({ ...named, kind, key, ...onComputer(waits, tabLocked()), ...about });
       } else if (!aside.has(id)) {
         const working = named.application === line.running ? ({ working: true } as const) : {};
         atWork.push({ ...named, ...working });

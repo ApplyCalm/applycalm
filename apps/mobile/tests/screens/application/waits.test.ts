@@ -57,7 +57,7 @@ void test("a form is for the page on the phone while it has one, and for the com
 
 void test("a pack that is ready is no form to read and send, on the page here too", () => {
   const form = { ...FREE, waits: "ready" } as const;
-  const pack = { ...form, pack: true } as const;
+  const pack = { ...form, made: "pack" } as const;
   assert.deepEqual([formReady(form), formReady(pack)], [true, false]);
   assert.deepEqual([inPage(form, true), inPage(pack, true)], ["ready", "pack"]);
   assert.deepEqual([onComputerOnly(pack), quiet(pack)], [false, false]);
