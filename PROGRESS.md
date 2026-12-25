@@ -26,6 +26,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
+- 2026-12-25 A job an outside agent suggests stays apart from the copies you keep for the same job. It starts and sends none of them, and the agent hears nothing of them.
 - 2026-12-25 A suggestion's number from ApplyCalm to an outside agent stays with one posting. An answer, an Off or a key that couldn't be saved or deleted says so in Settings or on the card, also when two fail at once.
 - 2026-12-25 When another program holds the address of outside agents, Settings says to use another one if you don't know that program, because it may have your agents' key.
 - 2026-12-25 The key of outside agents is hidden until you press Show, and the text for an agent can be read before it is copied. Each trouble has its own button to try again. A suggested job stays in view while you search the sidebar, and the line after your answer says whether the job was added.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone leads from a finished application to the next one that waits, and marks a ready form as applied. Its exit test finishes five local forms with the phone app's own code.
 - 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).
 - 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
-- 2026-12-25 ARCHITECTURE and DEVELOPERS say which typed arguments are left out, when settings count and what happens to a value that can't be read.
