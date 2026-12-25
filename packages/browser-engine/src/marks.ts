@@ -44,18 +44,21 @@ export interface Found {
    * with no name.
    */
   readonly guarded: Map<string, string>;
+  /** Those of them that are buttons showing an answer, which each later read hides too. */
+  readonly captions: Map<string, string>;
   readonly marked: Marks;
 }
 
 export const noneFound = (): Found => ({
   theirs: new Map(),
   guarded: new Map(),
+  captions: new Map(),
   marked: { tab: undefined, marks: [], compared: new Set() },
 });
 
 /** Forgets what was found the person's, as a new document comes, which took its elements along. */
-export function forgetFound({ theirs, guarded, marked }: Found): void {
-  for (const each of [theirs, guarded, marked.compared]) each.clear();
+export function forgetFound({ theirs, guarded, captions, marked }: Found): void {
+  for (const each of [theirs, guarded, captions, marked.compared]) each.clear();
   marked.marks = [];
 }
 
@@ -175,7 +178,7 @@ export async function followMarks(
   const { marked } = found;
   if (marked.tab !== tab) {
     // A new connection counts its refs again, and holds no element of the one before.
-    for (const refs of [found.theirs, found.guarded, marked.compared]) refs.clear();
+    for (const refs of [found.theirs, found.guarded, found.captions, marked.compared]) refs.clear();
     for (const { refs } of marked.marks) refs.clear();
     marked.tab = tab;
   }

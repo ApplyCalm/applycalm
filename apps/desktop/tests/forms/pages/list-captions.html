@@ -56,6 +56,15 @@
       <button id="year" type="button" aria-haspopup="listbox" autocomplete="bday-year" hidden>
         1990
       </button>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        autocomplete="bday-year"
+        style="pointer-events: none"
+      >
+        1985
+      </button>
+      <button type="button" style="pointer-events: none">Save draft</button>
       <button type="button">Add another</button>
       <button>Submit</button>
     </form>
@@ -63,6 +72,15 @@
       window.kept = () => ({});
       // A page whose own code leaves the guard no way to ask a button for its labels.
       if (location.hash === "#broken") delete HTMLButtonElement.prototype.labels;
+      // A page that, after the first reads, asks for no ID and says of no button that it opens a list.
+      if (location.hash === "#changes")
+        window.kept = () => {
+          for (const one of document.querySelectorAll("h2, [role=group]")) one.remove();
+          // One that takes no press has no ref to know it by, so it stays as it is.
+          for (const one of document.querySelectorAll("button:not([style])"))
+            one.removeAttribute("aria-haspopup");
+          return {};
+        };
       // A page that draws a button anew while the read asks for its labels.
       if (location.hash === "#redraws") {
         const labels = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "labels");

@@ -11,10 +11,12 @@ const forms = await startFormServer();
 after(() => forms.close());
 
 const HIDDEN = ["[hidden]", "Place of issue [hidden]", "Authority [hidden]", "Select", "[hidden]"];
+const ISSUERS = ["Orchard Lane", "Town Hall", "Mill Office", "Harbour House"];
 const ORDINARY = ["Open School", "Colour Red"];
 // The agent was refused here, so what the button shows stays hidden, picked or not.
 const REFUSED = "Number [hidden]";
-const LAST = ["Add another", "Submit"];
+// A button that takes no press is hidden where it may open a list, and shown where it does not.
+const LAST = ["[hidden]", "Save draft", "Add another", "Submit"];
 
 /** The names of the buttons the read of `address` shows, after the agent tried to pick in one. */
 async function buttonsIn(name: string, hash = "") {
@@ -26,7 +28,7 @@ async function buttonsIn(name: string, hash = "") {
       { kind: "select", role: "button", name: "Number Select", option: "5" },
     ],
   );
-  for (const picked of ["Orchard Lane", "Town Hall", "Mill Office", "Harbour House", "1990"])
+  for (const picked of [...ISSUERS, "1985", "1990"])
     assert.ok(
       !tree.replace("Gardener - Orchard Lane", "").includes(picked),
       `${picked} in ${tree}`,
@@ -51,11 +53,24 @@ void test(
   LIMIT,
   async () => {
     const { names } = await buttonsIn("list-captions-broken", "#broken");
-    // No label is told apart from the answer there, so the names are hidden whole.
+    // No label is told apart from the answer there, so the names are hidden whole. A button that
+    // takes no press can't be told from a list there either.
     const whole = [...HIDDEN, ...ORDINARY, REFUSED, ...LAST].map((shown) =>
-      shown.includes("[hidden]") ? "[hidden]" : shown,
+      shown.includes("[hidden]") || shown === "Save draft" ? "[hidden]" : shown,
     );
     assert.deepEqual(names, whole);
+  },
+);
+
+void test(
+  "an answer stays hidden once its page asks for no ID and names no list",
+  LIMIT,
+  async () => {
+    const { names } = await buttonsIn("list-captions-changes", "#changes");
+    for (const shown of [...ISSUERS, "Place of issue Town Hall", "Authority Mill Office"])
+      assert.ok(!names.includes(shown), `${shown} in ${names.join(", ")}`);
+    for (const shown of [...ORDINARY, "Add another", "Submit"])
+      assert.ok(names.includes(shown), shown);
   },
 );
 

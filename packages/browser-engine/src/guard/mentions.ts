@@ -2,7 +2,8 @@
 // a name is as in a passport, and the Yes and No of a question (heads.ts; ARCHITECTURE §4.4). A
 // change here is the owner's to read line by line (AGENTS.md, rule 28).
 import { fold } from "./fold.ts";
-import { headsPrivate, isBareNumber, isPartOfId } from "./id-parts.ts";
+import { headsPrivate, isAsking, isBareNumber, isPartOfId } from "./id-parts.ts";
+import { LANGUAGES } from "./languages/all.ts";
 import { phrasesOf } from "./languages/shape.ts";
 import {
   AS,
@@ -102,12 +103,20 @@ function namesAPart(words: string): boolean {
 }
 
 const COLON = /[:：]/;
-/** What `words` say after their first comma, or nothing. */
-const afterAComma = (words: string): string =>
-  words
-    .split(/[,،、;]/)
-    .slice(1)
-    .join(" ");
+const ANDS = new Set(["and", ...LANGUAGES.flatMap(({ and }) => phrasesOf(and))].map(plainOf));
+// Arabic writes its "and" as the first letter of the word after it.
+const JOINED_AND = /^و(?=\p{L}{3})/u;
+
+/** What `words` say between their commas and each "and" of any language, in order. */
+function piecesOf(words: string): string[] {
+  const pieces: string[][] = [[]];
+  for (const word of words.split(/\s+|(?<=[,،、;])/)) {
+    if (JOINED_AND.test(word) || ANDS.has(plainOf(word))) pieces.push([]);
+    if (!ANDS.has(plainOf(word))) pieces.at(-1)?.push(word.replace(JOINED_AND, ""));
+    if (/[,،、;]$/.test(word)) pieces.push([]);
+  }
+  return pieces.map((piece) => piece.join(" "));
+}
 
 /**
  * Whether `words` say that something is as in a document, and name neither one before they say so
@@ -120,8 +129,31 @@ function saysAsIn(words: string): boolean {
   const at = each.findIndex((_, place) => startsAs(fold(each.slice(place).join(" "))));
   if (at === -1) return false;
   const [before, after] = [each.slice(0, at).join(" "), each.slice(at).join(" ")];
-  return !headsPrivate(before) && !namesAPart(before) && !namesAPart(afterAComma(after));
+  return !headsPrivate(before) && !namesAPart(before) && !piecesOf(after).slice(1).some(namesAPart);
 }
+
+// The most letters of a word such as "su", "Ihr" and "the", which says nothing of what is asked.
+const SMALL_WORD = 3;
+
+/** Whether `word` beside an ID's name says nothing more, as "your" and "number" do. */
+const isSmall = (word: string): boolean =>
+  Array.from(word).length <= SMALL_WORD || isAsking(fold(word)) || namesAPart(word);
+
+/** Whether `words`, which name an ID, do no more, as "your passport" does. */
+function isOnlyNamed(words: string): boolean {
+  const each = words.trim().split(/\s+/);
+  const names = (from: number, to: number) => headsPrivate(each.slice(from, to).join(" "));
+  const first = each.findLastIndex((_, at) => names(at, each.length));
+  const last = each.findIndex((_, at) => names(0, at + 1));
+  return [...each.slice(0, Math.max(first, 0)), ...each.slice(last + 1)].every(isSmall);
+}
+
+/** Whether `clause` denies each thing it names, as "Visa not required and passport required" doesn't. */
+const deniesAll = (clause: string): boolean =>
+  holdsDenial(fold(clause)) &&
+  piecesOf(clause).every(
+    (piece) => !headsPrivate(piece) || holdsDenial(fold(piece)) || isOnlyNamed(piece),
+  );
 
 /**
  * Whether `words` are a sentence that says an ID isn't needed or never asked for, in each of its
@@ -133,7 +165,7 @@ function isDenied(words: string): boolean {
   const folded = fold(words);
   if (holdsAsking(folded) || holdsBound(folded)) return false;
   const clauses = words.split(/[,،、;.。।۔!！–—]/u).filter((clause) => /\p{L}/u.test(clause));
-  return clauses.every((clause) => holdsDenial(fold(clause)));
+  return clauses.every(deniesAll);
 }
 
 /** Whether a line of `words`, which name an ID, only mentions it. */

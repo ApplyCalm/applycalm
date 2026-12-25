@@ -44,6 +44,51 @@ const CASES: readonly (readonly [string, readonly string[], readonly string[]])[
     ["Series", "Issued by"],
   ],
   [
+    "a name as in the passport and what the passport says",
+    [label("Name as in passport and its number"), field("Name"), field("Number")],
+    ["Number"],
+  ],
+  [
+    "the same with the word for and written on the next one",
+    [label("الاسم كما في جواز السفر ورقمه"), field("الاسم"), field("رقم")],
+    ["رقم"],
+  ],
+  [
+    "a name as in one of two documents, then a house",
+    [label("Name as in passport and visa"), field("Name"), ...drawn("Street", "Number")],
+    [],
+  ],
+  [
+    "one document that isn't needed and one that is",
+    [label("Visa not required and passport required."), field("Number"), field("Date")],
+    ["Number", "Date"],
+  ],
+  [
+    "one document that is needed and one that isn't",
+    [label("Passport required and visa not required."), field("Number")],
+    ["Number"],
+  ],
+  [
+    "a request beside a denial that comes before what it denies",
+    [label("We want your passport and we do not need your visa."), field("Number")],
+    ["Number"],
+  ],
+  [
+    "two documents that aren't needed, then a house",
+    [label("Passport and visa not required."), ...drawn("Street", "Number")],
+    [],
+  ],
+  [
+    "the same with the denial first",
+    [label("We do not need your passport and visa."), ...drawn("Street", "Number")],
+    [],
+  ],
+  [
+    "a denial and a sentence about something else",
+    [label("We never ask for bank details and we reply soon."), ...drawn("Street", "Number")],
+    [],
+  ],
+  [
     "a sentence that names bank details, then a house",
     [field("Email"), label("We never ask for bank details."), ...drawn("Street", "Number")],
     [],

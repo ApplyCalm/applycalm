@@ -73,6 +73,29 @@ void test("an answer a name holds beside what the button shows is hidden, picked
     assert.deepEqual(answerIn(name, said), [], name);
 });
 
+void test("a short code that reads as a part's name in some language is an answer", () => {
+  for (const code of ["AN", "NO", "Nr"]) {
+    assert.deepEqual(answerIn(code, marks(code)), [code], code);
+    assert.deepEqual(answerIn(`Series ${code}`, marks(code, "Series")), [code, code], code);
+  }
+  assert.deepEqual(answerIn("Series AN", undefined), ["Series AN"]);
+  assert.deepEqual(answerIn("Series", marks("Series")), []);
+  assert.deepEqual(answerIn("Date of issue Year", marks("Year", "Date of issue")), []);
+});
+
+void test("a label that holds the answer in other words is hidden with it", () => {
+  const born = "Date of birth 17 May 1990";
+  assert.deepEqual(answerIn(born, marks("17/05/1990", born)), [born]);
+  assert.deepEqual(answerIn(`${born} 17/05/1990`, marks("17/05/1990", born)), [
+    `${born} 17/05/1990`,
+  ]);
+  const issued = "Issued by Town Hall";
+  assert.deepEqual(answerIn(issued, marks("TH", issued)), [issued]);
+  // A label that only asks stays, though the button shows an answer beside it.
+  for (const asks of ["Issued by", "Date of birth", "Where was it issued?"])
+    assert.deepEqual(answerIn(asks, marks("Town Hall", asks)), ["Town Hall"], asks);
+});
+
 void test("an answer beside a question that names what it asks is hidden with it", () => {
   for (const name of ["Month of birth May", "May Month of birth", "Date of birth 17 May"])
     assert.deepEqual(answerIn(name, marks(name)), [name], name);

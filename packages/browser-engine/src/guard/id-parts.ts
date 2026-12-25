@@ -180,7 +180,8 @@ const withParticles = (lists: readonly string[]) =>
   phrases(lists, true).flatMap(({ text, unspaced }) =>
     PARTICLES.map((particle) => ({ text: `${text}${particle}`, unspaced })),
   );
-const isAsking = onlyOf(ASKING, []);
+/** Whether `text` holds no more than words of asking, as "your" and "please enter" are. */
+export const isAsking = onlyOf(ASKING, []);
 /** The phrases of the other languages, each also after Arabic's "and" and with no word of asking. */
 const inWords = (lists: readonly string[]) =>
   phrases(lists, false).flatMap(({ text, unspaced }) => {

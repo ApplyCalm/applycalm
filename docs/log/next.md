@@ -663,3 +663,8 @@ The number 675 is not used.
 680. Show in the browser pane that the agent's work is being recorded.
 681. Open a recorded picture at full size.
 682. Resize the small view of the agent's tab from its edges and corners.
+
+## Ordinary fields that stay with the person
+
+787. Give the agent "Number (of years)" and "Date (available)" under an ID's heading. The guard passes over what stands in brackets, so it takes them for the ID's own number and date.
+788. End what a heading that names an ID keeps for the person where a fieldset about something else, as "Education", starts after the ID's fields.

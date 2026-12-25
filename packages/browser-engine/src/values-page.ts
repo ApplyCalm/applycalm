@@ -220,7 +220,7 @@ export async function hideValues(
     );
     guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
-  const captions = await captionsOf(tab, tree, shown);
+  const captions = await captionsOf(tab, { tree, seen: shown }, found.captions);
   if (captions === undefined) return undefined;
   guarded.push(...captions);
   const theirs = [...withHolders(fields, marked), ...captions];
@@ -228,5 +228,6 @@ export async function hideValues(
   if (unchosen === undefined) return undefined;
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));
   for (const { ref, seen } of guarded) if (ref !== undefined) found.guarded.set(ref, keyOf(seen));
+  for (const { ref, seen } of captions) if (ref !== undefined) found.captions.set(ref, keyOf(seen));
   return hiddenIn(tree, theirs, unchosen);
 }
