@@ -8,6 +8,8 @@
     "./act": "./src/act.ts",
     "./address": "./src/address.ts",
     "./agent-press": "./src/agent-press.ts",
+    "./asks-person": "./src/asks-person.ts",
+    "./box-owner": "./src/box-owner.ts",
     "./boxes": "./src/boxes.ts",
     "./browser-profiles": "./src/browser-profiles.ts",
     "./child-tabs": "./src/child-tabs.ts",

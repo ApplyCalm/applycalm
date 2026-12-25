@@ -50,6 +50,12 @@ async function readyFor(local: readonly string[]): Promise<void> {
   if (watched !== undefined) (await import("./tab-watched.ts")).watchEveryTab(watched);
 }
 
+/** The runs of what stays on the computer of a tab: its browser profile and its recording. */
+async function keptRun(name: "profiles" | "recorded", at: { page: string; result: string }) {
+  if (name === "profiles") return (await import("./tab-profiles.ts")).profilesOfTab(at);
+  return (await import("./tab-recorded.ts")).recordedOfTab(at);
+}
+
 /** The runs of what a phone sees of the tab, sends to it and starts beside it. */
 async function phoneRun(name: string, made: { readonly page: string; readonly result: string }) {
   if (name === "phone-tries") return (await import("./tab-phone-tries.ts")).phoneTriesOfTab(made);
@@ -116,8 +122,7 @@ if (userData === undefined || page === undefined || result === undefined) {
         return (await import("./tab-labelled.ts")).labelledOfTab({ page, result });
       if (run === "labelled-cases")
         return (await import("./tab-labelled-cases.ts")).labelledCasesOfTab({ page, result });
-      if (run === "profiles")
-        return (await import("./tab-profiles.ts")).profilesOfTab({ page, result });
+      if (run === "profiles" || run === "recorded") return keptRun(run, { page, result });
       if (run?.startsWith("phone-")) return phoneRun(run, { page, result });
       if (run === "covered")
         return (await import("./tab-covered.ts")).coveredOfTab({ page, result });
