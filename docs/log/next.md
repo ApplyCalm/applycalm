@@ -601,3 +601,10 @@ The numbers from 586 to 588 are left for other branches.
 611. Name in the Remove dialog of a browser profile also the sites that kept something without a cookie.
 612. Give the two questions of a change of browser profile an Arabic picture: the one about a page that answers a form, and the one that closes other tabs beside another application's page.
 613. Make the waits of `phone-live.e2e.ts` and `phone-calls.e2e.ts` that give `shownWhen` an async test ask again from Node. A promise counts as a yes there, so they pass at once. Add a check that refuses an async test in `shownWhen` and `waitForFunction`.
+
+## The agent's thread tools
+
+620. Show the card of a step before ApplyCalm moves the page. For a tick box or a file field, the preview scrolls the field into view before the person's yes, which the page can see (`turn-steps.ts`, `step-asks.ts`, `act.ts`, `covered.ts`). It happens in Ask before each step and after a look at other applications. The cause is in the guard, so it is a task of its own.
+621. Keep a tool server from opening the workspace while another connection of the app is inside a transaction. If that one pauses, the app stands still for 5 s and the server answers no call. Reproduced in a test on 2026-12-25, not seen in the app.
+622. Keep a waiting card's buttons in sight after quick window resizes. In a test of 40 quick resizes per language, the feed stopped about 160 px short in 16 of 40 in English and 12 of 40 in Arabic (`feed-follow.ts`).
+623. Look at why the design check reads the letter edges of two wrapped texts in the step card as 1.6 px off one line.
