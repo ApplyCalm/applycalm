@@ -18,18 +18,14 @@ void test("a text is told on one line with no character a reader cannot see, in 
   assert.equal(told("المسار الهادئ").text, "المسار الهادئ");
 });
 
-void test("a link in a text loses its query, its fragment and a name and password, and the text says so", () => {
+void test("a link in a text loses its query and its fragment, and the text says so", () => {
   const cases: [string, string][] = [
     ["See https://a.example/cv?token=k1#top now", "See https://a.example/cv now"],
     ["https://a.example/#/reset/k1", "https://a.example/"],
-    ["https://me:pw@a.example/x", "https://a.example/x"],
-    ["me:pw@a.example/x", "a.example/x"],
+    ["https://a.example/p?token=k1#", "https://a.example/p"],
     ["www.a.example/p?id", "www.a.example/p"],
     ["www.a.example#k1", "www.a.example"],
-    ["portfolio.example/work?key=abc", "portfolio.example/work"],
-    ["example.com?token=abc", "example.com"],
-    ["example.com#access_token=abc", "example.com"],
-    ["(a.example:8080?code=k1&state=2)", "(a.example:8080"],
+    ["C#(https://a.example/docs?token=k1)", "C#(https://a.example/docs"],
   ];
   for (const [text, want] of cases)
     assert.deepEqual(told(text), { text: want, cut: true, unsure: false }, text);
@@ -37,20 +33,33 @@ void test("a link in a text loses its query, its fragment and a name and passwor
 
 void test("the person's own words stay whole where they only look like a link", () => {
   for (const text of [
-    "Node.js/C#/Go daily",
-    "I write Node.js/C#, ASP.NET/F#.",
-    "ASP.NET/C# Developer",
+    "C#",
+    "F#",
+    "Really?",
+    "C#/F#",
+    "ASP.NET/C# Developer, C#/.NET",
     "3.5/5? yes",
     "I know C#/F# and ask why?",
+    "I use C#(https://example.com/docs) daily",
+    "See https://a.example/work now",
     "Have you seen https://a.example/cv?",
     "Mail mira@a.example or see a.example/work",
-    "Room #4, issue#12, and/or?",
+    "Room #4, and/or?",
   ])
     assert.deepEqual(told(text), { text, cut: false, unsure: false }, text);
 });
 
 void test("a text that may hold a link's secret or the person's own words is marked as unsure", () => {
   for (const text of [
+    "Which one?example.com/reset?abc123",
+    "#1:example.com/reset?t0ken",
+    "Mine#folio.example.com/share#k9Zt2mQ",
+    "www.example:sample@portfolio.example/work",
+    "portfolio.example/r#/orchid",
+    "Mine?https://a.example/reset",
+    "https://me:pw@a.example/x",
+    "me:pw@a.example/x",
+    "portfolio.example/work?key=abc",
     "a.example/cv#k1secret",
     "a.example?k1secret",
     "a.example/c#k1secret",
@@ -59,6 +68,7 @@ void test("a text that may hold a link's secret or the person's own words is mar
     "localhost:3000/cb#k1secret",
     "a.example/cb ?token=abc",
     "3.5/5?yes",
+    "Node.js/C#/Go",
   ])
     assert.equal(told(text).unsure, true, text);
 });
@@ -79,10 +89,18 @@ void test("the path of a file on a computer is found, and a web address or a dat
     "\\\\office\\share\\cv.pdf",
     "/srv/mina/cv.pdf",
     "My CV: «/data/cv.pdf»",
+    "/Users//mira/Documents/portfolio.pdf",
+    "//Users/mira//portfolio.pdf",
+    "It is at:/Users//mira/portfolio.pdf",
+    "C://Users//mira/portfolio.pdf",
+    "C:\\\\Users\\\\mira\\\\portfolio.pdf",
+    "~//Documents/portfolio.pdf",
+    "\\\\\\\\office\\\\share\\\\cv.pdf",
   ])
     assert.equal(holdsFilePath(path), true, path);
   for (const text of [
     "https://a.example/home/work",
+    "See:http://a.example/home/work/cv",
     "1/2/2027",
     "and/or",
     "Notes: a/b",

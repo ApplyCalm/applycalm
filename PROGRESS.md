@@ -70,6 +70,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 The test of a pointing that ends asks for today's rule: a frame that loads another page takes only its own fields from the agent's last read.
 - 2026-12-24 The roadmap no longer lists built work as missing: Codex's own approval requests, recovery after a crash, queue and steer, pointing at a field and the phone's connection.
 - 2026-12-24 The phone sends you to the page itself for a form that is ready or needs a hand. The live page names a form that waits for Send it, a page that did not open and a press under way, and keeps its size with large text.
+- 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.
 - 2026-12-25 A job the agent suggests fits its card in the smallest window, and the feed names it, links to it once added and says when adding it failed. A card says when it asks because the agent looked at your other applications.
 - 2026-12-25 When you say yes to a job the agent suggests, it is added once, also when the agent asks again. If adding it fails, the agent is told so.
 - 2026-12-25 An agent that looks at your other applications gets your own words whole or not at all, searches only what a read would give it, and is told nothing of one you delete meanwhile.
@@ -99,4 +100,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-24 Two fields of one name in a message show the heading over each, on their chips and on a draft.
 - 2026-12-24 The agent and its helpers are told exactly which lines of a message are quotes, so a line such as ">60,000 EUR a year" counts as your own words.
 - 2026-12-24 A deleted draft that could not be put back stays on offer until it is back, after another application or another save too. A list of drafts that could not be read is read again when the menu opens, and a full list says that it is full.
-- 2026-12-24 Deleting the last draft of an application checks its folder first, so it deletes nothing through a link, and it makes no folder.

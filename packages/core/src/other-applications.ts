@@ -2,6 +2,7 @@
 // §3.6), and the new one it proposes. What no agent is told is left out here: links, places, files,
 // messages and the name the person gave an application.
 import { Effect } from "effect";
+import { SqlClient } from "effect/sql";
 import {
   addApplication,
   appliedAtOf,
@@ -51,6 +52,13 @@ export const othersWithAnswers = (own: number) =>
       Effect.all({ application: told(one), answers: givenAnswers(one.id) }),
     ),
   );
+
+/** The ids of every application there is, in one short read. */
+export const applicationIds = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ id: number }>`SELECT id FROM applications`;
+  return new Set(rows.map(({ id }) => id));
+});
 
 /** Application `id` and the answers the person gave there, or nothing when it is `own` or gone. */
 export const otherApplication = (own: number, id: number) =>

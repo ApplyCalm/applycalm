@@ -3,6 +3,7 @@
 // is the owner's to read line by line (AGENTS.md, rule 28).
 import { ApplicationStatus } from "@applycalm/core/applications";
 import {
+  applicationIds,
   type OtherApplication,
   otherApplication,
   otherApplications,
@@ -10,7 +11,7 @@ import {
   othersWithAnswers,
 } from "@applycalm/core/other-applications";
 import { addRunEvent, atWork, RunEnded, RunNotFound } from "@applycalm/core/runs";
-import { Effect, Schema } from "effect";
+import { Effect, Scheduler, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { SqlClient } from "effect/sql";
 import { toldText } from "./thread-texts.ts";
@@ -49,12 +50,12 @@ const ThreadList = Tool.make("ac_thread_list", {
 
 const ThreadSearch = Tool.make("ac_thread_search", {
   description:
-    "Find the person's other applications. Every word you give must be in the company, the role or a question the person answered there.",
+    "Find the person's other applications. Every word you give must be in the company, the role or a question the person answered there. unsearched counts applications it did not get to: search again with more exact words.",
   parameters: Schema.Struct({
     words: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
     after: After,
   }),
-  success: Rows,
+  success: Schema.Struct({ ...Rows.fields, unsearched: Schema.optionalKey(Schema.Int) }),
   failure: ToolFailure,
   failureMode: "return",
 })
@@ -126,11 +127,25 @@ const PLAIN_NAMES =
   "Write the company and the role as plain names on one line. A web address goes in link.";
 const NO_MORE_LOOKS = `You looked at other applications ${MAX_LOOKS_PER_TURN} times in this turn, which is the most. Go on with what you have.`;
 
-/** The rows of `found` after the one `after` names, or from the first when it is gone from them. */
-function pageOf(found: readonly OtherApplication[], after: number | undefined) {
+/**
+ * The rows of those of `found` that are `still` there, after the one `after` names, or from the
+ * first when `found` does not hold it.
+ */
+function pageOf(
+  found: readonly OtherApplication[],
+  after: number | undefined,
+  still: ReadonlySet<number>,
+) {
   const from = found.findIndex(({ id }) => id === after) + 1;
-  const page = found.slice(from, from + PAGE);
-  return { notice: NOTICE, applications: page.map(rowOf), more: found.length - from - page.length };
+  const left = found.slice(from).filter(({ id }) => still.has(id));
+  const applications = left.slice(0, PAGE).map(rowOf);
+  return { notice: NOTICE, applications, more: left.length - applications.length };
+}
+
+/** An answer, and the applications it tells of, which the feed names. */
+interface Told<A> {
+  readonly answer: A;
+  readonly applications: readonly number[];
 }
 
 /** Runs each look of one turn: whether the person lets it, how many it took, and its feed line. */
@@ -140,24 +155,23 @@ function looking(run: number, calls: ThreadCalls) {
     on ? Effect.andThen(atWork(run), Effect.void) : fail(OFF),
   );
   /**
-   * What `tell` gives of the `applications` still there, once the feed has them. Asked right before
-   * the answer goes out, so nothing the person switched off or deleted meanwhile is in it.
+   * The answer `tell` makes of the applications still there, once the feed has them. The person's
+   * switch is asked last. The short read after it runs in one go, so nothing they switch off or
+   * delete comes in between.
    */
   const keep = <A>(
     how: "found" | "read",
-    applications: readonly number[],
-    tell: (still: ReadonlySet<number>) => A | undefined,
+    tell: (still: ReadonlySet<number>) => Told<A> | undefined,
   ) =>
     Effect.gen(function* () {
       if (!(yield* Effect.promise(calls.allowed))) return yield* fail(OFF);
-      const all = new Set((yield* otherApplications(calls.application)).map(({ id }) => id));
-      const still = applications.filter((id) => all.has(id));
-      const told = tell(new Set(still));
+      const told = tell(yield* applicationIds);
       if (told === undefined) return yield* fail(GONE);
+      const { answer, applications } = told;
       const asksSteps = calls.looked() ? { asksSteps: true as const } : {};
-      yield* addRunEvent(run, { kind: "lookedAt", how, applications: still, ...asksSteps });
-      return told;
-    });
+      yield* addRunEvent(run, { kind: "lookedAt", how, applications, ...asksSteps });
+      return answer;
+    }).pipe(Effect.provideService(Scheduler.PreventSchedulerYield, true));
   const look = Effect.andThen(
     allowed,
     Effect.suspend(() => {
@@ -165,15 +179,11 @@ function looking(run: number, calls: ThreadCalls) {
       return looks > MAX_LOOKS_PER_TURN ? fail(NO_MORE_LOOKS) : Effect.void;
     }),
   );
-  const page = (found: readonly OtherApplication[], after: number | undefined) => {
-    const rows = pageOf(found, after);
-    const { applications } = rows;
-    const ids = applications.map(({ threadId }) => threadId);
-    return keep("found", ids, (still) => ({
-      ...rows,
-      applications: applications.filter(({ threadId }) => still.has(threadId)),
-    }));
-  };
+  const page = (found: readonly OtherApplication[], after: number | undefined) =>
+    keep("found", (still) => {
+      const answer = pageOf(found, after, still);
+      return { answer, applications: answer.applications.map(({ threadId }) => threadId) };
+    });
   return { allowed, look, keep, page };
 }
 
@@ -220,8 +230,11 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
             Effect.gen(function* () {
               yield* look;
               const all = yield* othersWithAnswers(application);
-              const found = yield* Effect.promise((signal) => matching(all, words, signal));
-              return yield* page(found, after);
+              const { found, unsearched } = yield* Effect.promise((signal) =>
+                matching(all, words, signal),
+              );
+              const rows = yield* page(found, after);
+              return unsearched === 0 ? rows : { ...rows, unsearched };
             }),
           ),
         ac_thread_read: ({ threadId }) =>
@@ -234,8 +247,9 @@ export const threadHandlers = (run: number, calls: ThreadCalls) =>
               const row = rowOf(found.application);
               // One that gives no answer tells the job alone, and the feed says so.
               const how = told.answers.length === 0 ? "found" : "read";
-              return yield* keep(how, [threadId], (still) =>
-                still.has(threadId) ? { notice: NOTICE, application: row, ...told } : undefined,
+              const answer = { notice: NOTICE, application: row, ...told };
+              return yield* keep(how, (still) =>
+                still.has(threadId) ? { answer, applications: [threadId] } : undefined,
               );
             }),
           ),

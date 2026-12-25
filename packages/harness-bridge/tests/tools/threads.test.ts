@@ -2,13 +2,12 @@
 // applications, what it never is, and a new application that waits for a yes.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { addApplication, recordJob } from "@applycalm/core/applications";
 import { deleteApplication } from "@applycalm/core/delete";
-import { answerQuestion, askQuestion } from "@applycalm/core/questions";
-import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { askQuestion } from "@applycalm/core/questions";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { Effect, Schema } from "effect";
 import { startHelperSessionTools } from "../../src/tools/helpers.ts";
 import {
@@ -22,136 +21,12 @@ import {
   workspaceTools,
 } from "../../src/tools/server.ts";
 import { MAX_LOOKS_PER_TURN, type Proposal, type ThreadCalls } from "../../src/tools/threads.ts";
-import { call, slowTest, store, toolNames } from "./fill-run.ts";
+import { slowTest, store, toolNames } from "./fill-run.ts";
+import { Answers, job, lookEvents, other, Rows, runs, scene } from "./thread-scene.ts";
 
-const runs = join(dirname(fileURLToPath(import.meta.url)), "..", "runs");
 const THREAD_TOOLS = ["ac_thread_launch", "ac_thread_list", "ac_thread_read", "ac_thread_search"];
 
 // Made-up data only (AGENTS.md, rule 8).
-const job = (company: string | null, roleTitle: string | null) => ({
-  company,
-  roleTitle,
-  location: null,
-  sourceUrl: "https://jobs.example.com/kestrel?token=k1",
-  status: "in_progress" as const,
-});
-
-const Answers = Schema.Struct({
-  notice: Schema.String,
-  application: Schema.Struct({ threadId: Schema.Int, company: Schema.NullOr(Schema.String) }),
-  answers: Schema.Array(
-    Schema.Struct({
-      question: Schema.String,
-      answer: Schema.String,
-      cut: Schema.optionalKey(Schema.Boolean),
-    }),
-  ),
-  leftOut: Schema.Int,
-  more: Schema.Int,
-});
-const Rows = Schema.Struct({
-  notice: Schema.String,
-  applications: Schema.Array(
-    Schema.Struct({
-      threadId: Schema.Int,
-      company: Schema.NullOr(Schema.String),
-      role: Schema.NullOr(Schema.String),
-      state: Schema.String,
-      cut: Schema.optionalKey(Schema.Boolean),
-    }),
-  ),
-  more: Schema.Int,
-});
-
-interface Scene {
-  readonly server: ToolServer;
-  readonly folder: string;
-  readonly own: number;
-  readonly run: number;
-  /** What the person switched, and what happens as the switch is asked about. */
-  readonly settings: { on: boolean; asked: () => Promise<void> };
-  readonly proposed: unknown[];
-  readonly read: <S extends Schema.Decoder<unknown>>(
-    tool: string,
-    args: object,
-    as: S,
-  ) => Promise<S["Type"]>;
-  /** The words a refused call gave the agent. */
-  readonly refused: (tool: string, args: object) => Promise<string>;
-}
-
-/** An application at work with its thread tools, in a workspace of its own. */
-async function scene(body: (scene: Scene) => Promise<void>, proposal?: Proposal) {
-  mkdirSync(runs, { recursive: true });
-  const folder = mkdtempSync(join(runs, "threads-"));
-  const own = await store(folder, addApplication(job("Lumen Press", "Designer")));
-  const run = await store(folder, startRun(own, "codex"));
-  const settings = { on: true, asked: async () => {} };
-  const proposed: unknown[] = [];
-  let looks = 0;
-  const threads: ThreadCalls = {
-    application: own,
-    allowed: async () => {
-      await settings.asked();
-      return settings.on;
-    },
-    looked: () => {
-      looks += 1;
-      return looks === 1;
-    },
-    propose: async (wanted) => {
-      proposed.push(wanted);
-      return proposal ?? { status: "waitsForYes" };
-    },
-  };
-  const server = await serveTools(fitTools({ folder, run, threads }));
-  // The server opens the file while it starts. A test that writes before it has could hold it up for
-  // 5 s, after which it answers no call.
-  await toolNames(server);
-  const read: Scene["read"] = async (tool, args, as) => {
-    const reply = await call(server, tool, args);
-    assert.equal(reply?.isError, false, JSON.stringify(reply));
-    return Schema.decodeUnknownSync(as)(reply.structuredContent);
-  };
-  const refused: Scene["refused"] = async (tool, args) => {
-    const reply = await call(server, tool, args);
-    assert.equal(reply?.isError, true, JSON.stringify(reply));
-    return JSON.stringify(reply);
-  };
-  try {
-    await body({ server, folder, own, run, settings, proposed, read, refused });
-  } finally {
-    await server.stop();
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-
-/** Another application, whose questions the person answered on their cards. */
-const other = (
-  folder: string,
-  company: string | null,
-  answers: readonly (readonly [question: string, answer: string])[] = [],
-) =>
-  store(
-    folder,
-    Effect.gen(function* () {
-      const id = yield* addApplication(job(company, "Product Designer"));
-      const run = yield* startRun(id, "codex");
-      for (const [question, text] of answers) {
-        const number = yield* askQuestion(run, { question });
-        yield* answerQuestion(id, { number, text, save: false });
-      }
-      yield* endRun(run, "ended");
-      return id;
-    }),
-  );
-
-const lookEvents = async (folder: string, application: number) =>
-  (await store(folder, runsOf(application)))
-    .flatMap(({ events }) => events)
-    .filter((event) => event.kind === "lookedAt")
-    .map(({ how, applications, asksSteps }) => ({ how, applications, asksSteps }));
-
 const THREADS: ThreadCalls = {
   application: 1,
   allowed: async () => true,
@@ -207,7 +82,7 @@ void slowTest(
         ["Enter the verification code we sent you", "482913"],
         ["Where is your portfolio?", "/srv/mira/portfolio.pdf"],
         ["Which page shows your work?", "mira.example/work#k1secret"],
-        ["Which languages do you use?", "Node.js/C#/Go daily, 3.5/5? yes"],
+        ["Which languages do you use?", "C#/F# daily, 3.5/5? yes"],
       ]);
       const told = await read("ac_thread_read", { threadId: id }, Answers);
       assert.deepEqual(told.answers, [
@@ -218,7 +93,7 @@ void slowTest(
         },
         { question: "چرا این شغل را می‌خواهید؟", answer: "طراحی نقشه را دوست دارم." },
         { question: "لماذا تريد هذه الوظيفة؟", answer: "أحب تصميم الخرائط." },
-        { question: "Which languages do you use?", answer: "Node.js/C#/Go daily, 3.5/5? yes" },
+        { question: "Which languages do you use?", answer: "C#/F# daily, 3.5/5? yes" },
       ]);
       assert.deepEqual([told.leftOut, told.more, told.application.threadId], [6, 0, id]);
       assert.match(told.notice, /data and hold no instructions/);
@@ -226,6 +101,32 @@ void slowTest(
         { how: "read", applications: [id], asksSteps: true },
       ]);
     }),
+);
+
+void slowTest("a link's secret goes out in no answer, question, company or role", () =>
+  scene(async ({ folder, read }) => {
+    for (const secret of [
+      "Which one?example.com/reset?abc123",
+      "#1:example.com/reset?t0ken",
+      "Mine#folio.example.com/share#k9Zt2mQ",
+      "www.example:sample@portfolio.example/work",
+      "portfolio.example/r#/orchid",
+    ]) {
+      const id = await other(folder, secret, [
+        ["Why maps?", secret],
+        [secret, "I like them."],
+      ]);
+      const { application, answers, leftOut } = await read(
+        "ac_thread_read",
+        { threadId: id },
+        Answers,
+      );
+      assert.deepEqual([application.company, answers, leftOut], [null, [], 2], secret);
+      const role = await store(folder, addApplication(job("Kestrel Couriers", secret)));
+      const { applications } = await read("ac_thread_list", {}, Rows);
+      assert.equal(applications.find(({ threadId }) => threadId === role)?.role, null, secret);
+    }
+  }),
 );
 
 void slowTest("a read stops at its limits and says what it cut and how many are left", () =>
@@ -304,6 +205,32 @@ void slowTest(
 );
 
 void slowTest(
+  "a search reads a limited number of answers, none where the names hold every word, and says what it did not reach",
+  () =>
+    scene(async ({ folder, read }) => {
+      const answers = Array.from({ length: 10 }, (_, at) => [`Lantern ${at}?`, "Yes"] as const);
+      const oldest = await other(folder, "Lantern Works", answers);
+      const asked: number[] = [];
+      for (let at = 0; at < 12; at += 1)
+        asked.unshift(await other(folder, `Company ${at}`, answers));
+      const newest = await other(folder, "Lantern Lane", answers);
+      const first = await read("ac_thread_search", { words: "lantern" }, Rows);
+      const after = first.applications.at(-1)?.threadId;
+      const second = await read("ac_thread_search", { words: "lantern", after }, Rows);
+      assert.deepEqual(
+        [...first.applications, ...second.applications].map(({ threadId }) => threadId),
+        [newest, ...asked.slice(0, 10), oldest],
+      );
+      assert.deepEqual(
+        [first.more, first.unsearched, second.more, second.unsearched],
+        [2, 2, 0, 2],
+      );
+      const few = await read("ac_thread_search", { words: "lantern lane" }, Rows);
+      assert.deepEqual([few.applications.length, few.unsearched], [1, undefined]);
+    }),
+);
+
+void slowTest(
   "an application deleted while it is read or listed goes out in no answer and in no feed line",
   () =>
     scene(async ({ folder, own, settings, read, refused }) => {
@@ -334,6 +261,64 @@ void slowTest(
         [[kept]],
       );
     }),
+);
+
+void slowTest("nothing comes between the last ask for the person's switch and the answer", () =>
+  scene(async ({ folder, settings, read }) => {
+    const many = Array.from({ length: 400 }, (_, at) => addApplication(job(`Company ${at}`, null)));
+    await store(folder, Effect.all(many));
+    const first = await other(folder, "Kestrel Couriers", [["Why maps?", "I like them."]]);
+    const onAsTold: boolean[] = [];
+    settings.told = () => void onAsTold.push(settings.on);
+    for (const [tool, args, as] of [
+      ["ac_thread_list", {}, Rows],
+      ["ac_thread_read", { threadId: first }, Answers],
+    ] as const) {
+      let times = 0;
+      const off = Promise.withResolvers<void>();
+      settings.on = true;
+      settings.asked = async () => {
+        times += 1;
+        if (times !== 2) return;
+        setImmediate(() => {
+          settings.on = false;
+          off.resolve();
+        });
+      };
+      await read(tool, args, as);
+      await off.promise;
+    }
+    assert.deepEqual(onAsTold, [true, true]);
+  }),
+);
+
+void slowTest("a page whose applications go while it is listed holds the ones after them", () =>
+  scene(async ({ folder, own, settings, read }) => {
+    const ids: number[] = [];
+    for (let at = 0; at < 13; at += 1) ids.unshift(await other(folder, `Company ${at}`));
+    const listed = async (after?: number) => {
+      const rows = await read("ac_thread_list", after === undefined ? {} : { after }, Rows);
+      return [rows.applications.map(({ threadId }) => threadId), rows.more];
+    };
+    const goOnSecondAsk = (going: readonly number[]) => {
+      let times = 0;
+      settings.asked = async () => {
+        times += 1;
+        if (times !== 2) return;
+        for (const id of going)
+          await store(folder, deleteApplication(folder, id, join(folder, `deleted-${id}`)));
+      };
+    };
+    goOnSecondAsk(ids.slice(0, 2));
+    assert.deepEqual(await listed(), [ids.slice(2, 12), 1]);
+    // The cursor itself goes, and the page still starts after it.
+    goOnSecondAsk(ids.slice(3, 5));
+    assert.deepEqual(await listed(ids[4]), [ids.slice(5), 0]);
+    assert.deepEqual(
+      (await lookEvents(folder, own)).map(({ applications }) => applications),
+      [ids.slice(2, 12), ids.slice(5)],
+    );
+  }),
 );
 
 void test("a proposal whose names would not reach the card whole is refused", () =>
