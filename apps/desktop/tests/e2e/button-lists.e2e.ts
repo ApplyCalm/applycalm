@@ -27,7 +27,8 @@ void test("a button that says it opens a list box is chosen in, and no other", L
       select("Oven", "Gas oven"),
       select("Month of birth", "May"),
       select("Month", "May"),
-      select("1990", "1991"),
+      // The year a birth date shows is the person's, so the read hides the caption that holds it.
+      select("[hidden]", "1991"),
       select("الشهر", "مايو"),
       select("Select one", "K7731905"),
       select("اختر خيارا", "29001011234567"),

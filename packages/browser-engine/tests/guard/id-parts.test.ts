@@ -10,6 +10,7 @@ import {
   isPartOfId,
   namesATopic,
 } from "../../src/guard/id-parts.ts";
+import { LANGUAGES } from "../../src/guard/languages/all.ts";
 import { isSensitive } from "../../src/guard/sensitive.ts";
 
 const PAGES = [
@@ -92,6 +93,17 @@ void test("a bare date is told from a date of issue, and from a number", () => {
     assert.equal(isBareDate(name), false, name);
 });
 
+void test("a part is known in the words that ask for it, also where no space parts them", () => {
+  const parts =
+    "発行日を入力してください|発行機関をご入力ください|有効期限を選択してください|番号を入力してください|请输入签发日期|請填寫簽發機關|请选择有效期|请输入号码|발급일을 입력하세요|발급기관을 입력해 주세요|만료일은|번호를 입력하세요|กรุณากรอกวันที่ออก|โปรดระบุสถานที่ออก|กรุณากรอกเลขที่|Please enter the issue date|Введите серию|Lütfen veriliş tarihi giriniz";
+  for (const name of parts.split("|")) assert.equal(isPartOfId(name), true, name);
+  const dates =
+    "日付を入力してください|年を選択してください|请输入日期|请选择年|날짜를 입력하세요|년도를 선택하세요|กรุณากรอกวันที่|โปรดเลือกปี|Enter the date";
+  for (const name of dates.split("|")) assert.equal(isBareDate(name), true, name);
+  for (const name of ["氏名を入力してください", "请输入姓名", "이름을 입력하세요", "กรุณากรอกชื่อ"])
+    assert.equal(isPartOfId(name), false, name);
+});
+
 void test("a title that names a training, a job or a skill names a topic, and a hint does not", () => {
   const titles =
     "Your most recent training course|Training and certifications from your previous roles|Weiterbildungen und Kurse der letzten Jahre|Останнє місце роботи|Votre dernière formation professionnelle suivie|Sprachkenntnisse|آخر دورة تدريبية";
@@ -104,4 +116,102 @@ void test("a title that names a training, a job or a skill names a topic, and a 
 void test("words that name nothing of the person's head none", () => {
   for (const words of ["Phone", "Last course", "Адреса", "Trabajo", "学歴", ""])
     assert.equal(headsPrivate(words), false, words);
+});
+
+// The same labels in English, in Arabic and in each language of the word lists: one that asks for
+// the date of issue, one for the series and the number, a year, one that asks for the issuer, one
+// that asks for the date, and the titles of two other groups, a phone's and an education's.
+const LABELS: Readonly<Record<string, string>> = {
+  English:
+    "Please enter the issue date | Series and number | Year | Enter the issuing authority | Enter the date | Phone | Education",
+  Arabic:
+    "يرجى إدخال تاريخ الإصدار | السلسلة والرقم | العام | أدخل جهة الإصدار | أدخل التاريخ | الهاتف | التعليم",
+  Azerbaijani:
+    "Zəhmət olmasa verilmə tarixini daxil edin | Seriya və nömrə | İl | Verən orqanı daxil edin | Tarixi daxil edin | Telefon | Təhsil",
+  Bengali:
+    "অনুগ্রহ করে ইস্যুর তারিখ লিখুন | সিরিজ ও নম্বর | বছর | ইস্যুকারী কর্তৃপক্ষ লিখুন | তারিখ লিখুন | ফোন | শিক্ষা",
+  Bulgarian:
+    "Моля, въведете дата на издаване | Серия и номер | Година | Въведете издаден от | Въведете дата | Телефон | Образование",
+  Chinese: "请输入签发日期 | 序列号和号码 | 年份 | 请输入签发机关 | 请输入日期 | 电话 | 教育经历",
+  Croatian:
+    "Molimo unesite datum izdavanja | Serija i broj | Godina | Unesite mjesto izdavanja | Unesite datum | Telefon | Obrazovanje",
+  Czech:
+    "Zadejte prosím datum vydání | Série a číslo | Rok | Zadejte orgán vydání | Zadejte datum | Telefon | Vzdělání",
+  Danish:
+    "Angiv venligst udstedelsesdato | Serie og nummer | År | Angiv udstedt af | Angiv dato | Telefon | Uddannelse",
+  Dutch:
+    "Vul uw datum van afgifte in | Serie en nummer | Jaar | Vul afgegeven door in | Vul de datum in | Telefoon | Opleiding",
+  Estonian:
+    "Palun sisestage väljaandmise kuupäev | Seeria ja number | Aasta | Sisestage väljaandja | Sisestage kuupäev | Telefon | Haridus",
+  Finnish:
+    "Anna myöntämispäivä | Sarja ja numero | Vuosi | Syötä myöntäjän nimi | Anna päivämäärä | Puhelin | Koulutus",
+  French:
+    "Veuillez saisir la date de délivrance | Série et numéro | Année | Indiquer l'autorité de délivrance | Saisir la date | Téléphone | Formation",
+  German:
+    "Bitte Ausstellungsdatum eingeben | Serie und Nummer | Jahr | Bitte ausstellende Behörde angeben | Datum eingeben | Telefon | Ausbildung",
+  Greek:
+    "Παρακαλώ εισάγετε την ημερομηνία έκδοσης | Σειρά και αριθμός | Έτος | Συμπληρώστε την εκδούσα αρχή | Εισάγετε ημερομηνία | Τηλέφωνο | Εκπαίδευση",
+  Hebrew:
+    "נא להזין תאריך הנפקה | סדרה ומספר | שנה | נא להזין רשות מנפיקה | נא להזין תאריך | טלפון | השכלה",
+  Hindi:
+    "कृपया जारी करने की तिथि दर्ज करें | सीरीज और नंबर | वर्ष | जारीकर्ता दर्ज करें | तारीख दर्ज करें | फ़ोन | शिक्षा",
+  Hungarian:
+    "Kérjük, adja meg a kiállítás dátumát | Sorozat és szám | Év | Adja meg a kiállító hatóságot | Adja meg a dátumot | Telefon | Tanulmányok",
+  Indonesian:
+    "Silakan isi tanggal terbit | Seri dan nomor | Tahun | Masukkan tempat penerbitan | Masukkan tanggal | Telepon | Pendidikan",
+  Italian:
+    "Inserire la data di rilascio | Serie e numero | Anno | Indicare ente di rilascio | Inserire la data | Telefono | Istruzione",
+  Japanese:
+    "発行日を入力してください | 番号と発行日 | 年 | 発行機関を入力してください | 日付を入力してください | 電話 | 学歴",
+  Korean:
+    "발급일을 입력하세요 | 번호 및 발급일 | 년도 | 발급기관을 입력해 주세요 | 날짜를 입력하세요 | 전화 | 학력",
+  Latvian:
+    "Lūdzu, ievadiet izdošanas datumu | Sērija un numurs | Gads | Ievadiet izdevējiestādi | Ievadiet datumu | Tālrunis | Izglītība",
+  Lithuanian:
+    "Prašome įveskite išdavimo datą | Serija ir numeris | Metai | Nurodykite išdavusią įstaigą | Įveskite datą | Telefonas | Išsilavinimas",
+  Malay:
+    "Sila masukkan tarikh dikeluarkan | Siri dan nombor | Tahun | Masukkan tempat dikeluarkan | Masukkan tarikh | Telefon | Pendidikan",
+  Norwegian:
+    "Vennligst skriv inn utstedelsesdato | Serie og nummer | År | Oppgi utstedt av | Oppgi dato | Telefon | Utdanning",
+  Persian:
+    "لطفا تاریخ صدور را وارد کنید | سری و شماره | سال | مرجع صدور را وارد کنید | تاریخ را وارد کنید | تلفن | تحصیلات",
+  Polish:
+    "Proszę podać datę wydania | Seria i numer | Rok | Podaj organ wydający | Podaj datę | Telefon | Wykształcenie",
+  Portuguese:
+    "Por favor, informe a data de emissão | Série e número | Ano | Informe o órgão emissor | Informe a data | Telefone | Educação",
+  Romanian:
+    "Vă rugăm să introduceți data eliberării | Seria și numărul | An | Introduceți emitent | Introduceți data | Telefon | Studii",
+  Russian:
+    "Пожалуйста, укажите дату выдачи | Серия и номер | Год | Укажите кем выдан | Введите дату | Телефон | Образование",
+  Serbian:
+    "Молимо унесите датум издавања | Серија и број | Година | Унесите место издавања | Унесите датум | Телефон | Образовање",
+  Slovak:
+    "Zadajte prosím dátum vydania | Séria a číslo | Rok | Uveďte miesto vydania | Zadajte dátum | Telefón | Vzdelanie",
+  Spanish:
+    "Por favor, introduzca la fecha de expedición | Serie y número | Año | Indique la autoridad expedidora | Ingrese la fecha | Teléfono | Formación",
+  Swedish:
+    "Vänligen fyll i utfärdandedatum | Serie och nummer | År | Ange utfärdare | Ange datum | Telefon | Utbildning",
+  Thai: "กรุณากรอกวันที่ออก | หมายเลขและวันที่ออก | ปี | โปรดระบุหน่วยงานที่ออก | กรุณากรอกวันที่ | โทรศัพท์ | การศึกษา",
+  Turkish:
+    "Lütfen veriliş tarihi giriniz | Seri ve numara | Yıl | Veren makam girin | Tarih girin | Telefon | Eğitim",
+  Ukrainian:
+    "Будь ласка, вкажіть дату видачі | Серія та номер | Рік | Вкажіть орган видачі | Введіть дату | Телефон | Освіта",
+  Urdu: "براہ کرم تاریخ اجراء درج کریں | سیریز اور نمبر | سال | جاری کنندہ درج کریں | تاریخ درج کریں | فون | تعلیم",
+  Vietnamese:
+    "Vui lòng nhập ngày cấp | Số và ngày cấp | Năm | Nhập nơi cấp | Nhập ngày | Điện thoại | Học vấn",
+};
+
+void test("the labels of an ID's parts are known in every language of the lists", () => {
+  const languages = ["English", "Arabic", ...LANGUAGES.map(({ language }) => language)];
+  assert.deepEqual(Object.keys(LABELS).toSorted(), languages.toSorted());
+  const missed = Object.entries(LABELS).flatMap(([language, line]) => {
+    const [issued = "", both = "", year = "", issuer = "", date = "", ...topics] =
+      line.split(" | ");
+    return [
+      ...[issued, both, issuer].filter((name) => !isPartOfId(name) || isBareDate(name)),
+      ...[year, date].filter((name) => !isBareDate(name)),
+      ...topics.filter((title) => !namesATopic(title)),
+    ].map((name) => `${language}: ${name}`);
+  });
+  assert.deepEqual(missed, []);
 });

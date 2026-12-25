@@ -70,6 +70,8 @@ export interface Field extends ElementLine {
    * the read shows no value: the page says whether it holds one.
    */
   readonly named?: true;
+  /** What of its name the read hides, for a button that shows an answer. */
+  readonly hides?: readonly string[];
 }
 
 /** Whether `key` shows a choice made: a mark, or the focus on a choice. */
@@ -94,7 +96,7 @@ function showsValue(line: string): boolean {
 }
 
 /** The index past the last line under each line of `lines`, in one pass. */
-function endsOf(lines: readonly string[]): number[] {
+export function endsOf(lines: readonly string[]): number[] {
   const ends = lines.map(() => lines.length);
   const open: { readonly index: number; readonly depth: number }[] = [];
   for (const [index, line] of lines.entries()) {
@@ -221,7 +223,7 @@ function firstWhole(name: string, secret: string, limit: number): number {
 }
 
 /** `name` up to the first word of the person's it holds, ended with [hidden], or nothing. */
-function cutName(name: string, secrets: readonly string[]): string | undefined {
+export function cutName(name: string, secrets: readonly string[]): string | undefined {
   const first = secrets.reduce((limit, secret) => firstWhole(name, secret, limit), name.length);
   return first === name.length ? undefined : `${name.slice(0, first)}${HIDDEN}`;
 }
@@ -276,7 +278,8 @@ export function hiddenIn(
     const none = owner.ref === undefined ? undefined : unchosen.get(owner.ref);
     return secretsOf(line, owner.seen.name, none ?? new Set());
   });
-  for (const field of theirs) if (field.named === true) secrets.push(field.seen.name);
+  for (const { named, hides, seen } of theirs)
+    secrets.push(...(hides ?? (named === true ? [seen.name] : [])));
   const names = cutNames(
     tree,
     theirs,

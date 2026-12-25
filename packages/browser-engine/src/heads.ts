@@ -3,7 +3,8 @@
 // block of it keeps the headings that hold there. A change here is the owner's to read line by line
 // (AGENTS.md, rule 28).
 import { asksForOne, headsPrivate, isPartOfId, namesATopic } from "./guard/id-parts.ts";
-import { isBrief, UNSPACED } from "./guard/private-words.ts";
+import { answerEachOther, namesAJob, onlyMentions } from "./guard/mentions.ts";
+import { UNSPACED } from "./guard/private-words.ts";
 
 /** A line of a read, as the search for a heading takes it. */
 export interface HeadLine {
@@ -36,20 +37,37 @@ const isShort = (words: string): boolean =>
 const asks = (words: string): boolean => /[?？؟]\s*$/.test(words);
 
 /**
- * Whether a plain line of `words` names a group: a few words, a short question, or a longer title
- * that names what a form asks of besides an ID. Any other may tell how to fill the ID's own fields.
+ * Whether a plain line of `words` names a group: a short question, or a short title that names what
+ * a form asks of besides an ID. Any other, as "Digits only" and "0/10", may tell how to fill the
+ * ID's own fields.
  */
 const startsGroup = (words: string): boolean =>
   !/[.。]\s*$/.test(words) &&
-  (isBrief(words) || (isShort(words) && (asks(words) || namesATopic(words)))) &&
+  isShort(words) &&
+  (asks(words) || namesATopic(words)) &&
   !isPartOfId(words);
+
+/** What a field names of an ID: nothing, only a day, a month, a year or a date, a number, or more. */
+export type PartKind = "none" | "bare" | "number" | "part";
+
+/**
+ * How much words that name an ID hold of the fields after them: each part of it, all but a bare
+ * date, or only what no other thing has, as a series and an issuer.
+ */
+type Grip = "all" | "most" | "few";
+const HOLDS: Readonly<Record<Grip, readonly PartKind[]>> = {
+  all: ["bare", "number", "part"],
+  most: ["number", "part"],
+  few: ["part"],
+};
 
 /**
  * What words are to the control after them, or to the choice right before them: its label or a hint
- * at how to answer it, a part of its label or words that hold its name, the question of a field with
- * no name or of some choices, the words after a choice with no name, or none of these.
+ * at how to answer it, that label once more, a part of its label or words that hold its name, the
+ * question of a field with no name or of some choices, the words after a choice with no name, or
+ * none of these.
  */
-type Tie = "label" | "piece" | "question" | "choices" | "after" | "none";
+type Tie = "label" | "again" | "piece" | "question" | "choices" | "after" | "none";
 
 const plainOf = (words: string): string =>
   words.replaceAll(/[^\p{L}\p{M}\p{N}]/gu, "").toLowerCase();
@@ -60,13 +78,23 @@ interface Below {
   readonly plain: string;
   /** The words above it that may be parts of its label, run together, or none past it. */
   run: string | undefined;
+  /** Whether its label was the last line passed, or came before that, or is still to come. */
+  named: "last" | "past" | "to come";
   /** The places of the words above it, the nearest first. */
   above: number[];
 }
 
 /** What the words `plain`, the next above the control `below`, are to it. */
 function tieTo(below: Below, plain: string): Tie {
-  if (plain === below.plain) return "label";
+  const isSame = plain === below.plain;
+  if (below.named !== "to come") {
+    if (!isSame) below.named = "past";
+    return below.named === "last" ? "again" : "none";
+  }
+  if (isSame) {
+    below.named = "last";
+    return "label";
+  }
   if (below.run === undefined) return "none";
   const before = below.run;
   const run = `${plain}${before}`;
@@ -94,7 +122,7 @@ function tieAfter(read: readonly HeadLine[], ties: Tie[], line: HeadLine, below:
 /** What the words of each line are to the controls around them. */
 function tiesOf(read: readonly HeadLine[]): Tie[] {
   const ties = read.map((): Tie => "none");
-  let below: Below = { kind: "none", plain: "", run: undefined, above: [] };
+  let below: Below = { kind: "none", plain: "", run: undefined, named: "to come", above: [] };
   for (const [index, line] of [...read.entries()].toReversed()) {
     const plain = plainOf(line.words);
     if (line.kind === "words" && plain !== "") {
@@ -107,7 +135,7 @@ function tiesOf(read: readonly HeadLine[]): Tie[] {
       below.above = [index];
     } else if (line.kind !== "words" && line.kind !== "none") {
       if (line.kind === "choice") tieAfter(read, ties, line, below);
-      below = { kind: line.kind, plain, run: "", above: [] };
+      below = { kind: line.kind, plain, run: "", named: "to come", above: [] };
     }
   }
   return ties;
@@ -121,8 +149,7 @@ interface Head {
   readonly at: number;
   readonly block: number;
   readonly frame: number;
-  /** Whether it may ask for no more than a choice, as "Do you have a passport?" does. */
-  readonly loose: boolean;
+  readonly grip: Grip;
 }
 
 /** Words that head what comes after them, or end what the words before them head. */
@@ -132,7 +159,8 @@ interface Title {
   readonly at: number;
   readonly starts: boolean;
   readonly heads: boolean;
-  readonly loose: boolean;
+  /** Any but "all" lasts only until the next title. */
+  readonly grip: Grip;
 }
 
 /** A block of the read: the lines under one line. */
@@ -142,7 +170,7 @@ interface Block {
   readonly at: number;
   readonly frame: number;
   readonly isFrame: boolean;
-  /** Whether it is in a list with no field, as the steps of a form are, whose lines head nothing. */
+  /** Whether it is in a list with no field or choice, as the steps of a form are, whose lines head nothing. */
   readonly isQuiet: boolean;
   heads: readonly Head[];
   /** The titles in it, which head what comes after it when no field of its own does. */
@@ -161,7 +189,7 @@ interface Walk {
 /** Whether `title` in `block` ends the group of `head`. */
 function endsGroup(walk: Walk, block: Block, title: Title, head: Head): boolean {
   // A frame's own titles come before those of the page around it.
-  if (head.loose || head.frame !== block.frame) return true;
+  if (head.grip !== "all" || head.frame !== block.frame) return true;
   // A fieldset is of what its legend names from its start to its end.
   if (head.rank === LEGEND) return false;
   if (title.rank < LEGEND && title.rank <= head.rank) return true;
@@ -174,14 +202,14 @@ function endsGroup(walk: Walk, block: Block, title: Title, head: Head): boolean 
 
 /** Puts `title` into `block`, for the lines after it there. */
 function put(walk: Walk, block: Block, title: Title): void {
-  const { words, rank, at, loose } = title;
+  const { words, rank, at, grip } = title;
   if (title.starts)
     block.heads = block.heads.filter((head) => !endsGroup(walk, block, title, head));
   if (title.heads) {
-    const head = { words, rank, at, loose, block: block.at, frame: block.frame };
+    const head = { words, rank, at, grip, block: block.at, frame: block.frame };
     // The last of a kind in a block holds for as long as those before it do.
     const kept = block.heads.filter(
-      (one) => one.block !== block.at || one.rank !== rank || one.loose !== loose,
+      (one) => one.block !== block.at || one.rank !== rank || one.grip !== grip,
     );
     block.heads = [...kept, head];
   }
@@ -209,24 +237,86 @@ interface Said {
   readonly asksOne: boolean;
   /** Whether they start a group as a plain line. */
   readonly starts: boolean;
+  /** Whether as a plain line they only mention the ID, and whether they are a job's title. */
+  readonly mentions: boolean;
+  readonly isJob: boolean;
 }
 
 function reader(): (words: string) => Said {
   const known = new Map<string, Said>();
   return (words) => {
+    const heads = known.has(words) || headsPrivate(words);
     const said = known.get(words) ?? {
-      heads: headsPrivate(words),
+      heads,
       asksOne: asksForOne(words),
       starts: startsGroup(words),
+      mentions: heads && onlyMentions(words),
+      isJob: heads && namesAJob(words),
     };
     known.set(words, said);
     return said;
   };
 }
 
+/** What the lines around each say, so a Yes and a No are known for the answers to a question. */
+interface Around {
+  /** Whether a line is one of the two. */
+  readonly isAnswer: (at: number) => boolean;
+  /** Whether the two come right after a line. */
+  readonly isAnswered: (at: number) => boolean;
+}
+
+function aroundIn(read: readonly HeadLine[]): Around {
+  // The words of each line and choice, a choice's name and its label once, and "" for a field.
+  const said: string[] = [];
+  const places = read.map(({ kind, words }) => {
+    const shown = kind === "words" || kind === "choice" ? words : "";
+    if (plainOf(shown) !== "" && plainOf(shown) !== plainOf(said.at(-1) ?? "")) said.push(shown);
+    else if (kind === "field" && said.at(-1) !== "") said.push("");
+    return said.length - 1;
+  });
+  const pair = (one: number, other: number) => answerEachOther(said[one] ?? "", said[other] ?? "");
+  return {
+    isAnswer: (at) => {
+      const place = places[at] ?? -1;
+      return pair(place, place - 1) || pair(place, place + 1);
+    },
+    isAnswered: (at) => {
+      const place = places[at] ?? -1;
+      const [first = "", second = "", ...more] = (said[place + 1] ?? "").trim().split(/\s+/);
+      const inOne = more.length === 0 && answerEachOther(first, second);
+      return inOne || pair(place + 1, place + 2);
+    },
+  };
+}
+
+/** Where a line that may be a title stands. */
+interface Place {
+  readonly at: number;
+  readonly tie: Tie;
+  /** Whether no field comes before it, as none does before the page's own title. */
+  readonly isFirst: boolean;
+}
+
+/** How much `line` holds as a head, by what it says and where it stands. */
+function gripOf(line: HeadLine, place: Place, said: Said, around: Around): Grip {
+  const { level, holds } = line;
+  const isLine = level === undefined && holds === undefined;
+  const isTitle = place.isFirst || level === TITLE || (holds !== undefined && holds !== "fieldset");
+  if ((isTitle && said.isJob) || (isLine && said.mentions)) return "few";
+  if (!isLine) return "all";
+  const isQuestion = place.tie === "question" || place.tie === "choices";
+  const isChosen = (isQuestion && asks(line.words)) || around.isAnswered(place.at);
+  return isChosen || place.tie === "after" ? "most" : "all";
+}
+
+// What a line is that says what one field asks.
+const OF_ONE_FIELD: ReadonlySet<Tie> = new Set(["label", "again", "piece", "question"]);
+
 /** The title that `line` is, if it heads or ends a group. */
-function titleOf(line: HeadLine, at: number, tie: Tie, said: Said): Title | undefined {
+function titleOf(line: HeadLine, place: Place, said: Said, around: Around): Title | undefined {
   const { words, level, holds } = line;
+  const { at, tie } = place;
   const legend = holds === undefined ? LINE : LEGEND;
   const rank = level ?? legend;
   if ((tie === "label" && rank === LINE) || plainOf(words) === "") return undefined;
@@ -234,11 +324,11 @@ function titleOf(line: HeadLine, at: number, tie: Tie, said: Said): Title | unde
     (rank < LINE || isShort(words)) &&
     said.heads &&
     // A field's own question asks for that one answer, as "Passport number" does.
-    !(said.asksOne && (tie === "label" || tie === "piece" || tie === "question"));
-  const isQuestion = tie === "question" || tie === "choices";
-  const loose = tie === "after" || (isQuestion && rank === LINE && asks(words));
-  const starts = !loose && (rank < LINE || (tie === "none" && said.starts));
-  return heads || starts ? { words, rank, at, starts, heads, loose } : undefined;
+    !(said.asksOne && OF_ONE_FIELD.has(tie)) &&
+    !(rank === LINE && around.isAnswer(at));
+  const grip = heads ? gripOf(line, place, said, around) : "all";
+  const starts = rank < LINE || (grip === "all" && tie === "none" && said.starts);
+  return heads || starts ? { words, rank, at, starts, heads, grip } : undefined;
 }
 
 /** Opens the block under `line`, at `at`, where the words over it hold and so does its own name. */
@@ -256,7 +346,9 @@ function enter(walk: Walk, line: HeadLine, at: number, { title, isQuiet }: Enter
     heads: around.heads,
     titles: [],
     // Once it is closed with no field in it, it asked for a choice or a file.
-    ...(legend === undefined ? {} : { legend: { ...legend, starts: false, loose: true } }),
+    ...(legend === undefined
+      ? {}
+      : { legend: { ...legend, starts: false, grip: legend.grip === "few" ? "few" : "most" } }),
   };
   walk.blocks.push(block);
   if (title === undefined) return;
@@ -272,7 +364,7 @@ interface Entered {
   readonly isQuiet: boolean;
 }
 
-/** The places of the lists of `read` that hold a field. */
+/** The places of the lists of `read` that hold a field or a choice. */
 function listsWithFields(read: readonly HeadLine[]): ReadonlySet<number> {
   const found = new Set<number>();
   let open: { readonly at: number; readonly depth: number }[] = [];
@@ -280,7 +372,7 @@ function listsWithFields(read: readonly HeadLine[]): ReadonlySet<number> {
     if (depth === -1) continue;
     open = open.filter((list) => list.depth < depth);
     if (holds === "list") open.push({ at, depth });
-    if (kind !== "field") continue;
+    if (kind !== "field" && kind !== "choice") continue;
     for (const list of open) found.add(list.at);
     open = [];
   }
@@ -302,6 +394,7 @@ function headsAtEach(read: readonly HeadLine[]): (readonly Head[])[] {
   };
   const walk: Walk = { blocks: [page], field: -1, choice: -1 };
   const saidBy = reader();
+  const around = aroundIn(read);
   return read.map((line, at) => {
     if (line.depth === -1) return [];
     let block = walk.blocks.at(-1) ?? page;
@@ -312,8 +405,9 @@ function headsAtEach(read: readonly HeadLine[]): (readonly Head[])[] {
     const { heads } = block;
     if (line.kind === "field") walk.field = at;
     if (line.kind === "choice") walk.choice = at;
-    const isTitle = line.kind === "words" && !(block.isQuiet && line.level === undefined);
-    const title = isTitle ? titleOf(line, at, ties[at] ?? "none", saidBy(line.words)) : undefined;
+    const place = { at, tie: ties[at] ?? "none", isFirst: walk.field === -1 };
+    const isTitle = line.kind === "words" && !block.isQuiet;
+    const title = isTitle ? titleOf(line, place, saidBy(line.words), around) : undefined;
     if (line.holds === undefined && title !== undefined) put(walk, block, title);
     enter(walk, line, at, {
       title: line.holds === undefined ? undefined : title,
@@ -325,24 +419,27 @@ function headsAtEach(read: readonly HeadLine[]): (readonly Head[])[] {
 
 /**
  * Finds the words over the group of the field at a place of `read` that name an ID or ask for what
- * only the person gives, or nothing where another heading or none is over it. A question that a
- * choice may answer, as "Do you have a passport?", counts unless `bare` says that the field names
- * no more than a day, a month, a year or a date, which any other thing has too.
+ * only the person gives, or nothing where another heading or none is over it. What the field names
+ * of an ID says which of them count, as a question that a choice answers, "Do you have a passport?",
+ * holds no bare date and a job's title no number.
  */
 export function headsIn(
   read: readonly HeadLine[],
-): (at: number, bare: boolean) => string | undefined {
+): (at: number, kind: PartKind) => string | undefined {
   const heads = headsAtEach(read);
-  return (at, bare) => heads[at]?.findLast(({ loose }) => !(loose && bare))?.words;
+  return (at, kind) => heads[at]?.findLast(({ grip }) => HOLDS[grip].includes(kind))?.words;
 }
 
-/** The words of `read` right before each control, back to the control before it, by its place. */
+/**
+ * The words of `read` right before each control, back to the control before it, by its place. A
+ * button, as one for help, and a mark that is no word may stand between a label and its field.
+ */
 export function wordsBeforeEach(read: readonly HeadLine[]): ReadonlyMap<number, readonly string[]> {
   const before = new Map<number, readonly string[]>();
   let words: string[] = [];
   for (const [at, line] of read.entries())
-    if (line.kind === "words" && line.words !== "") words.push(line.words);
-    else if (line.kind !== "words" && line.kind !== "none") {
+    if (line.kind === "words" && /[\p{L}#№]/u.test(line.words)) words.push(line.words);
+    else if (line.kind === "field" || line.kind === "choice") {
       before.set(at, words);
       words = [];
     }

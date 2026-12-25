@@ -282,8 +282,12 @@ const MOST_WORDS = 6;
 const formsOf = ({ spaced }: Folded): string[][] =>
   spaced.split("\n").map((form) => form.trim().split(" "));
 
-/** Whether a text holds nothing but some of `phrases`, and words of `around` among them. */
-export function onlyOf(phrases: readonly Phrase[], around: readonly Phrase[]): Finder {
+/** Whether a text of `most` words holds nothing but some of `phrases`, and words of `around`. */
+export function onlyOf(
+  phrases: readonly Phrase[],
+  around: readonly Phrase[],
+  most = MOST_WORDS,
+): Finder {
   const plain = phrases.map((phrase) => ({ ...phrase, text: phrase.text.replace(WHOLE, "") }));
   const [near, nearAround] = [nearOf(plain), nearOf(around)];
   const joinsLatin = around.some((phrase) => phrase.unspaced && !holdsOther(phrase.text));
@@ -291,7 +295,7 @@ export function onlyOf(phrases: readonly Phrase[], around: readonly Phrase[]): F
     const held = near(text);
     // Only a word of asking taken out of a run can join letters to a phrase it did not hold.
     if (held.length === 0 && !joinsLatin && !text.other) return false;
-    const forms = formsOf(text).filter((words) => words.length <= MOST_WORDS);
+    const forms = formsOf(text).filter((words) => words.length <= most);
     if (forms.length === 0) return false;
     const asking = sourcesOf(nearAround(text));
     const run = text.squashed.replaceAll(new RegExp(asking.squashed, "g"), "");

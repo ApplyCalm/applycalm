@@ -18,7 +18,11 @@ const Steps = Schema.Array(
 export type Steps = typeof Steps.Type;
 export const stepsIn = Schema.decodeUnknownSync(Schema.fromJsonString(Steps));
 
-/** What tab-acts.ts wrote: what each act answered, and the answers the page then holds. */
+/** What tab-acts.ts wrote: what each act answered, the answers the page then holds, and its read. */
 export const readActs = Schema.decodeUnknownSync(
-  Schema.Struct({ answers: Schema.Array(Schema.Unknown), kept: Schema.Unknown }),
+  Schema.Struct({
+    answers: Schema.Array(Schema.Unknown),
+    kept: Schema.Unknown,
+    tree: Schema.String,
+  }),
 );

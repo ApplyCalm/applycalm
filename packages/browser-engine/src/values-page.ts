@@ -7,7 +7,9 @@ import { onlyTheirs } from "./guard/act.ts";
 import type { Labelled } from "./labelled.ts";
 import { controlOfRef } from "./labelled-control.ts";
 import { BATCH, withElement } from "./links.ts";
+import { captionsOf } from "./list-captions.ts";
 import { type Found, followMarks, mark } from "./marks.ts";
+import { asName } from "./opens-list.ts";
 import {
   type Field,
   fieldsOf,
@@ -121,13 +123,6 @@ interface PageFields {
   readonly values: ReadonlySet<string>;
 }
 
-/** `text` with its spaces run together, as Playwright writes a name (Playwright 1.65). */
-const asName = (text: string) =>
-  text
-    .replaceAll(/[\u200b\u00ad]/g, "")
-    .trim()
-    .replaceAll(/\s+/g, " ");
-
 /** `texts` as Playwright writes names, each once, with no empty one. */
 const named = (texts: readonly string[]) =>
   new Set(texts.map(asName).filter((text) => text !== ""));
@@ -225,7 +220,9 @@ export async function hideValues(
     );
     guarded.push(...batch.filter((_, index) => persons[index] === "guard"));
   }
-  const theirs = withHolders(fields, marked);
+  const captions = await captionsOf(tab, tree, shown);
+  guarded.push(...captions);
+  const theirs = [...withHolders(fields, marked), ...captions];
   const unchosen = await unchosenOf(tab, theirs);
   if (unchosen === undefined) return undefined;
   for (const { ref, seen } of theirs) if (ref !== undefined) found.theirs.set(ref, keyOf(seen));

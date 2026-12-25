@@ -1,5 +1,6 @@
 // What tab-host.ts runs for the tests that only take acts on a page: each act of steps.json by the
-// element's role and name, each on a read of its own, and what the page then holds as its answers.
+// element's role and name, each on a read of its own, what the page then holds as its answers, and
+// what a last read shows of it.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { actTab } from "@applycalm/browser-engine/act";
@@ -41,7 +42,9 @@ export async function actsOfTab(run: { page: string; result: string }): Promise<
       answers.push(await actTab(reader, scope, { ...act, ref }));
     }
     const kept: unknown = await page.executeJavaScript("window.kept()");
-    writeFileSync(run.result, JSON.stringify({ answers, kept }));
+    const last = await reader.snapshot();
+    const tree = "read" in last ? last.read.tree : "";
+    writeFileSync(run.result, JSON.stringify({ answers, kept, tree }));
   } finally {
     await reader.close();
     window.destroy();
