@@ -5,8 +5,10 @@ import type { KeptRecord } from "../../shared/record.ts";
 import type { ThreadState } from "../../shared/threads.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { offerArchive, pin, putInto, settle, snooze } from "../frame/job-saves.ts";
+import { copiesNamed } from "../frame/names.ts";
 import { searchOf } from "../frame/search-groups.ts";
 import { undos } from "../frame/undo.ts";
+import { whyNoCopy } from "../frame/why-no-copy.ts";
 import type { Listed } from "../preview/model.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
 import { type LatestMoves, latestMoves, latestReads } from "../latest.ts";
@@ -90,6 +92,8 @@ function useApplications(chosen: string | undefined, moves: LatestMoves): Loaded
 type Rows = Extract<Loaded, { readonly rows: readonly ListedApplication[] }>;
 
 interface Marks extends Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> {
+  /** Why no copy of it can be made now, if so. */
+  readonly noCopy: string | undefined;
   /** When its last snooze ends or ended, or null. */
   readonly until: string | null;
   readonly now: Date;
@@ -98,7 +102,7 @@ interface Marks extends Pick<ApplicationsControls, "pinnedIds" | "snoozedIds"> {
 /** What the record's buttons do to the chosen application. A closed posting settled it for good. */
 function threadActionsOf(
   application: Listed,
-  { pinnedIds, snoozedIds, until: before, now }: Marks,
+  { pinnedIds, snoozedIds, noCopy, until: before, now }: Marks,
   settledIds: ReadonlySet<string>,
   searches: Omit<SearchMoves, "onMove"> | undefined,
 ): ThreadActions {
@@ -109,7 +113,7 @@ function threadActionsOf(
     snoozed: snoozedIds.has(id),
     settled: settles ? settledIds.has(id) : undefined,
     rests: atRest(application, settledIds),
-    forkable: application.forkable === true,
+    noCopy,
     onTogglePin: () => {
       void pin(application, !pinnedIds.has(id)).catch(console.error);
     },
@@ -143,6 +147,7 @@ function useThreadControls(
   rows: Rows | undefined,
   fallbackNow: Date,
 ): Omit<ApplicationsControls, "filter"> {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const { searches } = useFrameData();
   const { matchedIds, searchFailed } = useApplicationSearch(query);
@@ -165,7 +170,7 @@ function useThreadControls(
       ? undefined
       : threadActionsOf(
           selected,
-          { pinnedIds, snoozedIds, until, now: new Date(nowMs) },
+          { pinnedIds, snoozedIds, noCopy: whyNoCopy(t, selected), until, now: new Date(nowMs) },
           settledIds,
           searches?.length ? { searches, now: searchOf(rows?.states, selected.id) } : undefined,
         );
@@ -197,7 +202,7 @@ export function ApplicationsScreen({
   const untitled = t("start.newApplication");
   const rows = loaded !== undefined && "rows" in loaded ? loaded : undefined;
   const applications = useMemo(
-    () => rows?.rows.map((row) => listedOf(row, untitled)),
+    () => rows && copiesNamed(rows.rows, rows.states).map((row) => listedOf(row, untitled)),
     [rows, untitled],
   );
   const record = rows?.record?.application.id === selectedId ? rows?.record : undefined;

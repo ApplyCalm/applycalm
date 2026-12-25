@@ -183,7 +183,24 @@ void test("the list and the record say which applications belong with one, and w
     ["forkable" in alone, "family" in alone, "cameFrom" in alone],
     [false, false, false],
   );
+  assert.equal(listedOf({ ...ROW, fork: true }, "New application").fork, true);
   const forks = { members: [], fork: true };
   assert.deepEqual(keptOf({ ...RECORD, family: forks }, "New application").forks, forks);
   assert.equal("forks" in keptOf(RECORD, "New application"), false);
+});
+
+void test("the record of a copy goes by the copy's own name", () => {
+  const copy = {
+    id: ROW.id,
+    name: "Frontend Engineer (2)",
+    company: null,
+    status: "applied",
+    cv: null,
+    sent: null,
+    cameFrom: "3",
+    addedAt: ROW.changedAt,
+  } as const;
+  const kept = (fork: boolean) =>
+    keptOf({ ...RECORD, family: { members: [copy], fork } }, "New application").role;
+  assert.deepEqual([kept(true), kept(false)], [copy.name, ROW.role]);
 });

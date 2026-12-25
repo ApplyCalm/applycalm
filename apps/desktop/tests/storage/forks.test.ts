@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { statusOf } from "@applycalm/core/applications";
+import { deleteApplication } from "@applycalm/core/delete";
 import { dueTurn } from "@applycalm/core/fit";
 import { familyOf } from "@applycalm/core/fork-hold";
 import { askSite, endRun, runsOf, startRun } from "@applycalm/core/runs";
@@ -58,13 +59,25 @@ void test("a fork and the application it came from are shown to belong together"
   const { folder, workspace, first, made, told, family } = await forked("forks-shown");
   assert.deepEqual(told, [first, made]);
   const own = { company: "Orchard Lane", cv: "Support", sent: null };
+  const [addedFirst = "", addedMade = ""] = await Promise.all(
+    [first, made].map(async (id) => (await workspace(recordOf(folder, id))).savedAt),
+  );
   const members = [
-    { id: String(first), name: "Support Engineer", status: "inProgress", cameFrom: null, ...own },
+    {
+      id: String(first),
+      name: "Support Engineer",
+      status: "inProgress",
+      cameFrom: null,
+      addedAt: addedFirst,
+      ...own,
+    },
     {
       id: String(made),
       name: "Support Engineer (2)",
       status: "needsYou",
       cameFrom: String(first),
+      addedAt: addedMade,
+      fork: true as const,
       ...own,
     },
   ];
@@ -85,6 +98,17 @@ void test("a fork and the application it came from are shown to belong together"
   );
   const record = parseRecord(await workspace(recordOf(folder, first)));
   assert.deepEqual(record.family, { members, fork: false });
+});
+
+void test("a copy is listed as one, also once the application it came from is deleted", async () => {
+  const { folder, workspace, first, made } = await forked("forks-marked");
+  const copies = async () =>
+    parseListedApplications(await workspace(listListedApplications)).flatMap(({ id, fork }) =>
+      fork === undefined ? [] : [id],
+    );
+  assert.deepEqual(await copies(), [String(made)]);
+  await workspace(deleteApplication(folder, first, testFolder("forks-marked-aside")));
+  assert.deepEqual(await copies(), [String(made)]);
 });
 
 void test("the form of a fork is asked for once nothing else waits, and starts its turn", async () => {

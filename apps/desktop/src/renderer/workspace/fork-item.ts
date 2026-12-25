@@ -9,12 +9,18 @@ export interface Kin {
   readonly family?: string;
   /** The application it is a fork of, by its id, while that one is kept. */
   readonly cameFrom?: string;
+  /** It began as a fork, also of one that was deleted since. */
+  readonly fork?: true;
 }
 
 /** The applications kept for the same job, itself among them. */
 export interface Relatives {
   readonly forks?: Family;
 }
+
+/** The name of fork `id`, which tells it from the others for its job, or undefined for any other. */
+export const forkName = (family: Family | undefined, id: string): string | undefined =>
+  family?.fork ? (family.members.find((member) => member.id === id)?.name ?? undefined) : undefined;
 
 /** One of the others, as the page names and opens it. */
 export interface Relative {
@@ -29,10 +35,25 @@ export interface ForkedItem {
   readonly from?: Relative;
 }
 
+/** When a fork of the application on show was made, while that fork is kept. */
+export interface CopyMadeItem {
+  readonly kind: "copyMade";
+  readonly at: Date;
+  readonly to: Relative;
+}
+
+/** Where a tailored CV can go back to. */
+export interface BringBack {
+  readonly to: Relative;
+  /** Why it can't now. "maybeSent" is for a form that may have reached the employer. */
+  readonly refused?: NoBringBack | "maybeSent";
+  /** The strip over the message box says already that `to` was sent. */
+  readonly told?: true;
+}
+
 /** What the card of the CV's changes offers beside its approval. */
 export interface ForkCv {
-  /** The application it can go back to, and why not now, if so. */
-  readonly bringBack?: { readonly to: Relative; readonly refused?: NoBringBack };
+  readonly bringBack?: BringBack;
   /** The person may start from another CV. */
   readonly chooseAnother?: true;
   /** The changes came from a fork, which is named while it is kept. */

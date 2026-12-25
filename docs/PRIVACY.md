@@ -20,7 +20,7 @@ The folder holds:
 - the drafts you save in an application. Your AI provider gets one only after you put it back in the message box and send it, and deleting the application deletes them
 - the questions you asked in an application's side chat, and their answers. A copy you make of your data holds them, and deleting the side chat or the application deletes them from this computer. A phone you allowed gets none of them
 - the PDF or Word file each CV came from, unchanged
-- a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one. A fork, your second application for the same job, has its own copy of them
+- a copy of each job description, and the tailored CV and answers you used for it, with a copy of your own CV file if you sent that one. A copy you make to try another CV for the same job has its own tailored CV and answers. ApplyCalm makes its PDF anew and copies no CV file to it
 - when an application goes on by itself after a usage limit, if you asked for that, whether that ended early, and what your AI tool said as it reached the limit
 - the day of each follow-up reminder. Its notification names no company or role
 - the employers you follow, the words you limit them by, and the title and place of each job on their public lists, with which ones you started or dismissed

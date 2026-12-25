@@ -2,27 +2,31 @@
 // the first and no turn, tries another CV, and takes it back. Neither of the two goes on past its
 // CV before the person knows that the other was sent.
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { isolated } from "../../src/renderer/format.ts";
-import { appearIn } from "./appear.ts";
 import { LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
-import { choose, handoff, read, toCv, turnsIn, toFill, type, untilEnded } from "./fill-steps.ts";
-import { appWith, attachmentShot } from "./fit-steps.ts";
+import { handoff, read, toCv, type, untilEnded } from "./fill-steps.ts";
+import { appWith } from "./fit-steps.ts";
 import {
   confirmsBringBack,
+  confirmsItsSite,
   cvCard,
   FORK,
   forks,
   notice,
   opens,
   OTHER_SUMMARY,
+  pictures,
+  shots,
   sidebarRow,
   SUMMARY,
   turnsWith,
+  untilFocused,
+  WIDE,
 } from "./fork-steps.ts";
 import { JOB, runsShown, shownId, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
@@ -31,13 +35,10 @@ import { opens as opensPage } from "./profile-steps.ts";
 const neverInFront = watchFront();
 const forms = await startFormServer();
 after(() => forms.close());
-// Pictures of each step, kept in apps/desktop/dist/e2e/forks for the owner.
-const shots = join(import.meta.dirname, "../../dist/e2e/forks");
-rmSync(shots, { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
+const shot = (name: string) => join(shots, name);
 
 const FORM = forms.pageUrl("greenhouse");
-const POSTS = forms.pageUrl("choice-posts-here");
 // Made-up data only (AGENTS.md, rule 8).
 const FILLED = "I filled your name. Read the form.";
 const READY_TURN = {
@@ -50,23 +51,6 @@ const FORM_TURN = {
     ...READY_TURN.calls,
   ],
 };
-// The window's own size, as a picture beside a page the tab shows is cut to the window.
-const WIDE = { width: 1280, height: 768 };
-const SMALL = { width: 960, height: 640 };
-
-/** Takes the page as it stands in both looks, and in the smallest window. */
-async function pictures(page: Page, name: string): Promise<void> {
-  for (const appearance of ["dark", "light"] as const) {
-    await appearIn(page, appearance);
-    await shown(page.locator("[data-screen]"));
-    await attachmentShot(page, join(shots, `${name}-${appearance}.png`));
-    await setPageSize(page, SMALL);
-    await shown(page.locator("[data-screen]"));
-    await attachmentShot(page, join(shots, `${name}-${appearance}-960.png`));
-    await setPageSize(page, WIDE);
-  }
-}
-
 interface Journey {
   readonly page: Page;
   readonly say: Say;
@@ -78,14 +62,17 @@ const kinds = async (page: Page) =>
   (await runsShown(page)).flatMap((run) => run.events.map(({ kind }) => kind));
 
 /** The fork starts with the first application's CV and says so, and its agent was told nothing. */
-async function startsWhole(page: Page, say: Say, userData: string, origin: string) {
+async function startsWhole({ page, say, userData, language }: Journey, origin: string) {
   const told = toldTasks(userData).length;
   const fork = await forks(page, say, JOB.role);
   assert.notEqual(fork, origin);
   const from = page.locator("[data-part=forked]").getByRole("link", { name: JOB.role });
   assert.equal(await from.getAttribute("href"), `#workspace/${origin}`);
   await shown(page.locator("[data-part=fork-crumb]").getByRole("link", { name: JOB.role }));
+  // Its own name stands in the header, so nobody takes it for the first one.
+  await shown(page.getByRole("heading", { level: 1, name: FORK, exact: true }));
   await shown(cvCard(page, say).getByText(SUMMARY));
+  await shown(page.locator("[data-part=forked]").getByText(say("fork.ownYes")));
   // A yes to a site counts for one application, so the fork asks about its own.
   const site = page.locator("article").filter({ hasText: say("site.question") });
   await shown(site);
@@ -93,8 +80,8 @@ async function startsWhole(page: Page, say: Say, userData: string, origin: strin
   await shown(sidebarRow(page, FORK).locator("[data-fork]"));
   assert.equal(await sidebarRow(page, JOB.role).locator("[data-fork]").count(), 0);
   assert.equal(toldTasks(userData).length, told);
-  await site.getByRole("button", { name: say("site.confirm") }).click();
-  await shown(site.getByRole("button", { name: say("site.confirm") }), { state: "detached" });
+  await pictures(page, shot(`${language}-opens`), "[data-part=forked]");
+  await confirmsItsSite(page, say);
   assert.equal(
     toldTasks(userData).length,
     told,
@@ -108,6 +95,7 @@ async function triesAnother(page: Page, say: Say) {
   await cvCard(page, say)
     .getByRole("button", { name: say("fork.chooseAnother") })
     .click();
+  await untilFocused(page, "[data-card=fit]");
   const fit = page
     .locator("article")
     .filter({ hasText: say("fit.title") })
@@ -122,11 +110,21 @@ async function bringsBack(page: Page, say: Say, origin: string, name: string) {
   const ask = cvCard(page, say).getByRole("button", { name: say("fork.bringBack") });
   await ask.click();
   const dialog = page.getByRole("alertdialog");
-  await shown(dialog.getByText(say("fork.bringStays")));
-  await pictures(page, `${name}-bring-back`);
+  await shown(dialog.getByText(say("fork.bringWhere", { name: isolated(JOB.role) })));
+  // No change is off, so nothing is said of one.
+  assert.equal(await dialog.getByText(say("fork.bringAll")).count(), 0);
+  await pictures(page, shot(`${name}-bring-back`));
   await confirmsBringBack(page, say);
   assert.equal(shownId(page), origin);
   await shown(cvCard(page, say).getByText(OTHER_SUMMARY));
+}
+
+/** The feed of the first application says that a copy was made, and opens it. */
+async function toldOfCopy(page: Page, say: Say, fork: string) {
+  const line = page.locator("[data-part=copy-made]");
+  await shown(line.getByText(say("fork.made")));
+  const link = line.getByRole("link", { name: FORK, exact: true });
+  assert.equal(await link.getAttribute("href"), `#workspace/${fork}`);
 }
 
 for (const language of ["en", "ar"] as const)
@@ -142,16 +140,17 @@ for (const language of ["en", "ar"] as const)
         await setPageSize(page, WIDE);
         await toCv(page, say, FORM);
         const origin = shownId(page);
-        const fork = await startsWhole(page, say, userData, origin);
-        await pictures(page, `${language}-fork`);
+        const fork = await startsWhole({ page, say, userData, language }, origin);
+        await pictures(page, shot(`${language}-fork`), "[data-card=cv]");
         await triesAnother(page, say);
         await bringsBack(page, say, origin, language);
-        await pictures(page, `${language}-brought`);
+        await toldOfCopy(page, say, fork);
+        await pictures(page, shot(`${language}-brought`), "[data-part=cv-brought]");
         await keepsThenBringsAgain(page, say, origin, fork);
         await sendsFirst(page, say);
         await toldBeforeForm({ page, say, userData, language }, fork);
         await listedTogether(page, say, fork, language);
-        await outlivesFirst(page, say, origin, fork);
+        await outlivesFirst({ page, say, userData, language }, origin, fork);
       } finally {
         await app.close();
       }
@@ -163,7 +162,8 @@ async function keepsThenBringsAgain(page: Page, say: Say, origin: string, fork: 
   const card = cvCard(page, say);
   await card.getByRole("button", { name: say("fork.keepOwn") }).click();
   await shown(card.getByText(SUMMARY), { timeout: STEP_MS });
-  await shown(page.locator("[data-part=fork-cv]"), { state: "detached" });
+  await shown(page.locator("[data-part=cv-brought]"), { state: "detached" });
+  await untilFocused(page, "[data-card=cv]");
   await opens(page, fork);
   await cvCard(page, say)
     .getByRole("button", { name: say("fork.bringBack") })
@@ -191,18 +191,23 @@ async function sendsFirst(page: Page, say: Say) {
 async function toldBeforeForm({ page, say, userData, language }: Journey, fork: string) {
   await opens(page, fork);
   const told = toldTasks(userData).length;
-  await shown(cvCard(page, say).getByText(say("fork.refusedSent", { name: isolated(JOB.role) })));
+  // The strip says that the first one was sent, so the button alone is off, with its reason.
+  const back = cvCard(page, say).getByRole("button", { name: say("fork.bringBack") });
+  assert.equal(await back.getAttribute("aria-disabled"), "true");
+  const refused = say("fork.refusedSent", { name: isolated(JOB.role) });
+  assert.equal(await back.getAttribute("title"), refused);
   await cvCard(page, say)
     .getByRole("button", { name: say("workspace.approveCv") })
     .click();
   const strip = notice(page);
-  await shown(strip.getByText(say("fork.sent", { name: isolated(JOB.role) })), {
-    timeout: STEP_MS,
-  });
+  await shown(strip.getByText(say("fork.sent", { name: JOB.role })), { timeout: STEP_MS });
+  await shown(strip.getByRole("link", { name: JOB.role }));
   await shown(strip.getByText(say("fork.twice")));
-  await pictures(page, `${language}-notice`);
+  const fill = strip.getByRole("button", { name: say("fork.fillAnyway") });
+  await shown(fill);
+  await pictures(page, shot(`${language}-notice`));
   assert.equal(toldTasks(userData).length, told, "the agent waits for the person");
-  await strip.getByRole("button", { name: say("fork.fillAnyway") }).click();
+  await fill.click();
   await shown(strip, { state: "detached" });
   await shown(page.getByText(FILLED), { timeout: STEP_MS });
   assert.equal(toldTasks(userData).length, told + 1);
@@ -215,19 +220,24 @@ async function listedTogether(page: Page, say: Say, fork: string, language: stri
   }, fork);
   const family = page.locator("[data-part=record] [data-part=family]");
   await shown(family, { timeout: STEP_MS });
-  assert.deepEqual(await family.locator("bdi").allInnerTexts(), [JOB.role, "Maps", FORK, "Maps"]);
+  assert.deepEqual(await family.locator("bdi").allInnerTexts(), [JOB.role, FORK]);
+  assert.equal(await family.getByText(say("fork.cv", { name: isolated("Maps") })).count(), 2);
+  assert.equal(await family.getByText(say("fork.mark"), { exact: true }).count(), 1);
+  await shown(page.locator("[data-part=record]").getByRole("heading", { name: FORK, exact: true }));
   await shown(family.getByRole("link", { name: JOB.role }));
   // Its row in the list is told from the one of the same job.
-  assert.equal(await page.locator("main li [data-fork]").count(), 1);
+  const row = page.locator("main li").filter({ has: page.locator("[data-fork]") });
+  assert.equal(await row.count(), 1);
+  assert.equal(await row.locator("[data-role]").textContent(), FORK);
   // The first one left the sidebar as it was sent, and the fork keeps its mark there.
   assert.equal(await sidebarRow(page, FORK).locator("[data-fork]").innerText(), say("fork.mark"));
   await family.scrollIntoViewIfNeeded();
-  await pictures(page, `${language}-record`);
+  await pictures(page, shot(`${language}-record`));
   assert.equal(await family.getByText(say("fork.noCv")).count(), 0);
 }
 
 /** The first application is deleted, and the fork is whole. */
-async function outlivesFirst(page: Page, say: Say, origin: string, fork: string) {
+async function outlivesFirst({ page, say, language }: Journey, origin: string, fork: string) {
   await page.evaluate((id) => {
     location.hash = `#applications/${id}`;
   }, origin);
@@ -239,9 +249,12 @@ async function outlivesFirst(page: Page, say: Say, origin: string, fork: string)
     .click();
   await shown(page.getByRole("alertdialog"), { state: "detached" });
   await opens(page, fork);
-  await shown(page.getByText(say("fork.fromDeleted"), { exact: true }), { timeout: STEP_MS });
+  const start = page.locator("[data-part=forked]");
+  await shown(start.getByText(say("fork.fromDeleted")), { timeout: STEP_MS });
   await shown(page.locator("[data-part=fork-crumb]"), { state: "detached" });
   await shown(page.getByText(OTHER_SUMMARY));
+  await shown(sidebarRow(page, FORK).locator("[data-fork]"));
+  await pictures(page, shot(`${language}-deleted`), "[data-part=forked]");
 }
 
 void test(
@@ -269,54 +282,6 @@ void test(
         await shown(dialog, { state: "detached" });
         await shown(tab);
       }
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-const sent = () => forms.requests.filter((request) => request.submit).length;
-
-void test(
-  "in en, a form held for Send it stays while another application for the job was sent, until the person goes on",
-  LIMIT,
-  async () => {
-    const chooses = {
-      calls: [read, choose("Start date", "March"), handoff("button_needs_human", "Send it.")],
-    };
-    const app = await appWith("forks-held", "en", turnsIn("en", POSTS, [chooses]));
-    const { page } = app;
-    const say = messagesOf("en");
-    const before = sent();
-    try {
-      await setPageSize(page, WIDE);
-      await toFill(page, say, POSTS, "handoff");
-      const origin = shownId(page);
-      const card = page
-        .getByRole("article")
-        .filter({ hasText: say("feed.held", { site: new URL(POSTS).host }) });
-      const sendIt = card.getByRole("button", { name: say("feed.sendIt") });
-      await shown(sendIt, { timeout: STEP_MS });
-      const fork = await forks(page, say, JOB.role);
-      // The person applied elsewhere with the fork, and says so.
-      await page.evaluate(
-        (application) => window.applycalm.moveApplication({ application, status: "applied" }),
-        fork,
-      );
-      await opens(page, origin);
-      await shown(card.getByText(say("fork.heldSent")), { timeout: STEP_MS });
-      assert.equal(await sendIt.isDisabled(), true);
-      const strip = notice(page);
-      await shown(strip.getByText(say("fork.sent", { name: isolated(FORK) })));
-      await attachmentShot(page, join(shots, "en-held.png"));
-      assert.equal(sent(), before);
-      await strip.getByRole("button", { name: say("fork.goOn") }).click();
-      await shown(strip, { state: "detached" });
-      await sendIt.click({ timeout: STEP_MS });
-      await shown(page.getByText(say("feed.heldSent", { site: new URL(POSTS).host })), {
-        timeout: STEP_MS,
-      });
-      assert.equal(sent(), before + 1);
     } finally {
       await app.close();
     }

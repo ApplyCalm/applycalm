@@ -19,6 +19,7 @@ import { atWork, hrefOf, listedOf } from "../applications/live-record.ts";
 import { ChoicesContext } from "../choices.ts";
 import { isolated } from "../format.ts";
 import { useLocale } from "../i18n.ts";
+import type { Listed } from "../preview/model.ts";
 import { copyId } from "./copied-id.ts";
 import { CommandDismissed } from "./covered.ts";
 import { useFrameData } from "./frame-data.ts";
@@ -32,6 +33,7 @@ import { PageAddressContext } from "./page-address.ts";
 import { restItems } from "./rest-items.ts";
 import { SaveNotice } from "./SaveNotice.tsx";
 import { markUnread } from "./visits.ts";
+import { whyNoCopy } from "./why-no-copy.ts";
 
 export function returnToRow(anchor: HTMLElement) {
   if (!anchor.isConnected)
@@ -136,6 +138,14 @@ const copyIdItem = (t: TFunction, id: string): Command => ({
   run: () => void copyId(id),
 });
 
+/** Makes a copy to try another CV, or says why it can't yet. */
+const copyItem = (t: TFunction, job: Listed, run: () => void): Command => ({
+  label: t("fork.make"),
+  icon: GitFork,
+  off: whyNoCopy(t, job),
+  run,
+});
+
 export function useJobGroup(
   row: { id: string; anchor: HTMLElement } | undefined,
   find: Command,
@@ -184,9 +194,7 @@ export function useJobGroup(
       : []),
     ...moveItems({ t, job, searches, now: state?.searchId ?? null, save: saved }),
     copyIdItem(t, application),
-    ...(job.forkable
-      ? [{ label: t("fork.make"), icon: GitFork, run: () => saved(fork(job, address)) }]
-      : []),
+    copyItem(t, job, () => saved(fork(job, address))),
   );
   const asks = (kind: AskedKind) => () =>
     ask({ kind, id: job.id, role: job.role, company: job.company, anchor: row.anchor });

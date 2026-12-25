@@ -24,7 +24,8 @@ import {
 } from "./live-cv.ts";
 import { fitCard } from "./live-fit.ts";
 import { runAside, wordAside } from "./live-asides.ts";
-import { forkedLine, isForkStart } from "./live-forks.ts";
+import { forkName } from "./fork-item.ts";
+import { forkedLine, isForkStart, withCopies } from "./live-forks.ts";
 import { heldLine } from "./live-held.ts";
 import { withLook } from "./live-looks.ts";
 import { helperNote, helperWaits, placedAt, withHelpers } from "./live-helpers.ts";
@@ -454,11 +455,12 @@ export function applicationOf(view: JobView, words: FeedWords, now: Date | null)
   const { application } = view;
   const unanswered = unansweredQuestions(view);
   const site = siteOf(view);
-  const feed = withClosed(view, feedOf(view, words, now, unanswered));
+  const line = withClosed(view, feedOf(view, words, now, unanswered));
+  const feed = withCopies(view, line, words.newApplication);
   const feedNow = workOnIn(view) ? withChange(view, feed) : feed;
   const shown: Application = {
     id: application.id,
-    role: application.role ?? words.newApplication,
+    role: forkName(view.family, application.id) ?? application.role ?? words.newApplication,
     company: application.company ?? "",
     ...(application.route === null ? {} : { route: application.route }),
     ...site,

@@ -46,6 +46,7 @@ const BESIDE: readonly FeedItem["kind"][] = [
   "helper",
   "cleared",
   "forked",
+  "copyMade",
 ];
 
 /** An entry that says on its own how the run ended, or what the person does next. */

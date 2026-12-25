@@ -41,6 +41,7 @@ const kinOf = (kin: Kin | undefined) => ({
   ...(kin?.forkable ? { forkable: true as const } : {}),
   ...(kin?.family ? { family: String(kin.family) } : {}),
   ...(kin?.cameFrom ? { cameFrom: String(kin.cameFrom) } : {}),
+  ...(kin?.fork ? { fork: true as const } : {}),
 });
 
 /** Every application, the one changed last first, each with the day of its follow-up reminder. */

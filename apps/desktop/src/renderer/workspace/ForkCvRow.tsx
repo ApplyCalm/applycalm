@@ -1,19 +1,23 @@
-// What a fork's CV card offers beside its approval: take the CV back to the application it came
-// from, or start from another CV. Where a CV came back to, the person can keep the one they had.
+// What the card of a CV offers beside its approval, for applications kept for one job. A copy's CV
+// goes back to the application it came from, or makes way for another. Where a CV came back to, the
+// person can keep the one they had.
 import { Button, ConfirmDialog } from "@applycalm/ui";
 import type { TFunction } from "i18next";
-import { CornerUpLeft, FileStack, Undo2 } from "lucide-react";
-import { use, useState } from "react";
+import { CornerUpLeft, FileStack, FileText } from "lucide-react";
+import { use, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { NoBringBack } from "../../shared/forks.ts";
 import { isolated } from "../format.ts";
 import { CommandDismissed, CoversPage } from "../frame/covered.ts";
-import type { ForkCv } from "./fork-item.ts";
+import type { BringBack, ForkCv } from "./fork-item.ts";
 import { useRunActions } from "./run-actions.ts";
+import { lastCard, OFF, useAction } from "./use-action.ts";
 
-function whyNot(t: TFunction, reason: NoBringBack, name: string): string {
-  const words: Record<NoBringBack, string> = {
+type Refusal = NonNullable<BringBack["refused"]>;
+
+function whyNot(t: TFunction, reason: Refusal, name: string): string {
+  const words: Record<Refusal, string> = {
     sent: t("fork.refusedSent", { name }),
+    maybeSent: t("fork.refusedMaybe", { name }),
     archived: t("fork.refusedArchived", { name }),
     closed: t("fork.refusedClosed", { name }),
     working: t("fork.refusedWorking", { name }),
@@ -22,138 +26,145 @@ function whyNot(t: TFunction, reason: NoBringBack, name: string): string {
   return words[reason];
 }
 
-/** Runs one action at a time, and says when it failed. */
-function useAction() {
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const run = async (action: (() => Promise<void>) | undefined) => {
-    if (action === undefined || state === "busy") return;
-    setState("busy");
-    try {
-      await action();
-      setState("idle");
-    } catch (error) {
-      // The card says that nothing changed. The cause goes to the developer console.
-      console.error(error);
-      setState("failed");
-    }
-  };
-  return { busy: state === "busy", failed: state === "failed", run };
-}
-
-interface BringBackProps {
-  readonly name: string;
-  /** The CV is approved, so only the changes the person kept go along. */
-  readonly approved: boolean;
-  readonly busy: boolean;
-  readonly onConfirm: () => void;
-}
-
-function BringBack({ name, approved, busy, onConfirm }: BringBackProps) {
-  const { t } = useTranslation();
-  const [asked, setAsked] = useState(false);
-  const dismissed = use(CommandDismissed);
-  // The second press of a double click must not reach the employer's page.
-  const close = (event: Event) => {
-    dismissed?.(event);
-    setAsked(false);
-  };
-  return (
-    <>
-      <Button
-        size="small"
-        kind="plain"
-        icon={CornerUpLeft}
-        pointing
-        aria-haspopup="dialog"
-        disabled={busy}
-        onClick={() => setAsked(true)}
-      >
-        {t("fork.bringBack")}
-      </Button>
-      <ConfirmDialog
-        open={asked}
-        title={t("fork.bringTitle")}
-        confirm={t("fork.bringConfirm")}
-        confirmKind="main"
-        cancel={t("commands.cancel")}
-        onOpenChange={(open, event) => {
-          if (!open) close(event);
-        }}
-        onConfirm={(event) => {
-          close(event);
-          onConfirm();
-        }}
-      >
-        <CoversPage />
-        <p>{t("fork.bringWhere", { name: isolated(name) })}</p>
-        <p>{t("fork.bringStays")}</p>
-        {approved ? null : <p>{t("fork.bringAll")}</p>}
-      </ConfirmDialog>
-    </>
-  );
-}
-
-/** Says which fork the changes above came from. */
-function Brought({ from }: { readonly from: string | undefined }) {
+function Failed() {
   const { t } = useTranslation();
   return (
-    <p className="text-ink-muted">
-      {from === undefined ? t("fork.broughtDeleted") : t("fork.brought", { name: isolated(from) })}
+    <p role="alert" className="basis-full text-small text-danger">
+      {t("fork.failed")}
     </p>
   );
 }
 
-export function ForkCvRow({ fork, approved }: { fork: ForkCv; approved: boolean }) {
+interface AskProps {
+  readonly name: string;
+  /** A change is off, which goes along as one the person can turn off again there. */
+  readonly someOff: boolean;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}
+
+function AskBringBack({ name, someOff, open, onClose, onConfirm }: AskProps) {
   const { t } = useTranslation();
+  const dismissed = use(CommandDismissed);
+  // The second press of a double click must not reach the employer's page.
+  const close = (event: Event) => {
+    dismissed?.(event);
+    onClose();
+  };
+  return (
+    <ConfirmDialog
+      open={open}
+      title={t("fork.bringTitle")}
+      confirm={t("fork.bringConfirm")}
+      confirmKind="main"
+      cancel={t("commands.cancel")}
+      onOpenChange={(next, event) => {
+        if (!next) close(event);
+      }}
+      onConfirm={(event) => {
+        close(event);
+        onConfirm();
+      }}
+    >
+      <CoversPage />
+      <p>{t("fork.bringWhere", { name: isolated(name) })}</p>
+      {someOff ? <p>{t("fork.bringAll")}</p> : null}
+    </ConfirmDialog>
+  );
+}
+
+/** Takes the CV of a copy back to the application it came from, or says why it can't now. */
+export function BringBackRow({ to, refused, told, someOff }: BringBack & { someOff: boolean }) {
+  const { t } = useTranslation();
+  const why = useId();
   const actions = useRunActions()?.fork;
-  const { busy, failed, run } = useAction();
-  const { bringBack, brought, chooseAnother } = fork;
+  const [asked, setAsked] = useState(false);
+  const { busy, failed, run } = useAction(() => undefined);
+  const reason = refused && whyNot(t, refused, isolated(to.name));
+  const off = busy || reason !== undefined;
   return (
     <div data-part="fork-cv" className="flex flex-col gap-2 text-small">
       <hr className="mb-1 border-line" />
-      {brought === undefined ? null : <Brought from={brought.from?.name} />}
-      {bringBack?.refused === undefined ? null : (
-        <p className="text-ink-muted">
-          {whyNot(t, bringBack.refused, isolated(bringBack.to.name))}
+      {reason === undefined ? null : (
+        <p id={why} className={told ? "sr-only" : "text-ink-muted text-pretty"}>
+          {reason}
         </p>
       )}
-      <div className="-ms-2 flex flex-wrap gap-x-2 gap-y-1">
-        {bringBack === undefined || bringBack.refused !== undefined ? null : (
-          <BringBack
-            name={bringBack.to.name}
-            approved={approved}
-            busy={busy}
-            onConfirm={() => void run(actions?.bringBack)}
-          />
-        )}
-        {chooseAnother ? (
-          <Button
-            size="small"
-            kind="plain"
-            icon={FileStack}
-            disabled={busy}
-            onClick={() => void run(actions?.chooseAnother)}
-          >
-            {t("fork.chooseAnother")}
-          </Button>
-        ) : null}
-        {brought === undefined ? null : (
-          <Button
-            size="small"
-            kind="plain"
-            icon={Undo2}
-            disabled={busy}
-            onClick={() => void run(actions?.keepOwn)}
-          >
-            {t("fork.keepOwn")}
-          </Button>
-        )}
+      <div className="-ms-2 flex">
+        <Button
+          size="small"
+          kind="plain"
+          icon={CornerUpLeft}
+          pointing
+          aria-haspopup="dialog"
+          aria-disabled={off}
+          aria-describedby={reason === undefined ? undefined : why}
+          title={reason}
+          className={OFF}
+          onClick={() => {
+            if (!off) setAsked(true);
+          }}
+        >
+          {t("fork.bringBack")}
+        </Button>
       </div>
-      {failed ? (
-        <p role="alert" className="text-danger">
-          {t("fork.failed")}
-        </p>
-      ) : null}
+      <AskBringBack
+        name={to.name}
+        someOff={someOff}
+        open={asked}
+        onClose={() => setAsked(false)}
+        onConfirm={() => void run(actions?.bringBack)}
+      />
+      {failed ? <Failed /> : null}
+    </div>
+  );
+}
+
+/** Beside the card's heading: a copy is for trying another CV, so the way there stands on top. */
+export function ChooseAnother() {
+  const { t } = useTranslation();
+  const actions = useRunActions()?.fork;
+  const { busy, failed, run } = useAction(() => lastCard("fit"));
+  return (
+    <>
+      <Button
+        size="small"
+        icon={FileStack}
+        aria-disabled={busy}
+        className={OFF}
+        onClick={() => void run(actions?.chooseAnother)}
+      >
+        {t("fork.chooseAnother")}
+      </Button>
+      {failed ? <Failed /> : null}
+    </>
+  );
+}
+
+/** Which copy the changes came from, over them, and the way back to the CV that was here. */
+export function BroughtRow({ from }: NonNullable<ForkCv["brought"]>) {
+  const { t } = useTranslation();
+  const actions = useRunActions()?.fork;
+  const { busy, failed, run } = useAction(() => lastCard("cv"));
+  return (
+    <div data-part="cv-brought" className="flex flex-col items-start gap-1 text-small">
+      <p className="text-ink-muted text-pretty">
+        {from === undefined
+          ? t("fork.broughtDeleted")
+          : t("fork.brought", { name: isolated(from.name) })}
+      </p>
+      <Button
+        size="small"
+        kind="plain"
+        icon={FileText}
+        aria-disabled={busy}
+        className={`-ms-2 ${OFF}`}
+        onClick={() => void run(actions?.keepOwn)}
+      >
+        {t("fork.keepOwn")}
+      </Button>
+      {failed ? <Failed /> : null}
     </div>
   );
 }

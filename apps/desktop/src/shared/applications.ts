@@ -39,6 +39,8 @@ export const ListedApplicationSchema = Schema.Struct({
   family: Schema.optionalKey(Schema.String),
   /** The application it is a fork of, by its id, while that one is kept. */
   cameFrom: Schema.optionalKey(Schema.String),
+  /** It began as a fork, also of one that was deleted since. */
+  fork: Schema.optionalKey(Schema.Literal(true)),
 });
 export type ListedApplication = typeof ListedApplicationSchema.Type;
 

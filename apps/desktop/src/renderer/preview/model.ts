@@ -12,7 +12,7 @@ import type { Looks } from "../workspace/live-looks.ts";
 import type { LimitEnd } from "../workspace/limit-end.ts";
 import type { NamedCvFile, SentCv, UsedCv } from "./cv-model.ts";
 import type { RunEnd } from "./run-end.ts";
-import type { ForkCv, ForkedItem, Kin, Relatives } from "../workspace/fork-item.ts";
+import type { CopyMadeItem, ForkCv, ForkedItem, Kin, Relatives } from "../workspace/fork-item.ts";
 
 /** Text the agent wrote, in the person's language. */
 export interface Local extends Partial<Readonly<Record<Language, string>>> {
@@ -302,6 +302,7 @@ export type FeedItem =
    */
   | { readonly kind: "suggested"; readonly at: Date; readonly link?: string }
   | ForkedItem
+  | CopyMadeItem
   /** The run holds events a newer build saved that this build can't show, kept as saved. */
   | { readonly kind: "hidden"; readonly at: Date }
   /** A helper the agent asked for a part of its work, from its start (ARCHITECTURE §3.7). */
@@ -365,6 +366,8 @@ export type FeedItem =
       readonly waits?: true;
       /** Another application for the job was sent, and the person has not said to go on. */
       readonly otherSent?: true;
+      /** It is not certain that the other one was sent. */
+      readonly maybeOther?: true;
       /** The form is gone and its end is not noted yet, so Send it is off, with no reason (Next 344). */
       readonly ending?: true;
     }

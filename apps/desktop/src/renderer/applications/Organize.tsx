@@ -6,6 +6,7 @@ import { FollowEmployer } from "../employers/EmployerLinks.tsx";
 import { AskJob, type NamedJob, useSaveJob } from "../frame/job-changes.tsx";
 import { fork } from "../frame/job-saves.ts";
 import { PageAddressContext } from "../frame/page-address.ts";
+import { OFF, useAction } from "../workspace/use-action.ts";
 import type { FollowUpActions } from "./FollowUp.tsx";
 import { JobSearchPicker, type SearchMoves } from "./JobSearchPicker.tsx";
 import { SnoozePicker } from "./SnoozePicker.tsx";
@@ -18,8 +19,8 @@ export interface ThreadActions {
   /** Whether it rests in Settled or is out of work, so there is nothing to snooze. */
   readonly rests: boolean;
   readonly onTogglePin: () => void;
-  /** Whether the person can make a second application for the same job. */
-  readonly forkable: boolean;
+  /** Why the person can't make a second application for the same job, if so. */
+  readonly noCopy: string | undefined;
   /** Snoozes until this moment, or ends the snooze with null. */
   readonly onSnooze: (until: string | null) => void;
   readonly onSettle: (settled: boolean) => void;
@@ -43,19 +44,30 @@ function DeleteButton({ job }: { readonly job: NamedJob }) {
   );
 }
 
-/** Makes a second application for the same job, and opens it. */
-function ForkButton({ job }: { readonly job: NamedJob }) {
+/** Makes a second application for the same job and opens it, or says why it can't. */
+function ForkButton({ job, off }: { readonly job: NamedJob; readonly off: string | undefined }) {
   const { t } = useTranslation();
   const address = use(PageAddressContext);
   const save = useSaveJob();
+  const { busy, run } = useAction(() => undefined);
   return (
-    <Button kind="plain" size="small" onClick={() => void save(job.role, fork(job, address))}>
+    <Button
+      kind="plain"
+      size="small"
+      title={off}
+      aria-description={off}
+      aria-disabled={busy || off !== undefined}
+      className={OFF}
+      onClick={() => {
+        if (off === undefined) void run(() => save(job.role, fork(job, address)));
+      }}
+    >
       {t("fork.make")}
     </Button>
   );
 }
 
-/** Pin, Settle, Snooze, Fork, the job search and Delete, as the sidebar's row menu offers them. */
+/** Pin, Settle, Snooze, Try another CV, the job search and Delete, as the sidebar's row menu offers them. */
 export function Organize({
   job,
   actions,
@@ -82,7 +94,7 @@ export function Organize({
       ) : (
         <SnoozePicker onSnooze={onSnooze} />
       )}
-      {actions.forkable ? <ForkButton job={job} /> : null}
+      <ForkButton job={job} off={actions.noCopy} />
       {actions.search === undefined ? null : <JobSearchPicker moves={actions.search} />}
       <FollowEmployer application={job.id} />
       <DeleteButton job={job} />

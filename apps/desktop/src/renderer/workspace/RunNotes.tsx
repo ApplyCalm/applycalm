@@ -276,7 +276,8 @@ export function HeldForm({ item }: { readonly item: Item<"held"> }) {
   const { t } = useTranslation();
   const actions = useRunActions();
   const waitsId = useId();
-  const waits = item.waits ? t("feed.heldWaits") : item.otherSent && t("fork.heldSent");
+  const other = item.maybeOther ? t("fork.heldMaybe") : t("fork.heldSent");
+  const waits = item.waits ? t("feed.heldWaits") : item.otherSent && other;
   if (item.sent !== undefined)
     return (
       <p className="flex items-baseline gap-2 text-small">

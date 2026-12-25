@@ -1,5 +1,20 @@
 import type { ComponentProps } from "react";
 
+/**
+ * `text` for a line that is cut where it doesn't fit. A number at its end, as in "Engineer (2)",
+ * stays whole after the cut, as it tells a copy from the one it was made from.
+ */
+export function NumberKept({ text }: { readonly text: string }) {
+  const [, words, number] = /^(.*\S)(\s\(\d+\))$/u.exec(text) ?? [];
+  if (words === undefined || number === undefined) return text;
+  return (
+    <span className="inline-flex max-w-full">
+      <span className="truncate">{words}</span>
+      <span className="shrink-0 whitespace-pre">{number}</span>
+    </span>
+  );
+}
+
 interface CutTextProps extends ComponentProps<"span"> {
   readonly text: string;
 }
@@ -16,7 +31,7 @@ export function CutText({ text, className = "", ...rest }: CutTextProps) {
       dir="auto"
       className={`truncate [text-align:-webkit-match-parent] ${className}`}
     >
-      {text}
+      <NumberKept text={text} />
     </span>
   );
 }

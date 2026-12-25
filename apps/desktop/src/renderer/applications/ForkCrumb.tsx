@@ -6,7 +6,7 @@ import { isolated } from "../format.ts";
 import { originOf } from "../workspace/live-forks.ts";
 
 /**
- * The application a fork came from, over the header's title, which opens it, as T3 Code's header
+ * The application a copy came from, over the header's title, which opens it, as T3 Code's header
  * names the thread one was forked from. Nothing stands there for any other application.
  */
 export function ForkCrumb({ id, forks }: { readonly id: string; readonly forks: Family }) {
