@@ -2,11 +2,15 @@
 
 ## Now
 
-A field whose Cyrillic words hold a Latin "i" goes to the agent when the other letters show the word is Cyrillic, as the owner chose. A private word written that way stays with the person, and so does any other odd letter.
+A list that nothing names right after a birth date takes its question from its first option, such as "Select country of birth", as the owner chose. After an ID or a passport number it stays with the person.
 
 Next, finish the second test audit on `tests/halve-suite`, as the owner chose on 2026-12-26.
 
 Finish the [roadmap](./docs/ROADMAP.md). Until the app is built, the agent merges every pull request, including those under rule 31.
+
+The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
+
+See [owner answers](./docs/log/owner-answers.md), [owner review](./docs/log/owner-read.md) and [roadmap](./docs/ROADMAP.md).
 
 The [score](./docs/ENGINEERING.md) on twenty forms without a playbook is 257 of 263, as [ENGINEERING §2.4](./docs/ENGINEERING.md) says why.
 

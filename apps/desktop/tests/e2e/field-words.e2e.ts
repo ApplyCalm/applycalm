@@ -1,5 +1,6 @@
-// What a field's own words make of it, on a real Chromium tab: a name asked for as on an ID, and a
-// Cyrillic word with a Latin "i", as the owner chose on 2026-12-25 (ARCHITECTURE §4.4).
+// What a field's own words make of it, on a real Chromium tab: a name asked for as on an ID, a
+// Cyrillic word with a Latin "i", and a list with no name after a birth date, as the owner chose on
+// 2026-12-25 (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -48,3 +49,29 @@ void test("a Latin i in a Cyrillic word leaves a private word private", LIMIT, a
   assert.deepEqual(answers, [ACTED, THEIRS, THEIRS]);
   assert.deepEqual(kept, ["Київ", "", ""]);
 });
+
+/** What a pick of `option` in the list with no name gives on the page `show`, and what it holds. */
+async function pickOn(show: string, option: string) {
+  const seen = await actsInHost(freshFolder(`field-words-${show}`), pageOf(show), [
+    { kind: "select", role: "combobox", name: "", option },
+  ]);
+  return { answers: seen.answers, kept: seen.kept };
+}
+
+void test(
+  "a list with no name after a birth date asks what its first option does",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await pickOn("birth", "Oman"), { answers: [ACTED], kept: ["", "Oman"] });
+  },
+);
+
+void test(
+  "such a list is the person's where that option asks nothing, was not the one the page opened with, or follows an ID",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await pickOn("day", "Late"), { answers: [THEIRS], kept: ["", ""] });
+    assert.deepEqual(await pickOn("chosen", "Oman"), { answers: [THEIRS], kept: ["", "Jordan"] });
+    assert.deepEqual(await pickOn("passport", "Oman"), { answers: [THEIRS], kept: ["", ""] });
+  },
+);
