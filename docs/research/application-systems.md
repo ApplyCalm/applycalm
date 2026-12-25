@@ -15,7 +15,7 @@ ApplyCalm fills any form in one general way. This list only says which forms to 
 | 5     | SmartRecruiters      | Lists retail, hospitality and transportation among its industries                   | In the score since 2026-12-22                                                        |
 | 6     | Workable             | Lists construction and health care services among its industries                    | In the score since 2026-12-22                                                        |
 | 7     | BambooHR             | Small and medium employers                                                          | In the score since 2026-12-22                                                        |
-| 8     | Oracle Recruiting    | Oracle's newer system, at large employers in retail and other fields                | Not studied                                                                          |
+| 8     | Oracle Recruiting    | Oracle's newer system, at large employers in retail and other fields                | An email address and the terms first, then a code by email. The rest is not studied  |
 | 9     | NEOGOV, EDJOIN, Trac | Each serves one field: US public bodies, US schools and the UK health service       | Not studied                                                                          |
 
 The order is my judgement from the sources below. No source ranks these systems by field.

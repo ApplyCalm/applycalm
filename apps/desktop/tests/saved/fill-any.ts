@@ -119,12 +119,17 @@ async function answered(scope: FillScope, question: AnyQuestion): Promise<Done> 
 const digits = (words: string) => words.replaceAll(/\D/g, "");
 
 /** Whether `question` shows the answer it was given, with what a page adds to a phone number. */
-function holdsAny(question: AnyQuestion, asked: string, shows: string): boolean {
+export function holdsAny(question: AnyQuestion, asked: string, shows: string): boolean {
   if (asked === "") return question.shows.includes("[checked]");
   if (/^0\d{8,}$/.test(asked)) return digits(shows).endsWith(asked.slice(1));
-  // A page can part the thousands of an amount.
-  const plain = /^\d+$/.test(asked) ? shows.replaceAll(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "") : shows;
-  return plain.includes(asked) || question.shows.includes(asked);
+  // A page can part the thousands of an amount, but a number field holds 4.000 as four.
+  const number = /^\d+$/.test(asked);
+  const parts = number && question.controls[0].seen.role !== "spinbutton";
+  const plain = parts ? shows.replaceAll(/(?<=\d)[,.](?=\d{3}(?!\d))/g, "") : shows;
+  // 14,000 is not 4000.
+  const holds = (words: string) =>
+    number ? words.split(/\D+/).includes(asked) : words.includes(asked);
+  return holds(plain) || holds(question.shows);
 }
 
 /** Fills one step of the form, and gives what each of its questions shows at the end. */
@@ -132,7 +137,8 @@ async function fillStep(scope: AnyScope): Promise<FieldScore[]> {
   const done = new Map<string, Done>();
   let next: readonly [string, AnyQuestion] | undefined;
   const { unmarked, theirs } = scope.person;
-  const asks = (one: AnyQuestion) => (one.required || unmarked) && !theirs.includes(one.label);
+  const asks = (one: AnyQuestion) =>
+    (one.required || one.held || unmarked) && !theirs.includes(one.label);
   const find = async () =>
     [...keyed(await treeOf(scope.reader))].find(([key, one]) => asks(one) && !done.has(key));
   while (done.size < MOST_QUESTIONS && (next = await find()) !== undefined)
@@ -143,7 +149,9 @@ async function fillStep(scope: AnyScope): Promise<FieldScore[]> {
     const question = last.get(key);
     const shows = question === undefined ? "" : await shownBy(scope.reader, question);
     const acted = typeof answer !== "string" && "acted" in answer;
-    const filled = acted && question !== undefined && holdsAny(question, asked, shows);
+    // The button is still off, so it waited for something else than this box.
+    const waits = question?.held === true && !question.required;
+    const filled = acted && question !== undefined && !waits && holdsAny(question, asked, shows);
     const [label, role] = [question?.label ?? key, question?.controls[0].seen.role ?? ""];
     scores.push({ label, role, asked, shows, filled, answer });
   }
@@ -171,8 +179,12 @@ async function addEach(scope: FillScope): Promise<FieldScore[]> {
 }
 
 /** Whether `after` asks what `before` asked, with no more than an error put behind a label. */
-const asksTheSame = (before: readonly string[], after: readonly string[]) =>
-  before.length === after.length && before.every((label, at) => after[at]?.startsWith(label));
+export const asksTheSame = (before: readonly AnyQuestion[], after: readonly AnyQuestion[]) =>
+  before.length === after.length &&
+  before.every(({ label, controls: [{ seen }] }, at) => {
+    const now = after[at];
+    return now?.label.startsWith(label) === true && now.controls[0].seen.role === seen.role;
+  });
 
 /** Presses the button to the next step as the agent does, or says why the form ends here. */
 async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
@@ -180,9 +192,10 @@ async function goOn(scope: FillScope): Promise<"went" | "no_button" | Stopped> {
   const [next] = [...buttonsIn(tree, NEXT), ...buttonsIn(tree, NEXT_ABROAD)];
   if (next === undefined) return "no_button";
   const answer = await actOf(scope, { kind: "click", ref: next.ref });
-  const before = anyQuestionsIn(tree).map(({ label }) => label);
-  const after = anyQuestionsIn(await treeOf(scope.reader)).map(({ label }) => label);
-  return "acted" in answer && !asksTheSame(before, after) ? "went" : { label: next.name, answer };
+  const after = anyQuestionsIn(await treeOf(scope.reader));
+  return "acted" in answer && !asksTheSame(anyQuestionsIn(tree), after)
+    ? "went"
+    : { label: next.name, answer };
 }
 
 /** Fills the form step by step, until it has no next one or the next one is the person's. */
