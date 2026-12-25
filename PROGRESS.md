@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 "Continue with" the fallback agent works at its first press also for an application that started from words, its notice follows a job search whose agent changed, and both say in plain words who gets the details and that charges may apply.
 - 2026-12-25 A sign-in to another account, paid usage on top and a run that did its work since each end what ApplyCalm knows of a reached usage limit, also after a restart. Two Codex accounts in one folder count as one.
 - 2026-12-25 A workspace that is busy for a moment gives no error notice any more when an application changes just then. The watch on usage limits counts a second failure only after it waited.
 - 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A helper's locked-down session stands in a file of its own, which the side chat shares.
 - 2026-12-25 The store keeps the questions of a side chat, each with its agent and its end. No screen shows them yet.
 - 2026-12-25 Clearing text on the phone takes back only what the page's field took of it, and a lost connection or lost control says when typed letters are missing.
-- 2026-12-25 The design and privacy documents and the pictures match the phone's live page after its review.

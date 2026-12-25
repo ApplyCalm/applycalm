@@ -182,9 +182,12 @@ interface AgentPickerProps extends ModelProps {
   readonly onPick: PickPart;
   /** What a pick applies to, or nothing for the next turn of an application. */
   readonly applies?: string;
+  /** What the button and its open list are called, or nothing for "Agent". */
+  readonly name?: string;
 }
 
 interface ButtonProps {
+  readonly name: AgentPickerProps["name"];
   readonly agent: Agent;
   readonly accounts: readonly CodexAccount[];
   /** The colour of the Codex account in use, on its mark. */
@@ -207,6 +210,7 @@ const AS_FIELD = "flex h-9 w-full border border-line-strong bg-surface text-ink"
 function PickerButton(props: ButtonProps) {
   const { agent, accounts, catalog, modelName, trigger, field, none, onLetter } = props;
   const { t } = useTranslation();
+  const name = props.name ?? t("composer.agent");
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
   const onCodex = isCodexSource(sourceOf(agent));
@@ -217,11 +221,7 @@ function PickerButton(props: ButtonProps) {
   return (
     <Popover.Trigger
       ref={trigger}
-      title={
-        none === undefined
-          ? withShortcut(t, t("composer.agent"), AGENT_PICKER)
-          : t("composer.agent")
-      }
+      title={none === undefined ? withShortcut(t, name, AGENT_PICKER) : name}
       data-part="agent-picker"
       data-part-edge={directionOf(language) === "rtl" ? "start" : "end"}
       onKeyDown={(event) => {
@@ -231,7 +231,7 @@ function PickerButton(props: ButtonProps) {
       }}
       className={`${field ? AS_FIELD : IN_FOOT} min-w-0 items-center gap-1 rounded-control px-2 text-small hover:bg-lit data-popup-open:bg-lit ${FOCUS}`}
     >
-      <span className="sr-only">{t("composer.agent")}</span>
+      <span className="sr-only">{name}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
       <span className={markFits && !none ? "contents" : "hidden"}>
         <ColouredMark colour={props.colour}>
@@ -251,6 +251,7 @@ function PickerButton(props: ButtonProps) {
 type ChoicesProps = Parameters<typeof AgentList>[0] & { readonly applies: string | undefined };
 
 interface PopupProps {
+  readonly name: AgentPickerProps["name"];
   readonly choices: Omit<ChoicesProps, "searchRef">;
   readonly trigger: RefObject<HTMLButtonElement | null>;
   readonly popupRef: RefObject<HTMLDivElement | null>;
@@ -277,7 +278,7 @@ const IN_DIALOG = {
  * The open picker, over the message box. The page waits inert behind it, as behind a dialog
  * (Question 82), and the search box has the keys when it opens.
  */
-function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
+function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
   const { t } = useTranslation();
   const searchRef = useRef<HTMLInputElement>(null);
   const place = choices.applies === undefined ? OVER_BOX : IN_DIALOG;
@@ -306,7 +307,7 @@ function PickerPopup({ choices, trigger, popupRef, height }: PopupProps) {
         <Popover.Popup
           ref={attach}
           data-part="agent-popup"
-          aria-label={t("composer.agent")}
+          aria-label={name ?? t("composer.agent")}
           onKeyDown={wrapTab}
           initialFocus={searchRef}
           // Runs on every close, before the focus goes back to the button, as the dialogs do.
@@ -361,6 +362,7 @@ export function AgentPicker(props: AgentPickerProps) {
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
+        name={props.name}
         agent={agent}
         accounts={accounts}
         colour={colourIn(props, sourceOf(agent))}
@@ -372,6 +374,7 @@ export function AgentPicker(props: AgentPickerProps) {
         onLetter={search.openWith}
       />
       <PickerPopup
+        name={props.name}
         choices={{
           marks: MARKS,
           agent,

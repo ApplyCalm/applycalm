@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Dot, Icon } from "@applycalm/ui";
 import type { AgentPart, AgentWords } from "../preview/model.ts";
 import { useEffortWords, useSpeedWords } from "../settings/providers/TraitPickers.tsx";
-import { providerName } from "../settings/providers/provider-words.ts";
+import { providerName, shownModel } from "../settings/providers/provider-words.ts";
 import { isFast } from "./agent-pick.ts";
 import { sideOf, wordOf } from "./live-agent.ts";
 
@@ -43,10 +43,6 @@ function Part({ word, id, picker = false, breaks = false }: PartProps) {
     </span>
   );
 }
-
-/** A model as its provider's tool takes it. The provider is named beside it. */
-const shownModel = ({ cli, model }: AgentWords) =>
-  cli && model ? model.slice(cli.length + 1) : model;
 
 interface NameProps {
   readonly agent: AgentWords;

@@ -23,11 +23,12 @@ import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { DraftOwnerContext } from "./kept.ts";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
-import { TrainingNote } from "./TrainingNote.tsx";
-import { cliWords } from "../settings/providers/provider-words.ts";
+import { goesToWords } from "./handover-words.ts";
+import { HandoverNote, TrainingNote } from "./TrainingNote.tsx";
+import { cliWords, providerName } from "../settings/providers/provider-words.ts";
 import { isNewWorkspaceHash, linkStarter, type LinkStarter } from "./new-start.ts";
 import { StandInContext, useStandIn } from "./stand-in.ts";
-import { StandInNotice } from "./StandInNotice.tsx";
+import { STAND_IN_WORDS, StandInNotice } from "./StandInNotice.tsx";
 
 interface NewWorkspaceProps {
   readonly route: string;
@@ -52,8 +53,15 @@ function Way({ icon, text }: { readonly icon: LucideIcon; readonly text: string 
 const onlyLinks = ({ piModel, cliModel }: StartsWith) =>
   piModel !== undefined || linkOnly({ cli: cliOf(cliModel) });
 
+interface AgentNoteProps {
+  readonly live: boolean;
+  readonly settings: StartsWith;
+  /** It stands in the notice over the message box, which has room for one paragraph. */
+  readonly inNotice: boolean;
+}
+
 /** Who gets what the person's agent sends, and what a search takes. */
-function AgentNote({ live, settings }: { readonly live: boolean; readonly settings: StartsWith }) {
+function AgentNote({ live, settings, inNotice }: AgentNoteProps) {
   const { t } = useTranslation();
   const { piModel, openCode } = settings;
   const cli = cliOf(settings.cliModel);
@@ -70,8 +78,11 @@ function AgentNote({ live, settings }: { readonly live: boolean; readonly settin
             t("settings.providers.openCode.search"),
           ]
         : undefined;
-  if (!notes)
-    return <TrainingNote open={live ? () => window.applycalm.openDataControls() : undefined} />;
+  if (!notes) {
+    const open = live ? () => window.applycalm.openDataControls() : undefined;
+    const says = t("limits.codexSends", { name: providerName(t, "codex") });
+    return inNotice ? <HandoverNote says={says} open={open} /> : <TrainingNote open={open} />;
+  }
   return (
     <div className="flex flex-col gap-2 text-small text-ink-muted">
       {notes.map((note) => (
@@ -137,7 +148,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
   const { t } = useTranslation();
   const search = useKnownSearch()(at.search ?? null);
   const { searches } = useFrameData();
-  const { standIn, now, refuse } = useStandIn(search, state.settings, live);
+  const { standIn, to, reading, now, refuse } = useStandIn(search, state.settings, live);
   const fallback = standIn?.fallback;
   const agent = fallback
     ? startsWithAgent(fallback)
@@ -146,7 +157,7 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
         searches?.find(({ id }) => id === search),
       );
   const links = onlyLinks(agent);
-  const note = <AgentNote live={live} settings={agent} />;
+  const note = <AgentNote live={live} settings={agent} inNotice={standIn !== undefined} />;
   const starter = useStarter(search);
   return (
     <AppFrame screen={route} current="workspace" state={state}>
@@ -170,22 +181,24 @@ export function NewWorkspace({ route, state, live = false, ...at }: NewWorkspace
             working={false}
             placeholder={links ? t("start.askLink") : t("start.ask")}
             max={SENT_MAX}
+            notice={standIn && { id: STAND_IN_WORDS, goesTo: goesToWords(t, standIn.fallback) }}
             {...(live
               ? {
                   // The box sends its words trimmed, so the spaces around them count for nothing.
                   canSend: (text: string) => {
+                    if (reading) return false;
                     const job = sentJob(text.trim());
                     return links ? job.kind === "link" : job.kind !== "none";
                   },
                   // A start that fails gives the words back to the box, with its line.
                   onSend: async (text: string) =>
-                    starter.current?.send(text, fallback ? { fallback } : shownAgentOf(agent)),
+                    starter.current?.send(text, to ?? shownAgentOf(agent)),
                 }
               : {})}
           />
         </DraftOwnerContext>
       </AgentPane>
-      <StandInContext value={fallback}>
+      <StandInContext value={reading ? "reading" : to}>
         {live ? <LiveBrowserPane settings={state.settings} /> : <NewBrowserPane />}
       </StandInContext>
     </AppFrame>

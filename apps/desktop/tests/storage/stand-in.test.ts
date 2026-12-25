@@ -245,6 +245,8 @@ void test("the press gives the application to the agent it named, and to no othe
     assert.equal(await goOnWith(services, ask), false);
   }));
 
+const instead = { ...OWN, accountName: null };
+
 void test("a new application goes to the fallback agent the page named whole, and to no other", () =>
   inWorkspace(async (workspace) => {
     const sent: unknown[] = [];
@@ -253,32 +255,30 @@ void test("a new application goes to the fallback agent the page named whole, an
       return { kind: "started" as const, application: 4 };
     };
     const job = { sent: "https://orchard-lane.example/jobs/1", search: null };
-    const start = (settings: Settings, to: Agent) =>
-      startShown(
-        { ...servicesOf(workspace, settings), runs: { send } },
-        {
-          ...job,
-          to: { fallback: to },
-        },
-      );
-    assert.equal((await start({ ...CODEX, fallback: GROK }, CLAUDE)).kind, "agentChanged");
-    assert.equal((await start(CODEX, CLAUDE)).kind, "agentChanged");
-    assert.equal(
-      (await start(WITH_CLAUDE, { ...CLAUDE, model: "claude/other" })).kind,
-      "agentChanged",
-    );
+    const start = async (settings: Settings, to: Agent, search: string | null = null) => {
+      const services = { ...servicesOf(workspace, settings), runs: { send } };
+      return (await startShown(services, { ...job, search, to: { fallback: to, instead } })).kind;
+    };
+    assert.equal(await start({ ...CODEX, fallback: GROK }, CLAUDE), "agentChanged");
+    assert.equal(await start(CODEX, CLAUDE), "agentChanged");
+    assert.equal(await start(WITH_CLAUDE, { ...CLAUDE, model: "claude/other" }), "agentChanged");
+    // The one it stands in for is no longer the one that would start the application.
+    assert.equal(await start({ ...WITH_CLAUDE, codexAccount: WORK.id }, CLAUDE), "agentChanged");
+    const search = await workspace(addSearch("Backend roles, remote"));
+    await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(GROK)));
+    assert.equal(await start(WITH_CLAUDE, CLAUDE, String(search)), "agentChanged");
     assert.deepEqual(sent, []);
-    assert.equal((await start(WITH_CLAUDE, CLAUDE)).kind, "started");
+    assert.equal(await start({ ...WITH_CLAUDE, codexModel: "gpt-made-up" }, CLAUDE), "started");
     assert.deepEqual(sent, [choiceOfFallback(CLAUDE)]);
   }));
 
-const naming = (settings: Settings) => ({ settings: () => settings });
-
-void test("a job saved from the browser's bar is refused once the fallback agent has changed", () => {
-  assert.equal(chosenFallback(naming(CODEX), undefined), undefined);
-  assert.deepEqual(
-    chosenFallback(naming(WITH_CLAUDE), { fallback: CLAUDE }),
-    choiceOfFallback(CLAUDE),
-  );
-  assert.throws(() => chosenFallback(naming(CODEX), { fallback: CLAUDE }));
-});
+void test("a job saved from the browser's bar is refused once either agent has changed", () =>
+  inWorkspace(async (workspace) => {
+    const to = { fallback: CLAUDE, instead };
+    const chosen = (settings: Settings, named: { to?: typeof to } = { to }) =>
+      chosenFallback(servicesOf(workspace, settings), { search: null, ...named });
+    assert.equal(await chosen(CODEX, {}), undefined);
+    assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
+    await assert.rejects(chosen(CODEX));
+    await assert.rejects(chosen({ ...WITH_CLAUDE, codexAccount: WORK.id }));
+  }));

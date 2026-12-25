@@ -4,7 +4,13 @@ import { type CliProvider, cliSearches } from "@applycalm/harness-bridge/cli/pro
 import { Schema } from "effect";
 import { type Agent, SentLinkSchema } from "./job.ts";
 import { type SavedSearch, SearchIdSchema } from "./searches.ts";
-import { CliProviderSchema, cliOf, FallbackSchema, type Settings } from "./settings.ts";
+import {
+  AgentSchema,
+  CliProviderSchema,
+  cliOf,
+  FallbackSchema,
+  type Settings,
+} from "./settings.ts";
 
 export const ShownAgentSchema = Schema.Struct({
   provider: Schema.Union([Schema.Literals(["codex", "opencode", "pi"]), CliProviderSchema]),
@@ -14,7 +20,11 @@ export const ShownAgentSchema = Schema.Struct({
 export type ShownAgent = typeof ShownAgentSchema.Type;
 
 /** The fallback agent, whole, as the page names it in place of the one at its usage limit. */
-export const ToFallbackSchema = Schema.Struct({ fallback: FallbackSchema });
+export const ToFallbackSchema = Schema.Struct({
+  fallback: FallbackSchema,
+  /** The one at its limit, which would start the application otherwise. */
+  instead: AgentSchema,
+});
 export type ToFallback = typeof ToFallbackSchema.Type;
 
 export const StartJobSchema = Schema.Struct({
@@ -28,6 +38,7 @@ export const SaveTabJobSchema = Schema.Struct({
   search: Schema.NullOr(SearchIdSchema),
   to: Schema.optional(ToFallbackSchema),
 });
+export type SaveTabJob = typeof SaveTabJobSchema.Type;
 export type StartJob = typeof StartJobSchema.Type;
 
 /** What names the AI of a new application, in Settings or in a job search's own agent. */
@@ -58,6 +69,15 @@ export function shownAgentOf({ piModel, openCode, cliModel }: StartsWith): Shown
 /** Whether the agent works only from a job link, as it can't search for a job named in words. */
 export const linkOnly = ({ pi, cli }: { pi?: true; cli?: CliProvider | undefined }): boolean =>
   pi === true || (cli !== undefined && !cliSearches(cli));
+
+/**
+ * The model a retry names, so another agent never takes words the person sent to this one. An
+ * application with a job link needs none, and Codex and Pi name none.
+ */
+export const searchModelOf = (
+  { openCode, cli, model }: Pick<Agent, "openCode" | "cli" | "model">,
+  sourceUrl: string | null,
+): string | null => (sourceUrl === null && (openCode || cli) ? model : null);
 
 export const sameAgent = (one: ShownAgent, other: ShownAgent): boolean =>
   one.provider === other.provider && one.model === other.model;

@@ -5,11 +5,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@applycalm/ui";
 import type { StandIn } from "../../shared/limits.ts";
-import { providerOf } from "../../shared/providers.ts";
 import { useLocale } from "../i18n.ts";
-import { agentName, sharingWords } from "../settings/providers/provider-words.ts";
+import { agentName } from "../settings/providers/provider-words.ts";
 import { whenWords } from "../when-words.ts";
 import { COMPOSER_FIELD } from "./composer-send.ts";
+
+/** The words of the notice, which describe the message box too. */
+export const STAND_IN_WORDS = "stand-in-words";
 
 interface StandInNoticeProps {
   readonly standIn: StandIn;
@@ -25,7 +27,7 @@ export function StandInNotice({ standIn, now, onRefuse, children }: StandInNotic
   const locale = useLocale();
   const { agent, fallback, resetsAt } = standIn;
   const name = agentName(t, agent);
-  const { when } = whenWords(t, new Date(resetsAt), now, locale);
+  const { when, point } = whenWords(t, new Date(resetsAt), now, locale);
   const press = () => {
     onRefuse();
     // The notice goes with its button, and the person writes next.
@@ -40,12 +42,13 @@ export function StandInNotice({ standIn, now, onRefuse, children }: StandInNotic
         <Icon icon={CircleAlert} className="text-attention" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-        <p role="status" className="wrap-anywhere text-ink">
-          {t("limits.standIn", { name, when, fallback: agentName(t, fallback) })}
-        </p>
-        {/* The note below tells what a ChatGPT plan may do with the details, and not who gets them. */}
-        {providerOf(fallback) === "codex" ? <p>{sharingWords(t, fallback)}</p> : null}
-        {children}
+        <div id={STAND_IN_WORDS} className="flex flex-col gap-2">
+          <p role="status" className="wrap-anywhere text-ink">
+            {t("limits.standIn", { name, when, fallback: agentName(t, fallback) })}
+          </p>
+          {children}
+        </div>
+        <p className="wrap-anywhere">{t("limits.anywayWaits", { name, point })}</p>
         <Button size="small" onClick={press}>
           {t("limits.anyway", { name })}
         </Button>

@@ -39,8 +39,12 @@ export const whenOf = (at: Date, language: Language) =>
   whenWords(i18n.getFixedT(language), at, new Date(), localeOf(language, "latn"));
 
 /** The line an end at a limit starts with, which gives the time where the agent said one. */
-export function endWords(say: Say, language: Language, reset: Date | undefined): string {
-  const name = say("settings.providers.names.codex");
+export function endWords(
+  say: Say,
+  language: Language,
+  reset: Date | undefined,
+  name = say("settings.providers.names.codex"),
+): string {
   return reset === undefined
     ? say("run.ended.usageLimit", { name })
     : say("run.ended.usageLimitAt", { name, when: whenOf(reset, language).when });
@@ -53,34 +57,53 @@ interface Limited {
   readonly resetsAt: Date | undefined;
   /** The form the second turn asks about. */
   readonly form: string;
+  /** The posting a search finds, where the application starts from words and searches first. */
+  readonly finds?: string;
+  /** The agent whose account is at its limit, where it is not Codex. */
+  readonly cliModel?: `claude/${string}`;
 }
 
-/** A Codex signed in with ChatGPT whose first turn ends at the usage limit and whose second goes on. */
-export function limitedCodex(name: string, { language, appearance, resetsAt, form }: Limited) {
-  const userData = freshFolder(`limit-${name}`);
-  const home = realpathSync(freshFolder(`limit-home-${name}`));
-  writeFileSync(join(home, "test-login"), "chatgpt");
-  writeFileSync(join(home, "plain-model"), "");
+/** The turns of an application whose first one ends at the limit, and those that then do its work. */
+function turnsOf({ resetsAt, form, finds }: Pick<Limited, "resetsAt" | "form" | "finds">) {
   const calls = firstTurnCalls(form);
   const reset = resetsAt === undefined ? {} : { resetsAt: resetsAt.toISOString() };
   const limits = [
     { minutes: 300, usedPercent: 100, ...reset },
     { minutes: 10_080, usedPercent: 41, resetsAt: inHours(80).toISOString() },
   ];
-  const limitAt = { said: SAID, ...reset };
-  const atLimit = { calls: calls.slice(0, 1), limits, limitAt };
+  const atLimit = { limits, limitAt: { said: SAID, ...reset } };
+  return finds === undefined
+    ? { first: { calls: calls.slice(0, 1), ...atLimit }, later: [{ calls }] }
+    : {
+        first: { calls: [], ...atLimit },
+        later: [{ calls: [], finds: [[finds]], says: finds }, { calls }],
+      };
+}
+
+/** A Codex signed in with ChatGPT whose first turn ends at the usage limit and whose second goes on. */
+export function limitedCodex(name: string, { language, appearance, cliModel, ...of }: Limited) {
+  const userData = freshFolder(`limit-${name}`);
+  const home = realpathSync(freshFolder(`limit-home-${name}`));
+  writeFileSync(join(home, "test-login"), "chatgpt");
+  writeFileSync(join(home, "plain-model"), "");
+  const { first, later } = turnsOf(of);
+  const picked = cliModel === undefined ? {} : { cliModel };
   const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
   const main = join(import.meta.dirname, "limit-main.ts");
   const startWith = (turns: readonly object[]) => {
     writeFileSync(fakeHarnessFile(userData), `${JSON.stringify({ turns })}\n`);
-    return startApp(userData, { language, appearance, codexPath }, { CODEX_HOME: home, main });
+    return startApp(
+      userData,
+      { language, appearance, codexPath, ...picked },
+      { CODEX_HOME: home, main },
+    );
   };
   return {
     userData,
     home,
-    start: () => startWith([atLimit, { calls }]),
+    start: () => startWith([first, ...later]),
     /** Starts the app again. A script runs from its top at each start, so only the second turn is left. */
-    restart: () => startWith([{ calls }]),
+    restart: () => startWith(later),
   };
 }
 
@@ -138,6 +161,19 @@ export const wayOf = (page: Page, name: string) =>
   page
     .locator("[data-part=limit-ways]")
     .getByRole("button", { name, exact: true, disabled: false });
+
+/** The room over and under the words of `button` once they take two lines, as a long day's do. */
+export const roomAsWrapped = (button: Locator) =>
+  button.evaluate((box) => {
+    const row = box.parentElement;
+    if (row === null) throw new Error("The button stands in no row.");
+    row.style.width = "12rem";
+    const words = document.createRange();
+    words.selectNodeContents(box);
+    const [inner, outer] = [words.getBoundingClientRect(), box.getBoundingClientRect()];
+    row.style.width = "";
+    return Math.min(inner.top - outer.top, outer.bottom - inner.bottom);
+  });
 
 /** Waits until the keys are on the button named `name`, which took the place of the pressed one. */
 export const keysOn = (page: Page, name: string) =>

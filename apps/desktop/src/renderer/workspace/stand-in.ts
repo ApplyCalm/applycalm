@@ -4,11 +4,15 @@ import { createContext, useEffect, useState } from "react";
 import type { NamedAgent } from "../../shared/job.ts";
 import { sameLimit, type StandIn } from "../../shared/limits.ts";
 import type { Settings } from "../../shared/settings.ts";
+import type { ToFallback } from "../../shared/shown-agent.ts";
 import { latestReads } from "../latest.ts";
 import { useNowUntil } from "../use-now-until.ts";
 
-/** The fallback agent the page names, for the button in the browser's bar that starts a job too. */
-export const StandInContext = createContext<NamedAgent | undefined>(undefined);
+/**
+ * The fallback agent the page names, for the button in the browser's bar that starts a job too, or
+ * that the page can't tell yet who starts one.
+ */
+export const StandInContext = createContext<ToFallback | "reading" | undefined>(undefined);
 
 /** One search's stand-in, so none shows in another search while that one's is read. */
 interface Read {
@@ -29,8 +33,8 @@ async function readStandIn(search: string | null, { fallback }: Settings): Promi
 
 /**
  * Who starts a new application in `search` in place of its agent. It is read as the page opens and
- * as `settings` or a sign-in change, and not as other applications work, so the agent a person is
- * writing to does not change by itself.
+ * as `settings`, a job search or a sign-in change, and not as other applications work, so the agent
+ * a person is writing to does not change by itself.
  */
 export function useStandIn(search: string | null, settings: Settings, live: boolean) {
   const [read, setRead] = useState<Read>();
@@ -41,10 +45,13 @@ export function useStandIn(search: string | null, settings: Settings, live: bool
     const reads = latestReads(setRead);
     const load = () => void reads.read(() => readStandIn(search, settings));
     load();
-    const stop = window.applycalm.onLimitsChanged(load);
+    const stops = [
+      window.applycalm.onLimitsChanged(load),
+      window.applycalm.onSearchesChanged(load),
+    ];
     return () => {
       reads.stop();
-      stop();
+      for (const stop of stops) stop();
     };
   }, [live, search, settings]);
   const found = read?.search === search ? read.standIn : null;
@@ -52,9 +59,13 @@ export function useStandIn(search: string | null, settings: Settings, live: bool
   const now = useNowUntil(resetsAt);
   const over = resetsAt === undefined || resetsAt <= now;
   const refused = found !== null && anyway !== undefined && sameLimit(anyway, found.agent);
+  const standIn = found === null || over || refused ? undefined : found;
   return {
     now,
-    standIn: found === null || over || refused ? undefined : found,
+    standIn,
+    to: standIn && { fallback: standIn.fallback, instead: standIn.agent },
+    // What is sent before the first answer would go to an agent that may be at its limit.
+    reading: live && settings.fallback !== undefined && read?.search !== search,
     refuse: () => setAnyway(found?.agent),
   };
 }

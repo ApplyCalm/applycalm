@@ -610,12 +610,12 @@
       "off": "Off"
     },
     "fallback": {
-      "section": "At a usage limit",
+      "section": "When your agent reaches its limit",
       "label": "Fallback agent",
-      "description": "If the agent for a new application has reached its usage limit, this one starts it instead. ApplyCalm shows you who gets your details before you send anything. An application you already started changes agent only if you choose that there.",
+      "description": "AI accounts allow only so much use at a time. When your usual agent runs out, this one starts your new applications. You see who gets your details before you send anything. Applications you already started keep their agent until you change it.",
       "none": "None",
       "remove": "Remove",
-      "applies": "Starts new applications while the usual agent is at its limit",
+      "applies": "Fallback agent: starts new applications while the usual agent is at its limit",
       "same": "This agent uses the same account as your default agent, so it stops at the same limit. Choose another one."
     },
     "settle": {
@@ -1519,6 +1519,8 @@
     "placeholder": "Write to the agent",
     "placeholderMentions": "Write to the agent. Type @ to mention an application or your profile",
     "toProvider": "What you write here goes to your AI provider",
+    "toVendor": "What you write here goes to {{vendor}} through {{name}}",
+    "toProviderThrough": "What you write here goes to your AI provider through {{name}}",
     "draftFiles": "Quitting clears this draft and its attachments.",
     "toProviderWithPictures": "What you write and attach here goes to your AI provider",
     "placeholderPictures": "Write what the files are for",
@@ -1778,9 +1780,10 @@
     "pi": "Pi sends this job and your application details to {{model}}. API charges may apply.",
     "openCode": "OpenCode sends this job and later your application details to {{model}}. Your provider may charge for each request.",
     "note": "On a personal ChatGPT plan (Free, Plus or Pro), OpenAI may train its models on what Codex sends, unless you turn that off.",
+    "inline": "On a personal ChatGPT plan, OpenAI may train its models on them unless you turn that off in {{link}}.",
     "link": "ChatGPT data controls",
     "openFailed": "Could not open ChatGPT's data controls.",
-    "cli": "{{name}} sends this job, and later your application details, to {{vendor}} under your own account’s terms."
+    "cli": "{{name}} sends this job, and later your application details, to {{vendor}} under your account. Charges may apply."
   },
   "browser": {
     "label": "Browser",
@@ -2160,12 +2163,18 @@
     "snooze": "Snooze until {{until}}",
     "snoozed": "Snoozed until {{until}}.",
     "wake": "Wake now",
-    "tryNow": "Try now",
+    "tryNow": "Try {{name}} now",
     "notWaiting": "The agent can’t continue automatically for this application. Come back after {{point}} and press Continue.",
-    "standIn": "{{name}} has reached your account’s usage limit. It resets {{when}}. {{fallback}} will start this application instead.",
+    "standIn": "{{fallback}} will start this application. You’ve used all that your {{name}} account allows for now. You can use {{name}} again {{when}}.",
+    "anywayWaits": "You can keep {{name}}, but it may not start until {{point}}.",
     "anyway": "Use {{name}} anyway",
     "fallback": "Continue with {{name}}",
+    "takesOver": "{{name}} takes over this application and sends its details to {{vendor}} under your account. Charges may apply. You can change the agent later.",
+    "codexTakesOver": "{{name}} takes over this application and sends its details to the AI provider your account uses, such as OpenAI. Charges may apply. You can change the agent later.",
+    "codexSends": "{{name}} sends application details to the AI provider your account uses, such as OpenAI. Charges may apply.",
     "fallbackChanged": "Your fallback agent has changed, so nothing was sent. Check the choices here and press again.",
+    "fallbackNow": "Your fallback agent is now {{agent}}. Nothing was sent. To go on with it, press {{button}}.",
+    "withModel": "{{name}} with {{model}}",
     "notSaved": "ApplyCalm couldn’t save that. Try again.",
     "reached": "Limit reached",
     "used": "Limit: {{used}} used.",
@@ -2190,8 +2199,8 @@
   },
   "run": {
     "ended": {
-      "usageLimit": "{{name}} has reached your account’s usage limit. Everything saved so far is kept.",
-      "usageLimitAt": "{{name}} has reached your account’s usage limit. It resets {{when}}. Everything saved so far is kept.",
+      "usageLimit": "You’ve used all that your {{name}} account allows for now. Everything saved so far is kept.",
+      "usageLimitAt": "You’ve used all that your {{name}} account allows for now. You can use {{name}} again {{when}}. Everything saved so far is kept.",
       "piFailed": "Pi couldn’t finish this step. No other agent was used. Choose another agent, or open Pi in Settings to see what it needs. Then press Try again.",
       "openCodeFailed": "OpenCode couldn’t finish this step. No other agent was used. Choose another agent, or open OpenCode in Settings to see what it needs. Then press Try again.",
       "codexMissing": "ApplyCalm can’t find Codex on this computer. Install it, or choose another agent. Then press Try again.",
