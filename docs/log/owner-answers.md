@@ -1069,3 +1069,4 @@ On 2026-12-26 the owner had the texts for agents checked for stale and contradic
 - A CV file picked on the phone goes onto a CV the person already has. A new CV from a file comes later.
 - The owner approved `expo-file-system` 58.0.18 so the phone app can delete its local copy of a CV after attaching it.
 - A name "as on the ID card", on 2026-12-25 through the question tool: yes, for names only. The agent fills the name from the profile. An address "as on the ID" stays the person's.
+- A Latin "i" in a Cyrillic word, on 2026-12-25 through the question tool: yes, for that one letter and in a field's words only. The other letters are Cyrillic, one of them looks like no Latin letter, and the look-alikes are tested against Unicode's table.

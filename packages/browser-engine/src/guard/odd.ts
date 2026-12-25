@@ -5,6 +5,7 @@
 // Japanese, Chinese, Korean or Hindi ones, and a joiner inside a Persian or Hindi word, are not, as
 // the owner chose on 2026-12-23.
 
+import { withCyrillicI } from "./cyrillic-i.ts";
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
 import { nameAsOn } from "./name-as-on.ts";
 import { mayName } from "./private-words.ts";
@@ -174,6 +175,27 @@ export interface OddWords extends FieldWords {
 const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): boolean =>
   written === "unread" || [name, placeholder ?? "", ...groups, ...written].some(holdsOdd);
 
+// The roles of a field and of a choice in one, whose words are read with a Cyrillic "і" for a Latin one.
+const FIELD_ROLES = new Set(
+  "checkbox combobox listbox option radio searchbox slider spinbutton switch textbox".split(" "),
+);
+
+/** `field` with its words' Latin "i" as the Cyrillic letter (cyrillic-i.ts), but not a button's. */
+function inOneScript(field: OddWords): OddWords {
+  const { name, placeholder, groups, written, beside, role = "", tag } = field;
+  if (!FIELD_ROLES.has(role) || tag?.toLowerCase() === "button") return field;
+  return {
+    ...field,
+    name: withCyrillicI(name),
+    ...(placeholder === undefined ? {} : { placeholder: withCyrillicI(placeholder) }),
+    ...(groups === undefined ? {} : { groups: groups.map(withCyrillicI) }),
+    ...(beside === undefined ? {} : { beside: withCyrillicI(beside) }),
+    ...(written === undefined || written === "unread"
+      ? {}
+      : { written: written.map(withCyrillicI) }),
+  };
+}
+
 /**
  * `field` as the guard reads its words: a text box for a name as it is on an ID asks for the name
  * alone, unless a group around it names a document.
@@ -186,11 +208,12 @@ function lessTheId(field: OddWords): OddWords {
 }
 
 /**
- * Whether only the person fills `field`: its words hold an odd character, or the guard reads them,
+ * Whether only the person fills the field `shown`: its words hold an odd character, or the guard reads them,
  * or the words beside it in place of its name, or as a group's around a short one, as such a
  * field's, or it is a part of what the heading over its group names (heads.ts).
  */
-export function isPersonsField(field: OddWords): boolean {
+export function isPersonsField(shown: OddWords): boolean {
+  const field = inOneScript(shown);
   if (field.under !== undefined || oddWords(field) || isSensitive(lessTheId(field))) return true;
   const { beside, groups = [], name } = field;
   if (beside === undefined) return false;
