@@ -30,8 +30,8 @@ export const writtenFromRight = (tag: string): boolean =>
 
 const ARABIC_LETTER = /[\u0600-\u06ff]/;
 
-/** The language whose typeface sets `text`. A company's name can be Arabic in an English app, and
- * the Arabic face has Latin letters too. */
+/** The language whose lines have the room `text` needs. A company's name can be Arabic in an English
+ * app. */
 export const faceLanguage = (text: unknown, shown: Language): Language =>
   typeof text === "string" && ARABIC_LETTER.test(text) ? "ar" : shown;
 
@@ -40,4 +40,22 @@ export function languageOf(tags: readonly string[]): Language {
   const bases = tags.map((tag) => tag.toLowerCase().split(/[-_]/)[0]);
   const known = bases.flatMap((base) => LANGUAGES.filter((language) => language === base));
   return known[0] ?? SOURCE_LANGUAGE;
+}
+
+export type Direction = "ltr" | "rtl";
+
+/** The first and the last code points of the letters read from right to left: Hebrew to the end of
+ * the Arabic blocks, and the shapes of both that old texts have. */
+const FROM_RIGHT = [
+  [0x0590, 0x08ff],
+  [0xfb1d, 0xfdff],
+  [0xfe70, 0xfefc],
+] as const;
+const LETTER = /\p{L}/u;
+
+/** The side `text` begins at, by its own first letter. One without a letter follows `around`. */
+export function directionOf(text: string, around: Direction): Direction {
+  const point = LETTER.exec(text)?.[0].codePointAt(0);
+  if (point === undefined) return around;
+  return FROM_RIGHT.some(([first, last]) => point >= first && point <= last) ? "rtl" : "ltr";
 }

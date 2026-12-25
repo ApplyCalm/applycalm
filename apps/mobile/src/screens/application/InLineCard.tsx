@@ -1,4 +1,3 @@
-import Play from "lucide-react-native/icons/play";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -31,7 +30,6 @@ export function InLineCard({ job: { application }, open, off }: CardOf) {
         {row?.room === false ? <Words tone="inkMuted">{t("needs.noRoom")}</Words> : null}
         {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
         <Button
-          icon={Play}
           label={t("line.start")}
           disabled={off || row?.room !== true}
           onPress={() => void open.press({ name: "startWaiting", input: application })}

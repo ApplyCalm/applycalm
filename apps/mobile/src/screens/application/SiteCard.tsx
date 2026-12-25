@@ -1,13 +1,12 @@
-import FilePen from "lucide-react-native/icons/file-pen";
-import ShieldCheck from "lucide-react-native/icons/shield-check";
-import UserPen from "lucide-react-native/icons/user-pen";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
+import { Marked } from "../../parts/Marked.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
+import { needMark, needWords } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 import { type Site, siteAbout, siteWords } from "./site-words.ts";
 
@@ -28,10 +27,15 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
-        <Words weight="medium" heading>
+        <Marked
+          {...needMark("site")}
+          text={needWords(t, site.board === true || site.framed === true ? "otherSite" : "site")}
+          state
+        />
+        <Words size="heading" weight="strong" heading>
           {words.question}
         </Words>
-        <Words size="heading" weight="medium" address selectable>
+        <Words size="heading" weight="strong" address selectable>
           {domain}
         </Words>
         <Quoted title={t("site.address")} text={address} address />
@@ -41,7 +45,7 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
         <View style={{ gap: SPACE.m }}>
           {site.portal === true ? (
             <>
-              <Button kind="main" icon={UserPen} {...byHand} />
+              <Button kind="main" {...byHand} />
               <Button
                 label={words.confirm}
                 {...(hint === undefined ? {} : { hint })}
@@ -56,13 +60,7 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
             </>
           ) : (
             <>
-              <Button
-                kind="main"
-                icon={site.board === true || site.framed === true ? FilePen : ShieldCheck}
-                label={words.confirm}
-                disabled={off}
-                onPress={yes}
-              />
+              <Button kind="main" label={words.confirm} disabled={off} onPress={yes} />
               <Button {...byHand} />
             </>
           )}

@@ -1,4 +1,3 @@
-import Send from "lucide-react-native/icons/send";
 import { useTranslation } from "react-i18next";
 import { ScrollView, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -22,14 +21,7 @@ export function SendForm({ form: { site, ready }, onSend, onClose }: SendFormPro
   const roomy = useBeside() === "row";
   const buttons = (
     <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingTop: SPACE.m }}>
-      <Button
-        kind="main"
-        icon={Send}
-        pointing
-        label={t("feed.sendIt")}
-        disabled={!ready}
-        onPress={onSend}
-      />
+      <Button kind="main" label={t("feed.sendIt")} disabled={!ready} onPress={onSend} />
       <Button label={t("action.cancel")} onPress={onClose} />
     </View>
   );

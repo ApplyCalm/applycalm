@@ -1,29 +1,25 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { LucideIcon } from "lucide-react-native";
-import Archive from "lucide-react-native/icons/archive";
 import Check from "lucide-react-native/icons/check";
-import ChevronRight from "lucide-react-native/icons/chevron-right";
-import FilePen from "lucide-react-native/icons/file-pen";
 import Minus from "lucide-react-native/icons/minus";
 import Plus from "lucide-react-native/icons/plus";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
-import type { Screens } from "../../app.tsx";
+import { View } from "react-native";
+import type { Screens } from "../../screens.ts";
 import { isolated, joined } from "../../isolated.ts";
 import { choiceOf, type Fit, type Picked } from "../../jobs/fit-choice.ts";
 import { nameOfLanguage } from "../../language-names.ts";
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
-import { Icon } from "../../parts/Icon.tsx";
+import { LinkRow } from "../../parts/LinkRow.tsx";
 import { Marked } from "../../parts/Marked.tsx";
+import { Option } from "../../parts/Option.tsx";
 import { Question } from "../../parts/Question.tsx";
-import { Rows } from "../../parts/Rows.tsx";
 import { Words } from "../../parts/Words.tsx";
-import { useColours, useLanguage } from "../../theme/look.tsx";
-import { type Colours, OFF, SPACE } from "../../theme/tokens.ts";
-import { Choice } from "../Choice.tsx";
+import { useLanguage } from "../../theme/look.tsx";
+import { type Colours, SPACE } from "../../theme/tokens.ts";
 import type { CardOf } from "./card.ts";
 
 interface FitProps extends CardOf {
@@ -41,7 +37,7 @@ interface PointsProps {
 function Points({ title, points, icon, tone }: PointsProps) {
   return (
     <View style={{ gap: SPACE.s, padding: SPACE.l }}>
-      <Words weight="medium" heading>
+      <Words weight="strong" heading>
         {title}
       </Words>
       {points.map((point) => (
@@ -68,26 +64,28 @@ function CvPick({ open, off, fit, picked }: FitProps) {
         </View>
       )}
       {fit.cvs.length === 0 ? null : (
-        <View accessibilityRole="radiogroup" accessibilityLabel={t("fit.cv")}>
-          <Rows>
-            {fit.cvs.map(({ id, name, language: code, title }) => (
-              <Choice
-                key={id}
-                label={name}
-                note={joined(
-                  [
-                    ...(id === fit.proposed ? [t("fit.proposed")] : []),
-                    nameOfLanguage(code, language) ?? code,
-                    ...(title === "" ? [] : [title]),
-                  ],
-                  language,
-                )}
-                chosen={id === chosen}
-                disabled={off}
-                onChoose={() => open.pick({ cv: id })}
-              />
-            ))}
-          </Rows>
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={t("fit.cv")}
+          style={{ gap: SPACE.s, padding: SPACE.l }}
+        >
+          {fit.cvs.map(({ id, name, language: code, title }) => (
+            <Option
+              key={id}
+              label={name}
+              note={joined(
+                [
+                  ...(id === fit.proposed ? [t("fit.proposed")] : []),
+                  nameOfLanguage(code, language) ?? code,
+                  ...(title === "" ? [] : [title]),
+                ],
+                language,
+              )}
+              chosen={id === chosen}
+              disabled={off}
+              onChoose={() => open.pick({ cv: id })}
+            />
+          ))}
         </View>
       )}
       {proposed === undefined || fit.reasons.length === 0 ? null : (
@@ -106,41 +104,17 @@ function CvPick({ open, off, fit, picked }: FitProps) {
 function LanguageRow({ job, off, fit, picked }: FitProps) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const colours = useColours();
   const navigation = useNavigation<NativeStackNavigationProp<Screens>>();
   const { language: code } = choiceOf(fit, picked);
   return (
-    <Card title={t("fit.language")}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint={t("fit.languageHelp")}
-        accessibilityState={{ disabled: off }}
+    <Card title={t("fit.language")} note={t("fit.languageHelp")}>
+      <LinkRow
+        label={nameOfLanguage(code, language) ?? code}
+        note={code === fit.language ? t("fit.postingLanguage") : undefined}
+        hint={t("fit.languageHelp")}
         disabled={off}
         onPress={() => navigation.navigate("languages", { application: job.application })}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: SPACE.m,
-          padding: SPACE.l,
-          backgroundColor: pressed ? colours.lit : colours.raised,
-          opacity: off ? OFF : 1,
-        })}
-      >
-        <View style={{ flexGrow: 1, flexShrink: 1 }}>
-          <Words weight="medium">{nameOfLanguage(code, language) ?? code}</Words>
-          {code === fit.language ? (
-            <Words size="small" tone="inkMuted">
-              {t("fit.postingLanguage")}
-            </Words>
-          ) : null}
-        </View>
-        <Icon icon={ChevronRight} pointing />
-      </Pressable>
-      <View style={{ padding: SPACE.l }}>
-        <Words size="small" tone="inkMuted">
-          {t("fit.languageHelp")}
-        </Words>
-      </View>
+      />
     </Card>
   );
 }
@@ -163,7 +137,6 @@ function Answer({ job: { application }, open, off, fit, picked }: FitProps) {
     <View style={{ gap: SPACE.m }}>
       <Button
         kind="main"
-        icon={FilePen}
         label={t("fit.tailor")}
         disabled={off || cv === undefined}
         onPress={tailor}
@@ -174,7 +147,6 @@ function Answer({ job: { application }, open, off, fit, picked }: FitProps) {
           title={t("job.skip.ask")}
           help={t("job.skip.help")}
           yes={t("fit.skip")}
-          icon={Archive}
           onYes={skip}
           onNo={() => setSkipping(false)}
         />

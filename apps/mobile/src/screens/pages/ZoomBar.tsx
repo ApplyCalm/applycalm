@@ -33,7 +33,7 @@ export function ZoomBar({ at, count, zoom, onZoom }: BarProps) {
         paddingBottom: bottom,
         borderTopWidth: HAIRLINE,
         borderTopColor: colours.line,
-        backgroundColor: colours.surface,
+        backgroundColor: colours.sunken,
       }}
     >
       <IconButton

@@ -1,4 +1,3 @@
-import CircleCheck from "lucide-react-native/icons/circle-check";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../parts/Button.tsx";
@@ -23,7 +22,6 @@ export function MarkApplied({ job: { application }, open, off }: CardOf) {
           title={t("job.applied.ask")}
           help={t("job.applied.help")}
           yes={t("workspace.markApplied")}
-          icon={CircleCheck}
           onYes={mark}
           onNo={() => setAsking(false)}
         />

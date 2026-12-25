@@ -1,6 +1,6 @@
 import { Pressable, View } from "react-native";
 import { useColours } from "../theme/look.tsx";
-import { CORNER, HAIRLINE, ICON, OFF, SPACE, TOUCH } from "../theme/tokens.ts";
+import { CORNER, OFF, SIDE, SPACE, SWITCH, TOUCH } from "../theme/tokens.ts";
 import { Words } from "./Words.tsx";
 
 interface ToggleProps {
@@ -9,13 +9,14 @@ interface ToggleProps {
   readonly disabled?: boolean;
   /** What it is about, for a screen reader, where the label alone does not say. */
   readonly hint?: string;
+  /** Takes the room beside other parts of its row. */
+  readonly fills?: boolean;
   readonly onTurn: (on: boolean) => void;
 }
 
-const THUMB = ICON.alone - SPACE.xs;
-
 /** A switch behind its words. The whole row takes the press. */
-export function Toggle({ label, on, disabled = false, hint, onTurn }: ToggleProps) {
+export function Toggle(props: ToggleProps) {
+  const { label, on, disabled = false, hint, fills = false, onTurn } = props;
   const colours = useColours();
   return (
     <Pressable
@@ -25,8 +26,7 @@ export function Toggle({ label, on, disabled = false, hint, onTurn }: ToggleProp
       disabled={disabled}
       onPress={() => onTurn(!on)}
       style={({ pressed }) => ({
-        flexGrow: 1,
-        flexShrink: 1,
+        ...(fills ? { flexGrow: 1, flexShrink: 1 } : {}),
         minHeight: TOUCH,
         flexDirection: "row",
         alignItems: "center",
@@ -39,21 +39,19 @@ export function Toggle({ label, on, disabled = false, hint, onTurn }: ToggleProp
       <Words fills>{label}</Words>
       <View
         style={{
-          width: TOUCH,
-          padding: SPACE.xs - HAIRLINE,
+          width: SWITCH.width,
+          padding: SWITCH.edge,
           alignItems: on ? "flex-end" : "flex-start",
-          borderRadius: TOUCH,
-          borderWidth: HAIRLINE,
-          borderColor: on ? colours.accent : colours.lineStrong,
-          backgroundColor: on ? colours.accent : colours.sunken,
+          borderRadius: SWITCH.width,
+          backgroundColor: on ? colours.action : colours.lineStrong,
         }}
       >
         <View
           style={{
-            width: THUMB,
-            height: THUMB,
-            borderRadius: THUMB,
-            backgroundColor: on ? colours.onAccent : colours.lineStrong,
+            width: SIDE.step,
+            height: SIDE.step,
+            borderRadius: SIDE.step,
+            backgroundColor: colours.onAction,
           }}
         />
       </View>

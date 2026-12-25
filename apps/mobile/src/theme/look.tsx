@@ -1,7 +1,7 @@
-// The colours and the face every part draws with: light or dark, and the language's own face.
+// What every part draws with: the colours in light or dark, and the language with its direction.
 import { useColorScheme, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
-import { type Language, languageOf } from "../languages.ts";
+import { type Direction, isRightToLeft, type Language, languageOf } from "../languages.ts";
 import { type Colours, COLOURS, SHADE } from "./tokens.ts";
 
 const useTheme = () => (useColorScheme() === "dark" ? "dark" : "light");
@@ -21,3 +21,6 @@ export function useLanguage(): Language {
   const { i18n } = useTranslation();
   return languageOf([i18n.language]);
 }
+
+/** The side the app's own lines start at. */
+export const useDirection = (): Direction => (isRightToLeft(useLanguage()) ? "rtl" : "ltr");

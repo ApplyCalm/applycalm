@@ -1,4 +1,3 @@
-import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
 import AppWindow from "lucide-react-native/icons/app-window";
@@ -6,17 +5,14 @@ import Archive from "lucide-react-native/icons/archive";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Monitor from "lucide-react-native/icons/monitor";
-import Square from "lucide-react-native/icons/square";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { Screens } from "../app.tsx";
-import { offeredIn } from "../jobs/cv-review.ts";
+import type { Screens } from "../screens.ts";
 import type { Connection } from "../link/phone-link.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
-import { Initial } from "../parts/Initial.tsx";
 import { type Mark, Marked } from "../parts/Marked.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
@@ -28,9 +24,11 @@ import { QUIET_MS, useHeld, useJob, useJobTabs, useLink } from "../use.ts";
 import type { CardOf } from "./application/card.ts";
 import { CvCard } from "./application/CvCard.tsx";
 import { FitCard } from "./application/FitCard.tsx";
+import { Head } from "./application/Head.tsx";
 import { History } from "./application/History.tsx";
 import { InLineCard } from "./application/InLineCard.tsx";
 import { MarkApplied } from "./application/MarkApplied.tsx";
+import { OpenPage } from "./application/OpenPage.tsx";
 import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
@@ -45,54 +43,12 @@ import {
   onComputerOnly,
   quiet,
   stopped,
-  waitsNow,
   workOf,
 } from "./application/waits.ts";
-import type { Need } from "./need-lines.ts";
-import { needMark, needWords } from "./need-words.ts";
 import { NextNeed } from "./NextNeed.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
 type JobNow = ReturnType<typeof useJob>;
-
-/** What waits, as the list says it, and how many questions or changes there are when a second one
- * lies below the first. */
-function headWords(
-  t: TFunction,
-  { questions, site, cvChanges }: PhoneJob,
-  waits: Need["kind"],
-): string {
-  if (waits === "question" && questions.length > 1)
-    return t("job.questions", { number: questions.length });
-  const changes = cvChanges === null ? 0 : offeredIn(cvChanges).length;
-  if (waits === "cvChanges" && changes > 1) return t("job.cv.review", { number: changes });
-  const other = waits === "site" && (site?.board === true || site?.framed === true);
-  return needWords(t, other ? "otherSite" : waits);
-}
-
-/** The role, the company and what the application waits for. */
-function Head({ job }: { readonly job: PhoneJob }) {
-  const { t } = useTranslation();
-  const { company, role } = job;
-  const waits = waitsNow(job);
-  const beside = useBeside();
-  return (
-    <View style={{ gap: SPACE.m }}>
-      <View style={{ flexDirection: beside, gap: SPACE.m }}>
-        <Initial company={company} />
-        <View style={{ flexGrow: 1, flexShrink: 1 }}>
-          <Words size="title" weight="medium" heading>
-            {role ?? company ?? t("needs.newApplication")}
-          </Words>
-          {role === null || company === null ? null : <Words tone="inkMuted">{company}</Words>}
-        </View>
-      </View>
-      {waits === null ? null : (
-        <Marked {...needMark(waits)} size="body" text={headWords(t, job, waits)} />
-      )}
-    </View>
-  );
-}
 
 function pageWords(t: TFunction, here: NonNullable<ReturnType<typeof inPage>>): string {
   if (here === "held") return t("job.heldHere");
@@ -119,13 +75,13 @@ function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage
         ) : (
           <View style={{ flexDirection: beside, gap: SPACE.m }}>
             <Spinner />
-            <Words fills={beside === "row"}>{workWords(t, work)}</Words>
+            <Words fills={beside === "row"} weight="strong" tone="progress">
+              {workWords(t, work)}
+            </Words>
           </View>
         )}
         {turn === null ? null : (
           <Button
-            icon={Square}
-            full
             label={t("composer.stop")}
             disabled={off}
             onPress={() =>
@@ -141,23 +97,6 @@ function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage
 const atComputer: Mark = { icon: Monitor, tone: "inkMuted" };
 const onPage: Mark = { icon: AppWindow, tone: "inkMuted" };
 const sent: Mark = { icon: CircleAlert, tone: "attention" };
-
-interface OpenPageProps {
-  readonly main?: boolean;
-  readonly onOpen: () => void;
-}
-
-function OpenPage({ main = false, onOpen }: OpenPageProps) {
-  const { t } = useTranslation();
-  return (
-    <Button
-      kind={main ? "main" : "plain"}
-      icon={AppWindow}
-      label={t("live.open")}
-      onPress={onOpen}
-    />
-  );
-}
 
 /** Where the person goes on, for what has no card here, with the button that takes them there. */
 function GoOn({
@@ -189,10 +128,14 @@ function MaybeSent({ site, hasPage, onOpen, ...props }: FormProps & { readonly s
   return (
     <>
       <GoOn mark={sent} text={t("feed.maybeSent", { site })}>
-        {alone && inPage(job, hasPage) !== undefined ? <OpenPage onOpen={onOpen} /> : null}
+        {alone && inPage(job, hasPage) !== undefined ? (
+          <Button label={t("live.open")} onPress={onOpen} />
+        ) : null}
         <MarkApplied {...props} />
       </GoOn>
-      {alone && looksOnly(job, hasPage) ? <OpenPage onOpen={onOpen} /> : null}
+      {alone && looksOnly(job, hasPage) ? (
+        <OpenPage application={job.application} onOpen={onOpen} />
+      ) : null}
     </>
   );
 }
@@ -208,7 +151,7 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
   if (here !== undefined)
     return (
       <GoOn mark={onPage} text={pageWords(t, here)}>
-        <OpenPage main={mainInPage(job)} onOpen={onOpen} />
+        <Button kind={mainInPage(job) ? "main" : "plain"} label={t("live.open")} onPress={onOpen} />
         {applied}
       </GoOn>
     );
@@ -219,7 +162,7 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
         <GoOn text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))}>
           {applied}
         </GoOn>
-        <OpenPage onOpen={onOpen} />
+        <OpenPage application={job.application} onOpen={onOpen} />
       </>
     );
   if (ready) return <GoOn text={atPack ?? t("job.ready")}>{applied}</GoOn>;
@@ -343,13 +286,15 @@ function Opened({ route, navigation }: Props) {
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />
-      {hasPage !== true || inCard ? null : <OpenPage onOpen={opens} />}
       <Cards
         {...{ job, open, picked, review, told, hasPage }}
         onOpen={opens}
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />
+      {hasPage !== true || inCard ? null : (
+        <OpenPage application={job.application} onOpen={opens} />
+      )}
       <NextNeed after={job} onOpen={onNext} />
       {job.history === undefined ? null : <History past={job.history} />}
     </Page>

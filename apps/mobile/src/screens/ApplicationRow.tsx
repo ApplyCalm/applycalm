@@ -4,12 +4,15 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, View } from "react-native";
-import type { Screens } from "../app.tsx";
+import type { Screens } from "../screens.ts";
 import { Icon } from "../parts/Icon.tsx";
 import { Initial } from "../parts/Initial.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside, useColours } from "../theme/look.tsx";
-import { SPACE } from "../theme/tokens.ts";
+import { SIDE, SPACE } from "../theme/tokens.ts";
+
+/** Where the lines between rows start, which is where their names do. */
+export const AFTER_INITIAL = SPACE.l + SIDE.tile + SPACE.m;
 
 interface ApplicationRowProps {
   readonly of: {
@@ -43,14 +46,18 @@ export function ApplicationRow({ of, onOpen, button, children }: ApplicationRowP
           flexShrink: 1,
           gap: SPACE.m,
           padding: SPACE.l,
-          backgroundColor: pressed ? colours.lit : colours.raised,
+          backgroundColor: pressed ? colours.lit : undefined,
         })}
       >
         <Initial company={company} />
-        <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.s }}>
+        <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.xs, justifyContent: "center" }}>
           <View>
-            <Words weight="medium">{company ?? t("needs.newApplication")}</Words>
-            {role === null ? null : <Words tone="inkMuted">{role}</Words>}
+            <Words weight="strong">{company ?? t("needs.newApplication")}</Words>
+            {role === null ? null : (
+              <Words size="small" tone="inkMuted">
+                {role}
+              </Words>
+            )}
           </View>
           {children}
         </View>

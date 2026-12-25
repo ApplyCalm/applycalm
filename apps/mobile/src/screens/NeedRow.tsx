@@ -15,7 +15,7 @@ export function NeedRow({ need, ...props }: NeedRowProps) {
   return (
     <ApplicationRow of={need} {...props}>
       {needLines(need).map((line) => (
-        <Marked key={line} {...needMark(line)} text={needWords(t, line)} />
+        <Marked key={line} {...needMark(line)} text={needWords(t, line)} state />
       ))}
     </ApplicationRow>
   );

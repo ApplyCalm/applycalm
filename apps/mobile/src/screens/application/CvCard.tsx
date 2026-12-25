@@ -1,12 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import FileCheck from "lucide-react-native/icons/file-check";
-import FileText from "lucide-react-native/icons/file-text";
-import Send from "lucide-react-native/icons/send";
 import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import { useTranslation } from "react-i18next";
 import { Keyboard, View } from "react-native";
-import type { Screens } from "../../app.tsx";
+import type { Screens } from "../../screens.ts";
 import { joined } from "../../isolated.ts";
 import {
   approval,
@@ -22,11 +19,10 @@ import {
 import { Button } from "../../parts/Button.tsx";
 import { Card } from "../../parts/Card.tsx";
 import { Marked } from "../../parts/Marked.tsx";
-import { Rows } from "../../parts/Rows.tsx";
+import { Option } from "../../parts/Option.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { Choice } from "../Choice.tsx";
 import type { CardOf } from "./card.ts";
 import { CvChange, type ReviewProps } from "./CvChange.tsx";
 import { revising, sendsAgain } from "./waits.ts";
@@ -42,7 +38,7 @@ function Files({ open, off, changes, review }: ReviewProps) {
   if (original === undefined)
     return (
       <View style={{ padding: SPACE.l }}>
-        <Words weight="medium">{t("sentFile.made")}</Words>
+        <Words weight="strong">{t("sentFile.made")}</Words>
         <Words size="small" tone="inkMuted">
           {made}
         </Words>
@@ -51,23 +47,25 @@ function Files({ open, off, changes, review }: ReviewProps) {
   const own = ownGoes(changes, review);
   const choose = (next: boolean) => open.move(sendingFile(changes, review, next));
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t("cv.file")}>
-      <Rows>
-        <Choice
-          label={t("sentFile.own")}
-          note={original.name}
-          chosen={own}
-          disabled={off}
-          onChoose={() => choose(true)}
-        />
-        <Choice
-          label={t("sentFile.made")}
-          note={made}
-          chosen={!own}
-          disabled={off}
-          onChoose={() => choose(false)}
-        />
-      </Rows>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t("cv.file")}
+      style={{ gap: SPACE.s, padding: SPACE.l }}
+    >
+      <Option
+        label={t("sentFile.own")}
+        note={original.name}
+        chosen={own}
+        disabled={off}
+        onChoose={() => choose(true)}
+      />
+      <Option
+        label={t("sentFile.made")}
+        note={made}
+        chosen={!own}
+        disabled={off}
+        onChoose={() => choose(false)}
+      />
     </View>
   );
 }
@@ -95,7 +93,6 @@ function FileCard(props: ReviewProps) {
         )}
         {pictured === true ? (
           <Button
-            icon={FileText}
             label={t("job.pages.see")}
             disabled={off}
             onPress={() => navigation.navigate("cvPages", { application: job.application })}
@@ -123,18 +120,10 @@ function Answer({ job, open, off, changes, review }: ReviewProps) {
         <Words tone="inkMuted">{t("cv.unansweredYet")}</Words>
       ) : null}
       {commented ? (
-        <Button
-          kind="main"
-          icon={Send}
-          pointing
-          label={t("cv.sendComments")}
-          disabled={off}
-          onPress={send}
-        />
+        <Button kind="main" label={t("cv.sendComments")} disabled={off} onPress={send} />
       ) : null}
       <Button
         kind={commented || again ? "plain" : "main"}
-        icon={FileCheck}
         label={t("workspace.approveCv")}
         disabled={off}
         onPress={() => void open.press(approval(application, changes, review))}

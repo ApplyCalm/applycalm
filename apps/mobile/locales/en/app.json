@@ -81,14 +81,14 @@
     "calling": "Connecting again…",
     "onComputer": "Only on your computer",
     "newApplication": "New application",
-    "question": "The agent has a question for you",
+    "question": "Answer a question",
     "site": "Confirm the employer's site",
-    "fit": "Review your fit and choose a CV",
+    "fit": "Choose a CV",
     "cvChanges": "Review the changes to your CV",
     "helper": "A helper needs your OK",
     "form": "The form needs you",
     "approval": "The agent needs your yes or no to go on",
-    "ready": "Ready for you to review and submit",
+    "ready": "Ready to submit",
     "agent": "The agent needs you to continue",
     "failed": "The agent stopped before it finished",
     "next": "The next step has not started",
@@ -97,7 +97,11 @@
     "moveDown": "Move down",
     "done": "Done",
     "change": "Options for {{role}}",
-    "noRoom": "ApplyCalm keeps no more pages open. Finish an application and mark it as applied, or archive one on your computer if you no longer want it."
+    "noRoom": "ApplyCalm keeps no more pages open. Finish an application and mark it as applied, or archive one on your computer if you no longer want it.",
+    "readyGroup": "Ready to submit",
+    "answerGroup": "Waiting for your answer",
+    "readyHelp": "The form is filled in. Nothing is sent until you press Submit.",
+    "review": "Review and submit"
   },
   "question": {
     "original": "Your saved answer in {{language}}",
@@ -342,6 +346,14 @@
     "applied": {
       "ask": "Did you send this application?",
       "help": "The application moves to Applied, and its page closes on your computer. You can move it back there."
+    },
+    "asks": "A question for you",
+    "steps": {
+      "site": "Site",
+      "cv": "CV",
+      "form": "Form",
+      "submit": "Submit",
+      "at": "Step {{at}} of {{of}}: {{step}}"
     }
   },
   "browser": {
@@ -442,10 +454,13 @@
     "notSaved": "This phone could not keep that choice. Try again.",
     "unread": "Your earlier choices could not be read. Choose them again.",
     "keeps": "What this phone keeps",
-    "keepsHere": "The keys that let this phone connect, your computer’s name and address, and the choices on this page.",
+    "keepsHere": "The keys that let this phone connect, your computer’s name and address, and your choices in Settings.",
     "keepsNot": "Your applications, CVs and answers stay on your computer. The list of what needs you is gone when you close the app.",
     "keepsAfter": "An iPhone can keep the keys after you delete the app. Use Forget this computer first.",
     "toRightToLeft": "This language is read from right to left, so the app restarts to turn its screens around. This takes a moment.",
-    "toLeftToRight": "This language is read from left to right, so the app restarts to turn its screens around. This takes a moment."
+    "toLeftToRight": "This language is read from left to right, so the app restarts to turn its screens around. This takes a moment.",
+    "system": "System",
+    "app": "This app",
+    "keepsShort": "Your applications, CVs and answers stay on your computer."
   }
 }

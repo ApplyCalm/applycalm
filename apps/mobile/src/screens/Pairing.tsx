@@ -7,7 +7,7 @@ import { Spinner } from "../parts/Spinner.tsx";
 import { Words } from "../parts/Words.tsx";
 import { link } from "../phone.ts";
 import { useBeside, useColours } from "../theme/look.tsx";
-import { CORNER, HAIRLINE, SPACE } from "../theme/tokens.ts";
+import { CORNER, SPACE } from "../theme/tokens.ts";
 
 /** The six digits in two halves, from left to right in every language. */
 function Digits({ digits }: { readonly digits: string }) {
@@ -26,15 +26,13 @@ function Digits({ digits }: { readonly digits: string }) {
         paddingVertical: SPACE.xl,
         paddingHorizontal: SPACE.l,
         borderRadius: CORNER.card,
-        borderWidth: HAIRLINE,
-        borderColor: colours.line,
         backgroundColor: colours.raised,
       }}
     >
-      <Words size="digits" weight="medium">
+      <Words size="large" weight="strong">
         {digits.slice(0, 3)}
       </Words>
-      <Words size="digits" weight="medium">
+      <Words size="large" weight="strong">
         {digits.slice(3)}
       </Words>
     </View>
@@ -51,7 +49,7 @@ export function Pairing({ digits }: { readonly digits: string | undefined }) {
   return (
     <Page>
       <View style={{ gap: SPACE.s }}>
-        <Words size="title" weight="medium" heading>
+        <Words size="title" weight="strong" heading>
           {title}
         </Words>
         {waiting ? null : <Words tone="inkMuted">{t("pairing.calling")}</Words>}

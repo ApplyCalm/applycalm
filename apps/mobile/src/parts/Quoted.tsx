@@ -15,7 +15,7 @@ export function Quoted({ title, text, address = false }: QuotedProps) {
   const colours = useColours();
   return (
     <View style={{ gap: SPACE.xs }}>
-      <Words size="small" weight="medium" tone="inkMuted">
+      <Words size="small" weight="strong" tone="inkMuted">
         {title}
       </Words>
       <View

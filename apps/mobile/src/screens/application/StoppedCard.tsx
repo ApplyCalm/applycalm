@@ -1,6 +1,4 @@
 import CirclePause from "lucide-react-native/icons/circle-pause";
-import Play from "lucide-react-native/icons/play";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Square from "lucide-react-native/icons/square";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -51,7 +49,6 @@ export function StoppedCard({ job, open, off }: CardOf) {
         {retry === null ? null : (
           <Button
             kind="main"
-            icon={ended === null ? Play : RotateCw}
             label={ended === null ? t("run.continue") : t("run.tryAgain")}
             disabled={off}
             onPress={() => again(retry.searchModel)}

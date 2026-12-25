@@ -37,7 +37,7 @@ function CodeForm() {
       {wrong === "scanned" ? <Said tone="danger">{wrongText.scanned}</Said> : null}
       <View style={{ gap: SPACE.m }}>
         <View style={{ gap: SPACE.xs }}>
-          <Words weight="medium" heading>
+          <Words weight="strong" heading>
             {t("connect.paste")}
           </Words>
           <Words size="small" tone="inkMuted">

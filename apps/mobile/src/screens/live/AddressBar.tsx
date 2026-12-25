@@ -42,7 +42,7 @@ export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProp
         paddingEnd: SPACE.s,
         borderBottomWidth: HAIRLINE,
         borderBottomColor: colours.line,
-        backgroundColor: colours.surface,
+        backgroundColor: colours.sunken,
       }}
     >
       <View
@@ -50,7 +50,7 @@ export function AddressBar({ page, shown, drives, held, onTabs }: AddressBarProp
         accessibilityLabel={`${t("browser.address")}: ${tab?.address ?? ""}`}
         style={{ flexGrow: 1, flexShrink: 1 }}
       >
-        <Words size="small" weight="medium" address maxFontSizeMultiplier={MOST.bar}>
+        <Words size="small" weight="strong" address maxFontSizeMultiplier={MOST.bar}>
           {site}
         </Words>
         {rest === "" ? null : (

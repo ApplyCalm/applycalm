@@ -7,8 +7,6 @@
   "main": "src/main.ts",
   "dependencies": {
     "@applycalm/core": "workspace:*",
-    "@expo-google-fonts/ibm-plex-sans": "0.4.1",
-    "@expo-google-fonts/ibm-plex-sans-arabic": "0.4.2",
     "@noble/curves": "2.5.1",
     "@noble/hashes": "2.5.1",
     "@react-navigation/native": "7.5.4",
@@ -18,7 +16,6 @@
     "expo-build-properties": "58.0.12",
     "expo-camera": "58.0.15",
     "expo-crypto": "58.0.9",
-    "expo-font": "58.0.12",
     "expo-localization": "58.0.5",
     "expo-secure-store": "58.0.4",
     "i18next": "27.2.12",

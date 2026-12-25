@@ -4,6 +4,7 @@ import ar from "../locales/ar/app.json" with { type: "json" };
 import en from "../locales/en/app.json" with { type: "json" };
 import NAMES from "../src/language-names.json" with { type: "json" };
 import {
+  directionOf,
   isRightToLeft,
   languageOf,
   LANGUAGES,
@@ -56,4 +57,19 @@ void test("every message starts in its own script, which gives it its direction 
       textsOf(messages).filter((text) => !script.test(text)),
       [],
     );
+});
+
+void test("a text begins at the side its own first letter is read from", () => {
+  assert.equal(directionOf("No, I can work there now", "rtl"), "ltr");
+  assert.equal(directionOf("لا، يمكنني العمل هناك الآن", "ltr"), "rtl");
+  assert.equal(directionOf("لدي 3 years", "ltr"), "rtl");
+  assert.equal(directionOf("כן", "ltr"), "rtl");
+  assert.equal(directionOf("Ελληνικά", "rtl"), "ltr");
+  assert.equal(directionOf("はい", "rtl"), "ltr");
+});
+
+void test("a text without a letter begins where the text around it does", () => {
+  assert.equal(directionOf("3–5", "ltr"), "ltr");
+  assert.equal(directionOf("(10+)", "rtl"), "rtl");
+  assert.equal(directionOf("", "rtl"), "rtl");
 });

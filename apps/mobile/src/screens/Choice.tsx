@@ -38,14 +38,14 @@ export function Choice(props: ChoiceProps) {
       })}
     >
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
-        <Words weight={chosen ? "medium" : "regular"}>{label}</Words>
+        <Words weight={chosen ? "strong" : "regular"}>{label}</Words>
         {note === undefined ? null : (
           <Words size="small" tone="inkMuted">
             {note}
           </Words>
         )}
       </View>
-      {chosen ? <Icon icon={Check} tone="accent" /> : null}
+      {chosen ? <Icon icon={Check} tone="link" /> : null}
     </Pressable>
   );
 }

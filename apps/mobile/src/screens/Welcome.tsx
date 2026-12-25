@@ -1,14 +1,13 @@
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { LucideIcon } from "lucide-react-native";
-import Link from "lucide-react-native/icons/link";
 import Monitor from "lucide-react-native/icons/monitor";
 import Smartphone from "lucide-react-native/icons/smartphone";
 import Unplug from "lucide-react-native/icons/unplug";
 import Wifi from "lucide-react-native/icons/wifi";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import type { Screens } from "../app.tsx";
+import type { Screens } from "../screens.ts";
 import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { Icon } from "../parts/Icon.tsx";
@@ -17,8 +16,9 @@ import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside } from "../theme/look.tsx";
-import { SPACE } from "../theme/tokens.ts";
+import { ICON, SPACE } from "../theme/tokens.ts";
 import { useLink } from "../use.ts";
+import { SettingsRow } from "./settings/SettingsRow.tsx";
 
 interface NeedProps {
   readonly icon: LucideIcon;
@@ -46,6 +46,9 @@ function Need({ icon, text, help }: NeedProps) {
   );
 }
 
+/** Where the words of a need start, and so the lines between them. */
+const AFTER_ICON = SPACE.l + ICON.text + SPACE.m;
+
 /** What the app is for and what it needs, before a computer is connected. */
 export function Welcome() {
   const { t } = useTranslation();
@@ -65,24 +68,24 @@ export function Welcome() {
         <View style={{ gap: SPACE.l }}>
           <Mark />
           <View style={{ gap: SPACE.s }}>
-            <Words size="title" weight="medium" heading>
+            <Words size="title" weight="strong" heading>
               {t("welcome.title")}
             </Words>
             <Words tone="inkMuted">{t("welcome.what")}</Words>
           </View>
         </View>
       )}
-      <Card title={t("welcome.needs")}>
+      <Card title={t("welcome.needs")} inset={AFTER_ICON}>
         <Need icon={Monitor} text={t("welcome.desktop")} help={t("welcome.desktopFrom")} />
         <Need icon={Wifi} text={t("welcome.network")} />
         <Need icon={Smartphone} text={t("welcome.access")} />
       </Card>
       <Button
         kind="main"
-        icon={Link}
         label={t("welcome.connect")}
         onPress={() => navigation.navigate("connect")}
       />
+      <SettingsRow />
     </Page>
   );
 }

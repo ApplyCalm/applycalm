@@ -1,30 +1,24 @@
 import BriefcaseBusiness from "lucide-react-native/icons/briefcase-business";
-import { useWindowDimensions, View } from "react-native";
-import { type CompanyColour, companyColour, initialOf } from "../company-colour.ts";
+import { View } from "react-native";
+import { companyColour, initialOf } from "../company-colour.ts";
 import { faceLanguage } from "../languages.ts";
-import { useColours } from "../theme/look.tsx";
-import { type Colours, CORNER, MOST, SPACE, tint } from "../theme/tokens.ts";
-import { Icon } from "./Icon.tsx";
+import { CORNER, MOST, SIDE, TILE } from "../theme/tokens.ts";
+import { Tile, useTileSide } from "./Tile.tsx";
 import { Words } from "./Words.tsx";
 
-const COLOUR: Readonly<Record<CompanyColour, keyof Colours>> = {
-  blue: "accountBlue",
-  teal: "accountTeal",
-  green: "accountGreen",
-  amber: "accountAmber",
-  red: "accountRed",
-  pink: "accountPink",
-  purple: "accountPurple",
-};
+interface InitialProps {
+  readonly company: string | null;
+  /** Larger, at the top of the application's own page. */
+  readonly large?: boolean;
+}
 
 /** An Arabic letter hangs lower than a Latin one, so it is lifted to the middle of its square. */
 const LIFT = { en: 0, ar: -3 } as const;
 
-/** The company's initial, or a briefcase while the company is not known. */
-export function Initial({ company }: { readonly company: string | null }) {
-  const colours = useColours();
-  const tone = company === null ? "inkMuted" : COLOUR[companyColour(company)];
-  const side = SPACE.xxl * Math.max(1, Math.min(useWindowDimensions().fontScale, MOST.mark));
+/** The company's initial on its own colour, or a briefcase while the company is not known. */
+export function Initial({ company, large = false }: InitialProps) {
+  const side = useTileSide(large ? SIDE.head : SIDE.tile);
+  if (company === null) return <Tile icon={BriefcaseBusiness} large={large} />;
   return (
     <View
       accessibilityElementsHidden
@@ -35,19 +29,20 @@ export function Initial({ company }: { readonly company: string | null }) {
         minHeight: side,
         alignItems: "center",
         justifyContent: "center",
-        borderRadius: CORNER.control,
-        backgroundColor: tint(colours[tone]),
+        borderRadius: large ? CORNER.head : CORNER.tile,
+        backgroundColor: TILE[companyColour(company)],
       }}
     >
-      {company === null ? (
-        <Icon icon={BriefcaseBusiness} />
-      ) : (
-        <View style={{ transform: [{ translateY: LIFT[faceLanguage(company, "en")] }] }}>
-          <Words weight="medium" tone={tone} maxFontSizeMultiplier={MOST.mark}>
-            {initialOf(company)}
-          </Words>
-        </View>
-      )}
+      <View style={{ transform: [{ translateY: LIFT[faceLanguage(company, "en")] }] }}>
+        <Words
+          size={large ? "title" : "heading"}
+          weight="bold"
+          tone="onAction"
+          maxFontSizeMultiplier={MOST.mark}
+        >
+          {initialOf(company)}
+        </Words>
+      </View>
     </View>
   );
 }

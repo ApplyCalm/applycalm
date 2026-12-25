@@ -1,5 +1,4 @@
 import type { PagePicture } from "@applycalm/core/phone-link/job";
-import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { useTranslation } from "react-i18next";
 import { Image, View } from "react-native";
 import { Button } from "../../parts/Button.tsx";
@@ -26,7 +25,7 @@ function Waiting({ place: { number }, failed, onAgain }: PageProps) {
     return (
       <View style={{ gap: SPACE.m, padding: SPACE.l }}>
         <Words centred>{t("job.pages.failed")}</Words>
-        <Button icon={RotateCw} label={t("action.again")} onPress={onAgain} />
+        <Button label={t("action.again")} onPress={onAgain} />
       </View>
     );
   return (
