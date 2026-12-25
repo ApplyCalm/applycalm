@@ -1,6 +1,7 @@
 // An application open on the phone: what it shows, and what became of each press on it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { PhoneJob } from "@applycalm/core/phone-link/job";
 import { NEW_REVIEW } from "../../src/jobs/cv-review.ts";
 import type { Press } from "../../src/jobs/press.ts";
 import { CALL_MS } from "../../src/link/calls.ts";
@@ -112,6 +113,8 @@ void test(
     }),
 );
 
+const TURN: PhoneJob = { ...ANSWERED, turn: null, inLine: true };
+const START = { name: "startWaiting", input: "7" } as const satisfies Press;
 const APPROVAL = {
   name: "approveCv",
   input: { application: "7", revision: "a", kept: [], own: true },
@@ -131,6 +134,10 @@ for (const [press, answer, now, told] of [
     { ...JOB, cvChanges: { ...CHANGES, comments: COMMENTS.input.comments } },
     "cvAtWork",
   ],
+  [START, true, ANSWERED, undefined],
+  // No page is free for it, so it waits on.
+  [START, false, TURN, "notTaken"],
+  [START, false, ANSWERED, "changed"],
 ] as const)
   void test(`${press.name} answered ${String(answer)} is told as ${told}`, LIMIT, () =>
     opened(async ({ guest, job, shown }) => {

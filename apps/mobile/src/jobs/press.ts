@@ -64,7 +64,9 @@ export type Press =
       readonly name: "stopJob";
       /** The turn at work, or the next one while it waits in the line. */
       readonly input: On & ({ readonly turnId: number } | { readonly inLine: true });
-    };
+    }
+  /** Its turn in the line comes now, which stops the agent's work on another application. */
+  | { readonly name: "startWaiting"; readonly input: string };
 
 /** Whether the computer keeps other changes as off than `dropped`. */
 export const keepsOthers = ({ cvChanges }: PhoneJob, dropped: readonly number[]): boolean =>
@@ -92,6 +94,7 @@ export function stillWaits(press: Press, job: PhoneJob): boolean {
   if (name === "answerSite") return job.site?.asked === input.asked;
   if (name === "chooseCv" || name === "skipJob") return job.fit !== null;
   if (name === "tryJobAgain") return job.retry !== null;
+  if (name === "startWaiting") return job.inLine === true;
   if (name === "stopJob")
     return "inLine" in input ? job.inLine === true : job.turn === input.turnId;
   if (name === "keepCvSwitches") return keepsOthers(job, input.dropped);

@@ -1,6 +1,6 @@
 // The PDF that Approve CV would send, page by page as pictures for a phone, which has nothing that
 // shows a PDF (ARCHITECTURE §8). It is made as the approval makes it, from the same revision.
-import { attentionOf } from "@applycalm/core/attention";
+import { canWait } from "@applycalm/core/attention";
 import type { CvPage, CvPageAsked } from "@applycalm/core/phone-link/job";
 import { waitingTailoring } from "@applycalm/core/tailor";
 import type { FontFile, PrintableCv } from "@applycalm/resume-engine/print";
@@ -53,7 +53,7 @@ async function pdfOf(files: TailoredFiles, asked: CvPageAsked, print: Makes["pri
 
 /** Whether the approval still waits, which one on the computer can end while a page is drawn. */
 const stillWaits = async ({ workspace }: TailoredFiles, application: number) =>
-  (await workspace(attentionOf(application))) !== undefined &&
+  (await workspace(canWait(application))) &&
   (await workspace(waitingTailoring(application))) !== undefined;
 
 /** Page `asked.page` of the PDF that approving the card as `asked` says would send. */

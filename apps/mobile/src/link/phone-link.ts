@@ -36,6 +36,8 @@ interface Paired {
   readonly name?: string;
   /** Undefined until the computer said what waits, since the app started. */
   readonly waiting: NeedsYou["waiting"] | undefined;
+  readonly line?: NeedsYou["line"];
+  readonly atWork?: NeedsYou["atWork"];
   /** Whether that list is from before the connection was lost. */
   readonly old: boolean;
 }
@@ -124,7 +126,7 @@ export class PhoneLink {
   };
 
   /** Asks the computer for one thing, once. A connection that is not open leaves it not known. */
-  readonly ask = async (name: CallName, input: Schema.Json): Promise<CallEnd> => {
+  readonly ask = async (name: CallName, input?: Schema.Json): Promise<CallEnd> => {
     const call = this.#call;
     if (call === undefined || this.#paired?.connection !== "open") return { state: "unknown" };
     return this.#calls.make(async (message) => call.send(message), name, input);
@@ -214,14 +216,17 @@ export class PhoneLink {
     for (const changed of this.#listeners) changed();
   }
 
-  #showPaired(change: { connection?: Connection; waiting?: NeedsYou["waiting"] }): void {
+  #showPaired(change: { connection?: Connection; said?: NeedsYou }): void {
     const before = this.#paired;
+    const { waiting, line, atWork } = change.said ?? before ?? {};
     this.#paired = {
       state: "paired",
       connection: change.connection ?? before?.connection ?? "calling",
       host: this.#host ?? this.#kept?.hosts[0] ?? "",
       ...(this.#kept?.name === undefined ? {} : { name: this.#kept.name }),
-      waiting: change.waiting ?? before?.waiting,
+      waiting,
+      ...(line === undefined ? {} : { line }),
+      ...(atWork === undefined ? {} : { atWork }),
       old: before?.waiting !== undefined && !this.#listed,
     };
     if (this.#saving === undefined) this.#show(this.#paired);
@@ -349,7 +354,7 @@ export class PhoneLink {
   #heard(message: FromComputer): void {
     if (message.type === "needsYou") {
       this.#listed = true;
-      this.#showPaired({ waiting: message.waiting });
+      this.#showPaired({ said: message });
     }
     if (message.type === "answer") this.#calls.answered(message);
     if (message.type !== "pair") {

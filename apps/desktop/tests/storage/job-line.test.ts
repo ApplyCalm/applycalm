@@ -5,8 +5,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { statusOf } from "@applycalm/core/applications";
+import { startRun } from "@applycalm/core/runs";
 import { setSettled } from "@applycalm/core/settle";
-import { joinLine, waitingLine } from "@applycalm/core/waiting-line";
+import { joinLine, type Waiting, waitingLine } from "@applycalm/core/waiting-line";
+import { phoneAsker, Refused } from "../../src/main/asker.ts";
 import { type JobLine, reported } from "../../src/main/job-line.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { job, LIMIT, lineOf, order, three } from "./job-line-setup.ts";
@@ -260,6 +262,103 @@ void test("a press on the line that fails is reported, and Start now starts noth
     await calls.goOn();
     assert.deepEqual(failures, [broken, broken, broken, broken]);
   }),
+);
+
+/** A phone that may still ask, or no more. */
+const phone = (id: number, still = true) => phoneAsker(() => still, id);
+
+void test("a phone moves the line and starts an entry, which stays whose it was", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    const begun: Waiting[] = [];
+    const { line, started, ask, nth } = lineOf(workspace, {
+      start: async (one) => {
+        begun.push(one);
+        await workspace(startRun(one.application, "codex"));
+      },
+    });
+    void ask(first);
+    await nth(1, t.signal);
+    await ask(second);
+    await ask(third, { phone: 7, allowed: () => true });
+    await line.move(third, second, phone(9));
+    assert.deepEqual(await order(line), [third, second]);
+    assert.equal(line.atWork(first), true);
+    assert.equal(line.atWork(third), false);
+    assert.equal(await line.startNow(third, phone(9)), true);
+    assert.equal(await line.startNow(second, phone(9)), true);
+    assert.deepEqual(
+      begun.map((one) => [one.application, one.phone]),
+      [
+        [third, { id: 7 }],
+        [second, undefined],
+      ],
+    );
+    started[0]?.end();
+  }),
+);
+
+void test("a phone the person removed moves, starts and goes on with nothing", LIMIT, (t) =>
+  inWorkspace(async (workspace) => {
+    const [first, second, third] = await three(workspace);
+    await workspace(joinLine(second, {}));
+    await workspace(joinLine(third, {}));
+    const { line, started, ask, nth } = lineOf(workspace);
+    void ask(first);
+    await nth(1, t.signal);
+    const failures: unknown[] = [];
+    const calls = reported(line, (error) => failures.push(error));
+    for (const press of [
+      calls.move(third, second, phone(7, false)),
+      calls.startNow(third, phone(7, false)),
+      calls.goOn(phone(7, false)),
+    ])
+      await assert.rejects(press, Refused);
+    assert.deepEqual(await order(line), [second, third]);
+    assert.deepEqual([started.length, line.waits(second), failures], [1, false, []]);
+    started[0]?.end();
+  }),
+);
+
+void test(
+  "a phone's press that fails is reported on the desktop, and the phone hears so",
+  LIMIT,
+  () =>
+    inWorkspace(async (workspace) => {
+      const [first] = await three(workspace);
+      const broken = new Error("the disk is full");
+      const { line } = lineOf(async () => {
+        throw broken;
+      });
+      const failures: unknown[] = [];
+      const calls = reported(line, (error) => failures.push(error));
+      await assert.rejects(calls.move(first, null, phone(7)), broken);
+      await assert.rejects(calls.startNow(first, phone(7)), broken);
+      await assert.rejects(calls.goOn(phone(7)), broken);
+      assert.deepEqual(failures, [broken, broken, broken]);
+    }),
+);
+
+void test(
+  "what a removed phone asked for leaves the line at once, and nothing else does",
+  LIMIT,
+  (t) =>
+    inWorkspace(async (workspace) => {
+      const [first, second, third] = await three(workspace);
+      // Asked for before a restart.
+      await workspace(joinLine(second, { phone: { id: 7 } }));
+      const { line, started, refused, ask, nth } = lineOf(workspace);
+      void ask(first, { phone: 7, allowed: () => true });
+      await nth(1, t.signal);
+      await ask(third, { phone: 9, allowed: () => true });
+      await line.leaveOf(7);
+      assert.deepEqual(await order(line), [third]);
+      // The turn at work ends as the phone's others do, which is no matter of the line.
+      assert.deepEqual([refused, line.atWork(first)], [[second], true]);
+      assert.equal(await line.placeOf(second), "out");
+      started[0]?.end();
+      (await nth(2, t.signal)).end();
+    }),
 );
 
 void test("a request that no longer stands joins nothing", LIMIT, (t) =>

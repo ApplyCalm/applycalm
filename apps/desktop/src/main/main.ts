@@ -331,7 +331,7 @@ function serveJobRuns(
 /** What each change tells the page and the person. A hidden test run draws no notification. */
 const tellingIn = (
   window: BrowserWindow,
-  of: Pick<TellingOptions, "workspace" | "settings" | "text" | "working">,
+  of: Pick<TellingOptions, "workspace" | "settings" | "text" | "runs">,
 ) =>
   telling(window, {
     ...of,
@@ -389,8 +389,7 @@ async function start(): Promise<void> {
   const workspace = openWorkspace(folder);
   // The tab is made before the runs are served, so a download asks them which application used it.
   let runs: JobRuns | undefined;
-  const working = () => runs?.anyWorking() ?? false;
-  const tell = tellingIn(window, { workspace, settings: settings.current, text, working });
+  const tell = tellingIn(window, { workspace, settings: settings.current, text, runs: () => runs });
   const { changed } = tell;
   const downloads = placeDownloads({
     workspace,
@@ -427,7 +426,7 @@ async function start(): Promise<void> {
   const active = watchActive(window, { ...last, background: inBackground });
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
-  phones = phonesIn(window, { ...last, settings, text, browser, runs, turned: tell.phonesTurned });
+  phones = phonesIn(window, { ...last, settings, text, browser, runs, tell });
   stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);

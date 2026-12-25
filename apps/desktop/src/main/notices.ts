@@ -2,9 +2,11 @@
 // thread: once for each thing an application waits on the person for, and never for what already
 // waited as the app started. A press opens the application.
 import { listApplications } from "@applycalm/core/applications";
-import { type Attention, attentionOf } from "@applycalm/core/attention";
+import type { Attention } from "@applycalm/core/attention";
+import { waitsOrNext } from "@applycalm/core/next-step";
 import { wake } from "@applycalm/core/settle";
 import type { NoticeMode } from "../shared/settings.ts";
+import type { WaitsNow } from "./waits-now.ts";
 import type { Workspace } from "./workspace.ts";
 
 export interface Banner {
@@ -13,6 +15,7 @@ export interface Banner {
 
 export interface NoticeOptions {
   readonly workspace: Workspace;
+  readonly waits: WaitsNow;
   readonly mode: () => NoticeMode;
   /** Whether the person has the app's window in front, where the page itself shows what waits. */
   readonly inFront: () => boolean;
@@ -100,7 +103,7 @@ export function notices(options: NoticeOptions): Notices {
     banners.set(application, { key, close: shut });
   };
   const look = async (application: number) => {
-    const waits = await workspace(attentionOf(application));
+    const waits = await options.waits(application);
     if (waits === undefined) {
       close(application);
       return;
@@ -123,7 +126,7 @@ export function notices(options: NoticeOptions): Notices {
   return {
     prime: async (applications) => {
       for (const application of applications) {
-        const waits = await workspace(attentionOf(application));
+        const waits = await workspace(waitsOrNext(application));
         if (waits !== undefined) count(application, waits.key);
       }
     },

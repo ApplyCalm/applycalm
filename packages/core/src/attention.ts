@@ -11,6 +11,7 @@ import { waitingQuestions } from "./questions.ts";
 import type { RunEndReason, RunEvent } from "./run-events.ts";
 import { runsOf, type StoredRun, waitingAsk } from "./runs.ts";
 import { waitingTailoring } from "./tailor.ts";
+import { askedTailoring } from "./tailor-ask.ts";
 
 export type AttentionKind =
   | "approval"
@@ -22,7 +23,8 @@ export type AttentionKind =
   | "form"
   | "ready"
   | "agent"
-  | "failed";
+  | "failed"
+  | "next";
 
 export interface Attention {
   readonly kind: AttentionKind;
@@ -124,6 +126,13 @@ const heldBack = (application: number, runs: readonly StoredRun[]) =>
     return { kind: "agent" as const, key: `hold:${hold.key}` };
   });
 
+/** Whether the agent works on the person's comments on the waiting CV changes of `application`. */
+const worksOnComments = (application: number, runs: readonly StoredRun[]) =>
+  Effect.gen(function* () {
+    if (runs.at(-1)?.state !== "working") return false;
+    return (yield* askedTailoring(application)) !== undefined;
+  });
+
 /** The first thing that waits on the person in `application` beside its agent's own requests. */
 const firstWait = (
   application: number,
@@ -146,7 +155,8 @@ const firstWait = (
     const fit = yield* waitingFit(application);
     if (fit !== undefined) return attention("fit", fit);
     const tailoring = yield* waitingTailoring(application);
-    if (tailoring !== undefined) return attention("cvChanges", tailoring.run);
+    if (tailoring !== undefined && !(yield* worksOnComments(application, runs)))
+      return attention("cvChanges", tailoring.run);
     return (yield* heldBack(application, runs)) ?? ofRuns(runs, due);
   });
 
@@ -171,17 +181,22 @@ function approvalOf(runs: readonly StoredRun[]): Attention | undefined {
 }
 
 /**
- * What `application` waits on the person for now, if anything. One that left work waits on nothing,
- * nor does one whose posting closed before the person applied, which settled it.
+ * Whether anything in `application` may wait on the person at all. Nothing does in one that left
+ * work or was deleted, nor in one whose posting closed before they applied, which settled it.
  */
+export const canWait = (application: number) =>
+  Effect.gen(function* () {
+    if (!AT_WORK.includes(yield* statusOf(application))) return false;
+    return !(yield* closedBeforeApplying(application));
+  }).pipe(Effect.catchTag("ApplicationNotFound", () => Effect.succeed(false)));
+
+/** What `application` waits on the person for now, if anything. */
 export const attentionOf = (application: number) =>
   Effect.gen(function* () {
-    const status = yield* statusOf(application);
-    if (!AT_WORK.includes(status)) return undefined;
-    if (yield* closedBeforeApplying(application)) return undefined;
+    if (!(yield* canWait(application))) return undefined;
     // The agent stands still until the person answers it, so its request comes first.
     const asked = approvalOf(yield* runsOf(application));
-    const due = status === "in_progress";
+    const due = (yield* statusOf(application)) === "in_progress";
     return asked ?? (yield* firstWait(application, { helpers: true, due }));
   }).pipe(
     // One the person deleted meanwhile waits on nothing either.

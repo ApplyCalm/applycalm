@@ -5,12 +5,14 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { after } from "node:test";
 import { type Invite, readInvite } from "@applycalm/core/phone-link/invite";
+import { waitsNow } from "../../src/main/waits-now.ts";
 import { PhoneAccess } from "../../src/main/phone-access.ts";
 import { PhoneCalls } from "../../src/main/phone-calls.ts";
 import { type LiveApp, PhoneLive } from "../../src/main/phone-live.ts";
 import { readSettings, settingsKeeper } from "../../src/main/settings-store.ts";
 import { openWorkspace, type Workspace } from "../../src/main/workspace.ts";
 import type { PairingShown } from "../../src/shared/phones.ts";
+import type { WaitingLine } from "../../src/shared/waiting-line.ts";
 import { hearsPast, inTime, scriptedPhone, type ScriptedPhone } from "../scripted-phone.ts";
 import { testFolder } from "./folder.ts";
 
@@ -21,6 +23,13 @@ after(() => Promise.all(desks.map((access) => access.quit())));
 interface Tabs {
   tabs: ReturnType<LiveApp["tabs"]>;
   ownSetup: boolean;
+}
+
+/** What the app's turns say of the line, with none under way until a test says so. */
+interface Turns {
+  line: WaitingLine;
+  readonly busy: Set<number>;
+  removed: (phone: number) => Promise<void>;
 }
 
 /** The app around the live tab as `tabs` has it. A page needs Electron (phone-seat.e2e.ts). */
@@ -38,6 +47,27 @@ export const liveWith = (tabs: Tabs) =>
     watchTab: () => assert.fail("There is no page to watch"),
   });
 
+/** The turns of a test, none of which works until it says so, and the moment a next step stands. */
+function quietTurns(workspace: Workspace, changed: (application: number) => void) {
+  const nobody: WaitingLine = { running: null, pages: 0, entries: [] };
+  const turns: Turns = { line: nobody, busy: new Set(), removed: async () => undefined };
+  const moments: (() => void)[] = [];
+  const options = {
+    waits: waitsNow({
+      workspace,
+      busy: (application) => turns.busy.has(application),
+      later: (then) => moments.push(then),
+      changed,
+    }),
+    line: async () => turns.line,
+    removed: (phone: number) => turns.removed(phone),
+  };
+  const moment = () => {
+    for (const then of moments.splice(0)) then();
+  };
+  return { turns, moment, options };
+}
+
 const root = testFolder("phone-desk");
 export const HERE = "127.0.0.1";
 
@@ -49,6 +79,10 @@ export interface Desk {
   readonly calls: PhoneCalls;
   /** The tabs and the own setup as the app has them. `tabsChanged` tells of a change. */
   readonly live: Tabs;
+  /** The turns as the app has them. `jobChanged` tells of a change. */
+  readonly turns: Turns;
+  /** Lets the moment pass that a next step has to stand still for. */
+  readonly moment: () => void;
   /** Makes each use of the workspace wait from now on, until what it answers is called. */
   readonly holdWorkspace: () => () => void;
   /** Ends a wait a test began and did not end, as it failed first. */
@@ -75,12 +109,15 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
   let told = 0;
   let hold = Promise.withResolvers<void>();
   hold.resolve();
+  const held: Workspace = async (effect) => {
+    await hold.promise;
+    return workspace(effect);
+  };
+  const quiet = quietTurns(held, (application) => access.jobChanged(application));
   const access = new PhoneAccess({
     data,
-    workspace: async (effect) => {
-      await hold.promise;
-      return workspace(effect);
-    },
+    workspace: held,
+    ...quiet.options,
     settings: settingsKeeper(file, settings),
     addresses: () => desk.addresses,
     makeCall: (call, caller) => calls.make(call, caller, workspace),
@@ -99,6 +136,8 @@ export async function deskOn(data = mkdtempSync(join(root, "data-"))): Promise<D
     workspace,
     calls,
     live,
+    turns: quiet.turns,
+    moment: quiet.moment,
     holdWorkspace: () => {
       hold = Promise.withResolvers();
       return hold.resolve;

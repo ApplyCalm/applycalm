@@ -21,14 +21,20 @@ export function SheetHead({ children }: { readonly children: ReactNode }) {
   );
 }
 
+interface SheetCancelProps {
+  /** What the button says where a press in the sheet has already done something. */
+  readonly label?: string;
+  readonly onClose: () => void;
+}
+
 /** Cancel under a sheet's rows. */
-export function SheetCancel({ onClose }: { readonly onClose: () => void }) {
+export function SheetCancel({ label, onClose }: SheetCancelProps) {
   const { t } = useTranslation();
   return (
     <>
       <Hairline />
       <View style={{ padding: SPACE.xl, paddingTop: SPACE.l }}>
-        <Button label={t("action.cancel")} onPress={onClose} />
+        <Button label={label ?? t("action.cancel")} onPress={onClose} />
       </View>
     </>
   );

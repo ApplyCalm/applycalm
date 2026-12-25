@@ -2,147 +2,30 @@
 // removed by then, the app may have started again, and the person may have the tab. The store, the
 // settings and Phone access are the real ones. Made-up data only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { test } from "node:test";
-import { setImmediate } from "node:timers/promises";
-import { addApplication, recordJob, statusOf } from "@applycalm/core/applications";
+import { statusOf } from "@applycalm/core/applications";
 import { startFromWords } from "@applycalm/core/messages";
-import { pairPhone } from "@applycalm/core/paired-devices";
-import { endRun, runsOf, startRun } from "@applycalm/core/runs";
+import { endRun, startRun } from "@applycalm/core/runs";
 import { waitingLine } from "@applycalm/core/waiting-line";
-import { type FakeEnd, fakeHarness } from "@applycalm/harness-bridge/fake-harness";
 import { phoneAsker } from "../../src/main/asker.ts";
 import { askedBy } from "../../src/main/fill-control.ts";
-import { type JobRuns, jobRuns } from "../../src/main/job-run.ts";
-import type { KeptPages } from "../../src/main/kept-tabs.ts";
 import { requestOrder } from "../../src/main/job-request-order.ts";
 import { phoneJob } from "../../src/main/phone-job.ts";
-import { phoneTries } from "../../src/main/phone-retry.ts";
-import type { Workspace } from "../../src/main/workspace.ts";
-import { addSupportCv, approvedFill, confirm, JOB, LINK, ORCHARD } from "./approved-fill.ts";
-import { emptyServer, setup, words } from "./job-run-setup.ts";
+import { approvedFill, LINK, ORCHARD } from "./approved-fill.ts";
 import { type Desk, deskOn } from "./phone-desk.ts";
 import { NO_TAB, viewOf } from "./phone-view.ts";
+import {
+  readJob,
+  SEARCH,
+  started,
+  type Started,
+  phoneAnswers,
+  phoneTriesAgain,
+  notes,
+  withPhone,
+} from "./phone-line-setup.ts";
 
 const LIMIT = { timeout: 20_000 };
-const SEARCH = { recipient: { searchModel: null } };
-
-/** A tab for every application, which no turn of these tests reaches. */
-const kept: KeptPages = {
-  take: () => undefined,
-  room: () => true,
-  waiting: () => 0,
-  given: () => undefined,
-  agentTabs: () => [],
-  showsAgents: () => true,
-};
-
-const newPhone = ({ workspace }: Desk) =>
-  workspace(pairPhone({ name: "Rana’s phone", publicKey: new Uint8Array(randomBytes(32)) }));
-
-/** An application whose CV is to be proposed next, which opens no page. */
-async function readJob(workspace: Workspace, folder: string): Promise<number> {
-  const job = { company: null, roleTitle: null, location: null, sourceUrl: LINK };
-  const application = await workspace(addApplication({ ...job, status: "in_progress" }));
-  await workspace(recordJob(folder, application, JOB));
-  await confirm(workspace, application, ORCHARD);
-  return application;
-}
-
-/** One start of the app, whose agent works on `first` until `release` when `atWork`. */
-async function started(desk: Desk, signal: AbortSignal, atWork = true) {
-  const { workspace, access, data } = desk;
-  const folder = `${data}/workspace`;
-  const over = Promise.withResolvers<void>();
-  // A test that failed leaves no turn at work, so its process ends.
-  signal.addEventListener("abort", () => over.resolve());
-  const ends: FakeEnd[] = atWork ? [{ released: () => over.promise }] : [];
-  const base = await setup(workspace, folder, () => fakeHarness([], ends.shift() ?? {}));
-  const forms = new Map<number, ReadonlySet<string>>();
-  const heldForms = (application: number) => forms.get(application) ?? new Set<string>();
-  const phoneAllowed = (phone: number) => access.allowed(phone);
-  const options = { ...base.options, changed: () => undefined, kept, heldForms, phoneAllowed };
-  const jobs = jobRuns(options);
-  assert.ok(jobs.line);
-  const until = async (done: () => boolean | Promise<boolean>): Promise<void> => {
-    if (await done()) return;
-    signal.throwIfAborted();
-    await setImmediate();
-    return until(done);
-  };
-  const first = base.application;
-  const turn = { application: first, link: LINK, turn: words(LINK), tools: emptyServer };
-  const going = atWork ? jobs.turnThenFit(turn) : Promise.resolve();
-  if (atWork) await until(() => jobs.working(first));
-  const count = async (application: number) => (await workspace(runsOf(application))).length;
-  return {
-    folder,
-    first,
-    forms,
-    heldForms,
-    jobs,
-    line: jobs.line,
-    until,
-    count,
-    release: async () => {
-      over.resolve();
-      await going;
-    },
-    /** Waits until `application` has more runs than `before` and its turns are over. */
-    began: (application: number, before: number) =>
-      until(async () => (await count(application)) > before && !jobs.goingOn(application)),
-    /** Waits until the line is empty and nobody is at work. */
-    quiet: () =>
-      until(async () => {
-        const { running, entries } = await (jobs.line?.view() ?? assert.fail("There is a line"));
-        return running === null && entries.length === 0;
-      }),
-  };
-}
-type Started = Awaited<ReturnType<typeof started>>;
-
-/** What a phone's answer on `application` starts once it is kept. */
-async function phoneAnswers({ access }: Desk, jobs: JobRuns, application: number, phone: number) {
-  const still = (await access.allowed(phone)) ?? assert.fail("The phone is allowed");
-  const current = askedBy(phoneAsker(still, phone), jobs.stillCurrent(application));
-  await jobs.goOnUnlessAtWork(application, LINK, current);
-}
-
-/** A phone's Try again on `application`, as job-ipc.ts carries it out. */
-async function phoneTriesAgain(desk: Desk, app: Started, application: number, phone: number) {
-  const { workspace, access } = desk;
-  const { jobs, heldForms: formsOf } = app;
-  const still = (await access.allowed(phone)) ?? assert.fail("The phone is allowed");
-  const asked = askedBy(phoneAsker(still, phone), jobs.stillCurrent(application));
-  const services = { workspace, held: { any: () => false, formsOf }, runs: jobs };
-  const view = await viewOf(workspace, application, { turnDue: true });
-  const current = await phoneTries(services, view, asked);
-  const { sourceUrl } = await linkOf(workspace, application);
-  await jobs.goOn(application, sourceUrl, sourceUrl === null ? SEARCH : undefined, current);
-}
-
-const linkOf = async (workspace: Workspace, application: number) =>
-  (await viewOf(workspace, application)).application;
-
-/** The notes that a due turn of `application` never started, beside which Try again shows. */
-const notes = async (workspace: Workspace, application: number) =>
-  (await workspace(runsOf(application)))
-    .flatMap(({ events }) => events)
-    .filter((event) => event.kind === "ended" && event.reason === "stopped").length;
-
-/** Phone access turned on, with one phone, until `body` is over. */
-async function withPhone(body: (desk: Desk, phone: number) => Promise<void>): Promise<void> {
-  const desk = await deskOn();
-  try {
-    await desk.access.turn(true);
-    // With a CV to propose, an application whose job is read has a turn due.
-    await addSupportCv(desk.workspace);
-    await body(desk, await newPhone(desk));
-    assert.deepEqual(desk.faults, []);
-  } finally {
-    await desk.access.quit();
-  }
-}
 
 void test("an answer from a phone waits at the front while another application works", LIMIT, (t) =>
   withPhone(async (desk, phone) => {
@@ -203,6 +86,32 @@ for (const [what, happens] of Object.entries(NO_LONGER))
         assert.equal(await app.line.placeOf(answered), "out");
       }),
   );
+
+void test("what a phone asked for leaves the line as the person removes it", LIMIT, (t) =>
+  withPhone(async (desk, phone) => {
+    const { workspace } = desk;
+    const app = await started(desk, t.signal);
+    desk.turns.removed = (removed) => app.line.leaveOf(removed);
+    const [asked, answered] = [
+      await readJob(workspace, app.folder),
+      await readJob(workspace, app.folder),
+    ];
+    await app.jobs.goOnUnlessAtWork(asked, LINK);
+    await phoneAnswers(desk, app.jobs, answered, phone);
+    await desk.access.remove(phone);
+    const left = async () => (await app.line.placeOf(answered)) === "out";
+    await app.until(left);
+    // Another application still works, and the computer offers Try again already.
+    assert.equal(app.jobs.working(app.first), true);
+    assert.equal(await notes(workspace, answered), 1);
+    assert.equal(await workspace(statusOf(answered)), "needs_you");
+    assert.deepEqual(await workspace(waitingLine), [{ application: asked, handedBack: false }]);
+    const before = await app.count(asked);
+    await app.release();
+    await app.began(asked, before);
+    await app.quiet();
+  }),
+);
 
 for (const [what, happens, starts] of [
   ["removed since", (desk: Desk, phone: number) => desk.access.remove(phone), 0],

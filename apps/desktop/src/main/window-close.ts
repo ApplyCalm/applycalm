@@ -5,6 +5,7 @@ import type { i18n } from "i18next";
 import { iconShows, type ShowIcon, systemIcon } from "./app-icon.ts";
 import { type ServedPhones, servePhones } from "./phones-ipc.ts";
 import type { SettingsKeeper } from "./settings-store.ts";
+import type { Telling } from "./telling.ts";
 import { stayOpen, type StayOpen, untilAgreed } from "./stay-open.ts";
 
 interface CloseOptions {
@@ -20,7 +21,8 @@ interface CloseOptions {
   readonly icon?: ShowIcon | undefined;
 }
 
-export type AwayOptions = Parameters<typeof servePhones>[1] & Omit<CloseOptions, "needed">;
+export type AwayOptions = Omit<Parameters<typeof servePhones>[1], "turned" | "waits"> &
+  Omit<CloseOptions, "needed"> & { readonly tell: Pick<Telling, "phonesTurned" | "waits"> };
 
 export interface PhonesAway extends ServedPhones {
   /** Hears that the window is opened again. */
@@ -97,12 +99,13 @@ function staysAfterClose(window: BrowserWindow, options: CloseOptions): StayOpen
 
 /** Phone access, with the window that can close while it is on. */
 export function servePhonesAway(window: BrowserWindow, options: AwayOptions): PhonesAway {
+  const { tell } = options;
   let phones: ServedPhones | undefined;
   const stays = staysAfterClose(window, { ...options, needed: () => phones?.on() ?? false });
   const turned = () => {
-    options.turned();
+    tell.phonesTurned();
     stays.turned();
   };
-  phones = servePhones(window, { ...options, turned });
+  phones = servePhones(window, { ...options, turned, waits: tell.waits });
   return { ...phones, opened: stays.opened };
 }

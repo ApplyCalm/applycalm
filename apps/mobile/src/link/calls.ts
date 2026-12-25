@@ -29,7 +29,7 @@ export class Calls {
   make(
     send: (call: FromPhone) => Promise<void>,
     name: CallName,
-    input: Schema.Json,
+    input: Schema.Json | undefined,
   ): Promise<CallEnd> {
     this.#last += 1;
     const id = this.#last;
@@ -39,7 +39,9 @@ export class Calls {
         stopWaiting();
         resolve(end);
       });
-      send({ type: "call", id, name, input }).catch(() => this.#end(id, { state: "unknown" }));
+      // The computer takes a call that needs no input only without one, and `null` is one.
+      const call = { type: "call", id, name, ...(input === undefined ? {} : { input }) } as const;
+      send(call).catch(() => this.#end(id, { state: "unknown" }));
     });
   }
 

@@ -66,6 +66,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
 - 2026-12-25 A fallback agent can start new applications while the usual one is at its usage limit, and can take over an application that ended at one when the person presses that. Settings has none until the person picks it. The app starts it only when the page named it.
 - 2026-12-25 Install waits for the whole check of the tools, a cancelled install says so until its tool is checked again, and a newer Codex found by one account drops what the older one told the others.
+- 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).
 - 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
 - 2026-12-25 The score of the world's forms counts a field only when it holds its whole answer, and reads a form's words more strictly. A name, an amount and a CV each have to go where the form asks for them. It is 192 of 215.
 - 2026-12-25 The score has 38 more public forms: Oracle Recruiting Cloud 19 of 19, SAP SuccessFactors 51 of 51 and nineteen countries 192 of 215. Oracle and SAP show a visitor their first page alone.
@@ -95,4 +96,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The second press of a double one on the phone goes neither through a sheet that comes nor through one that closed.
 - 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
 - 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
-- 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.

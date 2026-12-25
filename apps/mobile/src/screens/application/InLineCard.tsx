@@ -1,0 +1,47 @@
+import Play from "lucide-react-native/icons/play";
+import { useTranslation } from "react-i18next";
+import { View } from "react-native";
+import { Button } from "../../parts/Button.tsx";
+import { Card } from "../../parts/Card.tsx";
+import { Marked } from "../../parts/Marked.tsx";
+import { Words } from "../../parts/Words.tsx";
+import { SPACE } from "../../theme/tokens.ts";
+import { useLink } from "../../use.ts";
+import { type LineRow, lineRows } from "../line-rows.ts";
+import { reasonOf, stopsOf, WAITS } from "../line-words.ts";
+import type { CardOf } from "./card.ts";
+
+/** Where the application stands in the line. The list tells of it, and can come after the job. */
+function useLineRow(application: string): LineRow | undefined {
+  const view = useLink();
+  const line = view.state === "paired" ? view.line : undefined;
+  return line && lineRows(line).find((row) => row.application === application);
+}
+
+/** The next turn waits in the line for the agent at work. The person can start it now or take it
+ * out. */
+export function InLineCard({ job: { application }, open, off }: CardOf) {
+  const { t } = useTranslation();
+  const row = useLineRow(application);
+  const stops = row && stopsOf(t, row);
+  return (
+    <Card>
+      <View style={{ gap: SPACE.l, padding: SPACE.l }}>
+        <Marked {...WAITS} size="body" text={row ? reasonOf(t, row) : t("line.waits")} />
+        {row?.room === false ? <Words tone="inkMuted">{t("needs.noRoom")}</Words> : null}
+        {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
+        <Button
+          icon={Play}
+          label={t("line.start")}
+          disabled={off || row?.room !== true}
+          onPress={() => void open.press({ name: "startWaiting", input: application })}
+        />
+        <Button
+          label={t("line.remove")}
+          disabled={off}
+          onPress={() => void open.press({ name: "stopJob", input: { application, inLine: true } })}
+        />
+      </View>
+    </Card>
+  );
+}

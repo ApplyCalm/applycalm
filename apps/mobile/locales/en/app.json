@@ -79,7 +79,6 @@
     "awayHelp": "Check that it is awake and that ApplyCalm is running there with Phone access on. At home, both need the same network, and your phone’s settings must let ApplyCalm use the local network. Away from home, both need Tailscale, a separate app. ApplyCalm’s Settings on the computer say how to set it up, under Phones. This phone keeps trying.",
     "awayShort": "Not connected, so this list may be old. Check that your computer is awake. If you are out, turn on Tailscale.",
     "calling": "Connecting again…",
-    "inLine": "Waits its turn",
     "onComputer": "Only on your computer",
     "newApplication": "New application",
     "question": "The agent has a question for you",
@@ -91,7 +90,14 @@
     "approval": "The agent needs your yes or no to go on",
     "ready": "Ready for you to review and submit",
     "agent": "The agent needs you to continue",
-    "failed": "The agent stopped before it finished"
+    "failed": "The agent stopped before it finished",
+    "next": "The next step has not started",
+    "workingOn": "Working on",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "done": "Done",
+    "change": "Options for {{role}}",
+    "noRoom": "ApplyCalm keeps no more pages open. Finish an application and mark it as applied, or archive one on your computer if you no longer want it."
   },
   "question": {
     "original": "Your saved answer in {{language}}",
@@ -226,6 +232,17 @@
     "stop": "Stop"
   },
   "line": {
+    "title": "Waiting line",
+    "waits": "Waits its turn",
+    "startsAfter": "Starts after {{name}}",
+    "placeOf": "Place {{place}} of {{total}} in the line",
+    "waitsForRoom": "Waits for room",
+    "notStarted": "Not started yet",
+    "afterRestart": "These waited when ApplyCalm closed. None of them starts until you press Continue.",
+    "goOn": "Continue",
+    "start": "Start now",
+    "stopsNamed": "Start now stops the agent's work on {{name}}.",
+    "stopsOther": "Start now stops the agent's work on another application.",
     "remove": "Remove from the line"
   },
   "job": {

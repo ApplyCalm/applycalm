@@ -216,6 +216,12 @@ void test("a phone sees the changes to approve, those the person turned off, and
   assert.deepEqual([asked?.off, asked?.asked, asked?.proposal], [[0], true, 2]);
   // The line of the CV a comment is on stays on the computer.
   assert.deepEqual(asked?.comments, [{ index: 0, text: "Shorter." }]);
+  // The agent works on them, so nothing waits on the person, who may still approve the changes.
+  const answers = await workspace(startRun(application, "codex"));
+  const meanwhile = await seen();
+  assert.deepEqual([meanwhile.waits, meanwhile.cvChanges?.asked], [null, true]);
+  await workspace(endRun(answers, "ended", { kind: "ended", reason: "byPerson" }));
+  assert.equal((await seen()).waits, "cvChanges");
   assert.equal(first.cvSaved, false);
   await workspace(approveTailoring(application, [], "resume.pdf"));
   const last = await seen();

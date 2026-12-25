@@ -8,11 +8,13 @@ import { writtenFromRight } from "./languages.ts";
 import type { LinkView } from "./link/phone-link.ts";
 import type { JobShown, OpenJob } from "./jobs/open-job.ts";
 import type { JobTabs } from "./live/tabs.ts";
-import { desk, link, livePage, liveTabs, settings } from "./phone.ts";
+import { desk, linePresses, link, livePage, liveTabs, settings } from "./phone.ts";
 import type { SettingsView } from "./settings/app-settings.ts";
 
 export const useLink = (): LinkView => useSyncExternalStore(link.listen, link.view);
 export const useSettings = (): SettingsView => useSyncExternalStore(settings.listen, settings.view);
+
+export const useLinePresses = () => useSyncExternalStore(linePresses.listen, linePresses.shown);
 
 /** An application as the phone last read it, and what the person can do with it. */
 export function useJob(application: string): JobShown & { readonly open: OpenJob } {

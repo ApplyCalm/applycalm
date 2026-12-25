@@ -48,6 +48,17 @@ export const wake = (application: number) =>
     return woken.length > 0;
   });
 
+/** The applications the person put aside: settled, or snoozed until later. */
+export const resting = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const at = isoAt(yield* Clock.currentTimeMillis);
+  const rows = yield* sql<{ id: number }>`
+    SELECT application_id AS id FROM thread_state
+    WHERE settled_at IS NOT NULL OR snoozed_until > ${at}
+  `;
+  return new Set(rows.map(({ id }) => id));
+});
+
 /**
  * The active applications with no activity since `since`: no change, run or message of theirs, no
  * snooze that ended and no return by the person. One pinned, asleep or at work is never among

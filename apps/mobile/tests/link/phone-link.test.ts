@@ -64,16 +64,31 @@ void test(
     }),
 );
 
-void test("the phone hears that an application waits in the line for its turn", LIMIT, () =>
+void test("the phone has the line and what is at work, as the computer said them last", LIMIT, () =>
   here(async (at) => {
     const guest = await paired(at);
-    const waiting = { ...ROW, kind: "failed", inLine: true } as const;
-    await guest.end.send(needs(waiting));
-    const heard = await until(() => {
+    const { company, role } = ROW;
+    const line = {
+      running: { application: "7", company, role },
+      entries: [{ application: "8", company: null, role: null, why: "turn", room: true }],
+    } as const;
+    const atWork = [{ application: "7", company, role, working: true }] as const;
+    await guest.end.send({ ...needs(), line, atWork });
+    const heard = () => {
       const view = at.link.view();
-      return view.state === "paired" ? view.waiting : undefined;
-    });
-    assert.deepEqual(heard, [waiting]);
+      return view.state === "paired" ? view : undefined;
+    };
+    await until(() => heard()?.waiting?.length === 0);
+    assert.deepEqual([heard()?.line, heard()?.atWork], [line, atWork]);
+    // It stays before the person, as from before, while the phone is away.
+    at.link.back();
+    assert.deepEqual([heard()?.line, heard()?.old], [line, true]);
+    at.link.front();
+    const again = await at.computer.guest(2);
+    await again.end.allow(at.computer.place);
+    await again.end.send(needs(ROW));
+    await until(() => heard()?.waiting?.length === 1);
+    assert.deepEqual([heard()?.line, heard()?.atWork], [undefined, undefined]);
   }),
 );
 

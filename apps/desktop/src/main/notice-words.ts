@@ -32,6 +32,7 @@ export function noticeWords(
     ready: t("notice.ready"),
     agent: t("notice.agent"),
     failed: t("notice.failed"),
+    next: t("notice.next"),
   };
   return { title: titles[kind], body: aboutWords(t, named) };
 }

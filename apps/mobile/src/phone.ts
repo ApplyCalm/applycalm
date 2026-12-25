@@ -1,5 +1,6 @@
 // The one connection and the one set of choices of this app, on the phone's own safe.
 import { JobDesk } from "./jobs/desk.ts";
+import { LinePresses } from "./jobs/line-presses.ts";
 import type { Clock } from "./link/clock.ts";
 import { PhoneLink } from "./link/phone-link.ts";
 import { phoneCrypto } from "./native/phone-crypto.ts";
@@ -19,6 +20,7 @@ const clock: Clock = {
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
 export const landing = new Landing(clock);
 export const desk = new JobDesk(link);
+export const linePresses = new LinePresses(link);
 export const liveTabs = new LiveTabs(link, clock);
 const cut = new Set<number>();
 // Another computer's tabs can have the same numbers.

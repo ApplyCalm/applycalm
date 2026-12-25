@@ -23,7 +23,10 @@ export const LOOK_MS = 10_000;
 const [FIRST_PORT, LAST_PORT] = [20_000, 32_000];
 const PORTS_TRIED = 20;
 
-export interface PhoneAccessOptions extends Pick<GuestsOptions, "makeCall" | "live"> {
+export interface PhoneAccessOptions extends Pick<
+  GuestsOptions,
+  "makeCall" | "live" | "waits" | "line" | "removed"
+> {
   /** The app's data folder, which holds this computer's key. */
   readonly data: string;
   readonly workspace: Workspace;
@@ -47,13 +50,8 @@ export class PhoneAccess {
 
   constructor(options: PhoneAccessOptions) {
     this.#options = options;
-    const { workspace, makeCall, live, changed, failed } = options;
     this.#guests = new PhoneGuests({
-      workspace,
-      makeCall,
-      live,
-      changed,
-      failed,
+      ...options,
       place: () => ({ ...this.#listener.place, ...computerName(hostname()) }),
     });
     this.#listener = this.#newListener();
