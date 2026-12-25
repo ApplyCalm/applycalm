@@ -121,7 +121,7 @@ void test(
     // The read shows both buttons, the first still in its place and the second at the form's end.
     const names = [...tree.matchAll(/- '?button "([^"]*)"/g)].map(([, shown]) => shown);
     assert.deepEqual([names[1], names.at(-1)], ["[hidden]", "[hidden]"], tree);
-    for (const picked of ["Town Hall", "Mill Office", "Grove Hall"])
+    for (const picked of ["Town Hall", "Mill Office", "Grove Hall", "1971"])
       assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
   },
 );
