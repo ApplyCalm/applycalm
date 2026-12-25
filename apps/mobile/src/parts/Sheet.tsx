@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { landing } from "../phone.ts";
 import { useColours, useShade } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, SPACE, WIDEST } from "../theme/tokens.ts";
+import { Cover } from "./Cover.tsx";
 
 interface SheetProps {
   /** What it shows, by a name of its own, where one sheet shows one thing after another. */
@@ -61,6 +62,7 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
           </View>
         </View>
       </KeyboardAvoidingView>
+      <Cover />
     </Modal>
   );
 }

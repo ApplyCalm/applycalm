@@ -14,8 +14,8 @@ function useLeaving(): boolean {
   return leaving;
 }
 
-/** Lies over the applications in the picture an iPhone keeps for its app switcher. Android takes
- * none (native-code.ts). */
+/** Lies over the applications in the picture an iPhone keeps for its app switcher. A sheet lies over
+ * the whole app, so it has its own. Android takes no picture (native-code.ts). */
 export function Cover() {
   const colours = useColours();
   if (!useLeaving()) return null;
