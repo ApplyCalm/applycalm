@@ -2,12 +2,12 @@
 // field's value is where only the person gives it (README; ARCHITECTURE §4.4). A change here is the
 // owner's to read line by line (AGENTS.md, rule 28).
 import type { Frame, Page } from "playwright-core";
-import { elementLinesOf, elementsOf, type Seen, tellsHow, withLists } from "./elements.ts";
+import { elementLinesOf, type Seen, tellsHow, withLists } from "./elements.ts";
 import { type Element as Control, onlyTheirs } from "./guard/act.ts";
 import { asksForOne, isPartOfId } from "./guard/id-parts.ts";
 import { controlOfRef } from "./labelled-control.ts";
+import type { Labelled } from "./labelled.ts";
 import { ofPage } from "./labelled-found.ts";
-import { isOwnRef } from "./labelled-refs.ts";
 import { BATCH, withElement } from "./links.ts";
 import {
   askedBy,
@@ -18,7 +18,7 @@ import {
   marksOnPage,
   readEachMarks,
 } from "./opens-list.ts";
-import { cutName, endsOf, type Field } from "./values.ts";
+import { cutName, endsOf, type Field, keyOf } from "./values.ts";
 import { kitOnPage } from "./written.ts";
 
 // Each element a read may show as a button.
@@ -74,11 +74,6 @@ function mayOpenIn(frames: readonly (readonly Marks[] | undefined)[]): (name: st
 /** A button of the read that opens a list, or may, with no marks when the page didn't tell. */
 type Opening = readonly [ref: string, marks: Marks | undefined];
 
-/** The ref made up for the button on the line at `index`, which the read gave none. */
-const atLine = (index: number) => `line${index}`;
-// A button's role and name on its line, before its attributes.
-const BUTTON_KEY = /^( *- '?button(?: "(?:[^"\\]|\\.)*")?)/;
-
 /** Those of the buttons `refs` name that open a list, or nothing when one of them is gone. */
 async function openingOf(tab: Page, refs: readonly string[]): Promise<Opening[] | undefined> {
   const found: Opening[] = [];
@@ -112,9 +107,17 @@ function onlyAsks(words: string): boolean {
 const WORDS = /[\p{L}\p{N}]/u;
 // A digit in a question is an answer, as in "Number 5".
 const DIGIT = /\p{N}/u;
+// One word as short as this, or a last one of a few capitals, may be a series or a code a list
+// offers, as "AN" is, though it names a part of an ID in some language.
+const CODE = /^[\p{Lu}\p{Ll}]{1,2}$|(?:^| )\p{Lu}{1,4}$/u;
+const namesPart = (words: string): boolean => isPartOfId(words) && !CODE.test(words);
 /** Whether `words` on a button are no answer: how to choose one, or only what is asked. */
 const isUnpicked = (words: string): boolean =>
-  tellsHow(words) || (!DIGIT.test(words) && (isPartOfId(words) || onlyAsks(words)));
+  tellsHow(words) || (!DIGIT.test(words) && (namesPart(words) || onlyAsks(words)));
+
+/** Whether `label`, all of a button's name, only asks, so it holds no answer in other words. */
+const isQuestion = (label: string): boolean =>
+  isUnpicked(label) || (!DIGIT.test(label) && /[?？؟]\s*$/u.test(label));
 
 /**
  * What of `name`, the name of a button that opens a list, the read hides: the answer it shows, all
@@ -132,7 +135,9 @@ export function answerIn(name: string, marks: Marks | undefined): readonly strin
       .trim();
     return !WORDS.test(more) || isUnpicked(more) ? [] : [name];
   }
-  if (label === name) return [value];
+  // A label may hold the answer in other words than the button shows it in.
+  if (label === name) return isQuestion(name) ? [value] : [name];
+  if (label !== undefined && DIGIT.test(label)) return [name];
   const rest = name.slice(label?.length ?? 0).replace(/^[^\p{L}\p{M}\p{N}]+/u, "");
   const hides = label === undefined ? [value] : [rest, value];
   const kept = cutName(name, hides)?.replace(/\[hidden\]$/, "");
@@ -171,80 +176,66 @@ async function isTheirs(
   return lookup.gone ? undefined : lookup.value;
 }
 
-/**
- * What the read shows of each button of `opening`, asked by the words of its label. One with no ref,
- * as a button that takes no press has none, is read in `tree` with a ref made up for its line, and
- * without the controls the page hides, which would part it from its question (labelled-tree.ts).
- */
-function askedOf(
-  tree: string,
+/** What the read hides of each button of `opening` that is the person's, or nothing when one went. */
+async function hidesOf(
+  tab: Page,
   seen: ReadonlyMap<string, Seen>,
   opening: readonly Opening[],
-  nameOf: (ref: string) => string,
-): (ref: string) => Seen | undefined {
-  const lists = new Map(
-    opening.map(([ref, marks]) => [
-      ref,
-      marks === undefined ? partAtStart(nameOf(ref)) : askedBy(nameOf(ref), marks),
-    ]),
-  );
-  const byRef = withLists(seen, lists);
-  if (opening.every(([ref]) => seen.has(ref))) return (ref) => byRef.get(ref);
-  const lines = tree.split("\n");
-  for (const { index, ref } of elementLinesOf(tree)) {
-    const line = lines[index] ?? "";
-    if (ref !== undefined && isOwnRef(ref)) lines[index] = "";
-    else if (lists.has(atLine(index)))
-      lines[index] = line.replace(BUTTON_KEY, `$1 [ref=${atLine(index)}]`);
-  }
-  const byLine = elementsOf(lines.join("\n"), lists);
-  return (ref) => byRef.get(ref) ?? byLine.get(ref);
-}
-
-/**
- * Each button of `tree` that shows an answer only the person gives, and what the read hides of it,
- * or nothing when one of its buttons went while it was read.
- */
-export async function captionsOf(
-  tab: Page,
-  tree: string,
-  seen: ReadonlyMap<string, Seen>,
-): Promise<Field[] | undefined> {
-  const lines = elementLinesOf(tree);
-  if (!lines.some((line) => line.seen.role === "button")) return [];
-  const mayOpen = mayOpenIn(await Promise.all(tab.frames().map(buttonsOf)));
-  const buttons = new Map(
-    lines.flatMap(({ index, ref = atLine(index), seen: { role, name } }) =>
-      role === "button" && mayOpen(name) ? [[ref, name] as const] : [],
+): Promise<ReadonlyMap<string, readonly string[]> | undefined> {
+  if (opening.length === 0) return new Map();
+  const nameOf = (ref: string) => seen.get(ref)?.name ?? "";
+  const asked = withLists(
+    seen,
+    new Map(
+      opening.map(([ref, marks]) => [
+        ref,
+        marks === undefined ? partAtStart(nameOf(ref)) : askedBy(nameOf(ref), marks),
+      ]),
     ),
   );
-  const [refs, bare] = [[...buttons.keys()], (ref: string) => !seen.has(ref)];
-  const found = await openingOf(
-    tab,
-    refs.filter((ref) => !bare(ref)),
-  );
-  if (found === undefined) return undefined;
-  const opening = [...found, ...refs.filter(bare).map((ref): Opening => [ref, undefined])];
-  if (opening.length === 0) return [];
-  const nameOf = (ref: string) => buttons.get(ref) ?? "";
-  const asked = askedOf(tree, seen, opening, nameOf);
   const theirs = new Map<string, readonly string[]>();
   for (const button of opening) {
     const [ref, marks] = button;
+    const [own, by] = [seen.get(ref), asked.get(ref)];
     const hides = answerIn(nameOf(ref), marks);
-    const by = asked(ref);
-    if (by === undefined || hides.length === 0) continue;
-    const own = seen.get(ref) ?? { ...by, name: nameOf(ref) };
+    if (own === undefined || by === undefined || hides.length === 0) continue;
     const persons = await isTheirs(tab, button, { seen: own, asked: by });
     if (persons === undefined) return undefined;
     if (persons) theirs.set(ref, hides);
   }
-  if (theirs.size === 0) return [];
+  return theirs;
+}
+
+/**
+ * Each button of `tree` that shows an answer only the person gives, and what the read hides of it,
+ * or nothing when one of its buttons went while it was read. One with no ref, as a button that takes
+ * no press has none, can't be asked, so it is hidden as a field with none is. One in `known`, which
+ * an earlier read hid by the same role and name, stays hidden whatever its page now says around it.
+ */
+export async function captionsOf(
+  tab: Page,
+  { tree, seen }: Labelled,
+  known: ReadonlyMap<string, string>,
+): Promise<Field[] | undefined> {
+  const lines = elementLinesOf(tree).filter((line) => line.seen.role === "button");
+  if (lines.length === 0) return [];
+  const mayOpen = mayOpenIn(await Promise.all(tab.frames().map(buttonsOf)));
+  const isKnown = ({ ref, seen: shown }: (typeof lines)[number]) =>
+    ref !== undefined && known.get(ref) === keyOf(shown);
+  const buttons = lines.filter((line) => isKnown(line) || mayOpen(line.seen.name));
+  const opening = await openingOf(
+    tab,
+    buttons.flatMap(({ ref }) => (ref === undefined ? [] : [ref])),
+  );
+  const theirs = opening && (await hidesOf(tab, seen, opening));
+  if (theirs === undefined) return undefined;
   const ends = endsOf(tree.split("\n"));
-  return lines.flatMap((element): Field[] => {
-    const hides = theirs.get(element.ref ?? atLine(element.index));
-    if (hides === undefined) return [];
-    const end = ends[element.index] ?? element.index + 1;
-    return [{ ...element, end, holds: "value", choices: [], hides }];
+  return buttons.flatMap((element): Field[] => {
+    const { index, ref, seen: shown } = element;
+    const found = ref === undefined ? undefined : theirs.get(ref);
+    const isHidden = ref === undefined || isKnown(element);
+    const hides = found ?? (isHidden ? answerIn(shown.name, undefined) : []);
+    if (hides.length === 0) return [];
+    return [{ ...element, end: ends[index] ?? index + 1, holds: "value", choices: [], hides }];
   });
 }
