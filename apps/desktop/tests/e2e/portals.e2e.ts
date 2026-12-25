@@ -23,7 +23,15 @@ import {
   type,
   untilEnded,
 } from "./fill-steps.ts";
-import { appWith, attachmentShot, FIT_TURN, fitCard, importCvs, importTurn } from "./fit-steps.ts";
+import {
+  appWith,
+  assertFromStart,
+  attachmentShot,
+  FIT_TURN,
+  fitCard,
+  importCvs,
+  importTurn,
+} from "./fit-steps.ts";
 import { heard, JOB, kindsShown, runsShown, send, shownId, untilKind } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
 
@@ -57,14 +65,14 @@ const WORDS = {
 type Language = keyof typeof WORDS;
 
 /** The turn that reads the job on the portal and asks about it with the sign the page shows. */
-const readTurn = (language: Language, link: string) => ({
+const readTurn = (language: Language, link: string, kind = "employer_site") => ({
   calls: [
     { name: "ac_browser_navigate", arguments: { target: { kind: "job-link" } } },
     read,
     { name: "ac_job_record", arguments: JOB },
     {
       name: "ac_route_propose",
-      arguments: { kind: "employer_site", url: link, evidence: WORDS[language].evidence },
+      arguments: { kind, url: link, evidence: WORDS[language].evidence },
     },
     {
       name: "ac_site_confirm",
@@ -82,6 +90,15 @@ async function portalCard(page: Page, say: Say) {
   await shown(card.getByText(say("site.portal"), { exact: true }), { timeout: STEP_MS });
   await shown(card.getByText(say("site.portalNotOneHint"), { exact: true }));
   return card;
+}
+
+/** The answered line of the portal's card, which names the whole host beside `words`. */
+async function answeredLine(page: Page, words: string) {
+  const feed = page.locator("[data-part=feed]");
+  const line = feed.locator("div").filter({ has: page.getByText(words, { exact: true }) });
+  const host = line.last().getByText(new URL(PORTAL).hostname, { exact: true });
+  await shown(host, { timeout: STEP_MS });
+  assert.ok(await host.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
 }
 
 /** The button beside the answered line, which says the other of the site. */
@@ -103,15 +120,48 @@ async function untilStatus(page: Page, status: string): Promise<void> {
 
 const submits = () => forms.requests.filter(({ submit }) => submit).length;
 
+const SMALLEST = { width: 960, height: 640 };
+const WINDOW = { width: 1280, height: 768 };
+
+/** Fails when a part of `card` shows behind Scroll to end, which lies over the feed. */
+async function assertClear(card: Locator, toEnd: string) {
+  const behind = await card.evaluate((article, name) => {
+    const pill = [...document.querySelectorAll("button")].find((one) => one.textContent === name);
+    if (pill === undefined) return false;
+    const { left, right, top, bottom } = pill.getBoundingClientRect();
+    return [left + 1, (left + right) / 2, right - 1].some((x) =>
+      [top + 1, bottom - 1].some((y) =>
+        document.elementsFromPoint(x, y).some((one) => article.contains(one)),
+      ),
+    );
+  }, toEnd);
+  assert.equal(behind, false, "the card shows behind Scroll to end");
+}
+
+/** Takes the pictures of a card that waits, which each window shows from its start by itself. */
+async function picturedCard(page: Page, say: Say, name: string, card: Locator) {
+  for (const [size, file] of [
+    [WINDOW, name],
+    [SMALLEST, `${name}-960`],
+  ] as const) {
+    await setPageSize(page, size);
+    await shown(card);
+    await assertFromStart(card);
+    await assertClear(card, say("feed.toEnd"));
+    await attachmentShot(page, join(shots, `${file}.png`));
+  }
+  await setPageSize(page, WINDOW);
+}
+
 /** Takes the page's picture in the test's window and in the smallest one, with `part` in view. */
 async function pictured(page: Page, name: string, part: Locator) {
   await part.scrollIntoViewIfNeeded();
   await shown(part, { timeout: STEP_MS });
   await page.screenshot({ path: join(shots, `${name}.png`) });
-  await setPageSize(page, { width: 960, height: 640 });
+  await setPageSize(page, SMALLEST);
   await part.scrollIntoViewIfNeeded();
   await attachmentShot(page, join(shots, `${name}-960.png`));
-  await setPageSize(page, { width: 1280, height: 768 });
+  await setPageSize(page, WINDOW);
 }
 
 /** Waits until the server answered `count` of the agent's reads of the page, and gives them. */
@@ -159,7 +209,7 @@ for (const [language, appearance] of looks)
           FIT_TURN,
           TAILOR_TURN,
           packTurn(words),
-          { calls: [read, handoff("government_portal", words.signIn)] },
+          { calls: [read, handoff("login_required", words.signIn)] },
         ],
         appearance,
       );
@@ -170,7 +220,9 @@ for (const [language, appearance] of looks)
         await importCvs(page);
         await send(page, say, link);
         const card = await portalCard(page, say);
-        await pictured(page, `${look}-card`, card);
+        const facts = page.getByLabel(say("workspace.facts"), { exact: true });
+        await shown(facts.getByText(say("route.portal"), { exact: true }));
+        await picturedCard(page, say, `${look}-card`, card);
         await card.getByRole("button", { name: say("site.boardReject") }).click();
         await approve(page, say);
         await untilKind(page, "pack");
@@ -183,19 +235,18 @@ for (const [language, appearance] of looks)
         assert.ok(!(await kindsShown(page)).includes("handoff"));
 
         const notOne = changeTo(page, say("site.portalNotOne"));
+        await answeredLine(page, say("site.boardRefused"));
         await pictured(page, `${look}-by-hand`, notOne);
         await notOne.click();
         await untilKind(page, "handoff");
         await untilEnded(page, "ended");
         await shown(page.getByText(words.signIn, { exact: true }), { timeout: STEP_MS });
-        // The person said that it is no portal, so the sign-in raises no second question.
-        assert.equal(await page.getByText(say("site.portalQuestion")).count(), 0);
-        const facts = page.getByLabel(say("workspace.facts"), { exact: true });
         await shown(facts.getByText(say("route.site"), { exact: true }), { timeout: STEP_MS });
-        const isOne = changeTo(page, say("site.portalIsOne"));
-        await pictured(page, `${look}-not-a-portal`, isOne);
+        const myself = changeTo(page, say("site.boardReject"));
+        await answeredLine(page, say("site.portalNone"));
+        await pictured(page, `${look}-not-a-portal`, myself);
         const turns = (await runsShown(page)).length;
-        await isOne.click();
+        await myself.click();
         await untilStatus(page, "ready");
         await shown(notOne, { timeout: STEP_MS });
         assert.equal((await runsShown(page)).length, turns);
@@ -251,6 +302,65 @@ for (const [lang, form, sign] of SIGNS)
   );
 
 void test(
+  "a sign-in the agent takes for a portal's again asks nothing more once the person said it is none",
+  LIMIT,
+  async () => {
+    const link = `${PORTAL}?lang=en`;
+    const again = { calls: [read, handoff("government_portal", WORDS.en.signIn)] };
+    const turns = [importTurn("en"), readTurn("en", link), FIT_TURN, TAILOR_TURN, again];
+    const app = await appWith("portals-again", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, link);
+      const card = await portalCard(page, say);
+      await card.getByRole("button", { name: say("site.portalNotOne") }).click();
+      await approve(page, say);
+      await untilKind(page, "handoff");
+      await untilEnded(page, "ended");
+      await shown(page.getByText(WORDS.en.signIn, { exact: true }), { timeout: STEP_MS });
+      assert.equal(await page.getByText(say("site.portalQuestion")).count(), 0);
+      assert.equal((await kindsShown(page)).filter((kind) => kind === "site").length, 1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "a job board the agent takes for a portal asks with the board's own warning before the agent goes on",
+  LIMIT,
+  async () => {
+    const link = `${PORTAL}?lang=en`;
+    const turns = [importTurn("en"), readTurn("en", link, "board_form"), FIT_TURN];
+    const app = await appWith("portals-board", "en", turns);
+    const say = messagesOf("en");
+    try {
+      const { page } = app;
+      await importCvs(page);
+      await send(page, say, link);
+      const card = page.locator("article").filter({ hasText: say("site.portalQuestion") });
+      await shown(card, { timeout: STEP_MS });
+      // The board's card says what follows, so this one promises no fill as on an employer's site.
+      assert.equal(await card.getByText(say("site.portalNotOneHint")).count(), 0);
+      await untilEnded(page, "ended");
+      const before = (await runsShown(page)).length;
+      await card.getByRole("button", { name: say("site.portalNotOne") }).click();
+      const board = page.locator("article").filter({ hasText: say("site.boardQuestion") });
+      await shown(board.getByText(say("site.boardRisk"), { exact: true }), { timeout: STEP_MS });
+      assert.equal((await runsShown(page)).length, before);
+      await board.getByRole("button", { name: say("site.boardConfirm") }).click();
+      await fitCard(page, say);
+      const facts = page.getByLabel(say("workspace.facts"), { exact: true });
+      await shown(facts.getByText(say("route.board"), { exact: true }));
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+void test(
   "a site the person says is no portal waits at its sign-in for Hand back, then the agent fills it",
   LIMIT,
   async () => {
@@ -267,7 +377,7 @@ void test(
     const say = messagesOf("en");
     const before = submits();
     try {
-      const { page } = app;
+      const { page, userData } = app;
       await toFill(page, say, form, "handoff");
       await untilEnded(page, "ended");
       const card = await portalCard(page, say);
@@ -280,8 +390,16 @@ void test(
       await tab
         .getByRole("button", { name: "Sign in with your national digital identity" })
         .click();
+      const handed = new Date().toISOString();
       await back.click();
       await shown(page.getByText(ready, { exact: true }), { timeout: STEP_MS });
+      await untilEnded(page, "ended");
+      // One turn filled the form, and it started after the person handed the tab back.
+      const runs = await runsShown(page);
+      assert.equal(runs.length, turns + 1);
+      assert.equal(runs.at(-2)?.events.at(-1)?.kind, "siteAnswer");
+      assert.ok((runs.at(-1)?.startedAt ?? "") >= handed, "The fill began before Hand back");
+      assert.equal(heard(userData, "ac_browser_act").length, 1);
       assert.equal(await tab.getByLabel("Full name").inputValue(), "Rana Example");
       assert.equal(submits(), before, "The portal got an application the person did not send");
     } finally {

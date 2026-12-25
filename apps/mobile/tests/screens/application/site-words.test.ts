@@ -31,5 +31,5 @@ void test("a portal's card offers by hand, and to say it is none, and never the 
   const { t } = wordsIn("en");
   const { confirm, reject } = siteWords(t, PORTAL);
   assert.equal(reject, "I'll apply myself");
-  assert.equal(confirm, "This is not a government portal");
+  assert.equal(confirm, "Not a government portal");
 });

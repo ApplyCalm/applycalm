@@ -3,10 +3,10 @@
 // a rule here weighs them. On the card the person can say that the site is no such portal.
 import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
-import { AT_WORK, statusOf } from "./applications.ts";
+import { AT_WORK, routeColumns, statusOf } from "./applications.ts";
 import { handOff } from "./fill.ts";
 import { dueByAnswers } from "./fit.ts";
-import { questionWaits, readyStands } from "./page-waits.ts";
+import { pageWaitsAfter, questionWaits, readyStands } from "./page-waits.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import type { RunEvent } from "./run-events.ts";
 import {
@@ -14,6 +14,7 @@ import {
   append,
   AskChanged,
   askSite,
+  changeApplication,
   changeStatus,
   routeOf,
   runsOf,
@@ -53,7 +54,7 @@ function lastCard(runs: readonly StoredRun[]) {
 const isPortals = (event: RunEvent): event is SiteCard => event.kind === "site" && !!event.portal;
 
 /** Whether the person's last word on a portal's card about `host` in `events` is that it is none. */
-function saidNone(events: readonly RunEvent[], host: string): boolean {
+export function saidNone(events: readonly RunEvent[], host: string): boolean {
   const at = events.findLastIndex((event) => isPortals(event) && event.domain === host);
   const answer = at === -1 ? undefined : events.slice(at).find((e) => e.kind === "siteAnswer");
   return answer?.kind === "siteAnswer" && answer.confirmed;
@@ -72,15 +73,16 @@ export const askSiteSeen = (id: number, domain: string, signs: readonly PortalSi
   });
 
 /**
- * Keeps that run `id`'s agent, filling, met a portal's sign-in and gave the person the tab, and asks
- * them once whether it is one, which they fill by hand. Only the stored route names the site, as the
- * page of the sign-in may be on any host.
+ * Keeps that run `id`'s agent, filling, met a portal and gave the person the tab, and asks them once
+ * whether it is one, which they fill by hand. Only the stored route names the site, as the page of a
+ * sign-in may be on any host. While a frame's card waits, this one comes after it (`nextCard`). The
+ * reason names no sign-in, as a portal may ask for none.
  */
 export const handOffPortal = (id: number, message: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const handing = Effect.gen(function* () {
-      yield* handOff(id, { reason: "login_required", message });
+      yield* handOff(id, { reason: "site_not_confirmed", message, portal: true });
       const { application, address } = yield* routeOf(id);
       const events = (yield* runsOf(application)).flatMap((run) => run.events);
       if (address === null || events.some(isPortals)) return;
@@ -104,13 +106,79 @@ const canChange = (application: number, runs: readonly StoredRun[]) =>
     return runs.at(-1)?.state !== "working";
   });
 
+/** Sets the status `application` has after a last word on a portal, by what is then due or ready. */
+const settle = (application: number, filled: boolean) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const due = !pageWaitsAfter(runs) && (yield* dueByAnswers(application)) !== "none";
+    const waiting = isReady(runs, filled) ? "ready" : "needs_you";
+    yield* changeStatus(application, due ? "in_progress" : waiting);
+  });
+
+/** Whether the person said yes in `events` to a job board's own card about `host`, as their last word. */
+function allowedBoard(events: readonly RunEvent[], host: string): boolean {
+  const at = events.findLastIndex(
+    (event) => event.kind === "site" && !!event.board && !event.portal && event.domain === host,
+  );
+  const answer = at === -1 ? undefined : events.slice(at).find((e) => e.kind === "siteAnswer");
+  return answer?.kind === "siteAnswer" && answer.confirmed;
+}
+
+/** Puts a card about the site of the form at `address`, a job board's, on the feed of run `run`. */
+const putCard = (
+  { application, run }: { readonly application: number; readonly run: number },
+  { address, ...marks }: Pick<SiteCard, "address" | "portal" | "onBoard">,
+) =>
+  Effect.gen(function* () {
+    const at = new Date(yield* Clock.currentTimeMillis).toISOString();
+    const domain = new URL(address).hostname;
+    yield* changeApplication(application, routeColumns("board_form", address));
+    yield* append(run, [{ kind: "site", address, domain, board: true, ...marks, at }]);
+    yield* changeStatus(application, "needs_you");
+  });
+
+/** Gives a portal that is none back to the job board it is on, which asks for a yes of its own. */
+const backToBoard = (application: number, run: number, { address, domain }: SiteCard) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const events = (yield* runsOf(application)).flatMap((one) => one.events);
+    if (allowedBoard(events, domain))
+      return yield* changeApplication(application, routeColumns("board_form", address));
+    yield* sql`DELETE FROM confirmed_sites WHERE application_id = ${application} AND domain = ${domain}`;
+    return yield* putCard({ application, run }, { address });
+  });
+
+/**
+ * Goes on from the answer just kept on a card of `application`: a portal met while a frame's card
+ * waited gets its own card now, a job board that is no portal gets the board's, and an answer on
+ * that one leaves what is due or ready then.
+ */
+const nextCard = (application: number) =>
+  Effect.gen(function* () {
+    const runs = yield* runsOf(application);
+    const run = runs.at(-1);
+    const events = runs.flatMap((one) => one.events);
+    const card = events.findLast((event) => event.kind === "site");
+    const answer = events.findLast((event) => event.kind === "siteAnswer");
+    if (run === undefined || card === undefined || answer === undefined) return;
+    if (!events.some(isPortals)) {
+      const { route, address } = yield* routeOf(run.id);
+      const met = events.some((event) => event.kind === "handoff" && event.portal);
+      if (!met || address === null) return;
+      const board = route === "board_form" ? { onBoard: true as const } : {};
+      yield* putCard({ application, run: run.id }, { address, portal: true, ...board });
+    } else if (card.portal && card.onBoard && answer.confirmed) {
+      yield* backToBoard(application, run.id, card);
+    } else if (card.board && !card.portal) yield* settle(application, answer.confirmed);
+  });
+
 /**
  * Keeps that the person changed their word on the site whose answered card showed `domain`, asked at
  * `asked`: `confirmed` says that it is no portal, which the agent then fills as any site, and else
  * that it is one. The feed gets the card and the new answer again, so whatever reads the last card
  * reads this one. No turn may be at work.
  */
-export const changePortalAnswer = (
+const changeAnswer = (
   application: number,
   given: { readonly domain: string; readonly asked: string; readonly confirmed: boolean },
 ) =>
@@ -129,15 +197,21 @@ export const changePortalAnswer = (
         return yield* new AskChanged({ domain });
       yield* append(run.id, [{ ...last.card, at }]);
       yield* answerSite(application, { domain, asked: at, confirmed });
-      const due = yield* dueByAnswers(application);
-      const waiting = isReady(runs, confirmed) ? "ready" : "needs_you";
-      return yield* changeStatus(application, due === "none" ? waiting : "in_progress");
+      return yield* settle(application, confirmed);
     });
     yield* sql.withTransaction(changing);
   });
 
-/** Keeps the person's answer on a site card, or the `change` of one they gave about a portal. */
+/**
+ * Keeps the person's answer on a site card, or the `change` of one they gave about a portal, with
+ * the card that follows from it, so no turn starts between the two.
+ */
 export const keepSiteAnswer = (
   application: number,
-  { change, ...given }: Parameters<typeof changePortalAnswer>[1] & { readonly change?: true },
-) => (change ? changePortalAnswer(application, given) : answerSite(application, given));
+  { change, ...given }: Parameters<typeof changeAnswer>[1] & { readonly change?: true },
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const kept = change ? changeAnswer(application, given) : answerSite(application, given);
+    yield* sql.withTransaction(Effect.andThen(kept, nextCard(application)));
+  });

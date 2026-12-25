@@ -668,3 +668,13 @@ The number 675 is not used.
 
 787. Give the agent "Number (of years)" and "Date (available)" under an ID's heading. The guard passes over what stands in brackets, so it takes them for the ID's own number and date.
 788. End what a heading that names an ID keeps for the person where a fieldset about something else, as "Education", starts after the ID's fields.
+
+## Government portals the person fills
+
+789. Say something other than "Ready to submit" while the person still has a government portal's whole form to fill by hand.
+790. Put an application's old pack out of the way once the person says that the site is no government portal.
+791. Say "جهة العمل" for the employer in the Arabic CV card, as the rest of the app does. It says "صاحب العمل" now.
+792. Let the person's own AI setup run again on a site they had confirmed as the employer's before the app took it for a portal.
+793. Let a linked phone change what the person said about a portal, and name a portal in its header and list, which say "Confirm the site".
+794. Show both buttons of a portal's card in the smallest window without scrolling, and give a portal its own icon in Applications.
+795. Try the signs of a government portal with a real AI on made-up pages in several languages, and then on a real portal with the owner.

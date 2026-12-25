@@ -116,12 +116,12 @@ After a no, ApplyCalm prepares a pack (tailored CV and drafted answers), and the
 
 **A government job portal is always the user's to fill, for now.** Many countries' portals let people in only with a national digital identity or an identity number, which ApplyCalm never types. The agent reads the job, and a card says that this looks like such a portal and why the user fills it. **I'll apply myself** is the main button, and ApplyCalm then prepares the pack above. The owner chose this on 2026-12-25.
 
-ApplyCalm can take an ordinary site for a portal. The card's second button, **This is not a government portal**, is for that. The site is then confirmed as any employer's site is, and the agent fills the form as it does there. Claude added this correction on 2026-12-25, as the owner wants every ordinary site filled.
+ApplyCalm can take an ordinary site for a portal. The card's second button, **Not a government portal**, is for that. The site is then confirmed as any employer's site is, and the agent fills the form as it does there. A job board stays a job board: its own card, with the warning about automated tools, comes next unless the user already said yes to it. Claude added this correction on 2026-12-25, as the owner wants every ordinary site filled.
 
 - ApplyCalm keeps no list of portals or countries. The agent names what it saw: a national digital identity as the only way in, a national number wanted before the form shows, or the site's own word that it is the state's portal. The first two are enough alone. The third counts only on an address governments keep for themselves, such as one that ends in `gov` and a country's code.
 - Such an address alone means nothing. The ordinary form of a public hospital, a university or a city is filled as any employer's form.
 - When the agent meets the sign-in only while it fills, it hands the tab over and the same card comes up. By hand, the pack follows. When the user says that the site is no portal, they sign in and press Hand back, and the agent goes on. A later sign-in there is handed over as on any site, with no second card.
-- On the computer, the answered card is a line. While the application is open and the agent is not at work, a button there says that the site is no portal, or that it is one after all.
+- On the computer, the answered card is a line. While the application is open and the agent is not at work, a button there changes the answer.
 - By hand, questions the agent left from the form need no answer. They wait again if the user says that the site is no portal.
 
 **C2. The employer asks for email.** ApplyCalm drafts the email and opens it in the user's own mail app, with the tailored CV shown in the file manager ready to attach. The user sends it. ApplyCalm does not connect to email accounts for sending.

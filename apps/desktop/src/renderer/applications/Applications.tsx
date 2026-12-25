@@ -1,13 +1,4 @@
-import {
-  Building2,
-  CircleCheck,
-  Clock,
-  LayoutList,
-  type LucideIcon,
-  Mail,
-  Pin,
-  Plus,
-} from "lucide-react";
+import { CircleCheck, Clock, type LucideIcon, Pin, Plus } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SEARCH_QUERY_MAX } from "../../shared/threads.ts";
@@ -15,11 +6,11 @@ import { AppFrame } from "../frame/AppFrame.tsx";
 import { count, sinceShort } from "../format.ts";
 import { useLocale } from "../i18n.ts";
 import { useFrameData } from "../frame/frame-data.ts";
-import type { Kept, Listed, Route, Status } from "../preview/model.ts";
+import type { Kept, Listed, Status } from "../preview/model.ts";
 import { Button, CutText, Dot, FOCUS, Icon, PageHeader, SearchField } from "@applycalm/ui";
 import type { SettingsState } from "../use-settings.ts";
 import { EmployersButton } from "../employers/EmployerLinks.tsx";
-import { routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
+import { ROUTE_ICONS, routeWord, STATUSES, statusMark, statusWord } from "../workspace/words.ts";
 import { TINTS } from "../account-colour.tsx";
 import { companyColour } from "./company-colour.ts";
 import { NextStep } from "./NextStep.tsx";
@@ -31,12 +22,6 @@ import { SearchFilter, type SearchFilterState } from "./SearchFilter.tsx";
 import { newInSearch } from "./search-route.ts";
 import { ApplicationRecord, type SavedCv, type ThreadActions } from "./Record.tsx";
 import type { RecordingCalls } from "./Recording.tsx";
-
-const ROUTE_ICONS: Record<Route, LucideIcon> = {
-  site: Building2,
-  board: LayoutList,
-  email: Mail,
-};
 
 /** The first letter as a reader sees it, so a letter with a mark stays whole. */
 function firstLetter(text: string): string {

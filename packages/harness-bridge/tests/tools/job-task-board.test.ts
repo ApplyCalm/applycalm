@@ -77,6 +77,20 @@ void test("a form behind an Apply button is the person's to open, and the fill t
   assert.deepEqual(read(task.slice(task.lastIndexOf("\n") + 1)), { ...data, board: true });
 });
 
+void test("the fill leaves a state's portal for many employers to the person before it types, and no public employer's page", () => {
+  const told = { job: JOB, form: FORM, cv: "resume.pdf", answers: [], ...NOTHING };
+  const { prompt, task } = fillTurn({ ...told, notPortal: true });
+  const line = (number: number) =>
+    prompt.split("\n").find((one) => one.startsWith(`${String(number)}. `)) ?? "";
+  assert.match(line(1), /state's, a ministry's or the public employment service's portal/);
+  assert.match(line(1), /on a government's own address/);
+  assert.match(line(1), /type nothing and hand over with government_portal, as step 6 says/);
+  assert.match(line(1), /The careers page of one public employer, [^.]*, is no such portal/);
+  // The person's word that it is none holds, or each Hand back would end in the same handoff.
+  for (const number of [1, 6]) assert.match(line(number), /notPortal/);
+  assert.match(task, /"notPortal":true/);
+});
+
 void test("the turns that find and fill a form are told of a government portal, and the pack turn of both", async () => {
   assert.match(jobTurn(LINK, NONE).prompt, /portalSigns/);
   const told = { job: JOB, cv: "resume.pdf", ...NOTHING };

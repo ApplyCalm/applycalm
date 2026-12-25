@@ -20,7 +20,7 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { heldOn, waitsNow } from "./application/waits.ts";
+import { formReady, heldOn } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
@@ -76,7 +76,7 @@ function useLine(shown: PageShown, { job, ...around }: Around) {
     ended: endedOf(shown.bar),
     working: typeof job?.turn === "number",
     drawn: shown.drawn !== undefined,
-    review: job !== undefined && waitsNow(job) === "ready",
+    review: job !== undefined && formReady(job),
   });
 }
 

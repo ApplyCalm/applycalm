@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  formReady,
   heldOn,
   inPage,
   mainInPage,
@@ -48,6 +49,14 @@ void test("a form is for the page on the phone while it has one, and for the com
   assert.deepEqual([onComputerOnly(form, true), workOf(form, true)], [false, "working"]);
   assert.deepEqual([onComputerOnly(form, false), workOf(form, false)], [true, "onComputer"]);
   assert.equal(inPage({ ...FREE, waits: "question" }, true), undefined);
+});
+
+void test("a pack that is ready is no form to read and send, on the page here too", () => {
+  const form = { ...FREE, waits: "ready" } as const;
+  const pack = { ...form, pack: true } as const;
+  assert.deepEqual([formReady(form), formReady(pack)], [true, false]);
+  assert.deepEqual([inPage(form, true), inPage(pack, true)], ["ready", "pack"]);
+  assert.deepEqual([onComputerOnly(pack), quiet(pack)], [false, false]);
 });
 
 void test("a form is not left to the computer while nobody said which pages are open", () => {

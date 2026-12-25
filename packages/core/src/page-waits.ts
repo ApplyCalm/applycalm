@@ -8,17 +8,22 @@ const WENT_ON: readonly RunEvent["kind"][] = ["site", "noCv", "provider", "ended
 type Seen = {
   readonly kind: RunEvent["kind"];
   readonly reason?: string | undefined;
+  readonly board?: true | undefined;
   readonly portal?: true | undefined;
   readonly framed?: true | undefined;
   readonly confirmed?: boolean | undefined;
 };
 type SeenRuns = readonly { readonly events: readonly Seen[] }[];
 
-/** Whether the last site card of `events` but a frame's is a portal's, and they said by hand to it. */
+/**
+ * Whether they said by hand to the last site card of `events` but a frame's, a portal's or the one
+ * a job board got once they said that it is no portal.
+ */
 function leftToPerson(events: readonly Seen[]): boolean {
   const at = events.findLastIndex(({ kind, framed }) => kind === "site" && framed !== true);
   const answer = events.slice(at).find(({ kind }) => kind === "siteAnswer");
-  return events[at]?.portal === true && answer?.confirmed === false;
+  const portals = events[at]?.portal || (events[at]?.board && events.some(({ portal }) => portal));
+  return portals === true && answer?.confirmed === false;
 }
 
 /**

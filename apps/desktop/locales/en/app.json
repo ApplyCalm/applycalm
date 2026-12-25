@@ -1037,6 +1037,7 @@
   "route": {
     "site": "Employer's site",
     "board": "Job board",
+    "portal": "Government portal",
     "email": "Email"
   },
   "workspace": {
@@ -1288,11 +1289,10 @@
     "boardConfirmed": "Job board confirmed",
     "boardRefused": "You're applying yourself",
     "portalQuestion": "This looks like a government job portal",
-    "portal": "You fill a government portal's form yourself, as the agent never types a national sign-in or an ID number. It prepares your CV and answers for you.",
-    "portalNotOne": "This is not a government portal",
-    "portalNotOneHint": "ApplyCalm then fills the form as on any other site. Check first that you know the address.",
+    "portal": "The agent never types a national ID sign-in or an ID number, so you fill this form yourself. It prepares your CV and answers.",
+    "portalNotOne": "Not a government portal",
+    "portalNotOneHint": "If this is not a government portal, the agent fills the form here as on any employer's site. Check first that this is the employer's address.",
     "portalNone": "Not a government portal",
-    "portalIsOne": "This is a government portal",
     "framedQuestion": "Let the agent fill the form from this site?",
     "framed": "The page you confirmed takes some or all of its form from this other site. Many employers use an outside service for job forms. If you agree, the agent types your details there. If the address looks wrong to you, choose “I'll fill it myself”. ApplyCalm asks about this site only once for this application.",
     "framedConfirm": "Fill it for me",
@@ -1893,6 +1893,7 @@
   },
   "waiting": {
     "site": "Site to confirm",
+    "portal": "Portal to check",
     "frameSite": "Second site to check",
     "fit": "Fit to review",
     "question": "Question waiting",

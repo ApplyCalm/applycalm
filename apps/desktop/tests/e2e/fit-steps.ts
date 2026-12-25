@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { plantOpenCode } from "../../../../packages/harness-bridge/tests/opencode/installation.ts";
 import {
   providerRootOf,
@@ -122,6 +122,20 @@ export async function attachmentShot(page: Page, path: string) {
   } finally {
     await session.detach();
   }
+}
+
+/** Fails unless the person sees what a new card asks from its start. */
+export async function assertFromStart(card: Locator) {
+  const seen = await card.evaluate((article) => {
+    const pane = article.closest('[data-part="feed"]')?.getBoundingClientRect();
+    const [heading, asked] = [article.querySelector("h2"), article.querySelector("h2 ~ *")];
+    if (!pane || !heading || !asked) return "no card in the feed";
+    if (heading.getBoundingClientRect().top < pane.top - 1) return "the heading is above the feed";
+    // The label of the first part, and a line under it.
+    const start = asked.getBoundingClientRect().top + 48;
+    return start > pane.bottom ? "the request is below the feed" : "from its start";
+  });
+  assert.equal(seen, "from its start");
 }
 
 /**

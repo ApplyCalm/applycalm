@@ -371,15 +371,15 @@ const routedSite = (id: number, domain: string) =>
 export const askSite = (id: number, domain: string, portal = false) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const happened = yield* now;
     const asking = Effect.gen(function* () {
       yield* atWork(id);
       const { application, address, host, board } = yield* routedSite(id, domain);
       yield* noAskWaiting(application);
       if (portal) yield* changeApplication(application, routeColumns("board_form", address));
       const own = board || portal ? { board: true as const } : {};
-      const ask = { address, domain: host, ...own, ...(portal ? { portal } : {}) };
-      yield* append(id, [{ kind: "site", ...ask, at: happened }]);
+      const marks = portal ? { portal, ...(board ? { onBoard: board } : {}) } : {};
+      const ask = { address, domain: host, ...own, ...marks };
+      yield* append(id, [{ kind: "site", ...ask, at: yield* now }]);
       yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(asking);

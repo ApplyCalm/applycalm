@@ -14,6 +14,9 @@ export function waitsNow(job: PhoneJob): PhoneJob["waits"] {
   return askedOn(waits, inLine) || (waits === "cvChanges" && revising(job)) ? null : waits;
 }
 
+/** Whether a filled form is ready to read and send, and no pack for one the person fills. */
+export const formReady = (job: PhoneJob): boolean => waitsNow(job) === "ready" && !job.pack;
+
 /** Whether to say that the agent stopped, and why. */
 export const stopped = ({ busy, ended, retry }: PhoneJob): boolean =>
   !busy && (ended !== null || retry !== null);
@@ -32,11 +35,15 @@ export const heldOn = (job: PhoneJob | undefined, tab: number | undefined): Held
 export type HasPage = boolean | "unknown";
 
 /** What the person can go on with on the application's page here, while it `hasPage` open. */
-export function inPage(job: PhoneJob, hasPage: HasPage): "ready" | "form" | "held" | undefined {
+export function inPage(
+  job: PhoneJob,
+  hasPage: HasPage,
+): "ready" | "pack" | "form" | "held" | undefined {
   const waits = waitsNow(job);
   if (hasPage !== true || job.onComputer === true) return undefined;
   if (waits !== "ready" && waits !== "form") return undefined;
-  return (job.forms ?? []).length > 0 ? "held" : waits;
+  if ((job.forms ?? []).length > 0) return "held";
+  return waits === "ready" && !formReady(job) ? "pack" : waits;
 }
 
 /** Whether Open the page is the main button of its card, as no other card then has one. */

@@ -275,6 +275,8 @@ export const NewRunEvent = Schema.Union([
     board: Schema.optionalKey(Schema.Literal(true)),
     /** It looks like a government portal, which the person fills. A yes says it is none (portal.ts). */
     portal: Schema.optionalKey(Schema.Literal(true)),
+    /** On a portal's card, the form is a job board's own if the site is no portal. */
+    onBoard: Schema.optionalKey(Schema.Literal(true)),
     /** The address is a frame's inside the form's page, on another site (frame-ask.ts). */
     framed: Schema.optionalKey(Schema.Literal(true)),
     /** On a frame's card, as on a question (below). */
@@ -356,6 +358,8 @@ export const NewRunEvent = Schema.Union([
     message: Schema.String,
     /** The host the tab was on when a job link's turn gave it over, as at a sign-in. */
     site: Schema.optionalKey(Schema.String),
+    /** The form is on what looks like a government portal, which a site card asks about. */
+    portal: Schema.optionalKey(Schema.Literal(true)),
     ...at,
   }),
   /**

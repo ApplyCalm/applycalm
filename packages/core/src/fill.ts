@@ -134,13 +134,14 @@ export const handOff = (
     readonly reason: PauseReason;
     readonly message: string;
     readonly site?: string | undefined;
+    readonly portal?: true;
   },
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
-    const { reason, message, site } = handoff;
-    const on = site === undefined ? {} : { site };
+    const { reason, message, site, portal } = handoff;
+    const on = { ...(site === undefined ? {} : { site }), ...(portal ? { portal } : {}) };
     const handing = Effect.gen(function* () {
       yield* atWork(id);
       const application = yield* append(id, [

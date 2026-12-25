@@ -4,13 +4,17 @@ import type { TFunction } from "i18next";
 import {
   Archive,
   BadgeCheck,
+  Building2,
   CalendarDays,
   CircleAlert,
   CheckCheck,
   CircleDashed,
   ClipboardCheck,
   Inbox,
+  Landmark,
+  LayoutList,
   type LucideIcon,
+  Mail,
 } from "lucide-react";
 import type { FeedItem, Route, Status, Step } from "../preview/model.ts";
 
@@ -57,11 +61,19 @@ export function statusMark(status: Status): { readonly icon: LucideIcon; readonl
   return MARKS[status];
 }
 
+export const ROUTE_ICONS: Record<Route, LucideIcon> = {
+  site: Building2,
+  board: LayoutList,
+  email: Mail,
+  portal: Landmark,
+};
+
 export function routeWord(t: TFunction, route: Route): string {
   const words: Record<Route, string> = {
     site: t("route.site"),
     board: t("route.board"),
     email: t("route.email"),
+    portal: t("route.portal"),
   };
   return words[route];
 }

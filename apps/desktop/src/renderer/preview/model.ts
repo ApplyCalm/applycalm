@@ -33,11 +33,13 @@ export type Status =
   | "offer"
   | "archived";
 
-export type Route = "site" | "board" | "email";
+/** "portal" is a government job portal, which the person fills by hand. The app keeps it as a board. */
+export type Route = "site" | "board" | "email" | "portal";
 
 /** What a row that waits on the person names as the next step. */
 export type Waiting =
   | "site"
+  | "portal"
   | "frameSite"
   | "fit"
   | "question"
@@ -172,6 +174,8 @@ export type FeedItem =
       readonly board?: true;
       /** It looks like a government job portal, which the person fills by hand. */
       readonly portal?: true;
+      /** On a portal's card, the form is a job board's own if the site is no portal. */
+      readonly onBoard?: true;
       /** The person can still say that the site is no portal, or that it is one after all. */
       readonly change?: true;
       /** The address is a frame's inside the form's page, on another site. */

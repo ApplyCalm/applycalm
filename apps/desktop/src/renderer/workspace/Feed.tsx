@@ -372,7 +372,7 @@ export function Feed({ application }: { readonly application: Application }) {
   const clear =
     atEnd || finding
       ? ""
-      : "has-[[data-reading-step],[data-part=approval]]:[clip-path:inset(0_0_--spacing(10))]";
+      : "has-[[data-reading-step],[data-part=approval],[data-part=site-ask]]:[clip-path:inset(0_0_--spacing(10))]";
   // Chromium's scroll anchoring followed text a late font moved inside its lines, and pulled the
   // feed 1 to 1.5 px back from its end in some runs. While it follows, the feed keeps its own place.
   return (
