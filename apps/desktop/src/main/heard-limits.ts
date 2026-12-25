@@ -18,6 +18,19 @@ interface Told {
   readonly by: Teller;
   /** Each limit by its length, with the time it was told of last. */
   readonly windows: Map<number | null, AccountLimits["windows"][number]>;
+  /**
+   * When it said last that work goes on past a limit, as the person pays for more, and the limits
+   * it had told of by then, which that holds for too. A limit used up after it ends this.
+   */
+  paid?: { readonly at: string; readonly past: Set<number | null> };
+}
+
+/** Keeps one limit, by the order they are told of in, as two can come in one moment. */
+function keep(known: Told, window: LimitWindow, heardAt: string) {
+  if (window.goesOn) known.paid = { at: heardAt, past: new Set(known.windows.keys()) };
+  else if (window.usedPercent >= 100) delete known.paid;
+  known.paid?.past.delete(window.minutes);
+  known.windows.set(window.minutes, { ...window, heardAt });
 }
 
 export function heardLimits(now: () => number = Date.now) {
@@ -32,7 +45,7 @@ export function heardLimits(now: () => number = Date.now) {
       const known: Told = of(by) ?? { by, windows: new Map() };
       if (of(by) === undefined) heard.push(known);
       const heardAt = new Date(now()).toISOString();
-      for (const window of windows) known.windows.set(window.minutes, { ...window, heardAt });
+      for (const window of windows) keep(known, window, heardAt);
     },
     /** Forgets what the accounts of `provider` told of, as `home` picks them by their home. */
     forgets: (provider: HarnessId, home: (of: string | undefined) => boolean): void => {
@@ -41,16 +54,18 @@ export function heardLimits(now: () => number = Date.now) {
     /** What each account told of the limits that did not reset since, the shortest first. */
     listed: (data: string, settings: Settings): readonly AccountLimits[] => {
       const accounts = [null, ...(settings.codexAccounts ?? []).map(({ id }) => id)];
-      return heard.flatMap(({ by: { provider, home }, windows }) => {
+      return heard.flatMap(({ by: { provider, home }, windows, paid }) => {
         const standing = [...windows.values()]
           .filter(stands)
+          .map((one) => (paid?.past.has(one.minutes) ? { ...one, goesOn: true as const } : one))
           .toSorted((one, other) => (one.minutes ?? Infinity) - (other.minutes ?? Infinity));
-        if (standing.length === 0) return [];
+        if (standing.length === 0 && paid === undefined) return [];
+        const paidAt = paid === undefined ? {} : { paidAt: paid.at };
         const theirs =
           provider === "codex"
             ? accounts.filter((id) => accountUse(data, settings, id).home === home)
             : [null];
-        return theirs.map((account) => ({ provider, account, windows: standing }));
+        return theirs.map((account) => ({ provider, account, windows: standing, ...paidAt }));
       });
     },
   };

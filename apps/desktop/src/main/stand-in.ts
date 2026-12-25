@@ -94,19 +94,17 @@ async function reachedUntil(services: StandIns, agent: RunAgent): Promise<string
   const { workspace, heard, signedInSince } = services;
   const accounts = await spending(services, agent);
   const last = await workspace(lastLimitEnd(spends(accounts, agent)));
-  const windows = heard()
-    .filter(({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account))
-    .flatMap((one) => one.windows);
+  const known = heard().filter(
+    ({ provider, account }) => provider === harnessOf(agent) && accounts.includes(account),
+  );
   // Usage paid for on top goes on past a full limit, as a run that worked after it was told does.
   const worked = (since: string) => last?.resetsAt === null && last.startedAt > since;
-  // An account at its limit can go on later, once the person pays for more. One limit of it says so
-  // for all of them.
-  const paid = (since: string) => windows.some((one) => one.goesOn && one.heardAt > since);
-  const past = (since: string) => worked(since) || paid(since);
-  const told = windows
-    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !past(one.heardAt))
+  const told = known
+    .flatMap((one) => one.windows)
+    .filter((one) => one.usedPercent >= 100 && !one.goesOn && !worked(one.heardAt))
     .map(({ resetsAt, heardAt }) => ({ resetsAt, at: heardAt }));
-  if (last && !paid(last.endedAt))
+  // An account whose run ended at its limit can go on later, once the person pays for more.
+  if (last && !known.some(({ paidAt }) => paidAt !== undefined && paidAt > last.endedAt))
     told.push({ resetsAt: last.resetsAt ?? undefined, at: last.endedAt });
   const now = await workspace(Clock.currentTimeMillis);
   const standing = await Promise.all(

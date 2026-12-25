@@ -29,6 +29,8 @@ const AccountLimitsSchema = Schema.Struct({
       heardAt: Schema.String,
     }),
   ),
+  /** When it told last that the person pays for usage past the limits, unless one stopped it since. */
+  paidAt: Schema.optionalKey(Schema.String),
 });
 export type AccountLimits = typeof AccountLimitsSchema.Type;
 export const parseLimits = Schema.decodeUnknownSync(Schema.Array(AccountLimitsSchema));

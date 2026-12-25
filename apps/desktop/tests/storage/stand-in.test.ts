@@ -9,6 +9,8 @@ import { agentChoiceOf } from "@applycalm/core/agent-choices";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
 import { changeSearchAgent } from "@applycalm/core/search-agents";
 import { addSearch } from "@applycalm/core/searches";
+import type { LimitWindow } from "@applycalm/harness-bridge/usage-limits";
+import { heardLimits } from "../../src/main/heard-limits.ts";
 import { startShown } from "../../src/main/job-start.ts";
 import { fallbackShown } from "../../src/main/job-view.ts";
 import { agentUsed, runAgent } from "../../src/main/run-agent.ts";
@@ -169,6 +171,27 @@ void test("a limit the agent told of as it worked counts, and one with some left
     assert.equal(await told({ goesOn: true }), null);
   }));
 
+const WEEK: LimitWindow = { minutes: 10_080, usedPercent: 100, resetsAt: inHours(48) };
+/** The five hours, which reset before the week does, and before the test asks. */
+const PAID: LimitWindow = {
+  minutes: 300,
+  usedPercent: 40,
+  resetsAt: inHours(-0.5),
+  goesOn: true,
+};
+
+/** What the app knows once Claude Code told of each limit, so many hours ago. */
+const claudeTold = (told: readonly (readonly [ago: number, window: LimitWindow])[]) => {
+  let clock = Date.now();
+  const limits = heardLimits(() => clock);
+  for (const [ago, window] of told) {
+    clock = new Date(inHours(-ago)).getTime();
+    limits.hears({ provider: "claude", home: undefined }, [window]);
+  }
+  clock = Date.now();
+  return () => limits.listed("/made-up/data", CLAUDE_FIRST);
+};
+
 void test("paid usage told of after a run met the limit ends it, though the next search found nothing", () =>
   inWorkspace(async (workspace, folder) => {
     const { application } = await setup(workspace, folder, () => assert.fail("no turn runs here"));
@@ -177,26 +200,27 @@ void test("paid usage told of after a run met the limit ends it, though the next
     const as = runAgent("", CODEX, choiceOfFallback(CLAUDE));
     await workspace(addRunEvent(later, agentUsed(as)));
     await workspace(endRun(later, "failed", { kind: "ended", reason: "noResults" }));
-    const stands = (ago: number, more: object) => {
-      const heard = () => full("claude", inHours(2), ago, more);
-      return standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard }), null);
-    };
-    assert.equal(await stands(-1, { goesOn: true }), null);
+    const stands = (ago: number) =>
+      standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard: claudeTold([[ago, PAID]]) }), null);
+    assert.equal(await stands(-1), null);
     // It was told before the run met the limit, so what was paid for is used up too.
-    assert.notEqual(await stands(1, { goesOn: true }), null);
+    assert.notEqual(await stands(1), null);
   }));
 
 void test("paid usage told of with one limit ends what was told of another before it", () =>
   inWorkspace(async (workspace) => {
-    const [{ windows, ...claude }] = full("claude", inHours(48), 1, { minutes: 10_080 });
-    const stands = (ago: number) => {
-      const paid = { minutes: 300, usedPercent: 40, heardAt: inHours(-ago), goesOn: true as const };
-      const heard = () => [{ ...claude, windows: [...windows, paid] }];
-      return standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard }), null);
-    };
-    assert.equal(await stands(0), null);
+    const stands = (...told: Parameters<typeof claudeTold>[0]) =>
+      standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard: claudeTold(told) }), null);
+    // The five hours have reset since, which gives the week none of it back.
+    assert.equal(await stands([2, WEEK], [1, PAID]), null);
+    // Both can come in the same moment, and then the later one counts.
+    assert.equal(await stands([1, WEEK], [1, PAID]), null);
+    assert.notEqual(await stands([1, PAID], [1, WEEK]), null);
     // The week's limit was told of after it, so what was paid for is used up too.
-    assert.notEqual(await stands(2), null);
+    assert.notEqual(await stands([2, PAID], [1, WEEK]), null);
+    // So it is once the five hours stop too.
+    const { goesOn: _paid, ...stops } = { ...PAID, usedPercent: 100 };
+    assert.notEqual(await stands([3, WEEK], [2, PAID], [1, stops]), null);
   }));
 
 void test("a run that began after the agent told of its limit and did its work shows some is left", () =>
@@ -361,8 +385,13 @@ void test("nothing stands in for a search whose account was removed as the perso
     const search = await workspace(addSearch("Backend roles, remote"));
     await workspace(changeSearchAgent(search, {}, () => choiceOfFallback(work)));
     const to = { fallback: CLAUDE, instead: { ...work, accountName: WORK.name } };
-    const chosen = (settings: Settings) =>
-      chosenFallback(servicesOf(workspace, settings), { search: String(search), to });
+    const shown = { search: String(search), to };
+    const chosen = (settings: Settings) => chosenFallback(servicesOf(workspace, settings), shown);
     assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
-    await assert.rejects(chosen({ ...WITH_CLAUDE, codexAccounts: [] }), /has changed/);
+    const removed = { ...WITH_CLAUDE, codexAccounts: [] };
+    await assert.rejects(chosen(removed), /has changed/);
+    const runs = { send: () => assert.fail("no application starts") };
+    const services = { ...servicesOf(workspace, removed), runs };
+    const sent = "https://orchard-lane.example/jobs/1";
+    assert.deepEqual(await startShown(services, { ...shown, sent }), { kind: "agentChanged" });
   }));
