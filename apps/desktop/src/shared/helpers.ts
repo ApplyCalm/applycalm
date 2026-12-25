@@ -44,7 +44,9 @@ export const HelperSchema = Schema.Struct({
   /** Where a Codex that waits for the person's yes would send what it is told. */
   sends: Schema.optionalKey(HelperSends),
   /** Why a failed one failed, or null where that was not kept. */
-  why: Schema.NullOr(Schema.Literals(["outOfTime", "noAnswer", "notReady", "providerChanged"])),
+  why: Schema.NullOr(
+    Schema.Literals(["outOfTime", "noAnswer", "notReady", "providerChanged", "siteTakenBack"]),
+  ),
   result: Schema.NullOr(Schema.String),
 });
 export type Helper = typeof HelperSchema.Type;

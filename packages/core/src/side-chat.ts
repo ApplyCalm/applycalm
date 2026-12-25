@@ -13,14 +13,10 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 export class SideChatBusy extends Data.TaggedError("SideChatBusy")<{ readonly id: number }> {}
 
 /**
- * Why a question got no answer: what stops a helper, the person took back the site its agent has or
- * would get the details of, or its Codex sends to a provider the person has to agree to first.
+ * Why a question got no answer: what stops a helper, or its Codex sends to a provider the person
+ * has to agree to first. A site taken back also stops a question whose agent has its details.
  */
-export const SideFailure = Schema.Literals([
-  ...HelperFailure.literals,
-  "siteTakenBack",
-  "providerUnconfirmed",
-]);
+export const SideFailure = Schema.Literals([...HelperFailure.literals, "providerUnconfirmed"]);
 export type SideFailure = typeof SideFailure.Type;
 
 /** How a question stands. `appClosed` is one the app closed on, and `stopped` the person's Stop. */

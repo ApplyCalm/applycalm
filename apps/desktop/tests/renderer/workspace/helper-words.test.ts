@@ -71,9 +71,11 @@ for (const language of ["en", "ar"] as const) {
       answerOf(t, { ...failed, why: "noAnswer" }),
       answerOf(t, { ...failed, why: "notReady" }),
       answerOf(t, { ...failed, why: "providerChanged" }),
+      answerOf(t, { ...failed, why: "siteTakenBack" }),
     ];
-    const { outOfTime, noAnswer, notReady, providerChanged } = { en, ar }[language].feed.helper;
-    assert.deepEqual(words, [outOfTime, noAnswer, notReady, providerChanged]);
+    const { outOfTime, noAnswer, notReady, providerChanged, siteTakenBack } = { en, ar }[language]
+      .feed.helper;
+    assert.deepEqual(words, [outOfTime, noAnswer, notReady, providerChanged, siteTakenBack]);
     assert.equal(answerOf(t, failed), undefined);
     assert.equal(answerOf(t, { ...row("finished"), result: "No gap." }), "No gap.");
   });

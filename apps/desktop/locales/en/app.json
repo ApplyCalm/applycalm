@@ -1175,6 +1175,7 @@
       "outOfTime": "It ran out of time",
       "notReady": "Its AI wasn’t ready. Check it in Settings under Providers.",
       "providerChanged": "Its AI would have sent your details somewhere else than you agreed to, so nothing was sent.",
+      "siteTakenBack": "The site is no longer confirmed, so this helper was stopped.",
       "noAnswer": "It ended without an answer",
       "notStarted": "Stopped before it started",
       "stop": "Stop this helper"

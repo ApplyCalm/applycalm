@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A helper gets no answer that looks private, its brief is read as its task goes, and a site taken back while its AI starts ends it.
 - 2026-12-25 While an application is not ready for a CV, a handover brief holds what the agent said before the first confirmed site.
 - 2026-12-25 The points of the side chat's first review are fixed: Stop ends the question it names, a delete takes no new question and keeps what is written after it, and the screen says what the agent can't see.
 - 2026-12-25 Pointing at a field closes the side chat that covers the message box, and the side chat keeps its draft.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone's keyboard closes as the page goes to another one, and only a tap or a choice opens it.
 - 2026-12-25 Emptying the phone's field in one go takes out of the page all that was typed.
 - 2026-12-25 What a person types on the phone reaches the page in parts the computer has room for, and a tap goes in behind it.
-- 2026-12-25 The first tap on the phone goes in after its room for the page changed, as when the person takes control with large text.

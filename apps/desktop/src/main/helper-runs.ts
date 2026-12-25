@@ -90,6 +90,8 @@ export interface PersonHelpers {
   readonly stopOne: (application: number, helper: number) => Promise<boolean>;
   /** Stops every helper the person asked, of `application` or of all, and waits for its end. */
   readonly stop: (application?: number) => Promise<void>;
+  /** Ends each one whose agent was about to get what a site just taken back gave. */
+  readonly siteTakenBack: () => Promise<void>;
 }
 
 /** The runners of one application's helpers, and the asks whose helper has no id yet. */
@@ -173,6 +175,10 @@ export function personHelpers(options: JobRunOptions, quitting: Quitting): Perso
         }),
       );
       await Promise.all(ending);
+    },
+    siteTakenBack: async () => {
+      const runners = [...kept.values()].flatMap((beside) => [...beside.runners.values()]);
+      await Promise.all(runners.map((runner) => runner.siteTakenBack()));
     },
   };
 }
