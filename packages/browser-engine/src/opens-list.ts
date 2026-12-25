@@ -118,14 +118,15 @@ export const opensList = async (element: ElementHandle, role: string): Promise<b
 
 /**
  * The words the read shows beside `ref`, a button that opens a list, up to the field or the list
- * before it, and those over its group that name an ID, as a field has both (elements.ts). Which
- * other buttons of the read open one is asked only here, as few acts need it.
+ * before it, and those over its group that name an ID, as a field has both (elements.ts), and the
+ * words it is asked by, without the answer it shows. Which other buttons of the read open one is
+ * asked only here, as few acts need it.
  */
 export async function wordsAtButton(
   tab: Page,
   seen: ReadonlyMap<string, Seen>,
   ref: string,
-): Promise<Pick<Seen, "beside" | "under">> {
+): Promise<Pick<Seen, "beside" | "under"> & { readonly asks?: string }> {
   const lists = new Map<string, boolean | string>([[ref, false]]);
   const buttons = [...seen].flatMap(([each, { role }]) => (role === "button" ? [each] : []));
   for (let start = 0; start < buttons.length; start += BATCH) {
@@ -138,6 +139,10 @@ export async function wordsAtButton(
         lists.set(one, askedBy(seen.get(one)?.name ?? "", lookup.value));
     }
   }
-  const { beside, under } = withLists(seen, lists).get(ref) ?? {};
-  return { ...(beside === undefined ? {} : { beside }), ...(under === undefined ? {} : { under }) };
+  const { beside, under, name } = withLists(seen, lists).get(ref) ?? {};
+  return {
+    ...(beside === undefined ? {} : { beside }),
+    ...(under === undefined ? {} : { under }),
+    ...(name === undefined ? {} : { asks: name }),
+  };
 }

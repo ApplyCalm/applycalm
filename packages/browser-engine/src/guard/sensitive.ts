@@ -199,6 +199,7 @@ const closedAtEnd = (text: string): string => text + ")".repeat(openCount(text))
 
 /** `text` without what closed brackets deeper than `deepest` hold, each bracket read as a space. */
 function keptTo(text: string, deepest: number): string {
+  if (!/[()]/.test(text)) return text.replaceAll(/\s+/g, " ").trim();
   const chars = Array.from(text);
   const closed = closedBrackets(chars);
   let depth = 0;
