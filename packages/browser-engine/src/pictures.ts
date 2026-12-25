@@ -1,7 +1,8 @@
 // Pictures of a tab for a viewer that may be slow, as the person's phone is (ARCHITECTURE §8). A
-// picture may show what the person typed: it goes to its viewers alone, never to a file, a log or an
-// agent, and nothing the harness can call reaches this file. Chromium tells of what a tab draws
-// through its debugger, which look.ts shares out. Tested on real tabs in
+// picture may show what the person typed: it goes to its viewers alone, never to a log or an agent,
+// and nothing the harness can call reaches this file. Only the recording the person turned on puts
+// one in a file (§6.1). Chromium tells of what a tab draws through its debugger, which look.ts
+// shares out. Tested on real tabs in
 // apps/desktop/tests/e2e/phone-stream.e2e.ts, phone-stream-ends.e2e.ts, phone-turns.e2e.ts and
 // phone-zoom.e2e.ts.
 import { Option, Schema } from "effect";

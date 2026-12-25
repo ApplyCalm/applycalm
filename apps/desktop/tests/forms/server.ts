@@ -43,6 +43,7 @@ const PAGES = {
   ashby: { action: "/applications" },
   "sign-in": {},
   account: {},
+  recorded: {},
   popups: {},
   employer: {},
   "employer-inside": {},

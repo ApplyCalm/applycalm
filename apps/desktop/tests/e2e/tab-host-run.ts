@@ -65,6 +65,7 @@ export type HostRun =
   | "labelled-cases"
   | "covered"
   | "profiles"
+  | "recorded"
   | PhoneRun
   | "file-covers"
   | "file-sends"
@@ -225,6 +226,10 @@ export const coveredInHost = (folder: string, address: string) =>
 /** Runs tab-host.ts's tabs of two browser profiles on `address`, and gives what each was given. */
 export const profilesInHost = (folder: string, address: string) =>
   runHost(folder, address, "profiles");
+
+/** Runs tab-host.ts's recorded turns on `address`, and gives what each recording kept. */
+export const recordedInHost = (folder: string, address: string) =>
+  runHost(folder, address, "recorded");
 
 /**
  * Runs tab-host.ts's phone companion on `address`: `run` says whether what a page hears of its

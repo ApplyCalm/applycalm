@@ -10,6 +10,7 @@
     "./cv-originals": "./src/cv-originals.ts",
     "./cv-skills": "./src/cv-skills.ts",
     "./form-pictures": "./src/form-pictures.ts",
+    "./recordings": "./src/recordings.ts",
     "./storage": "./src/storage.ts",
     "./read-only": "./src/read-only.ts",
     "./other-applications": "./src/other-applications.ts",

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shift lead - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Shift lead</h1>
+      <label>Full name <input id="name" /></label>
+      <button type="button" id="next">Next</button>
+      <p id="theirs"></p>
+    </main>
+    <script>
+      // The colour of the page says what it shows, so a picture of it can be told from another.
+      const paint = (colour) => {
+        document.documentElement.style.background = colour;
+      };
+      const theirs = document.querySelector("#theirs");
+      // What the site asks at each step. The last two are only the person's to fill.
+      const steps = {
+        name: ["blue", ""],
+        password: ["red", '<label>Password <input type="password" value="Gate-27 plum" /></label>'],
+        birth: ["red", '<label>Date of birth <input value="3 February 1990" /></label>'],
+      };
+      const asked = (new URLSearchParams(location.search).get("steps") ?? "name").split(",");
+      const show = () => {
+        const [colour, fields] = steps[asked.shift()];
+        paint(colour);
+        theirs.innerHTML = fields;
+      };
+      show();
+      document.querySelector("#next").addEventListener("click", () => {
+        if (asked.length > 0) show();
+      });
+      document.querySelector("#name").addEventListener("input", () => paint("green"));
+      // Nothing but the person presses beside the form.
+      document.addEventListener("mousedown", ({ target }) => {
+        if (target === document.documentElement) paint("yellow");
+      });
+    </script>
+  </body>
+</html>
