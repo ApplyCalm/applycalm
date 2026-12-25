@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once.
 - 2026-12-25 A stop of an agent's tools, also a helper's or the side chat's, now waits for their store to open and then closes it. A store that cannot open is told in the error log. One that hangs holds a stop for 8 seconds, and can still make its file after that.
 - 2026-12-25 The client the tests and the scripted agent call the tools with opens a connection for each request, so a long lookup no longer fails the next call.
 - 2026-12-25 The end-to-end test of held forms could hang because it asked a frame's page for its title while the frame moved to its next page. That cause is gone, and a run that still hangs names the waits it knows of.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What is set for an AI tool is saved whole or not at all, also for a tool that starts meanwhile. A file of locked values that can't be read stops only a provider that has one.
 - 2026-12-25 Codex's stop for a model outside its own list and its check on pictures stay, unless the person typed a model, a provider, a profile or a catalog.
 - 2026-12-25 What a person types can't cut the connection of Antigravity, Kiro or OpenCode, and an argument that only prints something is left out for every tool. Pi gets the key of the provider that counts at the end, and words after `--` name none. On Windows, names that differ in case alone are one variable.
-- 2026-12-25 README and the documents say that with launch arguments or variables of the person's own, the promise about Submit covers ApplyCalm's browser only.

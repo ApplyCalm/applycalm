@@ -149,7 +149,9 @@ export function serveTools(
     { disableLogger: true },
   );
   const authorization = `Bearer ${randomBytes(32).toString("base64url")}`;
-  const server = createServer((req, res) => {
+  // Node closes a quiet connection after 5 s, just as an agent that took that long may send its
+  // next call on it. It stays open until the agent closes it or the server stops.
+  const server = createServer({ keepAliveTimeout: 0 }, (req, res) => {
     if (req.headers.authorization !== authorization) {
       res.writeHead(401).end();
       return;
