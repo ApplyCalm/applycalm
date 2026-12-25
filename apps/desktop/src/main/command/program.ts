@@ -90,6 +90,7 @@ export async function runIfCommand(argv: readonly string[], env: NodeJS.ProcessE
     print: writerTo(process.stdout),
     say,
     input: async () => readInput(),
+    rereads: process.platform === "win32",
     open: (link: string) => openApp(link, env),
     handOver,
     now: Date.now,

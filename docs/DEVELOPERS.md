@@ -58,7 +58,7 @@ The tool cannot submit, confirm a site, answer a question or change a setting. I
 
 On macOS and Linux, put quotes around a link, since the shell reads `&` and `?` itself. In a script, pass text from another program on standard input and never as an argument.
 
-On Windows, always give a link or a text on standard input. The command prompt and PowerShell both act on `&`, `|`, `<`, `>`, `^`, `%` and `"` in an argument of `applycalm-cli`, and quotes or a `^` before the character do not always stop them. A link with `&` in it can then be cut there, and what follows runs as a command of its own. In PowerShell, put the link in single quotes and pass it on:
+On Windows, `start` and `send` take a link or a text on standard input only, and refuse one as an argument. The command prompt and PowerShell both act on `&`, `|`, `<`, `>`, `^`, `%` and `"` in an argument of `applycalm-cli`, and quotes or a `^` before the character do not always stop them. A link with `&` in it can then be cut there, and what follows runs as a command of its own before `applycalm-cli` starts. So never put a link or a text from somewhere else in the command itself. In PowerShell, put the link in single quotes and pass it on:
 
 ```powershell
 'https://jobs.example.com/12?id=1&src=2' | applycalm-cli start -

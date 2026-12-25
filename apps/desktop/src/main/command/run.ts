@@ -38,6 +38,8 @@ export interface Outside {
   readonly say: (text: string) => Promise<void>;
   /** The text on standard input, or why it is no message. */
   readonly input: () => Promise<{ readonly text: string } | { readonly wrong: WrongText }>;
+  /** Whether the terminal can run a part of the words it passes on, as the script of Windows does. */
+  readonly rereads: boolean;
   /** Starts the app with a job link, or hands the link to the app that is open. */
   readonly open: (link: string) => Promise<void>;
   /** Hands a message to the open app, and answers whether one is open. */
@@ -142,9 +144,17 @@ async function ended(run: Run, id: number, before?: Seen): Promise<number> {
   return CODES[stage];
 }
 
+/** The link or the text of a command: `words` themselves, or what is on standard input for `-`. */
+function givenBy(run: Run, words: string): ReturnType<Outside["input"]> {
+  if (words === "-") return run.input();
+  // What the terminal ran is done. Refusing always keeps anyone from building on this form.
+  if (run.rereads) throw new NotDone(run.speech.t("commandLine.byInput"));
+  return Promise.resolve({ text: words });
+}
+
 async function start(run: Run, words: string, wait: boolean): Promise<number> {
   const { t } = run.speech;
-  const given = words === "-" ? await run.input() : { text: words };
+  const given = await givenBy(run, words);
   // Another program may put blank lines around it, which are no part of its length.
   const job = sentJob("text" in given ? given.text.trim() : "");
   const link = job.kind === "link" ? linkTo(job.link) : undefined;
@@ -189,7 +199,7 @@ async function isKept(run: Run, message: Handover): Promise<boolean> {
 
 async function send(run: Run, application: string, words: string): Promise<number> {
   const { t } = run.speech;
-  const given = words === "-" ? await run.input() : { text: words };
+  const given = await givenBy(run, words);
   const message = "wrong" in given ? given : readMessage(application, given.text, run.now());
   if ("wrong" in message) throw wrongText(run.speech, message.wrong);
   await read(run, statusOf(Number(application)));
@@ -205,7 +215,7 @@ async function carriedOut(run: Run, command: Command): Promise<number> {
   if (command.name === "show") return show(run, Number(command.args[0]), command.flagged);
   if (command.name === "start") return start(run, command.args[0], command.flagged);
   if (command.name === "send") return send(run, ...command.args);
-  await print(run, helpLines(run.speech));
+  await print(run, helpLines(run.speech, run.rereads));
   return CODES.ready;
 }
 
@@ -233,7 +243,12 @@ export async function runCommand(words: readonly string[], outside: Outside): Pr
   const command = readWords(words);
   if (command === undefined) {
     const product = t("product");
-    await say(run, t("commandLine.wrongWords", { product }), "", ...helpLines(run.speech));
+    await say(
+      run,
+      t("commandLine.wrongWords", { product }),
+      "",
+      ...helpLines(run.speech, run.rereads),
+    );
     return CODES.refused;
   }
   try {

@@ -30,6 +30,8 @@ export class Desk implements Outside {
   /** What happens in the app at each pause of a command that waits. */
   meanwhile: (() => Promise<unknown>)[] = [];
   given = "";
+  /** Whether it is a terminal of Windows. */
+  rereads = false;
   #time = Date.now();
   readonly #from = this.#time;
 
