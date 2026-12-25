@@ -24,6 +24,7 @@ export function OpenPage({ application, onOpen }: OpenPageProps) {
         strong
         label={t("live.open")}
         note={site === "" ? undefined : site}
+        address
         onPress={onOpen}
       />
     </Card>

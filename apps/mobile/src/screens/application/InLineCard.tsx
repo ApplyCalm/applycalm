@@ -29,16 +29,20 @@ export function InLineCard({ job: { application }, open, off }: CardOf) {
         <Marked {...WAITS} size="body" text={row ? reasonOf(t, row) : t("line.waits")} />
         {row?.room === false ? <Words tone="inkMuted">{t("needs.noRoom")}</Words> : null}
         {stops === undefined ? null : <Words tone="inkMuted">{stops}</Words>}
-        <Button
-          label={t("line.start")}
-          disabled={off || row?.room !== true}
-          onPress={() => void open.press({ name: "startWaiting", input: application })}
-        />
-        <Button
-          label={t("line.remove")}
-          disabled={off}
-          onPress={() => void open.press({ name: "stopJob", input: { application, inLine: true } })}
-        />
+        <View style={{ gap: SPACE.m }}>
+          <Button
+            label={t("line.start")}
+            disabled={off || row?.room !== true}
+            onPress={() => void open.press({ name: "startWaiting", input: application })}
+          />
+          <Button
+            label={t("line.remove")}
+            disabled={off}
+            onPress={() =>
+              void open.press({ name: "stopJob", input: { application, inLine: true } })
+            }
+          />
+        </View>
       </View>
     </Card>
   );

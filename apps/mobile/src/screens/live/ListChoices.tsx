@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FlatList, View } from "react-native";
 import { rowsOf } from "../../live/list-rows.ts";
 import type { List } from "../../live/page-shown.ts";
-import { Field } from "../../parts/Field.tsx";
+import { Search } from "../../parts/Search.tsx";
 import { SheetTitle } from "../../parts/SheetTitle.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside } from "../../theme/look.tsx";
@@ -90,14 +90,7 @@ export function ListChoices({ list, onPick, onClose }: ListChoicesProps) {
     <>
       <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.l }}>
         {roomy ? title : null}
-        <Field
-          short
-          label={t("picker.search")}
-          placeholder={t("picker.search")}
-          autoCorrect={false}
-          value={typed}
-          onChange={setTyped}
-        />
+        <Search label={t("picker.search")} value={typed} onChange={setTyped} />
       </View>
       <Hairline />
       <Options

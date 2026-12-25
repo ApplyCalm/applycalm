@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { LANGUAGE_NAMES } from "../languages.ts";
 import { Card } from "../parts/Card.tsx";
 import { AFTER_SQUARE, LinkRow, Square } from "../parts/LinkRow.tsx";
+import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Said } from "../parts/Said.tsx";
 import { Segmented } from "../parts/Segmented.tsx";
@@ -75,7 +76,9 @@ export function Settings({ large }: { readonly large?: string }) {
         </Card>
       ) : null}
       {unread || !kept ? (
-        <Said tone="danger">{kept ? t("settings.unread") : t("settings.notSaved")}</Said>
+        <Outside>
+          <Said tone="danger">{kept ? t("settings.unread") : t("settings.notSaved")}</Said>
+        </Outside>
       ) : null}
       <View style={{ gap: SPACE.s }}>
         <SectionTitle>{t("settings.appearance")}</SectionTitle>

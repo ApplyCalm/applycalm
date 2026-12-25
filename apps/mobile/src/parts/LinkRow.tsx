@@ -15,6 +15,8 @@ interface LinkRowProps {
   /** What is chosen now, at the row's end, or under the words where the text is huge. */
   readonly value?: string;
   readonly note?: string | undefined;
+  /** The note is the site a page is on. */
+  readonly address?: boolean;
   /** The label is the name of a thing, over its note. */
   readonly strong?: boolean;
   readonly hint?: string;
@@ -52,7 +54,8 @@ export const AFTER_SQUARE = SPACE.l + SIDE.square + SPACE.m;
 
 /** A row that opens a page. */
 export function LinkRow(props: LinkRowProps) {
-  const { mark, label, value, note, strong = false, hint, disabled = false, onPress } = props;
+  const { mark, label, value, note, address = false, strong = false } = props;
+  const { hint, disabled = false, onPress } = props;
   const colours = useColours();
   const beside = useBeside() === "row";
   return (
@@ -77,7 +80,7 @@ export function LinkRow(props: LinkRowProps) {
       <View style={{ flexGrow: 1, flexShrink: 1 }}>
         <Words weight={strong ? "strong" : "regular"}>{label}</Words>
         {note === undefined ? null : (
-          <Words size="small" tone="inkMuted">
+          <Words size="small" tone="inkMuted" address={address}>
             {note}
           </Words>
         )}

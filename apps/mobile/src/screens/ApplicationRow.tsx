@@ -9,7 +9,7 @@ import { Icon } from "../parts/Icon.tsx";
 import { Initial } from "../parts/Initial.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useBeside, useColours } from "../theme/look.tsx";
-import { SIDE, SPACE } from "../theme/tokens.ts";
+import { ROW_PRESSED, SIDE, SPACE } from "../theme/tokens.ts";
 
 /** Where the lines between rows start, which is where their names do. */
 export const AFTER_INITIAL = SPACE.l + SIDE.tile + SPACE.m;
@@ -41,27 +41,29 @@ export function ApplicationRow({ of, onOpen, button, children }: ApplicationRowP
         accessibilityRole="button"
         onPress={onOpen ?? (() => navigation.navigate("application", { application }))}
         style={({ pressed }) => ({
-          flexDirection: beside,
+          flexDirection: "row",
           flexGrow: 1,
           flexShrink: 1,
           gap: SPACE.m,
           padding: SPACE.l,
-          backgroundColor: pressed ? colours.lit : undefined,
+          backgroundColor: pressed ? colours[ROW_PRESSED] : undefined,
         })}
       >
-        <Initial company={company} />
-        <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.xs, justifyContent: "center" }}>
-          <View>
-            <Words weight="strong">{company ?? t("needs.newApplication")}</Words>
-            {role === null ? null : (
-              <Words size="small" tone="inkMuted">
-                {role}
-              </Words>
-            )}
+        <View style={{ flexDirection: beside, flexGrow: 1, flexShrink: 1, gap: SPACE.m }}>
+          <Initial company={company} />
+          <View style={{ flexGrow: 1, flexShrink: 1, gap: SPACE.xs, justifyContent: "center" }}>
+            <View>
+              <Words weight="strong">{company ?? t("needs.newApplication")}</Words>
+              {role === null ? null : (
+                <Words size="small" tone="inkMuted">
+                  {role}
+                </Words>
+              )}
+            </View>
+            {children}
           </View>
-          {children}
         </View>
-        {beside === "row" && button === undefined ? (
+        {button === undefined ? (
           <View style={{ justifyContent: "center" }}>
             <Icon icon={ChevronRight} pointing />
           </View>

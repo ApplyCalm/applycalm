@@ -4,33 +4,28 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { offeredIn } from "../../jobs/cv-review.ts";
 import { Initial } from "../../parts/Initial.tsx";
-import { Marked } from "../../parts/Marked.tsx";
+import { type Mark, Marked } from "../../parts/Marked.tsx";
+import { Outside } from "../../parts/Outside.tsx";
 import { Steps } from "../../parts/Steps.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useBeside } from "../../theme/look.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import type { Need } from "../need-lines.ts";
 import { needMark, needWords } from "../need-words.ts";
+import { headLine } from "./head-line.ts";
 import { type Step, stepsOf } from "./steps.ts";
-import { waitsNow } from "./waits.ts";
 
-/** What waits has a card of its own right under the head, which says it there. */
-const IN_CARD: readonly Need["kind"][] = ["site", "ready", "form", "failed"];
+type Line = NonNullable<ReturnType<typeof headLine>>;
 
-/** What waits, as the list says it, and how many questions or changes there are when a second one
- * lies below the first. */
-function headWords(
-  t: TFunction,
-  { questions, cvChanges }: PhoneJob,
-  waits: Need["kind"],
-): string | undefined {
-  if (waits === "question")
-    return questions.length > 1 ? t("job.questions", { number: questions.length }) : undefined;
-  if (IN_CARD.includes(waits)) return undefined;
-  const changes = cvChanges === null ? 0 : offeredIn(cvChanges).length;
-  if (waits === "cvChanges" && changes > 1) return t("job.cv.review", { number: changes });
-  return needWords(t, waits);
+/** What the line under the head says, as the list says it, and how many of it there are. */
+function lineWords(t: TFunction, job: PhoneJob, line: Line): string {
+  if (line === "questions") return t("job.questions", { number: job.questions.length });
+  if (line !== "changes") return needWords(t, line);
+  const { cvChanges } = job;
+  return t("job.cv.review", { number: cvChanges === null ? 0 : offeredIn(cvChanges).length });
 }
+
+const markOf = (line: Line): Mark =>
+  needMark(line === "questions" ? "question" : line === "changes" ? "cvChanges" : line);
 
 const stepNames = (t: TFunction): Readonly<Record<Step, string>> => ({
   site: t("job.steps.site"),
@@ -60,29 +55,32 @@ function Progress({ job }: { readonly job: PhoneJob }) {
 export function Head({ job }: { readonly job: PhoneJob }) {
   const { t } = useTranslation();
   const { company, role } = job;
-  const waits = waitsNow(job);
+  const line = headLine(job);
   const beside = useBeside();
-  const words = waits === null ? undefined : headWords(t, job, waits);
   return (
     <View style={{ gap: SPACE.l }}>
-      <View
-        style={{
-          flexDirection: beside,
-          alignItems: beside === "row" ? "center" : "flex-start",
-          gap: SPACE.l,
-        }}
-      >
-        <Initial company={company} large />
-        <View style={{ flexGrow: beside === "row" ? 1 : 0, flexShrink: 1 }}>
-          <Words size="title" weight="bold" heading>
-            {company ?? role ?? t("needs.newApplication")}
-          </Words>
-          {role === null || company === null ? null : <Words tone="inkMuted">{role}</Words>}
+      <Outside>
+        <View
+          style={{
+            flexDirection: beside,
+            alignItems: beside === "row" ? "center" : "flex-start",
+            gap: SPACE.l,
+          }}
+        >
+          <Initial company={company} large />
+          <View style={{ flexGrow: beside === "row" ? 1 : 0, flexShrink: 1 }}>
+            <Words size="title" weight="bold" heading>
+              {company ?? role ?? t("needs.newApplication")}
+            </Words>
+            {role === null || company === null ? null : <Words tone="inkMuted">{role}</Words>}
+          </View>
         </View>
-      </View>
+      </Outside>
       <Progress job={job} />
-      {waits === null || words === undefined ? null : (
-        <Marked {...needMark(waits)} size="body" text={words} state />
+      {line === undefined ? null : (
+        <Outside>
+          <Marked {...markOf(line)} text={lineWords(t, job, line)} state />
+        </Outside>
       )}
     </View>
   );

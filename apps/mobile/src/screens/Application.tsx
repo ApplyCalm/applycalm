@@ -45,15 +45,15 @@ import {
   stopped,
   workOf,
 } from "./application/waits.ts";
+import { needMark, needWords } from "./need-words.ts";
 import { NextNeed } from "./NextNeed.tsx";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
 
 type JobNow = ReturnType<typeof useJob>;
 
-function pageWords(t: TFunction, here: NonNullable<ReturnType<typeof inPage>>): string {
+function pageWords(t: TFunction, here: "pack" | "form" | "held"): string {
   if (here === "held") return t("job.heldHere");
-  if (here === "pack") return t("job.packReady");
-  return here === "ready" ? t("job.readyHere") : t("job.formHere");
+  return here === "pack" ? t("job.packReady") : t("job.formHere");
 }
 
 function workWords(t: TFunction, work: ReturnType<typeof workOf>): string {
@@ -74,7 +74,7 @@ function Working({ job, open, off, hasPage }: CardOf & Pick<CardsProps, "hasPage
           <Marked icon={Monitor} tone="inkMuted" size="body" text={t("job.onComputer")} />
         ) : (
           <View style={{ flexDirection: beside, gap: SPACE.m }}>
-            <Spinner />
+            <Spinner before="body" />
             <Words fills={beside === "row"} weight="strong" tone="progress">
               {workWords(t, work)}
             </Words>
@@ -112,7 +112,7 @@ function GoOn({
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
         <Marked {...mark} size="body" text={text} />
-        {children}
+        {children === undefined ? null : <View style={{ gap: SPACE.m }}>{children}</View>}
       </View>
     </Card>
   );
@@ -140,6 +140,33 @@ function MaybeSent({ site, hasPage, onOpen, ...props }: FormProps & { readonly s
   );
 }
 
+interface ReadyProps extends Pick<CardsProps, "job" | "onOpen"> {
+  readonly children: ReactNode;
+}
+
+/** A form that is filled in and waits for Submit in the page, as its card in the list says it. */
+function ReadyInPage({ job, onOpen, children }: ReadyProps) {
+  const { t } = useTranslation();
+  return (
+    <Card>
+      <View style={{ gap: SPACE.l, padding: SPACE.l }}>
+        <View style={{ gap: SPACE.s }}>
+          <Marked {...needMark("ready")} text={needWords(t, "ready")} state />
+          <Words tone="inkMuted">{t("needs.readyHelp")}</Words>
+        </View>
+        <View style={{ gap: SPACE.s }}>
+          <Button
+            kind={mainInPage(job) ? "main" : "plain"}
+            label={t("needs.review")}
+            onPress={onOpen}
+          />
+          {children}
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 /** What waits for the form in the page: the person goes on there, or at the computer. */
 function FormCard({ hasPage, onOpen, ...props }: FormProps) {
   const { job } = props;
@@ -147,25 +174,38 @@ function FormCard({ hasPage, onOpen, ...props }: FormProps) {
   const here = inPage(job, hasPage);
   const ready = job.waits === "ready";
   const marks = ready && job.maybeSent === undefined && marksApplied(job, hasPage);
-  const applied = marks ? <MarkApplied {...props} /> : null;
+  const applied = marks ? <MarkApplied {...props} /> : undefined;
+  if (here === "ready") return <ReadyInPage {...{ job, onOpen }}>{applied}</ReadyInPage>;
   if (here !== undefined)
     return (
-      <GoOn mark={onPage} text={pageWords(t, here)}>
+      <GoOn mark={here === "pack" ? needMark("packMade") : onPage} text={pageWords(t, here)}>
         <Button kind={mainInPage(job) ? "main" : "plain"} label={t("live.open")} onPress={onOpen} />
         {applied}
       </GoOn>
     );
-  const atPack = ready && job.made === "pack" ? t("job.packReady") : undefined;
+  if (ready && job.made === "email")
+    return (
+      <GoOn mark={needMark("emailMade")} text={t("job.emailReady")}>
+        {applied}
+      </GoOn>
+    );
+  const pack = ready && job.made === "pack";
+  const [mark, atPack] = pack ? [needMark("packMade"), t("job.packReady")] : [atComputer];
   if (looksOnly(job, hasPage))
     return (
       <>
-        <GoOn text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))}>
+        <GoOn mark={mark} text={atPack ?? (ready ? t("job.readyLook") : t("job.onComputerLook"))}>
           {applied}
         </GoOn>
         <OpenPage application={job.application} onOpen={onOpen} />
       </>
     );
-  if (ready) return <GoOn text={atPack ?? t("job.ready")}>{applied}</GoOn>;
+  if (ready)
+    return (
+      <GoOn mark={mark} text={atPack ?? t("job.ready")}>
+        {applied}
+      </GoOn>
+    );
   const atWork = job.busy && job.inLine !== true;
   if (!onComputerOnly(job, hasPage) || (atWork && workOf(job, hasPage) === "onComputer"))
     return null;

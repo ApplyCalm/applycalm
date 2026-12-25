@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Screens } from "../screens.ts";
 import { choiceOf, type Fit } from "../jobs/fit-choice.ts";
 import { languageChoices, languagesWith } from "../language-choices.ts";
-import { Field } from "../parts/Field.tsx";
+import { Outside } from "../parts/Outside.tsx";
+import { Search } from "../parts/Search.tsx";
 import { Words } from "../parts/Words.tsx";
 import { useColours, useLanguage } from "../theme/look.tsx";
 import { CORNER, HAIRLINE, SPACE, WIDEST } from "../theme/tokens.ts";
@@ -15,9 +16,9 @@ import { Choice } from "./Choice.tsx";
 
 const IN_THE_MIDDLE = { width: "100%", maxWidth: WIDEST, alignSelf: "center" } as const;
 
-function Line() {
+function Line({ shown = true }: { readonly shown?: boolean }) {
   const colours = useColours();
-  return <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />;
+  return <View style={{ height: HAIRLINE, backgroundColor: shown ? colours.line : undefined }} />;
 }
 
 /** The line between two rows, which starts where their words do. */
@@ -60,10 +61,11 @@ interface FoundProps {
   readonly chosen: string;
   readonly typed: string;
   readonly onPick: (code: string) => void;
+  readonly onScroll: (scrolled: boolean) => void;
 }
 
 /** The languages whose name holds what the person typed. */
-function Found({ fit, chosen, typed, onPick }: FoundProps) {
+function Found({ fit, chosen, typed, onPick, onScroll }: FoundProps) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { bottom } = useSafeAreaInsets();
@@ -81,13 +83,19 @@ function Found({ fit, chosen, typed, onPick }: FoundProps) {
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
       initialNumToRender={20}
+      scrollEventThrottle={16}
+      onScroll={({ nativeEvent }) => onScroll(nativeEvent.contentOffset.y > 0)}
       contentContainerStyle={{
         ...IN_THE_MIDDLE,
-        padding: SPACE.l,
+        paddingHorizontal: SPACE.l,
         paddingBottom: bottom + SPACE.xl,
       }}
       ItemSeparatorComponent={Between}
-      ListEmptyComponent={<Words tone="inkMuted">{t("picker.none")}</Words>}
+      ListEmptyComponent={
+        <Outside>
+          <Words tone="inkMuted">{t("picker.none")}</Words>
+        </Outside>
+      }
       renderItem={({ item: { code, name }, index }) => (
         <Ends first={index === 0} last={index === found.length - 1}>
           <Choice
@@ -107,6 +115,7 @@ export function Languages({ route, navigation }: NativeStackScreenProps<Screens,
   const { t } = useTranslation();
   const { job, open, picked } = useJob(route.params.application);
   const [typed, setTyped] = useState("");
+  const [scrolled, setScrolled] = useState(false);
   const fit = job?.fit ?? undefined;
   const over = fit === undefined;
   // The computer asks for no choice any more, which the application then says.
@@ -121,17 +130,16 @@ export function Languages({ route, navigation }: NativeStackScreenProps<Screens,
   return (
     <View style={{ flex: 1 }}>
       <View style={{ ...IN_THE_MIDDLE, padding: SPACE.l }}>
-        <Field
-          short
-          label={t("picker.search")}
-          placeholder={t("picker.search")}
-          autoCorrect={false}
-          value={typed}
-          onChange={setTyped}
-        />
+        <Search label={t("picker.search")} value={typed} onChange={setTyped} />
       </View>
-      <Line />
-      <Found {...{ fit, typed }} chosen={choiceOf(fit, picked).language} onPick={pick} />
+      {/* It says that rows go on under the search. */}
+      <Line shown={scrolled} />
+      <Found
+        {...{ fit, typed }}
+        chosen={choiceOf(fit, picked).language}
+        onPick={pick}
+        onScroll={setScrolled}
+      />
     </View>
   );
 }

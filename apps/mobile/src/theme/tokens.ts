@@ -47,6 +47,9 @@ const DARK: Colours = {
 };
 export const COLOURS = { light: LIGHT, dark: DARK } as const;
 
+/** The ground of an application's row under a finger. The words of a state stand out from it. */
+export const ROW_PRESSED = "sunken" satisfies keyof Colours;
+
 /** The ground under a company's letter and under an icon of Settings, the same in light and dark. */
 export const TILE: Readonly<Record<CompanyColour, string>> = {
   blue: "#028bc8",
@@ -57,6 +60,10 @@ export const TILE: Readonly<Record<CompanyColour, string>> = {
   pink: "#b13da3",
   purple: "#6545ce",
 };
+
+/** The ground of a step that is done, under a white tick. In the dark it is a tile's green, as the
+ * colour of a state is a loud one for a whole ground. */
+export const STEP_DONE = { light: LIGHT.success, dark: TILE.green } as const;
 
 /** What a question over a screen lays on the screen behind it, in either theme. */
 export const SHADE = { light: "rgba(12, 12, 12, 0.5)", dark: "rgba(0, 0, 0, 0.7)" } as const;
@@ -96,10 +103,9 @@ export const SIZE = {
 } as const;
 export type Size = keyof typeof SIZE;
 /** How far a part grows with the phone's text size. A title is large already, and its words must
- * still fit on a line. An icon or an initial must not fill its row, nor the bars of a live page its
- * screen. */
+ * still fit on a line. An icon or an initial must not fill its row, nor a bar its screen. */
 export const MOST = { title: 2.5, large: 1.8, bar: 2, mark: 1.6 } as const;
-export const WEIGHT = { regular: "400", strong: "600", bold: "700" } as const;
+export const WEIGHT = { regular: "400", medium: "500", strong: "600", bold: "700" } as const;
 export const LINE_HEIGHT = { en: 1.35, ar: 1.6 } as const;
 /** The room under a line, in parts of the text size, that the marks and dots of Arabic letters need.
  * A phone cuts a text at the end of its last line. */

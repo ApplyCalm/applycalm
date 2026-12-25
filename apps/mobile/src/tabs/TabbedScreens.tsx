@@ -4,10 +4,10 @@ import {
 } from "@react-navigation/native-stack";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { useColorScheme, useWindowDimensions } from "react-native";
+import { useColorScheme } from "react-native";
 import inbox from "../../assets/tabs/inbox.png";
 import cog from "../../assets/tabs/settings.png";
-import { barOptions, largeOptions } from "../bar-options.ts";
+import { barOptions } from "../bar-options.ts";
 import { NeedsYou } from "../screens/NeedsYou.tsx";
 import { SettingsTab } from "../screens/Settings.tsx";
 import { settingsPages } from "../screens/settings/pages.ts";
@@ -24,18 +24,17 @@ function useBar(): NativeStackNavigationOptions {
   return barOptions(useColours(), useColorScheme() === "dark");
 }
 
-const useLargeBar = (): NativeStackNavigationOptions =>
-  largeOptions(useColours(), useWindowDimensions().fontScale);
+/** The first page of a tab has a large title, which the page draws itself (parts/Page.tsx). */
+const LARGE: NativeStackNavigationOptions = { headerShown: false };
 
 function NeedsStack() {
   const { t } = useTranslation();
-  const large = useLargeBar();
   return (
     <Needs.Navigator screenOptions={useBar()}>
       <Needs.Screen
         name="needsYou"
         component={NeedsYou}
-        options={{ title: t("needs.title"), ...large }}
+        options={{ title: t("needs.title"), ...LARGE }}
       />
     </Needs.Navigator>
   );
@@ -43,13 +42,12 @@ function NeedsStack() {
 
 function SettingsStack() {
   const { t } = useTranslation();
-  const large = useLargeBar();
   return (
     <Settings.Navigator screenOptions={useBar()}>
       <Settings.Screen
         name="settings"
         component={SettingsTab}
-        options={{ title: t("settings.title"), ...large }}
+        options={{ title: t("settings.title"), ...LARGE }}
       />
       {settingsPages(t).map((page) => (
         <Settings.Screen key={page.name} {...page} />

@@ -36,7 +36,7 @@ interface NoPageProps extends Props {
 }
 
 /** The way back, and on to the next application that waits once this one does not. */
-function NoPage({ gone, job, navigation }: NoPageProps) {
+function NoPage({ gone, job, navigation, route }: NoPageProps) {
   const { t } = useTranslation();
   return (
     <Page>
@@ -46,7 +46,10 @@ function NoPage({ gone, job, navigation }: NoPageProps) {
         title={gone ? t("live.gone") : t("browser.noPage")}
         help={gone ? t("live.goneHelp") : t("live.noneHelp")}
       >
-        <Button label={t("live.back")} onPress={() => navigation.goBack()} />
+        <Button
+          label={t("live.back")}
+          onPress={() => navigation.popTo("application", route.params)}
+        />
       </Notice>
       <NextNeed
         after={job}

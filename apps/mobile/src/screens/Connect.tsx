@@ -5,6 +5,7 @@ import { readCode } from "../link/code.ts";
 import { thisPhone } from "../native/this-phone.ts";
 import { Button } from "../parts/Button.tsx";
 import { Field } from "../parts/Field.tsx";
+import { Outside } from "../parts/Outside.tsx";
 import { Page } from "../parts/Page.tsx";
 import { Said } from "../parts/Said.tsx";
 import { Words } from "../parts/Words.tsx";
@@ -24,6 +25,12 @@ function pairWith(text: string): boolean {
   return true;
 }
 
+const Wrong = ({ children }: { readonly children: string }) => (
+  <Outside>
+    <Said tone="danger">{children}</Said>
+  </Outside>
+);
+
 function CodeForm() {
   const { t } = useTranslation();
   const [text, setText] = useState("");
@@ -32,20 +39,23 @@ function CodeForm() {
   const wrongText = { pasted: t("connect.notCode"), scanned: t("connect.otherCode") };
   return (
     <Page>
-      <Words>{t("connect.where")}</Words>
+      <Outside>
+        <Words>{t("connect.where")}</Words>
+      </Outside>
       <Scanner onCode={(code) => setWrong(pairWith(code) ? undefined : "scanned")} />
-      {wrong === "scanned" ? <Said tone="danger">{wrongText.scanned}</Said> : null}
+      {wrong === "scanned" ? <Wrong>{wrongText.scanned}</Wrong> : null}
       <View style={{ gap: SPACE.m }}>
-        <View style={{ gap: SPACE.xs }}>
+        <Outside>
           <Words weight="strong" heading>
             {t("connect.paste")}
           </Words>
           <Words size="small" tone="inkMuted">
             {t("connect.pasteHelp")}
           </Words>
-        </View>
+        </Outside>
         <Field
           label={t("connect.field")}
+          placeholder={t("connect.pasteHere")}
           code
           autoCapitalize="none"
           autoCorrect={false}
@@ -59,7 +69,7 @@ function CodeForm() {
           // A code is one line, and the keyboard can cover the button.
           onSubmit={submit}
         />
-        {wrong === "pasted" ? <Said tone="danger">{wrongText.pasted}</Said> : null}
+        {wrong === "pasted" ? <Wrong>{wrongText.pasted}</Wrong> : null}
         <Button label={t("connect.submit")} disabled={text.trim() === ""} onPress={submit} />
       </View>
     </Page>

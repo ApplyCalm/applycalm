@@ -59,7 +59,11 @@ export function Banner({ icon, tone = "inkMuted", text, onClose, children }: Ban
         }}
       >
         <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.m }}>
-          {icon === undefined ? <Spinner /> : <Icon icon={icon} tone={tone} before="body" />}
+          {icon === undefined ? (
+            <Spinner before="body" />
+          ) : (
+            <Icon icon={icon} tone={tone} before={beside === "row" ? "body" : undefined} />
+          )}
           <Said fills={beside === "row"}>{text}</Said>
           {onClose === undefined ? null : <Close onClose={onClose} />}
         </View>

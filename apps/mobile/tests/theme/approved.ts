@@ -1,6 +1,6 @@
-// The desktop's new colours that the owner approved on 2026-12-25, by their names in its style
-// sheet. The phone has them first. Once packages/ui/src/styles.css has a name too,
-// tokens.test.ts holds this list to it, so the two cannot part.
+// The colours the owner chose for the desktop on 2026-12-25, which feat/looks brings, by their
+// names in its style sheet. Once packages/ui/src/styles.css has a name too, tokens.test.ts holds
+// this list to it, so the two cannot part.
 export const APPROVED = {
   light: {
     link: "#1a60db",

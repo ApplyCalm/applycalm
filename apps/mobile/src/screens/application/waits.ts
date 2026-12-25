@@ -14,7 +14,7 @@ export function waitsNow(job: PhoneJob): PhoneJob["waits"] {
   return askedOn(waits, inLine) || (waits === "cvChanges" && revising(job)) ? null : waits;
 }
 
-/** Whether a filled form is ready to read and send, and no email or pack. */
+/** Whether a filled-in form waits for Submit. An email or a pack that is ready has none. */
 export const formReady = (job: PhoneJob): boolean =>
   waitsNow(job) === "ready" && job.made === undefined;
 
@@ -53,7 +53,7 @@ export function inPage(
 ): "ready" | "pack" | "form" | "held" | undefined {
   const waits = waitsNow(job);
   if (hasPage !== true || job.onComputer === true) return undefined;
-  if (waits !== "ready" && waits !== "form") return undefined;
+  if ((waits !== "ready" || job.made === "email") && waits !== "form") return undefined;
   if ((job.forms ?? []).length > 0) return "held";
   return waits === "ready" && !formReady(job) ? "pack" : waits;
 }
@@ -70,7 +70,8 @@ export const mainInPage = (job: PhoneJob): boolean =>
 export function looksOnly(job: PhoneJob, hasPage: HasPage): boolean {
   const waits = waitsNow(job);
   if (hasPage !== true || job.onComputer !== true) return false;
-  return waits === "ready" || (waits === "form" && (!job.busy || job.inLine === true));
+  const filled = waits === "ready" && job.made !== "email";
+  return filled || (waits === "form" && (!job.busy || job.inLine === true));
 }
 
 /**

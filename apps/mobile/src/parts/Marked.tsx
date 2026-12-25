@@ -24,7 +24,7 @@ export function Marked(props: MarkedProps) {
   const beside = useBeside();
   return (
     <View style={{ flexDirection: beside, alignItems: "flex-start", gap: SPACE.s }}>
-      <Icon {...{ icon, tone, full }} before={size} />
+      <Icon {...{ icon, tone, full }} before={beside === "row" ? size : undefined} />
       <Words
         size={size}
         fills={beside === "row"}

@@ -16,7 +16,12 @@ export function MarkApplied({ job: { application }, open, off }: CardOf) {
   };
   return (
     <>
-      <Button label={t("workspace.markApplied")} disabled={off} onPress={() => setAsking(true)} />
+      <Button
+        kind="text"
+        label={t("workspace.markApplied")}
+        disabled={off}
+        onPress={() => setAsking(true)}
+      />
       {asking ? (
         <Question
           title={t("job.applied.ask")}

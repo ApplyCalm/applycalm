@@ -45,11 +45,14 @@ export function languageOf(tags: readonly string[]): Language {
 export type Direction = "ltr" | "rtl";
 
 /** The first and the last code points of the letters read from right to left: Hebrew to the end of
- * the Arabic blocks, and the shapes of both that old texts have. */
+ * the Arabic blocks, the shapes of both that old texts have, and the two areas that Unicode keeps
+ * for other such scripts, as Hanifi Rohingya and Adlam. */
 const FROM_RIGHT = [
   [0x0590, 0x08ff],
   [0xfb1d, 0xfdff],
   [0xfe70, 0xfefc],
+  [0x10800, 0x10fff],
+  [0x1e800, 0x1efff],
 ] as const;
 const LETTER = /\p{L}/u;
 

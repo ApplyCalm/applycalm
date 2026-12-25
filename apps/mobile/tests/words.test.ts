@@ -6,6 +6,10 @@ import desktopEn from "../../desktop/locales/en/app.json" with { type: "json" };
 import ar from "../locales/ar/app.json" with { type: "json" };
 import en from "../locales/en/app.json" with { type: "json" };
 
+/** The desktop's words as the phone writes them, with the apostrophe of a printed text. */
+const printed = (words: unknown): unknown =>
+  typeof words === "string" ? words.replaceAll("'", "’") : words;
+
 /** Every message of `messages` by its whole key. */
 const flat = (messages: object, before = ""): [string, unknown][] =>
   Object.entries(messages).flatMap(([key, value]: [string, unknown]) =>
@@ -25,6 +29,11 @@ void test("the words of a card, a step and a stop are the desktop's, in both lan
     const cards = { question, site, fit, cv, sentFile, pdf, picker, workspace };
     const ours = flat({ ...cards, feed, run, errors, announce, composer, line, browser });
     assert(ours.length > 90);
-    for (const [key, words] of ours) assert.equal(words, theirs.get(key), key);
+    for (const [key, words] of ours) assert.equal(words, printed(theirs.get(key)), key);
   }
+});
+
+void test("every apostrophe of the phone is the printed one", () => {
+  for (const [key, words] of [...flat(en), ...flat(ar)])
+    assert(typeof words === "string" && !words.includes("'"), key);
 });

@@ -16,10 +16,12 @@ import { Card } from "../../parts/Card.tsx";
 import { LinkRow } from "../../parts/LinkRow.tsx";
 import { Marked } from "../../parts/Marked.tsx";
 import { Option } from "../../parts/Option.tsx";
+import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Question } from "../../parts/Question.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { useLanguage } from "../../theme/look.tsx";
 import { type Colours, SPACE } from "../../theme/tokens.ts";
+import { needMark, needWords } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 
 interface FitProps extends CardOf {
@@ -41,7 +43,9 @@ function Points({ title, points, icon, tone }: PointsProps) {
         {title}
       </Words>
       {points.map((point) => (
-        <Marked key={point} size="body" {...{ icon, tone }} text={point} />
+        <OwnSide key={point} of={point}>
+          <Marked size="body" {...{ icon, tone }} text={point} />
+        </OwnSide>
       ))}
     </View>
   );
@@ -55,39 +59,40 @@ function CvPick({ open, off, fit, picked }: FitProps) {
   const proposed = fit.cvs.find(({ id }) => id === fit.proposed);
   const gone = { cv: isolated(fit.removed ?? "") };
   return (
-    <Card title={t("fit.cv")}>
-      {fit.removed === undefined ? null : (
-        <View style={{ padding: SPACE.l }}>
+    <Card>
+      <View style={{ gap: SPACE.m, padding: SPACE.l }}>
+        <Marked {...needMark("fit")} text={needWords(t, "fit")} state />
+        {fit.removed === undefined ? null : (
           <Words>
             {fit.cvs.length === 0 ? t("job.fit.noneLeft", gone) : t("fit.proposedGone", gone)}
           </Words>
-        </View>
-      )}
-      {fit.cvs.length === 0 ? null : (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t("fit.cv")}
-          style={{ gap: SPACE.s, padding: SPACE.l }}
-        >
-          {fit.cvs.map(({ id, name, language: code, title }) => (
-            <Option
-              key={id}
-              label={name}
-              note={joined(
-                [
-                  ...(id === fit.proposed ? [t("fit.proposed")] : []),
-                  nameOfLanguage(code, language) ?? code,
-                  ...(title === "" ? [] : [title]),
-                ],
-                language,
-              )}
-              chosen={id === chosen}
-              disabled={off}
-              onChoose={() => open.pick({ cv: id })}
-            />
-          ))}
-        </View>
-      )}
+        )}
+        {fit.cvs.length === 0 ? null : (
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t("fit.cv")}
+            style={{ gap: SPACE.s }}
+          >
+            {fit.cvs.map(({ id, name, language: code, title }) => (
+              <Option
+                key={id}
+                label={name}
+                note={joined(
+                  [
+                    ...(id === fit.proposed ? [t("fit.proposed")] : []),
+                    nameOfLanguage(code, language) ?? code,
+                    ...(title === "" ? [] : [title]),
+                  ],
+                  language,
+                )}
+                chosen={id === chosen}
+                disabled={off}
+                onChoose={() => open.pick({ cv: id })}
+              />
+            ))}
+          </View>
+        )}
+      </View>
       {proposed === undefined || fit.reasons.length === 0 ? null : (
         <Points
           title={t("fit.why", { cv: isolated(proposed.name) })}

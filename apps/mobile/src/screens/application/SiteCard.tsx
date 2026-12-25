@@ -6,7 +6,7 @@ import { Marked } from "../../parts/Marked.tsx";
 import { Quoted } from "../../parts/Quoted.tsx";
 import { Words } from "../../parts/Words.tsx";
 import { SPACE } from "../../theme/tokens.ts";
-import { needMark, needWords } from "../need-words.ts";
+import { needMark } from "../need-words.ts";
 import type { CardOf } from "./card.ts";
 import { type Site, siteAbout, siteWords } from "./site-words.ts";
 
@@ -27,18 +27,11 @@ export function SiteCard({ job, open, off, site }: CardOf & { readonly site: Sit
   return (
     <Card>
       <View style={{ gap: SPACE.l, padding: SPACE.l }}>
-        <Marked
-          {...needMark("site")}
-          text={needWords(t, site.board === true || site.framed === true ? "otherSite" : "site")}
-          state
-        />
+        <Marked {...needMark("site")} text={t("job.site")} state />
         <Words size="heading" weight="strong" heading>
           {words.question}
         </Words>
-        <Words size="heading" weight="strong" address selectable>
-          {domain}
-        </Words>
-        <Quoted title={t("site.address")} text={address} address />
+        <Quoted title={t("site.address")} site={domain} text={address} />
         {siteAbout(t, site).map((about) => (
           <Words key={about}>{about}</Words>
         ))}

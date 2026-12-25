@@ -7,6 +7,7 @@ import { Button } from "../parts/Button.tsx";
 import { Card } from "../parts/Card.tsx";
 import { IconButton } from "../parts/IconButton.tsx";
 import { Marked } from "../parts/Marked.tsx";
+import { Rows } from "../parts/Rows.tsx";
 import { Words } from "../parts/Words.tsx";
 import { SPACE } from "../theme/tokens.ts";
 import { AFTER_INITIAL, ApplicationRow } from "./ApplicationRow.tsx";
@@ -49,7 +50,7 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
   const shown = rows.find(({ application }) => application === still);
   return (
     <>
-      <Card title={t("line.title")} inset={AFTER_INITIAL}>
+      <Card title={t("line.title")}>
         {waitsUntilContinue(line) ? <AfterRestart {...{ off, onPress }} /> : null}
         {rows.every(({ room }) => room) ? null : (
           <View style={{ padding: SPACE.l }}>
@@ -58,24 +59,28 @@ export function LineCard({ line, off, onPress }: LineCardProps) {
             </Words>
           </View>
         )}
-        {line.running === null ? null : <WorkingRow of={line.running} working />}
-        {rows.map((row) => (
-          <ApplicationRow
-            key={row.application}
-            of={row}
-            button={
-              <IconButton
-                icon={Ellipsis}
-                label={t("needs.change", {
-                  role: row.role ?? row.company ?? t("needs.newApplication"),
-                })}
-                onPress={() => setOpen(row.application)}
-              />
-            }
-          >
-            <Marked {...WAITS} text={reasonOf(t, row)} state />
-          </ApplicationRow>
-        ))}
+        <View>
+          <Rows inset={AFTER_INITIAL}>
+            {line.running === null ? null : <WorkingRow of={line.running} working />}
+            {rows.map((row) => (
+              <ApplicationRow
+                key={row.application}
+                of={row}
+                button={
+                  <IconButton
+                    icon={Ellipsis}
+                    label={t("needs.change", {
+                      role: row.role ?? row.company ?? t("needs.newApplication"),
+                    })}
+                    onPress={() => setOpen(row.application)}
+                  />
+                }
+              >
+                <Marked {...WAITS} text={reasonOf(t, row)} state />
+              </ApplicationRow>
+            ))}
+          </Rows>
+        </View>
       </Card>
       {shown === undefined ? null : (
         <LineSheet row={shown} {...{ off, onPress }} onClose={() => setOpen(undefined)} />

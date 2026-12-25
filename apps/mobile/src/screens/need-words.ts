@@ -21,6 +21,8 @@ export function needWords(t: TFunction, line: NeedLine): string {
     form: t("needs.form"),
     approval: t("needs.approval"),
     ready: t("needs.ready"),
+    emailMade: t("needs.emailMade"),
+    packMade: t("needs.packMade"),
     agent: t("needs.agent"),
     failed: t("needs.failed"),
     next: t("needs.next"),
@@ -30,7 +32,8 @@ export function needWords(t: TFunction, line: NeedLine): string {
 }
 
 export function needMark(line: NeedLine): Mark {
-  if (line === "ready") return { icon: CircleCheck, tone: "ready" };
+  if (line === "ready" || line === "emailMade" || line === "packMade")
+    return { icon: CircleCheck, tone: "ready" };
   if (line === "failed") return { icon: CircleX, tone: "danger" };
   if (line === "onComputer") return { icon: Monitor, tone: "inkMuted" };
   if (line === "question") return { icon: MessageCircleQuestionMark, tone: "attention" };

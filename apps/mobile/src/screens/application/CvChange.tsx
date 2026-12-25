@@ -17,6 +17,7 @@ import {
 import { Button } from "../../parts/Button.tsx";
 import { Field } from "../../parts/Field.tsx";
 import { IconButton } from "../../parts/IconButton.tsx";
+import { OwnSide } from "../../parts/OwnSide.tsx";
 import { Toggle } from "../../parts/Toggle.tsx";
 import { useOverKeyboard } from "../../parts/use-over-keyboard.ts";
 import { Words, type WordsProps } from "../../parts/Words.tsx";
@@ -38,14 +39,21 @@ const ROW = {
   marginEnd: (ICON.alone - TOUCH) / 2,
 } as const;
 
-/** A line of the CV under the word that says what becomes of it. */
-function Captioned({ caption, children, ...look }: { readonly caption: string } & WordsProps) {
+interface CaptionedProps extends Pick<WordsProps, "tone" | "struck"> {
+  readonly caption: string;
+  readonly children: string;
+}
+
+/** A line of the CV, or a comment on one, under the word that says what it is. */
+function Captioned({ caption, children, ...look }: CaptionedProps) {
   return (
     <View style={{ gap: SPACE.xs }}>
       <Words size="small" tone="inkMuted">
         {caption}
       </Words>
-      <Words {...look}>{children}</Words>
+      <OwnSide of={children}>
+        <Words {...look}>{children}</Words>
+      </OwnSide>
     </View>
   );
 }
@@ -173,7 +181,7 @@ export function CvChange(props: ChangeProps) {
         <LineOf key={`${line.change.kind} ${line.text}`} {...{ line, kept }} />
       ))}
       {change.sources.map((source) => (
-        <Words key={source} size="small" tone="link">
+        <Words key={source} size="small" tone="inkMuted">
           {t("cv.from", { entry: isolated(source) })}
         </Words>
       ))}

@@ -97,6 +97,14 @@ void test("a page only the computer can use is still there to look at", () => {
   assert.equal(looksOnly({ ...form, waits: "question" }, true), false);
 });
 
+void test("an email that is ready has no form in a page, whichever page is open", () => {
+  const form = { ...FREE, waits: "ready" } as const;
+  const email = { ...form, made: "email", onComputer: true } as const;
+  assert.deepEqual([formReady(form), formReady(email), formReady(FREE)], [true, false, false]);
+  assert.deepEqual([looksOnly(email, true), onComputerOnly(email, true)], [false, false]);
+  assert.equal(inPage({ ...form, made: "email" }, true), undefined);
+});
+
 void test("a form that waits for Send it is for the page, and for the computer without one", () => {
   const held = { form: "a", site: "jobs.example", tab: 5, ready: true };
   const waiting = { ...FREE, waits: "form", forms: [held] } as const;
