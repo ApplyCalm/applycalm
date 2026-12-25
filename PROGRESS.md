@@ -2,7 +2,7 @@
 
 ## Now
 
-Settings says under Phones what a phone the person allowed may do, a new application from a job link and Submit after Take control among it. The question before Allow said that a phone cannot submit, which was wrong since the live tab.
+A phone hears since when each application waits for the person, what time the computer has and what the computer calls it. It can change its own name in Settings, and no other phone's. Its list names a copy of an application as the computer does. No screen of the phone app uses these yet.
 
 The test audit in #521 reduced unit and integration results from 13,279 to 7,477. The 5,422 label examples still run, and all seven package coverage figures match the baseline. Next, integrate two models, the bug report, provider settings and the three guard rules. Continue measuring form reads and the dependency audit.
 

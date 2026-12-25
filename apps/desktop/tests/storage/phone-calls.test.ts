@@ -12,7 +12,7 @@ import { type Asker, queueOf, Refused, THE_PAGE } from "../../src/main/asker.ts"
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { keepAnswer } from "../../src/main/job-answer.ts";
 import { oneAtATime } from "../../src/main/one-at-a-time.ts";
-import { CV_PAGE, PhoneCalls, START_LINK } from "../../src/main/phone-calls.ts";
+import { CV_PAGE, PhoneCalls, RENAME_PHONE, START_LINK } from "../../src/main/phone-calls.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
@@ -62,6 +62,7 @@ const ALLOWED = [
   "listApplications",
   "moveApplication",
   "moveInLine",
+  "renamePhone",
   "savedCvPdf",
   "skipJob",
   "startJob",
@@ -100,6 +101,7 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
       ...Object.values(LINE_CHANNELS),
       CV_PAGE,
       START_LINK,
+      RENAME_PHONE,
     ])
       calls.serve(channel, async () => {
         reached.add(channel);
@@ -127,10 +129,12 @@ void test("a phone that holds no tab reaches the other calls of the list alone",
     assert.deepEqual(refused, ON_TAB);
     const { move, start, goOn } = LINE_CHANNELS;
     const lined = { moveInLine: move, startWaiting: start, goOnWithLine: goOn };
+    const phones = { cvPage: CV_PAGE, startJob: START_LINK, renamePhone: RENAME_PHONE };
     const names: ReadonlyMap<string, string> = new Map(
-      Object.entries({ ...CHANNELS, ...lined, cvPage: CV_PAGE, startJob: START_LINK }).map(
-        ([name, channel]) => [channel, name],
-      ),
+      Object.entries({ ...CHANNELS, ...lined, ...phones }).map(([name, channel]) => [
+        channel,
+        name,
+      ]),
     );
     assert.deepEqual(
       [...reached]

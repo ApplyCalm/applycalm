@@ -17,9 +17,13 @@ const comesAfter =
       ? Number(id) < Number(last.application)
       : changedAt < last.changedAt;
 
+/** The names that tell the copies of an application apart, by the id of each (`listKin`). */
+type Names = ReadonlyMap<number, { readonly name: string | null }>;
+
 /** The part of `listed` that comes after the row the phone names, or the first one. */
 export function phoneList(
   listed: readonly ListedApplication[],
+  names: Names,
   { after }: ListAsked,
 ): PhoneApplications {
   const left = after === null ? listed : listed.filter(comesAfter(after));
@@ -29,7 +33,7 @@ export function phoneList(
       .map(({ id, company, role, status, changedAt, postingClosedAt }) => ({
         application: id,
         company,
-        role,
+        role: names.get(Number(id))?.name ?? role,
         status,
         changedAt,
         ...(postingClosedAt !== null && BEFORE_APPLYING.has(status) ? { closed: true } : {}),

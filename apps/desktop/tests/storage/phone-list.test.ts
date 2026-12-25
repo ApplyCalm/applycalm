@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addApplication, type NewApplication } from "@applycalm/core/applications";
 import { LISTED_AT_ONCE, PhoneApplications } from "@applycalm/core/phone-link/applications";
+import { forkApplication } from "@applycalm/core/forks";
 import { keepPostingAnswer } from "@applycalm/core/postings";
 import { Effect, Schema } from "effect";
 import { listListedApplications } from "../../src/main/applications-view.ts";
 import { checkedHandler } from "../../src/main/checked-handler.ts";
 import { CHANNELS } from "../../src/shared/bridge.ts";
 import type { ScriptedPhone } from "../scripted-phone.ts";
+import { approvedFill, ORCHARD as ORCHARD_LINK } from "./approved-fill.ts";
 import { type Desk, paired, withPhones } from "./phone-desk.ts";
 
 const read = Schema.decodeUnknownSync(PhoneApplications, { onExcessProperty: "error" });
@@ -80,6 +82,23 @@ void test("a row of the phone's list holds the job, its status and its last chan
           closed: true,
         },
       ],
+    );
+  }));
+
+void test("a copy has the name the computer tells it apart by", () =>
+  withPhones(async (desk) => {
+    servesList(desk);
+    const { workspace, data } = desk;
+    const { phone } = await paired(desk, "Rana’s phone");
+    const first = await approvedFill(workspace, data, [ORCHARD_LINK]);
+    const made = await workspace(forkApplication(data, first));
+    const { applications } = listOf(await asksOn(phone)({ after: null }));
+    assert.deepEqual(
+      new Map(applications.map(({ application, role }) => [application, role])),
+      new Map([
+        [String(first), "Support Engineer"],
+        [String(made), "Support Engineer (2)"],
+      ]),
     );
   }));
 

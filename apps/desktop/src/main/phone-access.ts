@@ -4,9 +4,11 @@ import { randomInt } from "node:crypto";
 import { hostname } from "node:os";
 import type { KeyPair } from "@applycalm/core/phone-link/crypto";
 import { writeInvite } from "@applycalm/core/phone-link/invite";
-import { listPhones, stillPaired } from "@applycalm/core/paired-devices";
+import type { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
+import { listPhones, renamePhone, stillPaired } from "@applycalm/core/paired-devices";
 import type { PairingShown, PhonesView } from "../shared/phones.ts";
 import type { Settings } from "../shared/settings.ts";
+import { type Asker, checkStill, Refused } from "./asker.ts";
 import { computerName } from "./computer-name.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { isTailscaleAddress } from "./phone-addresses.ts";
@@ -145,6 +147,14 @@ export class PhoneAccess {
 
   remove(phone: number): Promise<void> {
     return this.#guests.remove(phone);
+  }
+
+  /** Keeps what the phone that asks calls itself. It names no other phone, and the page none. */
+  async rename({ name }: typeof PhoneRenamed.Type, asker: Asker): Promise<void> {
+    checkStill(asker);
+    if (asker.phone === undefined) throw new Refused("Only a phone changes its own name.");
+    await this.#options.workspace(renamePhone(asker.phone, name));
+    this.#options.changed();
   }
 
   /**

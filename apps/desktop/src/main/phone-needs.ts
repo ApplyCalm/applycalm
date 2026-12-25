@@ -2,6 +2,7 @@
 // nothing. What waits on the person is what the desktop's notifications tell of (waits-now.ts).
 import { AT_WORK, listApplications } from "@applycalm/core/applications";
 import type { Attention, AttentionKind } from "@applycalm/core/attention";
+import { sinceOf } from "@applycalm/core/attention-since";
 import { listKin } from "@applycalm/core/forks";
 import type { NeedsYou } from "@applycalm/core/phone-link/messages";
 import { resting } from "@applycalm/core/settle";
@@ -49,6 +50,8 @@ export interface NeedsOptions {
   readonly tabLocked: () => boolean;
 }
 
+/** What an application waits on, and since when, where its events say so. */
+type Known = { readonly waits: Attention; readonly since: string | undefined } | undefined;
 type Named = Pick<NeedsYou["waiting"][number], "application" | "company" | "role">;
 const NOBODY: WaitingLine = { running: null, pages: 0, entries: [] };
 
@@ -72,7 +75,7 @@ function lineOf(
  */
 export class PhoneNeeds {
   readonly #options: NeedsOptions;
-  #known = new Map<number, Attention | undefined>();
+  #known = new Map<number, Known>();
   /** The applications the person had put aside at the last look. */
   #aside: ReadonlySet<number> = new Set();
 
@@ -112,10 +115,12 @@ export class PhoneNeeds {
       names.set(named.application, named);
       // Its next turn waits for the agent, whatever its last one left.
       if (inLine.has(named.application)) continue;
-      const waits = await this.#waitsOf(id);
-      if (waits !== undefined) {
+      const known = await this.#knownOf(id);
+      if (known !== undefined) {
+        const { waits, since } = known;
         const { kind, key, otherSite, made } = waits;
         const about = {
+          ...(since === undefined ? {} : { since }),
           ...(otherSite === true ? { otherSite } : {}),
           ...(made === undefined ? {} : { made }),
         };
@@ -129,14 +134,18 @@ export class PhoneNeeds {
     return { type: "needsYou", waiting, ...lined, ...(atWork.length === 0 ? {} : { atWork }) };
   }
 
-  async #waitsOf(id: number): Promise<Attention | undefined> {
+  async #knownOf(id: number): Promise<Known> {
     if (this.#known.has(id)) return this.#known.get(id);
     // Set first, so a change that comes during the read takes it out again.
     this.#known.set(id, undefined);
     try {
       const waits = await this.#options.waits(id);
-      if (this.#known.has(id)) this.#known.set(id, waits);
-      return waits;
+      const known = waits && {
+        waits,
+        since: await this.#options.workspace(sinceOf(id, waits)),
+      };
+      if (this.#known.has(id)) this.#known.set(id, known);
+      return known;
     } catch (error) {
       this.#known.delete(id);
       throw error;

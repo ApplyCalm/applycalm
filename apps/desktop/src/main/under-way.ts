@@ -12,6 +12,7 @@ import { PROFILE_CHANNELS } from "../shared/profile-calls.ts";
 import { RECORDING_CHANNELS } from "../shared/recording-calls.ts";
 import { USAGE_CHANNELS } from "../shared/usage.ts";
 import { LINE_CHANNELS } from "../shared/waiting-line.ts";
+import { RENAME_PHONE, START_LINK } from "./phone-calls.ts";
 
 /** Work not over yet. Each piece leaves as it ends, well or not. */
 export type UnderWay = Set<Promise<unknown>>;
@@ -32,8 +33,8 @@ export async function allOver(work: UnderWay): Promise<void> {
 /** What the page asked to keep and the app has not finished. */
 export const pageWork: UnderWay = new Set();
 
-// The calls that keep what the person wrote, chose or approved. A read, a wait for a site and a
-// box of the system's are not here, as a quit would wait for the person.
+// The calls that keep what the person wrote, chose or approved, also on a phone. A read, a wait for
+// a site and a box of the system's are not here, as a quit would wait for the person.
 const KEEPS: ReadonlySet<string> = new Set([
   CHANNELS.startJob,
   CHANNELS.saveTabJob,
@@ -124,8 +125,10 @@ const KEEPS: ReadonlySet<string> = new Set([
   USAGE_CHANNELS.keepFor,
   USAGE_CHANNELS.setPrice,
   USAGE_CHANNELS.dropPrice,
+  START_LINK,
+  RENAME_PHONE,
 ]);
 
-/** The work a call of the page on `channel` counts among, if it keeps something. */
+/** The work a call on `channel` counts among, if it keeps something. */
 export const workOf = (channel: string): UnderWay | undefined =>
   KEEPS.has(channel) ? pageWork : undefined;

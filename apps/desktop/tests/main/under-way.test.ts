@@ -10,6 +10,7 @@ import { OUTSIDE_CHANNELS } from "../../src/shared/outside-agents.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
 import { USAGE_CHANNELS } from "../../src/shared/usage.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
+import { RENAME_PHONE, START_LINK } from "../../src/main/phone-calls.ts";
 import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
 
 void test("a quit waits for work that began while it waited, and a failure ends its own caller", async () => {
@@ -59,6 +60,8 @@ void test("a call that keeps the person's words is waited for, and a read is not
     OUTSIDE_CHANNELS.turn,
     OUTSIDE_CHANNELS.revoke,
     OUTSIDE_CHANNELS.answer,
+    START_LINK,
+    RENAME_PHONE,
     LINE_CHANNELS.move,
     LINE_CHANNELS.leave,
     USAGE_CHANNELS.clear,

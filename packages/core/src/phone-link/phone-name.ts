@@ -1,4 +1,4 @@
-// The names a phone may give itself when it asks to be allowed.
+// The names a phone may give itself, when it asks to be allowed and later.
 import { Schema } from "effect";
 
 // Control characters, line breaks and the marks that turn the direction of words. The computer
@@ -41,8 +41,10 @@ const showsPlainly = (name: string) => {
     !letters.some((letter) => among(letter, DISGUISES))
   );
 };
-/** What a phone calls itself, which the computer shows beside Allow. */
+/** What a phone calls itself, which the computer shows beside Allow and in Settings. */
 export const PhoneName = Schema.String.check(
   Schema.isBetweenLength(1, 60),
   Schema.makeFilter(showsPlainly),
 );
+/** What a phone asks to be called. The computer knows by the connection which phone it is. */
+export const PhoneRenamed = Schema.Struct({ name: PhoneName });

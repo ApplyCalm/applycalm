@@ -1,5 +1,5 @@
 // The phones the person allowed to connect, each known by its public key (ARCHITECTURE §7). Only
-// the desktop's own Settings adds or removes one.
+// the desktop's own Settings adds or removes one, and a phone changes nothing here but its own name.
 import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 
@@ -31,6 +31,13 @@ export const listPhones = Effect.gen(function* () {
   });
   return yield* list();
 });
+
+/** What the phone `id` is called here. */
+export const nameOfPhone = (id: number) =>
+  Effect.gen(function* () {
+    const phone = (yield* listPhones).find((one) => one.id === id);
+    return phone === undefined ? yield* new PhoneNotFound({ id }) : phone.name;
+  });
 
 /** Whether the person paired the phone `id` and did not remove it since. */
 export const stillPaired = (id: number) =>
@@ -77,6 +84,22 @@ export const sawPhone = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`UPDATE paired_devices SET last_seen_at = ${yield* now} WHERE id = ${id}`;
+  });
+
+/** Keeps what the phone `id` calls itself from now on. A removed one keeps the name it had. */
+export const renamePhone = (id: number, name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    // One statement, so a phone removed at the same moment takes no name after it.
+    const rename = SqlSchema.findOneOption({
+      Request: Schema.String,
+      Result: Schema.Struct({ id: Schema.Int }),
+      execute: (called) => sql`
+        UPDATE paired_devices SET device_name = ${called}
+        WHERE id = ${id} AND revoked_at IS NULL RETURNING id
+      `,
+    });
+    if (Option.isNone(yield* rename(name))) yield* new PhoneNotFound({ id });
   });
 
 /** Removes a phone. Its key stays, marked as removed, and is refused from then on. */

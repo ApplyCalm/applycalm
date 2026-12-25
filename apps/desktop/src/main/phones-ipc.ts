@@ -1,15 +1,16 @@
 // IPC handlers for Settings' Phones: Phone access, a phone that asks and the phones allowed
 // (rule 26; docs/ARCHITECTURE.md §8).
 import { watchTab } from "@applycalm/browser-engine/pictures";
+import { PhoneRenamed } from "@applycalm/core/phone-link/phone-name";
 import { app, type BrowserWindow } from "electron";
 import { Schema } from "effect";
 import { AnswerPhoneSchema, PHONE_CHANNELS, PhoneIdSchema } from "../shared/phones.ts";
 import type { ServedBrowser } from "./browser.ts";
-import { handle } from "./ipc.ts";
+import { handle, handlePhone } from "./ipc.ts";
 import type { JobRuns } from "./job-run.ts";
 import { PhoneAccess, type PhoneAccessOptions } from "./phone-access.ts";
 import { phoneAddresses } from "./phone-addresses.ts";
-import { phoneCalls } from "./phone-calls.ts";
+import { phoneCalls, RENAME_PHONE } from "./phone-calls.ts";
 import { PhoneLive } from "./phone-live.ts";
 
 interface PhonesOptions extends Pick<
@@ -74,6 +75,7 @@ export function servePhones(window: BrowserWindow, options: PhonesOptions): Serv
   handle(window, PHONE_CHANNELS.removePhone, PhoneIdSchema, (phone) =>
     access.remove(Number(phone)),
   );
+  handlePhone(RENAME_PHONE, PhoneRenamed, (given, asker) => access.rename(given, asker));
   void access.start().catch(failed);
   return {
     on: () => access.on,

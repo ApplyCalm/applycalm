@@ -14,12 +14,13 @@ import { findPhone, pairPhone, removePhone, sawPhone } from "@applycalm/core/pai
 import { Effect, type Schema } from "effect";
 import { phoneAsker } from "./asker.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
-import { type Caller, CALLS_LISTED, type PhoneCall } from "./phone-calls.ts";
+import type { Caller, PhoneCall } from "./phone-calls.ts";
 import { cut, type Guest, isGone, leavesTab, tell } from "./phone-guest.ts";
 import type { Caller as Visitor, Visit } from "./phone-listener.ts";
 import type { PhoneLive } from "./phone-live.ts";
 import { type NeedsOptions, PhoneNeeds } from "./phone-needs.ts";
 import type { PhoneSeat } from "./phone-seat.ts";
+import { welcomeOf } from "./phone-welcome.ts";
 
 /** More calls at once than a person makes. One over it is refused, and none waits in a line. */
 const CALLS_AT_ONCE = 8;
@@ -337,13 +338,15 @@ export class PhoneGuests {
 
   /** Tells an allowed phone where this computer is. Between two networks its connection is over. */
   async #welcome(guest: Guest): Promise<void> {
-    const place = this.#options.place();
-    if (place.hosts.length === 0) cut(guest);
-    else {
-      await guest.end.allow({ ...place, calls: CALLS_LISTED });
-      guest.welcome = true;
-      this.#sits(guest);
-    }
+    const { place, workspace } = this.#options;
+    const here = place();
+    if (guest.phone === undefined) return;
+    if (here.hosts.length === 0) return cut(guest);
+    const welcome = await welcomeOf(workspace, here, guest.phone);
+    if (guest.gone) return;
+    await guest.end.allow(welcome);
+    guest.welcome = true;
+    this.#sits(guest);
   }
 
   /** The phone hangs up right after it asks for this, so its connection is not waited for. */
