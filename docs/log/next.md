@@ -780,3 +780,7 @@ The numbers from 648 to 684 and from 687 to 694 are left for other branches.
 780. Refuse a Codex reasoning level that the list of models no longer has when two models tailor a CV, as a model that left the list is refused.
 781. Compare an approved CV with a plain copy of its application when the profile changed after the approval. Today the two count as alike, so no comparison is offered.
 782. Count the saved switches before the card says that both models made the same version and offers to delete the copy, and check again as the copy is deleted. Today a copy with other changes switched off is offered too, and those choices go with it.
+
+## Names and letters that stay with the person
+
+810. Give the agent a name marked "(同身份证)" in Chinese. It counts as one "as on the ID" only with 一致, 相同 or 相符 after it now.

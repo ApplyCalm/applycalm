@@ -1,0 +1,151 @@
+// A name asked for as it is on an ID is the agent's, as the owner chose on 2026-12-25, and all else
+// asked for so stays the person's (README; ARCHITECTURE §4.4). Made-up labels only.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DOCUMENTS, NAMES, RUN_DOCUMENTS, RUN_NAMES } from "../../src/guard/name-as-on-words.ts";
+import { phrasesOf } from "../../src/guard/languages/shape.ts";
+import { nameAsOn } from "../../src/guard/name-as-on.ts";
+import { isPersonsField, type OddWords } from "../../src/guard/odd.ts";
+import { isSensitive } from "../../src/guard/sensitive.ts";
+
+const box = (name: string, more: Partial<OddWords> = {}): OddWords => ({
+  name,
+  role: "textbox",
+  ...more,
+});
+/** Those of `names` left to the agent as a text box. */
+const agents = (names: readonly string[]) => names.filter((name) => !isPersonsField(box(name)));
+
+const AS_ON_ID = [
+  "Nama Sesuai KTP",
+  "Nama Lengkap (sesuai KTP) *",
+  "Name (as on Aadhaar card)",
+  "Full name as shown on your ID card",
+  "Full Name (as it appears on your government-issued ID)",
+  "Last name as per National ID",
+  "Name as per NRIC:",
+  "Nama penuh seperti dalam kad pengenalan",
+  "Nome completo conforme CPF",
+  "الاسم كما هو في بطاقة الرقم القومي",
+  "नाम (आधार कार्ड के अनुसार)",
+  "Họ và tên (theo CMND/CCCD)",
+  "姓名（与身份证一致）",
+  "姓名如身份证",
+  "ชื่อ-นามสกุล (ตามบัตรประชาชน)",
+];
+
+void test("a name as it is on an ID is the agent's, in each language and with or without brackets", () => {
+  assert.deepEqual(agents(AS_ON_ID), AS_ON_ID);
+});
+
+void test("anything but a name as it is on an ID stays the person's", () => {
+  assert.deepEqual(
+    agents([
+      "Alamat Lengkap (Sesuai KTP)",
+      "Address as on ID card",
+      "Full address (as per Aadhaar card)",
+      "Birth name as on ID card",
+      "Birth name (as on Aadhaar card)",
+      "Mother's name as on ID card",
+      "Number as on ID card",
+      "Date as on ID card",
+      "Nomor sesuai KTP",
+      "Nama bank sesuai KTP",
+      "Name and address as on ID card",
+      "Name and number as on ID card",
+      "地址（与身份证一致）",
+      "ที่อยู่ (ตามบัตรประชาชน)",
+    ]),
+    [],
+  );
+});
+
+void test("a name stays the person's where its tail says more than the document", () => {
+  assert.deepEqual(
+    agents([
+      "Name as per NRIC number",
+      "Name as on ID card number",
+      "Name as on ID card and date of birth",
+      "Name as on ID card, date of birth",
+      "Name (as on ID card) and number",
+      "Name (as on ID card), valid until",
+      "Name as on ID card issued by",
+      "Nama sesuai KTP, tanggal terbit",
+      "Nama sesuai nomor KTP",
+      "Name as on Aadhaar card 1234",
+      "Name as on Aadhaar card not passport",
+      "Tên theo số CCCD",
+      "姓名（与身份证号一致）",
+      "姓名（与身份证一致）及号码",
+    ]),
+    [],
+  );
+});
+
+void test("a name beside a document, with no word that says as on it, stays the person's", () => {
+  assert.deepEqual(
+    agents([
+      "Name (KTP)",
+      "Name, ID card number",
+      "Nama KTP",
+      "姓名和身份证",
+      "姓名与身份证",
+      "姓名（身份证）",
+      "Name as it appears on your credit card",
+      "Name as on card",
+      "Name as on bank account",
+    ]),
+    [],
+  );
+});
+
+void test("the rule is for a text box alone, with no other private words around it", () => {
+  const name = "Nama Sesuai KTP";
+  assert.equal(
+    isPersonsField(box(name, { tag: "input", type: "text", groups: ["Data diri"] })),
+    false,
+  );
+  assert.equal(isPersonsField(box(name, { tag: "TEXTAREA" })), false);
+  const theirs: readonly OddWords[] = [
+    { name },
+    box(name, { role: "combobox", tag: "select" }),
+    box(name, { role: "checkbox" }),
+    box(name, { type: "date" }),
+    box(name, { type: "password" }),
+    box(name, { autocomplete: "cc-name" }),
+    box(name, { placeholder: "Nomor KTP" }),
+    box(name, { placeholder: name }),
+    box(name, { groups: ["Paspor"] }),
+    box(name, { groups: ["Kartu identitas"] }),
+    box(name, { groups: ["Date of birth"] }),
+    box(name, { groups: [name] }),
+    box(name, { beside: "Nomor KTP" }),
+    box(name, { beside: name }),
+    box(name, { under: "Kartu identitas" }),
+    box(name, { written: "unread" }),
+    box(name, { written: ["Nama\u200B Sesuai KTP"] }),
+    box("Nam\u0430 Sesuai KTP"),
+  ];
+  assert.deepEqual(
+    theirs.filter((field) => !isPersonsField(field)),
+    [],
+  );
+});
+
+void test("a long text is a sentence, and a name the guard leaves to the agent needs no such rule", () => {
+  const long = `Name as on ID card ${"or passport ".repeat(20)}`;
+  assert.equal(isPersonsField(box(long)), isSensitive({ name: long }));
+  assert.equal(nameAsOn(long), undefined);
+  assert.equal(nameAsOn("Full name as per passport"), undefined);
+  assert.equal(isPersonsField(box("Full name as per passport")), false);
+  assert.equal(nameAsOn("Full name as per NRIC"), "Full name");
+});
+
+void test("no name of the list asks for a private thing by itself, and no document of the list is a name", () => {
+  const names = [...NAMES, ...RUN_NAMES].flatMap(phrasesOf);
+  const documents = [...DOCUMENTS, ...RUN_DOCUMENTS].flatMap(phrasesOf);
+  assert.deepEqual(
+    names.filter((name) => isSensitive({ name }) || documents.includes(name)),
+    [],
+  );
+});

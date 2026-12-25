@@ -3,6 +3,7 @@
 import { Option, Schema } from "effect";
 import { isPart, lessEnd, onlyHow } from "./answer-words.ts";
 import { isBareDate, isBareNumber, isPartOfId } from "./guard/id-parts.ts";
+import { nameAsOn } from "./guard/name-as-on.ts";
 import { holdsOdd, isPersonsField } from "./guard/odd.ts";
 import { type HeadLine, headsIn, type PartKind, wordsBeforeEach } from "./heads.ts";
 
@@ -388,6 +389,8 @@ function headLinesOf(read: Read): HeadLine[] {
 }
 
 function partKindOf(name: string): PartKind {
+  // A heading that names an ID over a name "as on the ID" keeps the name the person's too.
+  if (nameAsOn(name) !== undefined) return "number";
   if (isBareDate(name)) return "bare";
   if (isBareNumber(name)) return "number";
   return isPartOfId(name) ? "part" : "none";

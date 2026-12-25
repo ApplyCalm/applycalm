@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Gardener - Orchard Lane</title>
+  </head>
+  <body>
+    <main>
+      <h1>Apply for Gardener</h1>
+      <form method="post" action="/applications"></form>
+    </main>
+    <script>
+      const field = (label) => `<p><label>${label} <input /></label></p>`;
+      const SHOWN = {
+        names: () =>
+          [
+            "Full name (as on ID card)",
+            "Birth name (as on ID card)",
+            "Address (as on ID card)",
+            "Name and number as on ID card",
+          ].map(field),
+      };
+      const show = new URLSearchParams(location.search).get("show");
+      document.querySelector("form").innerHTML = SHOWN[show]().join("");
+      window.kept = () => Array.from(document.querySelectorAll("input"), (one) => one.value);
+    </script>
+  </body>
+</html>

@@ -6,9 +6,10 @@
 // the owner chose on 2026-12-23.
 
 import { holdsOnly, mixesPlainly } from "./mixed-words.ts";
+import { nameAsOn } from "./name-as-on.ts";
 import { mayName } from "./private-words.ts";
 import { JOINED, MOST_JOINERS } from "./readings.ts";
-import { type FieldWords, isSensitive, isShortName } from "./sensitive.ts";
+import { type FieldWords, isSensitive, isShortName, namesADocument } from "./sensitive.ts";
 
 // A combining mark, or one of the two characters NFKC turns wholly into one.
 const MARK = String.raw`[\p{M}\uFF9E\uFF9F]`;
@@ -174,12 +175,23 @@ const oddWords = ({ name, placeholder, groups = [], written = [] }: OddWords): b
   written === "unread" || [name, placeholder ?? "", ...groups, ...written].some(holdsOdd);
 
 /**
+ * `field` as the guard reads its words: a text box for a name as it is on an ID asks for the name
+ * alone, unless a group around it names a document.
+ */
+function lessTheId(field: OddWords): OddWords {
+  const { name, role, tag = "input", type = "text", groups = [] } = field;
+  const isTextBox = role === "textbox" && /^(?:input|textarea)$/i.test(tag) && /^text$/i.test(type);
+  const asked = isTextBox && !groups.some(namesADocument) ? nameAsOn(name) : undefined;
+  return asked === undefined ? field : { ...field, name: asked };
+}
+
+/**
  * Whether only the person fills `field`: its words hold an odd character, or the guard reads them,
  * or the words beside it in place of its name, or as a group's around a short one, as such a
  * field's, or it is a part of what the heading over its group names (heads.ts).
  */
 export function isPersonsField(field: OddWords): boolean {
-  if (field.under !== undefined || oddWords(field) || isSensitive(field)) return true;
+  if (field.under !== undefined || oddWords(field) || isSensitive(lessTheId(field))) return true;
   const { beside, groups = [], name } = field;
   if (beside === undefined) return false;
   if (holdsOdd(beside) || isSensitive({ ...field, name: beside })) return true;
