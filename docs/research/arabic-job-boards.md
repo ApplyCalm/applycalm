@@ -2,7 +2,7 @@
 
 This is desk research from 2026-12-23 for the Phase 3 line on Arabic-speaking job seekers in the [roadmap](../ROADMAP.md). It covers Egypt, Saudi Arabia, the UAE, Qatar, Kuwait, Bahrain, Oman, Jordan, Morocco, Algeria and Tunisia.
 
-The routes below are proposals. The owner decides them, and the [questions](#questions-for-the-owner) are at the end.
+The routes below are proposals. The owner answered the [questions](#questions-for-the-owner) at the end on 2026-12-25 and put the boards' terms aside for now, since ApplyCalm has to work on sites of every country.
 
 ## Proposed routes
 
@@ -248,11 +248,15 @@ The roadmap line also asks for a test of how application systems read an Arabic 
 
 **1. Should ApplyCalm advise applying by hand on a board whose terms bar automated tools?**
 
+**Answered on 2026-12-25:** not now. The owner first chose the advice, then put all work on terms off.
+
 - **Recommended: yes, as advice on the card.** The agent reads the board's terms, shows the clause and puts "apply by hand" first. The person can still choose to fill the form.
 - **Reason:** Bayt, Qatar Living, Dr. Job and Sabbar bar automated access in broad words, and the person's account is at risk. Reading the terms works on any site, so no code has to name a board.
 - **Trade-off:** It adds a step before the question, and the agent can miss or misread a clause. The agent would also still have read the posting on that board, which the same clause may bar.
 
 **2. Should government portals always be applied to by hand?**
+
+**Answered on 2026-12-25:** yes, by hand for now.
 
 - **Recommended: yes for now.** ApplyCalm prepares the CV and answers, and the person fills the portal.
 - **Reason:** Most of these portals use a national digital identity and ask for an ID number. ApplyCalm already hands sign-ins and ID numbers to the person. I could read the terms of only one portal.
@@ -260,11 +264,15 @@ The roadmap line also asks for a test of how application systems read an Arabic 
 
 **3. Should ApplyCalm fill a board's form after a yes when its terms have no clause on automated tools, or bar only data collection?**
 
+**Answered on 2026-12-25:** yes, with the warning.
+
 - **Recommended: yes, with the same warning as today.**
 - **Reason:** It is the rule the owner chose on 2026-12-22. It covers boards with their own form, such as Wuzzuf, Forasna, Keejob, Tanitjobs and ReKrute.
 - **Trade-off:** A missing clause is not permission. Wuzzuf and ReKrute also bar any use they do not list, so an account could still be limited.
 
 **4. Which employer systems should be tested first for this audience?**
+
+**Answered on 2026-12-25:** Oracle, then SAP, on copies of up to ten public forms each. One visit per form, with no account and nothing sent.
 
 - **Recommended: Oracle Recruiting Cloud, then SAP SuccessFactors.**
 - **Reason:** They run 21 of the 41 identified sites in the Gulf index, and Orascom Construction in Egypt uses Oracle too. Employer sites avoid the question of a board's terms.
@@ -272,11 +280,15 @@ The roadmap line also asks for a test of how application systems read an Arabic 
 
 **5. Which board should be tested first?**
 
+**Answered on 2026-12-25:** Wuzzuf. The owner tries it with their own account.
+
 - **Recommended: Wuzzuf in Egypt.**
 - **Reason:** It has both its own form and links to employers, so one board tests routes 1 and 2. I found no clause on automated tools in its terms.
 - **Trade-off:** Its pages are in English, so it does not test an Arabic form. Forasna or Tanqeeb would be the next test for that.
 
 **6. Should someone read the blocked terms in an ordinary browser before these routes are settled?**
+
+**Answered on 2026-12-25:** no. Terms come later.
 
 - **Recommended: yes, for Bayt, Naukrigulf, GulfTalent, Akhtaboot and Emploi.ma.**
 - **Reason:** Their routes rest on search results or on nothing I could read, and Bayt covers all 11 countries.

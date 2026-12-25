@@ -206,7 +206,7 @@ Do not let reviews cause scope creep ([AGENTS.md](../AGENTS.md), rule 6). Fix bu
 
 ### 4.5 When it runs
 
-- **Every security-sensitive pull request.** [AGENTS.md](../AGENTS.md), rule 31, lists what counts. Other pull requests rely on the checks and targeted end-to-end tests. Run at most two rounds, one on the finished change and one on the fixes. After that, only a confirmed serious bug reopens the change, as the owner chose on 2026-12-22.
+- **Every pull request,** as the owner chose on 2026-12-25. From 2026-12-21 until then it read only the security-sensitive ones, which [AGENTS.md](../AGENTS.md), rule 31, lists. Run at most two rounds, one on the finished change and one on the fixes. After that, only a confirmed serious bug reopens the change, as the owner chose on 2026-12-22.
 - **Keep pull request stacks to one or two levels.** Avoid deep stacks that force repeated rebases and checks across unrelated branches.
 - **Before every release,** over everything that changed since the last one.
 - **Guard-related changes also need the maintainer's own line-by-line review.** This covers the action guard, the MCP tool definitions, the harness lockdown, Electron security settings, storage of personal data, the guard fields of a playbook, and the CI configuration itself.
