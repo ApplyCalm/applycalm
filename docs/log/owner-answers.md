@@ -1040,7 +1040,7 @@ Claude's choices under Question 68:
 - A board whose terms forbid automated tools, on 2026-12-25 through the question tool. The owner chose "Yes, as advice (Recommended)". The card shows the sentence from the terms and puts applying by hand first, and filling the form stays one press away. The next answers put this off.
 - Ten more answers, on 2026-12-25 through the question tool. Claude recommended one choice in each and named its trade-off.
   - The look of the app, from pictures of Ember: "Not this look". Asked what to change, the owner chose "More colour (Recommended)" alone, which the option described as tinted backgrounds, coloured companies and sections, and a livelier accent in place of plain grey. Claude shows three looks as pictures of the real app, and nothing changes until the owner picks one.
-  - Several applications on the phone: "Line with Start now (Recommended)". The phone shows the waiting line, starts any application right away or takes it out, as the desktop does. The agent fills one form at a time.
+  - Several applications on the phone: "Line with Start now (Recommended)". The phone shows the waiting line, starts an application right away while a tab is free, or takes it out, as the desktop does. The agent fills one form at a time.
   - The council: "Review every one", where Claude had recommended to keep it for security-sensitive pull requests.
   - The council in CI for pull requests from outside: "Wait for the first one (Recommended)".
   - Government portals: "Yes, by hand for now (Recommended)".
