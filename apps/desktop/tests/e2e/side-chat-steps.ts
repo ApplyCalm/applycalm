@@ -16,6 +16,10 @@ export const gone = { state: "detached", timeout: STEP_MS } as const;
 export const asked = (page: Page, text: string) =>
   page.locator("[data-part=side-question]").filter({ hasText: text });
 
+/** Waits until the element `id` has the keys. */
+export const hasKeys = (page: Page, id: string) =>
+  shownWhen(page, ({ of }) => document.activeElement?.id === of, { of: id }, { timeout: STEP_MS });
+
 export const sideNamed = (page: Page, say: Say, key: string) =>
   side(page).getByRole("button", { name: say(key), exact: true });
 

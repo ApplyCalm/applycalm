@@ -14,6 +14,7 @@ export function useSideWords({ state, why }: SideQuestion): string | undefined {
     notReady: t("feed.helper.notReady"),
     providerChanged: t("feed.helper.providerChanged"),
     siteTakenBack: t("side.siteTakenBack"),
+    providerUnconfirmed: t("side.providerUnconfirmed"),
   };
   return reasons[why ?? "noAnswer"];
 }

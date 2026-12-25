@@ -1,6 +1,6 @@
 // The side chat as the page keeps it, per application while the page lives: whether it is open, what
 // the person has seen of it, and the box its questions are written in.
-import { type Agent, MESSAGE_MAX } from "../../shared/job.ts";
+import { type Agent, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import type { SideChatCalls, SideQuestion } from "../../shared/side-chat.ts";
 import { sendAsk } from "./ask-send.ts";
 import { type BoxDraft, boxes } from "./box-draft.ts";
@@ -27,21 +27,46 @@ export const sideBox = (application: string): string => `side:${application}`;
 const lastEnded = (questions: readonly SideQuestion[]): SideQuestion | undefined =>
   questions.findLast(({ state }) => state !== "working");
 
+/**
+ * What the side chat waits for before it may read the posting, the CV and the saved answers: the
+ * person's yes to a site, or for the agent to find where to apply, which may need no yes.
+ */
+export function waitsFor(view: Pick<JobView, "takesPictures" | "application">) {
+  if (view.takesPictures) return undefined;
+  const { route } = view.application;
+  return route === "site" || route === "board" ? "site" : "route";
+}
+
+/** The id of the last question that ended, or 0. */
+export const endedId = (questions: readonly SideQuestion[]): number =>
+  lastEnded(questions)?.id ?? 0;
+
+/**
+ * The question whose end is news to a person told of all up to `told`: one the person did not end
+ * themselves. Nothing is news before the page has read the side chat once.
+ */
+export function sideNews(
+  questions: readonly SideQuestion[],
+  told: number | undefined,
+): SideQuestion | undefined {
+  const last = lastEnded(questions);
+  if (last === undefined || told === undefined || last.id <= told) return undefined;
+  return last.state === "answered" || last.state === "failed" ? last : undefined;
+}
+
 /** What the closed side chat's button says of it: a question at work, or an end not seen yet. */
 export function sideMark(
   questions: readonly SideQuestion[],
   seen: number | undefined,
 ): "working" | "new" | undefined {
   if (questions.at(-1)?.state === "working") return "working";
-  const last = lastEnded(questions);
-  if (last === undefined || seen === undefined || last.id <= seen) return undefined;
-  return last.state === "answered" || last.state === "failed" ? "new" : undefined;
+  return sideNews(questions, seen) === undefined ? undefined : "new";
 }
 
 /** Notes what the person sees of `questions`. What ended before the page first read them is no news. */
 export function seeSide(application: string, questions: readonly SideQuestion[]): void {
   const { open, seen } = sides.get(application);
-  const last = lastEnded(questions)?.id ?? 0;
+  const last = endedId(questions);
   if ((open || seen === undefined) && seen !== last)
     sides.change(application, (side) => ({ ...side, seen: last }));
 }
@@ -80,7 +105,8 @@ export async function openSide(
   boxes.change(key, (now) => ({
     ...now,
     text: text === "" ? now.text : restoredText(now.text, text),
-    asks: asks ?? (draft ? now.asks : undefined),
+    // Its own copy, so the end of a question on its way never takes the model of this one.
+    asks: asks ? { ...asks } : draft ? now.asks : undefined,
     unsent: false,
   }));
   if (!draft) await askSide(side);
@@ -91,13 +117,28 @@ export function closeSide(application: string): void {
     sides.change(application, (side) => ({ ...side, open: false, deleting: false }));
 }
 
-/** Closes a deleted side chat, whose draft goes with it. */
-export function forgetSide(application: string): void {
-  closeSide(application);
+/**
+ * Deletes a side chat the person said yes to, with the draft in its box. What they write after that
+ * yes stays, however long `clear` waits for a question at work to end.
+ */
+export async function deleteSide(
+  application: string,
+  clear: SideChatCalls["clearSideChat"],
+): Promise<void> {
+  sides.change(application, (side) => ({ ...side, deleting: false }));
   boxes.change(sideBox(application), (box) => ({
     ...box,
     text: "",
     asks: undefined,
     unsent: false,
   }));
+  await clear(application);
+}
+
+/** Closes a side chat once it is deleted, when a question kept from it can go out again. */
+export function closeDeleted(application: string): void {
+  closeSide(application);
+  boxes.change(sideBox(application), (box) =>
+    box.unsent === "sideDeleting" ? { ...box, unsent: false } : box,
+  );
 }

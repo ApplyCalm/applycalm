@@ -58,8 +58,11 @@ interface IconButtonProps extends ComponentProps<"button"> {
   /** The button's name, read aloud and shown on hover. */
   readonly name: string;
   readonly pointing?: boolean;
-  /** "main" fills it with the accent, as the message box's send button, and "danger" as its Stop. */
-  readonly kind?: "main" | "plain" | "danger";
+  /**
+   * "main" fills it with the accent, as the message box's send button, and "danger" as its Stop.
+   * "on" shows that what it opens is open.
+   */
+  readonly kind?: "main" | "plain" | "danger" | "on";
   /** "round" is the message box's send and Stop, as T3 Code's composer has them. */
   readonly shape?: "square" | "round";
   /** "small" is a step of the turn rail, in the feed's inset. */
@@ -72,6 +75,7 @@ const ICON_KINDS = {
   main: "bg-accent text-on-accent hover:bg-accent-ink disabled:bg-sunken disabled:text-line-strong",
   plain:
     "text-ink-muted hover:bg-lit hover:text-ink disabled:text-line-strong disabled:hover:bg-transparent",
+  on: "bg-accent-soft text-accent-ink",
   // An off Stop loses its colour as an off send button does.
   danger: `${KINDS.danger} disabled:bg-sunken disabled:text-line-strong`,
 } as const;

@@ -49,7 +49,7 @@ export async function settleLastQuit({
   const back = await putsBack({ workspace, folder, failed });
   // A run the app left at work when it last quit has no turn any more.
   await workspace(endWorkingRuns);
-  await workspace(endSideQuestions("appClosed"));
+  await workspace(endSideQuestions);
   // How a form ended that the database would not take. It follows its run's end.
   await journal.replay(workspace, failed);
   // An approval a lost power cut off leaves the CV files of before it set aside.

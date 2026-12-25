@@ -20,15 +20,20 @@ const WHY = {
   noRun: "helperNoRun",
   changed: "helperChanged",
   busy: "sideBusy",
+  deleting: "sideDeleting",
 } as const;
+
+/** What stands in the box once the `sent` words at its start have gone. */
+const leftOf = (text: string, sent: string): string =>
+  text.startsWith(sent) ? text.slice(sent.length).trimStart() : text;
 
 /**
  * Asks `model` from the box `key`. The box holds its words and their model until the ask was kept
- * and only then empties, so words for one provider never join a draft for another.
+ * and only then lets them go, so words for one provider never join a draft for another.
  */
 export async function sendAsk(key: string, { text, model }: Asked, ask: Ask): Promise<void> {
   if (boxes.get(key).sending) return;
-  const written = boxes.get(key).text;
+  const { text: written, asks } = boxes.get(key);
   const back = (unsent: BoxDraft["unsent"]) =>
     boxes.change(key, (now) => ({ ...now, held: false, unsent }));
   boxes.change(key, (now) => ({ ...now, held: true, unsent: false }));
@@ -36,11 +41,11 @@ export async function sendAsk(key: string, { text, model }: Asked, ask: Ask): Pr
   try {
     const came = await ask({ text, agent: model.agent, to: recipientUsed(model.agent) });
     if (came !== "asked") return back(WHY[came]);
-    // Words the page itself put in the box meanwhile, such as a stopped message's, stay.
+    // What the page itself put in the box meanwhile stays: a stopped message, or the next question.
     boxes.change(key, (now) => ({
       ...now,
-      text: now.text === written ? "" : now.text,
-      asks: undefined,
+      text: leftOf(now.text, written),
+      asks: now.asks === asks ? undefined : now.asks,
       held: false,
     }));
   } catch (error) {

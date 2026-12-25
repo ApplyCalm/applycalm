@@ -136,7 +136,7 @@ function ForceStopButton({ off, onPress }: StopButtonProps) {
 }
 
 // Another control slides to where a clicked stop was, so the pointer meets none as it lands.
-const LANDED = "pointer-events-none";
+export const LANDED = "pointer-events-none";
 
 /**
  * The box's foot: the controls it is given, and at its end the buttons, as T3 Code's

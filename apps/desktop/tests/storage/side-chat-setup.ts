@@ -34,6 +34,34 @@ export interface Beside {
   readonly heard: { application: number; side: number };
   /** What the error log would keep of the sessions' ends. */
   readonly unsaved: readonly unknown[];
+  /** The id of the side chat's last question. */
+  readonly last: () => Promise<number>;
+  /** Does `then` as the page hears the next change of the side chat. */
+  readonly onNextChange: (then: () => void) => void;
+  /** Holds the app's next call to its store. */
+  readonly holdNext: () => Held;
+}
+
+interface Held {
+  readonly reached: PromiseWithResolvers<void>;
+  readonly released: PromiseWithResolvers<void>;
+}
+
+/** The store as the app calls it, whose next call a test can hold. */
+function holding(workspace: Workspace) {
+  let next: Held | undefined;
+  const held: Workspace = async (effect) => {
+    const hold = next;
+    next = undefined;
+    hold?.reached.resolve();
+    await hold?.released.promise;
+    return workspace(effect);
+  };
+  const holdNext = () => {
+    next = { reached: Promise.withResolvers(), released: Promise.withResolvers() };
+    return next;
+  };
+  return { held, holdNext };
 }
 
 /** The scripted agent, with what each session of it was made with and told. */
@@ -56,9 +84,13 @@ function recorded(end: FakeEnd) {
 /** What the side chat of `application` holds, and an end once no question of it works. */
 function watched(workspace: Workspace, application: number, jobs: JobRuns, heard: Beside["heard"]) {
   let told = Promise.withResolvers<void>();
+  let onNext: (() => void) | undefined;
   jobs.sideChats.hears((id) => {
     assert.equal(id, application);
     heard.side += 1;
+    const then = onNext;
+    onNext = undefined;
+    then?.();
     told.resolve();
     told = Promise.withResolvers();
   });
@@ -75,7 +107,13 @@ function watched(workspace: Workspace, application: number, jobs: JobRuns, heard
       await next.promise;
     }
   };
-  return { chat, settled };
+  const last = async () => {
+    const question = (await workspace(sideChatOf(application))).at(-1);
+    assert.ok(question);
+    return question.id;
+  };
+  const onNextChange = (then: () => void) => void (onNext = then);
+  return { chat, settled, last, onNextChange };
 }
 
 const NO_JOB: Parameters<typeof addApplication>[0] = {
@@ -94,8 +132,10 @@ export const besideIn = (end: FakeEnd, body: (at: Beside) => Promise<void>) =>
     const application = await workspace(addApplication(NO_JOB));
     const heard = { application: 0, side: 0 };
     const unsaved: unknown[] = [];
+    const { held, holdNext } = holding(workspace);
     const jobs = jobRuns({
       ...options,
+      workspace: held,
       changed: () => void (heard.application += 1),
       cleanupFailed: (error) => void unsaved.push(error),
     });
@@ -112,7 +152,7 @@ export const besideIn = (end: FakeEnd, body: (at: Beside) => Promise<void>) =>
     const ask: Beside["ask"] = (text, change) =>
       askSide(services, { application: String(application), text, to: "codex:own", ...change });
     const chat = watched(workspace, application, jobs, heard);
-    const at = { workspace, folder, application, jobs, made, turns, ask, heard, unsaved };
+    const at = { workspace, folder, application, jobs, made, turns, ask, heard, unsaved, holdNext };
     try {
       await body({ ...at, ...chat });
     } finally {

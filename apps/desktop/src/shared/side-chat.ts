@@ -24,11 +24,18 @@ export const SideAskSchema = Schema.Struct({
 });
 export type SideAsk = typeof SideAskSchema.Type;
 
+/** The question the person's Stop names, so one asked since goes on. */
+export const SideStopSchema = Schema.Struct({
+  application: ApplicationIdSchema,
+  question: Schema.Int,
+});
+export type SideStop = typeof SideStopSchema.Type;
+
 /**
- * What came of it: the question is kept and at work, the one before it still is, or the model or
- * who receives the words is another one by now.
+ * What came of it: the question is kept and at work, the one before it still is, the side chat is
+ * being deleted, or the model or who receives the words is another one by now.
  */
-const SideAskedSchema = Schema.Literals(["asked", "busy", "changed"]);
+const SideAskedSchema = Schema.Literals(["asked", "busy", "deleting", "changed"]);
 export type SideAsked = typeof SideAskedSchema.Type;
 export const parseSideAsked = Schema.decodeUnknownSync(SideAskedSchema);
 
@@ -51,8 +58,8 @@ export interface SideChatCalls {
   readonly sideChat: (application: string) => Promise<readonly SideQuestion[]>;
   /** Fails when the app could not keep the question. */
   readonly askSideChat: (ask: SideAsk) => Promise<SideAsked>;
-  /** The person's Stop on the question at work. The application's own turn goes on. */
-  readonly stopSideChat: (application: string) => Promise<void>;
+  /** The person's Stop on a question at work. The application's own turn goes on. */
+  readonly stopSideChat: (stop: SideStop) => Promise<void>;
   readonly clearSideChat: (application: string) => Promise<void>;
   /** Hears which application's side chat changed, until the call it answers with. */
   readonly onSideChatChanged: (listener: (application: string) => void) => () => void;

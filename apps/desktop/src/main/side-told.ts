@@ -67,6 +67,8 @@ interface Telling {
   readonly folder: string;
   readonly application: number;
   readonly question: string;
+  /** What only a confirmed site gives may go along. */
+  readonly mayTell: boolean;
 }
 
 export interface SideTask {
@@ -80,10 +82,10 @@ export interface SideTask {
  * were looked for is left out, as the last read here is of one state of the store.
  */
 export async function sideTask(
-  { workspace, folder, application, question }: Telling,
+  { workspace, folder, application, question, mayTell }: Telling,
   signal: AbortSignal,
 ): Promise<SideTask> {
-  const details = (await workspace(takesPictures(application)))
+  const details = mayTell
     ? {
         job: await workspace(recordedJob(folder, application)),
         approved: await savedCard(workspace, folder, application),
