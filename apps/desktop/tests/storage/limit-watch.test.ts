@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chooseAgent } from "@applycalm/core/agent-choices";
 import { addApplication, statusOf } from "@applycalm/core/applications";
+import { deleteApplication } from "@applycalm/core/delete";
 import { limitLapsed, limitWaitOf, waitForReset } from "@applycalm/core/limit-waits";
 import { limitYesOf, startAtReset } from "@applycalm/core/limit-yes";
 import { addRunEvent, endRun, startRun } from "@applycalm/core/runs";
@@ -61,6 +62,8 @@ const freshState = () => ({
   persons: [] as readonly number[],
   gone: false,
   broken: 0,
+  /** What the workspace does before anything else is asked of it. */
+  before: undefined as (() => Promise<void>) | undefined,
   /** Whether someone signed in to the agent's tool since a time. */
   signedIn: false,
   /** What a turn that goes on does, once it may start. */
@@ -114,6 +117,7 @@ function deskOf(run: Workspace, at: string, setTime: (time: number) => Promise<v
   };
   const watch = limitWatch({
     workspace: async (effect) => {
+      await state.before?.();
       if (state.broken === 0) return run(effect);
       state.broken -= 1;
       throw new Error("The workspace is busy");
@@ -295,6 +299,24 @@ void test("a sign-in ends each yes for that account, and nothing starts on the n
     await at.watch.look();
     await leftToPerson(at, outside);
     assert.deepEqual(at.state.went, []);
+  }));
+
+void test("a sign-in ends the yes of the others when an application is deleted meanwhile", () =>
+  desk("signed-in-deleted", async (at) => {
+    const gone = await at.waiting("Kestrel");
+    const id = await at.waiting("Orchard");
+    await at.watch.start();
+    let asked = 0;
+    at.state.before = async () => {
+      asked += 1;
+      // The first thing asked is the list of those that wait.
+      if (asked === 2) await at.run(deleteApplication(at.folder, gone, join(at.folder, "aside")));
+    };
+    await at.watch.signInChanged(() => true);
+    at.state.before = undefined;
+    assert.ok(asked > 2);
+    await leftToPerson(at, id);
+    assert.deepEqual(at.state.failures, []);
   }));
 
 void test("another default agent in Settings ends the wait of an application that follows it", () =>

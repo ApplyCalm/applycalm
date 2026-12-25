@@ -219,7 +219,8 @@ function lineEntries(options: LineOptions) {
   const free = (application: number) => chains.size === 0 && kept.room(application);
   // Kept before its turn starts, as the app can quit in between.
   const takeOver = async (application: number) => {
-    if ((await entry(application))?.phone !== undefined) await workspace(joinLine(application, {}));
+    const { phone, limit } = (await entry(application)) ?? {};
+    if (phone !== undefined || limit !== undefined) await workspace(joinLine(application, {}));
   };
   return {
     ...known,
@@ -382,8 +383,9 @@ function lineCalls(options: LineOptions, entries: Entries, { steps, begin, next 
         // The person used its page since, so it leaves the line and nothing is said of its tab.
         if (known && !asked.has(application)) return true;
         if (one === undefined || chains.has(application) || !kept.room(application)) return false;
-        // They press for it at the computer now, so it is no phone's any more.
-        const { phone, ...theirs } = one;
+        // They press for it at the computer now, so it is no phone's any more. It also needs no yes
+        // for a reset, which holds for one agent only.
+        const { phone, limit: _yes, ...theirs } = one;
         await entries.takeOver(application);
         if (phone?.again === true)
           asked.set(application, { ...asked.get(application), again: true });

@@ -1,7 +1,8 @@
 // The view of an application that the Workspace draws, read from what is stored with its runs.
 import { languageGoingOut } from "@applycalm/core/fit";
 import { keptFormPictures } from "@applycalm/core/form-pictures";
-import { limitEnd, limitLapsed, limitWaitOf } from "@applycalm/core/limit-waits";
+import { limitEnd, limitLapsed } from "@applycalm/core/limit-waits";
+import { limitYesOf } from "@applycalm/core/limit-yes";
 import type { JobView } from "../shared/job.ts";
 import { listedOf } from "./applications-view.ts";
 import { withAshbyMarked } from "./ashby-form.ts";
@@ -13,15 +14,21 @@ import { shownAgent } from "./run-agent.ts";
 import { type StoredJob, storedJob } from "./stored-job.ts";
 
 /** What the page says of the usage limit the last run ended at, and of going on at its reset. */
-async function limitShown(services: JobServices, stored: StoredJob) {
+export async function limitShown(
+  services: Pick<JobServices, "workspace" | "agentOf" | "signedInSince">,
+  stored: StoredJob,
+) {
   const { workspace, agentOf } = services;
   const { id } = stored.application;
-  if (limitEnd(stored.runs) === undefined) return {};
-  const wait = await workspace(limitWaitOf(id));
+  const end = limitEnd(stored.runs);
+  if (end === undefined) return {};
+  const yes = await workspace(limitYesOf(id));
+  // One in the line is past its reset, and the person can call it off until its run begins.
+  const wait = yes === undefined ? undefined : (yes.dueAt ?? end.resetsAt);
   const lapsed = await workspace(limitLapsed(id));
   const goesOn = await agentStands(services, stored, agentOf(stored.picked));
   return {
-    ...(wait === undefined ? {} : { limitWait: wait.dueAt }),
+    ...(wait === undefined ? {} : { limitWait: wait }),
     ...(lapsed ? { limitLapsed: true as const } : {}),
     ...(goesOn ? { limitGoesOn: true as const } : {}),
   };
