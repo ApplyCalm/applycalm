@@ -2,7 +2,7 @@
 
 ## Now
 
-A phone can read a short list of every application and start one from a job link. A phone the person removed starts nothing. No screen of the phone app uses either yet.
+Settings says under Phones what a phone the person allowed may do, a new application from a job link and Submit after Take control among it. The question before Allow said that a phone cannot submit, which was wrong since the live tab.
 
 The test audit in #521 reduced unit and integration results from 13,279 to 7,477. The 5,422 label examples still run, and all seven package coverage figures match the baseline. Next, integrate two models, the bug report, provider settings and the three guard rules. Continue measuring form reads and the dependency audit.
 

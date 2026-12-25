@@ -93,6 +93,7 @@ for (const language of ["en", "ar"] as const)
         await allowed(phone);
         await openSettings(app.page, "phones");
         await shown(phoneRow(app.page, name).getByText(say("settings.phones.here")));
+        await shown(app.page.getByText(say("settings.phones.yoursCan")));
         await removePhone(app.page, say, name);
         await refused(phone, "list");
         await shown(app.page.getByText(say("settings.phones.none")));
