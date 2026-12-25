@@ -2,6 +2,15 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
+import {
+  besideTyped,
+  type GivesWay,
+  isAnyTyped,
+  names,
+  NOTHING_TYPED,
+  withoutConnection,
+  withVariables,
+} from "../typed.ts";
 import { claudeLimits } from "./claude-limits.ts";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
 import {
@@ -13,38 +22,96 @@ import {
   type CliTurn,
   instructions,
   takesEffort,
+  withInstructions,
 } from "./provider.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "claude", step });
 const OURS = "mcp__applycalm";
-const flags = [
-  "-p",
-  "--input-format",
-  "stream-json",
-  "--output-format",
-  "stream-json",
-  "--verbose",
-  "--strict-mcp-config",
-  "--disable-slash-commands",
-  "--no-session-persistence",
-  "--no-chrome",
+// How ApplyCalm speaks to Claude Code, whatever the person typed.
+const SPEAKS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json"];
+const CONNECTION = {
+  alone: ["-p", "--print"],
+  withValue: ["--input-format", "--output-format"],
+};
+const NO_PROMPTS = "--dangerously-skip-permissions";
+
+// Each argument of the lockdown, and the person's own that it gives way to.
+const flags: readonly GivesWay[] = [
+  [["--verbose"], "--verbose"],
+  [["--strict-mcp-config"], "--strict-mcp-config"],
+  [["--disable-slash-commands"], "--disable-slash-commands", "--plugin-dir"],
+  [["--no-session-persistence"], "--continue", "-c", "--resume", "-r"],
+  [["--no-chrome"], "--chrome"],
+  [["--permission-mode", "dontAsk"], "--permission-mode", NO_PROMPTS],
+  [["--setting-sources", ""], "--setting-sources"],
+];
+const toolsAlone = (tools: string): GivesWay => [
+  ["--tools", tools],
+  "--tools",
+  "--allowedTools",
+  "--allowed-tools",
   "--permission-mode",
-  "dontAsk",
-  "--setting-sources",
-  "",
+  NO_PROMPTS,
 ];
 
-const envOf = (setup: CliSetup) => ({
-  ...cliEnv(setup.env, ["CLAUDE_CONFIG_DIR"]),
-  DISABLE_AUTOUPDATER: "1",
-  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
-});
+const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
+
+/** The arguments of a start: how ApplyCalm speaks, then `ours` beside what the person typed. */
+const argsOf = (setup: CliSetup, ours: readonly GivesWay[]) => {
+  const { args } = typedOf(setup);
+  return [
+    ...SPEAKS,
+    ...besideTyped(args, [...flags, ...ours]),
+    ...withoutConnection(args, CONNECTION),
+  ];
+};
+
+/** The variables of a start, with `ours` for the lockdown under the person's own. */
+const envOf = (setup: CliSetup, ours: Readonly<Record<string, string>> = {}) =>
+  withVariables(
+    {
+      ...cliEnv(setup.env, ["CLAUDE_CONFIG_DIR"]),
+      DISABLE_AUTOUPDATER: "1",
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+      ...ours,
+    },
+    typedOf(setup).variables,
+  );
+
+const BASE = ["--system-prompt", "--system-prompt-file"];
+const ADDED = ["--append-system-prompt", "--append-system-prompt-file"];
+
+/**
+ * The flag that hands over ApplyCalm's prompt: in place of Claude Code's own, or beside the one the
+ * person's arguments put there. When they name both, it goes before the task.
+ */
+const promptFlag = (args: readonly string[]) => {
+  if (!names(args, ...BASE)) return "--system-prompt-file";
+  return names(args, ...ADDED) ? undefined : "--append-system-prompt-file";
+};
 
 // Claude Code reads the words between two steps of the turn, as T3 Code sends them.
 const steer = (uuid: string, text: string) => {
   const message = { role: "user", content: [{ type: "text", text }] };
   return JSON.stringify({ type: "user", message, uuid, priority: "next" }) + "\n";
 };
+
+/** The turn's task and pictures as Claude Code reads them. */
+function inputOf(turn: CliTurn): string {
+  const pictures = "found" in turn ? [] : (turn.pictures ?? []);
+  const content = [
+    { type: "text", text: "ApplyCalm task:\n" + turn.task },
+    ...pictures.map(({ kind, bytes }) => ({
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: `image/${kind}`,
+        data: Buffer.from(bytes).toString("base64"),
+      },
+    })),
+  ];
+  return JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n";
+}
 
 async function commandOf(setup: CliSetup, turn: CliTurn, pick: CliPick): Promise<CliCommand> {
   const search = "found" in turn;
@@ -58,45 +125,25 @@ async function commandOf(setup: CliSetup, turn: CliTurn, pick: CliPick): Promise
   const prompt = join(turn.cwd, "prompt.md");
   await writeFile(prompt, instructions(turn), { flag: "wx", mode: 0o600 });
   const tools = search ? "WebSearch" : "";
-  const pictures = search ? [] : (turn.pictures ?? []);
-  const content = [
-    { type: "text", text: "ApplyCalm task:\n" + turn.task },
-    ...pictures.map(({ kind, bytes }) => ({
-      type: "image",
-      source: {
-        type: "base64",
-        media_type: `image/${kind}`,
-        data: Buffer.from(bytes).toString("base64"),
-      },
-    })),
-  ];
+  const place = promptFlag(typedOf(setup).args);
   return {
     program: setup.program,
-    args: [
-      ...flags,
-      "--tools",
-      tools,
-      "--allowedTools",
-      search ? tools : OURS,
-      "--mcp-config",
-      file,
-      "--system-prompt-file",
-      prompt,
-      "--model",
-      pick.model,
-      ...(pick.effort === undefined ? [] : ["--effort", pick.effort]),
-    ],
+    args: argsOf(setup, [
+      toolsAlone(tools),
+      [["--allowedTools", search ? tools : OURS]],
+      [["--mcp-config", file]],
+      ...(place === undefined ? [] : [[[place, prompt]] as const]),
+      [["--model", pick.model], "--model"],
+      ...(pick.effort === undefined ? [] : [[["--effort", pick.effort], "--effort"] as const]),
+    ]),
     cwd: turn.cwd,
-    env: {
-      ...envOf(setup),
-      ...(search
-        ? {}
-        : {
-            APPLYCALM_MCP_AUTH: turn.server.authorization,
-            MCP_TOOL_TIMEOUT: String(turn.server.toolTimeoutSec * 1000),
-          }),
-    },
-    input: JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n",
+    env: search
+      ? envOf(setup)
+      : {
+          ...envOf(setup, { MCP_TOOL_TIMEOUT: String(turn.server.toolTimeoutSec * 1000) }),
+          APPLYCALM_MCP_AUTH: turn.server.authorization,
+        },
+    input: inputOf(place === undefined ? withInstructions(turn) : turn),
     ...(search || turn.takesWords === undefined ? {} : { steer }),
   };
 }
@@ -138,9 +185,19 @@ const listed = (result: unknown): readonly string[] =>
     ? result.results.filter(isListed).flatMap(({ content }) => content.map(({ url }) => url))
     : [];
 
+interface Reads {
+  readonly search: boolean;
+  /** The person typed arguments or variables, which can give Claude Code tools of its own. */
+  readonly typed: boolean;
+}
+
 /** True when the turn has the one kind of tool it may have, and ApplyCalm's own server answers. */
-function locked(started: ReturnType<typeof event>, search: boolean): boolean {
+function locked(started: ReturnType<typeof event>, { search, typed }: Reads): boolean {
   const { tools = [], mcp_servers: servers = [] } = started;
+  if (typed)
+    return (
+      search || servers.some(({ name, status }) => name === "applycalm" && status === "connected")
+    );
   if (search) return servers.length === 0 && tools.every((tool) => tool === "WebSearch");
   return (
     tools.length > 0 &&
@@ -166,25 +223,26 @@ function sentWords(read: ReturnType<typeof event>): readonly Heard[] {
 const CUT = ["aborted_streaming", "aborted_tools"];
 
 /** What each line of Claude Code's output says, for a turn that searches or one that works. */
-export const claudeReader = (search: boolean) => {
+export const claudeReader = (search: boolean, typed = false) => {
+  const reads = { search, typed };
   const limits = claudeLimits();
   return (line: string): readonly Heard[] => {
     const read = event(line);
     const windows = limits.hear(read);
     const told: readonly Heard[] = windows.length > 0 ? [{ kind: "limits", windows }] : [];
-    return [...sentWords(read), ...told, ...turnLine(read, search, limits)];
+    return [...sentWords(read), ...told, ...turnLine(read, reads, limits)];
   };
 };
 
 function turnLine(
   read: ReturnType<typeof event>,
-  search: boolean,
+  reads: Reads,
   limits: ReturnType<typeof claudeLimits>,
 ): readonly Heard[] {
   if (read.type === "system" && read.subtype === "init")
-    return [locked(read, search) ? { kind: "started" } : { kind: "failed", step: "lockdown" }];
+    return [locked(read, reads) ? { kind: "started" } : { kind: "failed", step: "lockdown" }];
   if (read.type === "user") {
-    const addresses = search ? listed(read.tool_use_result) : [];
+    const addresses = reads.search ? listed(read.tool_use_result) : [];
     return addresses.length > 0 ? [{ kind: "found", addresses }] : [];
   }
   if (read.type === "result" && CUT.includes(read.terminal_reason ?? "")) return [{ kind: "cut" }];
@@ -259,7 +317,7 @@ export const claudeModels = (setup: CliSetup, cwd: string) =>
     };
     const lines = yield* readTool("claude", {
       program: setup.program,
-      args: [...flags, "--tools", "", "--mcp-config", '{"mcpServers":{}}'],
+      args: argsOf(setup, [toolsAlone(""), [["--mcp-config", '{"mcpServers":{}}']]]),
       cwd,
       env: envOf(setup),
       input: JSON.stringify(request) + "\n",
@@ -273,7 +331,8 @@ export const claudeModels = (setup: CliSetup, cwd: string) =>
 
 export const runClaude = (setup: CliSetup, turn: CliTurn, pick: CliPick) =>
   Effect.gen(function* () {
-    if (pick.effort === undefined) yield* signedIn(setup, turn.cwd);
+    const decided = names(typedOf(setup).args, "--model", "--effort");
+    if (pick.effort === undefined || decided) yield* signedIn(setup, turn.cwd);
     // Claude Code runs a level the model lacks at another one and says nothing, so it is asked first.
     else if (!takesEffort(yield* claudeModels(setup, turn.cwd), pick))
       return yield* Effect.fail(fail("effort"));
@@ -281,5 +340,6 @@ export const runClaude = (setup: CliSetup, turn: CliTurn, pick: CliPick) =>
       try: () => commandOf(setup, turn, pick),
       catch: () => fail("config"),
     });
-    return yield* runLines("claude", command, turn, claudeReader("found" in turn));
+    const read = claudeReader("found" in turn, isAnyTyped(typedOf(setup)));
+    return yield* runLines("claude", command, turn, read);
   });

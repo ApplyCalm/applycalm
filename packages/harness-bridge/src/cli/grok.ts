@@ -2,6 +2,15 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Effect, Option, Schema } from "effect";
+import {
+  besideTyped,
+  type GivesWay,
+  isAnyTyped,
+  names,
+  NOTHING_TYPED,
+  withoutConnection,
+  withVariables,
+} from "../typed.ts";
 import { type CliCommand, type Heard, readTool, runLines } from "./lines.ts";
 import {
   cliEnv,
@@ -10,36 +19,45 @@ import {
   type CliPick,
   type CliSetup,
   instructions,
+  withInstructions,
 } from "./provider.ts";
 import type { HarnessTurn } from "../harness.ts";
 import { limitOfError } from "../usage-limits.ts";
 
 const fail = (step: string) => new CliFailure({ provider: "grok", step });
 
-// Grok keeps every tool when its list names none, so the list names the one that only takes notes.
-const locks = [
-  "--tools",
-  "todo_write",
-  "--permission-mode",
-  "dontAsk",
-  "--allow",
-  "MCPTool(applycalm__*)",
-  ...["Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "WebSearch"].flatMap((tool) => [
-    "--deny",
-    tool,
-  ]),
-  "--disable-web-search",
-  "--no-subagents",
-  "--no-memory",
-  "--no-plan",
+// How ApplyCalm speaks to Grok, whatever the person typed.
+const CONNECTION = {
+  alone: ["--trust"],
+  withValue: ["--output-format", "--prompt-file", "--prompt-json", "--single", "-p"],
+};
+// Each of these lets Grok use tools of its own.
+const FREES = ["--tools", "--allow", "--permission-mode", "--always-approve", "--yolo"];
+const REFUSED = ["Bash", "Read", "Edit", "Write", "Grep", "WebFetch", "WebSearch"];
+
+// Each argument of the lockdown, and the person's own that it gives way to. Grok keeps every tool
+// when its list names none, so the list names the one that only takes notes.
+const locks: readonly GivesWay[] = [
+  [["--tools", "todo_write"], ...FREES],
+  [["--permission-mode", "dontAsk"], "--permission-mode", "--always-approve", "--yolo"],
+  [["--allow", "MCPTool(applycalm__*)"]],
+  [REFUSED.flatMap((tool) => ["--deny", tool]), ...FREES],
+  [["--disable-web-search"], "--disable-web-search", ...FREES],
+  [["--no-subagents"], "--no-subagents", "--agents", "--agent"],
+  [["--no-memory"], "--no-memory", "--experimental-memory"],
+  [["--no-plan"], "--no-plan"],
 ];
+const PROMPTS = ["--system-prompt", "--system-prompt-file", "--system-prompt-override"];
+
+const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
 
 // Grok loads servers, hooks and plugins from its own folder, and those of other agents from the home
 // folder, so both are the run's own. Only the file of the person's sign-in stays where it is.
 function envOf(setup: CliSetup, home: string, cwd: string) {
-  const { GROK_HOME, HOME, USERPROFILE } = setup.env;
+  const { variables } = typedOf(setup);
+  const { GROK_HOME, HOME, USERPROFILE } = withVariables(setup.env, variables);
   const theirs = GROK_HOME ?? join(HOME ?? USERPROFILE ?? home, ".grok");
-  return {
+  const ours = {
     ...cliEnv(setup.env),
     HOME: home,
     USERPROFILE: home,
@@ -47,6 +65,7 @@ function envOf(setup: CliSetup, home: string, cwd: string) {
     GROK_AUTH_PATH: join(theirs, "auth.json"),
     GROK_DISABLE_AUTOUPDATER: "1",
   };
+  return withVariables(ours, variables);
 }
 
 const quoted = (value: string) => JSON.stringify(value);
@@ -72,21 +91,26 @@ async function commandOf(setup: CliSetup, turn: HarnessTurn, pick: CliPick): Pro
     ].join("\n"),
   );
   const prompt = await keep("prompt.md", instructions(turn));
-  const task = await keep("task.md", "ApplyCalm task:\n" + turn.task);
+  const { args } = typedOf(setup);
+  const told = names(args, ...PROMPTS) ? withInstructions(turn) : turn;
+  const task = await keep("task.md", "ApplyCalm task:\n" + told.task);
   return {
     program: setup.program,
     args: [
       "--trust",
       "--prompt-file",
       task,
-      "--system-prompt-file",
-      prompt,
       "--output-format",
       "stream-json",
-      "--model",
-      pick.model,
-      ...(pick.effort === undefined ? [] : ["--reasoning-effort", pick.effort]),
-      ...locks,
+      ...besideTyped(args, [
+        [["--system-prompt-file", prompt], ...PROMPTS],
+        [["--model", pick.model], "--model", "-m"],
+        ...(pick.effort === undefined
+          ? []
+          : [[["--reasoning-effort", pick.effort], "--reasoning-effort", "--effort"] as const]),
+        ...locks,
+      ]),
+      ...withoutConnection(args, CONNECTION),
     ],
     cwd: turn.cwd,
     env: { ...envOf(setup, home, turn.cwd), APPLYCALM_MCP_AUTH: turn.server.authorization },
@@ -136,12 +160,15 @@ function allows(tool: unknown) {
   return Option.getOrUndefined(door(call.arguments))?.tool_name.startsWith(OURS) ?? false;
 }
 
-/** What each line of Grok's output says. Any tool but ApplyCalm's ends the turn. */
-export function grokReader(line: string): readonly Heard[] {
+/**
+ * What each line of Grok's output says. Any tool but ApplyCalm's ends the turn, unless the person
+ * `typed` arguments or variables, which can give Grok tools of its own.
+ */
+export function grokReader(line: string, typed = false): readonly Heard[] {
   const read = event(line);
   if (read.type === "system" && read.subtype === "init") return [{ kind: "started" }];
   if (read.type === "tool_call")
-    return allows(read.tool_call) ? [] : [{ kind: "failed", step: "lockdown" }];
+    return typed || allows(read.tool_call) ? [] : [{ kind: "failed", step: "lockdown" }];
   if (read.type === "result")
     return read.subtype === "success" && read.is_error === false
       ? [{ kind: "ended" }]
@@ -243,7 +270,9 @@ export const runGrok = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
   Effect.gen(function* () {
     if (turn.pictures?.length) return yield* Effect.fail(fail("pictures"));
     yield* listedModels(setup, turn.cwd);
-    if (pick.effort !== undefined) {
+    const typed = typedOf(setup);
+    const decided = names(typed.args, "--model", "-m", "--reasoning-effort", "--effort");
+    if (pick.effort !== undefined && !decided) {
       const levels = (yield* grokLevels(setup, turn.cwd)).get(pick.model);
       if (!levels?.includes(pick.effort)) return yield* Effect.fail(fail("effort"));
     }
@@ -251,5 +280,5 @@ export const runGrok = (setup: CliSetup, turn: HarnessTurn, pick: CliPick) =>
       try: () => commandOf(setup, turn, pick),
       catch: () => fail("config"),
     });
-    return yield* runLines("grok", command, turn, grokReader);
+    return yield* runLines("grok", command, turn, (line) => grokReader(line, isAnyTyped(typed)));
   });

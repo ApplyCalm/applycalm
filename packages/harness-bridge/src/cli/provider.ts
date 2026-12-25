@@ -1,6 +1,7 @@
 // The providers whose own installed command line tool ApplyCalm starts for each turn, as T3 Code does.
 import { Data } from "effect";
 import type { HarnessTurn, ListedModel, SearchTurn } from "../harness.ts";
+import type { Typed } from "../typed.ts";
 import type { Limit } from "../usage-limits.ts";
 
 export const cliProviders = ["claude", "antigravity", "grok", "kiro"] as const;
@@ -10,6 +11,8 @@ export type CliProvider = (typeof cliProviders)[number];
 export interface CliSetup {
   readonly program: string;
   readonly env: Readonly<Record<string, string>>;
+  /** What the person typed for this tool, which wins over the lockdown (ARCHITECTURE §3.3). */
+  readonly typed?: Typed;
 }
 
 export type CliModel = ListedModel;
@@ -57,6 +60,15 @@ export const instructions = (turn: CliTurn): string =>
         turn.compactPrompt,
       ].join("\n")
     : turn.prompt;
+
+/**
+ * The turn as a tool gets it whose place for instructions the person's own arguments take, so the
+ * task starts with them.
+ */
+export const withInstructions = <Turn extends CliTurn>(turn: Turn): Turn => ({
+  ...turn,
+  task: `${instructions(turn)}\n\n${turn.task}`,
+});
 
 const KEPT = ["PATH", "HOME", "USER", "LANG", "TMPDIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 

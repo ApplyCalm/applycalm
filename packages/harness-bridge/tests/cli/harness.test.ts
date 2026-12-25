@@ -175,7 +175,7 @@ void test("a signed-out tool says so before a turn, and Kiro is asked nothing th
         const calls = await tool.kept("calls");
         if (provider === "kiro") assert.ok(!/"acp"|"chat"/.test(calls));
       },
-      true,
+      { signedOut: true },
     );
 });
 
