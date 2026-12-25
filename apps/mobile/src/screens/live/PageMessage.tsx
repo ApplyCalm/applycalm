@@ -9,15 +9,14 @@ import { SPACE } from "../../theme/tokens.ts";
 
 interface PageMessageProps {
   readonly box: Box;
-  /** The site of the page that shows it. */
-  readonly site: string;
   /** Whether an answer can go now. */
   readonly ready: boolean;
   readonly onAnswer: (ok: boolean) => void;
 }
 
-/** The page's own message, whose words are the site's and not the app's. */
-export function PageMessage({ box, site, ready, onAnswer }: PageMessageProps) {
+/** The page's own message, whose words are the site's and not the app's. A site can stand in the
+ * page of another, so it names the one the computer says, or none. */
+export function PageMessage({ box, ready, onAnswer }: PageMessageProps) {
   const { t } = useTranslation();
   // Huge text leaves no room over fixed buttons, so they come after the text there.
   const roomy = useBeside() === "row";
@@ -34,7 +33,7 @@ export function PageMessage({ box, site, ready, onAnswer }: PageMessageProps) {
       <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
           <Words size="heading" weight="medium" heading>
-            {t("live.message", { site })}
+            {box.site === undefined ? t("live.messageHere") : t("live.message", { site: box.site })}
           </Words>
           <Said>{box.message}</Said>
         </View>

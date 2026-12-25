@@ -11,8 +11,8 @@ const neverInFront = watchFront("com.github.Electron");
 const forms = await startFormServer();
 after(() => forms.close());
 
-const CLEAR = ["confirm", "Clear the form?"];
-const HELP = ["alert", "Write to jobs@orchard.example."];
+const CLEAR = ["confirm", "Clear the form?", "127.0.0.1"];
+const HELP = ["alert", "Write to jobs@orchard.example.", "127.0.0.1"];
 const FIRST = { other: false, first: true, again: false, tap: "sent", gone: true };
 
 void test(
@@ -35,12 +35,14 @@ void test(
       },
       twoAtOnce: {
         answered: [true, true, true],
+        inFrame: ["confirm", "In the frame?", "localhost"],
         left: CLEAR,
         // Electron takes back every box of a page or none.
         stays: [false, false],
         gone: [true, true],
         said: "OK",
       },
+      nameless: ["alert", "Read this", "no site"],
       leaves: { gave: "sent", end: "left" },
       handedBack: { gave: "sent", end: "held" },
     });
