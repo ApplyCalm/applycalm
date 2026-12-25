@@ -62,6 +62,7 @@ import { keepSignIns } from "./kept-sign-ins.ts";
 import { keepPrivate } from "./private-folder.ts";
 import { needSandbox } from "./sandbox.ts";
 import { settleStart } from "./last-quit.ts";
+import { serveOutside } from "./outside-ipc.ts";
 import { serveProfile } from "./profile-ipc.ts";
 import { environmentRoots } from "./provider-find.ts";
 import { runsFolder } from "./provider-sign-ins.ts";
@@ -418,7 +419,8 @@ async function start(): Promise<void> {
   runs = serveJobRuns(window, workspace, { ...setup, targets, active }, { messages: text, faces });
   // A phone can call as soon as this listens, so what its calls run is served before it.
   phones = phonesIn(window, { ...last, settings, text, browser, runs, tell });
-  stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit);
+  const outside = serveOutside(window, { ...last, settings, tell });
+  stops.push(imports.quit, runs.quit, endVendors, active.leaves, phones.quit, outside.quit);
   finishForms = held.quit;
   await window.loadURL(`${devPage ?? APP_ADDRESS}/index.html`);
   // A page that crashes before this is a start that failed, which says so itself.

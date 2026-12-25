@@ -104,6 +104,12 @@ function offMenuAfter({ offMenu = [] }: Settings, { menu }: SettingsChange) {
   return menu.shown ? others : [...others, menu.provider];
 }
 
+/** Whether the app listens for phones and for outside agents, which no change of these settings turns. */
+const keptListening = ({ phones, outsideAgents }: Settings) => ({
+  ...(phones === undefined ? {} : { phones }),
+  ...(outsideAgents === undefined ? {} : { outsideAgents }),
+});
+
 function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const codexPath = trimmedOptional(change.codexPath, current.codexPath);
   const codexModel = trimmedOptional(change.codexModel, current.codexModel);
@@ -122,7 +128,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
   const keepAwake = change.keepAwake ?? current.keepAwake;
   const settleAfterDays = change.settleAfterDays ?? current.settleAfterDays;
   const followUpAfterDays = change.followUpAfterDays ?? current.followUpAfterDays;
-  const { codexAccounts, codexAccount, ownCodex, phones, toldItStays, signedIn, tools } = current;
+  const { codexAccounts, codexAccount, ownCodex, toldItStays, signedIn, tools } = current;
   const fallback = change.fallback === undefined ? current.fallback : change.fallback;
   const menuModels = withMenuModels(current.menuModels, change.menuModels);
   const offMenu = offMenuAfter(current, change);
@@ -142,7 +148,7 @@ function mergeSettings(current: Settings, change: SettingsChange): Settings {
     ...(keepAwake === undefined ? {} : { keepAwake }),
     ...(settleAfterDays === undefined ? {} : { settleAfterDays }),
     ...(followUpAfterDays === undefined ? {} : { followUpAfterDays }),
-    ...(phones === undefined ? {} : { phones }),
+    ...keptListening(current),
     ...(toldItStays === undefined ? {} : { toldItStays }),
     ...(signedIn === undefined ? {} : { signedIn }),
     ...(codexAccounts === undefined ? {} : { codexAccounts }),

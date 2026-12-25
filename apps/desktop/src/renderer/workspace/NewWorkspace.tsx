@@ -19,6 +19,7 @@ import {
   startsWithAgent,
 } from "../../shared/shown-agent.ts";
 import type { SettingsState } from "../use-settings.ts";
+import { OutsideJobCard } from "./OutsideJobCard.tsx";
 import { NewBrowserPane } from "./BrowserPane.tsx";
 import { Composer } from "./Composer.tsx";
 import { DraftOwnerContext } from "./kept.ts";
@@ -108,6 +109,7 @@ function AddJob({ links, note }: AddJobProps) {
       aria-labelledby="add-job"
       className="mb-2 flex min-h-0 flex-1 flex-col justify-end-safe gap-4 overflow-y-auto px-4 pt-2 pb-4"
     >
+      <OutsideJobCard />
       <h2 id="add-job" className="text-heading font-medium">
         {t("start.title")}
       </h2>

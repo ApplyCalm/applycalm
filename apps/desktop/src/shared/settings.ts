@@ -222,7 +222,8 @@ export const FallbackSchema = AgentSchema.check(
   }),
 );
 
-const PhonesSettingSchema = Schema.Struct({
+/** Whether the app listens for others, and the port they find it on. */
+const ListeningSchema = Schema.Struct({
   on: Schema.Boolean,
   port: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65_535 }))),
 });
@@ -257,7 +258,9 @@ export const SettingsSchema = Schema.Struct({
   browserLook: Schema.optionalKey(LookSchema),
   ...browserProfileFields,
   /** Phone access, and the port phones find this computer on. Only phone-access.ts changes it. */
-  phones: Schema.optionalKey(PhonesSettingSchema),
+  phones: Schema.optionalKey(ListeningSchema),
+  /** Whether agents outside the app may suggest jobs. Only outside-agents.ts changes it. */
+  outsideAgents: Schema.optionalKey(ListeningSchema),
   /** The person read once that the app goes on with its window closed (window-close.ts). */
   toldItStays: Schema.optionalKey(Schema.Boolean),
   /** Explicit user opt-out from Codex lockdown (ARCHITECTURE §3.3). Off by default. */

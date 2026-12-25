@@ -25,8 +25,10 @@ export const askFields = {
   approvals: Schema.optionalKey(Schema.Array(WaitingApprovalSchema)),
   /** Whether its agent waits for a yes before each step, where the person picked that here. */
   stepMode: Schema.optionalKey(StepMode),
-  /** When the person added it, where the agent of another application suggested it. */
+  /** When the person added it, where an agent suggested it. */
   suggestedAt: Schema.optionalKey(Schema.String),
+  /** That agent was one outside ApplyCalm, and not the agent of another application. */
+  suggestedOutside: Schema.optionalKey(Schema.Literal(true)),
 };
 
 const at = { at: Schema.String };

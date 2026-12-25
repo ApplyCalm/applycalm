@@ -42,7 +42,7 @@ export function SidebarButton() {
   // whether the button shows or not.
   return (
     <span
-      className={`flex h-[1lh] shrink-0 items-center text-title leading-snug ${frame.shown ? "wide:hidden" : ""}`}
+      className={`relative -ms-2 flex h-[1lh] shrink-0 items-center text-title leading-snug ${frame.shown ? "wide:hidden" : ""}`}
     >
       <IconButton
         data-part="sidebar-button"
@@ -52,8 +52,16 @@ export function SidebarButton() {
         title={frame.names.showHint}
         aria-expanded={frame.shown}
         onClick={frame.toggle}
-        className="-ms-2"
       />
+      {frame.names.waits === undefined ? null : (
+        <span
+          data-part="sidebar-waits"
+          className="pointer-events-none absolute end-1 top-1/2 size-1.5 -translate-y-3 rounded-full bg-accent"
+        />
+      )}
+      <span role="status" className="sr-only">
+        {frame.names.waits}
+      </span>
     </span>
   );
 }
@@ -79,6 +87,8 @@ export interface SidebarNames {
   readonly showHint: string;
   readonly hide: string;
   readonly hideHint: string;
+  /** What waits for the person in the sidebar, which its button marks and says while it is hidden. */
+  readonly waits?: string | undefined;
 }
 
 /** The sidebar beside the panes in a wide window, which the person sizes and hides. */

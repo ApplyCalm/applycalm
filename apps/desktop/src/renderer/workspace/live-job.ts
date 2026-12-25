@@ -289,14 +289,15 @@ const startedWith = (words: JobView["messages"][number], clears: JobView["clears
 function startOf(view: JobView): { readonly items: FeedItem[]; readonly words: number } {
   if (isForkStart(view.runs[0])) return { items: [], words: 0 };
   const { sourceUrl, changedAt } = view.application;
-  const { suggestedAt } = view;
+  const { suggestedAt, suggestedOutside: outside } = view;
   const searched = view.runs.some((run) =>
     run.events.some((event) => event.kind === "step" && event.step === "foundJob"),
   );
-  // The agent of another application suggested it, so neither its link nor its name is the person's.
+  // An agent suggested it, so neither its link nor its name is the person's.
   if (suggestedAt !== undefined) {
     const link = sourceUrl === null || searched ? {} : { link: sourceUrl };
-    return { items: [{ kind: "suggested", at: date(suggestedAt), ...link }], words: 0 };
+    const by = outside === true ? { outside } : {};
+    return { items: [{ kind: "suggested", at: date(suggestedAt), ...link, ...by }], words: 0 };
   }
   // The words come first though their search started in the same instant.
   if (sourceUrl === null || searched) {

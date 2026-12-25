@@ -8,6 +8,7 @@ import type { Listed } from "../preview/model.ts";
 import type { LineJobs } from "./line-rows.ts";
 import { named } from "./names.ts";
 import type { WaitingLink } from "./use-job-link.ts";
+import type { OutsideWaiting } from "./use-outside-job.ts";
 import type { FrameSearch } from "./use-sidebar-search.ts";
 
 /** What the frame shows of the person's own data: their applications in progress and name. */
@@ -50,6 +51,8 @@ export interface FrameData {
     | undefined;
   /** A job's link from outside the app that waits for the person. A preview page has none. */
   readonly jobLink?: WaitingLink | undefined;
+  /** The job an agent outside ApplyCalm suggests. Undefined on most preview pages. */
+  readonly outside?: OutsideWaiting | undefined;
 }
 
 /** The frame of a first run: nothing in progress and no profile yet. */

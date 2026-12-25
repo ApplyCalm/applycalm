@@ -16,7 +16,7 @@ import {
   Settings,
   UserRound,
 } from "lucide-react";
-import { type ReactNode, use, useCallback, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, use, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppearanceSchema, LanguageSchema } from "../../shared/settings.ts";
 import { hrefOf } from "../applications/live-record.ts";
@@ -52,6 +52,7 @@ import { PaneDragContext } from "./pane-drag.ts";
 import { useSettledOpen, useSidebarLayout } from "./pane-store.ts";
 import { RestoreHandle, SidebarEdge } from "./SidebarEdges.tsx";
 import { nextWaiting, NextWaitingContext } from "./next-waiting.ts";
+import { OutsideRow } from "./OutsideRow.tsx";
 import { useSidebarSearchWords } from "./sidebar-search.tsx";
 import { useRowDrop } from "./use-row-drop.ts";
 import { useUndo } from "./use-undo.ts";
@@ -158,13 +159,15 @@ const isToggle = (event: KeyboardEvent): boolean =>
 /** The sidebar's buttons' names, each with the shortcut its hover shows. */
 function useSidebarNames() {
   const { t } = useTranslation();
-  const show = t("frame.showSidebar");
+  const waits = useFrameData().outside?.job && t("notice.outsideJob");
+  const show = waits === undefined ? t("frame.showSidebar") : t("outsideJob.showSidebar");
   const hide = t("frame.hideSidebar");
   return {
     show,
     showHint: withShortcut(t, show, SIDEBAR_TOGGLE),
     hide,
     hideHint: withShortcut(t, hide, SIDEBAR_TOGGLE),
+    waits,
   };
 }
 
@@ -299,6 +302,14 @@ function FrameNotices({ saves }: { readonly saves: ReactNode }) {
   );
 }
 
+/** What waits under Working on: a job from outside the app, and the line. */
+const Waiting = (line: ComponentProps<typeof WaitingLine>) => (
+  <>
+    <OutsideRow onPick={line.onPick} />
+    <WaitingLine {...line} />
+  </>
+);
+
 interface AppFrameProps {
   /** The preview route, so a test can wait for the page it opened. */
   readonly screen: string;
@@ -337,7 +348,7 @@ export function AppFrame({ screen, current, openId, state, children }: AppFrameP
       product={t("product")}
       navigation={{ name: t("frame.navigation"), items: pages, current }}
       workingOn={workingOn}
-      waiting={<WaitingLine {...line} onPick={onPick} />}
+      waiting={<Waiting {...line} onPick={onPick} />}
       settled={settled}
       newApplication={newApplication}
       search={search}

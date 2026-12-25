@@ -6,6 +6,7 @@ import { FOLLOW_UP_CHANNELS } from "../../src/shared/follow-ups.ts";
 import { FORK_CHANNELS } from "../../src/shared/forks.ts";
 import { PROFILE_CHANNELS } from "../../src/shared/profile-calls.ts";
 import { SCOUT_CHANNELS } from "../../src/shared/scout.ts";
+import { OUTSIDE_CHANNELS } from "../../src/shared/outside-agents.ts";
 import { PHONE_CHANNELS } from "../../src/shared/phones.ts";
 import { LINE_CHANNELS } from "../../src/shared/waiting-line.ts";
 import { allOver, pageWork, type UnderWay, untilOver, workOf } from "../../src/main/under-way.ts";
@@ -54,6 +55,9 @@ void test("a call that keeps the person's words is waited for, and a read is not
     SCOUT_CHANNELS.start,
     SCOUT_CHANNELS.dismiss,
     PHONE_CHANNELS.removePhone,
+    OUTSIDE_CHANNELS.turn,
+    OUTSIDE_CHANNELS.revoke,
+    OUTSIDE_CHANNELS.answer,
     LINE_CHANNELS.move,
     LINE_CHANNELS.leave,
   ])

@@ -35,6 +35,7 @@ The folder holds:
 - your settings, and the sign-ins of Codex accounts you added beside your main one
 - what you set for each AI tool under **Settings**, then **Providers**: the path of its program, its folder, its launch arguments and its variables. The value of a locked variable is in a file of its own, `provider-secrets.json`, encrypted with a key your system keeps, and ApplyCalm never shows it again. An unlocked value is plain text. A copy you make with **Export workspace** holds none of these
 - what the last check of each AI tool said, so that Settings and the agent menu show it at once: whether the tool was found, where its program is, its version, whether it was signed in and how, and the models it listed. The file, `provider-status.json`, holds no key, email or plan. A check replaces what it held about that tool
+- once you let agents outside ApplyCalm suggest jobs, that choice, the port, the key those agents use, and for each job they suggested a number, how you answered and which application it became. The company, the role and the link are kept only as a code made with the key, which tells the same job when it comes again. Copies you export have none of this
 - the phones you allowed to connect, by the name each gave, its public key and when it last connected, and the key that phones know this computer by
 - the whole workspace you had before each time you restored a copy, in Settings or when ApplyCalm could not start, in a folder whose name starts with `workspace-before-restore`, and a restored one the app could not open, in `workspace-restore-failed`
 - a log of errors, which can hold some of your data
@@ -96,6 +97,23 @@ A web page can open ApplyCalm in the same way, after your browser asks you. All 
 ApplyCalm comes with a small command line tool for developers. It does nothing until you run it. `list` and `show` print what your computer already holds: each application's number, company, role, location, link, status and dates, and its last steps with the agent's questions. They print none of your answers, no line of your CV, no key and no path of a file. What you print can stay in your terminal's window, and in any file or program you send it to.
 
 `send` hands your words to the app that is open on this computer. Like any command, one with your words in it can stay in your terminal's history, and other users of the computer may be able to read it while it runs. To avoid both, use `-` and give the words on standard input. Your AI provider gets the message as it gets one you type in the app.
+
+## What an agent outside ApplyCalm can do
+
+You can let an AI agent you use elsewhere on this computer, such as Claude Code or Codex, suggest jobs. This is off until you turn it on in **Settings**, under **Outside agents**, and nothing listens until then.
+
+While it is on and ApplyCalm is open, ApplyCalm listens at an address that only programs on this computer can reach. The network, other devices and web pages in a browser cannot. A program needs the key Settings shows. ApplyCalm asks for no other proof, so any program that has the key can suggest jobs, and the card cannot tell you which one it was.
+
+With the key an agent can do two things:
+
+- suggest a job by its company, its role and a link. You see a card, and nothing is added until you say yes. One card waits at a time, with at most five an hour
+- ask how a job it suggested stands: still waiting for you, not added, deleted, or its status in your list, such as applied or interview
+
+It never gets your other applications, your profile, your CVs, your answers, your messages, a page of the browser or the number of your applications. It cannot start the agent in ApplyCalm, open a page or change a setting. What it does get goes to the AI provider that agent runs on.
+
+The text you copy from Settings to connect an agent holds the key. When you paste it into a chat with the agent, its AI provider gets the key too. The provider cannot reach your computer with it. **Revoke** cuts off every agent at once and makes a new key. Jobs you added stay.
+
+If you add a suggested job that has a link, ApplyCalm asks that address whether the job is still open, as for any other job.
 
 ## What goes to websites
 

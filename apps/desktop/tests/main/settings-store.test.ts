@@ -391,13 +391,13 @@ void test("the look of the person's own Codex stays through a change of somethin
   assert.deepEqual((await readSettings(file, ["en"])).settings.ownCodex, ownCodex);
 });
 
-void test("Phone access and its port stay through a change of something else, and no page sets them", async () => {
+void test("Phone access, Outside agents and their ports stay through a change of something else, and no page sets them", async () => {
   const file = freshFile();
-  const phones = { on: true, port: 24_680 };
-  const start = { language: "en", appearance: "system", phones, toldItStays: true } as const;
+  const kept = { phones: { on: true, port: 24_680 }, outsideAgents: { on: true, port: 24_681 } };
+  const start = { language: "en", appearance: "system", ...kept, toldItStays: true } as const;
   await settingsKeeper(file, start).change({ appearance: "dark" });
   assert.deepEqual((await readSettings(file, ["en"])).settings, { ...start, appearance: "dark" });
-  const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ phones, toldItStays: false });
+  const change = Schema.decodeUnknownSync(SettingsChangeSchema)({ ...kept, toldItStays: false });
   assert.deepEqual(change, {});
 });
 

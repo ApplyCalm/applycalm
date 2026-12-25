@@ -6,6 +6,7 @@ import type { KnownProvidersBridge } from "../shared/known-providers.ts";
 import type { ToolSetupBridge } from "../shared/tool-calls.ts";
 import type { LimitBridge } from "../shared/limits.ts";
 import type { MentionCalls } from "../shared/mentions.ts";
+import type { OutsideAgentsBridge } from "../shared/outside-agents.ts";
 import type { ProfilesBridge } from "../shared/profile-calls.ts";
 import type { RecordingBridge } from "../shared/recording-calls.ts";
 import type { RewindCalls } from "../shared/job-queued.ts";
@@ -27,6 +28,7 @@ declare global {
       ToolSetupBridge &
       FloatingBridge &
       RecordingBridge &
+      OutsideAgentsBridge &
       StashCalls &
       MentionCalls &
       SideChatCalls &

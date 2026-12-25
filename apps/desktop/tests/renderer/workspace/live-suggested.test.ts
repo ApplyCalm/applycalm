@@ -31,3 +31,10 @@ void test("a link the search found is the agent's step, and a job without one sh
   assert.deepEqual(feedOf([run([found])])[0], SUGGESTED);
   assert.deepEqual(feedOf([], { sourceUrl: null })[0], SUGGESTED);
 });
+
+void test("a job an agent outside ApplyCalm suggested is told apart", () => {
+  const { application, ...base } = view([]);
+  const outside = { ...base, application, suggestedAt: at(0), suggestedOutside: true } as const;
+  const [first] = applicationOf(outside, WORDS, NOW).feed;
+  assert.deepEqual(first, { ...SUGGESTED, link: LINK, outside: true });
+});

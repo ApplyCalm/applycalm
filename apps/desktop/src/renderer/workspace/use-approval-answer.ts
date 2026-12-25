@@ -6,7 +6,7 @@ import type { FeedItem } from "../preview/model.ts";
 import { pressOnce } from "./choice-press.ts";
 import { useRunActions } from "./run-actions.ts";
 
-type Answer = Pick<ApprovalGiven, "allowed" | "answers">;
+export type Answer = Pick<ApprovalGiven, "allowed" | "answers">;
 
 /** How long a yes is off once a request is in sight, as long as Firefox waits in its own dialogs. */
 const READ_MS = 1000;
@@ -46,17 +46,26 @@ function useJustMoved(): boolean {
   return inSight === undefined || read !== inSight;
 }
 
-/** Sends the person's one answer to a request that waits, and says when its buttons are off. */
-export function useApprovalAnswer({ run, number, ask }: WaitingApproval) {
-  const send = useRunActions()?.answerApproval;
+/**
+ * Sends the person's one answer to a request that waits, and says when its buttons are off. A
+ * request from outside ApplyCalm is no run's, so its answer goes to `outside`.
+ */
+export function useApprovalAnswer(
+  { run, number, ask }: WaitingApproval,
+  outside?: (given: Answer) => Promise<void>,
+) {
+  const answers = useRunActions()?.answerApproval;
+  const inRun = answers && ((given: Answer) => answers({ run, number, ...given }));
+  const send = outside ?? inRun;
   const [off, setOff] = useState(false);
   const pressed = useRef(false);
   const justMoved = useJustMoved();
-  // One card of steps can follow another at once, so a second press must not refuse it unread.
-  const noNo = ask.kind === "steps" && justMoved;
+  // One card of steps can follow another at once, so a second press must not refuse it unread. One
+  // from outside can come at any moment, and its no holds.
+  const noNo = (ask.kind === "steps" || outside !== undefined) && justMoved;
   const answer = (given: Answer) => {
     if (send === undefined || (given.allowed ? justMoved : noNo)) return;
-    void pressOnce(pressed, setOff, () => send({ run, number, ...given }));
+    void pressOnce(pressed, setOff, () => send(given));
   };
   return { off, noYes: off || justMoved, noNo: off || noNo, answer };
 }
