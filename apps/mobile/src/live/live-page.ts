@@ -19,7 +19,7 @@ export interface PageTools {
   readonly tabs: LiveTabs;
   readonly clock: Clock;
   readonly now: () => number;
-  /** The tabs the person left before all they typed was in, which they read once they are back. */
+  /** The tabs that may miss some of what the person typed, until they typed on or read so there. */
   readonly cut: Set<number>;
 }
 
@@ -233,8 +233,16 @@ export class LivePage {
   /** The person or the page went elsewhere, which waits for nothing that is on its way. */
   #leaves(): void {
     const { tab } = this.#shown;
-    if (this.#typing.ends() && tab !== undefined) this.#tools.cut.add(tab.id);
+    if (tab !== undefined) {
+      if (this.#typing.ends()) this.#tools.cut.add(tab.id);
+      // The line was under the page itself, so they read it.
+      else if (this.#watching !== undefined) this.#tools.cut.delete(tab.id);
+    }
     this.#ends();
+  }
+
+  #cutIn(tab: LiveTab | undefined): "cut" | undefined {
+    return tab !== undefined && this.#tools.cut.has(tab.id) ? "cut" : undefined;
   }
 
   /** Nothing the person did on this tab or this connection gets an answer any more. */
@@ -249,14 +257,15 @@ export class LivePage {
 
   #connection(): void {
     if (this.#tools.link.isOpen() || this.#watching === undefined) return;
-    const typed = this.#typing.ends();
+    const { tab, told } = this.#shown;
+    if ((this.#typing.ends() || told === "cut") && tab !== undefined) this.#tools.cut.add(tab.id);
     const pressed = this.#ends() ? "lost" : undefined;
     this.#shows({
       ...NEW_TAB,
       drawn: this.#shown.drawn,
       old: this.#shown.drawn !== undefined,
       // Letters on their way count as pressed too, and the person has to look at what they typed.
-      told: typed ? "cut" : pressed,
+      told: this.#cutIn(tab) ?? pressed,
     });
   }
 
@@ -290,8 +299,8 @@ export class LivePage {
       this.#tools.link.tell({ type: "unwatch" });
     this.#leaves();
     this.fingers.shows(undefined);
-    const told = tab !== undefined && this.#tools.cut.delete(tab.id) ? "cut" : undefined;
-    this.#shows({ ...NEW_TAB, tab, gone: tab === undefined, bar: this.#barOf(tab), told });
+    const now = { tab, bar: this.#barOf(tab), told: this.#cutIn(tab) };
+    this.#shows({ ...NEW_TAB, ...now, gone: tab === undefined });
     this.#watches();
   }
 
@@ -375,7 +384,11 @@ export class LivePage {
   #became(became: Became | "listGone"): void {
     if (became === "listGone") this.#shows({ told: became });
     else if (became !== "sent") this.#shows({ told: TOLD[became] ?? "missed" });
-    else if (!this.#newer) this.#shows({ told: undefined });
+    else if (!this.#newer) {
+      const { tab } = this.#shown;
+      if (tab !== undefined) this.#tools.cut.delete(tab.id);
+      this.#shows({ told: undefined });
+    }
   }
 
   #scrolls(on: Shows, place: Point, by: Point): void {

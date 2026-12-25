@@ -3,6 +3,7 @@
 import type { KeyPair, LinkCrypto } from "@applycalm/core/phone-link/crypto";
 import { PhoneEnd } from "@applycalm/core/phone-link/link";
 import type { FromComputer, FromPhone, Place } from "@applycalm/core/phone-link/messages";
+import type { LinkEnding } from "@applycalm/core/phone-link/refused";
 import type { Clock } from "./clock.ts";
 import { isPrivateAddress } from "./private-addresses.ts";
 
@@ -44,6 +45,15 @@ export interface CallTools {
 /** Where the computer answers at `host`. An IPv6 address needs brackets before a port. */
 export const urlOf = (host: string, port: number): string =>
   `ws://${host.includes(":") ? `[${host}]` : host}:${port}`;
+
+/**
+ * Which app is too old, if that ended the call. The computer's key sealed what this app could not
+ * read, so a later version of the computer wrote it, and the next call would end the same way.
+ */
+function outdated(why: LinkEnding): "updatePhone" | "updateComputer" | undefined {
+  if (why === "notUnderstood") return "updatePhone";
+  return why === "updatePhone" || why === "updateComputer" ? why : undefined;
+}
 
 export class ComputerCall {
   readonly #tools: CallTools;
@@ -126,7 +136,7 @@ export class ComputerCall {
         this.#waitForMore(leave);
         this.#events.heard(message);
       },
-      ended: (why) => leave(why === "updatePhone" || why === "updateComputer" ? why : undefined),
+      ended: (why) => leave(outdated(why)),
     });
     this.#line = line;
     this.#stopWaiting = this.#tools.clock.after(ANSWER_MS, () => leave());

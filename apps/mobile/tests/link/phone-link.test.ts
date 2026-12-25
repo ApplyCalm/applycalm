@@ -279,6 +279,20 @@ void test("a person who asks again during a call sees that the phone is calling"
   }),
 );
 
+void test(
+  "a phone too old for what the computer says asks for an update, and calls no more",
+  LIMIT,
+  () =>
+    here(async (at) => {
+      const { link, computer, clock } = at;
+      const guest = await paired(at);
+      await guest.end.say({ ...needs(), waiting: [{ ...ROW, kind: "of a later version" }] });
+      await connection(link, "updatePhone");
+      assert.deepEqual(clock.waiting, []);
+      assert.equal(computer.calls, 1);
+    }),
+);
+
 void test("the wait between two calls grows and stays under a quarter of a minute", LIMIT, () =>
   here(async (at) => {
     await paired(at);

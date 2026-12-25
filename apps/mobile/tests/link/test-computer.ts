@@ -12,7 +12,7 @@ export const HERE = "127.0.0.1";
 
 export interface Guest {
   readonly key: Uint8Array;
-  readonly end: ComputerEnd;
+  readonly end: LaterEnd;
   readonly heard: FromPhone[];
   /** Whether its connection is over. */
   gone: boolean;
@@ -24,6 +24,13 @@ export async function until<T>(look: () => T | undefined | false): Promise<T> {
     const found = look();
     if (found !== undefined && found !== false) return found;
     await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+/** A computer of a later version, which can say what this phone app does not know. */
+class LaterEnd extends ComputerEnd {
+  say(message: object): Promise<void> {
+    return this.post({ kind: "json", bytes: new TextEncoder().encode(JSON.stringify(message)) });
   }
 }
 
@@ -40,7 +47,7 @@ export class TestComputer {
     meet: ({ wire, known }) => {
       this.calls += 1;
       let guest: Guest | undefined;
-      const end: ComputerEnd = new ComputerEnd(testCrypto, this.own, wire, {
+      const end: LaterEnd = new LaterEnd(testCrypto, this.own, wire, {
         opened: (key) => {
           known();
           guest = { key, end, heard: [], gone: false };
