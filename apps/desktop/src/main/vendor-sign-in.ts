@@ -33,6 +33,8 @@ export interface VendorRun {
   readonly platform: NodeJS.Platform;
   /** Ends the tool, and all it started. */
   readonly signal: AbortSignal;
+  /** How long the stopped tool has to end by itself. */
+  readonly stopMs?: number | undefined;
   /** Hears each line-complete stretch of what the tool printed so far. */
   readonly heard?: (words: string) => void;
 }
@@ -67,7 +69,7 @@ export function runVendor(run: VendorRun): Promise<boolean> {
     const stop = () => {
       if (run.signal.reason === CLOSED) return endGroup(child, run);
       endGroup(child, run, "SIGTERM");
-      force = setTimeout(() => endGroup(child, run), STOP_MS);
+      force = setTimeout(() => endGroup(child, run), run.stopMs ?? STOP_MS);
     };
     run.signal.addEventListener("abort", stop, { once: true });
     const end = (ok: boolean) => {
