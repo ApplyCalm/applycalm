@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 An answer given as the fill ends makes the pack once. Two turns could start for it before.
 - 2026-12-25 A government job portal is the person's to fill: a card says why, and ApplyCalm prepares the CV and answers. Next 589 is done.
 - 2026-12-25 The core knows a government job portal by its signs: a national digital identity as the only way in, a national number wanted before the form, or the site's own word on a government's address. The agent names the signs it saw, also when it meets the sign-in while filling. No screen asks about a portal in its own words yet.
 - 2026-12-25 What a list button shows for an ID stays hidden where the button takes no press, where the page later changes its question and where its label holds the answer in other words. A sentence that needs one ID and not another keeps the first one's fields for the person.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
 - 2026-12-25 One read decides what a side question's agent is told, and a side chat takes no question until its delete is over.
 - 2026-12-25 A helper gets no answer that looks private, its brief is read as its task goes, and a site taken back while its AI starts ends it.
-- 2026-12-25 While an application is not ready for a CV, a handover brief holds what the agent said before the first confirmed site.

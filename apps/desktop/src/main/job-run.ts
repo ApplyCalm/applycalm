@@ -54,7 +54,7 @@ import type { FieldReads } from "./job-pointed.ts";
 import { type Going, withGoing } from "./job-going.ts";
 import { type Moves, noMoves } from "./job-moves.ts";
 import { type Steering, steeringOf } from "./job-steer.ts";
-import { runsLeaveTab, startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
+import { runsLeaveTurn, startAfterHandover, tabReaders, whileAllowed } from "./job-handover.ts";
 import { leftLine, type PickedByLine, runKept } from "./line-runs.ts";
 import { type TabUsers, tabUsers } from "./job-readers.ts";
 import { heldRun } from "./held-lines.ts";
@@ -171,8 +171,8 @@ export interface TurnScope extends Pick<Asked, "allowed" | "phone">, DueOnSite {
   readonly tools?: (made: TurnTools) => Promise<ToolServer>;
   /** Quit must wait for proposed changes even when closing the tool server fails. */
   readonly keepTailoring?: (endedWell: boolean) => Promise<void>;
-  /** Keep Try again with the run's end even if its tools fail to close. */
-  readonly missingOutput?: () => Promise<boolean>;
+  /** The pack or email the turn makes. Missing, it keeps Try again though the tools fail to close. */
+  readonly output?: { readonly due: "pack" | "email"; readonly missing: () => Promise<boolean> };
   /**
    * A fill turn's site, read at each of its moves: the turn holds the profile, so its tab opens the
    * job link, the form the person confirmed and pages on the sites they confirmed (ARCHITECTURE §4.4).
@@ -335,8 +335,8 @@ async function finish(runs: Runs, scope: AnyScope, begun: Begun): Promise<boolea
     begun.turnOver.abort();
     savingFill(runs, scope.application, fiber, begun.made.owner);
     const end = turnEnd(exit, runs.stoppedBy.get(fiber), closedOn(runs, scope));
-    if (end.state === "ended" && end.note === undefined && "missingOutput" in scope)
-      missing = await scope.missingOutput();
+    if (end.state === "ended" && end.note === undefined && "output" in scope)
+      missing = await scope.output.missing();
     ended =
       "search" in scope
         ? await searchEnd(scope, run, end, begun.agent.openCode !== undefined)
@@ -405,7 +405,7 @@ async function startedTurn(runs: Runs, starting: OneAtATime, scope: AnyScope, st
     if (!AT_WORK.includes(await workspace(statusOf(scope.application)))) return undefined;
     // One that left the line is no longer asked for, so a refusal says nothing of it.
     if (await leftLine(workspace, scope)) return undefined;
-    if (!(await runsLeaveTab(runs, scope))) return undefined;
+    if (!(await runsLeaveTurn(runs, scope))) return undefined;
     if ("search" in scope && (await scope.search.turn()) === undefined) return undefined;
     const begun = await startAfterHandover(runs, scope, start, begin);
     if (!begun) return undefined;

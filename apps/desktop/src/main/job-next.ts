@@ -214,10 +214,10 @@ async function runDeliverable(
   const scope = await deliverable.scope();
   const { application } = scope;
   const made = deliverable.expected === "pack" ? "pack" : "emailDraft";
-  const missingOutput = async () =>
+  const missing = async () =>
     !(await next.workspace(keeps(application, made))) &&
     (await next.workspace(dueTurn(application))) === deliverable.expected;
-  if (!(await run({ ...scope, missingOutput }))) return;
+  if (!(await run({ ...scope, output: { due: deliverable.expected, missing } }))) return;
   if ((await next.workspace(dueTurn(application))) !== deliverable.expected) return;
   // Each turn takes what is queued, so one that ended well leaves only what came after it did.
   const wrote = (await next.workspace(queuedMessages(application))).length > 0;

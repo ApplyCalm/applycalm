@@ -2,6 +2,7 @@
 // the turn at work gives way first. A turn its provider check stops takes nothing over, so the turn
 // at work goes on and the forms the tab holds stay held.
 import { agentChoiceOf } from "@applycalm/core/agent-choices";
+import { dueTurn } from "@applycalm/core/fit";
 import { sentToLink } from "./job-browser.ts";
 import { type NextTurns, noteNotStarted } from "./job-next.ts";
 import { type ReaderManager, readerManager } from "./job-readers.ts";
@@ -58,8 +59,24 @@ export async function noteRefused(runs: Runs, application: number): Promise<void
   runs.options.changed(application);
 }
 
-/** Whether the saved runs leave the turn of `scope` the tab. A phone's Try again they refuse is noted. */
-export async function runsLeaveTab(runs: Runs, scope: AnyScope): Promise<boolean> {
+/**
+ * Whether the pack or email the turn of `scope` makes is still to make. An answer given as the fill
+ * ends makes it due for the fill's own next turn and for the answer's, and only one may start.
+ */
+async function stillToMake(runs: Runs, scope: AnyScope): Promise<boolean> {
+  if (!("output" in scope)) return true;
+  const { application, output } = scope;
+  const atWork = runs.working.get(application);
+  if (atWork !== undefined && !runs.stoppedBy.has(atWork)) return false;
+  return (await runs.options.workspace(dueTurn(application))) === output.due;
+}
+
+/**
+ * Whether the saved runs still leave the turn of `scope` its work and the tab. A phone's Try again
+ * they refuse is noted.
+ */
+export async function runsLeaveTurn(runs: Runs, scope: AnyScope): Promise<boolean> {
+  if (!(await stillToMake(runs, scope))) return false;
   if ((await scope.stands?.()) !== false) return true;
   if (scope.tabFree !== undefined) await noteRefused(runs, scope.application);
   return false;
