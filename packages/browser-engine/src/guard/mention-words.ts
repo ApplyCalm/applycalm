@@ -91,6 +91,11 @@ export const RUN_DETAILS = [
 ];
 
 // What says that a thing isn't needed or never asked for. A language with none here holds all.
+// Estonian and Finnish say "ja" for "and", which is a yes in the languages around them.
+export const DENIES_WITH_JA = [
+  "ei küsi, ei ole vaja, pole vaja, ei ole vajalik, ei nõua, ei ole nõutav",
+  "emme koskaan kysy, emme kysy, emme pyydä, emme koskaan pyydä, emme tarvitse, et tarvitse, ei tarvita, ei vaadita, ei ole tarpeen",
+];
 export const DENIES = [
   "never ask, never asks, do not ask, don't ask, does not ask, will not ask, won't ask, do not need, don't need, does not need, never need, need not, not needed, not required, not necessary, no need, do not require, don't require",
   "لا نطلب, لن نطلب, لا نحتاج, لا تحتاج, لا يلزم, غير مطلوب, غير مطلوبه, غير ضروري, لا حاجه",
@@ -101,8 +106,7 @@ export const DENIES = [
   "nežádáme, nevyžadujeme, nepožadujeme, není potřeba, není nutný, není nutné, není třeba, nepotřebujete, nepotřebujeme, není vyžadován, není požadován, nejsou potřeba",
   "beder aldrig, beder ikke, spørger aldrig, ikke nødvendig, ikke nødvendigt, ikke påkrævet, behøver ikke, kræves ikke, har ikke brug for",
   "vragen nooit, vragen niet, niet nodig, niet vereist",
-  "ei küsi, ei ole vaja, pole vaja, ei ole vajalik, ei nõua, ei ole nõutav",
-  "emme koskaan kysy, emme kysy, emme pyydä, emme koskaan pyydä, emme tarvitse, et tarvitse, ei tarvita, ei vaadita, ei ole tarpeen",
+  ...DENIES_WITH_JA,
   "ne demandons jamais, ne demandons pas, ne demanderons jamais, ne vous demanderons jamais, n'avez pas besoin, n'avons pas besoin, n'est pas nécessaire, n'est pas requis, n'est pas requise, n'est pas exigé, ne sont pas nécessaires, ne sont pas requises",
   "fragen nie, fragen niemals, fragen nicht, nicht erforderlich, nicht notwendig, nicht nötig, nicht benötigt, benötigen kein, benötigen keinen, benötigen keine, brauchen kein, brauchen keinen, brauchen keine, nicht verlangt",
   "δεν ζητάμε, δεν ζητούμε, ποτέ δεν ζητάμε, δεν θα ζητήσουμε, δεν απαιτείται, δεν απαιτούνται, δεν χρειάζεται, δεν χρειάζεστε, δεν χρειαζόμαστε, δεν είναι απαραίτητο",

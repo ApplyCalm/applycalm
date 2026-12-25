@@ -2,7 +2,7 @@
 // (ARCHITECTURE §4.4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerIn, hiddenOn, mayAnswer, partAtStart } from "../src/list-captions.ts";
+import { answerIn, hiddenOn, nowOf, partAtStart } from "../src/list-captions.ts";
 import { askedBy, type Marks } from "../src/opens-list.ts";
 
 const marks = (shown: string, ...labels: readonly string[]): Marks => ({
@@ -130,19 +130,20 @@ void test("a button that showed an answer may show it still, whatever its page n
     ["Mill Lane", now("Mill Lane", true)],
     ["Next", undefined],
   ] as const)
-    assert.equal(mayAnswer(name, said, was), true, name);
+    assert.equal(nowOf(name, said, was), "answers", name);
   for (const [name, said] of [
     ["Next", now("Next")],
-    ["Save", now("Save")],
     ["Select a language", now("Select a language", true)],
   ] as const)
-    assert.equal(mayAnswer(name, said, was), false, name);
+    assert.equal(nowOf(name, said, was), "asksAnew", name);
+  // Words that ask nothing leave it known, for the answer may come back.
+  for (const name of ["Loading", "Save"]) assert.equal(nowOf(name, now(name), was), "pauses", name);
   // Named by its question alone at first, and by its answer once the page is done with it.
   const place = { names: ["签发机关北京市公安局"], answers: ["北京市公安局"] };
   const checked = "已核验：北京市公安局";
-  assert.equal(mayAnswer(checked, now(checked), place), true);
+  assert.equal(nowOf(checked, now(checked), place), "answers");
   // A page that keeps its own code from telling anything leaves it hidden.
-  assert.equal(mayAnswer("Place of issue", { ...now("Town Hall"), unread: true }, was), true);
+  assert.equal(nowOf("Place of issue", { ...now("Town Hall"), unread: true }, was), "answers");
 });
 
 void test("the start of such a name still tells which part of an ID it is", () => {

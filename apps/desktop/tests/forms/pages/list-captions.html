@@ -147,6 +147,38 @@
           step.onclick = () => (step.dataset.pressed = "yes");
           window.kept = () => ({ pressed: step.dataset.pressed ?? "no" });
         };
+      // A page that, as a button is pressed, shows for a moment that it checks one answer and takes
+      // the other away, and then shows both again in words that tell nothing of an ID.
+      if (location.hash === "#pauses") {
+        const [town, mill] = ["Town Hall", "Mill Office"].map((shown) =>
+          [...document.querySelectorAll("button")].find((one) => one.textContent.trim() === shown),
+        );
+        const row = mill.parentElement;
+        // This one keeps the same name once it checks its answer, so it comes back under one ref.
+        const block = document.getElementById("block");
+        block.parentElement.hidden = false;
+        let presses = 0;
+        document.getElementById("another").onclick = () => {
+          presses += 1;
+          if (presses === 1) {
+            for (const one of [town, mill])
+              for (const name of ["aria-haspopup", "aria-labelledby", "aria-label"])
+                one.removeAttribute(name);
+            town.textContent = "Loading";
+            block.removeAttribute("aria-haspopup");
+            block.setAttribute("aria-label", "Office");
+            block.firstElementChild.textContent = "Loading";
+            row.remove();
+          } else if (presses === 2) {
+            for (const one of document.querySelectorAll("h2, #place")) one.remove();
+            town.textContent = "Checked: Town Hall";
+            mill.textContent = "Checked: Mill Office";
+            block.firstElementChild.textContent = "Grove Hall";
+            document.querySelector("form").append(row);
+          }
+        };
+        window.kept = () => ({ presses });
+      }
       // A page that draws a button anew while the read asks for its labels.
       if (location.hash === "#redraws") {
         const labels = Object.getOwnPropertyDescriptor(HTMLButtonElement.prototype, "labels");

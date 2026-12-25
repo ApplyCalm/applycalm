@@ -11,6 +11,7 @@ import {
   ASKS,
   BOUNDS,
   DENIES,
+  DENIES_WITH_JA,
   DETAILS,
   OWNERS,
   RUN_AS,
@@ -90,6 +91,7 @@ const holdsAsAfter = finderOf([...phrases(AS_AFTER), ...phrases(RUN_AS_AFTER, tr
 
 const holdsDetails = finderOf([...phrases(DETAILS), ...phrases(RUN_DETAILS, true)]);
 const holdsDenial = finderOf([...phrases(DENIES), ...phrases(RUN_DENIES, true)]);
+const deniesWithJa = finderOf(phrases(DENIES_WITH_JA));
 const holdsAsking = finderOf([...phrases(ASKS), ...phrases(RUN_ASKS, true)]);
 const holdsBound = finderOf([...phrases(BOUNDS), ...phrases(RUN_BOUNDS, true)]);
 
@@ -137,8 +139,12 @@ const JOINED_AND = /^و(?=\p{L}{3})/u;
 
 const YESES = new Set(ANSWERS.flatMap(([yes]) => [...(yes ?? [])]));
 
-/** What `words` say between their commas and each "and" of any language, in order. */
-function piecesOf(words: string): string[] {
+/**
+ * What `words` say between their commas and each "and" of any language, in order. A word that is
+ * an "and" in one language and a yes in another ends its piece and stays in it where `isYesToo`
+ * tells that it may be the yes.
+ */
+function piecesOf(words: string, isYesToo = false): string[] {
   const pieces: string[][] = [[]];
   const each = words.split(/\s+|(?<=[,،、;])/).filter((word) => word !== "");
   for (const [at, word] of each.entries()) {
@@ -146,9 +152,10 @@ function piecesOf(words: string): string[] {
     const next = plainOf(each[at + 1] ?? "");
     const isYes = YESES.has(plainOf(word)) && (next === "" || ANDS.has(next));
     const isAnd = ANDS.has(plainOf(word)) && !isYes;
-    if (JOINED_AND.test(word) || isAnd) pieces.push([]);
-    if (!isAnd) pieces.at(-1)?.push(word.replace(JOINED_AND, ""));
-    if (/[,،、;]$/.test(word)) pieces.push([]);
+    if (JOINED_AND.test(word)) pieces.push([]);
+    const stays = !isAnd || (isYesToo && YESES.has(plainOf(word)));
+    if (stays) pieces.at(-1)?.push(word.replace(JOINED_AND, ""));
+    if (isAnd || /[,،、;]$/.test(word)) pieces.push([]);
   }
   return pieces.map((piece) => piece.join(" "));
 }
@@ -282,7 +289,7 @@ const deniesAll = (clause: string): boolean =>
   UNSPACED.test(clause)
     ? runDenies(clause)
     : holdsDenial(fold(clause)) &&
-      piecesOf(clause).every(
+      piecesOf(clause, !deniesWithJa(fold(clause))).every(
         (piece) => !headsPrivate(piece) || holdsDenial(fold(piece)) || isOnlyNamed(piece),
       );
 

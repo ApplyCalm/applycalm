@@ -8,7 +8,7 @@ import type { Seen } from "./elements.ts";
 import { isPersonsField, type OddWords } from "./guard/odd.ts";
 import { tells } from "./guard/meaning.ts";
 import { BATCH, withElement } from "./links.ts";
-import { stillAnswers } from "./list-captions.ts";
+import { type Now, nowOn } from "./list-captions.ts";
 import { keyOf } from "./values.ts";
 
 /** A field found the person's. */
@@ -26,8 +26,8 @@ interface Mark {
   told: boolean;
   /**
    * The answers it showed, for a button that shows one, or nothing for a field. Its element alone is
-   * followed, and only while it shows one, as another question may have the same answer, and the
-   * page may ask one anew on the button.
+   * followed, as another question may have the same answer, until the page asks something anew on the
+   * button. One that shows no answer for a while, or that the page took away, keeps its mark.
    */
   readonly answers: Set<string> | undefined;
 }
@@ -181,28 +181,36 @@ async function followElement(
   const { marked } = found;
   const lookup = await withElement(tab, at[0], (element) =>
     Promise.all(
-      gone.map(async (one) => {
+      gone.map(async (one): Promise<{ one: Mark; same: boolean; now: Now }> => {
         const { same, holds } = await compare(one.element, element);
-        if (one.answers === undefined || !same) return { one, same, holds };
+        if (one.answers === undefined || !same)
+          return { one, same, now: one.told && !holds ? "asksAnew" : "answers" };
         const was = { names: one.shown.map(({ name }) => name), answers: [...one.answers] };
-        return { one, same, holds: await stillAnswers(element, at[1].name, was) };
+        return { one, same, now: await nowOn(element, at[1].name, was) };
       }),
     ),
   );
   if (lookup.gone) return;
+  // One that pauses may show its answer again under this ref, so the next read compares it again.
+  if (lookup.value.some(({ same, now }) => same && now === "pauses")) return;
   marked.compared.add(at[0]);
-  for (const { one, same, holds } of lookup.value) {
+  for (const { one, same, now } of lookup.value) {
     if (!same) continue;
-    const isEmptied = (one.told || one.answers !== undefined) && !holds;
-    if (isEmptied) marked.marks = marked.marks.filter((each) => each !== one);
+    if (now === "asksAnew") marked.marks = marked.marks.filter((each) => each !== one);
     else follow(found, one, at);
     // Its new name may tell nothing of whose it is.
     one.told = false;
   }
 }
 
-/** Forgets the buttons of `gone` their page took away, as a form in one page draws many. */
-async function forgetTaken({ marked }: Found, gone: readonly Mark[]): Promise<void> {
+// How many buttons their page took away keep their mark, as a form in one page draws many.
+const MOST_AWAY = 20;
+
+/**
+ * Forgets the oldest buttons of `gone` their page took away, past the newest `MOST_AWAY`, which it
+ * may put back.
+ */
+async function forgetOldest({ marked }: Found, gone: readonly Mark[]): Promise<void> {
   const taken = await Promise.all(
     gone.map(async (one) => {
       const stands = await one.element
@@ -212,8 +220,9 @@ async function forgetTaken({ marked }: Found, gone: readonly Mark[]): Promise<vo
       return readStands(stands) ? [] : [one];
     }),
   );
-  const drops = new Set(taken.flat());
+  const drops = new Set(taken.flat().slice(0, -MOST_AWAY));
   marked.marks = marked.marks.filter((one) => !drops.has(one));
+  await Promise.all([...drops].map(({ element }) => element.dispose()));
 }
 
 // The roles a field may have, also one whose page gives it a button's or a group's.
@@ -248,11 +257,8 @@ export async function followMarks(
     const batch = news.slice(start, start + BATCH);
     await Promise.all(batch.map((at) => followElement(tab, found, gone, at)));
   }
-  if (news.length > 0)
-    await forgetTaken(
-      found,
-      missing().filter(({ answers }) => answers !== undefined),
-    );
+  const captions = missing().filter(({ answers }) => answers !== undefined);
+  if (captions.length > MOST_AWAY) await forgetOldest(found, captions);
   for (const one of missing().filter(({ told, answers }) => !told && answers === undefined))
     for (const at of others())
       if (one.shown.some((before) => isDrawnAgain(before, at[1]))) follow(found, one, at);

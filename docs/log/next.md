@@ -682,9 +682,18 @@ The number 675 is not used.
 ## Left by the reviews of 25 December
 
 796. Tell the person when a pasted job link already belongs to another application.
-797. Give a list button that showed an ID answer back to the agent once the page asks an ordinary question on it with an answer already picked. It stays with the person now, unless it says to choose.
+797. Give a list button that showed an ID answer back to the agent once the page asks an ordinary question on it with an answer already picked, also where it showed something else for a moment before. It stays with the person now, unless it says to choose.
 
 ## The person's tab and other turns
 
 798. Keep the tab of a portal the person fills by hand from the turns of other applications in the same browser profile, as one with a held form is kept.
 799. Say that a form waits when the app quits in the instant between a phone's yes and the note that no turn may start.
+
+## Portals and the waiting line
+
+800. Say nothing of a waiting form while no CV is approved yet, where the person said that a site is no government portal and took the application out of the waiting line.
+801. Show Hand back at once after a phone's yes on a form the person fills by hand, also while another application is at work. The yes waits in line now, and Hand back comes after it.
+
+## Reads of a page
+
+802. Read the page again, as after any other change, where it moves on in the middle of a read. The read ends in an error now, seen once on a copied form on a busy computer.

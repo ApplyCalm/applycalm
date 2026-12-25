@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 A list button that showed the answer to an ID question stays known while it shows something else for a moment or its page takes it away and puts it back, up to 20 such buttons. A "ja" after a document counts as a yes where the sentence is not in Finnish or Estonian.
 - 2026-12-25 A yes that a site is no government portal allows no job board's form, which has a card of its own. That card comes again where the last yes on the site was to an employer's page. A phone's yes to a site takes no tab from the person who fills by hand at the computer.
 - 2026-12-25 A sentence that names two documents keeps the fields of the one it asks for with the person, also after a short yes and in languages that put no space between words. An answer that a list button shows for an ID stays hidden when the page gives the button another name, and the button goes back to the agent once it asks for something else or takes the form to its next step.
 - 2026-12-25 Kept paid usage in mind once the limit that told of it resets, so an earlier full limit of that account stays cleared.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The field for the OpenAI API key takes the keyboard as it opens, so an Enter pressed at once counts, and its tests no longer race a short message.
 - 2026-12-25 A model list read just before its upgraded tool's version check stays, another account's folder drops the old account's answers, and a read of Pi's models that a check cuts short begins again.
 - 2026-12-25 Settings' Providers, each provider's page and the agent picker show what was last known at once, after a restart too. Each row changes as its own check ends, and one tool that never answers holds up no other.
-- 2026-12-25 The app keeps the last answer of each provider's check in `provider-status.json`, each for one program file, version and home. The file holds no key, email or plan.
