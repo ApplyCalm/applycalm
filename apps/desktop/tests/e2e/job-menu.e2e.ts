@@ -63,7 +63,7 @@ async function openMenu(page: Page, say: Say, language: string) {
   await job.click({ button: "right" });
   await shown(menu(page).getByRole("combobox"));
   assert.equal(page.url(), before);
-  assert.equal(await menu(page).getByRole("option").count(), 11);
+  assert.equal(await menu(page).getByRole("option").count(), 12);
   for (const key of [
     "commands.open",
     "find.label",
@@ -74,6 +74,7 @@ async function openMenu(page: Page, say: Say, language: string) {
     "commands.rename",
     "record.markUnread",
     "commands.copyId",
+    "fork.make",
     "commands.archive",
     "commands.deleteAsk",
   ])
