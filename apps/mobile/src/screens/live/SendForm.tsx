@@ -40,7 +40,7 @@ export function SendForm({ form: { site, ready }, onSend, onClose }: SendFormPro
             {t("live.heldTitle", { site })}
           </Words>
           <Words>{t("live.heldBody")}</Words>
-          <Words tone="inkMuted">{t("live.heldStill")}</Words>
+          <Words>{t("live.heldWhole")}</Words>
           {ready ? null : <Said>{t("feed.heldWaits")}</Said>}
         </View>
         {roomy ? null : buttons}
