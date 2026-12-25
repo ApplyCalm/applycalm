@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The side chat stays open where the person writes as its delete ends, and a delete that fails gives the draft back.
 - 2026-12-25 One read decides what a side question's agent is told, and a side chat takes no question until its delete is over.
 - 2026-12-25 A helper gets no answer that looks private, its brief is read as its task goes, and a site taken back while its AI starts ends it.
 - 2026-12-25 While an application is not ready for a CV, a handover brief holds what the agent said before the first confirmed site.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A password typed on the phone has a field of its own there, so an iPhone keeps other makers' keyboards away and Android's learns nothing.
 - 2026-12-25 Hand back on the phone waits for the letters still on their way, and a person who left too soon reads that some may be missing.
 - 2026-12-25 The phone's keyboard closes as the page goes to another one, and only a tap or a choice opens it.
-- 2026-12-25 Emptying the phone's field in one go takes out of the page all that was typed.

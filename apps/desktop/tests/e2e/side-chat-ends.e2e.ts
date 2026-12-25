@@ -13,9 +13,20 @@ import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, STEP_MS, watchFront } from "./app.ts";
 import { attachmentShot } from "./fit-steps.ts";
 import { connected } from "./helper-steps.ts";
-import { firstTurnCalls, send, shownId, siteCard } from "./job-steps.ts";
+import { firstTurnCalls, send, shownId, siteCard, toldTasks } from "./job-steps.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { asked, gone, hasKeys, side, sideButton, sideField, sideNamed } from "./side-chat-steps.ts";
+import {
+  asked,
+  box,
+  gone,
+  hasKeys,
+  side,
+  sideButton,
+  sideField,
+  sideNamed,
+  standing,
+} from "./side-chat-steps.ts";
+import { until } from "./until.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -138,7 +149,7 @@ async function deletes(page: Page, say: Say): Promise<void> {
 }
 
 void test(
-  "what the person writes while a side chat is being deleted waits and stays",
+  "what the person writes while a side chat is being deleted goes on there, not to the agent",
   LIMIT,
   async () => {
     const [say, words] = [messagesOf("en"), WORDS.en];
@@ -150,30 +161,42 @@ void test(
       { calls: [], says: "Beside the map team." },
     ]);
     try {
-      const { page } = app;
+      const { page, userData } = app;
       await send(page, say, LINK);
       await siteCard(page, say, FORM);
+      const before = await standing(page);
       await sideButton(page).click();
       const first = await ask(page, words.first);
       await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
+      // Its agent has it, so the next script is the next question's.
+      await until("task of the first question", () =>
+        toldTasks(userData).find((task) => task.endsWith(words.first)),
+      );
       await deletes(page, say);
       await hasKeys(page, "side-composer");
       // The delete waits for the agent, whose question stands as at work until it has exited.
-      await ask(page, words.second);
+      const half = words.second.length / 2;
+      await page.keyboard.type(words.second.slice(0, half));
+      await page.keyboard.press("Enter");
       await shown(side(page).getByText(say("side.busy"), { exact: true }));
       writeFileSync(ends, "");
-      await shown(side(page), gone);
-      await hasKeys(page, "composer");
-      assert.deepEqual(
-        await page.evaluate((id) => window.applycalm.sideChat(id), shownId(page)),
-        [],
-      );
-      await sideButton(page).click();
+      await shown(first, gone);
+      await page.keyboard.type(words.second.slice(half));
       assert.equal(await sideField(page).inputValue(), words.second);
       assert.equal(await side(page).getByRole("alert").innerText(), "");
-      await sideField(page).press("Enter");
+      await page.keyboard.press("Enter");
       const second = asked(page, words.second);
       await shown(second.getByText("Beside the map team."), { timeout: STEP_MS });
+      assert.equal(await page.locator("[data-part=side-question]").count(), 1);
+      await hasKeys(page, "side-composer");
+      assert.equal(await box(page).inputValue(), "");
+      assert.deepEqual(await standing(page), before);
+      // With nothing written since, a delete closes the side chat.
+      await deletes(page, say);
+      await shown(side(page), gone);
+      await hasKeys(page, "composer");
+      const kept = await page.evaluate((id) => window.applycalm.sideChat(id), shownId(page));
+      assert.deepEqual(kept, []);
     } finally {
       await app.close();
     }

@@ -39,13 +39,16 @@ function leave(application: string): void {
   focusFieldEnd();
 }
 
-/** Closes the deleted side chat. The message box gets the keys it held, or that nothing holds. */
+/**
+ * Closes the deleted side chat, unless the person writes there again. The message box gets the keys
+ * it held, or that nothing holds.
+ */
 function leaveDeleted(application: string): void {
   const chat = document.querySelector("[data-part=side-chat]");
   const { activeElement, body } = document;
   const held = activeElement === body || chat?.contains(activeElement) === true;
   flushSync(() => closeDeleted(application));
-  // The person may have gone to another application, whose side chat stays.
+  // It stays where the person writes, and so does that of another application they went to.
   if (held && chat?.isConnected === false) focusFieldEnd();
 }
 

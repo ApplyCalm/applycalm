@@ -119,26 +119,37 @@ export function closeSide(application: string): void {
 
 /**
  * Deletes a side chat the person said yes to, with the draft in its box. What they write after that
- * yes stays, however long `clear` waits for a question at work to end.
+ * yes stays, however long `clear` waits for a question at work to end. When `clear` fails, the
+ * draft comes back before those words.
  */
 export async function deleteSide(
   application: string,
   clear: SideChatCalls["clearSideChat"],
 ): Promise<void> {
+  const key = sideBox(application);
+  const { text, asks } = boxes.get(key);
   sides.change(application, (side) => ({ ...side, deleting: false }));
-  boxes.change(sideBox(application), (box) => ({
-    ...box,
-    text: "",
-    asks: undefined,
-    unsent: false,
-  }));
-  await clear(application);
+  boxes.change(key, (box) => ({ ...box, text: "", asks: undefined, unsent: false }));
+  try {
+    await clear(application);
+  } catch (error) {
+    boxes.change(key, (box) => ({
+      ...afterDelete(box),
+      text: box.text.trim() === "" ? text : restoredText(text, box.text),
+      asks: box.asks ?? asks,
+    }));
+    throw error;
+  }
 }
 
-/** Closes a side chat once it is deleted, when a question kept from it can go out again. */
+/** The box once a delete is over, when a question kept from it can go out again. */
+const afterDelete = (box: BoxDraft): BoxDraft =>
+  box.unsent === "sideDeleting" ? { ...box, unsent: false } : box;
+
+/** Closes a side chat once it is deleted, unless the person began the next question meanwhile. */
 export function closeDeleted(application: string): void {
-  closeSide(application);
-  boxes.change(sideBox(application), (box) =>
-    box.unsent === "sideDeleting" ? { ...box, unsent: false } : box,
-  );
+  const key = sideBox(application);
+  const { text, asks } = boxes.get(key);
+  if (text.trim() === "" && asks === undefined) closeSide(application);
+  boxes.change(key, afterDelete);
 }
