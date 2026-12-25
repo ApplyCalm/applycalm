@@ -32,7 +32,15 @@ import { QuestionCard } from "./application/QuestionCard.tsx";
 import { SiteCard } from "./application/SiteCard.tsx";
 import { StoppedCard } from "./application/StoppedCard.tsx";
 import { ToldBanner } from "./application/Told.tsx";
-import { inPage, onComputerOnly, quiet, stopped, waitsNow, workOf } from "./application/waits.ts";
+import {
+  type HasPage,
+  inPage,
+  onComputerOnly,
+  quiet,
+  stopped,
+  waitsNow,
+  workOf,
+} from "./application/waits.ts";
 import type { Need } from "./need-lines.ts";
 import { needMark, needWords } from "./need-words.ts";
 import { Away, isOutdated, OldBanner, OutdatedNotice } from "./Unreached.tsx";
@@ -76,6 +84,11 @@ function Head({ job }: { readonly job: PhoneJob }) {
       )}
     </View>
   );
+}
+
+function pageWords(t: TFunction, here: NonNullable<ReturnType<typeof inPage>>): string {
+  if (here === "held") return t("job.heldHere");
+  return here === "ready" ? t("job.readyHere") : t("job.formHere");
 }
 
 function workWords(t: TFunction, work: ReturnType<typeof workOf>): string {
@@ -165,7 +178,7 @@ function Quiet({ skipped }: { readonly skipped: boolean }) {
 
 interface CardsProps extends CardOf, Pick<JobNow, "picked" | "review" | "told"> {
   /** Whether the application has a page open, which the person can go on with here. */
-  readonly hasPage: boolean;
+  readonly hasPage: HasPage;
 }
 
 /** A card for each thing the phone can answer, and a line for what only the computer answers. */
@@ -188,9 +201,7 @@ function Cards({ picked, review, told, hasPage, ...props }: CardsProps) {
         <CvCard {...props} {...{ review }} changes={job.cvChanges} />
       )}
       {job.waits === "ready" && here === undefined ? <GoOn text={t("job.ready")} /> : null}
-      {here === undefined ? null : (
-        <GoOn mark={onPage} text={here === "ready" ? t("job.readyHere") : t("job.formHere")} />
-      )}
+      {here === undefined ? null : <GoOn mark={onPage} text={pageWords(t, here)} />}
       {onComputerOnly(job, hasPage) && !(atWork && workOf(job, hasPage) === "onComputer") ? (
         <GoOn text={t("job.onComputer")} />
       ) : null}
@@ -244,7 +255,8 @@ function Pinned({ now, connection }: { readonly now: JobNow; readonly connection
 export function Application({ route, navigation }: NativeStackScreenProps<Screens, "application">) {
   const { t } = useTranslation();
   const view = useLink();
-  const tabs = useJobTabs(route.params.application)?.tabs ?? [];
+  const tabs = useJobTabs(route.params.application)?.tabs;
+  const hasPage = tabs === undefined ? "unknown" : tabs.length > 0;
   const now = useJob(route.params.application);
   const connection = view.state === "paired" ? view.connection : "away";
   if (isOutdated(connection))
@@ -259,7 +271,7 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
   return (
     <Page pinned={<Pinned {...{ now, connection }} />}>
       <Head job={job} />
-      {tabs.length === 0 ? null : (
+      {hasPage !== true ? null : (
         <Button
           icon={AppWindow}
           label={t("live.open")}
@@ -267,8 +279,7 @@ export function Application({ route, navigation }: NativeStackScreenProps<Screen
         />
       )}
       <Cards
-        {...{ job, open, picked, review, told }}
-        hasPage={tabs.length > 0}
+        {...{ job, open, picked, review, told, hasPage }}
         off={old || sending !== undefined}
         sending={sending !== undefined}
       />

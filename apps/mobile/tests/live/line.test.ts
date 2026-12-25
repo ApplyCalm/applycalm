@@ -25,7 +25,10 @@ void test("the line under the page says why nobody can tap, then what a tap did,
 void test("a form that ApplyCalm held is said before who drives, and after what a tap did", () => {
   const held = { ...NOW, held: true, yours: true, working: true };
   assert.equal(lineOf(held), "held");
-  assert.equal(lineOf({ ...held, told: "missed" }), "missed");
+  assert.equal(lineOf({ ...held, yours: false }), "takeToSend");
+  assert.equal(lineOf({ ...held, told: "refused" }), "refused");
+  // A page whose form waits takes no tap, so it is no use to try again.
+  assert.equal(lineOf({ ...held, told: "missed" }), "stands");
   assert.equal(lineOf({ ...held, ended: "crashed" }), "crashed");
 });
 
@@ -39,8 +42,11 @@ void test("a page that did not open or stopped working is named, whoever drives"
   for (const ended of ["notOpened", "crashed"] as const) {
     assert.equal(lineOf({ ...NOW, ended, yours: true }), ended);
     assert.equal(lineOf({ ...NOW, ended, working: true }), ended);
-    assert.equal(lineOf({ ...NOW, ended, told: "taken" }), "taken");
   }
+  assert.equal(lineOf({ ...NOW, ended: "notOpened", told: "taken" }), "taken");
+  // A crash takes the page from the person too, and says why they lost it.
+  assert.equal(lineOf({ ...NOW, ended: "crashed", told: "taken" }), "crashed");
+  assert.equal(lineOf({ ...NOW, ended: "crashed", locked: "pointing" }), "pointing");
   const bar = { tab: 5, canGoBack: false, canGoForward: false, loading: false };
   assert.equal(endedOf(undefined), undefined);
   assert.equal(endedOf(bar), undefined);

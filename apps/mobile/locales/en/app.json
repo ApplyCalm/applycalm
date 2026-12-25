@@ -181,7 +181,9 @@
     "filledFields": "Filled the form's fields",
     "attachedCv": "Attached the CV",
     "stoppedBeforeSubmit": "Stopped before Submit",
-    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent."
+    "postingClosed": "The posting closed, so the agent stopped. Nothing was sent.",
+    "heldWaits": "Send it waits while another application's agent starts in the browser, as that agent would read the site's reply. If it stops first, Send it works again. If it starts work, this form isn't sent.",
+    "sendIt": "Send it"
   },
   "run": {
     "searchRetry": "If you retry, {{model}} and TinyFish receive the company and role. To skip the search, start a new application with a job link.",
@@ -232,6 +234,7 @@
     "ready": "The form is ready. Read it on your computer, then send it there.",
     "readyHere": "The form is ready. Open the page to read it and send it.",
     "formHere": "The page needs you. Open it here, or go on at your computer.",
+    "heldHere": "A form waits for you to send it. Open the page to read it, then press Send it.",
     "onComputer": "This phone cannot answer this. Go on in ApplyCalm on your computer.",
     "quiet": "Nothing here needs you",
     "quietHelp": "When the agent needs you, it shows here.",
@@ -317,9 +320,7 @@
     "personDriving": "You have control",
     "takeControl": "Take control",
     "handBack": "Hand back",
-    "noPage": "No page open",
-    "notOpened": "This page did not open",
-    "crashed": "This page stopped working"
+    "noPage": "No page open"
   },
   "live": {
     "title": "Live page",
@@ -332,7 +333,14 @@
     "goneHelp": "If you sent the form, look on your computer to see whether it arrived.",
     "old": "Not connected. This is the page as it was, and nothing on it can be pressed.",
     "free": "Take control to use this page.",
-    "held": "ApplyCalm held this form and has not sent it. Read it on your computer, then press Send it there.",
+    "held": "ApplyCalm held this form and has not sent it. Read it, then press Send it.",
+    "takeToSend": "ApplyCalm held this form and has not sent it. Take control to send it.",
+    "stands": "This page takes no taps while its form waits. Press Send it, or go on at your computer.",
+    "heldTitle": "The site {{site}} tried to send a form",
+    "heldBody": "ApplyCalm sends a form only when you press, so it held this one. Send it sends the form as it was then.",
+    "heldStill": "The page stands still until then. If this phone does not show the whole form, read it on your computer first.",
+    "notOpened": "This page did not open. Once you have control, you can reload it or go back.",
+    "crashed": "This page stopped working. Once you have control, you can reload it.",
     "ownSetup": "Your agent runs with your own setup, so a phone cannot use this page. Go on at your computer.",
     "pointing": "Someone is pointing at a field on your computer. You can take control once they finish.",
     "told": {
@@ -340,13 +348,14 @@
       "takeFirst": "Take control first.",
       "missed": "The page changed, so your tap did not go in. Check the page, then tap again.",
       "unheard": "The page did not react to your tap. Tap again.",
-      "taken": "You no longer have control of this page.",
+      "taken": "You no longer have control of this page. Take control to go on.",
       "refused": "Your computer did not do this. Try again, or do it there.",
       "unsure": "Your computer did not answer. Check the page before you try again.",
       "lost": "Your last tap may not have gone in. Check the page before you tap again.",
       "cut": "The page may not have all you typed. Check it, then tap the field to go on.",
       "tapFirst": "Tap the field first, then type.",
-      "listGone": "The list closed before your choice went in. Tap it again."
+      "listGone": "The list closed before your choice went in. Tap it again.",
+      "formSent": "The form was sent. Check the page to see whether it arrived."
     },
     "typing": "Typing in the page",
     "message": "Message from {{site}}",

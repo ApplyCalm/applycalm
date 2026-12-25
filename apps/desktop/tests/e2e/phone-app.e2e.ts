@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
-import { handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
+import { choose, handoff, read, tabPage, turnsIn, type } from "./fill-steps.ts";
 import { type App, openApp } from "./phone-app.ts";
 import { fillsFrom, withPhone } from "./phone-person.ts";
 import { until } from "./until.ts";
@@ -17,6 +17,8 @@ const forms = await startFormServer();
 after(() => forms.close());
 const FORM = forms.pageUrl("phone-apply");
 const FRAMED = forms.pageUrl("phone-framed");
+/** A form whose own script sends it once a start date is chosen, so ApplyCalm holds it. */
+const SENDS = forms.pageUrl("choice-posts-here");
 const submitted = () => forms.requests.filter((request) => request.submit).length;
 /** A phone with little room for the page, so that the form is longer than it. */
 const LOW = { width: 390, height: 220 };
@@ -178,6 +180,53 @@ void test(
       mine.closesKeyboard();
       await mine.page.handBack();
       assert.deepEqual([mine.page.shown().yours, mine.page.shown().told], [false, undefined]);
+    } finally {
+      mine.close();
+      await app.close();
+    }
+  },
+);
+
+void test(
+  "Send it in the phone app sends the form the computer held, once and only with control",
+  LIMIT,
+  async () => {
+    const leaves = handoff("button_needs_human", "Look at the form, please.");
+    const held = { calls: [read, choose("Start date", "March"), leaves] };
+    const { app, say, person, phone, invite } = await withPhone(
+      "phone-app-sends",
+      "en",
+      turnsIn("en", SENDS, [held]),
+    );
+    const application = await fillsFrom(person, app.page, say, SENDS);
+    await person.waitsFor("form");
+    const [waiting] = (await person.job(application)).forms ?? [];
+    assert.equal(waiting?.ready, true);
+    phone.leave();
+    const mine = await openApp(phone.own, invite, application);
+    try {
+      const before = submitted();
+      const sends = () => mine.page.sendsForm(waiting?.form ?? "");
+      await sends();
+      assert.equal(mine.page.shown().told, "refused");
+      await mine.page.takeControl();
+      await mine.shown("the narrow page", ({ drawn }) => drawn?.picture.width === FULL.width);
+      // The page answers no question while its form waits, so the finger goes to a place on it.
+      const { fingers } = mine.page;
+      fingers.touches([{ id: 1, x: 60, y: 60 }], 0);
+      fingers.touches([], 10);
+      await mine.shown("the word of the tap", ({ told }) => told === "missed");
+      assert.equal(submitted(), before);
+      await sends();
+      await shownWhen(
+        app.page,
+        async () => (await window.applycalm.listApplications())[0]?.status === "applied",
+        undefined,
+        { timeout: STEP_MS },
+      );
+      assert.equal(submitted(), before + 1);
+      await sends();
+      assert.equal(submitted(), before + 1);
     } finally {
       mine.close();
       await app.close();

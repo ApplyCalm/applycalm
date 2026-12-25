@@ -29,7 +29,9 @@ export type Told =
   /** The page put them in a field they did not tap, which takes nothing from a phone. */
   | "tapFirst"
   /** The list closed in the page before the choice came. */
-  | "listGone";
+  | "listGone"
+  /** The form the computer held went out on the person's Send it. */
+  | "formSent";
 
 /** A picture on the phone, by a number no other one has since the app started. */
 export interface Frame {
@@ -39,7 +41,7 @@ export interface Frame {
 
 export type Asked = Extract<
   CallName,
-  "takeControl" | "handBack" | "goBack" | "goForward" | "reload"
+  "takeControl" | "handBack" | "goBack" | "goForward" | "reload" | "sendHeldForm"
 >;
 
 export interface PageShown {

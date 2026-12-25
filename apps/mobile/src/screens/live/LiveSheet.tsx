@@ -2,23 +2,29 @@ import { splitAddress } from "../../live/address.ts";
 import type { LivePage } from "../../live/live-page.ts";
 import type { PageShown } from "../../live/page-shown.ts";
 import { Sheet } from "../../parts/Sheet.tsx";
+import type { HeldForm } from "../application/waits.ts";
 import { ListChoices } from "./ListChoices.tsx";
 import { PageMessage } from "./PageMessage.tsx";
+import { SendForm } from "./SendForm.tsx";
 import { TabChoices } from "./TabChoices.tsx";
 
 interface LiveSheetProps {
   readonly page: LivePage;
   readonly shown: PageShown;
-  /** Whether the person asked for the tabs, and what ends that. */
-  readonly choosing: boolean;
-  readonly onChosen: () => void;
+  /** The form of this page that waits for Send it. */
+  readonly form: HeldForm | undefined;
+  /** What the person asked for: the tabs, or to send the form of that name. */
+  readonly over: Over | undefined;
+  readonly onOver: () => void;
 }
+
+export type Over = "tabs" | { readonly form: string };
 
 /**
  * What stands over the page: its own message first, as it waits for that, then the list the person
- * opened, then its tabs. An iPhone shows one sheet at a time, so all of them share this one.
+ * opened, then what a button asked for. An iPhone shows one sheet at a time, so all share this one.
  */
-export function LiveSheet({ page, shown, choosing, onChosen }: LiveSheetProps) {
+export function LiveSheet({ page, shown, form, over, onOver }: LiveSheetProps) {
   const { box, list, tabs = [], tab, yours, answering } = shown;
   if (box !== undefined && yours) {
     const answers = (ok: boolean) => page.answers(ok);
@@ -42,15 +48,26 @@ export function LiveSheet({ page, shown, choosing, onChosen }: LiveSheetProps) {
       </Sheet>
     );
   }
-  if (!choosing) return null;
+  if (over === "tabs")
+    return (
+      <Sheet onClose={onOver}>
+        <TabChoices
+          tabs={tabs}
+          shown={tab?.id}
+          onChoose={(id) => page.choose(id)}
+          onClose={onOver}
+        />
+      </Sheet>
+    );
+  // A form that takes the place of the one they asked about needs a press of its own.
+  if (form === undefined || over?.form !== form.form || !yours) return null;
+  const sends = () => {
+    onOver();
+    void page.sendsForm(form.form);
+  };
   return (
-    <Sheet onClose={onChosen}>
-      <TabChoices
-        tabs={tabs}
-        shown={tab?.id}
-        onChoose={(id) => page.choose(id)}
-        onClose={onChosen}
-      />
+    <Sheet onClose={onOver}>
+      <SendForm form={form} onSend={sends} onClose={onOver} />
     </Sheet>
   );
 }
