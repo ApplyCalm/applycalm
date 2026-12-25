@@ -74,13 +74,16 @@ interface PickerKeys {
   readonly openTyping: () => void;
   readonly popup: RefObject<HTMLDivElement | null>;
   readonly catalog: CodexView | undefined;
+  /** Whether the shortcuts open this picker, as they do the one of the page. */
+  readonly listens: boolean;
 }
 
 /**
  * T3 Code's mod+Shift+M, which opens or closes the picker, and mod+Shift+E, which opens it at the
  * reasoning levels or moves there in the open picker. Another menu or a dialog keeps the keys.
  */
-function usePickerKeys({ open, setOpen, openTyping, popup, catalog }: PickerKeys) {
+function usePickerKeys(keys: PickerKeys) {
+  const { open, setOpen, openTyping, popup, catalog, listens } = keys;
   // The levels mod+Shift+E asked for, until they take the focus or the person does anything else.
   const toLevel = useRef(false);
   const [settled, setSettled] = useState(false);
@@ -98,6 +101,7 @@ function usePickerKeys({ open, setOpen, openTyping, popup, catalog }: PickerKeys
     };
   }, []);
   useEffect(() => {
+    if (!listens) return undefined;
     const press = (event: KeyboardEvent): void => {
       const mac = onMac();
       const toggle = pressedChord(event, mac, AGENT_PICKER);
@@ -114,7 +118,7 @@ function usePickerKeys({ open, setOpen, openTyping, popup, catalog }: PickerKeys
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
-  }, [open, setOpen, openTyping, settled, popup]);
+  }, [open, setOpen, openTyping, settled, popup, listens]);
   useEffect(() => {
     // A catalog being read has no levels yet. A failed one read again shows its failure meanwhile,
     // so the wait goes on until the new answer.
@@ -191,6 +195,7 @@ interface ButtonProps {
   readonly trigger: RefObject<HTMLButtonElement | null>;
   /** Whether it is a dialog's field, and not a button in the message box's foot. */
   readonly field: boolean;
+  readonly none: AgentPickerProps["none"];
   /** Opens the picker with a letter typed on the button in its search, as on every dropdown. */
   readonly onLetter: (letter: string) => void;
 }
@@ -200,7 +205,7 @@ const AS_FIELD = "flex h-9 w-full border border-line-strong bg-surface text-ink"
 
 /** The button that names the agent, of the next turn in the message box's foot. */
 function PickerButton(props: ButtonProps) {
-  const { agent, accounts, catalog, modelName, trigger, field, onLetter } = props;
+  const { agent, accounts, catalog, modelName, trigger, field, none, onLetter } = props;
   const { t } = useTranslation();
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
@@ -208,11 +213,15 @@ function PickerButton(props: ButtonProps) {
   const words = onCodex ? agentWords(agent, accounts, ready(catalog)) : { ...agent, name: null };
   const provider = t("settings.providers.names.codex");
   const needsProvider =
-    words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
+    !none && words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
   return (
     <Popover.Trigger
       ref={trigger}
-      title={withShortcut(t, t("composer.agent"), AGENT_PICKER)}
+      title={
+        none === undefined
+          ? withShortcut(t, t("composer.agent"), AGENT_PICKER)
+          : t("composer.agent")
+      }
       data-part="agent-picker"
       data-part-edge={directionOf(language) === "rtl" ? "start" : "end"}
       onKeyDown={(event) => {
@@ -224,12 +233,16 @@ function PickerButton(props: ButtonProps) {
     >
       <span className="sr-only">{t("composer.agent")}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
-      <span className={markFits ? "contents" : "hidden"}>
+      <span className={markFits && !none ? "contents" : "hidden"}>
         <ColouredMark colour={props.colour}>
           {onCodex ? MARKS.codex : agent.cli ? MARKS[agent.cli] : null}
         </ColouredMark>
       </span>
-      <AgentName picker agent={words} modelName={modelName} />
+      {none ? (
+        <span className="truncate">{none}</span>
+      ) : (
+        <AgentName picker agent={words} modelName={modelName} />
+      )}
       <Icon icon={field ? ChevronDown : ChevronUp} className="ms-auto shrink-0" />
     </Popover.Trigger>
   );
@@ -337,6 +350,8 @@ export function AgentPicker(props: AgentPickerProps) {
     openTyping: () => search.openWith(""),
     popup,
     catalog: browser.tool ? browser.tool.status : catalog,
+    // A setting's picker stays on the page behind the others, where they are the ones to open.
+    listens: props.none === undefined,
   });
   const { onOpenChange } = keys;
   return (
@@ -353,6 +368,7 @@ export function AgentPicker(props: AgentPickerProps) {
         modelName={browser.cliModelName}
         trigger={trigger}
         field={props.applies !== undefined}
+        none={props.none}
         onLetter={search.openWith}
       />
       <PickerPopup
@@ -384,15 +400,15 @@ function AgentChoices(input: ChoicesProps) {
   const props = { ...input, onPick };
   const onCodex = isCodexSource(sourceOf(props.agent));
   const overview = onCodex ? ready(props.browser.catalog) : undefined;
-  const { tool } = props.browser;
+  const { tool, unset } = props.browser;
   const used = tool?.model;
-  const speed = overview === undefined ? null : agentTraits(overview, props.agent).speed;
+  const speed = overview === undefined || unset ? null : agentTraits(overview, props.agent).speed;
   return (
     <>
       {/* In a short window each column scrolls, and the foot stays in sight. */}
       <div className="flex min-h-0 flex-1">
         <AgentList {...props} />
-        {tool && used ? (
+        {unset ? null : tool && used ? (
           <EffortColumn
             row={toolEffortRow(used.reasoningEfforts, props.agent.effort)}
             model={used.name}

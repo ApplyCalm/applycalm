@@ -1,12 +1,12 @@
 // Starts a job from a link sent on a new application, one at a time, ignoring an answer that
 // arrives after the person left the page (Next 45).
 import type { StartJobResult } from "../../shared/job.ts";
-import type { ShownAgent } from "../../shared/shown-agent.ts";
+import type { StartJob } from "../../shared/shown-agent.ts";
 import { searchOfNew } from "../applications/search-route.ts";
 import type { AgentChanged } from "./use-composer-send.ts";
 
 export interface LinkStarterOptions {
-  readonly start: (sent: string, to: ShownAgent) => Promise<StartJobResult>;
+  readonly start: (sent: string, to: StartJob["to"]) => Promise<StartJobResult>;
   readonly open: (application: string) => void;
   /** Checks whether the location is still on the new-application screen before applying a reply. */
   readonly stillHere?: () => boolean;
@@ -14,7 +14,7 @@ export interface LinkStarterOptions {
 
 export interface LinkStarter {
   /** Sends to the AI the page shows now, and answers when Settings names another, so none began. */
-  readonly send: (sent: string, to: ShownAgent) => Promise<AgentChanged | undefined>;
+  readonly send: (sent: string, to: StartJob["to"]) => Promise<AgentChanged | undefined>;
   /** Stops any answer still in flight from opening a Workspace or updating the page. */
   readonly leave: () => void;
 }

@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Settings has a "Fallback agent" row under Providers, with None until the person picks one. While the usual agent is at its limit, a new application says so and who gets the details before Send, and one that ended at the limit offers "Continue with" that agent.
 - 2026-12-25 A fallback agent can start new applications while the usual one is at its usage limit, and can take over an application that ended at one when the person presses that. Settings has none until the person picks it. The app starts it only when the page named it.
 - 2026-12-25 Install waits for the whole check of the tools, a cancelled install says so until its tool is checked again, and a newer Codex found by one account drops what the older one told the others.
 - 2026-12-25 The answer of an AI tool now counts when the tool exits with its input unread. It was dropped at times, so Grok Build's model could show without its reasoning levels. When its input fails, a program it leaves behind holds the answer up for two seconds at most.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The design and privacy documents and the pictures match the phone's live page after its review.
 - 2026-12-25 The phone sends the person to the computer for a page's message it has no picture of.
 - 2026-12-25 The phone keeps a letter at the first key of a password field on an iPhone.
-- 2026-12-25 The phone's page of an application whose page is gone has a button back to the application.

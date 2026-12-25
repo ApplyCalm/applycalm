@@ -150,7 +150,7 @@ function useVisible(props: AgentListProps) {
     .filter((group) => group.items.length);
   const items = groups.flatMap((group) => group.items);
   const models = items.filter((item) => item.kind !== "account");
-  const chosen = items.filter((item) => selected(props.agent, item));
+  const chosen = browser.unset ? [] : items.filter((item) => selected(props.agent, item));
   const jumps =
     status === "loading"
       ? []

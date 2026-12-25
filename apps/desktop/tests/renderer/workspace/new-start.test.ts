@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { StartJobResult } from "../../../src/shared/job.ts";
-import type { ShownAgent } from "../../../src/shared/shown-agent.ts";
+import type { StartJob } from "../../../src/shared/shown-agent.ts";
 import { isNewWorkspaceHash, linkStarter } from "../../../src/renderer/workspace/new-start.ts";
 
 const CODEX = { provider: "codex", model: null } as const;
@@ -113,12 +113,12 @@ void test("isNewWorkspaceHash matches only the new-application hashes", () => {
 });
 
 void test("the job goes to the AI the page showed, and a changed one is told to the box", async () => {
-  const asked: ShownAgent[] = [];
+  const asked: StartJob["to"][] = [];
   const opened: string[] = [];
   const starter = linkStarter({
     start: async (_sent, to) => {
       asked.push(to);
-      return to.provider === "codex"
+      return "provider" in to && to.provider === "codex"
         ? { kind: "agentChanged" }
         : { kind: "started", application: "8" };
     },

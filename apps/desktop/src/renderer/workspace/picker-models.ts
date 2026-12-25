@@ -53,6 +53,8 @@ export interface ItemGroup {
 
 export interface ModelProps extends Coloured {
   readonly agent: Agent;
+  /** For a setting that can name no agent: the button's words then, or null while it names one. */
+  readonly none?: string | null;
   readonly settingsOpen?: boolean;
   readonly piInPicker?: boolean | undefined;
   readonly directInPicker?: boolean | undefined;
@@ -104,9 +106,15 @@ export function preferred<T extends { readonly id: string }>(
   return items.toSorted((a, b) => rank(a) - rank(b));
 }
 
-export function changeFor(agent: Agent, item: Item, pending?: Agent): Partial<Agent> | undefined {
+/** What a pick of `item` changes. While `unset`, `agent` is only where the picker starts from. */
+export function changeFor(
+  agent: Agent,
+  item: Item,
+  pending?: Agent,
+  unset = false,
+): Partial<Agent> | undefined {
   const latest = pending ?? agent;
-  if (selected(latest, item)) return undefined;
+  if (!(unset && pending === undefined) && selected(latest, item)) return undefined;
   if (item.kind === "account" && isCodexSource(sourceOf(latest)))
     return onAccount(latest, accountOf(item.source.id));
   const model = item.value || null;
@@ -117,13 +125,15 @@ export function changeFor(agent: Agent, item: Item, pending?: Agent): Partial<Ag
 }
 
 /** Until storage answers, a second pick can undo the first even if it still looks checked. */
-function usePending(agent: Agent) {
+function usePending({ agent, none }: ModelProps) {
+  const unset = !!none;
   const [pending] = useState(pendingPicks);
   useEffect(() => pending.shown(agent), [agent, pending]);
-  return async (item: Item, pick: PickPart) => {
-    const change = changeFor(agent, item, pending.latest());
-    return change ? pending.save(change, pick) : true;
+  const change = async (item: Item, pick: PickPart) => {
+    const changed = changeFor(agent, item, pending.latest(), unset);
+    return changed ? pending.save(changed, pick) : true;
   };
+  return { unset, change };
 }
 
 export function combinedStatus(
@@ -254,7 +264,7 @@ export function useModelBrowser(
   const current = sourceOf(props.agent);
   const favorites = useFavorites();
   const [tab, browse] = useState<string>();
-  const change = usePending(props.agent);
+  const picks = usePending(props);
   const holdsStar = (id: string) => favorites.entries.some((entry) => entry.source === id);
   const active = preferred(sources, current).filter(
     ({ id }) => everyAccount || id === current || id === tab || holdsStar(id),
@@ -300,7 +310,7 @@ export function useModelBrowser(
     browse,
     favorites,
     retained,
-    change,
+    ...picks,
   };
 }
 

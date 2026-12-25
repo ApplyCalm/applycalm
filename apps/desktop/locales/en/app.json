@@ -609,6 +609,15 @@
       "description": "Each application you send gets a reminder this many days later. You can change the day on the application. Its notification follows your Notifications choice below. Off sets no new reminders and stops every follow-up notification.",
       "off": "Off"
     },
+    "fallback": {
+      "section": "At a usage limit",
+      "label": "Fallback agent",
+      "description": "If the agent for a new application has reached its usage limit, this one starts it instead. ApplyCalm shows you who gets your details before you send anything. An application you already started changes agent only if you choose that there.",
+      "none": "None",
+      "remove": "Remove",
+      "applies": "Starts new applications while the usual agent is at its limit",
+      "same": "This agent uses the same account as your default agent, so it stops at the same limit. Choose another one."
+    },
     "settle": {
       "section": "Quiet applications",
       "label": "Move to Settled after",
@@ -2153,6 +2162,10 @@
     "wake": "Wake now",
     "tryNow": "Try now",
     "notWaiting": "The agent can’t continue automatically for this application. Come back after {{point}} and press Continue.",
+    "standIn": "{{name}} has reached your account’s usage limit. It resets {{when}}. {{fallback}} will start this application instead.",
+    "anyway": "Use {{name}} anyway",
+    "fallback": "Continue with {{name}}",
+    "fallbackChanged": "Your fallback agent has changed, so nothing was sent. Check the choices here and press again.",
     "notSaved": "ApplyCalm couldn’t save that. Try again.",
     "reached": "Limit reached",
     "used": "Limit: {{used}} used.",
