@@ -284,13 +284,22 @@ function runDenies(clause: string): boolean {
   );
 }
 
+/** `piece` without the yes it ends in, as a name such as "Pass" counts only when it stands alone. */
+const withoutYes = (piece: string): string => {
+  const each = piece.split(" ");
+  return YESES.has(plainOf(each.at(-1) ?? "")) ? each.slice(0, -1).join(" ") : piece;
+};
+
 /** Whether `clause` denies each thing it names, as "Visa not required and passport required" doesn't. */
 const deniesAll = (clause: string): boolean =>
   UNSPACED.test(clause)
     ? runDenies(clause)
     : holdsDenial(fold(clause)) &&
       piecesOf(clause, !deniesWithJa(fold(clause))).every(
-        (piece) => !headsPrivate(piece) || holdsDenial(fold(piece)) || isOnlyNamed(piece),
+        (piece) =>
+          !(headsPrivate(piece) || headsPrivate(withoutYes(piece))) ||
+          holdsDenial(fold(piece)) ||
+          isOnlyNamed(piece),
       );
 
 /**

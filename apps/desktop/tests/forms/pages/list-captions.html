@@ -157,6 +157,13 @@
         // This one keeps the same name once it checks its answer, so it comes back under one ref.
         const block = document.getElementById("block");
         block.parentElement.hidden = false;
+        // This one is a field with a value too, which it keeps while its name says "Loading".
+        const typed = document.createElement("input");
+        typed.value = "1971";
+        typed.setAttribute("role", "button");
+        typed.setAttribute("aria-haspopup", "listbox");
+        typed.setAttribute("aria-label", "Passport number 1971");
+        document.querySelector("form").prepend(typed);
         let presses = 0;
         document.getElementById("another").onclick = () => {
           presses += 1;
@@ -165,6 +172,8 @@
               for (const name of ["aria-haspopup", "aria-labelledby", "aria-label"])
                 one.removeAttribute(name);
             town.textContent = "Loading";
+            for (const name of ["role", "aria-haspopup"]) typed.removeAttribute(name);
+            typed.setAttribute("aria-label", "Loading");
             block.removeAttribute("aria-haspopup");
             block.setAttribute("aria-label", "Office");
             block.firstElementChild.textContent = "Loading";

@@ -192,10 +192,10 @@ async function followElement(
   );
   if (lookup.gone) return;
   // One that pauses may show its answer again under this ref, so the next read compares it again.
-  if (lookup.value.some(({ same, now }) => same && now === "pauses")) return;
-  marked.compared.add(at[0]);
+  const pauses = lookup.value.some(({ same, now }) => same && now === "pauses");
+  if (!pauses) marked.compared.add(at[0]);
   for (const { one, same, now } of lookup.value) {
-    if (!same) continue;
+    if (!same || now === "pauses") continue;
     if (now === "asksAnew") marked.marks = marked.marks.filter((each) => each !== one);
     else follow(found, one, at);
     // Its new name may tell nothing of whose it is.

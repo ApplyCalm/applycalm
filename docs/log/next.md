@@ -697,3 +697,4 @@ The number 675 is not used.
 ## Reads of a page
 
 802. Read the page again, as after any other change, where it moves on in the middle of a read. The read ends in an error now, seen once on a copied form on a busy computer.
+803. Forget the list buttons that left the page first, once more than 20 with an ID answer are away. The ones first seen go now.
