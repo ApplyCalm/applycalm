@@ -193,10 +193,14 @@ export function limitWatch(options: LimitWatchOptions): LimitWatch {
   let failures = 0;
   let known: ReadonlySet<number> = new Set();
   let callOff: (() => void) | undefined;
+  // The number of the wait that runs now, or that ran out last.
+  let latest = 0;
 
   const wait = (ms: number) => {
     callOff?.();
-    callOff = options.later(look, Math.min(ms, LONGEST_WAIT_MS));
+    latest += 1;
+    const mine = latest;
+    callOff = options.later(() => look(mine), Math.min(ms, LONGEST_WAIT_MS));
   };
   const check = async () => {
     if (gone()) return;
@@ -208,13 +212,17 @@ export function limitWatch(options: LimitWatchOptions): LimitWatch {
     if (next === undefined) callOff?.();
     else wait(next);
   };
-  const stopped = (error: unknown) => {
+  const stopped = (error: unknown, after: number | undefined) => {
+    // A change can set off a look at any moment. Only the one after its wait is the next try.
+    if (failures > 0 && after !== latest) return;
     failures += 1;
     // Told once, as a workspace that is only busy works again by the second look.
     if (failures === 2) failed(error);
     wait(Math.min(AGAIN_MS * 2 ** (failures - 1), LONGEST_AGAIN_MS));
   };
-  const look = () => (started ? steps.adds(check, stopped) : Promise.resolve());
+  /** Looks, `after` the wait of that number, or for a change when there is none. */
+  const look = (after?: number) =>
+    started ? steps.adds(check, (error) => stopped(error, after)) : Promise.resolve();
   const asked = async <T>(application: number, call: () => Promise<T>) => {
     const answer = await steps.asks(call);
     changed(application);
@@ -225,7 +233,7 @@ export function limitWatch(options: LimitWatchOptions): LimitWatch {
       started = true;
       return look();
     },
-    look,
+    look: () => look(),
     wait: (application, run) => asked(application, () => acts.wait(application, run)),
     callOff: (application) => asked(application, () => workspace(endYes(application))),
     // Asked at every press in a page, and few are of one that waits.
