@@ -84,6 +84,8 @@ async function worksByKeys(page: Page, say: Say, path: string): Promise<void> {
   assert.equal(await box(page).getAttribute("aria-controls"), "composer-commands");
   assert.equal(await clearOption(page, say).getAttribute("aria-selected"), "true");
   await box(page).press("ArrowDown");
+  assert.equal(await box(page).getAttribute("aria-activedescendant"), "composer-commands-side");
+  await box(page).press("ArrowDown");
   assert.equal(await clearOption(page, say).getAttribute("aria-selected"), "true");
   assert.equal(await box(page).evaluate((field) => field === document.activeElement), true);
   await box(page).press("Escape");

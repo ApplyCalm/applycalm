@@ -11,9 +11,10 @@ import { focusFieldEnd } from "./field-end.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { editBox, edits } from "./queued-edit.ts";
 import { withQuote } from "./quote.ts";
+import { closeSide } from "./side-box.ts";
 
 /** The words selected inside `element`, whatever else the selection covers. */
-function selectedIn(element: HTMLElement): string {
+export function selectedIn(element: HTMLElement): string {
   const selection = document.getSelection();
   if (selection === null || selection.rangeCount === 0) return "";
   const picked = selection.getRangeAt(0);
@@ -27,6 +28,23 @@ function selectedIn(element: HTMLElement): string {
   return picked.collapsed ? "" : inside.toString().trim();
 }
 
+/** Puts a quote of the agent's words in the message box of `application`, and gives the box the keys. */
+export function useQuote(application: string) {
+  const [edit] = useKept(edits, application);
+  // While the person changes a queued message, the box on screen is that message's.
+  const key = edit === undefined ? application : editBox(application);
+  const [{ held = false, sending = false }] = useKept(boxes, key);
+  const quote = (text: string) => {
+    flushSync(() => {
+      // A side chat over the box gives its place back.
+      closeSide(application);
+      boxes.change(key, (box) => ({ ...box, text: withQuote(box.text, text) }));
+    });
+    focusFieldEnd();
+  };
+  return { quote, off: held || (edit !== undefined && sending) };
+}
+
 interface QuoteMessageProps {
   readonly words: RefObject<HTMLElement | null>;
   /** The application whose box takes the quote. */
@@ -35,15 +53,10 @@ interface QuoteMessageProps {
 
 function QuoteButton({ words, application }: QuoteMessageProps) {
   const { t } = useTranslation();
-  const [edit] = useKept(edits, application);
-  // While the person changes a queued message, the box on screen is that message's.
-  const key = edit === undefined ? application : editBox(application);
-  const [{ held = false, sending = false }] = useKept(boxes, key);
-  const quote = () => {
+  const { quote, off } = useQuote(application);
+  const press = () => {
     if (words.current === null) return;
-    const text = selectedIn(words.current) || (words.current.textContent ?? "");
-    flushSync(() => boxes.change(key, (box) => ({ ...box, text: withQuote(box.text, text) })));
-    focusFieldEnd();
+    quote(selectedIn(words.current) || (words.current.textContent ?? ""));
   };
   return (
     <span className={`absolute start-6 top-full -mt-1 flex ${HIDDEN}`}>
@@ -52,10 +65,10 @@ function QuoteButton({ words, application }: QuoteMessageProps) {
         data-quote-message=""
         icon={Quote}
         name={t("feed.quoteMessage")}
-        disabled={held || (edit !== undefined && sending)}
+        disabled={off}
         // A press would otherwise drop the selection it quotes.
         onMouseDown={(event) => event.preventDefault()}
-        onClick={quote}
+        onClick={press}
       />
     </span>
   );

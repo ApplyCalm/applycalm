@@ -1,5 +1,6 @@
 import { ChevronDown, MessageCircleQuestion } from "lucide-react";
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Application, Status } from "../preview/model.ts";
 import { Button, Dot, Icon, SearchPicker, SidebarButton } from "@applycalm/ui";
@@ -11,6 +12,8 @@ import { ApplicationCrumb } from "../applications/SearchCrumb.tsx";
 import { Facts } from "./Facts.tsx";
 import { focusAnswer } from "./QuestionCard.tsx";
 import { useRunActions } from "./run-actions.ts";
+import { closeSide } from "./side-box.ts";
+import { SideChatButton } from "./SideChatButton.tsx";
 import { STATUSES, statusMark, statusWord } from "./words.ts";
 
 interface StatusMenuProps {
@@ -67,9 +70,14 @@ function MainAction({ application }: { readonly application: Application }) {
   const offered = application.feed.some((item) => item.kind === "maybeSent" && item.asks === true);
   if (application.waiting === "ready" && atWork(application.status) && !offered)
     return <Button onClick={() => actions?.move("applied")}>{t("workspace.markApplied")}</Button>;
+  const goToQuestion = () => {
+    // The question stands under an open side chat, and takes the keys once it shows.
+    flushSync(() => closeSide(application.id));
+    focusAnswer();
+  };
   if (application.waiting === "question")
     return (
-      <Button kind="main" icon={MessageCircleQuestion} onClick={focusAnswer}>
+      <Button kind="main" icon={MessageCircleQuestion} onClick={goToQuestion}>
         {t("workspace.goToQuestion")}
       </Button>
     );
@@ -126,6 +134,7 @@ export function AgentHeader({
           ) : null}
         </div>
         {retry}
+        <SideChatButton application={application.id} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3">

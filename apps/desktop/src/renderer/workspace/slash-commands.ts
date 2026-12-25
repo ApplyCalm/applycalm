@@ -1,6 +1,6 @@
 // The rules of the message box's "/" menu, as T3 Code's composer has them (composerTrigger.ts,
-// composerCommandKey.ts and composerMenuHighlight.ts). Its one command is /clear, as no agent can
-// use /compact here (docs/T3_FEATURES.md §3).
+// composerCommandKey.ts and composerMenuHighlight.ts). Its commands are /clear and /side, as no agent
+// can use /compact here (docs/T3_FEATURES.md §3).
 
 /** The command being written: the words after its slash, and where it stands in the box. */
 export interface Slash {
@@ -30,6 +30,13 @@ export const withoutSlash = (text: string, { start, end }: Slash): string =>
 /** Whether `text` is the command `name` and nothing else, which is never a message to the agent. */
 export const isCommand = (text: string, name: string): boolean =>
   text.trim().toLowerCase() === `/${name}`;
+
+/**
+ * What the whole message `text` asks the side chat, by T3 Code's rule (parseSideChatCommand): the
+ * words after /side or /btw, which may be none. A /btw repeated on its line counts once.
+ */
+export const sideQuestion = (text: string): string | undefined =>
+  /^\/(?:side|btw(?:[^\S\n]+\/btw)*)(?=\s|$)([\s\S]*)$/iu.exec(text.trim())?.[1]?.trim();
 
 const plain = (text: string): string => text.normalize("NFC").toLowerCase();
 

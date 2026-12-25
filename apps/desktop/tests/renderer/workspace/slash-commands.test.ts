@@ -8,6 +8,7 @@ import {
   menuKey,
   type MenuKeyPress,
   offered,
+  sideQuestion,
   slashAt,
   withoutSlash,
 } from "../../../src/renderer/workspace/slash-commands.ts";
@@ -123,4 +124,20 @@ void test("the name alone in the box is the command, in any case and with space 
   assert.equal(isCommand(" /Clear \n", "clear"), true);
   assert.equal(isCommand("/clear the salary field", "clear"), false);
   assert.equal(isCommand("clear", "clear"), false);
+});
+
+void test("/side and /btw at the box's start open the side chat with the words after them", () => {
+  assert.equal(sideQuestion("/side"), "");
+  assert.equal(sideQuestion("  /BTW  "), "");
+  assert.equal(sideQuestion("/side What does the job pay?"), "What does the job pay?");
+  assert.equal(
+    sideQuestion("/btw\nWhat does it pay?\nIs it remote?"),
+    "What does it pay?\nIs it remote?",
+  );
+  // A /btw written twice on one line counts once, and after /side it may be a path.
+  assert.equal(sideQuestion("/btw /btw Is it remote?"), "Is it remote?");
+  assert.equal(sideQuestion("/side /btw"), "/btw");
+  assert.equal(sideQuestion("/sidebar"), undefined);
+  assert.equal(sideQuestion("/btw/maps"), undefined);
+  assert.equal(sideQuestion("Ask /side now"), undefined);
 });

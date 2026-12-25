@@ -7,12 +7,13 @@ import { withoutMentionOf } from "./mention-draft.ts";
 import { useMenuField } from "./use-composer-menu.ts";
 import { type Asking, useModelMenu } from "./use-model-menu.ts";
 import { type RecallOf, useRecall } from "./use-recall.ts";
-import { type Clearing, useSlashMenu } from "./use-slash-menu.ts";
+import { type Aside, type Clearing, useSlashMenu } from "./use-slash-menu.ts";
 
 interface Box extends RecallOf {
   readonly box: BoxDraft;
   readonly change: (by: (now: BoxDraft) => BoxDraft) => void;
   readonly clearing?: Clearing | undefined;
+  readonly aside?: Aside | undefined;
   readonly asking?: Asking | undefined;
   /** The application whose messages may mention others and the profile. */
   readonly mentioning?: string | undefined;
@@ -33,6 +34,7 @@ function useRemoval({ draftKey, box: { mentions }, change }: Box) {
 }
 
 const NOTHING = { asking: undefined, mentioning: undefined };
+const NO_COMMANDS = { clearing: undefined, aside: undefined };
 
 export type BoxMenus = ReturnType<typeof useBoxMenus>;
 
@@ -47,10 +49,10 @@ function erases({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLTextAreaE
 export function useBoxMenus({ box, change, field, ...offered }: Box) {
   const { text, asks, mentions, held = false } = box;
   // Words on their way to a helper take no change, so no menu opens and their model stays.
-  const clearing = held ? undefined : offered.clearing;
+  const { clearing, aside } = held ? NO_COMMANDS : offered;
   const { asking, mentioning } = takesModel(box) ? offered : NOTHING;
   const place = useMenuField(text);
-  const commands = useSlashMenu({ text, change, clearing }, place);
+  const commands = useSlashMenu({ text, asks, change, clearing, aside }, place);
   const models = useModelMenu({ box, change, field, asking, mentioning }, place);
   const recalls = useRecall({ box, change, ...offered });
   const removal = useRemoval({ box, change, field, ...offered });
@@ -58,7 +60,7 @@ export function useBoxMenus({ box, change, field, ...offered }: Box) {
     change((now) => ({ ...now, asks: undefined }));
     field.current?.focus();
   };
-  const offers = clearing !== undefined || asking !== undefined;
+  const offers = (clearing ?? aside ?? asking) !== undefined;
   return {
     commands,
     models,

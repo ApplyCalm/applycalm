@@ -3,6 +3,7 @@ import { type MouseEvent, type ReactNode, useLayoutEffect, useRef } from "react"
 import { useTranslation } from "react-i18next";
 import { Button, IconButton } from "@applycalm/ui";
 import { heldLabel, onMac } from "../shortcuts.ts";
+import { FILLED, FOOT } from "./composer-look.ts";
 import { asksOther, buttonsOf, type OffReason, slipped } from "./composer-send.ts";
 import { handFocus } from "./handed-focus.ts";
 import { forceOf } from "./stop-phase.ts";
@@ -60,7 +61,7 @@ function useBothWays(shift: boolean): string {
 }
 
 /** A stop that failed gives its button back, and the failure rises as every failed call's does. */
-async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
+export async function asked(stop: Promise<void>, fail: () => void): Promise<void> {
   try {
     await stop;
   } catch (error) {
@@ -134,10 +135,6 @@ function ForceStopButton({ off, onPress }: StopButtonProps) {
   );
 }
 
-// T3 Code's Stop is a filled square. An empty one reads as a checkbox.
-const FILLED = "[&_svg]:fill-current";
-
-const FOOT = "flex items-center gap-2 px-2 pb-2";
 // Another control slides to where a clicked stop was, so the pointer meets none as it lands.
 const LANDED = "pointer-events-none";
 

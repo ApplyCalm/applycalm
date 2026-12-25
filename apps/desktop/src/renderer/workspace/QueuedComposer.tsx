@@ -11,6 +11,7 @@ import { focusFieldEnd } from "./field-end.ts";
 import { DraftOwnerContext, useKept } from "./kept.ts";
 import { type Editing, editBox, editGone, edits, saveEdit } from "./queued-edit.ts";
 import { settingsModels } from "./settings-models.ts";
+import { openSide } from "./side-box.ts";
 import { StopNotice } from "./StopNotice.tsx";
 
 /** Gives the box the keys as an edit begins, after its last word. */
@@ -58,6 +59,13 @@ export function QueuedComposer(props: QueuedComposerProps) {
       clearing: {
         can: view.canClear === true,
         clear: () => window.applycalm.clearJobMessages(application),
+      },
+      aside: {
+        open: (asked: Parameters<typeof openSide>[1]) =>
+          void openSide(
+            { application, agent: view.agent, ask: window.applycalm.askSideChat },
+            asked,
+          ),
       },
       asking: { models: settingsModels(view.agent, settings), ask },
       // The agent is told what a message mentions once the site is confirmed, as with its files.

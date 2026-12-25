@@ -1,14 +1,7 @@
 import { RotateCcw } from "lucide-react";
-import {
-  type ReactNode,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, SidebarButton } from "@applycalm/ui";
+import { Button } from "@applycalm/ui";
 import { choicesOf } from "../../shared/choices.ts";
 import { type JobActivity, type JobView, MESSAGE_MAX } from "../../shared/job.ts";
 import { AppFrame } from "../frame/AppFrame.tsx";
@@ -28,8 +21,7 @@ import type { Preview } from "./attachment-preview.ts";
 import { SettingsAgentPicker } from "./SettingsAgentPicker.tsx";
 import { COMPOSER_FIELD } from "./composer-send.ts";
 import { CvKeepContext, useCvKeepOf } from "./cv-keep.ts";
-import { DraftOwnerContext } from "./kept.ts";
-import { hasDropped, onDropped } from "./dropped-pictures.ts";
+import { DraftOwnerContext, useKept } from "./kept.ts";
 import { Feed } from "./Feed.tsx";
 import { LiveBrowserPane } from "./LiveBrowser.tsx";
 import { proposalsIn, turnedOff } from "./live-cv.ts";
@@ -40,10 +32,14 @@ import { applicationOf, workOnIn } from "./live-job.ts";
 import type { AttachmentBlock } from "./picture-draft.ts";
 import { QueuedComposer } from "./QueuedComposer.tsx";
 import { atWork } from "../applications/live-record.ts";
-import type { Status } from "../preview/model.ts";
+import type { Application, Status } from "../preview/model.ts";
 import { agentWantedFor, type RunActions, RunActionsContext, retryOffFor } from "./run-actions.ts";
 import { sentAnswer, sendTo } from "./send-files.ts";
+import { sides } from "./side-box.ts";
+import { SideRoom } from "./SideRoom.tsx";
 import { useAttachmentDialogs } from "./use-attachment-dialogs.ts";
+import { SideChatContext, useSideChat } from "./use-side-chat.ts";
+import { UnopenedJob } from "./UnopenedJob.tsx";
 import { WaitingNotice } from "./WaitingNotice.tsx";
 
 interface ReadFailure {
@@ -148,25 +144,6 @@ function RetryRead({
     >
       {t("workspace.reload")}
     </Button>
-  );
-}
-
-function UnopenedJob({ id, retry }: { readonly id: string; readonly retry: ReactNode }) {
-  const { t } = useTranslation();
-  const pending = useSyncExternalStore(onDropped, () => hasDropped(id));
-  if (!retry) return <div className="flex-1" />;
-  return (
-    <>
-      <header className="flex items-center gap-2 border-b border-line px-4 pt-3 pb-4">
-        <SidebarButton />
-        <h1 className="flex-1 text-title leading-snug font-semibold">{t("frame.workspace")}</h1>
-        {retry}
-      </header>
-      <div role="alert" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-        <p className="text-body text-danger">{t("workspace.readFailed")}</p>
-        {pending ? <p className="text-small text-ink-muted">{t("workspace.pendingDrop")}</p> : null}
-      </div>
-    </>
   );
 }
 
@@ -365,31 +342,59 @@ const stopOf = (turn: Pick<JobActivity, "stopping" | "ignoresStop"> | null | und
   ignoresStop: turn?.ignoresStop === true,
 });
 
-interface JobFeedProps {
-  readonly id: string;
-  readonly application: ReturnType<typeof useLiveApplication>;
-  readonly retry: ReturnType<typeof useJob>["retry"];
+interface PaneProps extends Omit<LiveWorkspaceProps, "route"> {
+  readonly job: ReturnType<typeof useJob>;
+  readonly application: Application | undefined;
+  readonly preview: ReturnType<typeof useAttachmentDialogs>;
 }
 
-/** The application's header and feed, or what stands there before it opened. */
-function JobFeed({ id, application, retry }: JobFeedProps) {
-  if (application === undefined) return <UnopenedJob id={id} retry={retry} />;
+/** What the agent pane holds: the header, and under it the feed with its message box or the side chat. */
+function LiveAgentPane({ id, state, job, application, preview }: PaneProps) {
+  const { view, activity, retry, off, attach } = job;
+  const turn = activity === undefined ? view : activity;
+  const { settings } = state;
   return (
-    <>
-      <AgentHeader application={application} retry={retry} />
-      <Feed key={id} application={application} />
-    </>
+    <AgentPane>
+      {application === undefined ? null : <AgentHeader application={application} retry={retry} />}
+      <SideRoom application={id} {...{ view, settings }} waiting={application?.waiting}>
+        {application === undefined ? (
+          <UnopenedJob id={id} retry={retry} />
+        ) : (
+          <Feed key={id} application={application} />
+        )}
+        <WaitingNotice application={id} />
+        <QueuedComposer
+          application={id}
+          view={view}
+          settings={settings}
+          working={turn?.working === true}
+          takesWords={turn?.takesWords === true}
+          {...{ off, attach }}
+          canSend={sendable}
+          max={MESSAGE_MAX}
+          run={turn?.turnId?.toString()}
+          onSend={sendTo(id)}
+          picker={preview.picker}
+          onPreview={preview.open}
+          dropsOf={view === undefined ? undefined : id}
+          {...stopOf(turn)}
+          onStop={() => window.applycalm.stopJob(id, turn?.turnId, turn?.ignoresStop)}
+          tools={view === undefined || off ? null : <LiveTools id={id} view={view} state={state} />}
+        />
+      </SideRoom>
+    </AgentPane>
   );
 }
 
 /** The Workspace of an application a job link started, with its feed and the real tab. */
 export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
   const job = useJob(id, state.settings);
-  const { view, activity, reload, retry, off, attach } = job;
+  const { view, activity, reload, attach } = job;
   const application = useLiveApplication(job, state.settings);
-  const turn = activity === undefined ? view : activity;
   const covered = useContext(CoveredContext);
   const preview = useAttachmentDialogs();
+  const questions = useSideChat(id);
+  const [{ deleting = false }] = useKept(sides, id);
   const handBack = activity === undefined && application?.handBack === true;
   const refills = application !== undefined && fillsAgain(application);
   const actions = useRunActionsFor(id, view, handBack, { attach, open: preview.open });
@@ -399,34 +404,11 @@ export function LiveWorkspace({ route, id, state }: LiveWorkspaceProps) {
     <RunActionsContext value={actions}>
       <CvKeepContext value={keep}>
         <DraftOwnerContext value={id}>
-          <CoveredContext value={covered || preview.covered}>
+          <CoveredContext value={covered || preview.covered || deleting}>
             <AppFrame screen={route} current="workspace" openId={id} state={state}>
-              <AgentPane>
-                <JobFeed id={id} application={application} retry={retry} />
-                <WaitingNotice application={id} />
-                <QueuedComposer
-                  application={id}
-                  view={view}
-                  settings={state.settings}
-                  working={turn?.working === true}
-                  takesWords={turn?.takesWords === true}
-                  {...{ off, attach }}
-                  canSend={sendable}
-                  max={MESSAGE_MAX}
-                  run={turn?.turnId?.toString()}
-                  onSend={sendTo(id)}
-                  picker={preview.picker}
-                  onPreview={preview.open}
-                  dropsOf={view === undefined ? undefined : id}
-                  {...stopOf(turn)}
-                  onStop={() => window.applycalm.stopJob(id, turn?.turnId, turn?.ignoresStop)}
-                  tools={
-                    view === undefined || off ? null : (
-                      <LiveTools id={id} view={view} state={state} />
-                    )
-                  }
-                />
-              </AgentPane>
+              <SideChatContext value={questions}>
+                <LiveAgentPane {...{ id, state, job, application, preview }} />
+              </SideChatContext>
               <LiveBrowserPane
                 settings={state.settings}
                 application={id}
