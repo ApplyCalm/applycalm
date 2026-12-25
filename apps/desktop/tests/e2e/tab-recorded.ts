@@ -10,7 +10,7 @@ import { nativeImage } from "electron";
 import type { TabRun } from "../../src/main/job-browser.ts";
 import { recorded, type RecordedTurn } from "../../src/main/tab-recorder.ts";
 import { casesOfTab, pressIn, type Tab } from "./tab-box-steps.ts";
-import type { Run } from "./tab-press.ts";
+import { inPage, type Run } from "./tab-press.ts";
 
 /** The colours of recorded.html, as Electron's bitmaps have them: blue, green and red. */
 const COLOURS = {
@@ -174,6 +174,28 @@ async function unread(tab: Tab) {
   return turn.kept();
 }
 
+/** The site shows a step with the date of birth and goes past it by itself, before anything looked. */
+async function passedBy(tab: Tab) {
+  const turn = await begins(tab, "name,birth,name");
+  await inPage(tab.page, "show()");
+  await turn.gets("red");
+  await inPage(tab.page, "show()");
+  await turn.gets("blue");
+  await turn.read();
+  return turn.kept();
+}
+
+/** The site gives the date of birth another name, once a read with recordings off had found it. */
+async function renamed(tab: Tab) {
+  await opens(tab, "birth");
+  await tab.reader.snapshot();
+  await inPage(tab.page, 'theirs.querySelector("label").firstChild.data = "Details "; null');
+  const turn = turnIn(tab);
+  await turn.gets("red");
+  await turn.presses("Nothing");
+  return turn.kept();
+}
+
 /** After a page that asked for a password, another one that asks for nothing. */
 async function nextPage(tab: Tab) {
   const turn = await begins(tab, "name,password");
@@ -253,6 +275,8 @@ export const recordedOfTab = (run: Run): Promise<void> =>
     filled,
     password,
     unread,
+    passedBy,
+    renamed,
     nextPage,
     pressed,
     usedBefore,

@@ -15,6 +15,7 @@
     "./child-tabs": "./src/child-tabs.ts",
     "./downloads": "./src/downloads.ts",
     "./elements": "./src/elements.ts",
+    "./fields-shown": "./src/fields-shown.ts",
     "./form-answers": "./src/form-answers.ts",
     "./first-page": "./src/first-page.ts",
     "./find": "./src/find.ts",

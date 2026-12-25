@@ -41,6 +41,22 @@ void test(
   },
 );
 
+void test(
+  "a step with the person's date of birth that the site shows for a moment is not kept",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await seen("passedBy"), goesOn("blue"));
+  },
+);
+
+void test(
+  "a field found the person's before the recording began keeps its page out under another name",
+  LIMIT,
+  async () => {
+    assert.deepEqual(await seen("renamed"), goesOn());
+  },
+);
+
 void test("the page after one with a password is kept again", LIMIT, async () => {
   assert.deepEqual(await seen("nextPage"), goesOn("blue", "green"));
 });
