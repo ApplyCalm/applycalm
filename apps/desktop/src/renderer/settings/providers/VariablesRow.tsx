@@ -8,7 +8,7 @@ import type { SavedVariable } from "../../../shared/tool-setup.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
 import type { ToolSetupProps } from "./ToolSetupRows.tsx";
-import type { ToolKept } from "./use-tool-setup.ts";
+import { keyOfSetup, namedSetup, type ToolKept } from "./use-tool-setup.ts";
 import {
   changed,
   hasSavedSecret,
@@ -36,8 +36,9 @@ const MOST = 100;
  * The rows as the person edits them. What another control saves, as Reset does, takes their place
  * once no change of theirs is still on its way.
  */
-function useRows({ id, setups }: ToolSetupProps, encrypts: boolean) {
-  const saved = setups.of(id).variables ?? NONE;
+function useRows(props: ToolSetupProps, encrypts: boolean) {
+  const { setups } = props;
+  const saved = setups.of(keyOfSetup(props)).variables ?? NONE;
   const [rows, setRows] = useState<Rows>(() => rowsOf(saved));
   const [seen, setSeen] = useState(saved);
   const [saving, count] = useState(0);
@@ -54,7 +55,7 @@ function useRows({ id, setups }: ToolSetupProps, encrypts: boolean) {
     const save = async () => {
       count((many) => many + 1);
       const became = await setups.change({
-        provider: id,
+        ...namedSetup(props),
         variables: sent.map(({ variable }) => variable),
       });
       setAnswer(became);
@@ -155,6 +156,7 @@ function VariableItem(props: VariableItemProps) {
     <li
       className="flex flex-col gap-2 border-t border-line pt-3 first:border-t-0 first:pt-0"
       data-part="variable"
+      data-unsaved={props.valueNote === undefined ? undefined : ""}
       {...focus}
     >
       <DraftField

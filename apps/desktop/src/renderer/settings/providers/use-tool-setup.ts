@@ -1,18 +1,32 @@
 import { useEffect, useState } from "react";
-import type { ProviderId } from "../../../shared/providers.ts";
+import type { ProviderId, ToolKey } from "../../../shared/providers.ts";
 import type { ToolCheck } from "../../../shared/tool-calls.ts";
 import { type ToolChange, type ToolSetup, toolSetupOf } from "../../../shared/tool-setup.ts";
 import type { SettingsState } from "../../use-settings.ts";
 import { useWindowReturn } from "./use-installations.ts";
 
+/** A provider's own setup, or the one the person added to it, by its id in `account`. */
+export interface SetupRef {
+  readonly id: ProviderId;
+  readonly account?: string | null | undefined;
+}
+
+export const keyOfSetup = ({ id, account }: SetupRef): ToolKey => account ?? id;
+
+/** The part of a change to its tool that names the setup. */
+export const namedSetup = ({ id, account }: SetupRef) => ({
+  provider: id,
+  ...(account ? { setup: account } : {}),
+});
+
 /** What became of a change: kept, not kept, or refused as nothing here can encrypt a value. */
 export type ToolKept = "saved" | "failed" | "noEncryption";
 
-/** What a provider's page needs to show and change how its tool is started. */
+/** What a provider's page needs to show and change how its tool is started, each setup by its key. */
 export interface ToolSetups {
-  readonly of: (id: ProviderId) => ToolSetup;
+  readonly of: (key: ToolKey) => ToolSetup;
   readonly change: (change: ToolChange) => Promise<ToolKept>;
-  readonly check: (id: ProviderId) => Promise<ToolCheck>;
+  readonly check: (key: ToolKey) => Promise<ToolCheck>;
   /** The file or folder the person picks, or undefined when they cancel. */
   readonly browse: (kind: "file" | "folder") => Promise<string | undefined>;
 }
@@ -25,12 +39,12 @@ async function browse(kind: "file" | "folder"): Promise<string | undefined> {
   return picked.kind === "chosen" ? picked.path : undefined;
 }
 
-const checkTool = (id: ProviderId) => window.applycalm.checkTool(id);
+const checkTool = (key: ToolKey) => window.applycalm.checkTool(key);
 
 /** The saved settings of each tool. `changed` hears of a change that was kept. */
 export function useToolSetups(
   { settings, saveWith }: Pick<SettingsState, "settings" | "saveWith">,
-  changed: (id: ProviderId) => void,
+  changed: (key: ToolKey) => void,
 ): ToolSetups {
   const change = async (next: ToolChange): Promise<ToolKept> => {
     let refused = false;
@@ -41,19 +55,19 @@ export function useToolSetups(
     });
     if (refused) return "noEncryption";
     if (!kept) return "failed";
-    changed(next.provider);
+    changed(next.setup ?? next.provider);
     return "saved";
   };
-  return { of: (id) => toolSetupOf(settings, id), change, check: checkTool, browse };
+  return { of: (key) => toolSetupOf(settings, key), change, check: checkTool, browse };
 }
 
 /**
  * What is wrong with the saved fields now, looked at as the page opens, after each change and as
  * the person comes back to the window, as from putting a missing file in its place. The last answer
- * about the provider stays until the next one.
+ * about the setup stays until the next one.
  */
-export function useToolCheck(setups: ToolSetups, id: ProviderId): ToolCheck | "failed" | undefined {
-  const [found, show] = useState<{ look: string; id: ProviderId; check: ToolCheck | "failed" }>();
+export function useToolCheck(setups: ToolSetups, id: ToolKey): ToolCheck | "failed" | undefined {
+  const [found, show] = useState<{ look: string; id: ToolKey; check: ToolCheck | "failed" }>();
   const visit = useWindowReturn(true);
   const { check } = setups;
   const look = JSON.stringify([setups.of(id), visit]);
@@ -74,7 +88,7 @@ export function useToolCheck(setups: ToolSetups, id: ProviderId): ToolCheck | "f
 }
 
 /** Whether a locked value saved for the tool can't be read, so no start of it works. */
-export function useUnreadable(setups: ToolSetups, id: ProviderId): boolean {
+export function useUnreadable(setups: ToolSetups, id: ToolKey): boolean {
   const check = useToolCheck(setups, id);
   return typeof check === "object" && check.unreadable.length > 0;
 }

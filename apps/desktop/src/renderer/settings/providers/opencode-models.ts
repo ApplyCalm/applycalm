@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { accountOfKey, type ToolKey } from "../../../shared/providers.ts";
 import type { ModelSource, OpenCodeModels } from "../../../shared/settings.ts";
 import { knownOpenCode, useKnownProviders } from "../../known-providers.ts";
 
 type Catalog = OpenCodeModels | "failed" | "checking";
 
 type ReadResult = OpenCodeModels | "failed";
-let pending: Promise<ReadResult> | undefined;
+const pending = new Map<ToolKey, Promise<ReadResult>>();
 
 // A new page can miss a change of account while the old page's check is still running.
-const read = () =>
-  window.applycalm.getOpenCodeModels("refreshDirect").catch(() => "failed" as const);
+async function read(key: ToolKey): Promise<ReadResult> {
+  const account = accountOfKey(key);
+  const request =
+    account === null ? "refreshDirect" : ({ account, read: "refreshDirect" } as const);
+  return window.applycalm.getOpenCodeModels(request).catch(() => "failed" as const);
+}
 
 // OpenCode can read the old connections before the person returns from sign-in.
 // Keep the focus listener with the shared read even if the picker closes and reopens.
-async function readDirect(): Promise<ReadResult> {
-  let latest = read();
+async function readDirect(key: ToolKey): Promise<ReadResult> {
+  let latest = read(key);
   const returned = () => {
-    latest = read();
+    latest = read(key);
   };
   window.addEventListener("focus", returned);
   try {
@@ -27,39 +32,63 @@ async function readDirect(): Promise<ReadResult> {
     }
   } finally {
     window.removeEventListener("focus", returned);
-    pending = undefined;
+    pending.delete(key);
   }
 }
 
-/** `generation` counts the checks of every tool, each of which asks for the models again. */
-export function useOpenCodeModels(source: ModelSource | undefined, generation = 0) {
+/** The read of the setup of `key` that is under way, or a new one. */
+function direct(key: ToolKey): Promise<ReadResult> {
+  const running = pending.get(key) ?? readDirect(key);
+  pending.set(key, running);
+  return running;
+}
+
+type Catalogs = Partial<Record<ToolKey, { readonly request: object; readonly catalog: Catalog }>>;
+
+/**
+ * The models of `source` in the setup of each of `keys`. `generation` counts the checks of every
+ * tool, each of which asks for the models again.
+ */
+export function useOpenCodeModels(source: ModelSource, keys: readonly ToolKey[], generation = 0) {
   const [attempt, setAttempt] = useState(0);
-  const request = useMemo(() => ({ source, attempt, generation }), [source, attempt, generation]);
-  const [answer, setAnswer] = useState<{ request: typeof request; catalog: Catalog }>();
-  const [direct, keep] = useState<OpenCodeModels>();
-  const last = knownOpenCode(useKnownProviders());
+  const ids = keys.join("\n");
+  const request = useMemo(
+    () => ({ source, ids, attempt, generation }),
+    [source, ids, attempt, generation],
+  );
+  const [answers, setAnswers] = useState<Catalogs>({});
+  const [lists, keep] = useState<Partial<Record<ToolKey, OpenCodeModels>>>({});
+  const known = useKnownProviders();
   const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
   useEffect(() => {
-    if (!request.source) return undefined;
     let active = true;
-    const show = (catalog: ReadResult) => {
+    const show = (key: ToolKey, catalog: ReadResult) => {
       if (!active) return;
       if (request.source === "direct") window.addEventListener("focus", retry);
-      if (request.source === "direct" && typeof catalog !== "string") keep(catalog);
-      setAnswer({ request, catalog });
+      if (request.source === "direct" && typeof catalog !== "string")
+        keep((all) => ({ ...all, [key]: catalog }));
+      setAnswers((all) => ({ ...all, [key]: { request, catalog } }));
     };
-    if (request.source === "direct") {
-      pending ??= readDirect();
-      void pending.then(show);
-    } else void window.applycalm.getOpenCodeModels(request.source).then(show, () => show("failed"));
+    for (const key of request.ids.split("\n").filter(Boolean)) {
+      const asked =
+        request.source === "direct"
+          ? direct(key)
+          : window.applycalm.getOpenCodeModels(request.source).catch(() => "failed" as const);
+      void asked.then((catalog) => show(key, catalog));
+    }
     return () => {
       active = false;
       window.removeEventListener("focus", retry);
     };
   }, [request, retry]);
   return {
-    direct: direct ?? (source === "direct" ? last : undefined),
-    catalog: answer?.request === request ? answer.catalog : ("checking" as const),
+    viewOf: (key: ToolKey) => {
+      const answer = answers[key];
+      return {
+        direct: lists[key] ?? (source === "direct" ? knownOpenCode(known, key) : undefined),
+        catalog: answer?.request === request ? answer.catalog : ("checking" as const),
+      };
+    },
     retry,
   };
 }

@@ -23,21 +23,29 @@ export interface CliProps {
 
 interface CliRowsProps extends CliProps, PickerAccess {
   readonly provider: CliProvider;
+  /** The setup the person added, whose page this is. */
+  readonly account?: string | undefined;
   readonly installed: boolean;
   readonly generation?: number | undefined;
 }
 
 /** The models of a provider with its own command line tool, and the one ApplyCalm uses by default. */
 export function CliRows(props: CliRowsProps) {
-  const { provider, installed, pickerState, generation } = props;
-  const { viewOf, waiting, retry } = useCliModels([provider], installed, { generation });
-  const view = viewOf(provider);
+  const { provider, account, installed, pickerState, generation } = props;
+  const key = account ?? provider;
+  const { viewOf, waiting, retry } = useCliModels([key], installed, { generation });
+  const view = viewOf(key);
   if (!installed) return null;
   return (
     <>
-      <CliAccount provider={provider} view={view} waiting={waiting(provider)} />
+      <CliAccount provider={provider} account={account} view={view} waiting={waiting(key)} />
       {view === "loading" || view.state === "signedOut" ? null : view.models.length === 0 ? (
-        <NoModelsRow provider={provider} state={view.state} retry={() => retry(provider)} />
+        <NoModelsRow
+          provider={provider}
+          account={account}
+          state={view.state}
+          retry={() => retry(key)}
+        />
       ) : (
         <LoadedCli {...props} models={view.models} />
       )}
@@ -48,14 +56,15 @@ export function CliRows(props: CliRowsProps) {
 
 interface NoModelsProps {
   readonly provider: CliProvider;
+  readonly account?: string | undefined;
   readonly state: CliCatalog["state"];
   readonly retry: () => void;
 }
 
 /** The Model row of a tool that lists none: why, unless the Account row says it, and a new check. */
-export function NoModelsRow({ provider, state, retry }: NoModelsProps) {
+export function NoModelsRow({ provider, account, state, retry }: NoModelsProps) {
   const { t } = useTranslation();
-  const told = asksSignIn(useProviderSignIn(provider).state) && state === "failed";
+  const told = asksSignIn(useProviderSignIn(account ?? provider).state) && state === "failed";
   return (
     <SettingsRow
       title={t("settings.providers.modelRow")}

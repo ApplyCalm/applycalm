@@ -1,33 +1,28 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Agent } from "../../shared/job.ts";
-import { usePiModels } from "../settings/providers/pi-models.ts";
-import { useWindowReturn } from "../settings/providers/use-installations.ts";
-import { useOpenCodeModels } from "../settings/providers/opencode-models.ts";
 import { type AccountColour } from "../../shared/account-look.ts";
-import {
-  isOpenCodeChoice,
-  isPiModelId,
-  type OpenCodeModels,
-  type MenuProvider,
-} from "../../shared/settings.ts";
+import type { ProviderId } from "../../shared/providers.ts";
+import type { MenuProvider } from "../../shared/settings.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { type Coloured, colourIn } from "../colour-in.ts";
 import { providerName } from "../settings/providers/provider-words.ts";
 import type { PickChoice, PickPart } from "./AgentTraits.tsx";
 import { isCodexSource, pendingPicks, sourceOf } from "./pending-picks.ts";
 import { modelRows, onAccount, ready } from "./agent-pick.ts";
+import { cliChoices, cliNotes, type CliPicker, cliStatus, useCliPicker } from "./cli-picker.ts";
+import { type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
 import {
-  cliChoices,
-  cliNotes,
-  type CliPicker,
-  cliStatus,
-  isCliSource,
-  useCliPicker,
-} from "./cli-picker.ts";
-import { accountOf, type AccountStatus, type Catalogs, useCatalogs } from "./codex-catalogs.ts";
+  directChoices,
+  type DirectPicker,
+  directStatus as directStatusOf,
+  offersDirect,
+  offersPi,
+  useDirectPicker,
+} from "./direct-picker.ts";
 import { useInMenu } from "./in-menu.ts";
 import { toolInUse } from "./tool-in-use.ts";
+import { addedTo, cliOfSource, entrySource, keyOf, onSetup, setupOf } from "./sources.ts";
 import { type FavoriteModel, useFavorites } from "./model-favorites.ts";
 import { starredGroups } from "./starred-models.ts";
 
@@ -35,7 +30,7 @@ export interface Source {
   readonly id: string;
   readonly name: string;
   readonly kind: "model" | "openCode" | "pi" | "cli";
-  /** The colour the person gave a Codex account in Settings. */
+  /** The colour the person gave the setup in Settings. */
   readonly colour?: AccountColour | undefined;
 }
 
@@ -64,35 +59,33 @@ export interface ModelProps extends Coloured {
   readonly piModel?: string | undefined;
   readonly directModel?: string | undefined;
   readonly cliModel?: string | undefined;
+  /** The setup new applications start on. Omitted, its provider's own. */
+  readonly agentSetup?: string | undefined;
 }
 
-const offersPi = (props: ModelProps) => !!(props.piInPicker || props.agent.pi || props.piModel);
 /** Codex off the menu stays in it while the application or new ones run on it. */
 const offersCodex = (props: ModelProps) =>
   !props.offMenu?.includes("codex") ||
   isCodexSource(sourceOf(props.agent)) ||
   !(props.piModel || props.directModel || props.cliModel);
-const offersDirect = (props: ModelProps) =>
-  !!(props.directInPicker || props.agent.openCode || props.directModel);
 
 function useSources(props: ModelProps, cli: CliPicker): Source[] {
-  const { accounts } = props;
   const { t } = useTranslation();
-  const codex: Source[] = [
-    { id: "codex", name: t("composer.ownCodex"), kind: "model" },
-    ...accounts.map(({ id, name }) => ({ id, name, kind: "model" as const })),
+  const each = (provider: ProviderId, kind: Source["kind"]): Source[] => [
+    {
+      id: entrySource(provider),
+      name: provider === "codex" ? t("composer.ownCodex") : providerName(t, provider),
+      kind,
+    },
+    ...addedTo(props, provider).map(({ id, name }) => ({ id, name, kind })),
   ];
-  const sources = offersCodex(props) ? codex : [];
-  if (offersDirect(props))
-    sources.push({
-      id: "openCode",
-      name: t("settings.providers.names.opencode"),
-      kind: "openCode",
-    });
-  if (offersPi(props))
-    sources.push({ id: "pi", name: t("settings.providers.names.pi"), kind: "pi" });
-  for (const id of cli.providers) sources.push({ id, name: providerName(t, id), kind: "cli" });
-  return sources.map((source) => ({ ...source, colour: colourIn(props, source.id) }));
+  const sources = [
+    ...(offersCodex(props) ? each("codex", "model") : []),
+    ...(offersDirect(props) ? each("opencode", "openCode") : []),
+    ...(offersPi(props) ? each("pi", "pi") : []),
+    ...cli.providers.flatMap((provider) => each(provider, "cli")),
+  ];
+  return sources.map((source) => ({ ...source, colour: colourIn(props, keyOf(source.id)) }));
 }
 
 export const selected = (agent: Agent, item: Item) =>
@@ -116,7 +109,7 @@ export function changeFor(
   unset = false,
 ): Partial<Agent> | undefined {
   const latest = pending ?? agent;
-  const account = accountOf(item.source.id);
+  const account = setupOf(item.source.id);
   if (selected(latest, item)) {
     if (!unset || pending !== undefined) return undefined;
     // Named whole, as the next click compares with this pick before Settings has it.
@@ -124,9 +117,11 @@ export function changeFor(
   }
   if (item.kind === "account" && isCodexSource(sourceOf(latest))) return onAccount(latest, account);
   const model = item.value || null;
-  if (item.kind === "pi") return { pi: true, model };
-  if (item.kind === "openCode") return { openCode: true, model };
-  if (isCliSource(item.source)) return { cli: item.source.id, model };
+  const setup = onSetup(item.source.id);
+  if (item.kind === "pi") return { pi: true, ...setup, model };
+  if (item.kind === "openCode") return { openCode: true, ...setup, model };
+  const cli = cliOfSource(item.source.id);
+  if (cli) return { cli, ...setup, model };
   return { account, model: item.kind === "account" ? null : model };
 }
 
@@ -149,67 +144,16 @@ export function combinedStatus(
   return first === "loading" || second === "loading" ? "loading" : (first ?? second);
 }
 
-function catalogStatus(enabled: boolean, result: OpenCodeModels | "checking" | "failed") {
-  if (!enabled || typeof result !== "string") return undefined;
-  return result === "checking" ? ("loading" as const) : ("failed" as const);
-}
-
-function useDirectCatalogs(props: ModelProps, open: boolean, favorites: readonly FavoriteModel[]) {
-  const pi = open && offersPi(props);
-  const direct = open && offersDirect(props);
-  const visit = useWindowReturn(offersPi(props) && !props.settingsOpen);
-  const {
-    models,
-    previous,
-    retry: retryPi,
-  } = usePiModels(pi, props.piModel, props.settingsOpen, visit);
-  const {
-    catalog,
-    direct: last,
-    retry: retryOpenCode,
-  } = useOpenCodeModels(direct ? "direct" : undefined);
-  const piStatus = catalogStatus(pi, models);
-  const openCodeStatus = catalogStatus(direct, catalog);
-  const savedOpenCode =
-    openCodeStatus && !last
-      ? favorites.flatMap(({ source, model }) =>
-          source === "openCode" && isOpenCodeChoice({ source: "direct", model }) ? [model] : [],
-        )
-      : [];
-  return {
-    retryPi,
-    retryOpenCode,
-    savedPi: pi
-      ? favorites.flatMap(({ source, model }) =>
-          source === "pi" && isPiModelId(model) ? [model] : [],
-        )
-      : [],
-    savedOpenCode,
-    piStatus,
-    openCodeStatus,
-    piSignIn: pi && typeof models !== "string" && !models.length,
-    signIn: direct && typeof catalog !== "string" && !catalog.length,
-    pi: models === "checking" && previous ? previous : typeof models === "string" ? [] : models,
-    openCode: last,
-  };
-}
-
-type DirectCatalogs = ReturnType<typeof useDirectCatalogs>;
-
+/** Where the setups of `view` stand together: Codex's accounts, Pi's, OpenCode's and one tool's. */
 function viewStatus(
-  view: string,
-  saved: readonly Source[],
-  catalogs: DirectCatalogs,
+  sources: readonly Source[],
+  catalogs: DirectPicker,
   { cli, ...account }: AccountStatus & { readonly cli?: ReturnType<typeof cliStatus> },
 ) {
-  const includes = (id: string) =>
-    view === "all" ||
-    view === id ||
-    (view === "favorites" && saved.some((source) => source.id === id));
-  const pi = includes("pi") ? catalogs.piStatus : undefined;
-  const openCode = includes("openCode") ? catalogs.openCodeStatus : undefined;
+  const direct = directStatusOf(sources, catalogs);
   const cliFailed = cli !== undefined && cli.state !== "loading" && cli.state !== "models";
   return {
+    ...direct,
     codex: account.codex,
     firstRead: account.firstRead,
     checkingCodex: account.checking,
@@ -218,42 +162,41 @@ function viewStatus(
     folderUnusable: account.folderUnusable,
     codexFailed: account.failed,
     retry:
-      account.retry || pi === "failed" || openCode === "failed" || cliFailed
+      account.retry || direct.retry || cliFailed
         ? () => {
             account.retry?.();
             cli?.retry();
-            if (pi === "failed") catalogs.retryPi();
-            if (openCode === "failed") catalogs.retryOpenCode();
+            direct.retry?.();
           }
         : undefined,
-    status: cli?.state === "loading" ? cli.state : combinedStatus(pi, openCode),
+    status: cli?.state === "loading" ? cli.state : direct.status,
     cli,
-    pi: pi === "failed",
-    openCode: openCode === "failed",
-    checkingOpenCode: openCode === "loading",
-    piSignIn: includes("pi") && catalogs.piSignIn,
-    signIn: includes("openCode") && catalogs.signIn,
   };
 }
 
-const hiddenCodex = (props: ModelProps) =>
-  offersCodex(props) ? [] : ["codex", ...props.accounts.map(({ id }) => id)];
+/** The setups in Settings whose provider is off the menu now. */
+const hiddenSources = (props: ModelProps, sources: readonly Source[]) =>
+  ["codex", ...[...props.accounts, ...(props.setups ?? [])].map(({ id }) => id)].filter(
+    (id) => !sources.some((source) => source.id === id),
+  );
 
 // A hidden provider or a missing connection tells us nothing about its saved models.
 export function keepFavorites(
   entries: readonly FavoriteModel[],
   groups: readonly ItemGroup[],
-  catalogs: Pick<DirectCatalogs, "pi" | "openCode">,
-  /** The Codex accounts while Codex is off the menu, and none while it is on it. */
+  catalogs: Pick<DirectPicker, "piOf" | "openCodeOf">,
   hidden: readonly string[],
 ) {
   return entries.filter(({ source, model }) => {
     const group = groups.find(({ id }) => id === source);
     const item = group?.items.find((entry) => entry.value === model);
-    if (item && (source !== "pi" || !item.unavailable)) return true;
-    if (isCodexSource(source)) return hidden.includes(source);
-    if (!group) return true;
-    const models = source === "pi" ? catalogs.pi : catalogs.openCode;
+    const pi = entrySource(source) === "pi";
+    if (item && (!pi || !item.unavailable)) return true;
+    // One of a setup the person removed goes, as no list can name it again.
+    if (isCodexSource(source) || (!group && setupOf(source) !== null))
+      return hidden.includes(source);
+    if (!group || cliOfSource(source)) return true;
+    const { models } = pi ? catalogs.piOf(source) : catalogs.openCodeOf(source);
     return !models?.some(({ id }) => id.split("/")[0] === model.split("/")[0]);
   });
 }
@@ -276,10 +219,10 @@ export function useModelBrowser(
     ({ id }) => everyAccount || id === current || id === tab || holdsStar(id),
   );
   const { catalogs, statusOf } = useCatalogs(read, active, open);
-  const direct = useDirectCatalogs(props, open, favorites.entries);
+  const direct = useDirectPicker(props, open, favorites.entries);
   const choices = (source: Source) =>
-    isCliSource(source)
-      ? cliChoices(source, props, cli, favorites.entries)
+    source.kind === "cli"
+      ? cliChoices(source.id, props, cli, favorites.entries)
       : directChoices(source, props, direct);
   const groups = useInMenu(useGroups(props, sources, catalogs, choices), props, favorites.entries);
   const starred = starredGroups(groups.models, favorites);
@@ -291,22 +234,22 @@ export function useModelBrowser(
   const catalog = catalogs[current] ?? "loading";
   const check = view === "all" ? current : view;
   const visible = view === "favorites" ? saved : sources.filter(({ id }) => id === check);
-  const directStatus = viewStatus(view, saved, direct, {
-    ...statusOf(visible),
-    cli: cliStatus(view, cli),
-  });
-  const searchDirect = viewStatus("all", saved, direct, statusOf(active));
-  const status = combinedStatus(directStatus.status, directStatus.codex);
-  const searchStatus = combinedStatus(searchDirect.status, searchDirect.codex);
-  const retained = keepFavorites(favorites.entries, groups.models, direct, hiddenCodex(props));
+  const inView = view === "all" ? sources : visible;
+  const said = withStatus(
+    viewStatus(inView, direct, { ...statusOf(visible), cli: cliStatus(view, cli) }),
+    viewStatus(sources, direct, statusOf(active)),
+  );
+  const retained = keepFavorites(
+    favorites.entries,
+    groups.models,
+    direct,
+    hiddenSources(props, sources),
+  );
   return {
     catalog,
     ...cliNotes(props.agent, cli),
     tool: toolInUse(props.agent, cli, direct),
-    directStatus,
-    searchDirect,
-    status,
-    searchStatus,
+    ...said,
     sources,
     searchGroups,
     shown: view === "favorites" ? starred : shown,
@@ -319,6 +262,16 @@ export function useModelBrowser(
     ...picks,
   };
 }
+
+type ViewStatus = ReturnType<typeof viewStatus>;
+
+/** What the setups in view say, and what those a search looks through say. */
+const withStatus = (directStatus: ViewStatus, searchDirect: ViewStatus) => ({
+  directStatus,
+  searchDirect,
+  status: combinedStatus(directStatus.status, directStatus.codex),
+  searchStatus: combinedStatus(searchDirect.status, searchDirect.codex),
+});
 
 function visibleGroups(
   groups: ReturnType<typeof useGroups>,
@@ -347,31 +300,6 @@ function visibleGroups(
 }
 
 export type ModelBrowser = ReturnType<typeof useModelBrowser>;
-
-function directChoices(source: Source, props: ModelProps, catalogs: DirectCatalogs): PickChoice[] {
-  const pi = source.kind === "pi";
-  const checking = pi && catalogs.piStatus === "loading";
-  const configured = pi ? props.piModel : props.directModel;
-  const current = source.id === sourceOf(props.agent) ? props.agent.model : null;
-  const models = pi ? catalogs.pi : catalogs.openCode;
-  const names = new Map((models ?? []).map(({ id, name }) => [id, name]));
-  const saved = pi ? catalogs.savedPi : catalogs.savedOpenCode;
-  const defaults = checking ? [] : [configured, current];
-  return [...new Set([...defaults, ...names.keys(), ...saved])].flatMap((value) => {
-    if (!value) return [];
-    return [
-      {
-        value,
-        label: value,
-        fromCodex: true,
-        alias: names.get(value),
-        unavailable: pi
-          ? checking || (value !== configured && value !== current && !names.has(value))
-          : catalogs.openCodeStatus !== undefined || !names.has(value),
-      },
-    ];
-  });
-}
 
 function useGroups(
   props: ModelProps,

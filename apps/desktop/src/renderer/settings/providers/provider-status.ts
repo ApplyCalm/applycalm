@@ -1,4 +1,9 @@
-import type { ProviderId, ProviderOverview, ProvidersOverview } from "../../../shared/providers.ts";
+import type {
+  ProviderId,
+  ProviderOverview,
+  ProvidersOverview,
+  ToolKey,
+} from "../../../shared/providers.ts";
 import type { CodexOverview } from "../../../shared/settings-info.ts";
 import type { ProviderStatus } from "./provider-words.ts";
 
@@ -25,8 +30,9 @@ export function codexStatus(codex: CodexView): ProviderStatus {
 }
 
 /** What the list shows before the check answers: each provider, with nothing known. */
-const unknown = (id: ProviderId): ProviderOverview => ({
+const unknown = (id: ProviderId, account: string | null): ProviderOverview => ({
   id,
+  ...(account === null ? {} : { account }),
   state: "missing",
   version: "",
   binaryPath: null,
@@ -35,7 +41,19 @@ const unknown = (id: ProviderId): ProviderOverview => ({
   installable: false,
 });
 
-export function overviewOf(read: ProvidersRead, id: ProviderId): ProviderOverview {
-  if (read === "checking" || read === "failed") return unknown(id);
-  return read.providers.find((provider) => provider.id === id) ?? unknown(id);
+/** Whether `overview` is of the setup of `key`, its provider's own among them. */
+export const isOverviewOf =
+  (key: ToolKey) =>
+  ({ id, account }: Pick<ProviderOverview, "id" | "account">): boolean =>
+    (account ?? id) === key;
+
+/** What `read` says of the provider's own setup, or of the one the person added as `account`. */
+export function overviewOf(
+  read: ProvidersRead,
+  id: ProviderId,
+  account: string | null = null,
+): ProviderOverview {
+  const nothing = unknown(id, account);
+  if (read === "checking" || read === "failed") return nothing;
+  return read.providers.find(isOverviewOf(account ?? id)) ?? nothing;
 }

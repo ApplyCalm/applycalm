@@ -57,7 +57,7 @@ interface NameProps {
 }
 
 /**
- * An agent by its Codex account, then each part it runs that is not Codex's own: the model, the
+ * An agent by its account, then each part it runs that is not Codex's own: the model, the
  * reasoning effort and a speed other than Standard. On a button the account's name gives way first.
  */
 export function AgentName(props: NameProps) {
@@ -67,7 +67,8 @@ export function AgentName(props: NameProps) {
   const speeds = useSpeedWords();
   const { effort, serviceTier } = agent;
   const model = shownModel(agent);
-  const runner = runnerName(t, agent);
+  // The button has the provider's mark beside the name.
+  const runner = runnerName(t, agent, picker);
   const name = modelFirst ?? runner;
   const drawn = picker && isFast(serviceTier);
   const parts: readonly (readonly [string, string | undefined, string])[] = [

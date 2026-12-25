@@ -178,11 +178,16 @@ export function ToolSignInButtons({ view, waiting = false }: ButtonsProps) {
 /** The whole sign-in in one block, where no row holds its parts. */
 export function ToolSignIn({
   provider,
+  account = null,
   told,
   waiting = false,
-}: Pick<WordsProps, "provider" | "told"> & Pick<ButtonsProps, "waiting">) {
+}: Pick<WordsProps, "provider" | "told"> &
+  Pick<ButtonsProps, "waiting"> & {
+    /** The setup the person added to it, or null for its own. */
+    readonly account?: string | null | undefined;
+  }) {
   const { t } = useTranslation();
-  const view = useProviderSignIn(provider);
+  const view = useProviderSignIn(account ?? provider);
   const { words, part } = useKeptFocus();
   const { state } = view;
   // A sign-in from before this block showed does not make the tool signed in now.

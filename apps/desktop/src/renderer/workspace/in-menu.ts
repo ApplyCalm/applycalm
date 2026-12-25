@@ -5,11 +5,9 @@ import type { Agent } from "../../shared/job.ts";
 import { hiddenOf, inOrder, type MenuModels } from "../../shared/menu-models.ts";
 import { MenuModelsContext } from "../menu-models.ts";
 import type { FavoriteModel } from "./model-favorites.ts";
-import { isCodexSource, sourceOf } from "./pending-picks.ts";
+import { sourceOf } from "./pending-picks.ts";
 import type { Item, ItemGroup, ModelProps } from "./picker-models.ts";
-
-/** Codex's entry covers every account. */
-const entrySource = (id: string): string => (isCodexSource(id) ? "codex" : id);
+import { entrySource } from "./sources.ts";
 
 /** Why the menu lists a model even when the person hid it. */
 export type Stays = "default" | "inUse" | "favorite";

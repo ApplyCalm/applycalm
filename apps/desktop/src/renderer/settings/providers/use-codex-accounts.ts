@@ -3,14 +3,14 @@ import { type AccountColour, type AccountLook } from "../../../shared/account-lo
 import {
   type CodexAccount,
   type CodexAccountAdd,
-  type CodexAccountAdded,
   type Settings,
   showsDetails,
 } from "../../../shared/settings.ts";
 import type { SettingsState } from "../../use-settings.ts";
-import type { AddOutcome } from "./AddAccountDialog.tsx";
+import type { AddOutcome } from "./add-problem.ts";
 import type { AccountsView } from "./ProvidersSection.tsx";
 import type { CodexView } from "./provider-status.ts";
+import { addThrough } from "./use-setup-actions.ts";
 import type { useSignOut } from "./use-sign-out.ts";
 
 /** Codex's check in `account`'s home, or in the person's own home when null. */
@@ -222,21 +222,7 @@ export function useAccountActions(
   const { saveWith } = state;
   const onAddAccount = useCallback(
     async (request: CodexAccountAdd): Promise<AddOutcome> => {
-      // In turn with the other changes, so the answer cannot bring back an account removed since.
-      const answer: { added?: CodexAccountAdded; failure?: unknown } = {};
-      const kept = await saveWith(async () => {
-        try {
-          answer.added = await window.applycalm.addCodexAccount(request);
-        } catch (error: unknown) {
-          // The form says no account was added, so the page does not say that the save failed.
-          answer.failure = error;
-          return undefined;
-        }
-        return answer.added.kind === "added" ? answer.added.settings : undefined;
-      });
-      const { added, failure } = answer;
-      if (!kept || added === undefined)
-        throw new Error("The Codex account was not added.", { cause: failure });
+      const added = await addThrough(saveWith, () => window.applycalm.addCodexAccount(request));
       if (added.kind !== "added") return added.kind;
       location.hash = `settings/codex/${added.id}`;
       // A home ApplyCalm made has no sign-in yet. A home the person named has its own.

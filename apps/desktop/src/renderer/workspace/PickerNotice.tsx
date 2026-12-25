@@ -6,6 +6,7 @@ import { lostLevel } from "../settings/providers/codex-traits.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
 import { isCodexSource } from "./pending-picks.ts";
 import type { ModelBrowser } from "./picker-models.ts";
+import { cliOfSource, entrySource } from "./sources.ts";
 
 interface NoticeProps {
   readonly browser: ModelBrowser;
@@ -21,7 +22,9 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
   const language = useLanguage();
   const list = search.query.trim() ? browser.searchGroups : browser.shown;
   const names = (id: string) => {
-    const models = list.find((group) => group.id === id)?.items ?? [];
+    const models = list
+      .filter((group) => entrySource(group.id) === id)
+      .flatMap(({ items }) => items);
     const vendors = [...new Set(models.map((item) => item.value.split("/")[0] ?? item.value))];
     return new Intl.ListFormat(language, { type: "disjunction" }).format(vendors);
   };
@@ -29,7 +32,9 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
   const direct = names("openCode");
   // Every company whose model can be picked here, or else the one in use.
   const offered = cliProviders.filter((id) =>
-    list.some((group) => group.id === id && group.items.some((item) => !item.unavailable)),
+    list.some(
+      (group) => cliOfSource(group.id) === id && group.items.some((item) => !item.unavailable),
+    ),
   );
   const [cli = agent.cli, ...others] = offered;
   const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(

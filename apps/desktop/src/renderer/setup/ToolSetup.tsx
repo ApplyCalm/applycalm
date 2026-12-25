@@ -12,13 +12,11 @@ import {
   StatusRow,
   useCodexWords,
 } from "../settings/providers/CodexDetail.tsx";
-import { foundWords, InstallButtons, NoticeLine } from "../settings/providers/ProviderDetail.tsx";
+import { foundWords, InstallButtons, NoticeLine } from "../settings/providers/DetailParts.tsx";
 import { overviewOf } from "../settings/providers/provider-status.ts";
 import { cliWords } from "../settings/providers/provider-words.ts";
-import {
-  codexPageProps,
-  type ProvidersSectionProps,
-} from "../settings/providers/ProvidersSection.tsx";
+import { codexPageProps } from "../settings/providers/codex-page.ts";
+import type { ProvidersSectionProps } from "../settings/providers/ProvidersSection.tsx";
 import { TrainingNote } from "../workspace/TrainingNote.tsx";
 import { SettingsRow } from "../settings/providers/SettingsRow.tsx";
 import { type AiTool, codexInUse, codexState } from "./ai-tools.ts";

@@ -2,10 +2,11 @@ import { useRef, useState } from "react";
 import type { Agent } from "../../shared/job.ts";
 import type { PickPart } from "./AgentTraits.tsx";
 
-export const sourceOf = (agent: Agent) =>
-  agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "openCode" : (agent.account ?? "codex"));
+/** The setup an agent runs on, as the agent menu lists it (sources.ts). */
+export const sourceOf = (agent: Agent): string =>
+  agent.account ?? agent.cli ?? (agent.pi ? "pi" : agent.openCode ? "openCode" : "codex");
 
-/** Codex lists its models by account. Every other source is one provider. */
+/** Whether `id` is the person's own Codex or an account they added to it. */
 export const isCodexSource = (id: string) => id === "codex" || id.startsWith("codex-");
 
 export function usePickResult(pick: PickPart) {

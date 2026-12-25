@@ -4,8 +4,9 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { FOCUS, Icon, typesLetter, useInertBehind, useSearch } from "@applycalm/ui";
 import type { Agent } from "../../shared/job.ts";
+import { providerOf } from "../../shared/providers.ts";
 import { type AccountColour } from "../../shared/account-look.ts";
-import { type CodexAccount, directionOf } from "../../shared/settings.ts";
+import { directionOf } from "../../shared/settings.ts";
 import { ColouredMark } from "../account-colour.tsx";
 import { colourIn } from "../colour-in.ts";
 import { useLanguage } from "../i18n.ts";
@@ -29,8 +30,9 @@ import { PickerNotice } from "./PickerNotice.tsx";
 import { useMarkFits } from "./mark-room.ts";
 import { agentTraits, agentWords, pickedEffort, ready } from "./agent-pick.ts";
 import { toolEffortRow } from "../settings/providers/codex-traits.ts";
-import { accountOf } from "./codex-catalogs.ts";
+import { providerName } from "../settings/providers/provider-words.ts";
 import { type ModelProps, useModelBrowser } from "./picker-models.ts";
+import { addedTo, type AddedSetups, keyOf, setupOf } from "./sources.ts";
 
 /** Each mark in its company's own colour. Codex and Grok Build are in the colour of the text. */
 export const MARKS: Marks = {
@@ -159,7 +161,7 @@ function usePickerSearch(popup: RefObject<HTMLDivElement | null>) {
  */
 function useLevelsAfterPick(agent: Agent, popup: RefObject<HTMLDivElement | null>) {
   const { model } = agent;
-  const account = accountOf(sourceOf(agent));
+  const account = setupOf(sourceOf(agent));
   const [wanted, setWanted] = useState<{ model: string | null; account: string | null }>();
   useEffect(() => {
     if (wanted?.model !== model || wanted.account !== account) return undefined;
@@ -192,8 +194,8 @@ interface AgentPickerProps extends ModelProps {
 interface ButtonProps {
   readonly name: AgentPickerProps["name"];
   readonly agent: Agent;
-  readonly accounts: readonly CodexAccount[];
-  /** The colour of the Codex account in use, on its mark. */
+  readonly added: AddedSetups;
+  /** The colour of the account in use, on its mark. */
   readonly colour: AccountColour | undefined;
   readonly catalog: CodexView;
   /** The model's name in its provider's list, once the list is read. */
@@ -213,15 +215,19 @@ const AS_FIELD = "flex h-9 w-full border border-line-strong bg-surface text-ink"
 
 /** The button that names the agent, of the next turn in the message box's foot. */
 function PickerButton(props: ButtonProps) {
-  const { agent, accounts, catalog, modelName, trigger, field, none, onLetter } = props;
+  const { agent, added, catalog, modelName, trigger, field, none, onLetter } = props;
   const { t } = useTranslation();
   const name = props.name ?? t("composer.agent");
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
   const onCodex = isCodexSource(sourceOf(agent));
   const unset = none ?? props.gone;
-  const words = onCodex ? agentWords(agent, accounts, ready(catalog)) : { ...agent, name: null };
-  const provider = t("settings.providers.names.codex");
+  const own = providerOf(agent);
+  const setup = addedTo(added, own).find(({ id }) => id === agent.account);
+  const words = onCodex
+    ? agentWords(agent, added.accounts, ready(catalog))
+    : { ...agent, name: setup?.name ?? null };
+  const provider = providerName(t, own);
   const needsProvider =
     !unset && words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
   return (
@@ -338,7 +344,7 @@ function PickerPopup({ name, choices, trigger, popupRef, height }: PopupProps) {
  * in the message box as T3 Code's model picker is. A pick applies from the next turn.
  */
 export function AgentPicker(props: AgentPickerProps) {
-  const { agent, accounts, readCatalog, onPick } = props;
+  const { agent, readCatalog, onPick } = props;
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
@@ -367,9 +373,10 @@ export function AgentPicker(props: AgentPickerProps) {
       onOpenChangeComplete={keys.onOpenChangeComplete}
     >
       <PickerButton
-        {...{ agent, accounts, trigger }}
+        {...{ agent, trigger }}
         name={props.name}
-        colour={colourIn(props, sourceOf(agent))}
+        added={props}
+        colour={colourIn(props, keyOf(sourceOf(agent)))}
         catalog={browser.catalog}
         modelName={browser.cliModelName}
         modelFirst={props.modelFirst}

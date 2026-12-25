@@ -1,4 +1,4 @@
-// The colour a person gives a Codex account, as the agent's pickers and Settings draw it. It only
+// The colour a person gives an account or a setup, as the agent's pickers and Settings draw it. It only
 // adds to the account's name, which stands beside it or is its button's.
 import type { TFunction } from "i18next";
 import type { ReactNode } from "react";

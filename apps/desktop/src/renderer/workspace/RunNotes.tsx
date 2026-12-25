@@ -98,7 +98,7 @@ export function RunEnded({ item }: { readonly item: Item<"ended"> }) {
 
 /** The sign-in an end asks for, before its Try again. */
 function SignInHere({ item: { reason, cli, account } }: { readonly item: Item<"ended"> }) {
-  if (reason === "cliSignedOut" && cli) return <ToolSignIn provider={cli} told />;
+  if (reason === "cliSignedOut" && cli) return <ToolSignIn provider={cli} account={account} told />;
   if (reason !== "signedOut") return null;
   return <CodexSignInLink account={account} />;
 }

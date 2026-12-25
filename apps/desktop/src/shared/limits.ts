@@ -20,7 +20,7 @@ export const LimitWindowSchema = Schema.Struct({
 /** What one account told of its limits since the app started. */
 const AccountLimitsSchema = Schema.Struct({
   provider: ShownAgentSchema.fields.provider,
-  /** The Codex account, or null for the person's own and for every other provider. */
+  /** The Codex account or the setup the person added, or null for the provider's own. */
   account: Schema.NullOr(Schema.String),
   windows: Schema.Array(
     Schema.Struct({

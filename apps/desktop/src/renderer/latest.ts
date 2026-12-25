@@ -25,6 +25,16 @@ export function latestReads<A>(keep: (value: A) => void): LatestReads<A> {
   };
 }
 
+/** The latest reads of several things, each by its key. */
+export function readsByKey<A>(keep: (key: string, value: A) => void) {
+  const readers = new Map<string, LatestReads<A>>();
+  return (key: string): LatestReads<A> => {
+    const reads = readers.get(key) ?? latestReads<A>((value) => keep(key, value));
+    readers.set(key, reads);
+    return reads;
+  };
+}
+
 /** The person's moves on a page, of which only the latest, on the row still shown, goes on. */
 export interface LatestMoves {
   /** Begins a move, and gives whether it still leads once it ends. */

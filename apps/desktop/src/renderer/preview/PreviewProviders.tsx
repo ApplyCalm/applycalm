@@ -1,7 +1,7 @@
 import type { ProviderId } from "../../shared/providers.ts";
 import type { ToolCheck } from "../../shared/tool-calls.ts";
 import type { CodexView, ProvidersRead } from "../settings/providers/provider-status.ts";
-import type { ProviderNotice } from "../settings/providers/ProviderDetail.tsx";
+import type { ProviderNotice } from "../settings/providers/DetailParts.tsx";
 import {
   type AccountsView,
   type ProvidersActions,
@@ -140,6 +140,9 @@ const ACTIONS: ProvidersActions = {
           added: (ACCOUNTS.find((each) => each.name === request.name) ?? ACCOUNTS[1])?.id ?? "",
         }),
   onBrowseHome: () => Promise.resolve(undefined),
+  onAddProvider: () => new Promise(nothing),
+  onSetupLook: nothing,
+  onRemoveSetup: nothing,
 };
 
 /** The state with the tool where the path that Maya typed for it says. */

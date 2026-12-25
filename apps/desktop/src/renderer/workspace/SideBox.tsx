@@ -6,6 +6,7 @@ import { type KeyboardEvent, type MouseEvent, use, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type PickedAgent, MESSAGE_MAX } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
+import { setupNamed } from "../../shared/setups.ts";
 import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
 import { AgentName } from "./AgentName.tsx";
@@ -127,8 +128,7 @@ function SideButtons({ application, working, text, sending }: SideButtonsProps) 
 /** The application's agent, which answers unless the box names another model. */
 function Answers({ agent, settings }: SideBoxProps) {
   const { t } = useTranslation();
-  const account = settings.codexAccounts?.find(({ id }) => id === agent.account);
-  const name = account?.name ?? null;
+  const name = setupNamed(settings, agent.account)?.name ?? null;
   return (
     <div className="flex min-w-0 gap-2">
       <span className="shrink-0">{t("side.agent")}</span>

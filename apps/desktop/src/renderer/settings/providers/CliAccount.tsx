@@ -14,6 +14,8 @@ import { useKeptFocus } from "./use-kept-focus.ts";
 
 interface AccountProps {
   readonly provider: CliProvider;
+  /** The setup the person added, whose tool this is. */
+  readonly account?: string | undefined;
   readonly view: CliView;
   /** The view is an old answer, so nothing here acts on it yet. */
   readonly waiting?: boolean;
@@ -22,9 +24,10 @@ interface AccountProps {
 }
 
 /** The account the provider's own tool is signed in to, with Sign in or Sign out for it. */
-export function CliAccount({ provider, view, waiting = false, signOut = true }: AccountProps) {
+export function CliAccount(props: AccountProps) {
+  const { provider, account, view, waiting = false, signOut = true } = props;
   const { t } = useTranslation();
-  const signIn = useProviderSignIn(provider);
+  const signIn = useProviderSignIn(account ?? provider);
   const { words, part } = useKeptFocus();
   const [method, pick] = useState<SignInMethod>();
   const running = signIn.state.kind !== "idle";

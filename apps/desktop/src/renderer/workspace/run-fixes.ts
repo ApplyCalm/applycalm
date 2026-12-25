@@ -7,7 +7,7 @@ import type { RunEnd } from "../preview/run-end.ts";
 export type Fix =
   /** The provider's page in Settings, whose first row installs it. */
   | { readonly kind: "install"; readonly provider: ProviderId }
-  /** The provider's page in Settings, or that of an added Codex account. */
+  /** The provider's page in Settings, or that of an account the person added to it. */
   | { readonly kind: "open"; readonly provider: ProviderId; readonly account?: string }
   /** Another agent, or another model or level of this one, in the agent menu. */
   | { readonly kind: "agent" }
@@ -27,30 +27,39 @@ const onlyAgent: FixesOf = () => [AGENT];
 const onlyMenu: FixesOf = () => [{ kind: "menu" }];
 /** The person's own Codex, whose page has Add account: a new account starts with a clean folder. */
 const ownCodex: FixesOf = () => [{ kind: "open", provider: "codex" }, AGENT];
-/** The account that ran, whose page says what became of its folder and has Remove. */
-const thatAccount: FixesOf = ({ account }) => [
-  { kind: "open", provider: "codex", ...(account === undefined ? {} : { account }) },
-  AGENT,
-];
+/** The page of the account that ran, which says what became of it. */
+const openOf = (provider: ProviderId, { account }: Ended): Fix => ({
+  kind: "open",
+  provider,
+  ...(account === undefined ? {} : { account }),
+});
+const thatAccount =
+  (provider: ProviderId): FixesOf =>
+  (ended) => [openOf(provider, ended), AGENT];
 
-/** Another level: in the agent menu, or on the page of the provider an import runs with. */
+/** Another level: in the agent menu, or on the page of the account an import runs with. */
 const levelOf =
   (provider: ProviderId): FixesOf =>
-  ({ menu }) =>
-    menu ? [{ kind: "menu" }] : [{ kind: "open", provider }];
+  (ended) =>
+    ended.menu ? [{ kind: "menu" }] : [openOf(provider, ended)];
 
 const FIXES: Partial<Record<RunEnd | RefusedReason, FixesOf>> = {
   codexMissing: () => [{ kind: "install", provider: "codex" }, AGENT],
-  cliMissing: ({ cli }) =>
-    cli === undefined ? [AGENT] : [{ kind: "install", provider: cli }, AGENT],
-  cliFailed: ({ cli }) => (cli === undefined ? [AGENT] : [{ kind: "open", provider: cli }, AGENT]),
-  piFailed: () => [{ kind: "open", provider: "pi" }, AGENT],
-  openCodeFailed: () => [{ kind: "open", provider: "opencode" }, AGENT],
+  // An added account can have a path of its own, which its page shows.
+  cliMissing: ({ cli, ...ended }) => {
+    if (cli === undefined) return [AGENT];
+    return ended.account === undefined
+      ? [{ kind: "install", provider: cli }, AGENT]
+      : thatAccount(cli)(ended);
+  },
+  cliFailed: (ended) => (ended.cli === undefined ? [AGENT] : thatAccount(ended.cli)(ended)),
+  piFailed: thatAccount("pi"),
+  openCodeFailed: thatAccount("opencode"),
   signInLocked: ownCodex,
   serverName: ownCodex,
   folderUnusable: ownCodex,
-  homeChanged: thatAccount,
-  accountFolderChanged: thatAccount,
+  homeChanged: thatAccount("codex"),
+  accountFolderChanged: thatAccount("codex"),
   accountRemoved: onlyAgent,
   piEffort: levelOf("pi"),
   openCodeEffort: levelOf("opencode"),

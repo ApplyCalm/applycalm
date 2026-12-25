@@ -1,5 +1,5 @@
 import type { CodexSignInLinkResult, CodexSignInPage } from "../../../shared/settings-info.ts";
-import type { ProviderNotice } from "./ProviderDetail.tsx";
+import type { ProviderNotice } from "./DetailParts.tsx";
 import { signInTurns } from "./sign-in-turns.ts";
 
 type Show = (notice: ProviderNotice, hasPage: boolean) => void;

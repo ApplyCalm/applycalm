@@ -14,3 +14,9 @@ void test("malformed or unsafe saved identifiers leave the list unreadable", () 
   }
   assert.equal(parseFavorites("{"), undefined);
 });
+
+void test("a model of an added setup can be a favorite", () => {
+  const one = { source: "claude-00000000-0000-4000-8000-000000000001", model: "claude/opus" };
+  assert.deepEqual(parseFavorites(JSON.stringify([one])), [one]);
+  assert.equal(parseFavorites(JSON.stringify([{ ...one, source: "claude-work" }])), undefined);
+});

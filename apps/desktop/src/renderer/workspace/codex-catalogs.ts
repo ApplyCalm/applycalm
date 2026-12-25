@@ -3,8 +3,7 @@ import { knownCodex, useKnownProviders } from "../known-providers.ts";
 import type { CodexView } from "../settings/providers/provider-status.ts";
 import { listsModels, modelsStatus } from "./agent-pick.ts";
 import type { Source } from "./picker-models.ts";
-
-export const accountOf = (source: string) => (source === "codex" ? null : source);
+import { setupOf } from "./sources.ts";
 
 export type Catalogs = Readonly<Record<string, CodexView>>;
 
@@ -27,7 +26,7 @@ function useViews(catalogs: Catalogs, sources: readonly Source[]) {
   const viewOf = (id: string): CodexView | undefined => {
     const view = catalogs[id];
     if (view !== undefined && view !== "loading") return view;
-    const last = knownCodex(known, accountOf(id));
+    const last = knownCodex(known, setupOf(id));
     return last !== undefined && listsModels(last) ? last : view;
   };
   const shown = sources.flatMap(({ id }) => {
@@ -62,7 +61,7 @@ export function useCatalogs(
       asked.current.add(id);
       if (catalogs[id] && catalogs[id] !== "loading")
         setCatalogs((current) => ({ ...current, [id]: "loading" }));
-      const account = accountOf(id);
+      const account = setupOf(id);
       const view = await read(account);
       // Only named accounts can be removed and added again. Retry the default folder in place.
       const retry = account === null && typeof view !== "string" && view.state === "homeChanged";

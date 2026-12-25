@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -113,8 +113,42 @@ interface ProvidersPanelProps {
   /** A check of every row runs, so another one waits. */
   readonly full: boolean;
   readonly onRefresh: () => void;
+  readonly onAdd: () => void;
   /** The selected provider's settings. */
   readonly children: ReactNode;
+}
+
+/** How old the statuses are, with a new check and one more provider beside it. */
+function Head(props: Pick<ProvidersPanelProps, "checked" | "full" | "onRefresh" | "onAdd">) {
+  const { t } = useTranslation();
+  const { checked, full } = props;
+  // The button is off while its check runs, which takes the keyboard's place away. It comes back.
+  const pressed = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (full || pressed.current === null) return;
+    if (document.activeElement === document.body) pressed.current.focus({ preventScroll: true });
+    pressed.current = null;
+  }, [full]);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-small text-ink-muted">
+      {checked === undefined ? null : <span role="status">{checked}</span>}
+      <Button
+        size="small"
+        icon={RefreshCw}
+        className="disabled:text-line-strong disabled:hover:bg-raised"
+        disabled={full}
+        onClick={(event) => {
+          pressed.current = event.currentTarget;
+          props.onRefresh();
+        }}
+      >
+        {t("settings.providers.refresh")}
+      </Button>
+      <Button size="small" icon={Plus} onClick={props.onAdd}>
+        {t("settings.providers.addProvider")}
+      </Button>
+    </div>
+  );
 }
 
 /**
@@ -124,14 +158,6 @@ interface ProvidersPanelProps {
 export function ProvidersPanel(props: ProvidersPanelProps) {
   const { t } = useTranslation();
   const heading = useId();
-  // The button is off while its check runs, which takes the keyboard's place away. It comes back.
-  const pressed = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (props.full || pressed.current === null) return;
-    if (document.activeElement === document.body) pressed.current.focus({ preventScroll: true });
-    pressed.current = null;
-  }, [props.full]);
-  const { checked } = props;
   return (
     <section
       aria-labelledby={heading}
@@ -142,21 +168,7 @@ export function ProvidersPanel(props: ProvidersPanelProps) {
         <h2 id={heading} className="text-heading font-medium text-ink">
           {t("settings.providers.title")}
         </h2>
-        <div className="flex items-center gap-2 text-small text-ink-muted">
-          {checked === undefined ? null : <span role="status">{checked}</span>}
-          <Button
-            size="small"
-            icon={RefreshCw}
-            className="disabled:text-line-strong disabled:hover:bg-raised"
-            disabled={props.full}
-            onClick={(event) => {
-              pressed.current = event.currentTarget;
-              props.onRefresh();
-            }}
-          >
-            {t("settings.providers.refresh")}
-          </Button>
-        </div>
+        <Head {...props} />
       </div>
       <div className="flex flex-col overflow-hidden rounded-card border border-line bg-raised @min-[48rem]/providers:flex-row">
         <ul

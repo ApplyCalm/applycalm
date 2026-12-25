@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import { usePiModels } from "./pi-models.ts";
+import type { ToolKey } from "../../../shared/providers.ts";
 import type { PiEffort, PiModels } from "../../../shared/settings.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
@@ -17,6 +18,8 @@ export interface PiProps extends PickerAccess {
 }
 
 interface PiRowsProps extends PiProps {
+  /** The setup of Pi the page is of. */
+  readonly toolKey: ToolKey;
   readonly installed: boolean;
   readonly checking: boolean;
   readonly generation?: number | undefined;
@@ -26,7 +29,9 @@ export function PiRows(props: PiRowsProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<PiDraft>();
   const ready = props.installed && !props.checking;
-  const { models, previous, retry } = usePiModels(ready, undefined, !ready, props.generation);
+  const { toolKey, generation: visit } = props;
+  const { viewOf, retry } = usePiModels(ready ? [toolKey] : [], { paused: !ready, visit });
+  const { models, previous } = viewOf(toolKey);
   const checking = models === "checking";
   const listed = checking ? previous : models === "failed" ? undefined : models;
   const title = t("settings.providers.modelRow");
@@ -51,7 +56,7 @@ export function PiRows(props: PiRowsProps) {
           title={title}
           description={why}
           control={
-            <Button size="small" onClick={retry}>
+            <Button size="small" onClick={() => retry(toolKey)}>
               {t("settings.providers.openCode.retry")}
             </Button>
           }

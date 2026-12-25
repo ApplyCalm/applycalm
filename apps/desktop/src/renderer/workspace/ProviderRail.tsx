@@ -6,8 +6,8 @@ import { FOCUS, Icon, IconButton } from "@applycalm/ui";
 import { onMac } from "../shortcuts.ts";
 import { useFrameData } from "../frame/frame-data.ts";
 import { ColourDot, FILLS } from "../account-colour.tsx";
-import { isCliSource } from "./cli-picker.ts";
 import type { ModelBrowser, Source } from "./picker-models.ts";
+import { cliOfSource, setupOf } from "./sources.ts";
 
 /** Each provider's own mark, which only the agent picker may draw (checks/tokens.ts). */
 export type Marks = Readonly<Record<"codex" | CliProvider, ReactNode>>;
@@ -19,7 +19,8 @@ interface MarkProps {
 
 export function ModelMark({ source, marks }: MarkProps) {
   if (source.kind === "model") return marks.codex;
-  if (isCliSource(source)) return marks[source.id];
+  const cli = cliOfSource(source.id);
+  if (cli) return marks[cli];
   return <Icon icon={source.kind === "pi" ? Pi : Blocks} />;
 }
 
@@ -53,9 +54,9 @@ const initials = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const ACTIVE =
   "relative aria-pressed:text-ink aria-pressed:after:absolute aria-pressed:after:-end-1 aria-pressed:after:h-5 aria-pressed:after:w-0.75 aria-pressed:after:rounded-full aria-pressed:after:bg-link";
 
-/** A provider's mark, with the initial of a Codex account the person added, in its colour. */
+/** A provider's mark, with the initial of an account the person added to it, in its colour. */
 export function AccountMark({ source, marks }: MarkProps) {
-  const badge = source.kind === "model" && source.id !== "codex";
+  const badge = setupOf(source.id) !== null;
   const { colour } = source;
   // The account's initial stands on its colour, in the text colour made for a filled ground. The
   // ring is the button's own ground, which keeps the tile off the mark (ProviderInstanceIcon.tsx).
@@ -138,7 +139,7 @@ export function ProviderRail({ browser, select, close, marks }: RailProps) {
             type="button"
             key={source.id}
             title={
-              isCliSource(source) && browser.cliNotReady.includes(source.id)
+              browser.cliNotReady.includes(source.id)
                 ? t("settings.providers.cli.notReady", { name: source.name })
                 : source.name
             }

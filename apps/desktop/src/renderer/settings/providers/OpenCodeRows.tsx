@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@applycalm/ui";
 import type { ModelSource, OpenCodeChoice, OpenCodeModels } from "../../../shared/settings.ts";
 import { useOpenCodeModels } from "./opencode-models.ts";
+import type { ToolKey } from "../../../shared/providers.ts";
 import { ChoicePicker } from "./CodexControls.tsx";
 import { offersLevel } from "./codex-traits.ts";
 import { PickerRow, type PickerAccess } from "./PickerRow.tsx";
@@ -23,6 +24,7 @@ const directChoice = (model: string, effort: string | undefined): OpenCodeChoice
 });
 
 type ModelProps = OpenCodeProps & {
+  readonly toolKey: ToolKey;
   readonly refreshing: boolean;
   readonly source: ModelSource;
   readonly selected: string | undefined;
@@ -81,8 +83,9 @@ function UseModel({
 
 function Models(props: ModelProps) {
   const { t } = useTranslation();
-  const { source } = props;
-  const { catalog, direct, retry } = useOpenCodeModels(source, props.generation);
+  const { source, toolKey } = props;
+  const { viewOf, retry } = useOpenCodeModels(source, [toolKey], props.generation);
+  const { catalog, direct } = viewOf(toolKey);
   const checking = props.refreshing || catalog === "checking";
   const list = catalog === "checking" ? direct : catalog === "failed" ? undefined : catalog;
   const available = source === "direct" && !!list?.length;
@@ -177,7 +180,12 @@ function ListedModels(
 }
 
 export function OpenCodeRows(
-  props: OpenCodeProps & { readonly available: boolean; readonly refreshing: boolean },
+  props: OpenCodeProps & {
+    /** The setup of OpenCode the page is of. */
+    readonly toolKey: ToolKey;
+    readonly available: boolean;
+    readonly refreshing: boolean;
+  },
 ) {
   const { t } = useTranslation();
   const [source, setSource] = useState(props.openCode?.source);

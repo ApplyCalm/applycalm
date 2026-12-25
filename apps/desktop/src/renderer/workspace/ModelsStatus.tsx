@@ -2,10 +2,11 @@ import { Combobox } from "@base-ui/react/combobox";
 import { Button } from "@applycalm/ui";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { cliWords, providerName } from "../settings/providers/provider-words.ts";
+import { cliWords } from "../settings/providers/provider-words.ts";
 import { asksSignIn, useProviderSignIn } from "../settings/providers/provider-sign-in.ts";
 import { ToolSignIn } from "../settings/providers/ToolSignIn.tsx";
 import type { ItemGroup, ModelBrowser } from "./picker-models.ts";
+import { entrySource } from "./sources.ts";
 
 interface StatusProps {
   readonly browser: ModelBrowser;
@@ -17,10 +18,13 @@ interface StatusProps {
 /** Why a provider's own tab has no models to pick, with the sign-in of its tool. */
 export function CliStatusLine({
   provider,
+  account,
   state,
   waiting = false,
   empty = false,
 }: Pick<NonNullable<ModelBrowser["directStatus"]["cli"]>, "provider" | "state"> & {
+  /** The setup the person added, or null for the provider's own. */
+  readonly account?: string | null;
   /** Whether `state` is the last visit's answer, on which no sign-in starts. */
   readonly waiting?: boolean;
   readonly empty?: boolean;
@@ -28,9 +32,9 @@ export function CliStatusLine({
   const { t } = useTranslation();
   const words = cliWords(t, provider);
   // Where the line stands under the account's own row, that row has the sign-in.
-  const again = asksSignIn(useProviderSignIn(provider).state) && !empty;
-  if (state === "failed" && again) return <ToolSignIn provider={provider} waiting={waiting} told />;
-  if (state === "signedOut") return <ToolSignIn provider={provider} waiting={waiting} />;
+  const again = asksSignIn(useProviderSignIn(account ?? provider).state) && !empty;
+  if (state === "failed" && again) return <ToolSignIn {...{ provider, account, waiting }} told />;
+  if (state === "signedOut") return <ToolSignIn {...{ provider, account, waiting }} />;
   if (state === "failed") return <p>{t("settings.providers.cli.failed", words)}</p>;
   if (state === "missing") return <p>{t("settings.providers.cli.missing", words)}</p>;
   return empty ? <p>{t("settings.providers.cli.empty", words)}</p> : null;
@@ -40,9 +44,10 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
   const { t } = useTranslation();
   const direct = searching ? browser.searchDirect : browser.directStatus;
   const catalog = searching ? browser.searchStatus : browser.status;
-  const showPiHelp = browser.view === "pi" || (!searching && browser.view === "favorites");
+  const showPiHelp =
+    entrySource(browser.view) === "pi" || (!searching && browser.view === "favorites");
   const unavailable = groups.some(
-    (group) => group.id === "openCode" && group.items.some((item) => item.unavailable),
+    (group) => entrySource(group.id) === "openCode" && group.items.some((item) => item.unavailable),
   );
   const words = {
     checking: t("composer.checkingModels"),
@@ -65,9 +70,11 @@ export function ModelsStatus({ browser, searching, groups, searchRef }: StatusPr
         ) : null}
         {direct.cli ? <CliStatusLine {...direct.cli} /> : null}
         {searching || browser.view === "all"
-          ? browser.cliNotReady.map((id) => (
-              <p key={id}>{t("settings.providers.cli.notReady", { name: providerName(t, id) })}</p>
-            ))
+          ? browser.sources
+              .filter(({ id }) => browser.cliNotReady.includes(id))
+              .map(({ id, name }) => (
+                <p key={id}>{t("settings.providers.cli.notReady", { name })}</p>
+              ))
           : null}
         {direct.openCode ? <p>{t("settings.providers.openCode.failed")}</p> : null}
         {direct.signIn ? (

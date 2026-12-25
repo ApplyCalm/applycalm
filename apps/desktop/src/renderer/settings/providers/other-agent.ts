@@ -7,7 +7,7 @@ import type { ProviderRow } from "./provider-rows.ts";
 
 /** The address after "settings/" of a row's own page. */
 export const placeOf = ({ id, account }: ProviderRow): string =>
-  account === undefined ? id : `codex/${account.id}`;
+  account === undefined ? id : `${id}/${account.id}`;
 
 /**
  * The first ready agent of `rows` that is not `failed`, once every row before it is checked.

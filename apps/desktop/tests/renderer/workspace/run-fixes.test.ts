@@ -42,6 +42,18 @@ void test("a fault of Codex's own folder opens the page with Add account, whiche
     ]);
 });
 
+void test("the fault of an added account opens the page of that account", () => {
+  const account = "claude-1";
+  const open = { kind: "open", provider: "claude", account } as const;
+  for (const reason of ["cliFailed", "cliMissing"] as const)
+    assert.deepEqual(fixesOf(reason, { ...run, cli: "claude", account }), [open, AGENT]);
+  assert.deepEqual(fixesOf("cliEffort", { ...imported, cli: "claude", account }), [open]);
+  assert.deepEqual(fixesOf("piFailed", { ...run, account: "pi-1" }), [
+    { kind: "open", provider: "pi", account: "pi-1" },
+    AGENT,
+  ]);
+});
+
 void test("an account at its usage limit offers another agent", () => {
   assert.deepEqual(fixesOf("usageLimit", run), [AGENT]);
   assert.deepEqual(fixesOf("usageLimit", imported), [AGENT]);

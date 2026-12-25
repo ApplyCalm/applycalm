@@ -8,11 +8,16 @@ import type { ToolCheck } from "../../../shared/tool-calls.ts";
 import { HOME_VARIABLES } from "../../../shared/tool-setup.ts";
 import { providerName } from "./provider-words.ts";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { type ToolSetups, useToolCheck } from "./use-tool-setup.ts";
+import {
+  keyOfSetup,
+  namedSetup,
+  type SetupRef,
+  type ToolSetups,
+  useToolCheck,
+} from "./use-tool-setup.ts";
 import { VariablesRow } from "./VariablesRow.tsx";
 
-export interface ToolSetupProps {
-  readonly id: ProviderId;
+export interface ToolSetupProps extends SetupRef {
   readonly setups: ToolSetups;
   /** Off while a sign-in or an install runs, which uses what is saved now. */
   readonly disabled: boolean;
@@ -21,7 +26,7 @@ export interface ToolSetupProps {
 // A quiet button that is off looks sunken, so it does not read as one the person can press.
 const OFF = "disabled:bg-sunken disabled:text-ink-muted";
 
-interface PlaceFieldProps extends Pick<ToolSetupProps, "id" | "setups" | "disabled"> {
+interface PlaceFieldProps extends ToolSetupProps {
   readonly field: "path" | "home";
   readonly label: string;
   readonly quietLabel?: boolean;
@@ -31,14 +36,15 @@ interface PlaceFieldProps extends Pick<ToolSetupProps, "id" | "setups" | "disabl
 }
 
 /** A file or folder the person types or picks. It is kept as they leave the field. */
-function PlaceField({ id, setups, disabled, field, ...words }: PlaceFieldProps) {
+function PlaceField({ id, account, setups, disabled, field, ...words }: PlaceFieldProps) {
   const { t } = useTranslation();
+  const setup = { id, account };
   const browseName =
     field === "path"
       ? t("settings.providers.own.browseBinary")
       : t("settings.providers.own.browseFolder");
   const keep = async (place: string) =>
-    (await setups.change({ provider: id, [field]: place.trim() })) === "saved";
+    (await setups.change({ ...namedSetup(setup), [field]: place.trim() })) === "saved";
   const onBrowse = async () => {
     const picked = await setups.browse(field === "path" ? "file" : "folder");
     if (picked !== undefined) await keep(picked);
@@ -47,7 +53,7 @@ function PlaceField({ id, setups, disabled, field, ...words }: PlaceFieldProps) 
     <DraftField
       {...words}
       name={`${id}-${field}`}
-      value={setups.of(id)[field] ?? ""}
+      value={setups.of(keyOfSetup(setup))[field] ?? ""}
       onCommit={keep}
       maxLength={1024}
       disabled={disabled}
@@ -82,17 +88,20 @@ function homeFault(t: TFunction, check: ToolCheck): string | undefined {
 }
 
 /** Where the provider's tool is, over the one ApplyCalm finds by itself. */
-export function PathField({ id, setups, disabled }: ToolSetupProps) {
+export function PathField(props: ToolSetupProps) {
   const { t } = useTranslation();
-  const check = useToolCheck(setups, id);
+  const check = useToolCheck(props.setups, keyOfSetup(props));
+  const name = providerName(t, props.id);
   return (
     <PlaceField
-      id={id}
-      setups={setups}
-      disabled={disabled}
+      {...props}
       field="path"
       label={t("settings.providers.pathLabel")}
-      description={t("settings.providers.pathHelp", { name: providerName(t, id) })}
+      description={
+        props.account
+          ? t("settings.providers.pathHelpAdded", { name })
+          : t("settings.providers.pathHelp", { name })
+      }
       error={typeof check === "object" ? pathFault(t, check) : undefined}
     />
   );
@@ -110,34 +119,37 @@ function usualFolder(t: TFunction, id: ProviderId): string | undefined {
 }
 
 /** The tool's own folder, beside where the tool is, so nobody takes it for another account's. */
-export function FolderRow({ id, setups, disabled }: ToolSetupProps) {
+export function FolderRow(props: ToolSetupProps) {
+  const { id } = props;
   const { t } = useTranslation();
-  const check = useToolCheck(setups, id);
+  const check = useToolCheck(props.setups, keyOfSetup(props));
   const variable = HOME_VARIABLES[id];
   if (variable === undefined) return null;
   const title = t("settings.providers.homeRow");
   const name = providerName(t, id);
-  const help =
-    id === "opencode"
+  // ApplyCalm makes the folder of an added Codex account that names none.
+  const made = id === "codex" && !!props.account;
+  const help = made
+    ? t("settings.providers.accountHomeHelp")
+    : id === "opencode"
       ? t("settings.providers.own.homeInside", { name, variable })
       : t("settings.providers.own.homeHelp", { name, variable });
   return (
     <SettingsRow title={title} description={help} part="tool-home">
       <PlaceField
-        id={id}
-        setups={setups}
-        disabled={disabled}
+        {...props}
         field="home"
         label={title}
         quietLabel
-        placeholder={usualFolder(t, id)}
+        placeholder={made ? undefined : usualFolder(t, id)}
         error={typeof check === "object" ? homeFault(t, check) : undefined}
       />
     </SettingsRow>
   );
 }
 
-function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
+function ArgumentsRow(props: ToolSetupProps) {
+  const { id, setups, disabled } = props;
   const { t } = useTranslation();
   const title = t("settings.providers.own.argsRow");
   const example = id === "claude" ? t("settings.providers.own.argsExample") : undefined;
@@ -151,12 +163,12 @@ function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
         label={title}
         quietLabel
         name={`${id}-arguments`}
-        value={setups.of(id).args ?? ""}
+        value={setups.of(keyOfSetup(props)).args ?? ""}
         placeholder={example}
         faultOf={(line) =>
           splitArguments(line) === null ? t("settings.providers.own.openQuote") : undefined
         }
-        onCommit={async (args) => (await setups.change({ provider: id, args })) === "saved"}
+        onCommit={async (args) => (await setups.change({ ...namedSetup(props), args })) === "saved"}
         maxLength={8192}
         disabled={disabled}
       />
@@ -171,7 +183,7 @@ function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
 export function ToolSetupRows(props: ToolSetupProps) {
   const { id, setups } = props;
   const { t } = useTranslation();
-  const found = useToolCheck(setups, id);
+  const found = useToolCheck(setups, keyOfSetup(props));
   const check = typeof found === "object" ? found : undefined;
   return (
     <>

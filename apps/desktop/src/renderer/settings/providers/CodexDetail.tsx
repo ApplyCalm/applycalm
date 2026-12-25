@@ -24,7 +24,7 @@ import {
   NoticeLine,
   type ProviderNotice,
   RunsRow,
-} from "./ProviderDetail.tsx";
+} from "./DetailParts.tsx";
 import { codexStatus, type CodexView } from "./provider-status.ts";
 import { providerName } from "./provider-words.ts";
 import { type PickerAccess, PickerRow } from "./PickerRow.tsx";
@@ -38,9 +38,13 @@ import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
-export function useCodexWords({ provider, codex, setups, place }: CodexDetailProps): string {
+/** The key of the setup the page is of: "codex" for the person's own Codex, or an account's id. */
+const keyOfPage = ({ place }: CodexDetailProps) => place.account?.id ?? "codex";
+
+export function useCodexWords(props: CodexDetailProps): string {
+  const { provider, codex, setups, place } = props;
   const { t } = useTranslation();
-  const unreadable = useUnreadable(setups, "codex");
+  const unreadable = useUnreadable(setups, keyOfPage(props));
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut")
@@ -68,7 +72,7 @@ export function useCodexWords({ provider, codex, setups, place }: CodexDetailPro
       : t("settings.providers.state.codexError");
   }
   if (codex.state === "missing") {
-    if (setups.of("codex").path !== undefined)
+    if (setups.of(keyOfPage(props)).path !== undefined)
       return t("settings.providers.state.pathMissing", { name: providerName(t, "codex") });
     return provider.desktopApp
       ? t("settings.providers.state.missingDesktop")
@@ -182,7 +186,7 @@ function statusControl(
   const installing = busy === "installing";
   if (installing || codexStatus(codex) === "missing") {
     // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
-    if (!installing && props.setups.of("codex").path !== undefined) return undefined;
+    if (!installing && props.setups.of(keyOfPage(props)).path !== undefined) return undefined;
     return (
       <InstallButtons
         installable={installing || provider.installable}
@@ -302,16 +306,24 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   const { account, anyAccount, inUse, inUseName } = props.place;
   const { actions } = props;
   const busy = props.busy !== "none";
+  const own = { id: "codex", account: account?.id, setups: props.setups, disabled: busy } as const;
   const use = anyAccount ? (
     <UseRow inUseName={inUseName} inUse={inUse} onUse={actions.onUse} disabled={busy} />
   ) : (
     <RunsRow />
   );
   if (account !== undefined) {
+    // What the check found for the person's own Codex is not where this account's own path leads.
+    const { path } = props.setups.of(account.id);
+    const provider = path ? { ...props.provider, foundIn: "configured" as const } : props.provider;
     return (
       <>
+        <LocationRow provider={provider}>
+          <PathField key={account.id} {...own} />
+        </LocationRow>
         <HomeRow account={account} />
         {use}
+        <ToolSetupRows key={`${account.id} tool`} {...own} />
         <RemoveRow
           key={account.id}
           account={account}
@@ -325,13 +337,13 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
   return (
     <>
       <LocationRow provider={props.provider}>
-        <PathField id="codex" setups={props.setups} disabled={busy} />
+        <PathField {...own} />
       </LocationRow>
-      <FolderRow id="codex" setups={props.setups} disabled={busy} />
+      <FolderRow {...own} />
       {use}
       <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
       <PickerRow pickerState={props.pickerState} provider="codex" available />
-      <ToolSetupRows id="codex" setups={props.setups} disabled={busy} />
+      <ToolSetupRows {...own} />
     </>
   );
 }

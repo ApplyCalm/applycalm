@@ -1,6 +1,7 @@
 // The list's rows, and the one rule for what a row and its page say while a check runs.
 import { PROVIDER_IDS, type ProviderId } from "../../../shared/providers.ts";
 import { type AccountColour, colourOf } from "../../../shared/account-look.ts";
+import { type NamedSetup, setupsOf } from "../../../shared/setups.ts";
 import { toolRead } from "./last-answers.ts";
 import {
   type CheckPhase,
@@ -13,11 +14,11 @@ import {
 import type { ProviderStatus } from "./provider-words.ts";
 import type { ProvidersSectionProps } from "./ProvidersSection.tsx";
 
-/** What the list says about one provider, or about one of the Codex accounts the person added. */
+/** What the list says about one provider, or about one of the setups the person added to it. */
 export interface ProviderRow {
   readonly id: ProviderId;
   readonly account?: { readonly id: string; readonly name: string } | undefined;
-  /** The colour the person gave this Codex, to tell it from the others. */
+  /** The colour the person gave this one, to tell it from the provider's others. */
   readonly colour?: AccountColour | undefined;
   readonly version: string;
   readonly status: ProviderStatus;
@@ -31,7 +32,15 @@ export const rowKey = (row: ProviderRow) => row.account?.id ?? row.id;
 /** What the rows are made of. */
 export type Checked = Pick<
   ProvidersSectionProps,
-  "read" | "installations" | "last" | "codex" | "accounts" | "notices" | "signingIn" | "signingOut"
+  | "read"
+  | "installations"
+  | "last"
+  | "added"
+  | "codex"
+  | "accounts"
+  | "notices"
+  | "signingIn"
+  | "signingOut"
 >;
 
 function phaseOf(read: ProvidersRead): CheckPhase {
@@ -39,20 +48,25 @@ function phaseOf(read: ProvidersRead): CheckPhase {
   return read === "failed" ? "failed" : "answered";
 }
 
-/** One provider's check: this visit's answer, or the last one until it comes. */
+/** The setups the person added to a provider other than Codex. */
+export const addedOf = ({ added = {} }: Pick<Checked, "added">, id: ProviderId) =>
+  setupsOf(added.setups === undefined ? {} : { setups: added.setups }, id);
+
+/** The check of one setup of a provider: this visit's answer, or the last one until it comes. */
 export const readOf = (
   { installations, last, read }: Pick<Checked, "read" | "installations" | "last">,
   id: ProviderId,
-) => toolRead(installations?.(id)?.read ?? read, last?.toolOf(id));
+  account: string | null = null,
+) => toolRead(installations?.(account ?? id)?.read ?? read, last?.toolOf(account ?? id));
 
 /**
  * What the list and the page say of a tool. The last answer stays until the tool's own new one, but
  * for "Not answering", which may be over by now.
  */
-export function toolState(props: Checked, id: ProviderId) {
-  const read = readOf(props, id);
-  const provider = overviewOf(read, id);
-  const asking = props.installations?.(id)?.asking ?? props.read === "checking";
+export function toolState(props: Checked, id: ProviderId, account: string | null = null) {
+  const read = readOf(props, id, account);
+  const provider = overviewOf(read, id, account);
+  const asking = props.installations?.(account ?? id)?.asking ?? props.read === "checking";
   const waits = asking && (props.last === undefined || provider.state === "error");
   const phase = waits ? "checking" : phaseOf(read);
   return {
@@ -80,14 +94,28 @@ export function codexState(props: Checked, key: string) {
 
 const versionOf = (view: CodexView) => (typeof view === "string" ? undefined : view.version);
 
-/** Each provider's row, with the Codex accounts after Codex's own. */
+/** The rows of a provider other than Codex: its own, then each setup the person added to it. */
+function toolRows(props: Checked, id: ProviderId): ProviderRow[] {
+  const row = (account: string | null) => {
+    const { provider, status, last } = toolState(props, id, account);
+    return { id, version: provider.version, status, last };
+  };
+  const added = addedOf(props, id);
+  const own = props.added?.ownColours?.[id];
+  const colour = added.length === 0 || !own ? undefined : colourOf({ colour: own });
+  const rowOf = (setup: NamedSetup): ProviderRow => ({
+    ...row(setup.id),
+    account: { id: setup.id, name: setup.name },
+    colour: colourOf(setup),
+  });
+  return [{ ...row(null), colour }, ...added.map(rowOf)];
+}
+
+/** Each provider's row, with the setups the person added after its own. */
 export function rowsOf(props: Checked): ProviderRow[] {
   const { accounts } = props;
   return PROVIDER_IDS.flatMap((id): ProviderRow[] => {
-    if (id !== "codex") {
-      const { provider, status, last } = toolState(props, id);
-      return [{ id, version: provider.version, status, last }];
-    }
+    if (id !== "codex") return toolRows(props, id);
     const { version } = overviewOf(readOf(props, id), id);
     const row = (key: string) => {
       const { view, status, last } = codexState(props, key);
@@ -117,7 +145,11 @@ function timeOf(checkedAt: string | undefined): readonly number[] {
 
 /** When the newest answer on the page came, or undefined while none has, or with no date. */
 export function newestCheck(props: Checked): Date | undefined {
-  const reads = [props.read, ...PROVIDER_IDS.map((id) => readOf(props, id))];
+  const each = PROVIDER_IDS.flatMap((id) => [
+    readOf(props, id),
+    ...addedOf(props, id).map((setup) => readOf(props, id, setup.id)),
+  ]);
+  const reads = [props.read, ...each];
   const views = ["codex", ...props.accounts.list.map(({ id }) => id)].map(
     (key) => codexState(props, key).view,
   );
