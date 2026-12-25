@@ -18,7 +18,8 @@ const clock: Clock = {
 export const link = new PhoneLink({ crypto: phoneCrypto, clock }, safeBox("computer"));
 export const desk = new JobDesk(link);
 export const liveTabs = new LiveTabs(link, clock);
+const cut = new Set<number>();
 /** The page of `application`, for one screen that shows it. */
 export const livePage = (application: string) =>
-  new LivePage(application, { link, tabs: liveTabs, clock, now: () => performance.now() });
+  new LivePage(application, { link, tabs: liveTabs, clock, now: () => performance.now(), cut });
 export const settings = new AppSettings(safeBox("settings"));

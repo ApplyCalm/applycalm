@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 Hand back on the phone waits for the letters still on their way, and a person who left too soon reads that some may be missing.
 - 2026-12-25 The phone's keyboard closes as the page goes to another one, and only a tap or a choice opens it.
 - 2026-12-25 Emptying the phone's field in one go takes out of the page all that was typed.
 - 2026-12-25 What a person types on the phone reaches the page in parts the computer has room for, and a tap goes in behind it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 An application the person said may go on at the reset of a usage limit is kept through a restart, until a later run, the waiting line or the person ends it.
 - 2026-12-25 The test that a list of applications gives no link looks for any address in it, and not for one host alone.
 - 2026-12-25 Deleting a job the agent suggested takes its name out of the feed that told of it, the command line says when an agent suggests one, and it starts in the browser profile of the application that suggested it.
-- 2026-12-25 An agent never gets the end of a link that starts inside a word, nor a file's path with doubled slashes, and one search of your other applications reads a limited number of answers.

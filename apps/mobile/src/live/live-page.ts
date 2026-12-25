@@ -19,7 +19,12 @@ export interface PageTools {
   readonly tabs: LiveTabs;
   readonly clock: Clock;
   readonly now: () => number;
+  /** The tabs the person left before all they typed was in, which they read once they are back. */
+  readonly cut: Set<number>;
 }
+
+/** How long a button waits for what the person typed before it. */
+export const SETTLES_MS = 4000;
 
 const TOLD: { readonly [became in Became]?: Told } = {
   took: "took",
@@ -106,7 +111,7 @@ export class LivePage {
     this.#stop = undefined;
     this.#onShow = undefined;
     if (this.#watching !== undefined) this.#tools.link.tell({ type: "unwatch" });
-    this.#ends();
+    this.#leaves();
     this.fingers.shows(undefined);
     this.#shows(NOTHING);
   }
@@ -188,6 +193,8 @@ export class LivePage {
     this.#typing.closes();
     this.#shows({ asking: name, told: undefined });
     const round = this.#round;
+    await this.#settles();
+    if (round !== this.#round) return;
     const { id, application } = tab;
     const own = name === "handBack" ? { tab: id, application } : { tab: id };
     const input = name === "sendHeldForm" ? { application, form } : own;
@@ -198,9 +205,27 @@ export class LivePage {
     this.#shows({ asking: undefined, ...(state === "done" ? done : { told: failed }) });
   }
 
+  /** Waits until the page has all the person typed, or for a while. */
+  #settles(): Promise<void> {
+    return new Promise((done) => {
+      const stop = this.#tools.clock.after(SETTLES_MS, () => this.#stops(this.#typing.ends()));
+      this.#typing.whenAtRest(() => {
+        stop();
+        done();
+      });
+    });
+  }
+
   #shows(change: Partial<PageShown>): void {
     this.#shown = { ...this.#shown, ...change };
     for (const changed of this.#listeners) changed();
+  }
+
+  /** The person or the page went elsewhere, which waits for nothing that is on its way. */
+  #leaves(): void {
+    const { tab } = this.#shown;
+    if (this.#typing.ends() && tab !== undefined) this.#tools.cut.add(tab.id);
+    this.#ends();
   }
 
   /** Nothing the person did on this tab or this connection gets an answer any more. */
@@ -252,9 +277,10 @@ export class LivePage {
   #turnsTo(tab: LiveTab | undefined): void {
     if (tab === undefined && this.#watching !== undefined)
       this.#tools.link.tell({ type: "unwatch" });
-    this.#ends();
+    this.#leaves();
     this.fingers.shows(undefined);
-    this.#shows({ ...NEW_TAB, tab, gone: tab === undefined, bar: this.#barOf(tab) });
+    const told = tab !== undefined && this.#tools.cut.delete(tab.id) ? "cut" : undefined;
+    this.#shows({ ...NEW_TAB, tab, gone: tab === undefined, bar: this.#barOf(tab), told });
     this.#watches();
   }
 
@@ -288,7 +314,8 @@ export class LivePage {
       this.#shows({ list: undefined });
     }
     this.#newer ||= taken;
-    const gained = now && !before && line !== "took" ? undefined : line;
+    const stays = line === "took" || line === "cut";
+    const gained = now && !before && !stays ? undefined : line;
     this.#shows({ yours: now, locked: lock, told: taken ? "taken" : gained });
   }
 
