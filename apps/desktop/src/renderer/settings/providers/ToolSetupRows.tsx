@@ -26,12 +26,17 @@ interface PlaceFieldProps extends Pick<ToolSetupProps, "id" | "setups" | "disabl
   readonly label: string;
   readonly quietLabel?: boolean;
   readonly description?: string;
+  readonly placeholder?: string | undefined;
   readonly error: string | undefined;
 }
 
 /** A file or folder the person types or picks. It is kept as they leave the field. */
 function PlaceField({ id, setups, disabled, field, ...words }: PlaceFieldProps) {
   const { t } = useTranslation();
+  const browseName =
+    field === "path"
+      ? t("settings.providers.own.browseBinary")
+      : t("settings.providers.own.browseFolder");
   const keep = async (place: string) =>
     (await setups.change({ provider: id, [field]: place.trim() })) === "saved";
   const onBrowse = async () => {
@@ -51,6 +56,7 @@ function PlaceField({ id, setups, disabled, field, ...words }: PlaceFieldProps) 
           icon={FolderOpen}
           disabled={disabled}
           className={OFF}
+          aria-label={browseName}
           onClick={() => void onBrowse()}
         >
           {t("settings.providers.browsePath")}
@@ -92,21 +98,29 @@ export function PathField({ id, setups, disabled }: ToolSetupProps) {
   );
 }
 
-function HomeRow({
-  id,
-  setups,
-  disabled,
-  check,
-}: ToolSetupProps & { readonly check: ToolCheck | undefined }) {
+/** The folder a tool uses while the field is empty, as T3 Code's example in it. */
+function usualFolder(t: TFunction, id: ProviderId): string | undefined {
+  const folders: Partial<Record<ProviderId, string>> = {
+    codex: t("settings.providers.own.usualFolder.codex"),
+    claude: t("settings.providers.own.usualFolder.claude"),
+    grok: t("settings.providers.own.usualFolder.grok"),
+    opencode: t("settings.providers.own.usualFolder.opencode"),
+  };
+  return folders[id];
+}
+
+/** The tool's own folder, beside where the tool is, so nobody takes it for another account's. */
+export function FolderRow({ id, setups, disabled }: ToolSetupProps) {
   const { t } = useTranslation();
+  const check = useToolCheck(setups, id);
   const variable = HOME_VARIABLES[id];
   if (variable === undefined) return null;
-  const title = t("settings.providers.own.homeRow", { variable });
+  const title = t("settings.providers.homeRow");
   const name = providerName(t, id);
   const help =
     id === "opencode"
-      ? t("settings.providers.own.homeInside", { name })
-      : t("settings.providers.own.homeHelp", { name });
+      ? t("settings.providers.own.homeInside", { name, variable })
+      : t("settings.providers.own.homeHelp", { name, variable });
   return (
     <SettingsRow title={title} description={help} part="tool-home">
       <PlaceField
@@ -116,7 +130,8 @@ function HomeRow({
         field="home"
         label={title}
         quietLabel
-        error={check && homeFault(t, check)}
+        placeholder={usualFolder(t, id)}
+        error={typeof check === "object" ? homeFault(t, check) : undefined}
       />
     </SettingsRow>
   );
@@ -125,6 +140,7 @@ function HomeRow({
 function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
   const { t } = useTranslation();
   const title = t("settings.providers.own.argsRow");
+  const example = id === "claude" ? t("settings.providers.own.argsExample") : undefined;
   return (
     <SettingsRow
       title={title}
@@ -136,12 +152,11 @@ function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
         quietLabel
         name={`${id}-arguments`}
         value={setups.of(id).args ?? ""}
+        placeholder={example}
         faultOf={(line) =>
           splitArguments(line) === null ? t("settings.providers.own.openQuote") : undefined
         }
-        onCommit={async (args) =>
-          (await setups.change({ provider: id, args: args.trim() })) === "saved"
-        }
+        onCommit={async (args) => (await setups.change({ provider: id, args })) === "saved"}
         maxLength={8192}
         disabled={disabled}
       />
@@ -150,8 +165,8 @@ function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
 }
 
 /**
- * How ApplyCalm starts the provider's tool: its own folder, launch arguments and variables, as
- * T3 Code's provider settings. Each reaches the tool as typed, and the last line says so.
+ * How ApplyCalm starts the provider's tool: its launch arguments and variables, as T3 Code's
+ * provider settings. Each reaches the tool as typed, and the last line says so.
  */
 export function ToolSetupRows(props: ToolSetupProps) {
   const { id, setups } = props;
@@ -160,10 +175,9 @@ export function ToolSetupRows(props: ToolSetupProps) {
   const check = typeof found === "object" ? found : undefined;
   return (
     <>
-      <HomeRow {...props} check={check} />
       <ArgumentsRow {...props} />
       <VariablesRow {...props} check={check} />
-      <div className="flex flex-col gap-1 px-4 py-3 text-small text-ink-muted" data-part="tool-own">
+      <div className="flex flex-col gap-1 px-4 py-3 text-small text-ink" data-part="tool-own">
         <p>{t("settings.providers.own.asTyped", { name: providerName(t, id) })}</p>
         {found === "failed" ? (
           <p role="alert" className="text-danger">

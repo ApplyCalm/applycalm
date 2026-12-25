@@ -32,13 +32,14 @@ import { ResetCodex } from "./ResetCodex.tsx";
 import { useFocusAfterReset } from "./reset-focus.ts";
 import { SignOut, offersSignOut } from "./SignOut.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
-import type { ToolSetups } from "./use-tool-setup.ts";
+import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 
 export type CodexBusy = "none" | "signingIn" | "otherSignIn" | "installing";
 
 export function useCodexWords({ provider, codex, setups, place }: CodexDetailProps): string {
   const { t } = useTranslation();
+  const unreadable = useUnreadable(setups, "codex");
   if (codex === "loading") return t("settings.providers.checking");
   if (codex === "failed") return t("settings.providers.checkFailed");
   if (codex.state === "signedOut")
@@ -53,6 +54,10 @@ export function useCodexWords({ provider, codex, setups, place }: CodexDetailPro
       : t("settings.providers.state.codexDefaultChanged");
   }
   if (codex.state === "error") {
+    if (unreadable)
+      return place.account
+        ? t("settings.providers.state.accountValueUnreadable")
+        : t("settings.providers.state.valueUnreadable", { name: providerName(t, "codex") });
     if (codex.folderUnusable === true) return t("settings.providers.state.codexDefaultUnusable");
     if (codex.accountKind === "apiKey") return t("settings.providers.state.codexKeyModelsFailed");
     if (codex.accountKind === "chatgpt") return t("settings.providers.state.codexChatModelsFailed");
@@ -321,6 +326,7 @@ function PlaceRows({ props }: { readonly props: CodexDetailProps }) {
       <LocationRow provider={props.provider}>
         <PathField id="codex" setups={props.setups} disabled={busy} />
       </LocationRow>
+      <FolderRow id="codex" setups={props.setups} disabled={busy} />
       {use}
       <AccountsRow onStartAdd={actions.onStartAdd} disabled={busy} />
       <PickerRow pickerState={props.pickerState} provider="codex" available />

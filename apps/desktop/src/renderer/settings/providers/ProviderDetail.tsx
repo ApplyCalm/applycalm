@@ -14,8 +14,8 @@ import { LimitRow } from "./LimitRow.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
-import { PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
-import type { ToolSetups } from "./use-tool-setup.ts";
+import { FolderRow, PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import { type ToolSetups, useUnreadable } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
 
 /** What the last install or sign-in said, under the status row. */
@@ -127,7 +127,7 @@ export function DetailHeader(props: DetailHeaderProps) {
   );
 }
 
-/** Where ApplyCalm found the provider's tool, and how. */
+/** Where ApplyCalm found the provider's tool, and how. A path the person set stands in its field. */
 export function LocationRow({
   provider,
   children,
@@ -138,7 +138,9 @@ export function LocationRow({
   const { t } = useTranslation();
   const name = providerName(t, provider.id);
   const found =
-    provider.binaryPath === null || provider.foundIn === null ? undefined : (
+    provider.binaryPath === null ||
+    provider.foundIn === null ||
+    provider.foundIn === "configured" ? undefined : (
       <span className="flex flex-col gap-0.5">
         <span>{foundInWords(t, provider.foundIn, name)}</span>
         {/* An inline bdi, so the line starts where the page's language starts, as its neighbours do. */}
@@ -270,14 +272,18 @@ function statusWords(
 }
 
 function StatusDescription(props: ProviderDetailProps) {
-  const { provider, notice } = props;
+  const { provider, notice, setups } = props;
   const { t } = useTranslation();
+  const unreadable = useUnreadable(setups, provider.id);
+  const name = providerName(t, provider.id);
+  const words =
+    unreadable && props.phase === "answered" && provider.state === "error"
+      ? t("settings.providers.state.valueUnreadable", { name })
+      : statusWords(t, props);
   return (
     <div className="flex flex-col gap-1">
-      <p className="wrap-anywhere">{statusWords(t, props)}</p>
-      {notice === undefined ? null : (
-        <NoticeLine notice={notice} name={providerName(t, provider.id)} />
-      )}
+      <p className="wrap-anywhere">{words}</p>
+      {notice === undefined ? null : <NoticeLine notice={notice} name={name} />}
     </div>
   );
 }
@@ -335,13 +341,14 @@ export function ProviderDetail(props: ProviderDetailProps) {
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
   // A running install keeps its Cancel through a check, whatever the check finds.
   const missing = provider.state === "missing";
-  // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
-  const placed = props.setups.of(provider.id).path !== undefined;
+  // No install and no guide would change the saved path, which ApplyCalm keeps using.
+  const astray = missing && props.setups.of(provider.id).path !== undefined;
   const own = { id: provider.id, setups: props.setups, disabled: props.installing };
   const control =
-    props.installing || (phase === "answered" && (missing || provider.state === "error")) ? (
+    props.installing ||
+    (phase === "answered" && !astray && (missing || provider.state === "error")) ? (
       <InstallButtons
-        installable={props.installing || (missing && !placed && provider.installable)}
+        installable={props.installing || (missing && provider.installable)}
         checking={!!refreshing || !!props.scanning}
         installing={props.installing}
         onInstall={props.onInstall}
@@ -368,6 +375,7 @@ export function ProviderDetail(props: ProviderDetailProps) {
         <LocationRow provider={provider}>
           <PathField key={provider.id} {...own} />
         </LocationRow>
+        <FolderRow key={`${provider.id} folder`} {...own} />
         <ModelRows {...props} openCodeKey={openCodeKey} />
         {missing ? null : <LimitRow provider={provider.id} />}
         <ToolSetupRows key={provider.id} {...own} />

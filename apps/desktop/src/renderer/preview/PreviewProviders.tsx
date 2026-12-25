@@ -88,6 +88,7 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   accounts: WITH_ACCOUNTS,
   custom: { read: PROVIDERS, codex: CODEX, custom: true },
   own: { read: PROVIDERS, codex: CODEX, own: NO_FAULTS },
+  "own-empty": { read: PROVIDERS, codex: CODEX },
   "own-faults": { read: PROVIDERS, codex: CODEX, own: OWN_FAULTS },
 };
 

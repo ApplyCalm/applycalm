@@ -22,7 +22,7 @@ export const rowOf = (page: Page, say: Say, id: ProviderId) =>
 
 export const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
 
-/** The page's own heading, and not a row's that names the provider too, as "CODEX_HOME path". */
+/** The page's own heading, and not a row's that names the provider too. */
 export const headingOf = (page: Page, say: Say, id: ProviderId) =>
   detailOf(page).getByRole("heading", {
     name: say(`settings.providers.names.${id}`),
