@@ -88,6 +88,49 @@ await test("the search has only websearch and no ApplyCalm server, pictures or t
   }
 });
 
+await test("what is typed for OpenCode wins, and its folder and token stay ApplyCalm's", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "typed-"));
+  try {
+    const { launchFor } = await import("../../src/opencode/probe.ts");
+    const typed = {
+      args: ["--print-logs"],
+      variables: {
+        OPENCODE_DISABLE_PROJECT_CONFIG: "0",
+        OPENCODE_CONFIG_DIR: "/other",
+        APPLYCALM_MCP_AUTH: "other",
+        SAMPLE: "one two",
+      },
+    };
+    const launch = launchFor({ program: "opencode", home: cwd, path: "", typed }, cwd, "direct");
+    const server = {
+      url: "http://127.0.0.1:9090/mcp",
+      authorization: randomUUID(),
+      toolTimeoutSec: 30,
+    };
+    const turn = { cwd, ...importTurn([]), server };
+    const { args, env } = await openCodeCommand(launch, turn, "sample/scripted");
+    assert.deepEqual(args, ["acp", "--print-logs"]);
+    assert.deepEqual(
+      { ...env, PATH: "", HOME: "" },
+      {
+        XDG_DATA_HOME: join(cwd, ".local", "share"),
+        PATH: "",
+        HOME: "",
+        USERPROFILE: join(cwd, "home"),
+        LANG: "en_US.UTF-8",
+        OPENCODE_DISABLE_CLAUDE_CODE: "1",
+        OPENCODE_DISABLE_AUTOUPDATE: "1",
+        OPENCODE_DISABLE_PROJECT_CONFIG: "0",
+        SAMPLE: "one two",
+        OPENCODE_CONFIG_DIR: join(cwd, "config"),
+        APPLYCALM_MCP_AUTH: server.authorization,
+      },
+    );
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
 await test("the direct sign-in uses OpenCode’s data directory but the free catalog never sees it", async () => {
   const { launchFor } = await import("../../src/opencode/probe.ts");
   const setup = { program: "opencode", home: "/example", path: "", dataHome: "/sample/data" };
