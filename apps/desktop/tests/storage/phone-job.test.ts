@@ -62,6 +62,7 @@ void test("a phone sees each question that waits, and nothing of the person's pr
       company: "Orchard Lane",
       role: "Support Engineer",
       waits: "question",
+      step: "form",
       busy: false,
       turn: null,
       retry: null,

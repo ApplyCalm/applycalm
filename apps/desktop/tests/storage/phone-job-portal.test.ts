@@ -36,11 +36,11 @@ void test("a phone sees the pack ready again once the person goes back to fillin
     await workspace(preparePack(folder, pack, { answers: [], note: "Attach your CV." }));
     await workspace(endRun(pack, "ended"));
     const first = await seen();
-    assert.deepEqual([first.waits, first.pack, first.questions], ["ready", true, []]);
+    assert.deepEqual([first.waits, first.made, first.questions], ["ready", "pack", []]);
     await change(true);
     await workspace(endRun(await meets(), "ended"));
     const between = await seen();
-    assert.deepEqual([between.waits, between.pack], ["question", undefined]);
+    assert.deepEqual([between.waits, between.made], ["question", undefined]);
     await change(false);
     const last = await seen();
     assert.deepEqual(last, { ...first, history: last.history });

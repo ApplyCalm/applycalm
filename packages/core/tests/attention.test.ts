@@ -1,6 +1,7 @@
 // What an application waits on the person for, which a desktop notification names (T3_FEATURES).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Effect } from "effect";
 import { askApproval } from "../src/approvals.ts";
 import { attentionOf, canWait } from "../src/attention.ts";
 import { handBack, handOff } from "../src/fill.ts";
@@ -10,11 +11,12 @@ import { forkHold } from "../src/fork-hold.ts";
 import { goOnPast } from "../src/forks.ts";
 import { startHelperRun } from "../src/helpers.ts";
 import { noteHeld, noteHeldEnded } from "../src/held-forms.ts";
+import { keepEmailDraft, preparePack } from "../src/pack.ts";
 import { keepPostingAnswer } from "../src/postings.ts";
 import { answerQuestion, askQuestion } from "../src/questions.ts";
 import type { RunEndNote } from "../src/run-events.ts";
 import { askSite, endRun, proposeRoute, startRun } from "../src/runs.ts";
-import { keepTailoring } from "../src/tailor.ts";
+import { approveTailoring, keepTailoring } from "../src/tailor.ts";
 import { askForChanges } from "../src/tailor-ask.ts";
 import { moveApplication } from "../src/tracking.ts";
 import { approved, atTime, inStore, NOW } from "./filling.ts";
@@ -131,6 +133,34 @@ void test("a form handed over needs the person, or is ready, until the next turn
     assert.equal(await waits(folder, application), undefined);
     assert.equal(await inStore(folder, canWait(application)), false);
   }));
+
+const DRAFT = { to: "jobs@harbor-grid.example", subject: "Designer", body: "My CV is attached." };
+const MADE = [
+  [
+    "email",
+    "email",
+    (folder: string, run: number) => Effect.asVoid(keepEmailDraft(folder, run, DRAFT)),
+  ],
+  [
+    "pack",
+    "board_only",
+    (folder: string, run: number) =>
+      Effect.asVoid(preparePack(folder, run, { answers: [], note: "Attach it." })),
+  ],
+] as const;
+for (const [made, kind, keeps] of MADE)
+  void test(`a ready ${made} says so, as no form stands filled in`, () =>
+    inFolder(async (folder) => {
+      const { application, runId, maps } = await recorded(folder, false);
+      await inStore(folder, proposeRoute(runId, { kind, evidence: "The posting says so." }));
+      await inStore(folder, proposeCv(runId, { cv: maps, reasons: REASONS, fit: FIT }));
+      await inStore(folder, chooseCv(application, maps, "en"));
+      await inStore(folder, keepTailoring(runId, []));
+      await inStore(folder, approveTailoring(application, [], "resume.pdf"));
+      await inStore(folder, keeps(folder, runId));
+      const ready = { kind: "ready", key: `made:${runId}`, made };
+      assert.deepEqual(await waits(folder, application), ready);
+    }));
 
 void test("a form a page sent waits for Send it until it ends", () =>
   inFolder(async (folder) => {
