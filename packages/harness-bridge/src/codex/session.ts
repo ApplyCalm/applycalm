@@ -20,7 +20,6 @@ import {
   ConfigAnswer,
   launchArguments,
   type LockedThread,
-  lockedAnswer,
   lockedCatalog,
   lockedThreadStart,
   ownSetupLaunchArguments,
@@ -37,6 +36,7 @@ import type { HarnessTurn, SearchTurn, TurnPicture } from "../harness.ts";
 import { type Steers, steersOf } from "../steer.ts";
 import { startCodex } from "./process.ts";
 import { checkPictures, modelTraits, type TurnChoice } from "./traits.ts";
+import { isTyped, typedSettings } from "./typed.ts";
 import { CodexTurnFailed, type LastError, lastError, whyFailed } from "./turn-failure.ts";
 
 /** A thread that only searches, before ApplyCalm has read the person's own Codex setup. */
@@ -149,8 +149,13 @@ export const writeCatalog = (codex: CatalogRequest) =>
     const bundled = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Catalog))(
       printed.stdout,
     ).pipe(Effect.mapError((error) => new CatalogUnread({ message: String(error) })));
+    const args = codex.args ?? [];
+    const listed = bundled.models.some((model) => model["slug"] === codex.model);
+    // A catalog of the person's own, or their own provider's model, is one Codex knows without this.
+    if (isTyped(typedSettings(args), "model_catalog_json") || (args.length > 0 && !listed))
+      return { file: undefined, traits: modelTraits(undefined) };
     const file = join(codex.cwd, "applycalm-catalog.json");
-    const catalog = yield* lockedCatalog(bundled, codex.model);
+    const catalog = yield* lockedCatalog(bundled, codex.model, args);
     const entry: (typeof bundled.models)[number] | undefined = catalog.models[0];
     if (codex.pictures?.length) yield* checkPictures(entry?.["input_modalities"]);
     yield* Effect.sync(() => writeFileSync(file, JSON.stringify(catalog)));
@@ -185,7 +190,7 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
   Effect.gen(function* () {
     const transport = yield* startCodex({
       program: codex.program,
-      args: ownSetupLaunchArguments(),
+      args: ownSetupLaunchArguments(codex.args),
       cwd: codex.cwd,
       env: codex.env,
     });
@@ -199,16 +204,19 @@ export const startOwnSetupCodex = (codex: LockedCodex) =>
 const startLocked = <E>(
   codex: CatalogRequest,
   open: (client: CodexClient) => Effect.Effect<string, E>,
+  asks?: AskPerson,
 ) =>
   Effect.gen(function* () {
     const { file, traits } = yield* writeCatalog(codex);
     const transport = yield* startCodex({
       program: codex.program,
-      args: launchArguments(file),
+      args: launchArguments(file, codex.args),
       cwd: codex.cwd,
       env: codex.env,
     });
-    const client = yield* makeCodexClient(transport, lockedAnswer);
+    // Tools the person's arguments switch on ask the person, as in a run with their own setup.
+    const { answer, heard } = ownSetupAnswers(codex.args?.length ? asks : undefined);
+    const client = yield* makeCodexClient(transport, answer, heard);
     const threadId = yield* open(client);
     return { client, threadId, traits };
   });
@@ -218,7 +226,7 @@ const startLocked = <E>(
  * traits of the model's catalog entry too, which bound the effort and speed a turn may name.
  */
 export const startLockedCodex = (codex: LockedCodex) =>
-  startLocked(codex, (client) => lockThread(client, codex));
+  startLocked(codex, (client) => lockThread(client, codex), codex.asks);
 
 /** As `startLockedCodex`, with one locked thread that only searches the web. */
 export const startSearchCodex = (codex: SearchCodex) =>

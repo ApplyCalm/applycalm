@@ -11,6 +11,7 @@ import {
   ProviderSettings,
   readProvider,
 } from "./provider.ts";
+import { isOn, isTyped, type TypedSettings, typedSettings, withoutTyped } from "./typed.ts";
 
 /** ApplyCalm's MCP server, as the thread declares it to Codex. */
 export interface ApplyCalmServer {
@@ -84,29 +85,36 @@ const BASE_LAUNCH_SETTINGS = {
   ...TELEMETRY_OFF,
 };
 
-const launchSettings = (catalogFile: string) => ({
-  model_catalog_json: catalogFile,
+const launchSettings = (catalogFile: string | undefined) => ({
+  ...(catalogFile === undefined ? {} : { model_catalog_json: catalogFile }),
   ...BASE_LAUNCH_SETTINGS,
 });
 
-const configArguments = (settings: Readonly<Record<string, unknown>>): readonly string[] => [
+/** The person's own launch arguments, as they typed them in Settings. */
+type Args = readonly string[];
+
+// The person's arguments come last, as Codex follows the last of two that name one setting.
+const configArguments = (settings: Readonly<Record<string, unknown>>, args: Args): Args => [
   "app-server",
   // Each `-c key=value` takes a TOML value. JSON strings and booleans are valid TOML.
   ...Object.entries(settings).flatMap(([key, value]) => ["-c", `${key}=${JSON.stringify(value)}`]),
+  ...args,
 ];
 
 /** The arguments for `codex` during the probe, keeping launch lockdown without hiding models. */
-export const probeLaunchArguments = (): readonly string[] => configArguments(BASE_LAUNCH_SETTINGS);
+export const probeLaunchArguments = (args: Args = []): Args =>
+  configArguments(BASE_LAUNCH_SETTINGS, args);
 
 /** The arguments for `codex`: the app server, with the settings Codex reads only at launch. */
-export const launchArguments = (catalogFile: string): readonly string[] =>
-  configArguments(launchSettings(catalogFile));
+export const launchArguments = (catalogFile: string | undefined, args: Args = []): Args =>
+  configArguments(launchSettings(catalogFile), args);
 
 /**
  * The arguments for `codex` when the person explicitly enabled "Run this AI with my own setup"
  * (ARCHITECTURE §3.3). Keeps telemetry off while leaving plugins and the model catalog unlocked.
  */
-export const ownSetupLaunchArguments = (): readonly string[] => configArguments(TELEMETRY_OFF);
+export const ownSetupLaunchArguments = (args: Args = []): Args =>
+  configArguments(TELEMETRY_OFF, args);
 
 const CatalogEntry = Schema.Record(Schema.String, Schema.Unknown);
 /** What `codex debug models --bundled` prints. */
@@ -117,26 +125,27 @@ export class ModelNotInCatalog extends Data.TaggedError("ModelNotInCatalog")<{
   readonly model: string;
 }> {}
 
-/**
- * The catalog file for `model`, from `codex debug models --bundled`. Its fields that add
- * built-in tools whatever the features say are off: the shell, the patch tool, JavaScript-only
- * tool mode, native subagents, the clock and message tools, and MCP tools deferred to a search.
- */
-export const lockedCatalog = (bundled: typeof Catalog.Type, model: string) => {
+// Each field that adds built-in tools whatever the features say, off unless the person's arguments
+// switch on a feature that needs it: the shell, the patch tool, JavaScript-only tool mode, native
+// subagents, the clock and message tools, and MCP tools deferred to a search.
+const fieldsOff = (typed: TypedSettings) => ({
+  ...(isOn(typed, "shell_tool", "unified_exec")
+    ? {}
+    : { shell_type: "disabled", apply_patch_tool_type: null }),
+  ...(isOn(typed, "code_mode", "code_mode_only") ? {} : { tool_mode: null }),
+  ...(isOn(typed, "multi_agent", "multi_agent_v2") ? {} : { multi_agent_version: null }),
+  ...(isOn(typed, "sleep_tool", "current_time_reminder", "send_message_to_user_async")
+    ? {}
+    : { experimental_supported_tools: [] }),
+  ...(isOn(typed, "tool_search") ? {} : { supports_search_tool: false }),
+});
+
+/** The catalog file for `model`, from `codex debug models --bundled`, with `fieldsOff`. */
+export const lockedCatalog = (bundled: typeof Catalog.Type, model: string, args: Args = []) => {
   const entry = bundled.models.find((candidate) => candidate["slug"] === model);
   if (entry === undefined) return Effect.fail(new ModelNotInCatalog({ model }));
   return Effect.succeed({
-    models: [
-      {
-        ...entry,
-        shell_type: "disabled",
-        apply_patch_tool_type: null,
-        tool_mode: null,
-        multi_agent_version: null,
-        experimental_supported_tools: [],
-        supports_search_tool: false,
-      },
-    ],
+    models: [{ ...entry, ...fieldsOff(typedSettings(args)) }],
   });
 };
 
@@ -242,29 +251,41 @@ const sharedSettings = (setup: UserSetup, compactPrompt: string) => ({
 
 // Codex reads each dot of a setting's key as a step into a table (config/src/overrides.rs), so
 // a server named "made.up" stays on under `mcp_servers.made.up.enabled`. Each name goes into the
-// table whole, which Codex lays over the person's own servers (config/src/merge.rs).
-const serversOff = (setup: UserSetup) =>
-  Object.fromEntries(setup.servers.map((name) => [name, { enabled: false }]));
+// table whole, which Codex lays over the person's own servers (config/src/merge.rs). One that the
+// person's arguments name stays on.
+const serversOff = (setup: UserSetup, typed: TypedSettings) =>
+  Object.fromEntries(
+    setup.servers
+      .filter((name) => !isTyped(typed, `mcp_servers.${name}`))
+      .map((name) => [name, { enabled: false }]),
+  );
 
-const threadSettings = (setup: UserSetup, server: ApplyCalmServer, compactPrompt: string) => ({
-  ...sharedSettings(setup, compactPrompt),
-  web_search: "disabled",
-  mcp_servers: {
-    ...serversOff(setup),
-    applycalm: {
-      url: server.url,
-      http_headers: { Authorization: server.authorization },
-      tool_timeout_sec: server.toolTimeoutSec,
-      omit_tools_from: ["code_mode", "deferred"],
+const threadSettings = ({ setup, server, compactPrompt, args = [] }: LockedThread) => {
+  const typed = typedSettings(args);
+  return withoutTyped(
+    {
+      ...sharedSettings(setup, compactPrompt),
+      web_search: "disabled",
+      mcp_servers: {
+        ...serversOff(setup, typed),
+        // No argument reaches this one, as `checkServers` lets no other server take its name.
+        applycalm: {
+          url: server.url,
+          http_headers: { Authorization: server.authorization },
+          tool_timeout_sec: server.toolTimeoutSec,
+          omit_tools_from: ["code_mode", "deferred"],
+        },
+      },
     },
-  },
-});
+    typed,
+  );
+};
 
 // A thread that only searches (§5.2): the web, live, and no server of ApplyCalm's, so the model
 // that writes queries and addresses holds no profile and no page of ApplyCalm's browser.
-const searchSettings = (setup: UserSetup, compactPrompt: string) => ({
+const searchSettings = (setup: UserSetup, compactPrompt: string, typed: TypedSettings) => ({
   ...sharedSettings(setup, compactPrompt),
-  mcp_servers: serversOff(setup),
+  mcp_servers: serversOff(setup, typed),
   web_search: "live",
   // Codex's own search tool, which tells ApplyCalm each result's address. Without this, Codex
   // gives a model its list does not mark as "lite" OpenAI's hosted search, which tells none
@@ -289,36 +310,80 @@ export interface LockedThread {
   readonly compactPrompt: string;
   readonly setup: UserSetup;
   readonly server: ApplyCalmServer;
+  /** The person's own launch arguments, which win over every setting of the lockdown. */
+  readonly args?: Args;
 }
 
 /** A locked thread that only searches the web, and has none of ApplyCalm's tools. */
 export type SearchThread = Omit<LockedThread, "server">;
 
-// What `thread/start` carries beside the settings, for every locked thread.
-const lockedStart = (thread: SearchThread) => ({
-  cwd: thread.cwd,
-  model: thread.model,
-  baseInstructions: thread.prompt,
+const BASE = ["model_instructions_file", "experimental_instructions_file", "instructions"];
+const DEVELOPER = "developer_instructions";
+
+/**
+ * Where ApplyCalm's prompt goes in `thread/start`: in place of Codex's own, or beside it when the
+ * person's arguments take that place or the run has their own setup. When they take both, it goes
+ * before the task (`taskWith`).
+ */
+const promptPlace = (typed: TypedSettings, ownSetup: boolean) => {
+  if (!ownSetup && !isTyped(typed, ...BASE)) return "base";
+  return isTyped(typed, DEVELOPER) ? "task" : "developer";
+};
+
+interface Instructions {
+  readonly baseInstructions?: string;
+  readonly developerInstructions?: string;
+}
+
+const instructionsFor = (typed: TypedSettings, prompt: string): Instructions => {
+  const place = promptPlace(typed, false);
+  if (place === "task") return {};
+  if (place === "developer") return { developerInstructions: prompt };
   // Outranks the user's `developer_instructions`. Codex sends no empty developer message.
-  developerInstructions: "",
-  approvalPolicy: APPROVAL_POLICY,
-  // Outranks the user's `approvals_reviewer`, which can hand approvals to a model.
-  approvalsReviewer: "user",
-  sandbox: "read-only",
-  ephemeral: true,
-});
+  const none = isTyped(typed, DEVELOPER) ? {} : { developerInstructions: "" };
+  return { baseInstructions: prompt, ...none };
+};
+
+/** The task as the turn sends it, after ApplyCalm's prompt when that has no other place. */
+export const taskWith = (
+  turn: { readonly prompt: string; readonly task: string },
+  { args = [], ownSetup = false }: { readonly args?: Args; readonly ownSetup?: boolean },
+) =>
+  promptPlace(typedSettings(args), ownSetup) === "task"
+    ? `${turn.prompt}\n\n${turn.task}`
+    : turn.task;
+
+// What `thread/start` carries beside the settings, for every locked thread.
+const lockedStart = (thread: SearchThread) => {
+  const typed = typedSettings(thread.args ?? []);
+  return {
+    cwd: thread.cwd,
+    model: thread.model,
+    ...instructionsFor(typed, thread.prompt),
+    ...(isTyped(typed, "approval_policy") ? {} : { approvalPolicy: APPROVAL_POLICY }),
+    // Outranks the user's `approvals_reviewer`, which can hand approvals to a model.
+    ...(isTyped(typed, "approvals_reviewer") ? {} : { approvalsReviewer: "user" }),
+    ...(isTyped(typed, "sandbox_mode", "default_permissions", "permissions")
+      ? {}
+      : { sandbox: "read-only" }),
+    ephemeral: true,
+  };
+};
 
 /** The parameters of `thread/start` for a locked thread. */
 export const lockedThreadStart = (thread: LockedThread) => ({
   ...lockedStart(thread),
-  config: threadSettings(thread.setup, thread.server, thread.compactPrompt),
+  config: threadSettings(thread),
 });
 
 /** The parameters of `thread/start` for a locked thread that only searches the web. */
-export const searchThreadStart = (thread: SearchThread) => ({
-  ...lockedStart(thread),
-  config: searchSettings(thread.setup, thread.compactPrompt),
-});
+export const searchThreadStart = (thread: SearchThread) => {
+  const typed = typedSettings(thread.args ?? []);
+  return {
+    ...lockedStart(thread),
+    config: withoutTyped(searchSettings(thread.setup, thread.compactPrompt, typed), typed),
+  };
+};
 
 /** A thread started with the person's own Codex setup (ARCHITECTURE §3.3 override). */
 export type OwnSetupThread = Omit<LockedThread, "setup">;
@@ -332,10 +397,12 @@ export type OwnSetupThread = Omit<LockedThread, "setup">;
 export const ownSetupThreadStart = (thread: OwnSetupThread) => ({
   cwd: thread.cwd,
   model: thread.model,
-  developerInstructions: thread.prompt,
+  ...(promptPlace(typedSettings(thread.args ?? []), true) === "task"
+    ? {}
+    : { developerInstructions: thread.prompt }),
   ephemeral: true,
   config: {
-    compact_prompt: thread.compactPrompt,
+    ...withoutTyped({ compact_prompt: thread.compactPrompt }, typedSettings(thread.args ?? [])),
     "mcp_servers.applycalm": {
       url: thread.server.url,
       http_headers: { Authorization: thread.server.authorization },
