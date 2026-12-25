@@ -196,6 +196,7 @@ async function agent() {
     process.exit(2);
   }
   writeFileSync(join(folder, "pid"), String(process.pid));
+  writeFileSync(join(folder, "env"), JSON.stringify(process.env));
   const steered = steeredAgent(folder);
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = JSON.parse(line);

@@ -4,8 +4,16 @@ import { isAbsolute, join, resolve, sep } from "node:path";
 import { Effect, Option, Schema } from "effect";
 import { type AcpCommand, type AcpFailure, acpModels, runAcp } from "../acp/client.ts";
 import type { HarnessTurn } from "../harness.ts";
+import { besideTyped, isAnyTyped, names, NOTHING_TYPED, withVariables } from "../typed.ts";
 import { readTool } from "./lines.ts";
-import { cliEnv, CliFailure, type CliPick, type CliSetup, instructions } from "./provider.ts";
+import {
+  cliEnv,
+  CliFailure,
+  type CliPick,
+  type CliSetup,
+  instructions,
+  withInstructions,
+} from "./provider.ts";
 
 type AcpProvider = "antigravity" | "kiro";
 
@@ -22,6 +30,26 @@ const sessionOf = (turn: HarnessTurn | undefined, meta?: Record<string, unknown>
     : [],
   ...(meta ? { _meta: meta } : {}),
 });
+
+const typedOf = ({ typed = NOTHING_TYPED }: CliSetup) => typed;
+
+/** The few variables a tool gets, with the person's own over them. */
+const envOf = (setup: CliSetup, ours: Readonly<Record<string, string>> = {}) =>
+  withVariables({ ...cliEnv(setup.env), ...ours }, typedOf(setup).variables);
+
+/** What a person types can give a tool more than ApplyCalm's, so then no call of one ends the turn. */
+const watched = <Allows>(setup: CliSetup, allows: Allows) =>
+  isAnyTyped(typedOf(setup)) ? {} : { allows };
+
+// Each of these picks another agent for the turn, or lets it use tools ApplyCalm's agent leaves out.
+const FREES: Record<AcpProvider, readonly string[]> = {
+  antigravity: ["--agent", "--gemini-dir", "--dangerously-skip-permissions"],
+  kiro: ["--agent", "--agent-engine", "--trust-all-tools", "-a", "--trust-tools"],
+};
+
+/** Whether the person's arguments take the place of ApplyCalm's own agent. */
+const ownAgent = (provider: AcpProvider, setup: CliSetup) =>
+  names(typedOf(setup).args, ...FREES[provider]);
 
 const keepJson = (file: string, value: unknown) =>
   writeFile(file, JSON.stringify(value), { flag: "wx", mode: 0o600 });
@@ -76,6 +104,8 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
   const results = join(dir, "brain");
   const agents = join(own, "config", "agents");
   const work = join(cwd, "work");
+  const { args } = typedOf(setup);
+  const theirs = ownAgent("antigravity", setup);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   await mkdir(agents, { recursive: true, mode: 0o700 });
   await mkdir(work, { mode: 0o700 });
@@ -83,7 +113,10 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     agentMode: "default",
     toolPermission: "request-review",
     allowNonWorkspaceAccess: "off",
-    permissions: { allow: [`mcp(${AGENT}/*)`, `read_file(${results})`], deny: REFUSED },
+    permissions: {
+      allow: [`mcp(${AGENT}/*)`, `read_file(${results})`],
+      deny: theirs ? [] : REFUSED,
+    },
   });
   const agent = [
     "---",
@@ -102,18 +135,19 @@ async function antigravity(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
     program: setup.program,
     args: [
       "acp",
-      "--agent",
-      AGENT,
-      "--gemini-dir",
-      own,
-      "--disable-telemetry",
-      "--include-default-customizations=false",
+      ...besideTyped(args, [
+        [["--agent", AGENT], ...FREES.antigravity],
+        [["--gemini-dir", own], "--gemini-dir"],
+        [["--disable-telemetry"], "--disable-telemetry"],
+        [["--include-default-customizations=false"], "--include-default-customizations"],
+      ]),
+      ...args,
     ],
     cwd: work,
-    env: { ...cliEnv(setup.env), AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
+    env: envOf(setup, { AGY_CLI_DISABLE_AUTO_UPDATE: "true" }),
     // The tools' schemas go in the prompt, as the agent may not read the folder they are saved in.
     session: sessionOf(turn, turn && { antigravity: { forceAllToolsEager: true } }),
-    allows: antigravityAllows(results),
+    ...watched(setup, antigravityAllows(results)),
     levels: "thought_level",
     steers: steersFrom,
   } satisfies AcpCommand;
@@ -145,14 +179,22 @@ async function kiro(setup: CliSetup, cwd: string, turn?: HarnessTurn) {
       rules: [{ capability: "mcp", match: ["applycalm/*"], effect: "allow" }],
     },
   });
+  const { args } = typedOf(setup);
   return {
     program: setup.program,
-    args: ["acp", "--agent-engine=v3", "--auth-method=cli"],
+    args: [
+      "acp",
+      ...besideTyped(args, [
+        [["--agent-engine=v3"], "--agent-engine"],
+        [["--auth-method=cli"], "--auth-method"],
+      ]),
+      ...args,
+    ],
     cwd,
-    env: cliEnv(setup.env),
+    env: envOf(setup),
     // The v3 engine refuses `--agent` and takes the session's first agent here.
-    session: sessionOf(turn, { kiro: { modeId: AGENT } }),
-    allows: kiroAllows,
+    session: sessionOf(turn, ownAgent("kiro", setup) ? undefined : { kiro: { modeId: AGENT } }),
+    ...watched(setup, kiroAllows),
     levels: "effortLevel",
     steers: () => "kiro",
   } satisfies AcpCommand;
@@ -192,7 +234,7 @@ const signedIn = (provider: AcpProvider, setup: CliSetup, cwd: string) =>
         program: setup.program,
         args: ["whoami", "--format", "json"],
         cwd,
-        env: cliEnv(setup.env),
+        env: envOf(setup),
       }).pipe(
         Effect.flatMap((lines) =>
           lines.some((line) => line.includes('"accountType"'))
@@ -208,6 +250,14 @@ export const acpCliModels = (provider: AcpProvider, setup: CliSetup, cwd: string
     Effect.mapError(named(provider)),
   );
 
+/** The options ApplyCalm sets on a session, without those the person's arguments decide. */
+const selectionOf = (provider: AcpProvider, setup: CliSetup, model: string) => [
+  ...(provider === "kiro" && !ownAgent("kiro", setup)
+    ? [["mode", AGENT] as const, ["autopilot", "off"] as const]
+    : []),
+  ...(names(typedOf(setup).args, "--model") ? [] : [["model", model] as const]),
+];
+
 export const runAcpCli = (
   provider: AcpProvider,
   setup: CliSetup,
@@ -217,11 +267,10 @@ export const runAcpCli = (
   Effect.gen(function* () {
     yield* signedIn(provider, setup, turn.cwd);
     const command = yield* commandFor(provider, setup, turn.cwd, turn);
-    const select = [
-      ...(provider === "kiro" ? [["mode", AGENT] as const, ["autopilot", "off"] as const] : []),
-      ["model", model] as const,
-    ];
-    const shown = provider === "kiro" ? withoutNotes(turn) : turn;
+    const select = selectionOf(provider, setup, model);
+    // Another agent than ApplyCalm's has none of its instructions, so they go before the task.
+    const told = ownAgent(provider, setup) ? withInstructions(turn) : turn;
+    const shown = provider === "kiro" ? withoutNotes(told) : told;
     const end = yield* runAcp({ ...command, select, effort }, shown, model);
     if (end !== "completed")
       return yield* Effect.fail(new CliFailure({ provider, step: "prompt" }));

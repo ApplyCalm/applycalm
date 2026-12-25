@@ -12,10 +12,11 @@ import {
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { cliHarness, inspectCli } from "../../src/cli/harness.ts";
 import type { CliProvider } from "../../src/cli/provider.ts";
 import type { Steer } from "../../src/steer.ts";
+import type { Typed } from "../../src/typed.ts";
 import type { LimitWindow } from "../../src/usage-limits.ts";
 
 // macOS checks a new program file the first time it starts, for seconds when many are new at once.
@@ -50,12 +51,12 @@ export function plantCli(folder: string, tool: CliProvider, command: string = to
 export async function withTool<A>(
   provider: CliProvider,
   work: (tool: Awaited<ReturnType<typeof toolIn>>) => Promise<A>,
-  signedOut = false,
+  { signedOut = false, typed }: { signedOut?: boolean; typed?: Typed } = {},
 ): Promise<A> {
   const folder = await mkdtemp(join(tmpdir(), "cli-tool-"));
   try {
     if (signedOut) writeFileSync(join(folder, "signed-out"), "");
-    return await work(toolIn(folder, provider));
+    return await work(toolIn(folder, provider, typed));
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -96,6 +97,13 @@ async function steered(
   return { end, taken: got.length > 0, at, later };
 }
 
+const argumentsIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(Schema.String)));
+
+async function lastArgs(folder: string) {
+  const calls = (await readFile(join(folder, "calls"), "utf8")).trim().split("\n");
+  return argumentsIn(calls.at(-1) ?? "").slice(1);
+}
+
 const runs = (pid: number) => {
   try {
     return process.kill(pid, 0);
@@ -112,9 +120,13 @@ async function gone(folder: string) {
     else await new Promise((done) => setImmediate(done));
 }
 
-function toolIn(folder: string, provider: CliProvider) {
+function setupIn(folder: string, provider: CliProvider, typed?: Typed) {
   const env = { PATH: process.env["PATH"] ?? "", HOME: folder, OPENAI_API_KEY: "sample" };
-  const setup = { program: plantCli(folder, provider), env };
+  return { program: plantCli(folder, provider), env, ...(typed ? { typed } : {}) };
+}
+
+function toolIn(folder: string, provider: CliProvider, typed?: Typed) {
+  const setup = setupIn(folder, provider, typed);
   const cwd = join(folder, "run");
   mkdirSync(cwd);
   const said: string[] = [];
@@ -171,5 +183,7 @@ function toolIn(folder: string, provider: CliProvider) {
     plant: (name: string) => writeFileSync(join(folder, name), ""),
     failClose: () => writeFileSync(join(folder, "stuck-close"), ""),
     kept: (name: string) => readFile(join(folder, name), "utf8"),
+    /** The arguments of the last start. */
+    lastArgs: () => lastArgs(folder),
   };
 }
