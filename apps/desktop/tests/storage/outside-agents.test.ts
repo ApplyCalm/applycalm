@@ -357,6 +357,47 @@ void test("an Off that can't be saved still lets nobody in, and says so", LIMIT,
   }),
 );
 
+void test("an Off that can't be saved says so beside a key that can't be deleted", LIMIT, () =>
+  inOutside(async (outside) => {
+    const { agents, data } = outside;
+    await agents.turn(true);
+    const [file, aside] = [join(data, OUTSIDE_FILE), join(data, "aside.json")];
+    const inTheWay = join(data, "settings.json.next");
+    renameSync(file, aside);
+    mkdirSync(file);
+    await assert.rejects(agents.revoke());
+    mkdirSync(inTheWay);
+    await assert.rejects(agents.turn(false));
+    const both = { state: "revokeNotSaved", chosen: false, offNotSaved: true } as const;
+    assert.deepEqual(agents.view(), both);
+    rmdirSync(inTheWay);
+    await agents.turn(false);
+    assert.deepEqual(agents.view(), { state: "revokeNotSaved", chosen: false });
+    rmdirSync(file);
+    renameSync(aside, file);
+    await agents.turn(false);
+    assert.deepEqual(agents.view(), { state: "off" });
+  }),
+);
+
+void test("an On that can't be saved still tells that the old key is gone", LIMIT, () =>
+  inOutside(async (outside) => {
+    const { agents, data, views } = outside;
+    await agents.turn(true);
+    const [file, aside] = [join(data, OUTSIDE_FILE), join(data, "aside.json")];
+    renameSync(file, aside);
+    mkdirSync(file);
+    await assert.rejects(agents.revoke());
+    await agents.turn(false);
+    assert.deepEqual(views.at(-1), { state: "revokeNotSaved", chosen: false });
+    rmdirSync(file);
+    renameSync(aside, file);
+    mkdirSync(join(data, "settings.json.next"));
+    await assert.rejects(agents.turn(true));
+    assert.deepEqual(views.at(-1), { state: "off" });
+  }),
+);
+
 void test("a damaged key file keeps every agent out until Revoke makes a new key", LIMIT, () =>
   inOutside(async (outside) => {
     const { agents, data, failed } = outside;

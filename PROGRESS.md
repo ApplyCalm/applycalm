@@ -26,6 +26,8 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 - 2026-12-26 What the agents are told was checked for stale and contradicting lines. A playbook no longer hands the tab over for a question a card can ask, Greenhouse's no longer says that every button is refused, and a helper that checks something is asked for every problem it finds. AGENTS.md, the README and DEVELOPERS.md say what is there now.
 - 2026-12-26 ApplyCalm's tools keep an agent's connection open between two calls. A call that came after a long step could fail before. A stop still closes the connection at once, and so does a request without the turn's key.
+- 2026-12-25 A suggestion's number from ApplyCalm to an outside agent stays with one posting. An answer, an Off or a key that couldn't be saved or deleted says so in Settings or on the card, also when two fail at once.
+- 2026-12-25 When another program holds the address of outside agents, Settings says to use another one if you don't know that program, because it may have your agents' key.
 - 2026-12-25 The key of outside agents is hidden until you press Show, and the text for an agent can be read before it is copied. Each trouble has its own button to try again. A suggested job stays in view while you search the sidebar, and the line after your answer says whether the job was added.
 - 2026-12-25 The first review of outside agents is worked in. Revoke deletes the old key before it makes a new one, another address has a new key and leaves one server, and a yes is kept before the job is added. The text to copy names the server `applycalm-jobs`, so Codex still runs inside ApplyCalm.
 - 2026-12-25 An agent you use outside ApplyCalm can suggest a job, once you turn that on in Settings under Outside agents. The job waits in the sidebar and on its card for your yes, and Revoke cuts off every agent.
@@ -52,5 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 The phone shows the waiting line and the applications at work, and the person can start one now, move one, take one out or go on after a restart (Next 515, 556, 557, 562 and 569).
 - 2026-12-25 When the connection ends while typed letters have no answer yet, the phone's live page says that the page may not have all of them, and speaks of no tap.
 - 2026-12-25 ARCHITECTURE and DEVELOPERS say which typed arguments are left out, when settings count and what happens to a value that can't be read.
-- 2026-12-25 On a provider's page a saved variable stays until the person removes it or saves it under another name, and a locked value can be renamed or unlocked while the person is in its row. The text typed last stays when an older save comes back. The status says when a saved value can't be read.
-- 2026-12-25 Each AI tool is checked with the settings its answer belongs to, its folder too. A saved value that can't be read takes the last models away.

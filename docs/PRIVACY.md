@@ -107,7 +107,7 @@ While it is on and ApplyCalm is open, ApplyCalm listens at an address that only 
 With the key an agent can do two things:
 
 - suggest a job by its company, its role and a link. You see a card, and nothing is added until you say yes. One card waits at a time, with at most five an hour
-- ask how a job it suggested stands: still waiting for you, not added, deleted, or its status in your list, such as applied or interview. The answer goes to whoever asks with the number ApplyCalm gave the suggestion. These numbers cannot be guessed, but an agent that suggests the same job again gets the answer too, whichever agent suggested it first
+- ask how a job it suggested stands: still waiting for you, not added, deleted, or its status in your list, such as applied or interview. The answer goes to whoever asks with the number ApplyCalm gave the suggestion. ApplyCalm picks the number of each new suggestion at random, so it cannot be guessed, and it stays with that one posting. But an agent that suggests the same job again gets the answer too, whichever agent suggested it first
 
 It never gets your other applications, your profile, your CVs, your answers, your messages, a page of the browser or the number of your applications. It cannot start the agent in ApplyCalm, open a page or change a setting. What it does get goes to the AI provider that agent runs on.
 

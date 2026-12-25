@@ -16,7 +16,7 @@ import { linked, within } from "./proposed-jobs.ts";
 import type { Workspace } from "./workspace.ts";
 
 const HOUR_MS = 60 * 60_000;
-/** The proposals nobody answered that it can tell of. An answered one is kept until Revoke. */
+/** The proposals nobody answered that it can tell of. An answered one is kept until a new key. */
 const MOST_UNANSWERED = 200;
 
 const ANOTHER_WAITS =
@@ -107,16 +107,14 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     const marks = marksOf(this.key, job);
     const { holdMs, hour, now } = this.#options;
     // Nothing is waited for up to the card, so no other call's comes between.
-    const before = this.#find(marks);
+    const before = this.#answered(marks);
     if (this.#open !== undefined) {
       if (!same(this.#open.kept, marks)) return { no: ANOTHER_WAITS };
     } else if (before?.refused === true) return { no: REFUSED };
     else if (before?.added !== undefined) return this.stateOf(before.proposal);
     else if (before?.yes === true) return { no: UNSURE };
     else if (!hour.take(now())) return { no: NO_MORE };
-    // One shown again is about the job of this card, whatever link it had before.
-    const proposal = before?.proposal ?? newProposal();
-    const open = this.#open ?? this.#show(job, { proposal, ...marks });
+    const open = this.#open ?? this.#show(job, { proposal: this.#numberOf(marks), ...marks });
     return within(open.came, waits(open.kept), { holdMs, signal });
   };
 
@@ -140,8 +138,8 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     open.answered = true;
     this.#options.turned();
     if (allowed) return this.#add(open);
-    await this.#end(open, { no: REFUSED }, { refused: true });
-    return { ended: "refused" };
+    const saved = await this.#end(open, { no: REFUSED }, { refused: true });
+    return { ended: saved ? "refused" : "refusedNotSaved" };
   }
 
   /**
@@ -157,14 +155,19 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
   }
 
   /** An added job stays added, and a no stands, whatever became of another link of it since. */
-  #find(marks: ReturnType<typeof marksOf>): KeptProposal | undefined {
+  #answered(marks: ReturnType<typeof marksOf>): KeptProposal | undefined {
     const known = this.#kept.proposals.filter((one) => same(one, marks));
     return (
       known.find(({ added }) => added !== undefined) ??
       known.find(({ yes }) => yes === true) ??
-      known.find(({ refused }) => refused === true) ??
-      known.at(-1)
+      known.find(({ refused }) => refused === true)
     );
+  }
+
+  /** A number stands for one posting for good, so another link, or none, gets a number of its own. */
+  #numberOf({ names, link }: ReturnType<typeof marksOf>): number {
+    const before = this.#kept.proposals.find((one) => one.names === names && one.link === link);
+    return before?.proposal ?? newProposal();
   }
 
   #show({ company, role, link }: ProposedJob, kept: KeptProposal): Open {
@@ -204,15 +207,24 @@ export class OutsideBook implements Pick<OutsideCalls, "propose" | "stateOf"> {
     return { added: String(made.application) };
   }
 
-  /** Keeps how the card ended, and only then tells the agent. The person hears it after that. */
+  /**
+   * Keeps how the card ended, and only then tells the agent. The person hears it after that, and
+   * whether it could be saved. One that couldn't stands while the app runs and goes with the next.
+   */
   async #end(
     open: Open,
     came: OutsideCame,
     how: Pick<KeptProposal, "refused" | "added">,
-  ): Promise<void> {
-    // One that can't be written stands for as long as the app runs, and goes out with the next.
-    await this.#keep({ ...open.kept, ...how }).catch(this.#options.failed);
+  ): Promise<boolean> {
+    const saved = await this.#keep({ ...open.kept, ...how }).then(
+      () => true,
+      (error: unknown) => {
+        this.#options.failed(error);
+        return false;
+      },
+    );
     this.#settle(open, came);
+    return saved;
   }
 
   #settle(open: Open, came: OutsideCame): void {

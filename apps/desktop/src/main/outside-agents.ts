@@ -70,7 +70,11 @@ export class OutsideAgents {
     return this.#turns.inTurn(async () => {
       if (!on) return this.#turnOff();
       if (this.#listening !== undefined) return;
-      if (this.#owed) await this.#forget();
+      if (this.#owed) {
+        await this.#forget();
+        // Said now, as the settings can still refuse the On.
+        this.#options.changed();
+      }
       // After an Off that could not be saved, the file says On already.
       if (!this.#saved().on) await this.#save({ ...this.#saved(), on });
       this.#chosen = on;
@@ -102,10 +106,11 @@ export class OutsideAgents {
   }
 
   view(): OutsideAgentsView {
-    if (this.#listening === undefined)
-      return this.#owed
-        ? { state: "revokeNotSaved", chosen: this.#chosen }
-        : { state: this.#state };
+    if (this.#listening === undefined) {
+      if (!this.#owed) return { state: this.#state };
+      const owed = { state: "revokeNotSaved", chosen: this.#chosen } as const;
+      return this.#state === "offNotSaved" ? { ...owed, offNotSaved: true } : owed;
+    }
     const { server, book } = this.#listening;
     return { state: "on", address: server.url, key: Redacted.value(book.key) };
   }
