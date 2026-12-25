@@ -140,6 +140,7 @@ const PAGES = {
   "phone-lists": {},
   "phone-apply": { action: "/applications" },
   "phone-framed": {},
+  "phone-focus": {},
 } satisfies Record<string, { readonly action?: string; readonly xml?: true }>;
 export type PageName = keyof typeof PAGES;
 

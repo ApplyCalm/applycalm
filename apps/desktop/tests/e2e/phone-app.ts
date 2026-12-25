@@ -37,9 +37,26 @@ async function shareOf(target: Locator): Promise<Point> {
   return { x: (box.x + box.width / 2) / page.width, y: (box.y + box.height / 2) / page.height };
 }
 
+/** Keeps the number of each tap that `link` sends. */
+function tapsOf(link: PhoneLink): readonly number[] {
+  const taps: number[] = [];
+  const { tell } = link;
+  const tells: PhoneLink["tell"] = (message) => {
+    if (message.type === "tap") taps.push(message.id);
+    tell(message);
+  };
+  Object.defineProperty(link, "tell", { value: tells });
+  return taps;
+}
+
+interface Answers {
+  readonly taps: readonly number[];
+  readonly became: ReadonlyMap<number, Became>;
+}
+
 /** What the person's fingers do on the picture of `page`, in a room they can change. `became` is
- * what the computer said of each tap and scroll so far. */
-function handOn(page: LivePage, became: readonly Became[]) {
+ * what the computer said of each tap and all else they did so far. */
+function handOn(page: LivePage, { taps, became }: Answers) {
   const { fingers } = page;
   let room = { width: 390, height: 640 };
   /** Where the finger goes for `share` of the picture before the person, at its zoom. */
@@ -59,9 +76,10 @@ function handOn(page: LivePage, became: readonly Became[]) {
   };
   /** Taps `target` once, and gives what the computer says of it. */
   const answerTo = async (target: Locator) => {
-    const before = became.length;
+    const before = taps.length;
     await tapsOnce(target);
-    return until("the word of the tap", () => became[before]);
+    // The tap goes out behind the letters before it, which get answers of their own.
+    return until("the word of the tap", () => became.get(taps[before] ?? -1));
   };
   return {
     sized: (size: typeof room) => {
@@ -100,7 +118,7 @@ function handOn(page: LivePage, became: readonly Became[]) {
 }
 
 /** The phone's keyboard, which changes the text of the app's own field as a real one does. */
-const keyboardOf = (page: LivePage) => ({
+export const keyboardOf = (page: LivePage) => ({
   /** One letter after another, faster than the page takes them. */
   types: (text: string) => {
     for (const letter of text) page.types((page.shown().typing ?? START) + letter);
@@ -119,6 +137,7 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
   const { key, hosts, port } = invite;
   await new KeptComputer(safe).write({ ownKey: own.privateKey, key, hosts, port });
   const link = new PhoneLink({ crypto: testCrypto, clock }, safe);
+  const taps = tapsOf(link);
   const page = new LivePage(application, {
     link,
     tabs: new LiveTabs(link, clock),
@@ -126,9 +145,9 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
     now,
     cut: new Set(),
   });
-  const became: Became[] = [];
+  const became = new Map<number, Became>();
   link.onMessage((message) => {
-    if (message.type === "input") became.push(message.became);
+    if (message.type === "input") became.set(message.id, message.became);
   });
   page.listen(() => {
     const { coming } = page.shown();
@@ -136,7 +155,7 @@ export async function openApp(own: KeyPair, invite: Invite, application: string)
   });
   const shown: Shown = (what, fits) =>
     until(what, () => (fits(page.shown()) ? page.shown() : undefined));
-  const hand = handOn(page, became);
+  const hand = handOn(page, { taps, became });
   hand.sized({ width: 390, height: 640 });
   page.watched(true);
   await link.start();
