@@ -82,7 +82,9 @@ export async function makeCopy(
 }
 
 // What the browser says of itself and of what it can take. A cookie is never passed on.
-const PASSED = ["accept", "accept-language", "user-agent", "x-requested-with"];
+// Oracle gives an empty form to a page that leaves out the language it asks in.
+const KEPT_OF_THE_PAGE = ["x-requested-with", "ora-irc-language"];
+const PASSED = ["accept", "accept-language", "user-agent", ...KEPT_OF_THE_PAGE];
 
 const passedOn = ({ headers }: IncomingMessage): Record<string, string> =>
   Object.fromEntries(

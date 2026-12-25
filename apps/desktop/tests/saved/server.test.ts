@@ -146,12 +146,15 @@ void test("a copy is asked for as the browser asks, with no cookie, sign-in or p
     cookie: "session=one",
     authorization: "Bearer one",
     referer: "https://forms.example/me",
+    // Oracle gives no form to a page that leaves out the language it asks in.
+    "ora-irc-language": "en",
+    "ora-irc-cx-userid": "made-up-visitor",
   };
   assert.equal((await ask(saving, "forms.example", "/asked", { headers })).body, "copied");
   const known = ["accept", "accept-encoding", "accept-language", "connection", "host"];
   assert.deepEqual(
     told[0]?.filter((name) => !known.includes(name) && !name.startsWith("sec-")),
-    ["user-agent"],
+    ["ora-irc-language", "user-agent"],
   );
   await saving.close();
   await new Promise<void>((resolve) => site.close(() => resolve()));
