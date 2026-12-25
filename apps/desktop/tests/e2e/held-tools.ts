@@ -25,7 +25,7 @@ const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
 export const EMAIL = "rana.haddad@example.com";
 
 export type HeldTool = Exclude<ProviderId, "codex">;
-const COMMANDS: Record<HeldTool, string> = {
+export const COMMANDS: Record<HeldTool, string> = {
   claude: "claude",
   antigravity: "agy",
   grok: "grok",

@@ -25,7 +25,15 @@ import {
   watchFront,
 } from "./app.ts";
 import { messagesOf, type Say } from "./messages.ts";
-import { claudeInstaller, detailOf, eachNotFound, plant, rowOf } from "./provider-steps.ts";
+import {
+  claudeInstaller,
+  detailOf,
+  eachNotFound,
+  headingOf,
+  plant,
+  rowOf,
+  select,
+} from "./provider-steps.ts";
 
 const neverInFront = watchFront();
 
@@ -59,6 +67,8 @@ const SCREENS: readonly (readonly [string, ProviderId, Status])[] = [
   ["settings/codex/checking", "codex", "checking"],
   ["settings/codex/failed", "codex", "error"],
   ["settings/codex/custom", "codex", "ready"],
+  ["settings/codex/own", "codex", "ready"],
+  ["settings/claude/own-faults", "claude", "missing"],
   ["first/settings", "codex", "missing"],
 ];
 
@@ -74,9 +84,9 @@ async function previewsIn(language: "en" | "ar"): Promise<void> {
       for (const size of SIZES) {
         await setPageSize(app.page, size);
         await openScreen(app.page, screen);
-        const detail = detailOf(app.page);
-        await shown(detail.getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
-        await shown(detail.getByText(say(`settings.providers.status.${status}`)).first());
+        await shown(headingOf(app.page, say, id));
+        const words = say(`settings.providers.status.${status}`);
+        await shown(detailOf(app.page).getByText(words).first());
       }
     }
     // Maya's providers were checked at 11:18, and the preview's clock reads 11:20.
@@ -199,9 +209,8 @@ void test(
     try {
       await app.page.goto("applycalm://app/index.html#settings");
       const detail = detailOf(app.page);
-      await shown(detail.getByText(say("settings.providers.state.pathMissing")));
-      const resetPath = say("settings.providers.resetPath");
-      await shown(detail.getByRole("button", { name: resetPath, exact: true }));
+      const name = say("settings.providers.names.codex");
+      await shown(detail.getByText(say("settings.providers.state.pathMissing", { name })));
       const install = detail.getByRole("button", { name: say("settings.providers.install") });
       assert.equal(await install.count(), 0);
       // The reset takes every saved Codex setting away, so ApplyCalm looks for Codex itself.
@@ -276,31 +285,28 @@ void test("Codex's Reasoning and Speed offer the model's own levels, in Arabic",
   traitMenusIn("ar"),
 );
 
-void test(
-  "Codex's model, effort, speed and path cannot change while it signs in",
-  LIMIT,
-  async () => {
-    const say = messagesOf("en");
-    const app = await startApp(freshFolder("providers-signing-in"), {
-      language: "en",
-      appearance: "light",
-    });
-    try {
-      await openScreen(app.page, "settings/codex/signing-in");
-      const detail = detailOf(app.page);
-      await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
-      for (const part of ["codex-model-picker", "codex-effort-picker", "codex-speed-picker"]) {
-        assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
-      }
-      const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
-      assert.equal(await browse.isDisabled(), true);
-      const path = detail.getByRole("textbox", { name: say("settings.providers.pathLabel") });
-      assert.equal(await path.isDisabled(), true);
-    } finally {
-      await app.close();
+void test("no field of Codex can change while it signs in", LIMIT, async () => {
+  const say = messagesOf("en");
+  const app = await startApp(freshFolder("providers-signing-in"), {
+    language: "en",
+    appearance: "light",
+  });
+  try {
+    await openScreen(app.page, "settings/codex/signing-in");
+    const detail = detailOf(app.page);
+    await shown(detail.getByRole("button", { name: say("settings.providers.cancelSignIn") }));
+    for (const part of ["codex-model-picker", "codex-effort-picker", "codex-speed-picker"]) {
+      assert.equal(await detail.locator(`[data-part=${part}]`).isDisabled(), true, part);
     }
-  },
-);
+    // The path, the folder and the arguments. Two of them have Browse.
+    const browse = detail.getByRole("button", { name: say("settings.providers.browsePath") });
+    const fields = [...(await detail.getByRole("textbox").all()), ...(await browse.all())];
+    const off = await Promise.all(fields.map((each) => each.isDisabled()));
+    assert.deepEqual(off, [true, true, true, true, true]);
+  } finally {
+    await app.close();
+  }
+});
 
 void test(
   "a signed-in Codex offers Change account, and a sign-in offers its page again and its link once Codex gave it, and says when the page did not open",
@@ -383,12 +389,6 @@ void test(
     }
   },
 );
-
-/** Selects provider `id` in the list, and waits until its rows show. */
-async function select(page: Page, say: Say, id: ProviderId): Promise<void> {
-  await rowOf(page, say, id).click();
-  await shown(detailOf(page).getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
-}
 
 /** The selected provider's install offers its Cancel in place of Install, as T3 Code's does. */
 async function stillInstalling(page: Page, say: Say): Promise<void> {

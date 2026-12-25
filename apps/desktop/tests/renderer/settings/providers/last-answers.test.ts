@@ -68,7 +68,8 @@ void test("a tool nobody has checked says so, and a check that failed hides the 
 void test("a Codex found elsewhere than the saved path is not the one the page shows", () => {
   assert.equal(lastTool(known, "codex", "")?.overview.binaryPath, "/made/up/codex");
   assert.equal(lastTool(known, "codex", "/another/codex"), undefined);
-  assert.equal(lastTool(known, "grok", "/another/codex")?.overview.id, "grok");
+  assert.equal(lastTool(known, "grok", "")?.overview.id, "grok");
+  assert.equal(lastTool(known, "grok", "/another/grok"), undefined);
   const set: KnownProviders = [
     {
       kind: "tool",

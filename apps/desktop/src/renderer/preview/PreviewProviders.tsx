@@ -1,3 +1,5 @@
+import type { ProviderId } from "../../shared/providers.ts";
+import type { ToolCheck } from "../../shared/tool-calls.ts";
 import type { CodexView, ProvidersRead } from "../settings/providers/provider-status.ts";
 import type { ProviderNotice } from "../settings/providers/ProviderDetail.tsx";
 import {
@@ -17,7 +19,9 @@ import {
   PROVIDERS,
   STILL_ADDING,
 } from "./data/providers.ts";
+import { codexAtOwnPath, NO_FAULTS, OWN_FAULTS, providersAtOwnPath } from "./data/tool-setups.ts";
 import { NOW } from "./data/time.ts";
+import { usePreviewSetups } from "./preview-setups.ts";
 
 interface Variant {
   readonly read: ProvidersRead;
@@ -33,6 +37,8 @@ interface Variant {
   readonly workSigningIn?: boolean;
   /** Whether Maya saved a model and a reasoning level of her own for Codex. */
   readonly custom?: boolean;
+  /** What is wrong with the settings Maya typed for the page's tool, or that nothing is. */
+  readonly own?: ToolCheck;
 }
 
 const WITH_ACCOUNTS: Variant = { read: PROVIDERS, codex: CODEX, accounts: true };
@@ -81,6 +87,8 @@ const VARIANTS: Readonly<Record<string, Variant>> = {
   failed: { read: "failed", codex: "failed" },
   accounts: WITH_ACCOUNTS,
   custom: { read: PROVIDERS, codex: CODEX, custom: true },
+  own: { read: PROVIDERS, codex: CODEX, own: NO_FAULTS },
+  "own-faults": { read: PROVIDERS, codex: CODEX, own: OWN_FAULTS },
 };
 
 const NO_ACCOUNTS: AccountsView = { list: [], inUse: null, views: {}, holder: null };
@@ -117,8 +125,6 @@ const ACTIONS: ProvidersActions = {
   onPickModel: nothing,
   onPickEffort: nothing,
   onPickSpeed: nothing,
-  onSavePath: nothing,
-  onBrowse: nothing,
   onReset: nothing,
   onRename: nothing,
   onColour: nothing,
@@ -135,6 +141,16 @@ const ACTIONS: ProvidersActions = {
   onBrowseHome: () => Promise.resolve(undefined),
 };
 
+/** The state with the tool where the path that Maya typed for it says. */
+const atOwnPath = (variant: Variant, id: ProviderId): Variant =>
+  variant.own === undefined
+    ? variant
+    : {
+        ...variant,
+        read: providersAtOwnPath(id, variant.own),
+        codex: codexAtOwnPath(id, variant.own),
+      };
+
 /** Providers on made-up data, for the address. A first run finds no provider. */
 export function PreviewProviders({
   route,
@@ -146,9 +162,10 @@ export function PreviewProviders({
   const { id, rest } = providerInRoute(route);
   const account = id === "codex" ? ACCOUNTS.find((each) => each.id === rest[0]) : undefined;
   const named = rest[0] === undefined ? undefined : VARIANTS[rest[0]];
-  const variant: Variant =
+  const state: Variant =
     (account === undefined ? named : WITH_ACCOUNTS) ??
     (first ? { read: NO_PROVIDERS, codex: CODEX_MISSING } : { read: PROVIDERS, codex: CODEX });
+  const variant = atOwnPath(state, id);
   const key = account?.id ?? id;
   const notices: Partial<Record<string, ProviderNotice>> =
     variant.notice === undefined ? {} : { [key]: variant.notice };
@@ -156,6 +173,7 @@ export function PreviewProviders({
   const [pressed, setPressed] = useState<string | undefined>(undefined);
   const [signedOut, setSignedOut] = useState<string>();
   const accounts = variant.accounts === true ? MAYAS_ACCOUNTS : NO_ACCOUNTS;
+  const setups = usePreviewSetups(id, variant.own);
   const actions: ProvidersActions = {
     ...ACTIONS,
     onSignOut: (ref) => setSignedOut(ref ?? "codex"),
@@ -177,7 +195,7 @@ export function PreviewProviders({
           ? accounts
           : { ...accounts, views: { ...accounts.views, [signedOut]: CODEX_SIGNED_OUT } }
       }
-      savedPath=""
+      setups={setups}
       savedModel={variant.custom === true ? "gpt-6.2-astra" : ""}
       savedEffort={variant.custom === true ? "high" : ""}
       savedSpeed=""

@@ -20,6 +20,7 @@ import {
   shownWhen,
 } from "./app.ts";
 import { CALLS } from "./bridge-calls.ts";
+import { until } from "./until.ts";
 
 /** Starts the app and opens a section of Settings, General at first, closing the app on failure. */
 async function startOnSettings(
@@ -277,9 +278,7 @@ const LIVE_SETTINGS_CASES = [
     "Diagnostics copied.",
     "Confirmed sites",
     "Check again",
-    "Codex path",
-    "Save path",
-    "Reset",
+    "Binary path",
   ],
   [
     "ar",
@@ -288,9 +287,7 @@ const LIVE_SETTINGS_CASES = [
     "نُسخت معلومات التشخيص.",
     "المواقع المؤكَّدة",
     "افحص مرة أخرى",
-    "مسار Codex",
-    "حفظ المسار",
-    "إعادة ضبط",
+    "مسار البرنامج",
   ],
 ] as const;
 
@@ -306,8 +303,6 @@ void test(
       sitesHeading,
       testLabel,
       pathLabel,
-      saveLabel,
-      resetLabel,
     ] of LIVE_SETTINGS_CASES) {
       const folder = freshFolder(`settings-live-${language}`);
       const app = await startOnSettings(folder, { language, appearance: "light" }, "browser");
@@ -317,17 +312,20 @@ void test(
         await shown(app.page.getByRole("heading", { name: sitesHeading }));
         await section(providers).click();
         await shown(app.page.getByRole("button", { name: testLabel }));
-        await app.page.getByRole("textbox", { name: pathLabel }).fill("/nonexistent/made-up/codex");
-        await app.page.getByRole("button", { name: saveLabel }).click();
-        const resetButton = app.page.getByRole("button", { name: resetLabel, exact: true });
-        await shown(resetButton);
-        const saved: unknown = JSON.parse(readFileSync(join(folder, "settings.json"), "utf8"));
-        assert.deepEqual(saved, {
+        const path = app.page.getByRole("textbox", { name: pathLabel });
+        const saved = () => readFileSync(join(folder, "settings.json"), "utf8");
+        await path.fill("/nonexistent/made-up/codex");
+        await path.press("Enter");
+        await until("saved path", () => saved().includes("codexPath") || undefined);
+        assert.deepEqual(JSON.parse(saved()), {
           language,
           appearance: "light",
           codexPath: "/nonexistent/made-up/codex",
         });
-        await resetButton.click();
+        // An empty field takes the path back, once the person leaves it.
+        await path.fill("");
+        await path.blur();
+        await until("path taken back", () => !saved().includes("codexPath") || undefined);
         await section(data).click();
         const copyButton = app.page.getByRole("button", { name: copyLabel });
         await shown(copyButton);

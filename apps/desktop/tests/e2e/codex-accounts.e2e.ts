@@ -261,7 +261,9 @@ void test(
       const dialog = app.page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: say("remove.confirm") }).click();
       await shownAt(app.page, /#settings\/codex$/);
-      await shown(detail.getByRole("heading", { name: say("settings.providers.names.codex") }));
+      await shown(
+        detail.getByRole("heading", { name: say("settings.providers.names.codex"), exact: true }),
+      );
       assert.equal(await accountRowOf(app.page, say, id).count(), 0);
       assert.equal(existsSync(join(folder, "codex-accounts", id)), false);
       const saved = savedIn(folder);

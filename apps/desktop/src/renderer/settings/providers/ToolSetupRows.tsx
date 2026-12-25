@@ -1,0 +1,176 @@
+import { splitArguments } from "@applycalm/harness-bridge/typed";
+import type { TFunction } from "i18next";
+import { FolderOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button, DraftField } from "@applycalm/ui";
+import type { ProviderId } from "../../../shared/providers.ts";
+import type { ToolCheck } from "../../../shared/tool-calls.ts";
+import { HOME_VARIABLES } from "../../../shared/tool-setup.ts";
+import { providerName } from "./provider-words.ts";
+import { SettingsRow } from "./SettingsRow.tsx";
+import { type ToolSetups, useToolCheck } from "./use-tool-setup.ts";
+import { VariablesRow } from "./VariablesRow.tsx";
+
+export interface ToolSetupProps {
+  readonly id: ProviderId;
+  readonly setups: ToolSetups;
+  /** Off while a sign-in or an install runs, which uses what is saved now. */
+  readonly disabled: boolean;
+}
+
+// A quiet button that is off looks sunken, so it does not read as one the person can press.
+const OFF = "disabled:bg-sunken disabled:text-ink-muted";
+
+interface PlaceFieldProps extends Pick<ToolSetupProps, "id" | "setups" | "disabled"> {
+  readonly field: "path" | "home";
+  readonly label: string;
+  readonly quietLabel?: boolean;
+  readonly description?: string;
+  readonly error: string | undefined;
+}
+
+/** A file or folder the person types or picks. It is kept as they leave the field. */
+function PlaceField({ id, setups, disabled, field, ...words }: PlaceFieldProps) {
+  const { t } = useTranslation();
+  const keep = async (place: string) =>
+    (await setups.change({ provider: id, [field]: place.trim() })) === "saved";
+  const onBrowse = async () => {
+    const picked = await setups.browse(field === "path" ? "file" : "folder");
+    if (picked !== undefined) await keep(picked);
+  };
+  return (
+    <DraftField
+      {...words}
+      name={`${id}-${field}`}
+      value={setups.of(id)[field] ?? ""}
+      onCommit={keep}
+      maxLength={1024}
+      disabled={disabled}
+      beside={
+        <Button
+          icon={FolderOpen}
+          disabled={disabled}
+          className={OFF}
+          onClick={() => void onBrowse()}
+        >
+          {t("settings.providers.browsePath")}
+        </Button>
+      }
+    />
+  );
+}
+
+function pathFault(t: TFunction, check: ToolCheck): string | undefined {
+  if (check.path === undefined) return undefined;
+  return check.path === "noFile"
+    ? t("settings.providers.own.noFile")
+    : t("settings.providers.own.notRunnable");
+}
+
+function homeFault(t: TFunction, check: ToolCheck): string | undefined {
+  if (check.home === undefined) return undefined;
+  if (check.home === "notWhole") return t("settings.providers.own.notWhole");
+  return check.home === "noFolder"
+    ? t("settings.providers.noFolder")
+    : t("settings.providers.own.notFolder");
+}
+
+/** Where the provider's tool is, over the one ApplyCalm finds by itself. */
+export function PathField({ id, setups, disabled }: ToolSetupProps) {
+  const { t } = useTranslation();
+  const check = useToolCheck(setups, id);
+  return (
+    <PlaceField
+      id={id}
+      setups={setups}
+      disabled={disabled}
+      field="path"
+      label={t("settings.providers.pathLabel")}
+      description={t("settings.providers.pathHelp", { name: providerName(t, id) })}
+      error={typeof check === "object" ? pathFault(t, check) : undefined}
+    />
+  );
+}
+
+function HomeRow({
+  id,
+  setups,
+  disabled,
+  check,
+}: ToolSetupProps & { readonly check: ToolCheck | undefined }) {
+  const { t } = useTranslation();
+  const variable = HOME_VARIABLES[id];
+  if (variable === undefined) return null;
+  const title = t("settings.providers.own.homeRow", { variable });
+  const name = providerName(t, id);
+  const help =
+    id === "opencode"
+      ? t("settings.providers.own.homeInside", { name })
+      : t("settings.providers.own.homeHelp", { name });
+  return (
+    <SettingsRow title={title} description={help} part="tool-home">
+      <PlaceField
+        id={id}
+        setups={setups}
+        disabled={disabled}
+        field="home"
+        label={title}
+        quietLabel
+        error={check && homeFault(t, check)}
+      />
+    </SettingsRow>
+  );
+}
+
+function ArgumentsRow({ id, setups, disabled }: ToolSetupProps) {
+  const { t } = useTranslation();
+  const title = t("settings.providers.own.argsRow");
+  return (
+    <SettingsRow
+      title={title}
+      description={t("settings.providers.own.argsHelp", { name: providerName(t, id) })}
+      part="tool-arguments"
+    >
+      <DraftField
+        label={title}
+        quietLabel
+        name={`${id}-arguments`}
+        value={setups.of(id).args ?? ""}
+        faultOf={(line) =>
+          splitArguments(line) === null ? t("settings.providers.own.openQuote") : undefined
+        }
+        onCommit={async (args) =>
+          (await setups.change({ provider: id, args: args.trim() })) === "saved"
+        }
+        maxLength={8192}
+        disabled={disabled}
+      />
+    </SettingsRow>
+  );
+}
+
+/**
+ * How ApplyCalm starts the provider's tool: its own folder, launch arguments and variables, as
+ * T3 Code's provider settings. Each reaches the tool as typed, and the last line says so.
+ */
+export function ToolSetupRows(props: ToolSetupProps) {
+  const { id, setups } = props;
+  const { t } = useTranslation();
+  const found = useToolCheck(setups, id);
+  const check = typeof found === "object" ? found : undefined;
+  return (
+    <>
+      <HomeRow {...props} check={check} />
+      <ArgumentsRow {...props} />
+      <VariablesRow {...props} check={check} />
+      <div className="flex flex-col gap-1 px-4 py-3 text-small text-ink-muted" data-part="tool-own">
+        <p>{t("settings.providers.own.asTyped", { name: providerName(t, id) })}</p>
+        {found === "failed" ? (
+          <p role="alert" className="text-danger">
+            {t("settings.providers.own.checkFailed")}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}

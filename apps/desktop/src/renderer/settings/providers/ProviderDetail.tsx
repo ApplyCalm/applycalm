@@ -14,6 +14,8 @@ import { LimitRow } from "./LimitRow.tsx";
 import { PiRows, type PiProps } from "./PiRows.tsx";
 import { OpenCodeRows, type OpenCodeProps } from "./OpenCodeRows.tsx";
 import { SettingsRow } from "./SettingsRow.tsx";
+import { PathField, ToolSetupRows } from "./ToolSetupRows.tsx";
+import type { ToolSetups } from "./use-tool-setup.ts";
 import { useRowsFocus } from "./use-kept-focus.ts";
 
 /** What the last install or sign-in said, under the status row. */
@@ -227,6 +229,8 @@ export function InstallButtons(props: InstallButtonsProps) {
 
 interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
   readonly provider: ProviderOverview;
+  /** What the person set for the tool itself, such as its path. */
+  readonly setups: ToolSetups;
   readonly phase: CheckPhase;
   readonly status: ProviderStatus;
   readonly slow?: boolean | undefined;
@@ -244,7 +248,7 @@ interface ProviderDetailProps extends OpenCodeProps, PiProps, CliProps {
 
 function statusWords(
   t: TFunction,
-  { provider, phase, piModel, openCode, cliModel, refreshing }: ProviderDetailProps,
+  { provider, setups, phase, piModel, openCode, cliModel, refreshing }: ProviderDetailProps,
 ) {
   // A tool that was missing may be there now, as people come back from installing one.
   if (phase === "checking" || (refreshing && provider.state === "missing"))
@@ -259,7 +263,10 @@ function statusWords(
         : undefined;
   if (model && provider.state === "found")
     return t("settings.providers.openCode.current", { model });
-  return phase === "failed" ? t("settings.providers.checkFailed") : foundWords(t, provider);
+  if (phase === "failed") return t("settings.providers.checkFailed");
+  if (provider.state === "missing" && setups.of(provider.id).path !== undefined)
+    return t("settings.providers.state.pathMissing", { name: providerName(t, provider.id) });
+  return foundWords(t, provider);
 }
 
 function StatusDescription(props: ProviderDetailProps) {
@@ -328,10 +335,13 @@ export function ProviderDetail(props: ProviderDetailProps) {
   // A tool that is there but does not answer keeps the guide, which says how to set it up again.
   // A running install keeps its Cancel through a check, whatever the check finds.
   const missing = provider.state === "missing";
+  // An install would not change the saved path, which ApplyCalm keeps using. Its field is below.
+  const placed = props.setups.of(provider.id).path !== undefined;
+  const own = { id: provider.id, setups: props.setups, disabled: props.installing };
   const control =
     props.installing || (phase === "answered" && (missing || provider.state === "error")) ? (
       <InstallButtons
-        installable={props.installing || (missing && provider.installable)}
+        installable={props.installing || (missing && !placed && provider.installable)}
         checking={!!refreshing || !!props.scanning}
         installing={props.installing}
         onInstall={props.onInstall}
@@ -355,9 +365,12 @@ export function ProviderDetail(props: ProviderDetailProps) {
           control={control}
           part="status"
         />
-        <LocationRow provider={provider} />
+        <LocationRow provider={provider}>
+          <PathField key={provider.id} {...own} />
+        </LocationRow>
         <ModelRows {...props} openCodeKey={openCodeKey} />
         {missing ? null : <LimitRow provider={provider.id} />}
+        <ToolSetupRows key={provider.id} {...own} />
       </div>
     </>
   );

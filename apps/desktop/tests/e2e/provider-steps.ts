@@ -22,13 +22,26 @@ export const rowOf = (page: Page, say: Say, id: ProviderId) =>
 
 export const detailOf = (page: Page) => page.locator("[data-part=provider-detail]");
 
+/** The page's own heading, and not a row's that names the provider too, as "CODEX_HOME path". */
+export const headingOf = (page: Page, say: Say, id: ProviderId) =>
+  detailOf(page).getByRole("heading", {
+    name: say(`settings.providers.names.${id}`),
+    exact: true,
+  });
+
+/** Selects provider `id` in the list, and waits until its rows show. */
+export async function select(page: Page, say: Say, id: ProviderId): Promise<void> {
+  await rowOf(page, say, id).click();
+  await shown(headingOf(page, say, id));
+}
+
 export async function eachNotFound(page: Page, say: Say): Promise<void> {
   for (const id of PROVIDER_IDS) {
     const row = rowOf(page, say, id);
     await shown(row.filter({ hasText: say("settings.providers.status.missing") }));
     await row.click();
     const detail = detailOf(page);
-    await shown(detail.getByRole("heading", { name: say(`settings.providers.names.${id}`) }));
+    await shown(headingOf(page, say, id));
     await shown(detail.getByRole("button", { name: say("settings.providers.openGuide") }));
     const install = detail.getByRole("button", { name: say("settings.providers.install") });
     const script = installScriptFor(PROVIDERS[id], process.platform);
