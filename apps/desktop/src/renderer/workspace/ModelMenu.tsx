@@ -82,10 +82,12 @@ interface AskedProps {
   /** The message is on its way, so its model stays. */
   readonly held: boolean;
   readonly onRemove: () => void;
+  /** The id of the notice, for the field it describes. */
+  readonly noticeId?: string;
 }
 
 /** The model the message asks, over the box as its files are, and who gets the application's details by it. */
-export function AskedModelNote({ model, held, onRemove }: AskedProps) {
+export function AskedModelNote({ model, held, onRemove, noticeId }: AskedProps) {
   const { t } = useTranslation();
   return (
     <div className={model ? "flex flex-col gap-1.5" : "contents"}>
@@ -105,6 +107,7 @@ export function AskedModelNote({ model, held, onRemove }: AskedProps) {
       ) : null}
       {/* The region is there before its words, so a screen reader says them when they come. */}
       <p
+        id={noticeId}
         aria-live="polite"
         data-part="model-notice"
         className={model ? "text-small text-ink-muted" : "sr-only"}

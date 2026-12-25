@@ -39,8 +39,9 @@ export interface BoxDraft {
   /**
    * The last message was not kept, until the next send. "alreadyRead" is a change to a queued
    * message that came after a turn read it, and "notCleared" a /clear the app did not keep. The
-   * helper ones say why a message that named a model started no helper, and "sideBusy" is a question
-   * of the side chat that came while one was at work.
+   * helper ones say why a message that named a model started no helper. Of the side chat's,
+   * "sideBusy" is a question that came while one was at work, and "sideDeleting" one that came while
+   * the side chat was being deleted.
    */
   readonly unsent:
     | boolean
@@ -50,7 +51,8 @@ export interface BoxDraft {
     | "helperLimit"
     | "helperNoRun"
     | "helperChanged"
-    | "sideBusy";
+    | "sideBusy"
+    | "sideDeleting";
 }
 
 /**

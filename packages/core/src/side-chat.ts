@@ -13,10 +13,14 @@ const now = Effect.map(Clock.currentTimeMillis, (millis) => new Date(millis).toI
 export class SideChatBusy extends Data.TaggedError("SideChatBusy")<{ readonly id: number }> {}
 
 /**
- * Why a question got no answer: what stops a helper, or the person took the site back before the
- * agent was told what only a confirmed site gives it.
+ * Why a question got no answer: what stops a helper, the person took back the site its agent has or
+ * would get the details of, or its Codex sends to a provider the person has to agree to first.
  */
-export const SideFailure = Schema.Literals([...HelperFailure.literals, "siteTakenBack"]);
+export const SideFailure = Schema.Literals([
+  ...HelperFailure.literals,
+  "siteTakenBack",
+  "providerUnconfirmed",
+]);
 export type SideFailure = typeof SideFailure.Type;
 
 /** How a question stands. `appClosed` is one the app closed on, and `stopped` the person's Stop. */
@@ -110,19 +114,22 @@ export const toldOnSite = (id: number) =>
     yield* sql`UPDATE side_questions SET on_site = 1 WHERE id = ${id}`;
   });
 
-/**
- * Ends what is left at work in the side chat of `application`, or in every one: as the app starts,
- * the questions it closed on, and after a Stop one whose end could not be saved before.
- */
-export const endSideQuestions = (state: "stopped" | "appClosed", application?: number) =>
+/** The ids of the questions at work in the side chat of `application`, or in every one. */
+export const workingSideQuestions = (application?: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const of = application === undefined ? sql`TRUE` : sql`application_id = ${application}`;
-    yield* sql`
-      UPDATE side_questions SET ${sql.update({ state, ended_at: yield* now })}
-      WHERE state = 'working' AND ${of}
+    const rows = yield* sql<{ id: number }>`
+      SELECT id FROM side_questions WHERE state = 'working' AND ${of} ORDER BY id
     `;
+    return rows.map(({ id }) => id);
   });
+
+/** Ends, as the app starts and before it asks any, the questions it closed on. */
+export const endSideQuestions = Effect.gen(function* () {
+  for (const id of yield* workingSideQuestions())
+    yield* endSideQuestion(id, { state: "appClosed" });
+});
 
 /** Deletes the side chat of `application`. */
 export const clearSideChat = (application: number) =>

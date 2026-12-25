@@ -5,11 +5,13 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { LIMIT, shown, shownWhen, STEP_MS, watchFront } from "./app.ts";
 import { appWith, attachmentShot } from "./fit-steps.ts";
 import { choose, handoff, read, tabPage, toFill, turnsIn, untilEnded } from "./fill-steps.ts";
-import { messagesOf } from "./messages.ts";
+import { messagesOf, type Say } from "./messages.ts";
+import { side, sideButton, sideNamed } from "./side-chat-steps.ts";
 
 const neverInFront = watchFront();
 const forms = await startFormServer();
@@ -50,6 +52,18 @@ const HEARD = {
 };
 const ask = (question: object) => ({ name: "ac_ask_user", arguments: question });
 
+/** The header leads out of a side chat to the question, so the chat's own line has no button. */
+async function toQuestion(page: Page, say: Say): Promise<void> {
+  await sideButton(page).click();
+  await shown(side(page).getByText(say("side.waits"), { exact: true }));
+  assert.equal(await sideNamed(page, say, "side.show").count(), 0);
+  await page
+    .locator("header")
+    .getByRole("button", { name: say("workspace.goToQuestion") })
+    .click();
+  await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
+}
+
 for (const language of ["en", "ar"] as const) {
   void test(
     `in ${language}, a press on one of the form's options answers with it, and the person can type their own`,
@@ -76,11 +90,7 @@ for (const language of ["en", "ar"] as const) {
         const second = page.locator("article").filter({ hasText: heard.question });
         await shown(second, { timeout: STEP_MS });
         await untilEnded(page, "ended");
-        await page
-          .locator("header")
-          .getByRole("button", { name: say("workspace.goToQuestion") })
-          .click();
-        await shownWhen(page, () => document.activeElement?.hasAttribute("data-choice") === true);
+        await toQuestion(page, say);
         await attachmentShot(page, join(shots, `${language}-short.png`));
         // The agent's draft names an option, so that one is marked and the field stays empty.
         const pressed = second.getByRole("button", { pressed: true });

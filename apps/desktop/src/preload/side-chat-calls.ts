@@ -12,8 +12,8 @@ export const sideChatCalls: SideChatCalls = {
   sideChat: async (application) =>
     parseSideChat(await ipcRenderer.invoke(SIDE_CHANNELS.read, application)),
   askSideChat: async (ask) => parseSideAsked(await ipcRenderer.invoke(SIDE_CHANNELS.ask, ask)),
-  stopSideChat: async (application) => {
-    await ipcRenderer.invoke(SIDE_CHANNELS.stop, application);
+  stopSideChat: async (stop) => {
+    await ipcRenderer.invoke(SIDE_CHANNELS.stop, stop);
   },
   clearSideChat: async (application) => {
     await ipcRenderer.invoke(SIDE_CHANNELS.clear, application);

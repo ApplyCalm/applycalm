@@ -4,7 +4,7 @@ import { wipeDeleted } from "@applycalm/core/delete";
 import { sideChatOf } from "@applycalm/core/side-chat";
 import type { BrowserWindow } from "electron";
 import { ApplicationIdSchema } from "../shared/job.ts";
-import { SIDE_CHANNELS, SideAskSchema } from "../shared/side-chat.ts";
+import { SIDE_CHANNELS, SideAskSchema, SideStopSchema } from "../shared/side-chat.ts";
 import { handle } from "./ipc.ts";
 import type { JobServices } from "./job-ipc.ts";
 import { askSide } from "./side-chat-ask.ts";
@@ -24,8 +24,8 @@ export function serveSideChat(window: BrowserWindow, services: JobServices): voi
     workspace(sideChatOf(Number(id))),
   );
   handle(window, SIDE_CHANNELS.ask, SideAskSchema, (ask) => told(askSide(services, ask)));
-  handle(window, SIDE_CHANNELS.stop, ApplicationIdSchema, (id) =>
-    told(runs.sideChats.stop(Number(id))),
+  handle(window, SIDE_CHANNELS.stop, SideStopSchema, ({ application, question }) =>
+    told(runs.sideChats.stopOne(Number(application), question)),
   );
   handle(window, SIDE_CHANNELS.clear, ApplicationIdSchema, async (id) => {
     await told(runs.sideChats.clear(Number(id)));

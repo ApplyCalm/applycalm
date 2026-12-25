@@ -8,13 +8,17 @@ import { boxes } from "../../../src/renderer/workspace/box-draft.ts";
 import type { AskedModel } from "../../../src/renderer/workspace/model-mention.ts";
 import {
   askSide,
+  closeDeleted,
   closeSide,
-  forgetSide,
+  deleteSide,
+  endedId,
   openSide,
   seeSide,
   sideBox,
   sideMark,
+  sideNews,
   sides,
+  waitsFor,
 } from "../../../src/renderer/workspace/side-box.ts";
 
 const OWN = { account: null, model: null, effort: null, serviceTier: null };
@@ -64,6 +68,7 @@ void test("a question that was not asked stays in the box, which says why", asyn
   for (const [answer, unsent] of [
     ["busy", "sideBusy"],
     ["changed", "helperChanged"],
+    ["deleting", "sideDeleting"],
   ] as const) {
     came = answer;
     write("3", "Is it remote?", MODEL);
@@ -103,6 +108,18 @@ void test("a question joins a draft of the side chat and waits for the person's 
   });
 });
 
+void test("a question written while one is on its way keeps its words and its model", async () => {
+  const kept = Promise.withResolvers<SideAsked>();
+  const to = { application: "10", agent: OWN, ask: () => kept.promise };
+  write("10", "Who runs the team?", MODEL);
+  const first = askSide(to);
+  // "/side" from the message box, on the same model.
+  await openSide(to, { text: "Is it remote?", asks: MODEL });
+  kept.resolve("asked");
+  await first;
+  assert.deepEqual(box("10"), { text: "Is it remote?", asks: MODEL, unsent: false });
+});
+
 const question = (id: number, state: SideQuestion["state"]): SideQuestion => ({
   id,
   question: "Is it remote?",
@@ -140,9 +157,43 @@ void test("what ended before the page read it was seen, and later ends once the 
   assert.equal(sides.get("8").seen, 0);
 });
 
-void test("a deleted side chat takes its draft along", () => {
+void test("an end is said once, also one the page never saw at work", () => {
+  const [one, two] = [question(1, "answered"), question(2, "answered")];
+  // What stands as the page first reads the side chat is no news.
+  assert.equal(sideNews([one], undefined), undefined);
+  assert.equal(sideNews([one, two], endedId([one])), two);
+  assert.equal(sideNews([one, two], endedId([one, two])), undefined);
+  assert.equal(sideNews([one, question(2, "working")], 1), undefined);
+  assert.equal(sideNews([one, question(2, "stopped")], 1), undefined);
+  assert.equal(sideNews([question(1, "failed")], endedId([]))?.id, 1);
+});
+
+void test("a delete takes the draft along, and leaves what the person writes after their yes", async () => {
+  const cleared = Promise.withResolvers<void>();
+  await openSide({ application: "9", agent: OWN, ask });
   write("9", "Is it remote?", MODEL);
-  forgetSide("9");
+  const deleting = deleteSide("9", () => cleared.promise);
   assert.deepEqual(box("9"), EMPTY);
+  write("9", "Who runs the team?");
+  came = "deleting";
+  await askSide({ application: "9", agent: OWN, ask });
+  assert.equal(box("9").unsent, "sideDeleting");
+  cleared.resolve();
+  await deleting;
+  closeDeleted("9");
+  assert.deepEqual(box("9"), { ...EMPTY, text: "Who runs the team?" });
   assert.equal(sides.get("9").open, false);
+});
+
+void test("the side chat says it waits for a yes to the site only where one is due", () => {
+  const listed = { id: "1", company: null, role: null, location: null, sourceUrl: null };
+  const rest = { changedAt: "2026-12-25T08:00:00.000Z", postingClosedAt: null };
+  const at = (route: "site" | "board" | "email" | null, takesPictures: boolean) =>
+    waitsFor({ takesPictures, application: { ...listed, ...rest, status: "inbox", route } });
+  assert.equal(at(null, false), "route");
+  assert.equal(at("site", false), "site");
+  assert.equal(at("board", false), "site");
+  assert.equal(at("email", false), "route");
+  // A job by email or on a board alone has no site to confirm.
+  for (const route of ["site", "board", "email"] as const) assert.equal(at(route, true), undefined);
 });

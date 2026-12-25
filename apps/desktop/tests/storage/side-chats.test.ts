@@ -5,15 +5,18 @@ import { test } from "node:test";
 import { deleteApplication } from "@applycalm/core/delete";
 import { helpersOf } from "@applycalm/core/helpers";
 import { queuedMessages } from "@applycalm/core/messages";
-import { runsOf } from "@applycalm/core/runs";
+import { addRunEvent, endRun, proposeRoute, runsOf, startRun } from "@applycalm/core/runs";
+import { ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import { jobTurn } from "@applycalm/harness-bridge/tools/job-task";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { JOB, LINK } from "./approved-fill.ts";
+import { runAgent } from "../../src/main/run-agent.ts";
+import { JOB, LINK, ORCHARD } from "./approved-fill.ts";
 import { emptyServer } from "./job-run-setup.ts";
 import { besideIn, onSite, takeBack } from "./side-chat-setup.ts";
 
 const PAY = "Does the posting name the pay?";
+const HOURS = "And the hours?";
 const OPUS = { agent: { cli: "claude", model: "claude/opus" }, to: "claude" } as const;
 
 const cue = () => Promise.withResolvers<void>();
@@ -106,6 +109,62 @@ void test("a site taken back as the agent starts keeps what it gives from the ag
   });
 });
 
+void test("a site taken back as the question's session starts ends the question", () =>
+  besideIn({ waits: true }, async (at) => {
+    await onSite(at);
+    await at.ask(PAY);
+    // The session makes its folder and its tools now.
+    await takeBack(at);
+    assert.deepEqual(await at.chat(), [{ state: "failed", why: "siteTakenBack", answer: null }]);
+  }));
+
+void test("a question already told what a site gives ends once the site is taken back", async () => {
+  const told = cue();
+  const starts = async () => told.resolve();
+  await besideIn({ starts, waits: true }, async (at) => {
+    await onSite(at);
+    await at.ask(PAY);
+    await told.promise;
+    await takeBack(at);
+    assert.deepEqual(await at.chat(), [{ state: "failed", why: "siteTakenBack", answer: null }]);
+  });
+});
+
+void test("a site taken back leaves a question of an application that never had one", () =>
+  besideIn({ says: "I can't see the posting yet." }, async (at) => {
+    await at.ask(PAY);
+    // The first call after the question is kept is the read of what its agent may be told.
+    const reading = at.holdNext();
+    await reading.reached.promise;
+    await at.jobs.siteTakenBack();
+    reading.released.resolve();
+    await at.settled();
+    assert.equal((await at.chat())[0]?.state, "answered");
+  }));
+
+void test("after a site is taken back no agent is told what one said with the CV in hand", () =>
+  besideIn({ says: "I can't see the CV." }, async (at) => {
+    const { workspace, application } = at;
+    const first = await workspace(startRun(application, "codex"));
+    const [found, said] = ["This is the employer's own page.", "Your CV names Lumen Maps."];
+    await workspace(proposeRoute(first, { kind: "employer_site", url: ORCHARD, evidence: found }));
+    await workspace(endRun(first, "ended"));
+    await onSite(at);
+    const fit = await workspace(startRun(application, "codex"));
+    await workspace(addRunEvent(fit, { kind: "agent", text: said }));
+    await workspace(endRun(fit, "ended"));
+    await at.ask(PAY, OPUS);
+    await at.settled();
+    assert.ok(at.turns[0]?.task.includes(said));
+    await takeBack(at);
+    await at.ask(PAY, OPUS);
+    await at.settled();
+    const { task = "" } = at.turns[1] ?? {};
+    assert.ok(task.includes(found));
+    for (const held of [said, "Four weeks", "What is your notice period?"])
+      assert.ok(!task.includes(held));
+  }));
+
 void test("the turn at work, its Stop and the side chat's own Stop leave each other alone", () =>
   besideIn({ waits: true }, async (at) => {
     const turn = at.jobs.turnThenFit({
@@ -115,11 +174,11 @@ void test("the turn at work, its Stop and the side chat's own Stop leave each ot
       tools: emptyServer,
     });
     assert.equal(await at.ask(PAY), "asked");
-    assert.equal(await at.ask("And the hours?"), "busy");
-    await at.jobs.sideChats.stop(at.application);
+    assert.equal(await at.ask(HOURS), "busy");
+    await at.jobs.sideChats.stopOne(at.application, await at.last());
     assert.deepEqual(await at.chat(), [{ state: "stopped", why: null, answer: null }]);
     assert.ok(at.jobs.working(at.application));
-    await at.ask("And the hours?");
+    await at.ask(HOURS);
     await at.jobs.stop(at.application);
     await turn;
     assert.deepEqual(
@@ -153,9 +212,66 @@ void test("a deleted side chat stops its question, and the next one starts anew"
     await at.ask(PAY);
     await at.jobs.sideChats.clear(at.application);
     assert.deepEqual(await at.chat(), []);
-    assert.equal(await at.ask("And the hours?"), "asked");
-    assert.ok(!at.turns.at(-1)?.task.includes(PAY));
+    assert.equal(await at.ask(HOURS), "asked");
+    assert.deepEqual(await at.chat(), [{ state: "working", why: null, answer: null }]);
   }));
+
+void test("the agent of a question after a delete reads none of what was deleted", () =>
+  besideIn({ says: "It names no pay." }, async (at) => {
+    await at.ask(PAY);
+    await at.settled();
+    await at.ask(HOURS);
+    await at.settled();
+    assert.match(at.turns[1]?.task ?? "", /It names no pay\./);
+    await at.jobs.sideChats.clear(at.application);
+    await at.ask(HOURS);
+    await at.settled();
+    assert.equal(at.turns.length, 3);
+    const { task = "" } = at.turns[2] ?? {};
+    assert.ok(task.endsWith(HOURS));
+    assert.match(task, /"earlier":\[\]/);
+    for (const gone of [PAY, "It names no pay."]) assert.ok(!task.includes(gone));
+  }));
+
+void test("a side chat takes no question while it is being deleted", () =>
+  besideIn({ says: "It names no pay." }, async (at) => {
+    await at.ask(PAY);
+    await at.settled();
+    const { sideChats } = at.jobs;
+    const own = runAgent(at.folder, { language: "en", appearance: "light" }, undefined);
+    const deleting = sideChats.clear(at.application);
+    assert.equal(await sideChats.ask(at.application, HOURS, own), "deleting");
+    await deleting;
+    assert.deepEqual(await at.chat(), []);
+    assert.equal(await sideChats.ask(at.application, HOURS, own), "asked");
+    await at.settled();
+    assert.equal((await at.chat()).length, 1);
+  }));
+
+void test("a Stop ends the question it names, and leaves the one asked since", () =>
+  besideIn({ waits: true }, async (at) => {
+    await at.ask(PAY);
+    const first = await at.last();
+    // Asked as the page hears that the first is over, while its session still cleans up.
+    const next = Promise.withResolvers<string>();
+    at.onNextChange(() => next.resolve(at.ask(HOURS)));
+    await at.jobs.sideChats.stopOne(at.application, first);
+    assert.equal(await next.promise, "asked");
+    await at.jobs.sideChats.stopOne(at.application, first);
+    const states = (await at.chat()).map(({ state }) => state);
+    assert.deepEqual(states, ["stopped", "working"]);
+  }));
+
+void test("a provider that needs a yes first gets no question, and the side chat says so", () => {
+  const provider = { name: "Amazon Bedrock", address: null, backend: "bedrock" };
+  return besideIn({ fails: new ProviderNotConfirmed(provider) }, async (at) => {
+    await at.ask(PAY);
+    await at.settled();
+    assert.deepEqual(await at.chat(), [
+      { state: "failed", why: "providerUnconfirmed", answer: null },
+    ]);
+  });
+});
 
 const refuseEnds = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -171,12 +287,13 @@ void test("a question whose end could not be saved is ended by the next Stop", (
   besideIn({ says: "No." }, async (at) => {
     await at.workspace(refuseEnds);
     await at.ask(PAY);
-    await assert.rejects(at.jobs.sideChats.stop(at.application));
+    const id = await at.last();
+    await assert.rejects(at.jobs.sideChats.stopOne(at.application, id));
     assert.deepEqual((await at.chat())[0]?.state, "working");
     assert.equal(at.unsaved.length, 1);
     assert.equal(await at.ask(PAY), "busy");
     await at.workspace(allowEnds);
-    await at.jobs.sideChats.stop(at.application);
+    await at.jobs.sideChats.stopOne(at.application, id);
     assert.deepEqual((await at.chat())[0]?.state, "stopped");
     assert.equal(await at.ask(PAY), "asked");
   }));

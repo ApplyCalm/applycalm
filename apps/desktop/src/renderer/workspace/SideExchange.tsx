@@ -52,12 +52,13 @@ function Answer({ application, text }: { readonly application: string; readonly 
           kind="plain"
           icon={Quote}
           disabled={off}
+          title={t("side.quoteHelp")}
           className="text-ink-muted disabled:text-line-strong"
           // A press would otherwise drop the selection it quotes.
           onMouseDown={(event) => event.preventDefault()}
           onClick={press}
         >
-          {t("feed.quoteMessage")}
+          {t("side.quote")}
         </Button>
         <span className="relative size-5">
           <CopyMessage text={text} className="inset-0" />

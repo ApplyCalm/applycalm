@@ -4,7 +4,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { HelperFailure } from "@applycalm/core/helper-events";
-import { ModelNotInCatalog } from "@applycalm/harness-bridge/codex/lockdown";
+import { ModelNotInCatalog, ProviderNotConfirmed } from "@applycalm/harness-bridge/codex/lockdown";
 import type { Harness } from "@applycalm/harness-bridge/harness";
 import { startHelperSessionTools } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
@@ -54,8 +54,13 @@ export interface LockedSession {
   readonly name: string;
 }
 
-/** The agent's answer, or why there is none. After a stop, only its caller knows that it was one. */
-export type SessionEnd = { readonly answer: string } | { readonly why: HelperFailure };
+/**
+ * The agent's answer, or why there is none. After a stop, only its caller knows that it was one.
+ * `unconfirmed` says that its Codex sends to a provider the person has to agree to first.
+ */
+export type SessionEnd =
+  | { readonly answer: string }
+  | { readonly why: HelperFailure; readonly unconfirmed?: true };
 
 /** The provider would send what the agent is told to another than the person agreed to. */
 class RecipientChanged extends Error {}
@@ -81,10 +86,11 @@ function unready(error: unknown): boolean {
   }
 }
 
-/** Why a session has no answer: `error` stopped it, if any did. */
-function whyFailed(error: unknown): HelperFailure {
-  if (error instanceof RecipientChanged) return "providerChanged";
-  return unready(error) ? "notReady" : "noAnswer";
+/** The end of a session that `error` stopped. */
+function failedBy(error: unknown): SessionEnd {
+  if (error instanceof RecipientChanged) return { why: "providerChanged" };
+  if (error instanceof ProviderNotConfirmed) return { why: "notReady", unconfirmed: true };
+  return { why: unready(error) ? "notReady" : "noAnswer" };
 }
 
 /**
@@ -144,7 +150,7 @@ async function turnOf(
     stopping ??= ends.close(fiber).catch(options.cleanupFailed);
     await stopping;
     if (timedOut) return { why: "outOfTime" };
-    if (Exit.isFailure(exit)) return { why: whyFailed(Cause.squash(exit.cause)) };
+    if (Exit.isFailure(exit)) return failedBy(Cause.squash(exit.cause));
     const completed = exit.value === "completed";
     return completed ? { answer: said.join("\n\n").trim() } : { why: "noAnswer" };
   } finally {
@@ -170,7 +176,7 @@ export async function lockedSession(
     tools = await startHelperSessionTools(options.folder);
     await keep(await turnOf(session, { cwd, tools }));
   } catch (error) {
-    await keep({ why: whyFailed(error) });
+    await keep(failedBy(error));
   } finally {
     await tools?.stop().catch(() => undefined);
     if (cwd !== undefined) await rm(cwd, { recursive: true, force: true }).catch(() => undefined);

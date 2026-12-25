@@ -30,7 +30,7 @@ export function SideChatButton({ application }: { readonly application: string }
         turning={mark === "working"}
         name={mark === undefined ? t("side.name") : names[mark]}
         aria-expanded={open}
-        className={open ? "bg-accent-soft text-accent" : ""}
+        kind={open ? "on" : "plain"}
         onClick={press}
       />
       {mark === "new" ? (

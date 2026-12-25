@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The points of the side chat's first review are fixed: Stop ends the question it names, a delete takes no new question and keeps what is written after it, and the screen says what the agent can't see.
 - 2026-12-25 Pointing at a field closes the side chat that covers the message box, and the side chat keeps its draft.
 - 2026-12-25 A field takes one direction from its first letter, so in Arabic the caret stands at the right on the empty line after a quote.
 - 2026-12-25 A handover brief follows the stage of its application by one rule, which helpers and the side chat share.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 What a person types on the phone reaches the page in parts the computer has room for, and a tap goes in behind it.
 - 2026-12-25 The first tap on the phone goes in after its room for the page changed, as when the person takes control with large text.
 - 2026-12-25 Send it is on the phone, for a form ApplyCalm held. A page that did not open or stopped working says there what to do.
-- 2026-12-25 A person with a screen reader reads on the phone that it cannot read the page, and a double tap on the picture presses nothing.

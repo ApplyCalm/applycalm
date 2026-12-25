@@ -6,10 +6,10 @@ import {
   askInSideChat,
   clearSideChat,
   endSideQuestion,
-  endSideQuestions,
   SideChatBusy,
   type SideEnd,
   toldOnSite,
+  workingSideQuestions,
 } from "@applycalm/core/side-chat";
 import type { SideAsked } from "../shared/side-chat.ts";
 import { type PersonHelpers, personHelpers, sessionsFor } from "./helper-runs.ts";
@@ -22,11 +22,13 @@ import { jobUnderWay, type Quitting } from "./turn-ends.ts";
 export interface SideChats {
   /** Asks `question` on `agent`, whose provider the page named to the person. */
   readonly ask: (application: number, question: string, agent: RunAgent) => Promise<SideAsked>;
+  /** Stops `question` if it is at work, and waits until its end is kept. One asked since goes on. */
+  readonly stopOne: (application: number, question: number) => Promise<void>;
   /** Stops the question at work in one side chat, or in all, and waits until its end is kept. */
   readonly stop: (application?: number) => Promise<void>;
-  /** Stops the question at work and deletes the side chat. */
+  /** Stops the question at work and deletes the side chat, which takes no question meanwhile. */
   readonly clear: (application: number) => Promise<void>;
-  /** Ends each question whose agent would be told what a site just taken back no longer gives. */
+  /** Ends each question whose agent has, or would get, what a site just taken back gave. */
   readonly siteTakenBack: () => Promise<void>;
   /** Who hears that a side chat changed. */
   readonly hears: (listener: (application: number) => void) => void;
@@ -35,10 +37,12 @@ export interface SideChats {
 /** A question at work, from before it is kept until its end is. */
 interface Live {
   readonly stop: AbortController;
+  /** Its id, once it is kept. */
+  id?: number;
+  /** Whether its agent may be told what only a confirmed site gives, read as it was asked. */
+  readonly onSite: Promise<boolean>;
   /** Why it was stopped. */
   by?: "stopped" | "siteTakenBack" | undefined;
-  /** Its agent is about to be told what only a confirmed site gives, and has not been yet. */
-  untold?: boolean;
   over: Promise<void>;
 }
 
@@ -46,6 +50,8 @@ interface Sides {
   readonly options: JobRunOptions;
   /** The question at work of each application, until its end is kept. */
   readonly working: Map<number, Live>;
+  /** The delete under way of each application's side chat. */
+  readonly deleting: Map<number, Promise<void>>;
   readonly quitting: Quitting;
   readonly changed: (application: number) => void;
 }
@@ -61,7 +67,8 @@ function endOf({ quitting }: Sides, live: Live, end: SessionEnd): SideEnd {
   if ("answer" in end && end.answer !== "") return { state: "answered", answer: end.answer };
   if (live.by === "siteTakenBack") return { state: "failed", why: "siteTakenBack" };
   if (live.stop.signal.aborted) return { state: quitting.now ? "appClosed" : "stopped" };
-  return { state: "failed", why: "why" in end ? end.why : "noAnswer" };
+  if (!("why" in end)) return { state: "failed", why: "noAnswer" };
+  return { state: "failed", why: end.unconfirmed ? "providerUnconfirmed" : end.why };
 }
 
 /** Runs question `id` to its end, which is kept. It never fails. */
@@ -70,14 +77,11 @@ async function answered(sides: Sides, asked: Asked, live: Live, id: number): Pro
   const { application, agent, question } = asked;
   const { workspace, folder } = options;
   const task = async () => {
-    // Said before the read, so a site taken back meanwhile finds the question.
-    live.untold = true;
     const { text, onSite } = await sideTask(
-      { workspace, folder, application, question },
+      { workspace, folder, application, question, mayTell: await live.onSite },
       live.stop.signal,
     );
     if (onSite) await workspace(toldOnSite(id));
-    else live.untold = false;
     return text;
   };
   const session = {
@@ -86,9 +90,6 @@ async function answered(sides: Sides, asked: Asked, live: Live, id: number): Pro
     prompt: SIDE_PROMPT,
     compactPrompt: SIDE_COMPACT_PROMPT,
     task,
-    started: () => {
-      live.untold = false;
-    },
     stopped: live.stop.signal,
     name: "side",
   };
@@ -105,62 +106,104 @@ async function asking(sides: Sides, asked: Asked, live: Live): Promise<void> {
   const { options, quitting, changed } = sides;
   const { application, question, agent } = asked;
   const { workspace } = options;
+  await live.onSite;
   const id = await workspace(askInSideChat(application, { question, agent: namedAgent(agent) }));
+  live.id = id;
   changed(application);
   live.over = jobUnderWay(quitting, application, answered(sides, asked, live, id));
 }
 
+/** Stops `live`, and waits until its end is kept and its session is gone. */
+async function ended(live: Live, by: Live["by"]): Promise<void> {
+  live.by ??= by;
+  live.stop.abort();
+  await live.over;
+}
+
+/** Ends each of `questions` that is still at work: one whose end could not be saved before. */
+async function endLeft({ options, quitting }: Sides, questions: readonly number[]): Promise<void> {
+  const state = quitting.now ? "appClosed" : "stopped";
+  for (const id of questions) await options.workspace(endSideQuestion(id, { state }));
+}
+
+async function asks(sides: Sides, asked: Asked): Promise<SideAsked> {
+  const { options, working, quitting, deleting } = sides;
+  const { application } = asked;
+  if (quitting.now || quitting.deleted.has(application)) return "changed";
+  if (deleting.has(application)) return "deleting";
+  if (working.has(application)) return "busy";
+  const kept = Promise.withResolvers<void>();
+  const live: Live = {
+    stop: new AbortController(),
+    onSite: options.workspace(takesPictures(application)),
+    // A Stop that comes before the question is kept waits for it, and then for its session.
+    over: kept.promise.then(() => live.over),
+  };
+  working.set(application, live);
+  try {
+    await asking(sides, asked, live);
+    return "asked";
+  } catch (error) {
+    working.delete(application);
+    live.over = Promise.resolve();
+    if (error instanceof SideChatBusy) return "busy";
+    throw error;
+  } finally {
+    kept.resolve();
+  }
+}
+
+/** Stops what is at work in `application` or in all. What is asked meanwhile is none of it. */
+async function stopAll(sides: Sides, application?: number): Promise<void> {
+  const { options, working } = sides;
+  const lives = [...working].filter(([of]) => application === undefined || of === application);
+  const [left] = await Promise.all([
+    options.workspace(workingSideQuestions(application)),
+    ...lives.map(([, live]) => ended(live, "stopped")),
+  ]);
+  await endLeft(sides, left);
+}
+
+async function deleted(sides: Sides, application: number): Promise<void> {
+  try {
+    await stopAll(sides, application);
+    await sides.options.workspace(clearSideChat(application));
+  } finally {
+    sides.deleting.delete(application);
+  }
+  sides.changed(application);
+}
+
 export function sideChats(options: JobRunOptions, quitting: Quitting): SideChats {
-  const working = new Map<number, Live>();
+  const [working, deleting] = [new Map<number, Live>(), new Map<number, Promise<void>>()];
   let heard: ((application: number) => void) | undefined;
   const changed = (application: number) => heard?.(application);
-  const sides: Sides = { options, working, quitting, changed };
-  const stopOne = async (application: number, by: Live["by"]) => {
-    const live = working.get(application);
-    if (live === undefined) return;
-    live.by ??= by;
-    live.stop.abort();
-    await live.over;
-  };
-  const ask = async (asked: Asked): Promise<SideAsked> => {
-    const { application } = asked;
-    if (quitting.now || quitting.deleted.has(application)) return "changed";
-    if (working.has(application)) return "busy";
-    const kept = Promise.withResolvers<void>();
-    // A Stop that comes before the question is kept waits for it, and then for its session.
-    const live: Live = { stop: new AbortController(), over: kept.promise.then(() => live.over) };
-    working.set(application, live);
-    try {
-      await asking(sides, asked, live);
-      return "asked";
-    } catch (error) {
-      working.delete(application);
-      live.over = Promise.resolve();
-      if (error instanceof SideChatBusy) return "busy";
-      throw error;
-    } finally {
-      kept.resolve();
-    }
-  };
-  const stop = async (application?: number) => {
-    const all = application === undefined ? [...working.keys()] : [application];
-    await Promise.all(all.map((one) => stopOne(one, "stopped")));
-    // One whose end could not be saved before has no session any more.
-    await options.workspace(endSideQuestions(quitting.now ? "appClosed" : "stopped", application));
-    if (application !== undefined) changed(application);
-  };
+  const sides: Sides = { options, working, deleting, quitting, changed };
   return {
-    ask: (application, question, agent) => ask({ application, question, agent }),
-    stop,
-    clear: async (application) => {
-      await stop(application);
-      await options.workspace(clearSideChat(application));
+    ask: (application, question, agent) => asks(sides, { application, question, agent }),
+    stopOne: async (application, question) => {
+      const live = working.get(application);
+      if (live?.id === question) await ended(live, "stopped");
+      const left = await options.workspace(workingSideQuestions(application));
+      await endLeft(
+        sides,
+        left.filter((id) => id === question),
+      );
       changed(application);
+    },
+    stop: async (application) => {
+      await stopAll(sides, application);
+      if (application !== undefined) changed(application);
+    },
+    clear: (application) => {
+      const under = deleting.get(application) ?? deleted(sides, application);
+      deleting.set(application, under);
+      return under;
     },
     siteTakenBack: async () => {
       const ends = [...working].map(async ([application, live]) => {
         if (await options.workspace(takesPictures(application))) return;
-        if (live.untold === true) await stopOne(application, "siteTakenBack");
+        if (await live.onSite) await ended(live, "siteTakenBack");
       });
       await Promise.all(ends);
     },

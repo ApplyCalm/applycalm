@@ -1,7 +1,7 @@
 // An application's side chat, built as T3 Code's side chat pane (SideThreadPane.tsx): a header with
 // Delete and Close, the questions with their answers, and a box of its own.
 import { Button, ConfirmDialog, Icon, IconButton } from "@applycalm/ui";
-import { Hand, Trash2, X } from "lucide-react";
+import { CircleAlert, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -13,8 +13,15 @@ import { COMPOSER_FIELD } from "./composer-send.ts";
 import { type Followed, followNewest } from "./feed-follow.ts";
 import { focusFieldEnd } from "./field-end.ts";
 import { useKept } from "./kept.ts";
-import { focusAnswer } from "./QuestionCard.tsx";
-import { closeSide, forgetSide, seeSide, SIDE_FIELD, sides } from "./side-box.ts";
+import {
+  closeDeleted,
+  closeSide,
+  deleteSide,
+  seeSide,
+  SIDE_FIELD,
+  sides,
+  waitsFor,
+} from "./side-box.ts";
 import { SideBox } from "./SideBox.tsx";
 import { SideExchange } from "./SideExchange.tsx";
 
@@ -27,10 +34,19 @@ interface SideChatProps {
 }
 
 /** Closes the side chat, and gives the keys to what it stood over. */
-function leave(application: string, waiting?: Waiting): void {
+function leave(application: string): void {
   flushSync(() => closeSide(application));
-  if (waiting === "question") focusAnswer();
-  else focusFieldEnd();
+  focusFieldEnd();
+}
+
+/** Closes the deleted side chat. The message box gets the keys it held, or that nothing holds. */
+function leaveDeleted(application: string): void {
+  const chat = document.querySelector("[data-part=side-chat]");
+  const { activeElement, body } = document;
+  const held = activeElement === body || chat?.contains(activeElement) === true;
+  flushSync(() => closeDeleted(application));
+  // The person may have gone to another application, whose side chat stays.
+  if (held && chat?.isConnected === false) focusFieldEnd();
 }
 
 /** Asks before the side chat is deleted, and says when it could not be. */
@@ -41,10 +57,9 @@ function DeleteSide({ application }: Pick<SideChatProps, "application">) {
   const ask = (now: boolean) => change((side) => ({ ...side, deleting: now }));
   const clear = async () => {
     setFailed(false);
-    ask(false);
     try {
-      await window.applycalm.clearSideChat(application);
-      forgetSide(application);
+      await deleteSide(application, window.applycalm.clearSideChat);
+      leaveDeleted(application);
     } catch (error) {
       setFailed(true);
       throw error;
@@ -78,8 +93,11 @@ function SideHeader({ application, empty }: { application: string; empty: boolea
   const { t } = useTranslation();
   const [, change] = useKept(sides, application);
   return (
-    <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line ps-4 pe-2">
-      <h2 className="min-w-0 flex-1 truncate text-body font-medium">{t("side.name")}</h2>
+    <header className="flex min-h-11 shrink-0 items-center gap-1 border-b border-line ps-4 pe-2">
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate text-body font-medium">{t("side.name")}</h2>
+        <p className="truncate text-small text-ink-muted">{t("side.apart")}</p>
+      </div>
       <IconButton
         icon={Trash2}
         name={t("side.deleteChat")}
@@ -91,13 +109,15 @@ function SideHeader({ application, empty }: { application: string; empty: boolea
   );
 }
 
-/** What the side chat is for, until the person asks something. */
-function Nothing({ confirmed }: { readonly confirmed: boolean }) {
+/** What the side chat is for, until the person asks something, and what it can't read yet. */
+function Nothing({ view }: Pick<SideChatProps, "view">) {
   const { t } = useTranslation();
+  const waits = waitsFor(view);
+  const words = { site: t("side.beforeSite"), route: t("side.beforeRoute") };
   return (
     <div data-part="side-empty" className="flex flex-col gap-2 text-body">
       <p>{t("side.about")}</p>
-      {confirmed ? null : <p className="text-ink-muted">{t("side.beforeSite")}</p>}
+      {waits === undefined ? null : <p>{words[waits]}</p>}
     </div>
   );
 }
@@ -130,7 +150,7 @@ function Exchanges({ application, questions, view }: SideChatProps) {
     >
       {asked === 0 ? (
         <div className="p-4">
-          <Nothing confirmed={view.takesPictures} />
+          <Nothing view={view} />
         </div>
       ) : (
         <ol className="flex flex-col gap-6 p-4 [overflow-anchor:none]">
@@ -143,22 +163,24 @@ function Exchanges({ application, questions, view }: SideChatProps) {
   );
 }
 
-/** That the application under the side chat waits for the person, with the way there. */
+/** That the application under the side chat waits for the person. The header leads to a question. */
 function Waits({ application, waiting }: Pick<SideChatProps, "application" | "waiting">) {
   const { t } = useTranslation();
   if (waiting === undefined || waiting === "savedStatus") return null;
   return (
     <div
       data-part="side-waits"
-      className="mx-4 mb-2 flex items-center gap-2 rounded-control border border-line py-1 ps-3 pe-1 text-small"
+      className="mx-4 mb-2 flex min-h-10 items-center gap-2 rounded-control border border-line py-1 ps-3 pe-1 text-small"
     >
-      <Icon icon={Hand} className="shrink-0 text-attention" />
+      <Icon icon={CircleAlert} className="shrink-0 text-attention" />
       <p role="status" className="min-w-0 flex-1">
         {t("side.waits")}
       </p>
-      <Button size="small" kind="plain" onClick={() => leave(application, waiting)}>
-        {t("side.show")}
-      </Button>
+      {waiting === "question" ? null : (
+        <Button size="small" onClick={() => leave(application)}>
+          {t("side.show")}
+        </Button>
+      )}
     </div>
   );
 }

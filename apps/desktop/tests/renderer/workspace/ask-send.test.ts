@@ -60,6 +60,14 @@ void test("words of the box that changed on the way stay in it, whatever came of
   }
 });
 
+void test("words that joined those on their way stay alone once they went", async () => {
+  written("joined");
+  const done = sendAsk("joined", { text: WRITTEN.text, model: MODEL }, async () => "asked");
+  boxes.change("joined", (now) => ({ ...now, text: `${now.text}\n\nNewer` }));
+  await done;
+  assert.deepEqual(box("joined"), { ...EMPTY, text: "Newer" });
+});
+
 const failing = () => Promise.reject(new Error("disk"));
 
 void test("an ask the app could not keep leaves the words and the model, and the failure rises", async () => {

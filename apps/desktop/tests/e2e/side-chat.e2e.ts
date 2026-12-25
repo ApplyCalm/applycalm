@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { startFormServer } from "../forms/server.ts";
 import { freshFolder, LIMIT, setPageSize, shown, startApp, STEP_MS, watchFront } from "./app.ts";
 import { boxReads } from "./draft-steps.ts";
@@ -19,6 +19,7 @@ import {
   asked,
   box,
   gone,
+  hasKeys,
   openAt,
   side,
   sideButton,
@@ -79,6 +80,7 @@ async function beforeSite(page: Page, say: Say, at: string): Promise<void> {
   await box(page).press("ArrowDown");
   await box(page).press("Enter");
   await shown(side(page).getByText(say("side.about")));
+  await shown(side(page).getByText(say("side.apart"), { exact: true }));
   await shown(side(page).getByText(say("side.beforeSite")));
   await shown(side(page).getByText(say("side.waits")));
   assert.equal(await sideField(page).evaluate((field) => field === document.activeElement), true);
@@ -100,6 +102,10 @@ async function asksClaude(page: Page, say: Say, language: "en" | "ar", at: strin
   await sideField(page).press("Enter");
   const notice = side(page).locator("[data-part=model-notice]");
   await shown(notice.getByText(say("settings.providers.cli.sharing", CLAUDE)));
+  // One notice says who receives the question, and describes the field.
+  assert.equal(await side(page).getByText(say("side.toProvider")).count(), 0);
+  const described = await sideField(page).getAttribute("aria-describedby");
+  assert.equal(await notice.getAttribute("id"), described);
   await sideField(page).pressSequentially(words.second);
   await picture(page, `${at}-notice`);
   await sideField(page).press("Enter");
@@ -164,9 +170,15 @@ for (const language of ["en", "ar"] as const)
           assert.ok(told[1]?.includes(JSON.stringify(words.answer)));
 
           // The quote goes to the message box, and nothing is sent by itself.
-          await first.getByRole("button", { name: say("feed.quoteMessage"), exact: true }).click();
+          await first.getByRole("button", { name: say("side.quote"), exact: true }).click();
           await shown(side(page), gone);
           await boxReads(page, `> ${words.answer}\n\n`);
+          // The empty line after the quote starts on the side the quote reads from.
+          const reads = await box(page).evaluate((field) => {
+            const { direction, unicodeBidi } = getComputedStyle(field);
+            return `${direction} ${unicodeBidi}`;
+          });
+          assert.equal(reads, language === "ar" ? "rtl isolate" : "ltr isolate");
           assert.deepEqual(await standing(page), before);
           await picture(page, `${at}-quote`);
           writeFileSync(proposes, "");
@@ -201,6 +213,7 @@ async function afterRestart(userData: string, language: "en" | "ar", id: string)
     await sideNamed(page, say, "side.deleteChat").click();
     await question.getByRole("button", { name: say("side.delete"), exact: true }).click();
     await shown(side(page), gone);
+    await hasKeys(page, "composer");
     assert.deepEqual(await page.evaluate((key) => window.applycalm.sideChat(key), id), []);
     // Its draft went too, and the feed keeps what the application holds.
     await sideButton(page).click();
@@ -210,6 +223,44 @@ async function afterRestart(userData: string, language: "en" | "ar", id: string)
   } finally {
     await again.close();
   }
+}
+
+/**
+ * The end of a double press on `at`. The page counts its presses, so the time between the two plays
+ * no part.
+ */
+async function secondPress(page: Page, at: Locator): Promise<void> {
+  const spot = await at.boundingBox();
+  assert.ok(spot);
+  await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+}
+
+/** Words written while a question is at work wait, and a double press on Stop never sends them. */
+async function stopsFirst(page: Page, say: Say, language: "en" | "ar", id: string): Promise<void> {
+  const words = WORDS[language];
+  const [first, field] = [asked(page, words.first), sideField(page)];
+  const [stops, sends] = [sideNamed(page, say, "side.stop"), sideNamed(page, say, "side.send")];
+  await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
+  assert.equal(await sends.count(), 0);
+  await field.fill(words.second);
+  await field.press("Enter");
+  await shown(side(page).getByRole("alert").getByText(say("side.busy"), { exact: true }));
+  assert.equal(await field.inputValue(), words.second);
+  assert.equal(await stops.count(), 0);
+  assert.ok(await sends.isDisabled());
+  assert.equal(await sends.getAttribute("title"), say("side.busy"));
+  await picture(page, `${language}-small`);
+  await field.fill("");
+  await stops.click();
+  await shown(first.getByText(say("side.stopped"), { exact: true }), { timeout: STEP_MS });
+  await field.fill(words.second);
+  await secondPress(page, sends);
+  assert.equal(await field.inputValue(), words.second);
+  assert.equal(await field.evaluate((on: HTMLTextAreaElement) => on.readOnly), false);
+  const kept = await page.evaluate((key) => window.applycalm.sideChat(key), id);
+  assert.equal(kept.length, 1);
 }
 
 for (const language of ["en", "ar"] as const)
@@ -237,15 +288,8 @@ for (const language of ["en", "ar"] as const)
         await setPageSize(page, { width: 960, height: 640 });
         await box(page).fill(`/btw ${words.first}`);
         await box(page).press("Enter");
-        const [first, second] = [asked(page, words.first), asked(page, words.second)];
-        await shown(first.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });
-        // Words written meanwhile wait in the box, as one question is answered at a time.
-        await sideField(page).fill(words.second);
-        await sideField(page).press("Enter");
-        assert.equal(await sideField(page).inputValue(), words.second);
-        await picture(page, `${language}-small`);
-        await sideNamed(page, say, "side.stop").click();
-        await shown(first.getByText(say("side.stopped"), { exact: true }), { timeout: STEP_MS });
+        const second = asked(page, words.second);
+        await stopsFirst(page, say, language, id);
         assert.equal((await standing(page)).working, true);
         await sideNamed(page, say, "side.send").click();
         await shown(second.getByText(say("side.working"), { exact: true }), { timeout: STEP_MS });

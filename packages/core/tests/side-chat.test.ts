@@ -15,6 +15,7 @@ import {
   SideChatBusy,
   sideChatOf,
   toldOnSite,
+  workingSideQuestions,
 } from "../src/side-chat.ts";
 import { atTime, failure, iso, KESTREL, MINUTE, NOW } from "./fit-job.ts";
 import { inFolder } from "./folder.ts";
@@ -124,8 +125,11 @@ void test("the start of the app ends each question the app closed on, and no oth
     const first = await atTime(folder, NOW, askInSideChat(application, PAY));
     await atTime(folder, NOW, endSideQuestion(first, { state: "answered", answer: "Yes." }));
     await atTime(folder, NOW, askInSideChat(application, PAY));
-    await atTime(folder, NOW, endSideQuestions("stopped", application + 1));
-    await atTime(folder, NOW + MINUTE, endSideQuestions("appClosed"));
+    const second = await atTime(folder, NOW, workingSideQuestions(application));
+    assert.deepEqual(second, [first + 1]);
+    assert.deepEqual(await atTime(folder, NOW, workingSideQuestions()), second);
+    assert.deepEqual(await atTime(folder, NOW, workingSideQuestions(application + 1)), []);
+    await atTime(folder, NOW + MINUTE, endSideQuestions);
     const kept = await atTime(
       folder,
       NOW,
