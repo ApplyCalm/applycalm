@@ -1,5 +1,5 @@
-// The tool that builds a prepared pack for a job-board-only application (ARCHITECTURE §3.6, PRD
-// Journey C1). A change here is the owner's to read line by line (AGENTS.md, rule 28).
+// The tool that builds a prepared pack for an application the person sends by hand (ARCHITECTURE
+// §3.6, PRD Journey C1). A change here is the owner's to read line by line (AGENTS.md, rule 28).
 import {
   AlreadyPrepared,
   CvNotApproved,
@@ -17,7 +17,7 @@ const ToolFailure = Schema.Struct({ message: Schema.String });
 
 const PackTool = Tool.make("ac_pack_prepare", {
   description:
-    "Prepare the application pack for a job-board-only role after the person approved the tailored CV. Give drafted answers grounded strictly in the person's profile and saved answers (never invent facts), plus a short note in the person's language naming the tailored CV file and anything to check before applying by hand on the job board.",
+    "Prepare the application pack for a job the person applies for by hand, on a job board or a government job portal, after they approved the tailored CV. Give drafted answers grounded strictly in the person's profile and saved answers (never invent facts), plus a short note in the person's language naming the tailored CV file and anything to check before they apply.",
   parameters: PackInput,
   success: Schema.Struct({ prepared: Schema.Literal(true), file: Schema.String }),
   failure: ToolFailure,

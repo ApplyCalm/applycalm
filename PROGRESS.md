@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The core knows a government job portal by its signs: a national digital identity as the only way in, a national number wanted before the form, or the site's own word on a government's address. The agent names the signs it saw, also when it meets the sign-in while filling. No screen asks about a portal in its own words yet.
 - 2026-12-25 What a list button shows for an ID stays hidden where the button takes no press, where the page later changes its question and where its label holds the answer in other words. A sentence that needs one ID and not another keeps the first one's fields for the person.
 - 2026-12-25 A read hides an answer an ID's list button holds in its name also while it shows "Select", takes no press or is drawn anew, and the agent can pick in no such list before an answer stands there. The guard reads a page of plain words a third faster.
 - 2026-12-25 A sentence that names an ID, as "Your passport details are required.", keeps all the parts of it under it for the person, in every language of the word lists, unless it says that no ID is asked for. So do "Details as in your passport", a title such as "Passport officer details" and a longer line that asks for the details.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 A helper gets no answer that looks private, its brief is read as its task goes, and a site taken back while its AI starts ends it.
 - 2026-12-25 While an application is not ready for a CV, a handover brief holds what the agent said before the first confirmed site.
 - 2026-12-25 The points of the side chat's first review are fixed: Stop ends the question it names, a delete takes no new question and keeps what is written after it, and the screen says what the agent can't see.
-- 2026-12-25 Pointing at a field closes the side chat that covers the message box, and the side chat keeps its draft.

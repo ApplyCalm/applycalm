@@ -328,7 +328,7 @@ const Routed = Schema.Struct({
 });
 
 /** The application of run `id`, and its route as far as it is known. */
-const routeOf = (id: number) =>
+export const routeOf = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const find = SqlSchema.findOneOption({
@@ -359,9 +359,10 @@ const routedSite = (id: number, domain: string) =>
  * Asks the person whether `domain` is the employer's site, or whether to fill the form on it when it
  * is a job board, for run `id`'s application. The domain must be the host of the address its route
  * gave, as the owner chose on 2026-12-02, and the card shows that address. The ask confirms
- * nothing: the person does.
+ * nothing: the person does. A government `portal` (portal.ts) is kept as a board's form, which an
+ * older build asks about as one.
  */
-export const askSite = (id: number, domain: string) =>
+export const askSite = (id: number, domain: string, portal = false) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const happened = yield* now;
@@ -369,7 +370,9 @@ export const askSite = (id: number, domain: string) =>
       yield* atWork(id);
       const { application, address, host, board } = yield* routedSite(id, domain);
       yield* noAskWaiting(application);
-      const ask = { address, domain: host, ...(board ? { board: true as const } : {}) };
+      if (portal) yield* changeApplication(application, routeColumns("board_form", address));
+      const own = board || portal ? { board: true as const } : {};
+      const ask = { address, domain: host, ...own, ...(portal ? { portal } : {}) };
       yield* append(id, [{ kind: "site", ...ask, at: happened }]);
       yield* changeStatus(application, "needs_you");
     });
@@ -397,7 +400,8 @@ const askShown = (application: number, { domain, asked }: ShownAsk) =>
  * the person's last word on a site counts at every status. Either way the agent works on
  * (ARCHITECTURE §5). A no to a frame inside the form's page keeps the route, as only that frame is
  * left out. An answer about one works on once no question and no Hand back waits, unless the form
- * still stands as ready to submit, also in a tab the person took.
+ * still stands as ready to submit, also in a tab the person took. A yes to a portal whose sign-in
+ * gave them the tab waits for their Hand back too.
  */
 export const answerSite = (
   application: number,
@@ -430,7 +434,7 @@ export const answerSite = (
       } else if (!confirmed) {
         const left = open.ask.board === true ? "board_only" : null;
         yield* changeApplication(application, routeColumns(left));
-      }
+      } else if (open.ask.portal && needsHandBack((yield* runsOf(application)).at(-1))) return;
       yield* changeStatus(application, "in_progress");
     });
     yield* sql.withTransaction(answering);

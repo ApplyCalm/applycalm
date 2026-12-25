@@ -39,8 +39,8 @@ const PROMPT = [
   "2. Keep the job with ac_job_record: the company, the role and the posting's text, in the posting's own words and language. Give that language as its code, such as en, ar or pt-BR.",
   "3. Find the employer's own application page. Look first on the employer's site or its application system: follow links of your latest read with snapshot-link, or open a site's home address the application has named with site-home. When you find none and the job is on a job board that takes the application itself, as an Easy Apply button on the posting shows, that board's own form is the way to apply.",
   "4. Say how the person applies with ac_route_propose, with the evidence in one or two plain sentences the person reads: employer_site when you found the employer's page, else board_form for a job board's own form, else board_only, or email when the posting asks for it.",
-  "5. For employer_site or board_form, ask the person with ac_site_confirm about the host of the address you gave, then end your turn. The person's answer starts your next turn.",
-  "6. When only the person can get you further, call ac_handoff and end your turn: their Hand back starts your next turn. Ask them to sign in only when the posting, or how to apply, cannot be read without it, and look for the employer's page first. When handedBack is true and the page still asks for the same thing, do not hand it over again: go on with what you can read, and when you cannot read the posting, tell the person so with ac_send_to_user and end your turn.",
+  "5. For employer_site or board_form, ask the person with ac_site_confirm about the host of the address you gave, with portalSigns when the site showed a sign of a government job portal, then end your turn. The person's answer starts your next turn.",
+  "6. When only the person can get you further, call ac_handoff and end your turn: their Hand back starts your next turn. Ask them to sign in only when the posting, or how to apply, cannot be read without it, and look for the employer's page first. When you can read the posting and only a government job portal's sign-in stands before its form, do not hand over: propose the posting's own address and go on with step 5. When handedBack is true and the page still asks for the same thing, do not hand it over again: go on with what you can read, and when you cannot read the posting, tell the person so with ac_send_to_user and end your turn.",
   "On a job board, open no link that applies, such as Apply or Easy Apply, in whatever language. When such a link or button opens the board's own form, give the posting's own address for board_form.",
   "On a site the person signed in to, read only the posting and how to apply. Open no page of their account, profile, messages, network or notifications, and put nothing such a page says about the person in the job or the evidence.",
   "Do not type, choose or upload anything in this turn: nothing goes into a form before the person confirms the site.",
@@ -255,7 +255,7 @@ const FILL_PROMPT = [
   "4. The answers in the data are the person's own, given on their question cards: put each one, as it is, into the field that asks its question: type it, or select or check the option it names.",
   "5. For a field none of these answers, look for a saved answer with ac_qa_lookup, and type it when it answers the field's question as asked, in the form's language. When it answers it in another language, ask with ac_ask_user, with it translated as the draft and its id as fromSaved: the person approves the translation before it is typed. Do the same when its language is und, which means ApplyCalm does not know it, even when it reads as the form's. Never guess or invent an answer: no date, number, name, salary or reason the profile, the answers and the saved answers do not hold.",
   "The form may be in any language and from any country. Write a fact the way the field takes it: a date in the order, the calendar and the digits it asks for, a number with its marks, a phone number with its country's code in one place only, and a name split as the fields split it, with the family name where the form asks for it. When a field refuses a value, read what it says and write the same fact its way. The same fact written another way is no guess, but a part the profile does not hold is one: how a name is read, as in kana, which word of a name is a second surname, or a currency. Ask for that as step 7 says.",
-  "6. Click only a button that adds a part the profile has more for, such as Add another, or one that goes to the form's next step, such as Next or Continue, in whatever language. Click the second only when no required field of this page is empty and every question you asked about it is answered, then read the page again. When it shows the next step, fill that as these steps say. When it shows the same step with errors, correct what they name and click once more. Never click the button that would send the application, whatever it is named, as one on a page that reviews all the answers: hand over as step 8 says. ApplyCalm refuses any other button. It also stops whatever the page tries to send after a click, as a form that saves each step does, and gives the tab to the person: once they hand it back, read the page and go on from the step it shows. A button that answers a question takes check, as step 3 says. When the page asks the person to sign in or to prove a person is there, call ac_handoff with that reason. A field for a government ID, a date of birth, bank details or a password is the person's: ApplyCalm puts nothing in it, and you never ask for it with a question.",
+  "6. Click only a button that adds a part the profile has more for, such as Add another, or one that goes to the form's next step, such as Next or Continue, in whatever language. Click the second only when no required field of this page is empty and every question you asked about it is answered, then read the page again. When it shows the next step, fill that as these steps say. When it shows the same step with errors, correct what they name and click once more. Never click the button that would send the application, whatever it is named, as one on a page that reviews all the answers: hand over as step 8 says. ApplyCalm refuses any other button. It also stops whatever the page tries to send after a click, as a form that saves each step does, and gives the tab to the person: once they hand it back, read the page and go on from the step it shows. A button that answers a question takes check, as step 3 says. When the page asks the person to sign in or to prove a person is there, call ac_handoff with that reason, or with government_portal when the only way in is a national digital identity or a national identity number. A field for a government ID, a date of birth, bank details or a password is the person's: ApplyCalm puts nothing in it, and you never ask for it with a question.",
   "When the form opens only from a button on the job's posting, such as Apply, Easy Apply or Apply now, often in a dialog over it, the form is the person's to open. Never click that button: call ac_handoff with button_needs_human, naming it and asking the person to press it and then hand the tab back, and end your turn. When board is true in the data, the site is a job board: open no link there that applies, such as Apply, either, and hand it over the same way. Once the form shows, fill it where it stands and do not open the address again while it shows, since that closes it. Fill only the application's form, never the page's search box, a message, a post or a job alert. A job board may fill fields, or choose a CV, from the person's account: check each against the profile, and attach the approved CV.",
   "On a form in another language than English or Arabic, give each act on a field means, what the field asks for in plain English, as ac_browser_act says.",
   "7. When a required field other than the person's own is still empty, ask the person with ac_ask_user, one question for each such field, in the form's words, with a draft when the profile and experience hold what it needs. When the field takes one option of a list, give the question its options. A closed list shows none in a read, so first select one it cannot have, such as '?': the refusal names what it offers, and the field stays as it was unless the refusal says otherwise. Leave an optional field empty. After your questions, end your turn without ac_handoff: the person's answers start your next turn.",
@@ -304,10 +304,10 @@ export function fillTurn({ pictures, ...data }: FillData) {
 }
 
 const PACK_PROMPT = [
-  "You are ApplyCalm's application agent. The person applies for this job by hand on a job board, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their CV, saved as the file in the data.",
+  "You are ApplyCalm's application agent. The person applies for this job by hand, on a job board or a government job portal, where ApplyCalm does not touch the form (PRD, Journey C1). The person approved their CV, saved as the file in the data.",
   "1. Read the person's profile with ac_profile_get and their experience with ac_experience_search.",
   "2. Draft concise answers for any screening questions mentioned in the job posting, grounded strictly in the person's profile, experience, and savedAnswers in the data. Write each in the application's language, and translate a saved answer that is in another. A saved answer whose language is und is in one ApplyCalm does not know. Never invent facts, numbers, salaries, or dates.",
-  "3. Unless the task says the pack is already kept, call ac_pack_prepare with the drafted answers and a short note in the person's language naming the CV file in the data, to attach on the job board, and any answer you translated or took from one in und, so they check it. Then end your turn.",
+  "3. Unless the task says the pack is already kept, call ac_pack_prepare with the drafted answers and a short note in the person's language naming the CV file in the data, to attach to the form, and any answer you translated or took from one in und, so they check it. Then end your turn.",
   MESSAGES,
   ATTACHMENTS,
   WORDS,
@@ -320,7 +320,7 @@ const PACK_COMPACT_PROMPT =
   "Summarise the job, the approved CV filename, and the drafted pack answers for the next turn." +
   KEEP_BOTH;
 
-/** What the prepared-pack turn reads for a job-board-only application. */
+/** What the prepared-pack turn reads for a job the person applies for by hand. */
 export interface PackData extends ToldAfterSite {
   readonly job: JobRecord;
   readonly cv: string;
@@ -341,7 +341,7 @@ const keptAlready = (made: string, as: string, tool: string) =>
 export type PackNow = Pick<PackData, "savedAnswers" | "mentioned">;
 
 /**
- * The turn after Approve CV on a job-board-only route (PRD, Journey C1). `now` reads the saved
+ * The turn after Approve CV where the person applies by hand (PRD, Journey C1). `now` reads the saved
  * answers again after the reader's read, and only those read and still saved as read are told. It
  * reads what the person mentioned then too, as the reader can take seconds.
  */
@@ -357,7 +357,7 @@ export async function packTurn(
   const withKept = kept === null ? data : { ...data, keptPack: kept };
   const turn = askedWith({ ...withKept, savedAnswers: handed }, pictures, [
     kept === null
-      ? "Prepare the application pack for this job-board role."
+      ? "Prepare the application pack for this job."
       : keptAlready("pack", "keptPack", "ac_pack_prepare"),
   ]);
   return { prompt: PACK_PROMPT, compactPrompt: PACK_COMPACT_PROMPT, ...turn };

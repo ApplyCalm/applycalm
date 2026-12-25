@@ -170,6 +170,47 @@ void test("a yes to a board covers that board's site, and no form it leads to el
       assert.equal(onConfirmedSite(other, sites), false, other);
   }));
 
+const ON_PORTAL = {
+  kind: "employer_site",
+  url: "https://vacancies.gov.qz/jobs/4821",
+  evidence: "The ministry lists this job on its own portal.",
+};
+const PORTAL = { domain: "vacancies.gov.qz" };
+
+/** What the site card says of the page once the agent asked about ON_PORTAL with `signs`. */
+const askedWith = async ({ server, folder, application }: Run, signs: object) => {
+  await call(server, "ac_route_propose", ON_PORTAL);
+  const asked = await call(server, "ac_site_confirm", { ...PORTAL, ...signs });
+  const events = (await store(folder, runsOf(application))).flatMap((run) => run.events);
+  const card = events.findLast((event) => event.kind === "site");
+  return { asked: asked?.structuredContent, portal: card?.portal === true };
+};
+
+void test("ac_site_confirm with a sign of a government portal asks on the portal's card", async () => {
+  for (const sign of ["national_sign_in", "national_number", "state_portal"])
+    await withRun(async (run) => {
+      const { asked, portal } = await askedWith(run, { portalSigns: [sign] });
+      assert.deepEqual([sign, asked, portal], [sign, { asked: true }, true]);
+      const [mine] = await routes(run.folder);
+      assert.deepEqual(mine, [run.application, "board_form", "needs_you"]);
+    });
+});
+
+void test("ac_site_confirm with no sign asks about a government's host as about any employer's", async () => {
+  for (const signs of [{}, { portalSigns: [] }])
+    await withRun(async (run) => {
+      assert.deepEqual(await askedWith(run, signs), { asked: { asked: true }, portal: false });
+      assert.equal((await routes(run.folder))[0]?.[1], "employer_site");
+    });
+});
+
+void test("ac_site_confirm refuses a sign it does not know, and asks nothing", () =>
+  withRun(async (run) => {
+    const { asked, portal } = await askedWith(run, { portalSigns: ["looks_official"] });
+    assert.deepEqual([asked, portal], [undefined, false]);
+    assert.deepEqual(await eventsOf(run.folder, run.application), ["step", "agent"]);
+  }));
+
 void test("a route with no web address is refused and kept nowhere", () =>
   withRun(async ({ server, folder, application }) => {
     for (const wrong of [

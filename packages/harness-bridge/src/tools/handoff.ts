@@ -3,6 +3,7 @@
 // A change here is the owner's to read line by line (AGENTS.md, rule 28). Claude chose its words
 // while the owner was away (PROGRESS, Questions 14 and 15).
 import { handOff } from "@applycalm/core/fill";
+import { handOffPortal } from "@applycalm/core/portal";
 import { PauseReason } from "@applycalm/core/run-events";
 import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
@@ -11,9 +12,10 @@ import { SqlClient } from "effect/sql";
 // It changes the application, so it is not read-only. It submits nothing: the person does that.
 const Handoff = Tool.make("ac_handoff", {
   description:
-    "Stop and give the tab to the person, with why and your words to them in their language, one to three sentences on what they do next. ready_to_submit: every field you can fill is filled and the CV attached where the form takes one, so the person reads the form and presses Submit themselves. captcha_or_verification: the page asks to prove a person is there. login_required: the site asks the person to sign in or make an account. unknown_question: the form asks for something only the person can give that a question card cannot take, such as a file other than the CV; ask any other question with ac_ask_user. sensitive_field: a field asks for a government ID, a date of birth, bank details or a password. button_needs_human: the form goes on only after a button ApplyCalm refused to press, such as Next, or opens only from a button on the job's posting, such as Apply. site_not_confirmed: the form, the frame it is in, or the page it goes on at, is on a site the person has not confirmed, such as another host, or a confirmed host on another scheme or port, except https on port 443 when the last form the person confirmed on that host is plain http on port 80. ApplyCalm shows the person your words and answers at once: end your turn then.",
+    "Stop and give the tab to the person, with why and your words to them in their language, one to three sentences on what they do next. ready_to_submit: every field you can fill is filled and the CV attached where the form takes one, so the person reads the form and presses Submit themselves. captcha_or_verification: the page asks to prove a person is there. login_required: the site asks the person to sign in or make an account. government_portal: the only way in to the form is a sign-in with a national digital identity, the login a country gives its people for public services, in whatever language, or a national identity number the site wants before it shows the form; ApplyCalm then asks the person whether they fill this job by hand. unknown_question: the form asks for something only the person can give that a question card cannot take, such as a file other than the CV; ask any other question with ac_ask_user. sensitive_field: a field asks for a government ID, a date of birth, bank details or a password. button_needs_human: the form goes on only after a button ApplyCalm refused to press, such as Next, or opens only from a button on the job's posting, such as Apply. site_not_confirmed: the form, the frame it is in, or the page it goes on at, is on a site the person has not confirmed, such as another host, or a confirmed host on another scheme or port, except https on port 443 when the last form the person confirmed on that host is plain http on port 80. ApplyCalm shows the person your words and answers at once: end your turn then.",
   parameters: Schema.Struct({
-    reason: PauseReason,
+    // A portal is kept as the sign-in it is, with a card beside it, so the feed needs no new reason.
+    reason: Schema.Literals([...PauseReason.literals, "government_portal"]),
     message: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1000)),
   }),
   success: Schema.Struct({ handedOver: Schema.Literal(true) }),
@@ -38,6 +40,11 @@ const FirstHandoff = Tool.make("ac_handoff", {
 
 export const FirstHandoffToolkit = Toolkit.make(FirstHandoff);
 
+interface Handed {
+  readonly reason: PauseReason | "government_portal";
+  readonly message: string;
+}
+
 const HANDED_OVER: { readonly handedOver: true } = { handedOver: true };
 
 /**
@@ -53,8 +60,11 @@ const handing = (
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     return {
-      ac_handoff: (handoff: Parameters<typeof handOff>[1]) =>
-        handOff(run, { ...handoff, site: site() }).pipe(
+      ac_handoff: ({ reason, message }: Handed) =>
+        (reason === "government_portal"
+          ? handOffPortal(run, message)
+          : handOff(run, { reason, message, site: site() })
+        ).pipe(
           Effect.provideService(SqlClient.SqlClient, sql),
           Effect.tap(() => Effect.sync(handedOver)),
           Effect.as(HANDED_OVER),
