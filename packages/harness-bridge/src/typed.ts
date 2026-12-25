@@ -1,0 +1,102 @@
+// What the person typed for a provider's tool: arguments and environment variables. Both reach the
+// tool as they are, and win over what ApplyCalm sets itself (ARCHITECTURE §3.3). Only what the
+// connection needs stays ApplyCalm's: the mode it speaks to the tool in and its own tool server.
+export interface Typed {
+  readonly args: readonly string[];
+  readonly variables: Readonly<Record<string, string>>;
+}
+export const NOTHING_TYPED: Typed = { args: [], variables: {} };
+
+/** Whether anything is typed, so the tool can hold more than ApplyCalm's own tools. */
+export const isAnyTyped = ({ args, variables }: Typed): boolean =>
+  args.length > 0 || Object.keys(variables).length > 0;
+
+const SPACE = /[ \t\n\r\f\v]/u;
+
+/**
+ * The arguments in `line`, split as T3 Code's `tokenizeCliArgs` splits them, or null for a line that
+ * leaves a quote open.
+ */
+export function splitArguments(line: string): readonly string[] | null {
+  const words: string[] = [];
+  let word: string | undefined;
+  let quote: string | undefined;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line.charAt(index);
+    const next = line.charAt(index + 1);
+    const escapes = quote === undefined ? /[\s'"]/u : /["\\$`]/u;
+    if (char === "\\" && quote !== "'" && next !== "" && escapes.test(next)) {
+      word = (word ?? "") + next;
+      index += 1;
+    } else if (quote === undefined && (char === "'" || char === '"')) {
+      quote = char;
+      word ??= "";
+    } else if (char === quote) quote = undefined;
+    else if (quote === undefined && SPACE.test(char)) {
+      if (word !== undefined) words.push(word);
+      word = undefined;
+    } else word = (word ?? "") + char;
+  }
+  if (quote !== undefined) return null;
+  return word === undefined ? words : [...words, word];
+}
+
+/** A name the system takes for an environment variable, as T3 Code checks it. */
+export const isVariableName = (name: string) => /^[a-zA-Z_][a-zA-Z0-9_]*$/u.test(name);
+
+/**
+ * `env` with the person's variables over it. Windows reads a name without regard to case, and a
+ * child gets the first spelling in sort order, which upper case is.
+ */
+export function withVariables(
+  env: Readonly<Record<string, string>>,
+  variables: Typed["variables"],
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
+  const spelled = (name: string) => (platform === "win32" ? name.toUpperCase() : name);
+  const typed = new Map(
+    Object.entries(variables).map(([name, value]) => [spelled(name), value] as const),
+  );
+  const kept = Object.entries(env).filter(([name]) => !typed.has(spelled(name)));
+  return Object.fromEntries([...kept, ...typed]);
+}
+
+/** Where the arguments after a `--` start, which name no flag. */
+const endOfFlags = (args: readonly string[]) => {
+  const end = args.indexOf("--");
+  return end < 0 ? args.length : end;
+};
+
+/** Whether `args` hold one of `flags`, alone or as `--flag=value`, before a `--`. */
+export const names = (args: readonly string[], ...flags: readonly string[]): boolean =>
+  args
+    .slice(0, endOfFlags(args))
+    .some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
+
+/** Arguments of ApplyCalm's own, and the flags of the person's that each gives way to. */
+export type GivesWay = readonly [ours: readonly string[], ...to: readonly string[]];
+
+/** What is left of ApplyCalm's arguments beside the person's. */
+export const besideTyped = (
+  args: readonly string[],
+  ours: readonly GivesWay[],
+): readonly string[] => ours.flatMap(([own, ...to]) => (names(args, ...to) ? [] : own));
+
+/** The flags of a tool that say how ApplyCalm speaks to it. */
+export interface ConnectionFlags {
+  readonly alone: readonly string[];
+  readonly withValue: readonly string[];
+}
+
+/** The person's `args` without the flags the connection needs, which stay ApplyCalm's. */
+export function withoutConnection(
+  args: readonly string[],
+  { alone, withValue }: ConnectionFlags,
+): readonly string[] {
+  const end = endOfFlags(args);
+  return args.filter((arg, index) => {
+    if (index >= end) return true;
+    const before = index > 0 ? (args[index - 1] ?? "") : "";
+    return !names([arg], ...alone, ...withValue) && !withValue.includes(before);
+  });
+}

@@ -1,0 +1,73 @@
+// The arguments and variables a person types reach the tool as they are.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  besideTyped,
+  isAnyTyped,
+  names,
+  NOTHING_TYPED,
+  splitArguments,
+  withoutConnection,
+  withVariables,
+} from "../src/typed.ts";
+
+void test("a line of arguments splits as a shell would split it", () => {
+  for (const [line, words] of [
+    ["", []],
+    ["  --chrome   --effort high ", ["--chrome", "--effort", "high"]],
+    [
+      `-c 'model_provider="local"' --name "Two words"`,
+      ["-c", 'model_provider="local"', "--name", "Two words"],
+    ],
+    [`--empty "" '' end`, ["--empty", "", "", "end"]],
+    [`a\\ b "say \\"hi\\"" C:\\Tools '\\'`, ["a b", 'say "hi"', "C:\\Tools", "\\"]],
+  ] as const)
+    assert.deepEqual(splitArguments(line), words, line);
+  assert.equal(splitArguments(`--name "open`), null);
+  assert.equal(splitArguments("it's"), null);
+});
+
+void test("the person's variable takes the place of the one there, in any spelling on Windows", () => {
+  const env = { Path: "C:\\Windows", KEEP: "1" };
+  assert.deepEqual(withVariables(env, { path: "C:\\Mine" }, "win32"), {
+    KEEP: "1",
+    PATH: "C:\\Mine",
+  });
+  assert.deepEqual(withVariables(env, { path: "x", KEEP: "" }, "linux"), {
+    Path: "C:\\Windows",
+    KEEP: "",
+    path: "x",
+  });
+});
+
+void test("a flag counts alone and with its value, and not after the end of the flags", () => {
+  assert.ok(names(["--model=one"], "--model", "-m"));
+  assert.ok(names(["-m", "one"], "--model", "-m"));
+  assert.equal(names(["--models", "--", "--model"], "--model"), false);
+});
+
+void test("ApplyCalm's own arguments give way to the ones the person typed, and no others do", () => {
+  const ours = [
+    [["--tools", ""], "--tools", "--yes"],
+    [["--quiet"], "--loud"],
+    [["--always"]],
+  ] as const;
+  assert.deepEqual(besideTyped([], ours), ["--tools", "", "--quiet", "--always"]);
+  assert.deepEqual(besideTyped(["--tools=Bash"], ours), ["--quiet", "--always"]);
+  assert.deepEqual(besideTyped(["--yes", "--loud"], ours), ["--always"]);
+});
+
+void test("the way ApplyCalm speaks to the tool stays, and the rest of the arguments with it", () => {
+  const flags = { alone: ["-p"], withValue: ["--format"] };
+  assert.deepEqual(
+    withoutConnection(["-p", "--format", "text", "--format=text", "--more", "text"], flags),
+    ["--more", "text"],
+  );
+  assert.deepEqual(withoutConnection(["--", "-p", "--format"], flags), ["--", "-p", "--format"]);
+});
+
+void test("an argument or a variable alone counts as typed", () => {
+  assert.equal(isAnyTyped(NOTHING_TYPED), false);
+  assert.ok(isAnyTyped({ args: ["-x"], variables: {} }));
+  assert.ok(isAnyTyped({ args: [], variables: { A: "" } }));
+});

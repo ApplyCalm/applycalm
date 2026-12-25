@@ -1,0 +1,107 @@
+// The settings a person's launch arguments name, read as Codex reads them, and what the lockdown
+// then leaves to the person.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isOn, isTyped, typedSettings, withoutTyped } from "../../src/codex/typed.ts";
+
+void test("each way Codex takes a setting names its path and its value", () => {
+  const typed = typedSettings([
+    "-c",
+    'model="made-up"',
+    "-cweb_search=live",
+    "--config=tools.update_plan.enabled=true",
+    "--enable",
+    "shell_tool",
+    "--disable=hooks",
+    "--strict-config",
+    '-c=notify=["say, it"]',
+  ]);
+  assert.deepEqual(Object.fromEntries(typed), {
+    model: '"made-up"',
+    web_search: "live",
+    "tools.update_plan.enabled": "true",
+    "features.shell_tool": "true",
+    "features.hooks": "false",
+    notify: '["say, it"]',
+  });
+  assert.ok(isOn(typed, "hooks", "shell_tool"));
+  assert.equal(isOn(typed, "hooks", "apps"), false);
+});
+
+void test("an inline table names each setting in it and no other", () => {
+  const typed = typedSettings([
+    "--config",
+    'mcp_servers={"made.up" = { command = "a,b", args = ["x", "y=z"] }, other.url = \'u\'}',
+    "-c",
+    "features={apps=true}",
+  ]);
+  assert.deepEqual(Object.fromEntries(typed), {
+    "mcp_servers.made.up.command": '"a,b"',
+    "mcp_servers.made.up.args": '["x", "y=z"]',
+    "mcp_servers.other.url": "'u'",
+    "features.apps": "true",
+  });
+  assert.ok(isTyped(typed, "mcp_servers.made.up"));
+  assert.equal(isTyped(typed, "mcp_servers.made"), true);
+  assert.equal(isTyped(typed, "mcp_servers.ot", "features.shell_tool"), false);
+});
+
+const OURS = {
+  "features.apps": false,
+  "features.connectors": false,
+  "features.shell_tool": false,
+  "agents.enabled": false,
+  notify: [],
+  compact_prompt: "ours",
+  skills: { include_instructions: false, bundled: { enabled: false }, config: [{ name: "a" }] },
+};
+
+void test("the lockdown keeps every setting the person's arguments leave alone", () => {
+  assert.deepEqual(withoutTyped(OURS, typedSettings([])), OURS);
+  assert.deepEqual(withoutTyped(OURS, typedSettings(["-c", 'model="made-up"'])), OURS);
+  const { "features.shell_tool": _, ...rest } = OURS;
+  assert.deepEqual(withoutTyped(OURS, typedSettings(["--disable", "shell_tool"])), rest);
+});
+
+// Codex puts a whole table of ApplyCalm's in place of what the person typed inside it.
+void test("a table the person types into goes to Codex setting by setting", () => {
+  const ours = {
+    mcp_servers: {
+      "made.up": { enabled: false },
+      mine: { enabled: false },
+      applycalm: { url: "u" },
+    },
+    "tools.web_search": false,
+  };
+  const typed = (...args: readonly string[]) => withoutTyped(ours, typedSettings(args));
+  assert.deepEqual(typed("-c", 'mcp_servers.new.command="x"'), {
+    "mcp_servers.mine": { enabled: false },
+    "mcp_servers.applycalm": { url: "u" },
+    "tools.web_search": false,
+  });
+  assert.deepEqual(typed("-c", "tools.web_search.context_size=high"), {
+    mcp_servers: ours.mcp_servers,
+  });
+  assert.deepEqual(typed("-c", "mcp_servers={}", "-c", "tools = { }"), ours);
+});
+
+void test("what the person switches on takes away what would still hold it back", () => {
+  const on = (...args: readonly string[]) => Object.keys(withoutTyped(OURS, typedSettings(args)));
+  const left = ["features.shell_tool", "notify", "compact_prompt", "skills"];
+  assert.deepEqual(on("--enable", "apps", "--enable=multi_agent"), left);
+  assert.deepEqual(on("-c", "skills.include_instructions=true"), Object.keys(OURS).slice(0, 6));
+  assert.deepEqual(on("-c", "skills.include_instructions=false").slice(6), [
+    "skills.bundled",
+    "skills.config",
+  ]);
+  assert.equal(
+    on("-c", 'experimental_compact_prompt_file="mine"').includes("compact_prompt"),
+    false,
+  );
+  const { skills: _, ...others } = OURS;
+  assert.deepEqual(withoutTyped(OURS, typedSettings(["-c", "skills.bundled.enabled=true"])), {
+    ...others,
+    "skills.include_instructions": false,
+    "skills.config": [{ name: "a" }],
+  });
+});

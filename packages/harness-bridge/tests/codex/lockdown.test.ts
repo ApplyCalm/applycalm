@@ -149,11 +149,17 @@ void test("a search thread keeps the lockdown, with Codex's own web search live,
   const { config: locked, ...lockedStart } = lockedThreadStart({ ...thread, server });
   const { config: search, ...searchStart } = searchThreadStart(thread);
   assert.deepEqual(searchStart, lockedStart);
-  assert.equal(locked.web_search, "disabled");
-  const { mcp_servers: lockedServers, ...shared } = locked;
+  const { mcp_servers: lockedServers, web_search: lockedSearch, ...shared } = locked;
   const { mcp_servers: searchServers, ...searchRest } = search;
-  assert.ok("applycalm" in lockedServers);
-  const { applycalm: _ours, ...theirs } = lockedServers;
+  assert.equal(lockedSearch, "disabled");
+  const theirs = { "made-up-server": { enabled: false } };
+  const applycalm = {
+    url: server.url,
+    http_headers: { Authorization: server.authorization },
+    tool_timeout_sec: server.toolTimeoutSec,
+    omit_tools_from: ["code_mode", "deferred"],
+  };
+  assert.deepEqual(lockedServers, { ...theirs, applycalm });
   assert.deepEqual(searchServers, theirs);
   assert.deepEqual(searchRest, {
     ...shared,

@@ -2,6 +2,7 @@
 // starts from, as T3 Code reads them from `model/list`. Settings and the run use the same reading,
 // so Settings shows what the run sends.
 import { Data, Effect, Option, Schema } from "effect";
+import { isTyped, typedSettings } from "./typed.ts";
 
 export class PicturesUnsupported extends Data.TaggedError("PicturesUnsupported")<{}> {}
 
@@ -99,6 +100,15 @@ export function offeredChoice(traits: ModelTraits, chosen: ChosenTraits): TurnCh
     ...(serviceTier !== undefined && offersSpeed(traits, serviceTier) ? { serviceTier } : {}),
   };
 }
+
+/** `chosen` without what the person's launch arguments decide, which a turn's own would outrank. */
+export const besidesTyped = (chosen: ChosenTraits, args: readonly string[] = []): ChosenTraits => {
+  const typed = typedSettings(args);
+  return {
+    effort: isTyped(typed, "model_reasoning_effort") ? undefined : chosen.effort,
+    serviceTier: isTyped(typed, "service_tier") ? undefined : chosen.serviceTier,
+  };
+};
 
 /** The effort a run uses: the person's choice, then their Codex config's, then the model's. */
 export function shownEffort(

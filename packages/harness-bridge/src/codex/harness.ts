@@ -3,7 +3,7 @@
 // search turn runs the same way on a thread that only searches the web (§3.3).
 import { Effect } from "effect";
 import type { Harness, HarnessTurn, SearchTurn } from "../harness.ts";
-import { lockedAnswer, probeLaunchArguments } from "./lockdown.ts";
+import { lockedAnswer, probeLaunchArguments, taskWith } from "./lockdown.ts";
 import { makeCodexClient } from "./client.ts";
 import { hearingLimits } from "./limits.ts";
 import { startCodex } from "./process.ts";
@@ -17,13 +17,17 @@ import {
   turnParamsFor,
   turnStartParams,
 } from "./session.ts";
-import { type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
+import { besidesTyped, type ChosenTraits, offeredChoice, type TurnChoice } from "./traits.ts";
+import { isTyped, typedSettings } from "./typed.ts";
 
 /**
- * The Codex a person's run uses: the program, its environment, confirmed provider, mode, and the
- * model, effort and speed chosen in Settings.
+ * The Codex a person's run uses: the program, its environment and launch arguments, confirmed
+ * provider, mode, and the model, effort and speed chosen in Settings.
  */
-export type CodexSetup = Pick<LockedCodex, "program" | "env" | "confirmedProvider" | "ownSetup"> &
+export type CodexSetup = Pick<
+  LockedCodex,
+  "program" | "env" | "args" | "confirmedProvider" | "ownSetup"
+> &
   ChosenTraits & { readonly model?: string | undefined };
 
 /** The model the person's Codex runs, from a probe that starts no thread. */
@@ -31,10 +35,12 @@ const modelFor = (codex: CodexSetup, cwd: string, withPictures = false) =>
   Effect.scoped(
     Effect.gen(function* () {
       yield* codexInstalled(codex.program, codex.env);
-      const args = probeLaunchArguments();
+      const args = probeLaunchArguments(codex.args);
+      // A model the person's arguments name is the one Codex reads as configured.
+      const picked = isTyped(typedSettings(codex.args ?? []), "model") ? undefined : codex.model;
       const transport = yield* startCodex({ program: codex.program, args, cwd, env: codex.env });
       const client = yield* makeCodexClient(transport, lockedAnswer);
-      return yield* probeCodex(client, cwd, codex.model, withPictures && codex.ownSetup === true);
+      return yield* probeCodex(client, cwd, picked, withPictures && codex.ownSetup === true);
     }),
   );
 
@@ -57,9 +63,11 @@ const runCodexTurn = (codex: CodexSetup, turn: HarnessTurn) =>
     Effect.gen(function* () {
       const model = yield* modelFor(codex, turn.cwd, (turn.pictures?.length ?? 0) > 0);
       const { effort, serviceTier, ...setup } = codex;
-      const started = yield* startFor({ ...setup, ...turn, model }, { effort, serviceTier });
+      const chosen = besidesTyped({ effort, serviceTier }, codex.args);
+      const started = yield* startFor({ ...setup, ...turn, model }, chosen);
       const { client } = started;
-      const work = runTurn(client, turnParamsFor(started, turn), turn);
+      const told = { ...turn, task: taskWith(turn, codex) };
+      const work = runTurn(client, turnParamsFor(started, told), turn);
       return yield* hearingLimits(client, turn.limits, work);
     }),
   );
@@ -72,8 +80,10 @@ const runCodexSearch = (codex: CodexSetup, turn: SearchTurn) =>
       const model = yield* modelFor(codex, turn.cwd);
       const { effort, serviceTier, ...setup } = codex;
       const started = yield* startSearchCodex({ ...setup, ...turn, model });
-      const choice = offeredChoice(started.traits, { effort, serviceTier });
-      const params = turnStartParams(started.threadId, turn.task, choice);
+      const chosen = besidesTyped({ effort, serviceTier }, codex.args);
+      const choice = offeredChoice(started.traits, chosen);
+      const task = taskWith(turn, codex.args === undefined ? {} : { args: codex.args });
+      const params = turnStartParams(started.threadId, task, choice);
       const { client } = started;
       return yield* hearingLimits(client, turn.limits, runTurn(client, params, turn));
     }),
