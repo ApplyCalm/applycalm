@@ -24,11 +24,11 @@ void test("the key is kept for the person alone and shows in no error or log lin
   assert.match(key, /^[\w-]{43}$/);
   assert.notEqual(Redacted.value(newKept().key), key);
   const proposals = [{ proposal: 1, ...marksOf(kept.key, GRID), refused: true as const }];
-  await keepIn(data, { ...kept, next: 2, proposals });
+  await keepIn(data, { ...kept, proposals });
   const read = await keptIn(data);
   assert.ok(read !== undefined);
   assert.equal(Redacted.value(read.key), key);
-  assert.deepEqual([read.next, read.proposals], [2, proposals]);
+  assert.deepEqual(read.proposals, proposals);
   assert.ok(!inspect(read, { depth: 9 }).includes(key));
   assert.deepEqual(readdirSync(data), [OUTSIDE_FILE]);
   if (process.platform !== "win32")
@@ -38,7 +38,7 @@ void test("the key is kept for the person alone and shows in no error or log lin
 void test("a damaged file is said so without the key in it, and stays as it was", async () => {
   const data = newData();
   const { key } = newKept();
-  const damaged = `{"key":"${Redacted.value(key)}","next":`;
+  const damaged = `{"key":"${Redacted.value(key)}","proposals":`;
   writeFileSync(join(data, OUTSIDE_FILE), damaged);
   await assert.rejects(keptIn(data), (error) => {
     assert.match(inspect(error), /does not hold what ApplyCalm keeps/);

@@ -1,12 +1,14 @@
 // A real data folder and workspace for the tests of the agents outside ApplyCalm.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OutsideAgents, type OutsideOptions } from "../../src/main/outside-agents.ts";
 import { settingsKeeper } from "../../src/main/settings-store.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
-import type { OutsideJob } from "../../src/shared/outside-agents.ts";
+import type { OutsideAgentsView, OutsideJob } from "../../src/shared/outside-agents.ts";
 import type { Settings } from "../../src/shared/settings.ts";
 import { outsideAgent } from "../outside-agent.ts";
 import { inWorkspace } from "./job-run-setup.ts";
@@ -27,6 +29,8 @@ export interface Outside {
   readonly cards: (OutsideJob | undefined)[];
   readonly added: number[];
   readonly failed: unknown[];
+  /** What Settings showed at each change it was told of. */
+  readonly views: OutsideAgentsView[];
   /** The next card that waits, or the one that waits now. */
   readonly card: () => Promise<OutsideJob>;
   /** The app started again on the same data, after this one quit. */
@@ -39,13 +43,18 @@ type Place = Pick<Outside, "data" | "workspace" | "folder">;
 function startOf(place: Place, initial: Settings, part: Part): Outside {
   const { data, workspace } = place;
   const settings = settingsKeeper(join(data, "settings.json"), initial);
-  const told: Pick<Outside, "cards" | "added" | "failed"> = { cards: [], added: [], failed: [] };
+  const told: Pick<Outside, "cards" | "added" | "failed" | "views"> = {
+    cards: [],
+    added: [],
+    failed: [],
+    views: [],
+  };
   let next = Promise.withResolvers<OutsideJob>();
   const agents: OutsideAgents = new OutsideAgents({
     data,
     settings,
     workspace,
-    changed: () => {},
+    changed: () => told.views.push(agents.view()),
     failed: (error) => told.failed.push(error),
     added: (id) => told.added.push(id),
     waits: (job) => {
@@ -89,3 +98,19 @@ export function onView({ agents }: Pick<Outside, "agents">) {
 
 /** An agent outside the app, with the address and the key Settings shows now. */
 export const agentOf = (outside: Pick<Outside, "agents">) => outsideAgent(onView(outside));
+
+/** Runs `body` while another program holds the port of an endpoint that was on. */
+export async function withPortTaken(outside: Outside, body: () => Promise<void>): Promise<void> {
+  const { agents } = outside;
+  const { port } = new URL(onView(outside).address);
+  await agents.turn(false);
+  const other = createServer();
+  other.listen(Number(port), "127.0.0.1");
+  await once(other, "listening");
+  try {
+    await agents.turn(true);
+    await body();
+  } finally {
+    other.close();
+  }
+}

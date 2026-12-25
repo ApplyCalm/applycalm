@@ -5,8 +5,11 @@ import type { OutsideAgentsView } from "../../../shared/outside-agents.ts";
 
 export type OutsideOn = Extract<OutsideAgentsView, { readonly state: "on" }>;
 
-/** The name the agent lists ApplyCalm's two tools under. */
-const SERVER = "applycalm";
+/**
+ * The name the agent lists ApplyCalm's two tools under. A Codex with a server named `applycalm` can't
+ * run inside ApplyCalm (lockdown.ts, `checkServers`).
+ */
+const SERVER = "applycalm-jobs";
 
 /** Neither the address nor the key holds a character a shell, TOML or JSON reads as its own. */
 export function connectText(t: TFunction, { address, key }: OutsideOn): string {

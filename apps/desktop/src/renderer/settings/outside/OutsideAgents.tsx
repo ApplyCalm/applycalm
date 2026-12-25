@@ -28,8 +28,11 @@ interface OutsideAgentsProps {
 type Run = (action: Promise<void>) => void;
 
 /** On as saved. After an Off that was not saved it is neither, and the person can press both. */
-const chosenOf = ({ state }: OutsideAgentsView) =>
-  state === "offNotSaved" ? null : state === "off" ? "off" : "on";
+const chosenOf = (view: OutsideAgentsView) => {
+  if (view.state === "offNotSaved") return null;
+  const on = view.state === "revokeNotSaved" ? view.chosen : view.state !== "off";
+  return on ? "on" : "off";
+};
 
 /** Why no agent can connect though the person let them. */
 function AccessNote({
@@ -45,6 +48,7 @@ function AccessNote({
     offNotSaved: t("settings.outside.offNotSaved"),
     portTaken: t("settings.outside.portTaken"),
     failed: t("settings.outside.notStarted"),
+    revokeNotSaved: t("settings.outside.revokeNotSaved"),
   };
   return (
     <div className="flex flex-col items-start gap-3">
@@ -244,9 +248,10 @@ export function OutsideAgents({ view, actions }: OutsideAgentsProps) {
     });
   };
   const revoke = () => run(actions.revokeOutsideKey());
-  // The row says why an Off was not saved.
+  // The row says why an Off or a Revoke was not saved.
+  const said = view.state === "offNotSaved" || view.state === "revokeNotSaved";
   const trouble =
-    failed && view.state !== "offNotSaved" ? (
+    failed && !said ? (
       <p role="alert" className="px-4 text-small text-danger">
         {t("settings.outside.failed")}
       </p>
@@ -265,11 +270,15 @@ export function OutsideAgents({ view, actions }: OutsideAgentsProps) {
           <KeyRow value={view.key} onRevoke={revoke} />
         </>
       ) : null}
-      {view.state === "failed" ? (
+      {view.state === "failed" || view.state === "revokeNotSaved" ? (
         <SettingsRow
           heading="h3"
           title={t("settings.outside.key")}
-          description={t("settings.outside.keyFailed")}
+          description={
+            view.state === "failed"
+              ? t("settings.outside.keyFailed")
+              : t("settings.outside.revokeAgain")
+          }
           control={<RevokeButton onRevoke={revoke} />}
         />
       ) : null}

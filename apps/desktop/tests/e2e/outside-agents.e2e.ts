@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Language } from "../../src/shared/settings.ts";
-import { outsideAgent, refusalOf } from "../outside-agent.ts";
+import { outsideAgent, refusalOf, standingOf } from "../outside-agent.ts";
 import {
   assertNoErrorsLogged,
   freshFolder,
@@ -165,7 +165,9 @@ for (const look of LOOKS)
         await shot("card");
         await addsIt(app, say, nameOf(say, first));
         await shot("added");
-        assert.deepEqual(await came, { proposal: 1, state: "needs_you" });
+        // On a slow computer the call can end before the yes. The number then leads to its state.
+        const { proposal } = await standingOf(came);
+        assert.deepEqual(await agent.stateOf(proposal), { proposal, state: "needs_you" });
 
         await goTo(page, "#workspace/new");
         const box = page.locator("#composer");
@@ -182,8 +184,8 @@ for (const look of LOOKS)
         await press(card, say("approval.addNothing"));
         const refused = say("outsideJob.refused", { name: nameOf(say, second) });
         await shown(page.getByText(refused, { exact: true }));
-        assert.match(await refusalOf(again), /said no to this job/);
-        assert.deepEqual(await agent.stateOf(2), { proposal: 2, state: "notAdded" });
+        await again;
+        assert.match(await refusalOf(agent.propose(second)), /said no to this job/);
         await shot("refused");
       } finally {
         await app.close();

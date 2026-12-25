@@ -13,6 +13,7 @@ const VIEWS: Readonly<Record<string, OutsideAgentsView>> = {
   "off-not-saved": { state: "offNotSaved" },
   "port-taken": { state: "portTaken" },
   "not-started": { state: "failed" },
+  "revoke-not-saved": { state: "revokeNotSaved", chosen: true },
 };
 
 export const outsideView = (state: string | undefined, first: boolean): OutsideAgentsView =>
