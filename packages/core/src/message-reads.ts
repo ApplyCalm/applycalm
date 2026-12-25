@@ -19,6 +19,9 @@ export type MessageRead = typeof MessageRead.Type;
  */
 const SUGGESTED = -1;
 
+/** The reader of a message no turn had read as the person set it aside (message-rewind.ts). */
+export const SET_ASIDE = -2;
+
 /** Keeps `message` as such words. */
 export const markSuggested = (message: number) =>
   Effect.flatMap(
@@ -43,6 +46,24 @@ export const suggestedAt = (application: number) =>
 /** The columns of `messages` a `MessageRead` comes from. */
 export const readColumns = (sql: SqlClient.SqlClient) =>
   sql`read_run AS run, steered_at AS steeredAt, clear_id AS clear`;
+
+/** Whether no "Edit from here" set aside the row `m` of `messages`, as SQL. */
+export const isKept = (sql: SqlClient.SqlClient) => sql`NOT EXISTS (
+  SELECT 1 FROM message_clears c WHERE c.id = m.clear_id AND c.from_run IS NOT NULL
+)`;
+
+/**
+ * What became of `message`, as its feed shows it. A queued one gives the number it is changed or
+ * taken back by. One read gives its run, with when, if it was sent into it, and the clear that took
+ * it or the number it can be edited from by (message-rewind.ts).
+ */
+export const shownRead = (message: number, { run, steeredAt, clear }: MessageRead) => ({
+  ...(run === null ? { queued: message } : {}),
+  ...(run !== null && run > 0 ? { run } : {}),
+  ...(steeredAt === null ? {} : { steeredAt }),
+  ...(clear === null ? {} : { clear }),
+  ...(run !== null && clear === null ? { editFrom: message } : {}),
+});
 
 /**
  * The clear of `application` that takes a message `run` says it read only now: the first one since

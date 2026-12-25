@@ -56,7 +56,7 @@ void test("a message is queued until a run takes it, then names that run", () =>
     assert.deepEqual(await shown(folder, application), [{ ...sent, queued: id }]);
     const told = await atTime(folder, NOW + 2 * MINUTE, takeMessages(application));
     assert.deepEqual(told, { messages: [LEAD], newMessages: [LEAD] });
-    assert.deepEqual(await shown(folder, application), [{ ...sent, run }]);
+    assert.deepEqual(await shown(folder, application), [{ ...sent, run, editFrom: id }]);
   }));
 
 void test("a message sent as a run began and taken by it is not new to the next", () =>

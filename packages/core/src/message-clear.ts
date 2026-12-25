@@ -7,39 +7,62 @@ import { statusOf } from "./applications.ts";
 import { tellable, whole } from "./messages.ts";
 import { runsOf, type StoredRun } from "./runs.ts";
 
+/** A place among the agent's words: a run, or 0, and how often its agent had spoken there. */
+interface Place {
+  readonly run: number;
+  readonly words: number;
+}
+
 /**
- * Each time the person cleared the words of `application`, the first first: when, the last run by
- * then, or 0, and how often that run's agent had spoken.
+ * Each time the person cleared the words of `application`, the first first: when, and the last run
+ * by then with how often its agent had spoken. One made by "Edit from here" (message-rewind.ts) took
+ * only what stands `from` a place on.
  */
 export const clearsOf = (application: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    return yield* sql<{ id: number; at: string; run: number; words: number }>`
-      SELECT id, cleared_at AS at, last_run AS run, agent_words AS words
+    const rows = yield* sql<
+      Place & { id: number; at: string; fromRun: number | null; fromWords: number | null }
+    >`
+      SELECT id, cleared_at AS at, last_run AS run, agent_words AS words,
+        from_run AS fromRun, from_words AS fromWords
       FROM message_clears WHERE application_id = ${application} ORDER BY id
     `;
+    return rows.map(({ id, at, run, words, fromRun, fromWords }) => ({
+      id,
+      at,
+      run,
+      words,
+      ...(fromRun === null ? {} : { from: { run: fromRun, words: fromWords ?? 0 } }),
+    }));
   });
 
-const wordsIn = (run: Pick<StoredRun, "events"> | undefined) =>
+/** What the agent of `run` wrote, the first first. */
+export const wordsIn = (run: Pick<StoredRun, "events"> | undefined) =>
   (run?.events ?? []).flatMap((event) => (event.kind === "agent" ? [event] : []));
 
 /** The runs of an application, or what of each run's events counts, from the first on. */
 export type RunWords = readonly Pick<StoredRun, "id" | "events">[];
 
+/** Whether the agent's word `at` its run stands before `place`. */
+const isBefore = (at: Place, place: Place): boolean =>
+  at.run < place.run || (at.run === place.run && at.words < place.words);
+
 /**
- * What the agent wrote about `application` since the person's last clear, the first first, `within`
- * its runs. That leaves out no word before one it keeps, as a clear holds by their count.
+ * What the agent wrote about `application` that no clear took, the first first, `within` its runs.
+ * That leaves out no word before one it keeps, as a clear holds by their count.
  */
 export const agentWords = (
   application: number,
   within: (runs: RunWords) => RunWords = (runs) => runs,
 ) =>
   Effect.gen(function* () {
-    const last = (yield* clearsOf(application)).at(-1) ?? { run: 0, words: 0 };
-    return within(yield* runsOf(application)).flatMap((run) => {
-      if (run.id < last.run) return [];
-      return wordsIn(run).slice(run.id === last.run ? last.words : 0);
-    });
+    const clears = yield* clearsOf(application);
+    const taken = (at: Place) =>
+      clears.some(({ from, ...to }) => isBefore(at, to) && !(from && isBefore(at, from)));
+    return within(yield* runsOf(application)).flatMap((run) =>
+      wordsIn(run).filter((_, words) => !taken({ run: run.id, words })),
+    );
   });
 
 /** Whether anything was said about `application` since the last clear. A queued message was not. */

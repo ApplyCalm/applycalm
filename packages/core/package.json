@@ -49,6 +49,7 @@
     "./messages": "./src/messages.ts",
     "./message-steer": "./src/message-steer.ts",
     "./message-clear": "./src/message-clear.ts",
+    "./message-rewind": "./src/message-rewind.ts",
     "./message-fields": "./src/message-fields.ts",
     "./mentions": "./src/mentions.ts",
     "./mention-marks": "./src/mention-marks.ts",

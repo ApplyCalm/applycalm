@@ -37,7 +37,14 @@ void test("a message the run at work has read is queued no more, and is not new 
     const read = { ...of, text: LEAD, run, at: NOW + MINUTE };
     assert.equal(await inStore(folder, keepSteered(application, read)), true);
     assert.deepEqual(await inStore(folder, shownMessages(application)), [
-      { text: LEAD, sentAt: of.sentAt, pictures: [], run, steeredAt: iso(NOW + MINUTE) },
+      {
+        text: LEAD,
+        sentAt: of.sentAt,
+        pictures: [],
+        run,
+        steeredAt: iso(NOW + MINUTE),
+        editFrom: of.message,
+      },
     ]);
     assert.equal(await inStore(folder, lastQueued(application, LEAD)), undefined);
     assert.equal(await inStore(folder, wordsToSteer(application, of)), undefined);
