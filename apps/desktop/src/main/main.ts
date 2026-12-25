@@ -244,7 +244,7 @@ async function runSetup(
     },
     agentOf: (picked: AgentChoice | undefined) => runAgent(data, currentSettings(), picked),
     signedInSince: signedInSince(tools, currentSettings),
-    anyTyped: tools.anyTyped,
+    toolsNow: tools.now,
     settings: currentSettings,
     editSettings,
     ...kept,

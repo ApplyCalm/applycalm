@@ -18,12 +18,14 @@ import { searchRoots } from "../../src/main/provider-find.ts";
 import { providerSignIns } from "../../src/main/provider-sign-ins.ts";
 import { runAgent } from "../../src/main/run-agent.ts";
 import { SecretUnreadable } from "../../src/main/tool-secrets.ts";
+import { typedTurns } from "../../src/main/typed-turns.ts";
 import type { ToolSetup } from "../../src/shared/tool-setup.ts";
 import { toolsOf } from "./tools-of.ts";
 
 const root = mkdtempSync(join(tmpdir(), "own-tool-starts-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
+const PLAIN = { language: "en", appearance: "system" } as const;
 const GONE = [{ name: "GONE", sensitive: true }];
 const NOTE = [{ name: "MADE_UP_NOTE", sensitive: false, value: "from the person" }];
 
@@ -196,28 +198,68 @@ void test("a turn whose saved value can't be read ends as a stopped one, for eve
   }
 });
 
+void test("a turn's tool starts with what was set as the turn began, whatever is saved after", async () => {
+  const later = { typed: NOTE, plain: undefined };
+  for (const [name, saved] of Object.entries(later)) {
+    const { services, seen, type } = computer(`later-${name}`, "grok");
+    const { tools, searchRoots: roots } = services;
+    const set = (variables: typeof NOTE | undefined) => type(variables ? { variables } : {});
+    set(saved === undefined ? NOTE : undefined);
+    const ownSetups = new Set<number>();
+    const own = await turnSetup(
+      {
+        ownSetups,
+        options: { toolsNow: tools.now, workspace: () => assert.fail() },
+        approvals: { asking: () => assert.fail() },
+      },
+      { application: 1, link: "", turn: () => assert.fail() },
+      {
+        run: 7,
+        agent: runAgent(root, { ...PLAIN, cliModel: "grok/grok-one" }, undefined),
+        ended: signal,
+      },
+    );
+    set(saved);
+    const turns = typedTurns();
+    const harness = turns.counting(
+      importHarness(
+        undefined,
+        {},
+        { cli: (id, now = tools.now()) => cliSetup(id, { searchRoots: roots, tools: now }) },
+      ),
+      tools.now,
+    );
+    const turn = harness(undefined, false, { cliModel: "grok/grok-one" }, own.tools).runTurn(TURN);
+    const running = Effect.runPromise(Effect.result(turn));
+    const counts = turns.works();
+    await running;
+    const theirs = saved === undefined;
+    assert.deepEqual([ownSetups.has(7), counts], [theirs, theirs]);
+    assert.ok(seen().every((line) => line.endsWith("from the person") === theirs));
+  }
+});
+
 void test("a run whose tool has typed settings counts as one with the person's own tools", async () => {
-  const agent = runAgent(
-    root,
-    { language: "en", appearance: "system", cliModel: "claude/sample" },
-    undefined,
-  );
+  const agent = runAgent(root, { ...PLAIN, cliModel: "claude/sample" }, undefined);
   const asked = async (typed: boolean) => {
     const ownSetups = new Set<number>();
     const runs = {
       ownSetups,
       options: {
-        anyTyped: (provider: string) => typed && provider === "claude",
+        toolsNow: toolsOf({}, () => ({
+          ...PLAIN,
+          tools: typed ? { claude: { args: "--chrome" } } : {},
+        })).now,
         workspace: () => assert.fail("a Claude Code turn reads no route"),
       },
       approvals: { asking: () => assert.fail("and asks by no card") },
     };
-    const own = await turnSetup(
+    const { ownSetup, asks } = await turnSetup(
       runs,
       { application: 1, link: "", turn: () => assert.fail() },
       { run: 7, agent, ended: signal },
     );
-    return { ...own, noted: [...ownSetups] };
+    return { ownSetup, asks, noted: [...ownSetups] };
   };
   assert.deepEqual(await asked(true), { ownSetup: false, asks: undefined, noted: [7] });
   assert.deepEqual(await asked(false), { ownSetup: false, asks: undefined, noted: [] });

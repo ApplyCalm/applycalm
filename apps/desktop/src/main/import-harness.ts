@@ -29,7 +29,9 @@ import { codexHome, type CodexSessions, UnusableHome } from "./codex-sessions.ts
 import { CodexHomeChanged, envFor } from "./codex-accounts.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import { lockedOut } from "./sign-in-file.ts";
+import type { ToolReading } from "./own-tools.ts";
 import { SecretUnreadable } from "./tool-secrets.ts";
+import type { HarnessFor } from "./typed-turns.ts";
 
 const Calls = Schema.Array(FakeCallSchema);
 /**
@@ -238,12 +240,15 @@ export interface HarnessCallbacks {
   readonly heard?: ((reply: FakeReply) => Promise<void>) | undefined;
   /** Aborts as the app quits, which ends a stop the fake holds. */
   readonly quitting?: AbortSignal | undefined;
-  readonly pi?: () => { setup: PiSetup | undefined; keys: Readonly<Record<string, string>> };
-  readonly openCode?: () => Installation | undefined;
-  readonly cli?: (provider: CliProvider) => CliSetup | undefined;
+  readonly pi?: (tools?: ToolReading) => {
+    setup: PiSetup | undefined;
+    keys: Readonly<Record<string, string>>;
+  };
+  readonly openCode?: (tools?: ToolReading) => Installation | undefined;
+  readonly cli?: (provider: CliProvider, tools?: ToolReading) => CliSetup | undefined;
   readonly deletionFailed?: () => void;
   /** Reads Settings' Codex choice for each run. */
-  readonly codex?: (() => CodexChoice) | undefined;
+  readonly codex?: ((tools?: ToolReading) => CodexChoice) | undefined;
   /** Whether Codex may start in an account's home now, asked before each turn (§3.4). */
   readonly homeHolds?: ((home: string) => Promise<boolean>) | undefined;
 }
@@ -379,11 +384,7 @@ export function importHarness(
   turns: readonly [FakeTurn, ...FakeTurn[]] | undefined,
   env: Readonly<Record<string, string>>,
   callbacks: HarnessCallbacks = {},
-): (
-  confirmed: ConfirmedProvider | undefined,
-  ownSetup?: boolean,
-  picked?: PickedCodex,
-) => Harness<unknown> {
+): HarnessFor<ConfirmedProvider | undefined> {
   let made = 0;
   const nextFake = (fakes: readonly [FakeTurn, ...FakeTurn[]], ownSetup = false) => {
     const turn = fakes[Math.min(made, fakes.length - 1)] ?? fakes[0];
@@ -401,9 +402,10 @@ export function importHarness(
     confirmed: ConfirmedProvider | undefined,
     ownSetup: boolean,
     picked: PickedCodex | undefined,
+    tools: ToolReading | undefined,
   ): Harness<unknown> => {
     if (picked?.piModel) {
-      const access = callbacks.pi?.();
+      const access = callbacks.pi?.(tools);
       const pi = piHarness(access?.setup, access?.keys ?? {}, picked.piModel, picked.effort);
       if (!turns) return pi;
       const fake = nextFake(turns);
@@ -411,7 +413,7 @@ export function importHarness(
     }
     if (picked?.cliModel) {
       const provider = cliOf(picked.cliModel);
-      const setup = provider && callbacks.cli?.(provider);
+      const setup = provider && callbacks.cli?.(provider, tools);
       const cli = cliHarness(() => setup, picked.cliModel, picked.effort);
       if (!cli || !provider) throw new Error("The saved model names no provider ApplyCalm runs.");
       return cliRuns.counting(provider, turns ? nextFake(turns) : cli);
@@ -421,9 +423,9 @@ export function importHarness(
       const choice = { ...picked.openCode, ...(effort === undefined ? {} : { effort }) };
       return turns
         ? nextFake(turns)
-        : openCodeHarness(callbacks.openCode?.(), choice, callbacks.deletionFailed);
+        : openCodeHarness(callbacks.openCode?.(tools), choice, callbacks.deletionFailed);
     }
-    const choice = choiceOf(callbacks.codex?.(), picked);
+    const choice = choiceOf(callbacks.codex?.(tools), picked);
     if (!turns && !choice?.program?.trim()) return noCodex;
     const own = choice?.env ?? env;
     const asks = ownSetup || (choice?.args?.length ?? 0) > 0;
@@ -433,6 +435,6 @@ export function importHarness(
     const checked = () => sessionChecked(make(), own, callbacks.sessions, choice?.home);
     return homeChecked(checked, choice?.home, callbacks.homeHolds);
   };
-  return (confirmed, ownSetup = false, picked) =>
-    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked));
+  return (confirmed, ownSetup = false, picked, tools) =>
+    unlessUnreadable(() => harnessFor(confirmed, ownSetup, picked, tools));
 }

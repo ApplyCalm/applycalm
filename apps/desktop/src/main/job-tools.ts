@@ -472,7 +472,7 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   return started(
     confirmed instanceof Error
       ? Effect.fail(confirmed)
-      : work(options.harness(confirmed, setup.ownSetup, setupOf(agent)), takeTab),
+      : work(options.harness(confirmed, setup.ownSetup, setupOf(agent), setup.tools), takeTab),
   );
 }
 

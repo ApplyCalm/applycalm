@@ -5,16 +5,22 @@ import { ownTools } from "../../src/main/own-tools.ts";
 import { SecretUnreadable } from "../../src/main/tool-secrets.ts";
 
 const env = { PATH: "/bin", HOME: "/people/dana", CODEX_HOME: "/shell/codex" };
-const secrets = {
+const values = {
   of: () => ({ TOKEN: "sealed" }),
   open: (_provider: string, name: string) => {
     if (name === "GONE") throw new SecretUnreadable(name);
     return `opened ${name}`;
   },
 };
-const toolsWith = (tools: Settings["tools"], codexPath?: string) =>
+const secrets = { ...values, now: () => values };
+const toolsWith = (
+  tools: Settings["tools"],
+  codexPath?: string,
+  platform: NodeJS.Platform = "darwin",
+) =>
   ownTools({
     env,
+    platform,
     settings: () => ({
       language: "en",
       appearance: "system",
@@ -69,6 +75,20 @@ void test("the home field wins over a variable of the same name", () => {
   const alone = toolsWith({ claude: { variables } });
   equal(alone.placed("claude")["CLAUDE_CONFIG_DIR"], "/variable");
   deepEqual(alone.typed("claude").variables, { CLAUDE_CONFIG_DIR: "/variable" });
+});
+
+void test("the field for the folder wins over the variable in any spelling on Windows", () => {
+  const variables = [
+    { name: "claude_config_dir", sensitive: false, value: "/variable" },
+    { name: "UserProfile", sensitive: true },
+  ];
+  const windows = toolsWith({ claude: { home: "/field", variables } }, undefined, "win32");
+  deepEqual(windows.typed("claude").variables, { UserProfile: "opened UserProfile" });
+  equal(windows.placed("claude")["CLAUDE_CONFIG_DIR"], "/field");
+  equal(windows.placed("claude")["USERPROFILE"], "opened UserProfile");
+  const linux = toolsWith({ claude: { home: "/field", variables } }, undefined, "linux");
+  equal(linux.typed("claude").variables["claude_config_dir"], "/variable");
+  equal(linux.placed("claude")["UserProfile"], undefined);
 });
 
 void test("Codex's environment holds its folder and its variables, secrets too", () => {

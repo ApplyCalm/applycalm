@@ -19,7 +19,7 @@ import { endTurn } from "@applycalm/core/approvals";
 import { closedBeforeApplying } from "@applycalm/core/postings";
 import { keepSiteAnswer } from "@applycalm/core/portal";
 import { addRunEvent } from "@applycalm/core/runs";
-import type { Harness, HarnessTurn } from "@applycalm/harness-bridge/harness";
+import type { HarnessTurn } from "@applycalm/harness-bridge/harness";
 import type { Playbook } from "@applycalm/harness-bridge/playbooks";
 import type { HelperRunner } from "@applycalm/harness-bridge/tools/helpers";
 import type { ToolServer } from "@applycalm/harness-bridge/tools/server";
@@ -29,7 +29,6 @@ import type { SiteAnswer } from "../shared/job.ts";
 import type { Moved } from "./tab-driver.ts";
 import type { ConfirmedProvider } from "./cv-import-run.ts";
 import type { HelperOptions } from "./helper-runs.ts";
-import type { PickedCodex } from "./import-harness.ts";
 import {
   closedOn,
   type FillSequence,
@@ -84,6 +83,7 @@ import { type OwnSetups, ownSetupsOf, turnSetup } from "./own-setup.ts";
 import { answerProvider, closeQuestion, keepQuestion } from "./provider-answer.ts";
 import { agentUsed, type HandoverChecks, type RunAgent } from "./run-agent.ts";
 import type { RunChoices } from "./run-settings.ts";
+import type { HarnessFor } from "./typed-turns.ts";
 import type { UnderWay } from "./under-way.ts";
 import { type DueOnSite, personActs } from "./untold-turns.ts";
 import type { Workspace } from "./workspace.ts";
@@ -99,11 +99,7 @@ export interface JobRunOptions
   /** The folder each turn makes a folder of its own in. */
   readonly runs: string;
   /** The harness for one turn, locked down by default unless `ownSetup` is explicitly true. */
-  readonly harness: (
-    confirmed: ConfirmedProvider | undefined,
-    ownSetup?: boolean,
-    picked?: PickedCodex,
-  ) => Harness<unknown>;
+  readonly harness: HarnessFor<ConfirmedProvider | undefined>;
   /** The agent a turn runs with: the application's pick, or Settings' while it has none. */
   readonly agentOf: (picked: AgentChoice | undefined) => RunAgent;
   /** The tab the agent works in, made when a run first needs it. */
