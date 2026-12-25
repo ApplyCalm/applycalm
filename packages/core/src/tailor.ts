@@ -5,6 +5,7 @@ import { Clock, Data, Effect, Option, Schema } from "effect";
 import { SqlClient, SqlSchema } from "effect/sql";
 import { cvSkills } from "./cv-skills.ts";
 import { EntryKeptOut, everyCv } from "./cvs.ts";
+import { sinceCard } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import type { KeptPatch, NewRunEvent, RunEvent } from "./run-events.ts";
 import { append, changeStatus, RunNotFound, runsOf } from "./runs.ts";
@@ -93,16 +94,19 @@ const onTailoring = (event: RunEvent): event is OnTailoring =>
   ON_TAILORING.some((kind) => kind === event.kind);
 
 /**
- * The changes kept for `application`, the person's comments on them and their approval, each with
- * the run it is in, the last one first.
+ * The changes kept for `application` since its CV was chosen last, the person's comments on them
+ * and their approval, each with the run it is in, the last one first.
  */
 export const tailorings = (application: number) =>
-  Effect.map(runsOf(application), (runs) =>
-    runs
+  Effect.map(runsOf(application), (runs) => {
+    const standing = new Set(sinceCard(runs));
+    return runs
       .flatMap((run) => run.events.map((event) => ({ run: run.id, event })))
-      .flatMap(({ run, event }) => (onTailoring(event) ? [{ run, event }] : []))
-      .toReversed(),
-  );
+      .flatMap(({ run, event }) =>
+        standing.has(event) && onTailoring(event) ? [{ run, event }] : [],
+      )
+      .toReversed();
+  });
 
 /**
  * The changes a tailoring turn kept for `application` that wait on the person, with their run. They

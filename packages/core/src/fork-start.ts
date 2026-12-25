@@ -1,0 +1,90 @@
+// What a fork starts with in its feed: the answers the person gave and the CV as it stood, each to be
+// decided anew. A yes to a site covers one application alone (ARCHITECTURE §5), so a fork asks again.
+import { fillsForm } from "./applications.ts";
+import { sinceCard } from "./page-waits.ts";
+import type { KeptPatch, NewRunEvent, RunEvent } from "./run-events.ts";
+import type { StoredRun } from "./runs.ts";
+
+type Question = Extract<RunEvent, { kind: "question" }>;
+
+/** The route an application goes by, as far as a fork's site card needs it. */
+export interface Way {
+  readonly route: string | null;
+  readonly address: string | null;
+}
+
+/** The questions the person answered, numbered from 1, each with its answer, and the new numbers. */
+function answered(events: readonly RunEvent[]) {
+  const numbers = new Map<number, number>();
+  const answers = new Map(
+    events.flatMap((event) => (event.kind === "answer" ? [[event.number, event] as const] : [])),
+  );
+  const copies = events.flatMap((event): NewRunEvent[] => {
+    const answer = event.kind === "question" ? answers.get(event.number) : undefined;
+    if (event.kind !== "question" || answer === undefined) return [];
+    const number = numbers.size + 1;
+    numbers.set(event.number, number);
+    // No tab of the fork was ever the person's.
+    const { needsHandBack: _, ...asked }: Question = event;
+    return [
+      { ...asked, number },
+      { ...answer, number },
+    ];
+  });
+  return { copies, numbers };
+}
+
+/** A tailored CV: the CV it began from, and the changes that stand. */
+export interface Tailored {
+  readonly cv: number;
+  readonly patches: readonly KeptPatch[];
+}
+
+/** The tailored CV of `runs`: with the changes the person kept once they approved, or with each. */
+export function tailoredOf(runs: readonly StoredRun[]): Tailored | undefined {
+  const events = sinceCard(runs);
+  const tailor = events.findLast((event) => event.kind === "tailor");
+  if (tailor?.kind !== "tailor") return undefined;
+  const last = events.at(-1) === tailor ? undefined : events.slice(events.lastIndexOf(tailor));
+  const approval = last?.find((event) => event.kind === "tailorApproved");
+  const { cv, patches } = tailor;
+  if (approval?.kind !== "tailorApproved") return { cv, patches };
+  return { cv, patches: patches.filter((_, index) => approval.kept.includes(index)) };
+}
+
+/** The CV card and the changes as `runs` leave them, for the person to go through again. */
+function cards(runs: readonly StoredRun[], at: string): NewRunEvent[] {
+  const events = runs.flatMap((run) => run.events);
+  const fit = events.findLast((event) => event.kind === "fit");
+  if (fit?.kind !== "fit") return [];
+  const [card] = sinceCard(runs);
+  const tailored = tailoredOf(runs);
+  const chosen = card?.kind === "cvChoice" ? card.cv : fit.cv;
+  // With no changes yet the card waits, as a CV chosen for a fork would start a turn.
+  const proposal: NewRunEvent = { kind: "fit", cv: chosen, reasons: fit.reasons, at };
+  if (tailored === undefined) return [proposal];
+  return [
+    proposal,
+    { kind: "cvChoice", cv: tailored.cv, at },
+    { kind: "tailor", cv: tailored.cv, patches: tailored.patches, at },
+  ];
+}
+
+/** The site card of a form on `way`, or none for a way with no form the agent fills. */
+function siteCard({ route, address }: Way, at: string): NewRunEvent[] {
+  if (!fillsForm(route) || address === null) return [];
+  const board = route === "board_form" ? { board: true as const } : {};
+  return [{ kind: "site", address, domain: new URL(address).hostname, ...board, at }];
+}
+
+/** The feed a fork of the application with `runs` starts with at `at`, and its questions' numbers. */
+export function forkFeed(runs: readonly StoredRun[], way: Way, at: string) {
+  const { copies, numbers } = answered(runs.flatMap((run) => run.events));
+  const events: NewRunEvent[] = [
+    { kind: "forked", at },
+    ...copies,
+    ...siteCard(way, at),
+    ...cards(runs, at),
+  ];
+  return { events, numbers };
+}

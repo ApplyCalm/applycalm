@@ -88,6 +88,11 @@ async function full(folder: string): Promise<number> {
     agent: { ...NO_PICK, accountName: null },
   };
   await atTime(folder, NOW, askInSideChat(id, beside));
+  const first = Effect.flatMap(
+    SqlClient.SqlClient,
+    (sql) => sql`INSERT INTO forks ${sql.insert({ application_id: id, family: id })}`,
+  );
+  await inStore(folder, first);
   return id;
 }
 

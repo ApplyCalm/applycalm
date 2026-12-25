@@ -241,6 +241,8 @@ export const FeedEventSchema = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal("agent"), text: Schema.String, ...at }),
   Schema.Struct({ kind: Schema.Literal("ownSetup"), ...at }),
+  /** The run a fork starts with, which no agent ran (forks.ts). */
+  Schema.Struct({ kind: Schema.Literal("forked"), ...at }),
   Schema.Struct({
     kind: Schema.Literal("agentUsed"),
     pi: Schema.optionalKey(Schema.Literal(true)),

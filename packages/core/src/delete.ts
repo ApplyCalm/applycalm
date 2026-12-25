@@ -7,6 +7,7 @@ import { Effect, Scheduler } from "effect";
 import { SqlClient } from "effect/sql";
 import { applicationFolder } from "./applications.ts";
 import { folderOf } from "./attachments.ts";
+import { leaveFamily } from "./fork-hold.ts";
 import { markMessages } from "./mention-marks.ts";
 import { dropRemovedCvs } from "./remove-cv.ts";
 
@@ -32,6 +33,8 @@ const tellingOf = (id: number) =>
 const deleteRows = (id: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    // First, as it reads whether this one was sent.
+    yield* leaveFamily(id);
     yield* sql`
       DELETE FROM attachments
       WHERE message_id IN (SELECT id FROM messages WHERE application_id = ${id})

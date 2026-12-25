@@ -41,6 +41,7 @@ import applicationProfiles from "./migrations/0036_application_profiles.ts";
 import limitWaits from "./migrations/0037_limit_waits.ts";
 import sideChat from "./migrations/0038_side_chat.ts";
 import messageRewinds from "./migrations/0039_message_rewinds.ts";
+import forks from "./migrations/0040_forks.ts";
 import cliModel from "./migrations/0018_cli_model.ts";
 import piModel from "./migrations/0017_pi_model.ts";
 import openCodeModel from "./migrations/0016_opencode_model.ts";
@@ -87,6 +88,7 @@ const MIGRATIONS = {
   "0037_limit_waits": limitWaits,
   "0038_side_chat": sideChat,
   "0039_message_rewinds": messageRewinds,
+  "0040_forks": forks,
 };
 const migrations = SqliteMigrator.fromRecord(MIGRATIONS);
 

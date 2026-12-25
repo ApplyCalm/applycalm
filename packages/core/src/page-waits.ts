@@ -114,3 +114,32 @@ export function waitingApprovals(run: ShownRun | undefined): readonly number[] {
 /** Whether a run at work waits on the person's yes or no. One that ended has no agent to hear it. */
 export const approvalWaits = (runs: readonly (ShownRun & { readonly state: string })[]) =>
   runs.some((run) => run.state === "working" && waitingApprovals(run).length > 0);
+
+const ON_CARD: readonly RunEvent["kind"][] = ["fit", "cvChoice", "skip"];
+
+/** The events of `runs` since the last word on the CV card, that word first. None before a card. */
+export function sinceCard(runs: readonly ShownRun[]): readonly RunEvent[] {
+  const events = runs.flatMap((run) => run.events);
+  const card = events.findLastIndex((event) => ON_CARD.includes(event.kind));
+  return card === -1 ? [] : events.slice(card);
+}
+
+/** Where the CV stands: not proposed, to choose, to tailor, its changes to read, or approved. */
+export type CvStep = "unproposed" | "choice" | "tailoring" | "changes" | "approved";
+
+const STEP_OF = {
+  tailor: "changes",
+  tailorAsked: "tailoring",
+  tailorApproved: "approved",
+} as const;
+
+export function cvStep(runs: readonly ShownRun[]): CvStep {
+  const events = sinceCard(runs);
+  const [card] = events;
+  if (card === undefined) return "unproposed";
+  if (card.kind !== "cvChoice") return "choice";
+  const steps = events.flatMap(({ kind }) =>
+    kind === "tailor" || kind === "tailorAsked" || kind === "tailorApproved" ? [STEP_OF[kind]] : [],
+  );
+  return steps.at(-1) ?? "tailoring";
+}

@@ -33,7 +33,7 @@ export function mentionView(workspace: Workspace) {
     offered: async (application: string): Promise<readonly Mention[]> => {
       const { applications, entries } = await offeredMentions(workspace, Number(application));
       return [
-        ...applications.map(({ id, roleTitle: title, company: org }) => {
+        ...applications.map(({ id, title, company: org }) => {
           return { kind: "application" as const, id, title, org };
         }),
         ...entries.map(({ id, title, org }) => ({ kind: "entry" as const, id, title, org })),

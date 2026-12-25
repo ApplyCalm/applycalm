@@ -17,10 +17,11 @@ import {
 } from "./applications.ts";
 import { CvNotFound, listCvs } from "./cvs.ts";
 import { followMove } from "./follow-ups.ts";
+import { forkHold } from "./fork-hold.ts";
 import { canonicalCode, languageOf } from "./languages.ts";
 import { closedBeforeApplying } from "./postings.ts";
 import { type MessageRead, readsOf, searchWords } from "./message-reads.ts";
-import { readyStands } from "./page-waits.ts";
+import { cvStep, readyStands, sinceCard } from "./page-waits.ts";
 import { listEntries } from "./profile.ts";
 import type { RunEvent } from "./run-events.ts";
 import {
@@ -334,14 +335,9 @@ const fillDue = (runs: readonly StoredRun[], reads: readonly MessageRead[]): Due
  * again once they commented on those (tailor-ask.ts), then filling once they approved them.
  */
 const tailorDue = (runs: readonly StoredRun[]): DueTurn => {
-  const events = runs.flatMap((run) => run.events);
-  const answer = events.findLast((event) => event.kind === "cvChoice" || event.kind === "skip");
-  if (answer?.kind !== "cvChoice") return "none";
-  const tailored = events.findLast((event) =>
-    ["tailor", "tailorAsked", "tailorApproved"].includes(event.kind),
-  );
-  if (tailored === undefined || tailored.kind === "tailorAsked") return "tailor";
-  return tailored.kind === "tailor" ? "none" : "fill";
+  const step = cvStep(runs);
+  if (step === "approved") return "fill";
+  return step === "tailoring" ? "tailor" : "none";
 };
 
 /** The stored route of `application`, or null before one is proposed. */
@@ -367,7 +363,7 @@ const postApproveDue = (
   const reader = runs.findLast((run) => !endedEarly(run))?.id ?? 0;
   const unread = reads.some(({ run }) => run === null || run > reader);
   const kept = (kind: "pack" | "emailDraft") =>
-    !unread && runs.some((run) => run.events.some((event) => event.kind === kind));
+    !unread && sinceCard(runs).some((event) => event.kind === kind);
   if (fillsForm(route)) return fillDue(runs, reads);
   if (route === "board_only") return kept("pack") ? "none" : "pack";
   if (route === "email") return kept("emailDraft") ? "none" : "email";
@@ -410,7 +406,8 @@ const startedFromWords = (application: number) =>
  * its changes are kept. After Approve CV the fill turn (Questions 14),
  * or the pack or email of a route with no form the agent fills.
  * None is due while the person has a card to answer, once they moved the application out of work
- * (tracking.ts), or once its posting closed before they applied (postings.ts). When `heed` is
+ * (tracking.ts), once its posting closed before they applied (postings.ts), or past Approve CV
+ * while another application for the job holds it back (fork-hold.ts). When `heed` is
  * false, the person's messages make no turn due.
  */
 const dueOf = (application: number, heed: boolean) =>
@@ -422,11 +419,15 @@ const dueOf = (application: number, heed: boolean) =>
       return due((yield* searchWords(application)) === undefined ? "none" : "search");
     if ((yield* waitingAsk(application)) !== undefined) return due("none");
     const runs = yield* runsOf(application);
-    if (runs.some((run) => run.events.some((event) => event.kind === "fit"))) {
+    if (cvStep(runs) !== "unproposed") {
+      const route = yield* routeOf(application);
+      // The person said a fork's site is not the one, so the agent looks for it again.
+      if (route === null) return due("job");
       const turn = tailorDue(runs);
       if (turn !== "fill") return due(turn);
+      if ((yield* forkHold(application)) !== undefined) return due("none");
       const reads = heed ? yield* readsOf(application) : [];
-      return due(postApproveDue(yield* routeOf(application), runs, reads));
+      return due(postApproveDue(route, runs, reads));
     }
     if (!(yield* readyForCv(application))) return due("job");
     return due((yield* listCvs).length === 0 ? "noCv" : "fit");

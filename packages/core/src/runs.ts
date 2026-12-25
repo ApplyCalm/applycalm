@@ -12,6 +12,7 @@ import {
   storedRoute,
 } from "./applications.ts";
 import { confirmedOf } from "./confirmed.ts";
+import { personFirst } from "./fork-hold.ts";
 import {
   isKnownEvent,
   type NewRunEvent,
@@ -23,6 +24,7 @@ import {
 } from "./run-events.ts";
 import {
   approvalWaits,
+  cvStep,
   needsHandBack,
   pageWaitsAfter,
   questionWaits,
@@ -278,6 +280,7 @@ export const changeApplication = (
  * Sets the status of `application` as a turn, a card or Hand back does, only while it is one of
  * `from`. One statement checks and writes, so a move the person made out of work stays. While the
  * agent waits on their yes or no (approvals.ts), another answer of theirs doesn't put it to work.
+ * Nor does one while a fork waits on the person for more (fork-hold.ts).
  */
 export const changeStatus = (
   application: number,
@@ -285,9 +288,11 @@ export const changeStatus = (
   from: readonly ApplicationStatus[] = AT_WORK,
 ) =>
   Effect.gen(function* () {
-    if (status === "in_progress" && approvalWaits(yield* runsOf(application))) return;
+    const runs = status === "in_progress" ? yield* runsOf(application) : [];
+    if (approvalWaits(runs)) return;
+    const held = status === "in_progress" && (yield* personFirst(application, runs));
     const sql = yield* SqlClient.SqlClient;
-    const changed = { status, updated_at: yield* now };
+    const changed = { status: held ? "needs_you" : status, updated_at: yield* now };
     yield* sql`
       UPDATE applications SET ${sql.update(changed)}
       WHERE id = ${application} AND ${sql.in("status", from)}
@@ -323,6 +328,10 @@ export const proposeRoute = (id: number, route: RouteProposal) =>
       yield* noAskWaiting((yield* routeOf(id)).application);
       const application = yield* append(id, [...(yield* found), said]);
       yield* changeApplication(application, routeColumns(route.kind, route.url));
+      // A fork has its CV card already, and with no form no site card comes before it.
+      const step = cvStep(yield* runsOf(application));
+      if (!fillsForm(route.kind) && (step === "choice" || step === "changes"))
+        yield* changeStatus(application, "needs_you");
     });
     yield* sql.withTransaction(proposing);
   });
