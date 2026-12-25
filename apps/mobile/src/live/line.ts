@@ -7,11 +7,15 @@ export type Line =
   | Told
   | NonNullable<PageShown["locked"]>
   | Ended
+  | "takeNotOpened"
+  | "takeCrashed"
+  | "crashedThere"
   | "asks"
   | "message"
   | "held"
   | "takeToSend"
   | "stands"
+  | "review"
   | "yours"
   | "working"
   | "free";
@@ -33,6 +37,19 @@ interface Now extends Pick<PageShown, "locked" | "told" | "yours" | "box"> {
   readonly held: boolean;
   /** Whether the agent works on this application. */
   readonly working: boolean;
+  /** Whether a picture of the page is there, as nobody takes control without one. */
+  readonly drawn: boolean;
+  /** Whether the form is filled in and waits for the person to send it. */
+  readonly review: boolean;
+  /** Whether a screen reader is on, whose own line says that it can use no page here. */
+  readonly reader: boolean;
+}
+
+/** What `ended` leaves the person to do. Without control, they have to take it first. */
+function endOf(ended: Ended, { yours, drawn }: Now): Line {
+  if (yours) return ended;
+  if (ended === "notOpened") return "takeNotOpened";
+  return drawn ? "takeCrashed" : "crashedThere";
 }
 
 export function lineOf(now: Now): Line | undefined {
@@ -43,11 +60,13 @@ export function lineOf(now: Now): Line | undefined {
   // The computer takes no tap on a page whose form it held, however often the person tries.
   if (held && locked === null && told === "missed") return "stands";
   // A crash is why the person no longer holds the page.
-  const page = locked ?? (ended === "crashed" ? ended : (told ?? ended));
+  const end = ended && endOf(ended, now);
+  const page = locked ?? (ended === "crashed" ? end : (told ?? end));
   if (page !== undefined) return page;
   // Whoever has the page reads its message over it.
   if (box !== undefined && !yours) return "message";
   if (held) return yours ? "held" : "takeToSend";
-  if (yours) return "yours";
-  return working ? "working" : "free";
+  if (yours) return now.review ? "review" : "yours";
+  if (working) return "working";
+  return now.reader ? undefined : "free";
 }

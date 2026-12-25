@@ -24,6 +24,7 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 
 ## Log
 
+- 2026-12-25 The line under a page on the phone says what the person can do now for a page that ended, a form that is ready and a screen reader.
 - 2026-12-25 The end-to-end test of the phone app also types on after the page moved, and nothing arrives in the next page.
 - 2026-12-25 A correction on the phone takes back nothing of a field that did not keep the text as it was typed, as one with a longest length does.
 - 2026-12-25 A message on the phone names the site whose frame shows it, and no site when it has none, in place of the page around it.
@@ -53,4 +54,3 @@ Questions 1, 2, 4 to 67, 69 to 78, 83 to 87, 90 to 105, 107 and 119 are answered
 - 2026-12-25 At a usage limit, continuing at the reset is the main button, with the time in it. The page says when that ended early or can't be done, Settings marks a limit that is reached, and a CV import says when to try again.
 - 2026-12-25 A yes to go on after a usage limit holds only for the agent and account that reached it. It is asked again right before the turn starts, in the waiting line and after a restart too, and a sign-in or sign-out ends it.
 - 2026-12-25 A usage limit a tool wraps in another error keeps its reset time, and one that came without words quotes nothing.
-- 2026-12-25 A run that ended at a usage limit says when it resets and offers to go on then, to snooze until then or to use another agent. Settings shows what Codex and Claude Code told of the limits.

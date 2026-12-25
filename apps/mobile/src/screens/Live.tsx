@@ -8,6 +8,7 @@ import { View } from "react-native";
 import type { Screens } from "../app.tsx";
 import type { LivePage } from "../live/live-page.ts";
 import { endedOf, lineOf } from "../live/line.ts";
+import type { PageShown } from "../live/page-shown.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
@@ -17,7 +18,7 @@ import { useColours } from "../theme/look.tsx";
 import { HAIRLINE } from "../theme/tokens.ts";
 import { QUIET_MS, useHeld, useJob, useLink, useLivePage } from "../use.ts";
 import { AddressBar } from "./live/AddressBar.tsx";
-import { heldOn } from "./application/waits.ts";
+import { heldOn, waitsNow } from "./application/waits.ts";
 import { ControlBar } from "./live/ControlBar.tsx";
 import { LiveSheet, type Over } from "./live/LiveSheet.tsx";
 import { PageField } from "./live/PageField.tsx";
@@ -49,6 +50,27 @@ function useHeldForm(page: LivePage, job: PhoneJob | undefined, tab: number | un
   return form;
 }
 
+interface Around {
+  readonly ready: boolean;
+  readonly held: boolean;
+  readonly job: PhoneJob | undefined;
+  readonly reader: boolean;
+}
+
+/** The line under the page. */
+function useLine(shown: PageShown, { job, ...around }: Around) {
+  const asks = useHeld(shown.asking !== undefined, QUIET_MS);
+  return lineOf({
+    ...shown,
+    ...around,
+    asks,
+    ended: endedOf(shown.bar),
+    working: typeof job?.turn === "number",
+    drawn: shown.drawn !== undefined,
+    review: job !== undefined && waitsNow(job) === "ready",
+  });
+}
+
 /** One application's page, live from the computer, which the person can take and use. */
 export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const { t } = useTranslation();
@@ -66,7 +88,7 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   const connection = view.state === "paired" ? view.connection : "away";
   const open = connection === "open";
   const closed = useHeld(!open, QUIET_MS);
-  const asks = useHeld(shown.asking !== undefined, QUIET_MS);
+  const line = useLine(shown, { ready: open, held: form !== undefined, job, reader });
   const empty = useHeld(shown.tabs?.length === 0, QUIET_MS);
   if (isOutdated(connection))
     return (
@@ -82,14 +104,6 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
     );
   if (empty) return <NoPage gone={shown.gone} />;
   const ready = open && shown.asking === undefined;
-  const line = lineOf({
-    ...shown,
-    ready: open,
-    asks,
-    ended: endedOf(shown.bar),
-    held: form !== undefined,
-    working: typeof job?.turn === "number",
-  });
   return (
     <View style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}>
       {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
