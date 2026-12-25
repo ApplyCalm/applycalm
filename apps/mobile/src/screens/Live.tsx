@@ -9,6 +9,7 @@ import type { Screens } from "../app.tsx";
 import type { LivePage } from "../live/live-page.ts";
 import { endedOf, lineOf } from "../live/line.ts";
 import type { PageShown } from "../live/page-shown.ts";
+import { landing } from "../phone.ts";
 import { Banner } from "../parts/Banner.tsx";
 import { Notice } from "../parts/Notice.tsx";
 import { Page } from "../parts/Page.tsx";
@@ -105,7 +106,11 @@ export function Live({ route }: NativeStackScreenProps<Screens, "live">) {
   if (empty) return <NoPage gone={shown.gone} />;
   const ready = open && shown.asking === undefined;
   return (
-    <View style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}>
+    <View
+      // The second press of a double one on a sheet is meant for the sheet.
+      onStartShouldSetResponderCapture={landing.holds}
+      style={{ flex: 1, paddingBottom: under.room, backgroundColor: colours.surface }}
+    >
       {closed ? <OldBanner away={connection === "away"} text={t("live.old")} /> : null}
       {reader ? <Banner icon={EyeOff} text={t("live.reader")} /> : null}
       <View style={{ height: HAIRLINE, backgroundColor: colours.line }} />
