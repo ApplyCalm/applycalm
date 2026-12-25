@@ -627,3 +627,22 @@ The numbers from 468 to 508 stand in other parts or are left for other branches.
 ## The score on saved forms
 
 745. When two boxes wait for the same button, count only the one the form needs. A copy made before its page's language was passed on is served again, so delete it before you copy the form anew.
+
+## The fallback agent
+
+670. Offer a fallback agent only while it can run. One that is signed out or was uninstalled is still offered, and its run then says so.
+671. Tell a new application's page that is already open when another application reaches the limit. It names the fallback agent only once the person opens the page again.
+
+The number 672 is not used.
+
+673. Look for the end of a run among all its events wherever the last one is read, as `limit-ends.ts` does. A download that is kept after the end is the last event then, and `attention.ts`, `resume.ts`, `phone-job.ts` and `stage.ts` don't see the end.
+
+The number 674 is not used.
+
+675. When a Codex account is removed while an application with it waits to start, ask which agent takes it. It runs on the person's own Codex today, as every pick of a removed account does (`withoutAccount`).
+
+## The recording of the agent's work
+
+680. Show in the browser pane that the agent's work is being recorded.
+681. Open a recorded picture at full size.
+682. Resize the small view of the agent's tab from its edges and corners.
