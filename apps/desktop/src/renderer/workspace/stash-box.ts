@@ -52,11 +52,12 @@ const set = (application: string, by: Partial<StashState>): void =>
 /** The last step of each application. Each answers with the list, so no two may overlap. */
 const last = new Map<string, Promise<unknown>>();
 
-function inTurn(application: string, step: () => Promise<void>): Promise<void> {
+async function inTurn(application: string, step: () => Promise<void>): Promise<void> {
   const done = (last.get(application) ?? Promise.resolve()).then(step);
-  // A step that fails fails its own caller, and the next one still runs.
+  // A step that fails fails its own caller, and the next one still runs. The settling hears the
+  // failure of `done`, so the caller gets another promise, which the page reports if none waits.
   last.set(application, Promise.allSettled([done]));
-  return done;
+  await done;
 }
 
 /** Keeps the list `run` answers with, or what failed. The failure goes on. */
