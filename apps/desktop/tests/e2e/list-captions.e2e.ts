@@ -109,19 +109,21 @@ void test(
   "an answer stays hidden after its button showed something else for a moment or was away",
   LIMIT,
   async () => {
-    const { kept, tree } = await actsReadInHost(
+    const { answers, kept, tree } = await actsReadInHost(
       freshFolder("list-captions-pauses"),
       `${forms.pageUrl("list-captions")}#pauses`,
       [
+        { kind: "select", role: "button", name: "[hidden]", option: "1970" },
         { kind: "click", role: "button", name: "Add another" },
         { kind: "click", role: "button", name: "Add another" },
       ],
     );
+    assert.deepEqual(answers[0], { refused: "sensitive_field" });
     assert.deepEqual(kept, { presses: 2 });
-    // The read shows both buttons, the first still in its place and the second at the form's end.
+    // The read shows both buttons, one still in its place and the other at the form's end.
     const names = [...tree.matchAll(/- '?button "([^"]*)"/g)].map(([, shown]) => shown);
-    assert.deepEqual([names[1], names.at(-1)], ["[hidden]", "[hidden]"], tree);
-    for (const picked of ["Town Hall", "Mill Office", "Grove Hall", "1971"])
+    assert.deepEqual([names[2], names.at(-1)], ["[hidden]", "[hidden]"], tree);
+    for (const picked of ["Town Hall", "Mill Office", "Grove Hall", "1971", "1962"])
       assert.ok(!tree.includes(picked), `${picked} in ${tree}`);
   },
 );
