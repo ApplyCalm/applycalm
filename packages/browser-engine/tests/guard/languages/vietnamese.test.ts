@@ -14,6 +14,7 @@ testLanguage(VIETNAMESE, {
     "passport number: Số hộ chiếu | Số < Hộ chiếu",
     "driving licence number: Số giấy phép lái xe | Số bằng lái xe",
     "residence permit number: Số thẻ tạm trú | Số giấy thông hành",
+    "document that proves who a person is: Số < Giấy tờ tùy thân | Số < Giấy tờ tuỳ thân | Số < Giấy tờ chứng minh nhân thân",
   ],
   ordinary: [
     "name: Họ và tên | Họ | Tên",

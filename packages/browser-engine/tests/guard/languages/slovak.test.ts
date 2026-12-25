@@ -16,6 +16,7 @@ testLanguage(SLOVAK, {
     "driving licence number: Číslo vodičského preukazu | Číslo < Vodičský preukaz | Zadanie čísla vodičského preukazu",
     "residence permit number: Číslo povolenia na pobyt | Číslo < Povolenie na pobyt | Číslo cestovného dokladu | Číslo < Cestovný doklad",
     "forms with a case ending: Dňom narodenia | Dňa narodenia | Dni narodenia | Hesiel | Bankovému účtu",
+    "document that proves who a person is: Číslo < Doklad preukazujúci totožnosť | Číslo < Preukaz totožnosti | Číslo < Preukazu totožnosti",
   ],
   ordinary: [
     "name: Meno | Priezvisko | Rodné priezvisko",

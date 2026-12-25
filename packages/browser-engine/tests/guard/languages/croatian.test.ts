@@ -15,6 +15,7 @@ testLanguage(CROATIAN, {
     "ID card number: Broj osobne iskaznice | Broj < Osobna iskaznica",
     "driving licence number: Broj vozačke dozvole | Broj < Vozačka dozvola",
     "residence permit number: Broj dozvole boravka | Broj < Dozvola boravka | Broj boravišne dozvole | Broj < Boravišna dozvola | Broj putne isprave | Broj < Putna isprava",
+    "document that proves who a person is: Broj < Isprava kojom se dokazuje identitet | Broj < Dokument kojim se dokazuje identitet | Broj < Osobna isprava | Broj < Osobne isprave | Broj < Identifikacijska isprava | Broj < Identifikacijske isprave | Broj < Identifikacijski dokument",
   ],
   ordinary: [
     "name: Ime | Prezime | Ime i prezime",

@@ -13,6 +13,7 @@ testLanguage(LATVIAN, {
     "passport number: Pases numurs | Numurs < Pase | Pases nr.",
     "ID card or licence number: Personas apliecības numurs | Vadītāja apliecības numurs | Autovadītāja apliecības numurs",
     "residence permit number: Uzturēšanās atļaujas numurs | Ceļošanas dokumenta numurs",
+    "document that proves who a person is: Numurs < Personu apliecinošs dokuments | Numurs < Personu apliecinoša dokumenta",
   ],
   ordinary: [
     "name: Vārds | Uzvārds",

@@ -11,7 +11,8 @@ export const MALAY: LanguageWords = {
     "kad kredit, kad debit, nombor kad, no kad, pemegang kad",
     "no pasport",
   ],
-  documents: "pasport*, lesen memandu, permit pemastautin, pas pekerjaan",
+  documents:
+    "pasport*, lesen memandu, permit pemastautin, pas pekerjaan, dokumen pengenalan, bukti pengenalan, dokumen pengenalan diri",
   accounts: "akaun, kad",
   numbers: "nombor",
   endings: ["ku, mu, nya"],

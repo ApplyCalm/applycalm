@@ -15,6 +15,7 @@ testLanguage(ITALIAN, {
     "ID card number: Numero della carta d'identità | Numero carta di identità | Numero del documento d’identità | Numero documento di identità",
     "driving licence number: Numero patente | Numero < Patente | Numero della patente di guida",
     "residence permit number: Numero del permesso di soggiorno | Numero carta di soggiorno | Numero documento di viaggio",
+    "document that proves who a person is: Numero < Documento di riconoscimento | Numero < Documento attestante l'identità | Numero < Prova d'identità",
   ],
   ordinary: [
     "keyword and steps: Parola chiave | Parole chiave | Numero di passi",

@@ -1,6 +1,6 @@
 // What a field's own words make of it, on a real Chromium tab: a name asked for as on an ID, a
 // Cyrillic word with a Latin "i", and a list with no name after a birth date, as the owner chose on
-// 2026-12-25 (ARCHITECTURE §4.4).
+// 2026-12-25 (ARCHITECTURE §4.4). Then a group whose title says no more than "ID".
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { startFormServer } from "../forms/server.ts";
@@ -73,5 +73,19 @@ void test(
     assert.deepEqual(await pickOn("day", "Late"), { answers: [THEIRS], kept: ["", ""] });
     assert.deepEqual(await pickOn("chosen", "Oman"), { answers: [THEIRS], kept: ["", "Jordan"] });
     assert.deepEqual(await pickOn("passport", "Oman"), { answers: [THEIRS], kept: ["", ""] });
+  },
+);
+
+/** What typing a number in the group of the page `show` gives, and what its fields then hold. */
+const numberOn = (show: string) =>
+  actsInHost(freshFolder(`field-words-${show}`), pageOf(show), [type("Number", "12")]);
+
+void test(
+  "a number under ID alone or a document that proves identity is the person's, and under Job ID not",
+  LIMIT,
+  async () => {
+    for (const show of ["id", "proof"])
+      assert.deepEqual(await numberOn(show), { answers: [THEIRS], kept: ["", ""] }, show);
+    assert.deepEqual(await numberOn("job"), { answers: [ACTED], kept: ["12", ""] });
   },
 );

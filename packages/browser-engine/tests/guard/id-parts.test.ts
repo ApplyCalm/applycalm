@@ -7,6 +7,7 @@ import {
   asksForOne,
   headsPrivate,
   isBareDate,
+  isIdAlone,
   isPartOfId,
   namesATopic,
 } from "../../src/guard/id-parts.ts";
@@ -111,6 +112,17 @@ void test("a title that names a training, a job or a skill names a topic, and a 
   const hints =
     "Exactly as it is printed there|Only letters and digits without any spaces|So wie es dort gedruckt steht|Как напечатано на первой странице|Tel qu'il figure sur la première page";
   for (const hint of hints.split("|")) assert.equal(namesATopic(hint), false, hint);
+});
+
+void test("ID alone heads an ID, and the ID of a job or an employee does not", () => {
+  for (const words of ["ID", "Id:", "I.D.", "Your ID"]) assert.equal(isIdAlone(words), true, words);
+  for (const words of ["Proof of identity", "Photo ID"])
+    assert.equal(headsPrivate(words), true, words);
+  for (const words of ["Job ID", "Requisition ID", "Employee ID", "Application ID", "ID badge"])
+    assert.equal(isIdAlone(words) || headsPrivate(words), false, words);
+  // Over a field with no name it is that field's own name.
+  assert.equal(asksForOne("ID"), true);
+  assert.equal(isSensitive({ name: "ID", role: "textbox" }), false);
 });
 
 void test("words that name nothing of the person's head none", () => {

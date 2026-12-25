@@ -243,6 +243,19 @@ export function isPartOfId(name: string): boolean {
   return wordsOf(own).every(isPart);
 }
 
+// Over a group of fields this alone is the person's own, while a job, an employee and an
+// application have an ID too, which more words tell.
+const ID_ALONE = /^(?:your )?i\.?d\.?$/;
+
+/** Whether `words` are "ID" and nothing else, as the title of a group of fields may be. */
+export const isIdAlone = (words: string): boolean =>
+  ID_ALONE.test(
+    words
+      .replaceAll(/[^\p{L}\p{N}.]+/gu, " ")
+      .trim()
+      .toLowerCase(),
+  );
+
 // The mark that draws the sign before it as a picture, which a title may start with.
 const AS_PICTURE = /(?<=\p{Extended_Pictographic})\uFE0F/gu;
 
@@ -272,8 +285,9 @@ function numbersOne(word: string): boolean {
 }
 
 /**
- * Whether `words` ask for one answer that only the person gives, as "Passport number" does and
- * "Passport details" does not.
+ * Whether `words` ask for one answer about an ID or another thing only the person gives, as
+ * "Passport number" and "ID" do and "Passport details" does not.
  */
 export const asksForOne = (words: string): boolean =>
-  isSensitive({ name: words }) && (!namesADocument(words) || words.split(/\s+/).some(numbersOne));
+  isIdAlone(words) ||
+  (isSensitive({ name: words }) && (!namesADocument(words) || words.split(/\s+/).some(numbersOne)));

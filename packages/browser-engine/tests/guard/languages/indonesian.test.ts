@@ -16,6 +16,7 @@ testLanguage(INDONESIAN, {
     "driving licence number: Nomor SIM | No. SIM | No SIM | Nomor surat izin mengemudi",
     "residence permit number: Nomor izin tinggal | Nomor KITAS",
     "password or NIK with a possessive: Sandimu | Sandiku | Sandinya | NIK-mu | NIK-ku | NIK-nya",
+    "document that proves who a person is: Nomor < Bukti identitas | Nomor < Dokumen identitas | Nomor < Tanda pengenal",
   ],
   ordinary: [
     "name: Nama lengkap | Nama depan | Nama belakang",

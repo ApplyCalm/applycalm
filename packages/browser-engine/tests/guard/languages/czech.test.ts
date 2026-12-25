@@ -16,6 +16,7 @@ testLanguage(CZECH, {
     "driving licence number: Číslo řidičského průkazu | Číslo < Řidičský průkaz | Zadání čísla řidičského průkazu",
     "residence permit number: Číslo povolení k pobytu | Číslo cestovního dokladu | Číslo < Cestovní doklad",
     "forms with a case ending: Dnem narození | Dne narození | Dni narození | Hesel | Bankovnímu účtu",
+    "document that proves who a person is: Číslo < Doklad prokazující totožnost | Číslo < Průkaz prokazující totožnost",
   ],
   ordinary: [
     "name: Jméno | Příjmení | Rodné příjmení",

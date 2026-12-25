@@ -15,6 +15,7 @@ testLanguage(SERBIAN, {
     "ID card number: Број личне карте | Број < Лична карта | Broj lične karte | Broj < Lična karta",
     "driving licence number: Број возачке дозволе | Број < Возачка дозвола | Broj vozačke dozvole | Broj < Vozačka dozvola",
     "residence permit number: Број боравишне дозволе | Број < Боравишна дозвола | Broj boravišne dozvole | Broj < Boravišna dozvola | Број путне исправе | Broj putne isprave",
+    "document that proves who a person is: Број < Документ којим се доказује идентитет | Broj < Lična isprava | Број < Лични документ | Број < Лична исправа | Број < Личне исправе | Број < Идентификациони документ | Број < Dokument kojim se dokazuje identitet | Број < Lični dokument | Број < Lične isprave | Број < Identifikacioni dokument",
   ],
   ordinary: [
     "name: Име | Презиме | Име и презиме | Ime | Prezime",

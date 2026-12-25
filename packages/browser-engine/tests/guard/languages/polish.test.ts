@@ -16,6 +16,7 @@ testLanguage(POLISH, {
     "driving licence number: Numer prawa jazdy | Numer < Prawo jazdy",
     "residence permit number: Numer karty pobytu | Numer < Karta pobytu | Numer dokumentu podróży | Numer < Dokument podróży",
     "forms with a case ending: Dacie urodzenia | Dniem urodzenia | Dnia urodzenia | Dniu urodzenia | Koncie bankowym | Rachunku bankowym | Karcie kredytowej | Karcie płatniczej | Karcie debetowej",
+    "document that proves who a person is: Numer < Dokument potwierdzający tożsamość | Numer < Dokumentu potwierdzającego tożsamość | Numer < Dokument stwierdzający tożsamość",
   ],
   ordinary: [
     "name: Imię | Nazwisko | Imię i nazwisko | Nazwisko rodowe",

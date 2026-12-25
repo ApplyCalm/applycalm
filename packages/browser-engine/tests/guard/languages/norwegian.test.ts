@@ -15,6 +15,7 @@ testLanguage(NORWEGIAN, {
     "ID card number: ID-kortnummer | Identitetskortets nummer | Legitimasjonsnummer",
     "driving licence number: Førerkortnummer",
     "residence permit number: Nummer på oppholdstillatelse | Oppholdskortnummer | Reisedokumentnummer",
+    "document that proves who a person is: Nummer < Identitetsbevis | Nummer < Identitetsdokument | Nummer < ID bevis",
   ],
   ordinary: [
     "name: Fornavn | Etternavn | Navn",

@@ -13,6 +13,7 @@ testLanguage(LITHUANIAN, {
     "passport number: Paso numeris | Numeris < Pasas | Paso Nr. | Nurodykite pasą ir jo numerį",
     "ID card or licence number: Tapatybės kortelės numeris | Vairuotojo pažymėjimo numeris",
     "residence permit number: Leidimo gyventi numeris | Kelionės dokumento numeris",
+    "document that proves who a person is: Numeris < Asmens tapatybę patvirtinantis dokumentas | Numeris < Asmens tapatybę patvirtinančio dokumento | Numeris < Asmens dokumentas | Numeris < Asmens dokumento",
   ],
   ordinary: [
     "name: Vardas | Pavardė",

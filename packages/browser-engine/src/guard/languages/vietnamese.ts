@@ -10,7 +10,8 @@ export const VIETNAMESE: LanguageWords = {
     "tài khoản ngân hàng, số tài khoản, tên ngân hàng, chủ tài khoản, chi nhánh ngân hàng",
     "thẻ tín dụng, thẻ ghi nợ, thẻ ngân hàng, =số thẻ, chủ thẻ",
   ],
-  documents: "hộ chiếu, giấy phép lái xe, bằng lái xe, thẻ tạm trú, giấy thông hành",
+  documents:
+    "hộ chiếu, giấy phép lái xe, bằng lái xe, thẻ tạm trú, giấy thông hành, giấy tờ tùy thân, giấy tờ tuỳ thân, giấy tờ chứng minh nhân thân",
   capitals: "STK, MST",
   accounts: "tài khoản, tk",
   numbers: "số",

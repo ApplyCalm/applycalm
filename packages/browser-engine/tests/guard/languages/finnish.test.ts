@@ -16,6 +16,7 @@ testLanguage(FINNISH, {
     "driving licence number: Ajokortin numero",
     "residence permit number: Oleskeluluvan numero | Numero < Oleskelulupa | Matkustusasiakirjan numero",
     "passport or bank with a possessive: Passisi numero | Pankkisi nimi",
+    "document that proves who a person is: Numero < Henkilöllisyyden todistava asiakirja | Numero < Henkilöllisyyden osoittava asiakirja | Numero < Henkilöasiakirja",
   ],
   ordinary: [
     "name: Etunimi | Sukunimi | Nimi",

@@ -15,6 +15,7 @@ testLanguage(PERSIAN, {
     "ID card number: شماره کارت ملی | شماره کارت شناسایی",
     "driving licence number: شماره گواهینامه | شماره گواهی نامه رانندگی",
     "residence permit number: شماره اجازه اقامت | شماره پروانه اقامت",
+    "document that proves who a person is: شماره < مدرک شناسایی | شماره < مدارک شناسایی | شماره < مدرک هویت | شماره < سند هویت",
   ],
   ordinary: [
     "name: نام | نام خانوادگی",

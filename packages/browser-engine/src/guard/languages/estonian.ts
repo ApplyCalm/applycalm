@@ -11,7 +11,7 @@ export const ESTONIAN: LanguageWords = {
     "krediitkaar*, deebetkaar*, pangakaar*, kaardi numb*, kaardinumb*, kaardi omanik*",
   ],
   documents:
-    "=pass, passi, id kaar*, isikutunnistus*, juhiluba*, juhiloa*, elamisluba*, elamisloa*, reisidokumen*",
+    "=pass, passi, id kaar*, isikutunnistus*, juhiluba*, juhiloa*, elamisluba*, elamisloa*, reisidokumen*, isikut tõendav dokument, isikut tõendava dokumendi",
   accounts: "konto, kontode, kaart, kaardi",
   numbers: "numbri, numbrid, nr",
   endings: ["l, le, lt, s, st, ga, ks, d, t, i, u, e, a, te, de"],

@@ -11,7 +11,8 @@ export const AZERBAIJANI: LanguageWords = {
     "kredit kart*, debet kart*, bank kart*, kart nömrə*, kart sahib*",
   ],
   capitals: "FİN",
-  documents: "pasport*, şəxsiyyət vəsiqə*, sürücülük vəsiqə*, yaşayış icazə*",
+  documents:
+    "pasport*, şəxsiyyət vəsiqə*, sürücülük vəsiqə*, yaşayış icazə*, şəxsiyyəti təsdiq edən sənəd*, şəxsiyyətini təsdiq edən sənəd*",
   accounts: "hesab, hesabın*, kart, kartın*",
   numbers: "nömrə*",
   endings: ["u, um, un, umu, unu, umuz, unuz, unuzu, unuzun, uma, una, unda, undan, da, dan, un"],

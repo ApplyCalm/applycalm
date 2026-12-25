@@ -12,7 +12,7 @@ export const HUNGARIAN: LanguageWords = {
   ],
   capitals: "TAJ",
   documents:
-    "útlevél*, személyi igazolvány*, személyazonosító igazolvány*, jogosítvány*, vezetői engedély*, tartózkodási engedély*, úti okmány*",
+    "útlevél*, személyi igazolvány*, személyazonosító igazolvány*, jogosítvány*, vezetői engedély*, tartózkodási engedély*, úti okmány*, személyazonosságot igazoló okmány*, személyazonosságot igazoló dokumentum*, személyazonosító okmány*, személyi okmány*",
   accounts: "számla, számlája, kártya, kártyája",
   numbers: "szám, száma, számát, sz",
   endings: [

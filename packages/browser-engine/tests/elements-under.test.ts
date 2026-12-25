@@ -93,6 +93,19 @@ void test("a radio group and a list between an ID's line and its number part the
   assert.deepEqual(theirsIn(...read), ["Number"]);
 });
 
+// A field with no name after a line of words.
+const bare = (words: string) => [line(words), `  - textbox ${ref()}`];
+
+void test("ID alone over a group heads an ID, and beside a field it names that field", () => {
+  const parts = [...row("Country of issue"), ...row("Number"), ...row("Date")];
+  assert.deepEqual(theirsIn(FORM, heading("ID"), ...parts), ["Number", "Date"]);
+  for (const words of ["Job ID", "Requisition ID"])
+    assert.deepEqual(theirsIn(FORM, heading(words), ...parts), []);
+  const labelled = [...row("ID"), ...row("Date"), ...flat("ID"), ...flat("Date")];
+  assert.deepEqual(theirsIn(FORM, ...labelled), []);
+  assert.deepEqual(theirsIn(FORM, ...bare("ID"), ...bare("Date")), []);
+});
+
 void test("a line that says how to fill the fields of an ID ends no group", () => {
   const read = [
     FORM,

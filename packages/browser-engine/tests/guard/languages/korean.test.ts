@@ -15,6 +15,7 @@ testLanguage(KOREAN, {
     "driving licence number: 운전면허번호 | 운전면허증 번호",
     "ID card or residence number: 신분증 번호 | 외국인등록증 번호 | 영주증 번호",
     "password with a particle: 암호를 | 암호는 | 암호가",
+    "document that proves who a person is: 번호 < 신원증명서 | 번호 < 신원 증명서 | 번호 < 신분확인서류 | 번호 < 신분 확인 서류",
   ],
   ordinary: [
     "name: 이름 | 성명 | 성",

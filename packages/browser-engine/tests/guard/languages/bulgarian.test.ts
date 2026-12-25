@@ -16,6 +16,7 @@ testLanguage(BULGARIAN, {
     "driving licence number: Номер на шофьорска книжка | Номер на шофьорската книжка | Номер на свидетелство за управление",
     "residence permit number: Номер на разрешение за пребиваване",
     "number with an article: Единния граждански номер | Данъчния номер | Данъчният номер",
+    "document that proves who a person is: Номер < Документ, удостоверяващ самоличността",
   ],
   ordinary: [
     "name: Име | Фамилия | Презиме",

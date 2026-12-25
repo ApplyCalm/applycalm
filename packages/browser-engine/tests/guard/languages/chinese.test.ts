@@ -14,6 +14,7 @@ testLanguage(CHINESE, {
     "passport number: 护照号码 | 護照號碼 | 护照号 | 護照號 | 号码 < 护照 | 护照编号 | 護照編號 | 护照№",
     "driving licence number: 驾驶证号 | 驾照号码 | 駕照號碼 | 駕駛執照號碼",
     "residence permit or travel document number: 居留证号 | 居留證號 | 居留许可编号 | 通行证号码 | 通行證號碼 | 户口簿编号",
+    "document that proves who a person is: 号码 < 有效证件 | 号码 < 身份证明 | 号码 < 身份證明 | 号码 < 有效證件",
   ],
   ordinary: [
     "name: 姓名 | 姓 | 名 | 中文姓名",

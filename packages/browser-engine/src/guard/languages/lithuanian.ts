@@ -11,7 +11,7 @@ export const LITHUANIAN: LanguageWords = {
     "kredito kortel*, debeto kortel*, banko kortel*, mokėjimo kortel*, kortelės num*, kortelės savinink*",
   ],
   documents:
-    "=pasas, paso, pasą, tapatybės kortel*, vairuotojo pažymėjim*, leidim* gyventi, kelionės dokument*",
+    "=pasas, paso, pasą, tapatybės kortel*, vairuotojo pažymėjim*, leidim* gyventi, kelionės dokument*, asmens tapatybę patvirtinantis dokumentas, asmens tapatybę patvirtinančio dokumento, asmens dokumentas, asmens dokumento",
   accounts: "sąskaita, sąskaitos, kortelė, kortelės",
   numbers: "numer*, nr",
   asking: "prašome, įveskite, jūsų, savo, nurodykite",
