@@ -4,7 +4,7 @@ import { IconButton, inputDirection } from "@applycalm/ui";
 import { ArrowUp, LoaderCircle, Square } from "lucide-react";
 import { type KeyboardEvent, type MouseEvent, use, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Agent, MESSAGE_MAX } from "../../shared/job.ts";
+import { type PickedAgent, MESSAGE_MAX } from "../../shared/job.ts";
 import type { Settings } from "../../shared/settings.ts";
 import { ChoicesContext } from "../choices.ts";
 import { onMac } from "../shortcuts.ts";
@@ -31,7 +31,7 @@ const MODEL_NOTE = "side-model-note";
 interface SideBoxProps {
   readonly application: string;
   /** The application's own agent, which answers unless the person names a model. */
-  readonly agent: Agent;
+  readonly agent: PickedAgent;
   readonly settings: Settings;
   /** The question at work. */
   readonly working: number | undefined;
@@ -128,11 +128,16 @@ function SideButtons({ application, working, text, sending }: SideButtonsProps) 
 function Answers({ agent, settings }: SideBoxProps) {
   const { t } = useTranslation();
   const account = settings.codexAccounts?.find(({ id }) => id === agent.account);
+  const name = account?.name ?? null;
   return (
     <div className="flex min-w-0 gap-2">
       <span className="shrink-0">{t("side.agent")}</span>
       <span className="flex min-w-0 text-ink">
-        <AgentName picker agent={wordsOf({ ...agent, accountName: account?.name ?? null })} />
+        {agent.removed ? (
+          <span className="truncate">{t("composer.removedAccount")}</span>
+        ) : (
+          <AgentName picker agent={wordsOf({ ...agent, accountName: name })} />
+        )}
       </span>
     </div>
   );

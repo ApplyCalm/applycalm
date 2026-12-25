@@ -41,6 +41,7 @@ export const LIMIT_CHANNELS = {
   changed: "limits:changed",
   standIn: "limits:stand-in",
   goOnWith: "limits:go-on-with",
+  fallbackShares: "limits:fallback-shares",
 } as const;
 
 /** An application and the run its page shows, which ended at the limit. */
@@ -77,6 +78,8 @@ export interface LimitBridge {
   readonly standIn: (search: string | null) => Promise<StandIn | null>;
   /** Makes the fallback agent the application's own. False when Settings names another by now. */
   readonly goOnWith: (ask: GoOnWith) => Promise<boolean>;
+  /** Whether the fallback agent stops at the same limit as the agent of Settings. */
+  readonly fallbackShares: () => Promise<boolean>;
   /** Tells that a sign-in or a sign-out changed whose limits they are. */
   readonly onLimitsChanged: (listener: () => void) => () => void;
 }

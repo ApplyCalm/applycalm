@@ -110,6 +110,7 @@ export const RunEndReason = Schema.Literals([
   "homeChanged",
   "folderUnusable",
   "accountFolderChanged",
+  "accountRemoved",
   "modelNotListed",
   "picturesUnsupported",
   "excludedCv",

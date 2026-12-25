@@ -23,6 +23,7 @@ const NEVER_RAN: ReadonlySet<string> = new Set<RunEndReason>([
   "homeChanged",
   "folderUnusable",
   "accountFolderChanged",
+  "accountRemoved",
   "modelNotListed",
   "picturesUnsupported",
   "excludedCv",

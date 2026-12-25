@@ -8,6 +8,7 @@ import type { AgentChoice } from "@applycalm/core/agent-choices";
 import { cliOf, type Settings, type OpenCodeChoice } from "../shared/settings.ts";
 import {
   AccountFolderChanged,
+  AccountRemoved,
   accountUse,
   CodexHomeChanged,
   homeOutside,
@@ -24,6 +25,8 @@ export interface RunAgent {
   readonly cliModel?: string;
   /** The account, or null for the person's own Codex. */
   readonly account: string | null;
+  /** Whether the person removed the picked account. No turn starts with it, or with another. */
+  readonly removed?: true;
   /** The account's name as the person last saved it, or null for their own Codex. */
   readonly name: string | null;
   readonly home: string | undefined;
@@ -50,8 +53,8 @@ const settingsPick = (settings: Settings): AgentChoice => ({
 
 /**
  * The agent a turn runs with: `picked`, or Settings' while there is no pick. A picked account the
- * person has removed since runs as their own Codex with its own model, as picking it would (owner,
- * 2026-12-07), and the pick's effort and speed. Settings' model holds for every account.
+ * person has removed since stays the pick, and its turn ends before it starts, as nobody named who
+ * gets the details instead. Settings' model holds for every account.
  */
 export function runAgent(
   data: string,
@@ -86,16 +89,16 @@ export function runAgent(
   const account = (settings.codexAccounts ?? []).find(({ id }) => id === pick.account);
   const gone = picked !== undefined && pick.account !== null && account === undefined;
   const use = accountUse(data, settings, account?.id ?? null);
-  const agent: RunAgent = {
-    account: use.id,
+  return {
+    account: gone ? pick.account : use.id,
+    ...(gone ? { removed: true } : {}),
     name: account?.name ?? null,
     home: use.home,
     providerFile: use.providerFile,
-    model: gone ? null : kept(pick.model),
+    model: kept(pick.model),
     effort: kept(pick.effort),
     serviceTier: kept(pick.serviceTier),
   };
-  return agent;
 }
 
 /** The pick that runs as `agent` does, whatever Settings names later. */
@@ -126,6 +129,12 @@ export const shownAgent = (agent: RunAgent) => {
     ...(cli ? { cli } : {}),
   };
 };
+
+/** The agent as a page shows the pick, which says when its account was removed. */
+export const pickedAgent = (agent: RunAgent) => ({
+  ...shownAgent(agent),
+  ...(agent.removed ? { removed: true as const } : {}),
+});
 
 /** The agent as a run or a helper's row names it. */
 export const namedAgent = (agent: RunAgent) => ({ ...shownAgent(agent), accountName: agent.name });
@@ -206,10 +215,17 @@ export function acceptsConfirmation(agent: RunAgent, recipient: Recipient | unde
   return (agent.openCode?.model ?? agent.cliModel ?? null) === recipient.searchModel;
 }
 
-/** What stops a Codex turn before it starts: its provider's failed save, or a read that fails now. */
-export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefined) {
+/** What is known to stop a Codex turn: its account that was removed, or its provider's failed save. */
+export function knownStop(agent: RunAgent, unsaved: TurnStop | undefined): TurnStop | undefined {
   if (harnessOf(agent) !== "codex") return undefined;
-  const read = stopFor(agent, unsaved ?? (await providerForTurn(agent.providerFile)));
+  return agent.removed ? new AccountRemoved() : stopFor(agent, unsaved);
+}
+
+/** What stops a Codex turn before it starts: what is known by then, or a read that fails now. */
+export async function providerStop(agent: RunAgent, unsaved: TurnStop | undefined) {
+  const known = knownStop(agent, unsaved);
+  if (known || harnessOf(agent) !== "codex") return known;
+  const read = stopFor(agent, await providerForTurn(agent.providerFile));
   return read instanceof Error ? read : undefined;
 }
 

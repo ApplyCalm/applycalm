@@ -221,6 +221,9 @@ export class CodexHomeChanged extends Data.TaggedError("CodexHomeChanged")<{
 /** The folder ApplyCalm keeps for a named account changed, though the person's own may hold. */
 export class AccountFolderChanged extends Error {}
 
+/** The person removed the account that was picked, and nobody else was named in its place. */
+export class AccountRemoved extends Error {}
+
 /** Whether the account's Codex home is outside the folder ApplyCalm keeps for it: one named. */
 export const homeOutside = (use: Pick<CodexAccountUse, "home" | "providerFile">) =>
   use.home !== undefined && !within(dirname(use.providerFile), use.home);
@@ -433,7 +436,7 @@ export function deleteAccountFolder(data: string, id: string): Promise<void> {
 
 /**
  * The settings without `id`. Runs that used it go back to the person's own Codex, and a fallback
- * agent on it goes with it.
+ * agent on it and the time of its sign-in go with it.
  */
 export function withoutAccount(settings: Settings, id: string): Settings {
   accountIn(settings, id);
@@ -441,7 +444,12 @@ export function withoutAccount(settings: Settings, id: string): Settings {
   const left = fallback?.account === id ? others : settings;
   const { codexAccount: _previous, ...rest } = left;
   const kept = settings.codexAccount === id ? rest : left;
-  return { ...kept, codexAccounts: accountsOf(kept).filter((account) => account.id !== id) };
+  const { [id]: _time, ...signedIn } = settings.signedIn ?? {};
+  return {
+    ...kept,
+    ...(settings.signedIn === undefined ? {} : { signedIn }),
+    codexAccounts: accountsOf(kept).filter((account) => account.id !== id),
+  };
 }
 
 /**

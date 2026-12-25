@@ -10,6 +10,7 @@ import { PicturesUnsupported } from "@applycalm/harness-bridge/codex/traits";
 import { CodexTurnFailed } from "@applycalm/harness-bridge/codex/turn-failure";
 import { RunEndReason, type RunEndNote } from "@applycalm/core/run-events";
 import { Cause, Exit, Option, Schema } from "effect";
+import { AccountRemoved } from "./codex-accounts.ts";
 import {
   type ConfirmedProvider,
   limitReached,
@@ -42,6 +43,8 @@ function failedWith(error: unknown, closedOn?: ClosedOn): TurnEnd {
   const limit = limitReached(error);
   if (limit !== undefined)
     return { state: "failed", note: { kind: "ended", reason: "usageLimit", ...limit } };
+  if (error instanceof AccountRemoved)
+    return { state: "failed", note: { kind: "ended", reason: "accountRemoved" } };
   // A locked turn takes its model from Codex's own list, so the person picks one there (Question 105).
   if (error instanceof ModelNotInCatalog)
     return { state: "failed", note: { kind: "ended", reason: "modelNotListed" } };

@@ -123,4 +123,8 @@ void test("the latest end offers the fallback agent that can go on in its place"
     { ran: "codex", now: { run: 1, resetsAt: new Date(RESET), fallback: limitFallback } },
   ]);
   assert.deepEqual(limitsOf(ended({ limitFallback, working: true })), [{ ran: "codex" }]);
+  // One that started from words has no link yet, so that agent searches first.
+  const source = ended({ limitFallback });
+  const unlinked = { ...source, application: { ...source.application, sourceUrl: null } };
+  assert.equal(limitsOf(unlinked)[0]?.now?.searches, true);
 });

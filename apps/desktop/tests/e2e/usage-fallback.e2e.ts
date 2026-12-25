@@ -37,6 +37,8 @@ const FORM = forms.pageUrl("greenhouse");
 const OWN = { account: null, model: null, effort: null, serviceTier: null };
 const CLAUDE = { ...OWN, cli: "claude", model: "claude/opus" } as const;
 const GROK = { ...OWN, cli: "grok", model: "grok/sample" } as const;
+const MISTRAL = { ...OWN, openCode: true, model: "mistral/sample" } as const;
+const WORDS = "Orchard Lane, garden planner engineer";
 
 const open = (page: Page, address: string) =>
   page.evaluate((to) => {
@@ -46,7 +48,7 @@ const open = (page: Page, address: string) =>
 const agentOf = (page: Page, id: string) =>
   page.evaluate(async (job) => (await window.applycalm.getJob(job)).agent, id);
 
-const picks = (page: Page, fallback: typeof CLAUDE | typeof GROK) =>
+const picks = (page: Page, fallback: typeof CLAUDE | typeof GROK | typeof MISTRAL) =>
   page.evaluate((to) => window.applycalm.changeSettings({ fallback: to }), fallback);
 
 const notice = (page: Page) => page.locator("[data-part=stand-in]");
@@ -89,7 +91,7 @@ async function pickInSettings(page: Page, say: Say, look: string) {
   await shown(picker.filter({ hasText: names(say).claude }));
   await page.keyboard.press("Escape");
   await shown(popup, { state: "hidden" });
-  assert.equal(await row.getByText(say("settings.fallback.same")).count(), 0);
+  await shown(row.getByText(say("settings.fallback.same")), { state: "hidden" });
   await limitShots(page, shots, `${look}-fallback-picked`, row);
 }
 
@@ -113,8 +115,9 @@ for (const [language, appearance] of LOOKS) {
   const { codex, claude } = names(say);
   const recipient = { name: claude, vendor: say("settings.providers.cli.vendors.claude") };
 
-  const started = async (name: string, reset: Date) => {
-    const looks = { language, appearance, resetsAt: reset, form: FORM } as const;
+  const started = async (name: string, reset: Date, finds?: string) => {
+    const of = { resetsAt: reset, form: FORM, ...(finds === undefined ? {} : { finds }) };
+    const looks = { language, appearance, ...of } as const;
     const limited = limitedCodex(`fallback-${name}-${look}`, looks);
     const bin = join(providerRootOf(limited.userData), "bin");
     mkdirSync(bin, { recursive: true });
@@ -207,6 +210,32 @@ for (const [language, appearance] of LOOKS) {
       await app.close();
     }
   });
+
+  void test(
+    `a search names TinyFish before OpenCode goes on with it (${look})`,
+    LIMIT,
+    async () => {
+      const reset = inHours(3);
+      const app = await started("search", reset, LINK);
+      const { page } = app;
+      try {
+        await picks(page, MISTRAL);
+        await reachLimit(page, say, WORDS, endWords(say, language, reset));
+        const name = say("settings.providers.names.opencode");
+        await shown(wayOf(page, say("limits.fallback", { name })));
+        const told = say("limits.takesOverSearching", { name, vendor: "mistral" });
+        assert.match(told, /TinyFish/u);
+        await shown(page.getByText(told, { exact: true }));
+        await limitShots(page, shots, `${look}-fallback-search`);
+        // Claude Code looks for the job with its own search.
+        await picks(page, CLAUDE);
+        await page.reload();
+        await shown(page.getByText(say("limits.takesOver", recipient), { exact: true }));
+      } finally {
+        await app.close();
+      }
+    },
+  );
 
   void test(`Codex as the fallback agent is named with who gets it (${look})`, LIMIT, async () => {
     const reset = inHours(3);

@@ -1,8 +1,7 @@
 // Job searches: named groups that hold applications, as T3 Code's projects hold threads
 // (T3_FEATURES §1).
 import { Schema } from "effect";
-import { agentParts, ApplicationIdSchema } from "./job.ts";
-import { AgentSchema } from "./settings.ts";
+import { agentParts, ApplicationIdSchema, PickedAgentSchema } from "./job.ts";
 
 export const SEARCH_NAME_MAX = 80;
 export const SearchIdSchema = Schema.String.check(Schema.isPattern(/^\d{1,9}$/));
@@ -11,7 +10,7 @@ const SavedSearchSchema = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   /** The agent its new applications start with. */
-  agent: AgentSchema,
+  agent: PickedAgentSchema,
   /** Whether the person picked that agent for it. Without a pick it is Settings' agent. */
   ownAgent: Schema.Boolean,
 });

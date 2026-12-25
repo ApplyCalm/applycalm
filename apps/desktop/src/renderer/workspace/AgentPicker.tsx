@@ -199,6 +199,7 @@ interface ButtonProps {
   /** Whether it is a dialog's field, and not a button in the message box's foot. */
   readonly field: boolean;
   readonly none: AgentPickerProps["none"];
+  readonly gone: AgentPickerProps["gone"];
   /** Opens the picker with a letter typed on the button in its search, as on every dropdown. */
   readonly onLetter: (letter: string) => void;
 }
@@ -214,10 +215,11 @@ function PickerButton(props: ButtonProps) {
   const language = useLanguage();
   const markFits = useMarkFits(trigger);
   const onCodex = isCodexSource(sourceOf(agent));
+  const unset = none ?? props.gone;
   const words = onCodex ? agentWords(agent, accounts, ready(catalog)) : { ...agent, name: null };
   const provider = t("settings.providers.names.codex");
   const needsProvider =
-    !none && words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
+    !unset && words.name !== null && words.name.trim().toLowerCase() !== provider.toLowerCase();
   return (
     <Popover.Trigger
       ref={trigger}
@@ -233,13 +235,13 @@ function PickerButton(props: ButtonProps) {
     >
       <span className="sr-only">{name}</span>
       {needsProvider ? <span className="sr-only">{provider}</span> : null}
-      <span className={markFits && !none ? "contents" : "hidden"}>
+      <span className={markFits && !unset ? "contents" : "hidden"}>
         <ColouredMark colour={props.colour}>
           {onCodex ? MARKS.codex : agent.cli ? MARKS[agent.cli] : null}
         </ColouredMark>
       </span>
-      {none ? (
-        <span className="truncate">{none}</span>
+      {unset ? (
+        <span className="truncate">{unset}</span>
       ) : (
         <AgentName picker agent={words} modelName={modelName} />
       )}
@@ -337,7 +339,6 @@ export function AgentPicker(props: AgentPickerProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const search = usePickerSearch(popup);
   const browser = useModelBrowser(props, readCatalog, search.open);
-  const { catalog } = browser;
   const levels = useLevelsAfterPick(agent, popup);
   const keys = usePickerKeys({
     open: search.open,
@@ -350,7 +351,7 @@ export function AgentPicker(props: AgentPickerProps) {
     },
     openTyping: () => search.openWith(""),
     popup,
-    catalog: browser.tool ? browser.tool.status : catalog,
+    catalog: browser.tool ? browser.tool.status : browser.catalog,
     // A setting's picker stays on the page behind the others, where they are the ones to open.
     listens: props.none === undefined,
   });
@@ -366,11 +367,12 @@ export function AgentPicker(props: AgentPickerProps) {
         agent={agent}
         accounts={accounts}
         colour={colourIn(props, sourceOf(agent))}
-        catalog={catalog}
+        catalog={browser.catalog}
         modelName={browser.cliModelName}
         trigger={trigger}
         field={props.applies !== undefined}
         none={props.none}
+        gone={props.gone}
         onLetter={search.openWith}
       />
       <PickerPopup

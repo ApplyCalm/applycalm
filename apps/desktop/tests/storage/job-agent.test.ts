@@ -2,7 +2,7 @@
 // only (AGENTS.md, rule 8).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AgentChoice } from "@applycalm/core/agent-choices";
+import { type AgentChoice, chooseAgent } from "@applycalm/core/agent-choices";
 import { searchAgents } from "@applycalm/core/search-agents";
 import { addSearch } from "@applycalm/core/searches";
 import { askHelper, type PickServices, pickSearchAgent } from "../../src/main/job-agent.ts";
@@ -175,6 +175,11 @@ void test("an ask on a model or an account that is gone by now says so and asks 
     assert.equal(await ask({ openCode: true, model: "openai/gone" }, "openai"), "changed");
     const account = { account: "codex-2", model: null, effort: null, serviceTier: null };
     assert.equal(await ask(account, "codex-2"), "changed");
+    // The application's own account was removed, so another model of it is no agent either.
+    const removed = "codex-1d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07";
+    await workspace(chooseAgent(application, { ...account, account: removed }));
+    assert.equal(await ask({ model: "gpt-sample" }, "codex:own"), "changed");
+    assert.equal(await ask({ model: "gpt-sample" }, `codex:${removed}`), "changed");
     // A pick no page can make still fails as it did.
     await assert.rejects(ask({ cli: "claude", model: "grok/gone" }, "claude"), /Invalid provider/);
   }));

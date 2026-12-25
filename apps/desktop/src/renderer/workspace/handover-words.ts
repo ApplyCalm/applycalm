@@ -18,11 +18,15 @@ function recipientOf(t: TFunction, agent: Told) {
   return { name, vendor: agent.pi || agent.openCode ? agent.model?.split("/")[0] : undefined };
 }
 
-/** Under the button that gives the application to `agent`, as that press is the yes to it. */
-export function takesOverWords(t: TFunction, agent: Told): string {
+/**
+ * Under the button that gives the application to `agent`, as that press is the yes to it. Where the
+ * agent `searches` for the job first, OpenCode gives the words of it to a company of their own.
+ */
+export function takesOverWords(t: TFunction, agent: Told, searches = false): string {
   const { name, vendor } = recipientOf(t, agent);
-  return vendor === undefined
-    ? t("limits.codexTakesOver", { name })
+  if (vendor === undefined) return t("limits.codexTakesOver", { name });
+  return searches && agent.openCode
+    ? t("limits.takesOverSearching", { name, vendor })
     : t("limits.takesOver", { name, vendor });
 }
 

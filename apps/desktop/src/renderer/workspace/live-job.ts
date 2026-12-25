@@ -229,7 +229,8 @@ function withEvent(items: FeedItem[], event: FeedEvent, feeding: Feeding) {
     const { agent, runs } = feeding.view;
     const last = runs.at(-1);
     const used = last && usedIn(last);
-    if (!isCodexSource(sourceOf(agent)) || (used && used.account !== agent.account))
+    const other = !isCodexSource(sourceOf(agent)) || (used && used.account !== agent.account);
+    if (other || agent.removed)
       return [
         ...items,
         { kind: "ended", at: date(event.at), reason: "providerChanged" } satisfies FeedItem,

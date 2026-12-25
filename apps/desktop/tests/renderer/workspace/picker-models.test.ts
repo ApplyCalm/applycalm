@@ -9,6 +9,7 @@ import {
   keepFavorites,
   preferred,
 } from "../../../src/renderer/workspace/picker-models.ts";
+import { pendingPicks } from "../../../src/renderer/workspace/pending-picks.ts";
 
 void test("numbered shortcuts wait for both providers even after one catalog fails", () => {
   assert.equal(combinedStatus("failed", "loading"), "loading");
@@ -36,6 +37,29 @@ void test("choosing the displayed model leaves the application following Setting
 void test("a setting that names no agent yet takes the agent its picker starts from", () => {
   assert.deepEqual(changeFor(agent, model, undefined, true), { account: null, model: "sol" });
   assert.equal(changeFor(agent, model, agent, true), undefined);
+});
+
+const onAccount = (id: string): Item => ({
+  ...model,
+  kind: "account",
+  source: { id, name: id, kind: "model" },
+  value: "",
+});
+
+void test("the default account picked as the first fallback is named whole, so another pick can follow", async () => {
+  const work: Agent = { ...agent, account: "codex-1a2b3c4d" };
+  const first = changeFor(work, onAccount("codex-1a2b3c4d"), undefined, true);
+  assert.deepEqual(first, { account: "codex-1a2b3c4d", model: "sol" });
+  const pending = pendingPicks();
+  const kept = Promise.withResolvers<boolean>();
+  const saving = pending.save(first ?? {}, () => kept.promise);
+  // The first pick is not saved yet as the person picks their own Codex.
+  assert.deepEqual(changeFor(work, onAccount("codex"), pending.latest(), true), {
+    account: null,
+    model: null,
+  });
+  kept.resolve(true);
+  await saving;
 });
 
 void test("the current direct model needs no save, even if Settings no longer offers it", () => {

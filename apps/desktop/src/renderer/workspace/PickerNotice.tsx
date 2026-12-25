@@ -35,7 +35,8 @@ export function PickerNotice({ browser, agent, search, applies }: NoticeProps) {
   const vendors = new Intl.ListFormat(language, { type: "disjunction" }).format(
     offered.map((id) => cliWords(t, id).vendor),
   );
-  const codex = list.some(({ id, items }) => isCodexSource(id) && items.length > 0);
+  // A row of an account counts too, as it can stand here before any of its models.
+  const codex = list.some(({ items }) => items.some(({ source }) => isCodexSource(source.id)));
   const { tool } = browser;
   const retired = lostLevel(tool?.model?.reasoningEfforts, agent.effort ?? undefined);
   return (

@@ -652,7 +652,10 @@ The number 672 is not used.
 
 The number 674 is not used.
 
-675. When a Codex account is removed while an application with it waits to start, ask which agent takes it. It runs on the person's own Codex today, as every pick of a removed account does (`withoutAccount`).
+The number 675 is not used.
+
+676. Keep the pick and ask for the next turn in one call as the person presses "Continue with" an agent at a limit. The page does it in two, so a pick changed between them, or a second call that never comes, leaves the choice without the turn the button named.
+677. Read the tab before the recipient as "Save this job" goes to a fallback agent. A page that moves on while the recipient is checked is saved in place of the one on screen.
 
 ## The recording of the agent's work
 

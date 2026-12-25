@@ -15,7 +15,7 @@ import type { JobServices } from "./job-ipc.ts";
 import { type SignInAccounts, type SignInChanged, signInChanged } from "./limit-sign-ins.ts";
 import { type LimitWatch, limitWatch } from "./limit-watch.ts";
 import { tabNow } from "./phone-retry.ts";
-import { goOnWith, standInOf } from "./stand-in.ts";
+import { fallbackShares, goOnWith, standInOf } from "./stand-in.ts";
 
 type AsksOf = "workspace" | "agentOf" | "signedInSince" | "changed" | "runs" | "held";
 
@@ -54,6 +54,7 @@ export function serveLimits(window: BrowserWindow, services: LimitServices): Ser
     services.changed(Number(ask.application));
     return kept;
   });
+  handle(window, LIMIT_CHANNELS.fallbackShares, Schema.Undefined, () => fallbackShares(services));
   // A timer stands still while the computer sleeps, and the reset may have come by then.
   powerMonitor.on("resume", () => void watch.look());
   const signedIn = signInChanged(services, watch);

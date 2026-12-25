@@ -23,7 +23,7 @@ import {
 import { handle } from "./ipc.ts";
 import { pickSearchAgent } from "./job-agent.ts";
 import type { JobServices } from "./job-ipc.ts";
-import { shownAgent } from "./run-agent.ts";
+import { pickedAgent } from "./run-agent.ts";
 
 /** Every job search as the page shows it, with the agent its new applications start with. */
 async function shownSearches({ workspace, agentOf }: JobServices) {
@@ -31,7 +31,7 @@ async function shownSearches({ workspace, agentOf }: JobServices) {
   return (await workspace(listSearches)).map(({ id, name }) => ({
     id: String(id),
     name,
-    agent: shownAgent(agentOf(own.get(id))),
+    agent: pickedAgent(agentOf(own.get(id))),
     ownAgent: own.has(id),
   }));
 }

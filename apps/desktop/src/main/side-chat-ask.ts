@@ -18,6 +18,6 @@ export async function askSide(
   const id = Number(application);
   const { picked } = await services.workspace(storedJob(id));
   const agent = part ? await agentNamed(services, part, picked) : services.agentOf(picked);
-  if (agent === undefined || recipientOf(agent) !== to) return "changed";
+  if (agent === undefined || agent.removed || recipientOf(agent) !== to) return "changed";
   return services.runs.sideChats.ask(id, text, agent);
 }

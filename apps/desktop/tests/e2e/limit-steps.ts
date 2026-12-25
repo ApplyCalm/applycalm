@@ -61,6 +61,8 @@ interface Limited {
   readonly finds?: string;
   /** The agent whose account is at its limit, where it is not Codex. */
   readonly cliModel?: `claude/${string}`;
+  /** An added account that the person named with the folder of their own Codex. */
+  readonly shared?: { readonly id: string; readonly name: string };
 }
 
 /** The turns of an application whose first one ends at the limit, and those that then do its work. */
@@ -81,13 +83,19 @@ function turnsOf({ resetsAt, form, finds }: Pick<Limited, "resetsAt" | "form" | 
 }
 
 /** A Codex signed in with ChatGPT whose first turn ends at the usage limit and whose second goes on. */
-export function limitedCodex(name: string, { language, appearance, cliModel, ...of }: Limited) {
+export function limitedCodex(
+  name: string,
+  { language, appearance, cliModel, shared, ...of }: Limited,
+) {
   const userData = freshFolder(`limit-${name}`);
   const home = realpathSync(freshFolder(`limit-home-${name}`));
   writeFileSync(join(home, "test-login"), "chatgpt");
   writeFileSync(join(home, "plain-model"), "");
   const { first, later } = turnsOf(of);
-  const picked = cliModel === undefined ? {} : { cliModel };
+  const picked = {
+    ...(cliModel === undefined ? {} : { cliModel }),
+    ...(shared === undefined ? {} : { codexAccounts: [{ ...shared, home }] }),
+  };
   const codexPath = fileURLToPath(new URL("../key-codex.ts", import.meta.url));
   const main = join(import.meta.dirname, "limit-main.ts");
   const startWith = (turns: readonly object[]) => {
@@ -162,7 +170,7 @@ export const wayOf = (page: Page, name: string) =>
     .locator("[data-part=limit-ways]")
     .getByRole("button", { name, exact: true, disabled: false });
 
-/** The room over and under the words of `button` once they take two lines, as a long day's do. */
+/** The least room around the words of `button` once they take two lines, as a long day's do. */
 export const roomAsWrapped = (button: Locator) =>
   button.evaluate((box) => {
     const row = box.parentElement;
@@ -171,8 +179,12 @@ export const roomAsWrapped = (button: Locator) =>
     const words = document.createRange();
     words.selectNodeContents(box);
     const [inner, outer] = [words.getBoundingClientRect(), box.getBoundingClientRect()];
+    const around = row.getBoundingClientRect();
     row.style.width = "";
-    return Math.min(inner.top - outer.top, outer.bottom - inner.bottom);
+    // Words on one line can widen the button itself, past the row it stands in.
+    const [left, right] = [Math.max(outer.left, around.left), Math.min(outer.right, around.right)];
+    const sides = [inner.left - left, right - inner.right];
+    return Math.min(inner.top - outer.top, outer.bottom - inner.bottom, ...sides);
   });
 
 /** Waits until the keys are on the button named `name`, which took the place of the pressed one. */

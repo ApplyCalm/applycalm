@@ -16,6 +16,7 @@ import {
   choiceOfFallback,
   chosenFallback,
   goOnWith,
+  fallbackShares,
   type StandIns,
   standInOf,
 } from "../../src/main/stand-in.ts";
@@ -167,6 +168,23 @@ void test("a limit the agent told of as it worked counts, and one with some left
     assert.equal(await told({ goesOn: true }), null);
   }));
 
+void test("paid usage told of after a run met the limit ends it, though the next search found nothing", () =>
+  inWorkspace(async (workspace, folder) => {
+    const { application } = await setup(workspace, folder, () => assert.fail("no turn runs here"));
+    await ran(workspace, application, CLAUDE, inHours(2));
+    const later = await workspace(startRun(application, "codex"));
+    const as = runAgent("", CODEX, choiceOfFallback(CLAUDE));
+    await workspace(addRunEvent(later, agentUsed(as)));
+    await workspace(endRun(later, "failed", { kind: "ended", reason: "noResults" }));
+    const stands = (ago: number, more: object) => {
+      const heard = () => full("claude", inHours(2), ago, more);
+      return standInOf(servicesOf(workspace, CLAUDE_FIRST, { heard }), null);
+    };
+    assert.equal(await stands(-1, { goesOn: true }), null);
+    // It was told before the run met the limit, so what was paid for is used up too.
+    assert.notEqual(await stands(1, { goesOn: true }), null);
+  }));
+
 void test("a run that began after the agent told of its limit and did its work shows some is left", () =>
   inWorkspace(async (workspace, folder) => {
     const { application } = await setup(workspace, folder, () => assert.fail("no turn runs here"));
@@ -193,6 +211,11 @@ void test("a Codex account in the person's own Codex folder is at the same limit
       agentOf: (pick) => runAgent("", services.settings(), pick ?? choiceOfFallback(fallback)),
     };
     assert.equal((await standInOf(asWork, null))?.agent.account, WORK.id);
+    // Settings says so by the same rule, though the two accounts have other names.
+    assert.equal(await fallbackShares(servicesOf(workspace, settings)), true);
+    const apart = servicesOf(workspace, { ...settings, codexAccounts: [WORK] });
+    assert.equal(await fallbackShares(apart), false);
+    assert.equal(await fallbackShares(servicesOf(workspace, CODEX)), false);
   }));
 
 void test("a fallback agent at a limit of its own, on the same one or on a removed account does not stand in", () =>
@@ -245,6 +268,22 @@ void test("the press gives the application to the agent it named, and to no othe
     assert.equal(await goOnWith(services, ask), false);
   }));
 
+void test("a run that began before the pick was kept refuses the press", () =>
+  limited(async ({ workspace, application, run }) => {
+    const picked = async () => (await workspace(agentChoiceOf(application))) !== undefined;
+    let beganFirst = false;
+    // The reset starts a run as soon as a step of the press is over.
+    const between: Workspace = async (effect) => {
+      const done = await workspace(effect);
+      beganFirst ||= !(await picked());
+      await workspace(startRun(application, "codex"));
+      return done;
+    };
+    const ask = { application: String(application), run, fallback: CLAUDE };
+    assert.equal(await goOnWith(servicesOf(between, WITH_CLAUDE), ask), true);
+    assert.equal(beganFirst, false);
+  }));
+
 const instead = { ...OWN, accountName: null };
 
 void test("a new application goes to the fallback agent the page named whole, and to no other", () =>
@@ -281,4 +320,23 @@ void test("a job saved from the browser's bar is refused once either agent has c
     assert.deepEqual(await chosen(WITH_CLAUDE), choiceOfFallback(CLAUDE));
     await assert.rejects(chosen(CODEX));
     await assert.rejects(chosen({ ...WITH_CLAUDE, codexAccount: WORK.id }));
+  }));
+
+void test("a fallback agent whose account is removed while its search is read is refused", () =>
+  inWorkspace(async (workspace) => {
+    const work: Agent = { ...OWN, account: WORK.id };
+    let settings: Settings = { ...CODEX, cliModel: "claude/opus", fallback: work };
+    const removing: Workspace = async (effect) => {
+      const done = await workspace(effect);
+      settings = { language: "en", appearance: "light", cliModel: "claude/opus" };
+      return done;
+    };
+    const search = String(await workspace(addSearch("Backend roles, remote")));
+    const services = {
+      workspace: removing,
+      settings: () => settings,
+      agentOf: (pick: Parameters<StandIns["agentOf"]>[0]) => runAgent("", settings, pick),
+    };
+    const to = { fallback: work, instead: { ...CLAUDE, effort: null, accountName: null } };
+    await assert.rejects(chosenFallback(services, { search, to }));
   }));

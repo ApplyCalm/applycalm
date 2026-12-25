@@ -55,6 +55,8 @@ export interface ModelProps extends Coloured {
   readonly agent: Agent;
   /** For a setting that can name no agent: the button's words then, or null while it names one. */
   readonly none?: string | null;
+  /** The button's words while the picked account is removed. Any row is then a new pick. */
+  readonly gone?: string | undefined;
   readonly settingsOpen?: boolean;
   readonly piInPicker?: boolean | undefined;
   readonly directInPicker?: boolean | undefined;
@@ -114,19 +116,23 @@ export function changeFor(
   unset = false,
 ): Partial<Agent> | undefined {
   const latest = pending ?? agent;
-  if (!(unset && pending === undefined) && selected(latest, item)) return undefined;
-  if (item.kind === "account" && isCodexSource(sourceOf(latest)))
-    return onAccount(latest, accountOf(item.source.id));
+  const account = accountOf(item.source.id);
+  if (selected(latest, item)) {
+    if (!unset || pending !== undefined) return undefined;
+    // Named whole, as the next click compares with this pick before Settings has it.
+    if (item.kind === "account") return { account, model: latest.model };
+  }
+  if (item.kind === "account" && isCodexSource(sourceOf(latest))) return onAccount(latest, account);
   const model = item.value || null;
   if (item.kind === "pi") return { pi: true, model };
   if (item.kind === "openCode") return { openCode: true, model };
   if (isCliSource(item.source)) return { cli: item.source.id, model };
-  return { account: accountOf(item.source.id), model: item.kind === "account" ? null : model };
+  return { account, model: item.kind === "account" ? null : model };
 }
 
 /** Until storage answers, a second pick can undo the first even if it still looks checked. */
-function usePending({ agent, none }: ModelProps) {
-  const unset = !!none;
+function usePending({ agent, none, gone }: ModelProps) {
+  const unset = !!(none ?? gone);
   const [pending] = useState(pendingPicks);
   useEffect(() => pending.shown(agent), [agent, pending]);
   const change = async (item: Item, pick: PickPart) => {

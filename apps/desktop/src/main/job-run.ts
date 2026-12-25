@@ -293,7 +293,8 @@ async function begin(runs: Runs, scope: AnyScope, agent: RunAgent) {
   try {
     await runBegan(runs, scope, made, { run, over: turnOver.signal });
     changed(scope.application);
-    await workspace(addRunEvent(run, agentUsed(agent)));
+    // The run of a removed account uses no agent, so the feed tells of none that took over.
+    if (!agent.removed) await workspace(addRunEvent(run, agentUsed(agent)));
     const asks = await ownSetupAsks(runs, scope, { run, agent, ended: turnOver.signal });
     const cwd = await mkdtemp(join(folder, "job-"));
     made.cwd = cwd;

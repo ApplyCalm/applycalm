@@ -1,4 +1,4 @@
-// The fallback agent of Settings: what a pick in its menu makes of it (T3_FEATURES §8).
+// The fallback agent of Settings: what a pick in its menu makes of it (T3_FEATURES §3).
 import type { Agent } from "./job.ts";
 import { cliOf, type Settings } from "./settings.ts";
 
@@ -29,11 +29,28 @@ export function pickedOn(agent: Agent, change: Partial<Agent>): Agent {
   return { ...(stays ? agent : OWN_CODEX), ...change };
 }
 
-export const sameFallback = (one: Agent, other: Agent): boolean =>
+const sameModel = (one: Agent, other: Agent): boolean =>
   one.pi === other.pi &&
   one.openCode === other.openCode &&
   one.cli === other.cli &&
   one.account === other.account &&
-  one.model === other.model &&
-  one.effort === other.effort &&
-  one.serviceTier === other.serviceTier;
+  one.model === other.model;
+
+/**
+ * The fallback agent once the person picked `change` while the page showed `shown`, or nothing to
+ * save. A level or a speed is for the shown agent alone, and an earlier pick can have been saved
+ * since. Only those presses name a level, as a pick of a model leaves the old one's.
+ */
+export function fallbackAfter(
+  settings: Settings,
+  shown: Agent,
+  change: Partial<Agent>,
+): Agent | undefined {
+  const { fallback } = settings;
+  const part = change.effort !== undefined || change.serviceTier !== undefined;
+  if (part && (fallback === undefined || !sameModel(fallback, shown))) return undefined;
+  return pickedOn(fallback ?? defaultAgent(settings), change);
+}
+
+export const sameFallback = (one: Agent, other: Agent): boolean =>
+  sameModel(one, other) && one.effort === other.effort && one.serviceTier === other.serviceTier;

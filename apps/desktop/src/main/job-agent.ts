@@ -98,7 +98,7 @@ export const pickSearchAgent = (services: PickServices, { search, ...change }: S
 
 /**
  * The agent the person named with `@` for one message, or undefined once it is not on offer any
- * more. `picked` is the application's own, which this leaves as it is.
+ * more, as with a removed account. `picked` is the application's own, which this leaves as it is.
  */
 export async function agentNamed(
   services: PickServices,
@@ -116,7 +116,8 @@ export async function agentNamed(
     if (error instanceof GonePick || error instanceof StalePick) return undefined;
     throw error;
   }
-  return choice && services.agentOf(choice);
+  const agent = choice && services.agentOf(choice);
+  return agent?.removed ? undefined : agent;
 }
 
 /** Starts the helper the person asked, once its provider is still the one their notice named. */
@@ -181,9 +182,8 @@ async function savePick(services: PickServices, change: Picked, keep: Keep) {
     return;
   }
   const { account } = change;
-  // An account Settings no longer lists resolves to the person's own Codex.
   if (account !== undefined && account !== null)
-    if (services.agentOf({ ...OWN_CODEX, account }).account !== account)
+    if (services.agentOf({ ...OWN_CODEX, account }).removed)
       throw new GonePick(`Codex account ${account} is not in the settings.`);
   const shown = (stored: AgentChoice | undefined): AgentChoice => {
     const agent = services.agentOf(stored);

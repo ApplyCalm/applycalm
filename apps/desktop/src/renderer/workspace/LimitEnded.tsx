@@ -191,7 +191,7 @@ const Problem = ({ words }: { readonly words: string }) => (
 
 type Fallback = NonNullable<LimitNow["fallback"]>;
 
-interface FallbackWayProps {
+interface FallbackWayProps extends Pick<LimitNow, "searches"> {
   readonly fallback: Fallback | undefined;
   /** The agent a press named that sent nothing, as Settings names another by now. */
   readonly refused: Fallback | undefined;
@@ -227,7 +227,7 @@ function FallbackWay(props: FallbackWayProps) {
   // Under the button, which stays where the pointer is.
   const changed = refused ? <Problem words={changedWords(t, refused, fallback)} /> : null;
   if (fallback === undefined) return changed;
-  const says = takesOverWords(t, fallback);
+  const says = takesOverWords(t, fallback, props.searches);
   return (
     <div className="flex flex-col items-start gap-1" data-part="limit-fallback">
       <Act icon={ArrowRightLeft} off={off} press={() => go(fallback)}>
@@ -284,7 +284,7 @@ function Ways({ ran, does, standing, before }: WaysProps) {
       {failed ? <Problem words={t("limits.notSaved")} /> : null}
       {canWait || step === "reset" ? <Lead {...standing} off={off} goOn={press.goOn} /> : null}
       <FallbackWay
-        {...{ fallback, off }}
+        {...{ ...now, fallback, off }}
         refused={changed}
         press={(next) => void goOnWith(next)}
         openDataControls={does.openDataControls}

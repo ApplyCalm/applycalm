@@ -26,7 +26,7 @@ import type { JobRunOptions } from "./job-run.ts";
 import { leaveSteers, type TurnSteers, withSteers } from "./job-steer.ts";
 import { type SearchRun, searchWork } from "./job-search.ts";
 import { type StoppedBy, stoppedFor } from "./job-turn-end.ts";
-import { confirmedFor, setupOf, harnessOf, stopFor } from "./run-agent.ts";
+import { confirmedFor, setupOf, harnessOf, knownStop } from "./run-agent.ts";
 import type { ProviderQuestion } from "./provider-answer.ts";
 import { type Asides, asides } from "./side-chats.ts";
 import { agentTakes, endedByCrash, type Moved, takesTurn } from "./tab-driver.ts";
@@ -442,14 +442,14 @@ async function startTurn(runs: Runs, scope: TurnScope, made: Made, setup: TurnSe
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   // A Send it since a job link's turn was asked gave the person the tab, so no harness starts.
   if (sentToLink(scope)) return interrupted("sentForm");
-  const codex = harnessOf(agent) === "codex";
-  // A provider save or read that failed before the handover stops the turn before any tools start,
-  // so held forms stay.
-  if (codex && scope.unsaved) return started(Effect.fail(stopFor(agent, scope.unsaved)));
+  // A removed account, or a provider save or read that failed before the handover, stops the turn
+  // before any tools start, so held forms stay.
+  const stop = knownStop(agent, scope.unsaved);
+  if (stop) return started(Effect.fail(stop));
   const work = await turnWork(runs, scope, made, setup);
   // Read once the tools are up, so a confirmation that went with a removed account confirms nothing.
-  const confirmed =
-    made.owner?.stopped !== undefined || !codex ? undefined : await confirmedFor(agent, scope.once);
+  const asks = made.owner?.stopped === undefined && harnessOf(agent) === "codex";
+  const confirmed = asks ? await confirmedFor(agent, scope.once) : undefined;
   if (made.owner?.stopped) return interrupted(made.owner.stopped);
   if (sentToLink(scope)) return interrupted("sentForm");
   if (made.untold?.takenBack) return interrupted("byPerson");

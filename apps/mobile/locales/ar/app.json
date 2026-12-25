@@ -200,6 +200,7 @@
       "serverName": "تعذّر تشغيل Codex. كانت في إعداداته أداة اسمها applycalm، ويحتاج ApplyCalm إلى هذا الاسم.",
       "folderUnusable": "تعذّر تشغيل Codex. لم يستطع ApplyCalm فتح مجلد Codex لديك أو حفظ الملفات فيه.",
       "accountFolderChanged": "تعذّر تشغيل Codex. كان المجلد الذي يحفظه ApplyCalm لهذا الحساب قد نُقل أو تغيّر أو حُذف.",
+      "accountRemoved": "كان هذا الطلب مضبوطًا على حساب Codex أزلتَه من ApplyCalm، فلم يُرسل شيء.",
       "modelNotListed": "لم يستطع ApplyCalm العمل بالنموذج المضبوط في Codex.",
       "codexError": "توقّف Codex بسبب خطأ. ما حفظه الوكيل باقٍ.",
       "tookControl": "تولّيت التحكم، فتوقف الوكيل.",

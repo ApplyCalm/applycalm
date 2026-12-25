@@ -14,7 +14,7 @@ import { askCvChanges } from "../../src/main/cv-ask.ts";
 import { type JobRunOptions, jobRuns } from "../../src/main/job-run.ts";
 import { limitShown } from "../../src/main/job-view.ts";
 import type { KeptPages } from "../../src/main/kept-tabs.ts";
-import { atResetOf } from "../../src/main/limit-stands.ts";
+import { agentStands, atResetOf } from "../../src/main/limit-stands.ts";
 import { agentUsed, runAgent } from "../../src/main/run-agent.ts";
 import { storedJob } from "../../src/main/stored-job.ts";
 import type { Workspace } from "../../src/main/workspace.ts";
@@ -340,4 +340,50 @@ void test("a sign-in ends no turn the person asked for themselves", LIMIT, async
   await over;
   assert.ok(at.state.told > 0);
   assert.notEqual(await at.ended(), "byPerson");
+});
+
+void test(
+  "a new application in the line whose account the person removed starts on no other one",
+  LIMIT,
+  async (t) => {
+    const at = await app(t.signal);
+    const work = { id: "codex-1d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07", name: "Work" };
+    at.state.settings = { ...CLAUDE, codexAccounts: [work] };
+    const { going } = await at.busy();
+    const picked = { account: work.id, model: null, effort: null, serviceTier: null };
+    const sent = await at.jobs.send("https://plum-lane.example/jobs/7", null, picked);
+    assert.ok(sent.kind === "started");
+    const { application } = sent;
+    await at.until(async () => (await at.workspace(waitingLine)).length === 1);
+    at.state.settings = CLAUDE;
+    at.release();
+    await going;
+    const ends = async () =>
+      (await at.workspace(runsOf(application))).flatMap(({ events }) =>
+        events.flatMap((event) => (event.kind === "ended" ? [event.reason] : [])),
+      );
+    await at.until(async () => (await ends()).length > 0);
+    assert.deepEqual(await ends(), ["accountRemoved"]);
+    // Only the application at work before it ran an agent, and Try again starts none either.
+    assert.equal(at.state.turns, 1);
+    await at.jobs.goOn(application, "https://plum-lane.example/jobs/7");
+    assert.deepEqual(await ends(), ["accountRemoved", "accountRemoved"]);
+    assert.equal(at.state.turns, 1);
+    // Its page names the pick as removed, which any other pick replaces.
+    const { picked: stays } = await at.workspace(storedJob(application));
+    assert.deepEqual(stays, picked);
+  },
+);
+
+void test("a yes for a reset ends once the person removed its account", LIMIT, async (t) => {
+  const { workspace, application } = await app(t.signal);
+  const work = { id: "codex-1d8f2a6e-5b1c-4f7a-9e3d-2c4b6a8f1e07", name: "Work" };
+  const picked = { account: work.id, model: null, effort: null, serviceTier: null };
+  const there = runAgent("", { ...CODEX, codexAccounts: [work] }, picked);
+  const run = await workspace(startRun(application, "codex"));
+  await workspace(addRunEvent(run, agentUsed(there)));
+  await workspace(endRun(run, "failed", { kind: "ended", reason: "usageLimit" }));
+  const job = await workspace(storedJob(application));
+  assert.equal(await agentStands({}, job, there), true);
+  assert.equal(await agentStands({}, job, runAgent("", CODEX, picked)), false);
 });

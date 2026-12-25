@@ -10,6 +10,7 @@ export const limitBridge: LimitBridge = {
   },
   standIn: async (search) => parseStandIn(await ipcRenderer.invoke(LIMIT_CHANNELS.standIn, search)),
   goOnWith: async (ask) => (await ipcRenderer.invoke(LIMIT_CHANNELS.goOnWith, ask)) === true,
+  fallbackShares: async () => (await ipcRenderer.invoke(LIMIT_CHANNELS.fallbackShares)) === true,
   onLimitsChanged: (listener) => {
     const receive = () => listener();
     ipcRenderer.on(LIMIT_CHANNELS.changed, receive);
