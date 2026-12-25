@@ -30,7 +30,7 @@ const OURS = "mcp__applycalm";
 // How ApplyCalm speaks to Claude Code, whatever the person typed.
 const SPEAKS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json"];
 const CONNECTION = {
-  alone: ["-p", "--print"],
+  alone: ["-p", "--print", "-v"],
   withValue: ["--input-format", "--output-format"],
 };
 const NO_PROMPTS = "--dangerously-skip-permissions";

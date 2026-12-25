@@ -8,6 +8,7 @@ import {
   NOTHING_TYPED,
   splitArguments,
   withoutConnection,
+  isSameName,
   withVariables,
 } from "../src/typed.ts";
 
@@ -38,6 +39,12 @@ void test("the person's variable takes the place of the one there, in any spelli
     KEEP: "",
     path: "x",
   });
+});
+
+void test("two spellings are one name on Windows alone", () => {
+  assert.ok(isSameName("grok_home", "GROK_HOME", "win32"));
+  assert.ok(!isSameName("grok_home", "GROK_HOME", "darwin"));
+  assert.ok(!isSameName("GROK", "GROK_HOME", "win32"));
 });
 
 void test("a flag counts alone and with its value, and not after the end of the flags", () => {
