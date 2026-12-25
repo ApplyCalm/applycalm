@@ -7,6 +7,7 @@ import { SPACE } from "../theme/tokens.ts";
 import { Button } from "./Button.tsx";
 import { Said } from "./Said.tsx";
 import { Sheet } from "./Sheet.tsx";
+import { SheetTitle } from "./SheetTitle.tsx";
 import { Words } from "./Words.tsx";
 
 interface QuestionProps {
@@ -42,9 +43,7 @@ export function Question(props: QuestionProps) {
     <Sheet onClose={onNo}>
       <ScrollView alwaysBounceVertical={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         <View style={{ gap: SPACE.m, padding: SPACE.xl, paddingBottom: SPACE.s }}>
-          <Words size="heading" weight="medium" heading>
-            {title}
-          </Words>
+          <SheetTitle>{title}</SheetTitle>
           <Words tone="inkMuted">{help}</Words>
           {failed === undefined ? null : <Said tone="danger">{failed}</Said>}
         </View>

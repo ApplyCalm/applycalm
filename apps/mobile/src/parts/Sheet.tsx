@@ -56,6 +56,8 @@ export function Sheet({ shows, onClose, children }: SheetProps) {
               borderWidth: HAIRLINE,
               borderColor: colours.lineStrong,
               backgroundColor: colours.raised,
+              // A list at large text ends at the edge, and its rows have a ground of their own.
+              overflow: "hidden",
             }}
           >
             {children}
